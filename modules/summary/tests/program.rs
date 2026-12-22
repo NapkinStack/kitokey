@@ -781,17 +781,12 @@ fn an_answer_that_is_not_minutes_is_asked_for_once_more_and_only_that_one() {
     );
     assert!(received.recv().is_ok() && received.recv().is_ok() && received.try_recv().is_err());
     assert!(!folder.path().join("minutes.md").exists());
-    // Any other failure is not asked again: one request. A cut answer of an engine asked with no
-    // key is, once (D141, tests/shaped.rs): a provider with a key here.
-    for (status, body) in [
-        ("200 OK", answering(MINUTES, "length")),
-        ("500 Internal Server Error", "oops".to_string()),
-    ] {
-        let folder = session(None);
-        let (address, received) = provider(status, body);
-        assert!(!run(folder.path(), &address, Some("a-key-for-the-test")).status.success());
-        assert!(received.recv().is_ok() && received.try_recv().is_err(), "{status}: asked again");
-    }
+    // Any other failure is not asked again: one request. A cut answer is an engine's or an online
+    // service's to say (D141, tests/shaped.rs).
+    let folder = session(None);
+    let (address, received) = provider("500 Internal Server Error", "oops".to_string());
+    assert!(!run(folder.path(), &address, Some("a-key-for-the-test")).status.success());
+    assert!(received.recv().is_ok() && received.try_recv().is_err(), "asked again");
 }
 
 const TIMED: &str = "## A\n\nVu.\n\n## B\n\n- a — b — c [00:01].  \n- d [99:00]\n\n## C\n\n- e [99:00, 98:00]\n";
@@ -857,46 +852,28 @@ fn a_provider_on_this_machine_writes_no_cost_even_if_it_says_one() {
     assert!(warnings.is_empty(), "{warnings:?}");
 }
 
-/// The program as if the machine's name for OpenRouter led to the stand-in, in a namespace of its
-/// own: the only way a test reaches the host's own rule, no test ever calling the real one. Where
-/// this system lets no user make one, the test cannot run: it fails, saying so (#918), as a test
-/// that proves nothing is never counted green (`tests.md`). The attest's machine allows it.
+/// The program asking a stand-in under OpenRouter's name (`common::program_reaching`).
 #[cfg(target_os = "linux")]
 fn at_openrouter(answers: Vec<String>) -> (String, Vec<serde_json::Value>) {
     at_openrouter_by("unshare", answers)
 }
 
-/// The same, `unshare` named: a test gives it a program that refuses, as a system without user
-/// namespaces does.
+/// The same, `unshare` named.
 #[cfg(target_os = "linux")]
 fn at_openrouter_by(unshare: &str, answers: Vec<String>) -> (String, Vec<serde_json::Value>) {
-    let free = std::process::Command::new(unshare).args(["-Urm", "true"]).output();
-    assert!(
-        free.is_ok_and(|output| output.status.success()),
-        "NOT RUN, so not passed: this system lets no user make a namespace (`unshare -Urm`)"
-    );
     let folder = session(None);
     let logs = tempfile::tempdir().unwrap();
-    let hosts = folder.path().join("hosts");
-    fs::write(&hosts, "127.0.0.1 openrouter.ai\n").unwrap();
+    let mut command = common::program_reaching(unshare, "openrouter.ai", folder.path());
     let (address, received) = providing(answers.into_iter().map(|body| ("200 OK", body)).collect());
-    let address = address.replace("127.0.0.1", "openrouter.ai");
-    let output = std::process::Command::new(unshare)
-        .args(["-Urm", "sh", "-c", r#"mount --bind "$1" /etc/hosts && shift && exec "$@""#, "sh"])
-        .arg(&hosts)
-        .arg(env!("CARGO_BIN_EXE_kitokey-summary"))
+    let output = command
         .arg(folder.path())
-        .args(["--provider", &address, "--model", "a-model"])
+        .args(["--provider", &address.replace("127.0.0.1", "openrouter.ai"), "--model", "a-model"])
         .env_remove("KITOKEY_PROVIDER_KEY")
         .env("KITOKEY_LOG_DIR", logs.path())
         .env_remove("KITOKEY_LOG")
         .output()
         .unwrap();
-    assert!(
-        output.status.success() || !said(&output).1.contains("mount"),
-        "NOT RUN, so not passed: this system lets no user mount: {}",
-        said(&output).1
-    );
+    let output = common::ran(output);
     assert!(output.status.success(), "{}", said(&output).1);
     received.recv().unwrap();
     let warnings = logged(logs.path()).into_iter().filter(|line| line["level"] == "WARN").collect();

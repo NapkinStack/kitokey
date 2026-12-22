@@ -1,5 +1,5 @@
-//! The minutes asked in their sections' shape (D141, #1221, ADR-0020): an engine on this computer,
-//! asked with no key, is sent the JSON schema of the meeting's sections — Ollama's `format` on its
+//! The minutes asked in their sections' shape (D141, #1221, ADR-0020): an engine — on this computer, or
+//! asked with no key; never an online service — is sent the JSON schema of the meeting's sections — Ollama's `format` on its
 //! own route, `response_format` on OpenAI's form, which llama.cpp's server reads — and its JSON is
 //! written as the minutes it always was. An engine that ignores the schema and answers in sections is
 //! still written; an answer that is neither is refused, asked once more, and nothing is written.
@@ -115,7 +115,7 @@ fn an_ollama_is_asked_for_its_structures_sections_as_a_schema_and_its_json_is_wr
 }
 
 #[test]
-fn a_server_of_openais_form_on_this_computer_is_asked_by_response_format_and_a_provider_with_a_key_is_not() {
+fn a_server_of_openais_form_on_this_computer_is_asked_by_response_format() {
     // llama.cpp's server, or an Ollama that did not say what it is: OpenAI's form of the schema.
     let folder = session();
     let (address, received) = provider("200 OK", answering(&general(), "stop"));
@@ -131,13 +131,6 @@ fn a_server_of_openais_form_on_this_computer_is_asked_by_response_format_and_a_p
         minutes.contains("title: \"Date du lancement\"\n") && minutes.ends_with(MINUTES),
         "{minutes}"
     );
-    // A key: a provider of its own, asked as before, its Markdown written as before.
-    let folder = session();
-    let (address, received) = provider("200 OK", answering(MINUTES, "stop"));
-    let minutes = written(folder.path(), &run(folder.path(), &address, Some("a-key-for-the-test"), None));
-    let sent = body(received.recv().unwrap());
-    assert!(sent.get("response_format").is_none() && sent.get("format").is_none(), "{sent}");
-    assert!(minutes.ends_with(MINUTES), "{minutes}");
 }
 
 #[test]
@@ -270,16 +263,6 @@ fn an_engine_asked_with_no_key_answers_in_4096_tokens_at_most_and_a_qwen3_with_q
         assert_eq!(sent["max_tokens"], 4096, "{model}: {sent}");
         if qwen { qwen_s(&sent) } else { none_of_qwen_s(&sent) }
     }
-    // A provider with a key: asked as before, whatever its model.
-    let folder = session();
-    let (address, received) = provider("200 OK", answering(MINUTES, "stop"));
-    written(
-        folder.path(),
-        &run_model(folder.path(), &address, Some("a-key-for-the-test"), None, "qwen3:8b"),
-    );
-    let sent = body(received.recv().unwrap());
-    assert!(sent.get("max_tokens").is_none(), "{sent}");
-    none_of_qwen_s(&sent);
 }
 
 #[test]
@@ -314,14 +297,6 @@ fn an_engine_asked_with_no_key_whose_answer_is_cut_is_asked_once_more_then_the_f
     assert!(!output.status.success() && out.contains(r#""code":"provider.down""#), "{out}");
     assert!(received.recv().is_ok() && received.try_recv().is_err(), "asked once");
     assert!(!folder.path().join("minutes.md").exists());
-    // A provider with a key: a cut is not asked again.
-    let folder = session();
-    let (address, received) = providing(vec![
-        ("200 OK", answering(MINUTES, "length")),
-        ("200 OK", answering(MINUTES, "stop")),
-    ]);
-    assert!(!run(folder.path(), &address, Some("a-key-for-the-test"), None).status.success());
-    assert!(received.recv().is_ok() && received.try_recv().is_err());
 }
 
 /// Ollama cuts a request longer than its window in silence and says only how much it read (#1083):
@@ -345,9 +320,9 @@ fn ollama_that_read_only_what_its_smaller_window_keeps_is_refused() {
 /// What the engine asked with no key reads: the request's rules, its sections asked in JSON as the
 /// schema says, the schema given as text, each content in Markdown, an action a line, the transcript
 /// never copied — as Ollama advises (docs.ollama.com/capabilities/structured-outputs, read 2026-12-05;
-/// ollama#18567) and the decider agreed (2026-12-05). A provider with a key reads the request as before.
+/// ollama#18567) and the decider agreed (2026-12-05).
 #[test]
-fn an_engine_asked_with_no_key_is_asked_its_json_in_words_with_the_schema_and_a_provider_with_a_key_is_not() {
+fn an_engine_asked_with_no_key_is_asked_its_json_in_words_with_the_schema() {
     for structure in [None, Some("stand_up")] {
         let folder = session();
         let (address, received) = provider("200 OK", answering(MINUTES, "stop"));
@@ -386,14 +361,6 @@ fn an_engine_asked_with_no_key_is_asked_its_json_in_words_with_the_schema_and_a_
             assert!(!asked.contains(unsaid), "{structure:?} {unsaid}: {asked}");
         }
     }
-    let folder = session();
-    let (address, received) = provider("200 OK", answering(MINUTES, "stop"));
-    let _ = run(folder.path(), &address, Some("a-key-for-the-test"), None);
-    let asked = body(received.recv().unwrap())["messages"][0]["content"]
-        .as_str()
-        .unwrap()
-        .to_string();
-    assert!(asked.contains("Open your answer on one line") && !asked.contains("JSON"), "{asked}");
 }
 
 /// What D129 holds of a format a person made, and D111 of a structure, held on the way of an engine asked with no
@@ -460,4 +427,84 @@ fn an_engine_asked_with_no_key_is_asked_a_persons_format_and_a_structures_sectio
             keyed = key;
         }
     }
+}
+
+/// Kitokey starts its own engine with a key drawn at each launch (D220): a key says nothing of where an engine is, its
+/// address does. All that an engine on this computer is given, it is given with a key too (#1801).
+#[test]
+fn an_engine_on_this_computer_asked_with_a_key_is_given_all_that_one_without_a_key_is() {
+    let key = "0f".repeat(32);
+    for host in ["127.0.0.1", "localhost"] {
+        let folder = session();
+        let (address, received) = providing(vec![
+            ("200 OK", answering(&general(), "length")),
+            ("200 OK", answering(&general(), "stop")),
+        ]);
+        let address = address.replace("127.0.0.1", host);
+        let output = run_model(folder.path(), &address, Some(&key), None, "Qwen3-8B-Q4_K_M.gguf");
+        let minutes = written(folder.path(), &output);
+        assert!(minutes.ends_with(MINUTES) && !minutes.contains(&key), "{minutes}");
+        // Cut, then whole: asked twice, the same way, the key sent each time.
+        for _ in 0..2 {
+            let (head, sent) = received.recv().unwrap();
+            assert!(head.to_lowercase().contains(&format!("authorization: bearer {key}")), "{head}");
+            let sent: Value = serde_json::from_str(&sent).unwrap();
+            holds_the_sections(
+                &sent["response_format"]["json_schema"]["schema"],
+                &["summary", "actions", "key_points"],
+            );
+            assert_eq!(sent["max_tokens"], 4096, "{sent}");
+            qwen_s(&sent);
+            let asked = sent["messages"][0]["content"].as_str().unwrap();
+            assert!(asked.contains("Answer with one JSON object"), "{asked}");
+        }
+        assert!(received.try_recv().is_err(), "asked a third time");
+    }
+}
+
+/// What an online service is asked, unchanged by all this: the request for Markdown, no field of an engine's whatever
+/// its model, and a cut answer said at once.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_online_service_is_asked_as_before_and_its_cut_answer_is_not_asked_again() {
+    let at = |answers| {
+        let folder = session();
+        let mut command = common::program_reaching("unshare", "api.example.com", folder.path());
+        let (address, received) = providing(answers);
+        let output = command
+            .arg(folder.path())
+            .args(["--provider", &address.replace("127.0.0.1", "api.example.com")])
+            .args(["--model", "qwen3:8b", "--structure", "stand_up"])
+            .env("KITOKEY_PROVIDER_KEY", "a-key-for-the-test")
+            .env("KITOKEY_LOG_DIR", folder.path().join("logs"))
+            .output()
+            .unwrap();
+        (folder, common::ran(output), received)
+    };
+    let (folder, output, received) = at(vec![("200 OK", answering(MINUTES, "stop"))]);
+    let minutes = written(folder.path(), &output);
+    assert!(
+        minutes.contains("provider: \"api.example.com\"\n") && minutes.ends_with(MINUTES),
+        "{minutes}"
+    );
+    let (head, sent) = received.recv().unwrap();
+    assert!(head.to_lowercase().contains("authorization: bearer a-key-for-the-test"), "{head}");
+    let sent: Value = serde_json::from_str(&sent).unwrap();
+    let mut fields: Vec<_> = sent.as_object().unwrap().keys().map(String::as_str).collect();
+    fields.sort_unstable();
+    assert_eq!(fields, ["messages", "model", "stream"], "{sent}");
+    let asked = sent["messages"][0]["content"].as_str().unwrap();
+    assert!(
+        asked.contains("Open your answer on one line") && asked.contains("What stops someone") && !asked.contains("JSON"),
+        "{asked}"
+    );
+
+    let (folder, output, received) = at(vec![
+        ("200 OK", answering(MINUTES, "length")),
+        ("200 OK", answering(MINUTES, "stop")),
+    ]);
+    let out = String::from_utf8_lossy(&output.stdout);
+    assert!(!output.status.success() && out.contains(r#""code":"answer.cut_short""#), "{out}");
+    assert!(received.recv().is_ok() && received.try_recv().is_err(), "asked again");
+    assert!(!folder.path().join("minutes.md").exists());
 }
