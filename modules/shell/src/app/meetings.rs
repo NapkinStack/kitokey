@@ -135,10 +135,19 @@ impl From<Speakers> for SpeakersShown {
     }
 }
 
+/// Read off the window's thread, as `models_offered` is: what stands in for a model gone may ask Apple's engine if it is
+/// ready, up to five seconds (D225).
 #[tauri::command]
-pub(crate) fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
+pub(crate) async fn opened(app: AppHandle, name: String) -> Result<Opened, Told> {
+    let reading = app.clone();
+    tauri::async_runtime::spawn_blocking(move || opened_now(&reading.state::<Shell>(), &name))
+        .await
+        .map_err(|error| app.state::<Shell>().told(Failure::Unexpected, error))?
+}
+
+fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
     let gone = || shell.told(Failure::MeetingGone, format!("{name} is no session"));
-    let folder = sessions::folder(&shell.settings().sessions, &name).ok_or_else(gone)?;
+    let folder = sessions::folder(&shell.settings().sessions, name).ok_or_else(gone)?;
     let recorded = shell.recorded.lock().unwrap().clone();
     let listed = sessions::list(&shell.settings().sessions, recorded.as_deref());
     // The first summary, the oldest meeting that has one, offers « Change what happens after a recording » (D227,
@@ -193,7 +202,7 @@ pub(crate) fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, To
         .map_or(0, |newest| voices::lost(&folder.join(&newest.id), &folder.join(voices::TRANSCRIPT)));
     let minutes = read_minutes(&folder, shell.language());
     let minutes_ran_on = match &minutes {
-        Read::Present(shown) => llm::ran_on(&minutes_ran_file(), &name, shown.made.as_deref()),
+        Read::Present(shown) => llm::ran_on(&minutes_ran_file(), name, shown.made.as_deref()),
         _ => None,
     };
     Ok(Opened {
@@ -202,15 +211,15 @@ pub(crate) fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, To
         minutes,
         minutes_ran_on,
         developer: shell.settings().developer,
-        listen: playable(&shell, &folder),
-        context: context_of(&shell, &folder),
-        confidential: confidential_of(&shell, &folder),
+        listen: playable(shell, &folder),
+        context: context_of(shell, &folder),
+        confidential: confidential_of(shell, &folder),
         language: spoken::read(&folder),
         languages: spoken::OFFERED.to_vec(),
         meeting_language: shell.settings().meeting_language,
         apple: shell.settings().engine == Engine::SpeechAnalyzer,
         system_language: shell.system.code(),
-        models_gone: stand_ins(&shell, &shell.settings(), &folder),
+        models_gone: stand_ins(shell, &shell.settings(), &folder),
         kept_minutes,
         speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
         voices: speakers::voices(&folder),
