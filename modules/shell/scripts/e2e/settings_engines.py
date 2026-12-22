@@ -483,6 +483,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
         drawn = wait_for(browser, lambda b: page(b).get("transcribe") and page(b).get("write"), 10)
         shot_themed(browser, "d223-engines-en-dark", "dark")
         written = lambda: window.file.read_text()
+        held = lambda b, where: ActionChains(b).move_to_element(b.find_element(By.CSS_SELECTOR, where)).click_and_hold().pause(0.5).release().perform()
         for job, path in (("transcribe", "transcription"), ("write", "minutes")):
             away = cards(browser, job)[-1]
             check(f"{path}: a service the person named: its card checked, « Ready », its model said on it (en, dark)",
@@ -503,6 +504,15 @@ def settings_engine_cards(now: dt.datetime) -> None:
             press(browser, f"{path}-setup")
             time.sleep(1)
             check(f"{path}: ← to « On this computer », then « Set up… » pressed: the service chosen back, still saved", kept() and checked(browser, job) == [False, True], [checked(browser, job), written()])
+            # WebKit gives a pressed label or radio no focus: the press alone says nothing, its release chooses (#1592).
+            for part, named in (("label .where", "its words"), ("input", "its radio")):
+                browser.execute_script("document.getElementById(arguments[0])?.focus()", f"{path}-online")
+                keys(browser, Keys.ARROW_LEFT)
+                wait_for(browser, lambda b: checked(b, job) == [True, False], 2)
+                held(browser, f"#engine-cards-{job} [data-where=online] {part}")
+                time.sleep(1)
+                check(f"{path}: ← to « On this computer », then the service's card pressed on {named}, held 0.5 s: the service chosen back, still saved",
+                      kept() and checked(browser, job) == [False, True], [checked(browser, job), written()])
             browser.execute_script("document.getElementById(arguments[0])?.focus()", f"{path}-online")
             keys(browser, Keys.ARROW_LEFT)
             wait_for(browser, lambda b: checked(b, job) == [True, False], 2)
@@ -518,6 +528,16 @@ def settings_engine_cards(now: dt.datetime) -> None:
             browser.execute_script(picked, f"{path}-here")
             gone = wait_for(browser, lambda b: not kept() and checked(b, job) == [True, False], 5)
             check(f"{path}: « On this computer » clicked: saved at once, no service named in settings.toml", again and gone and f"{path}_model" not in written(), written())
+            # Checked by the arrow, then pressed: chosen too, though no change comes.
+            window.file.write_text("reminder = false\n" + chosen)
+            browser.execute_script("refresh()")
+            again = wait_for(browser, lambda b: checked(b, job) == [False, True], 5)
+            browser.execute_script("document.getElementById(arguments[0])?.focus()", f"{path}-online")
+            keys(browser, Keys.ARROW_LEFT)
+            waits = wait_for(browser, lambda b: checked(b, job) == [True, False], 2) and kept()
+            held(browser, f"#engine-cards-{job} [data-where=here] label .where")
+            gone = wait_for(browser, lambda b: not kept() and checked(b, job) == [True, False], 5)
+            check(f"{path}: ← to « On this computer », then its card pressed: saved", again and waits and gone, written())
         check("what was agreed to is kept", 'transcription_agreed = "openrouter.ai"' in written(), written())
 
     # The card's promise follows the host, never the card: a server of the person's own on this computer sends nothing

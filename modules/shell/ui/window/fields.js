@@ -183,9 +183,10 @@ function guidedButton(id, text, locked) {
 // #1592: the native radios check as an arrow moves the focus, and the way saved at once — this computer — clears the
 // step's service, so an arrow only passing through it saves nothing: it is saved when chosen by a click, by Space or
 // Enter, or when the focus leaves the cards' radios with it still checked, for a card's own button too — what the page
-// shows is then what is saved (WAI-
-// ARIA APG, Radio Group: the selection follows the focus only where that costs nothing; macOS's segmented control and
-// GNOME's toggle buttons choose on Space). Returns its change handler; `chosen` keeps it shown over a drawing.
+// shows is then what is saved (WAI-ARIA APG, Radio Group: the selection follows the focus only where that costs nothing;
+// macOS's segmented control and GNOME's toggle buttons choose on Space). A press on the cards is judged once released,
+// its click heard: WebKit gives a pressed label or radio no focus, nor WKWebView a button, and the press may choose the
+// other card. Returns its change handler; `chosen` keeps it shown over a drawing.
 function waySaved(group, radio, chosen, commit) {
   let arrowed = false;
   let pointed = false;
@@ -195,12 +196,17 @@ function waySaved(group, radio, chosen, commit) {
     delete chosen.way;
     commit();
   };
+  const released = () => {
+    pointed = false;
+    if (waiting && radio.checked) save();
+  };
   group.addEventListener("pointerdown", () => {
     arrowed = false;
     pointed = true;
+    // The click comes after the release, in the same task: judged in the next one.
+    document.addEventListener("pointerup", () => setTimeout(released), { once: true });
   });
   group.addEventListener("keydown", (event) => {
-    pointed = false;
     arrowed = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key);
     if ((event.key === " " || event.key === "Enter") && waiting && event.target === radio) {
       event.preventDefault();
@@ -214,11 +220,7 @@ function waySaved(group, radio, chosen, commit) {
   });
   group.addEventListener("focusout", (event) => {
     const to = event.relatedTarget;
-    // Pressed by the pointer, a card's button keeps its click: saved here, the page drawn again would take it away.
-    if (waiting && radio.checked && !(group.contains(to) && (pointed || to.type === "radio"))) save();
-  });
-  group.addEventListener("click", (event) => {
-    if (pointed && waiting && radio.checked && event.target.closest("button")) save();
+    if (waiting && radio.checked && !pointed && !(group.contains(to) && to.type === "radio")) save();
   });
   return () => {
     if (!arrowed) return save();

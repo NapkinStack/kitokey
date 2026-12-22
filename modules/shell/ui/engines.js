@@ -147,7 +147,7 @@ function engineCards({ job, offered, words, services = [] }) {
 
 // D223 (PDR-0012): where a step runs — this computer, or an online service or the person's own server —, the same cards
 // for every step, in a fieldset named by the step's title. `here` and `online`: { state, bytes, model, button }, their
-// button outside the label (nothing interactive nested in a radio's name); `below`: what the card holds under them. No `online` (the voices, until D239): one card,
+// button outside the label (nothing interactive nested in a radio's name). No `online` (the voices, until D239): one card,
 // no radio and no « Par défaut » where nothing is chosen. Returns the group and its two radios.
 function placeCards({ job, path, words, here, online, way, locked }) {
   const box = element("fieldset", "engine-cards two");
@@ -159,7 +159,7 @@ function placeCards({ job, path, words, here, online, way, locked }) {
     download: (bytes) => (bytes ? fill(words.engine_download, size(bytes, words)) : words.engine_download_unsized),
     setup: () => words.engine_to_set_up,
   };
-  const card = (at, name, where, { state = "none", bytes, model, button, below }) => {
+  const card = (at, name, where, { state = "none", bytes, model, button }) => {
     const made = element("div", online ? "engine-card" : "engine-card sole");
     Object.assign(made.dataset, { job, state, where: at });
     const label = online ? element("label") : made;
@@ -183,7 +183,6 @@ function placeCards({ job, path, words, here, online, way, locked }) {
       if (button) line.append(button);
       made.append(line);
     }
-    if (below) made.append(below);
     return [made, radio];
   };
   const [hereCard, hereRadio] = card("here", words.engine_here, words.place_nothing_leaves, here);
