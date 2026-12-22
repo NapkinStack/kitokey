@@ -25,6 +25,9 @@ info = {
     "CFBundleDevelopmentRegion": "en",
     "CFBundleLocalizations": sorted(words),
     "NSHighResolutionCapable": True,
+    # What the App Store asks (D140): the least macOS, which each program is compiled for too, and the category.
+    "LSMinimumSystemVersion": open(os.path.join(os.path.dirname(__file__), "minimum"), encoding="utf-8").read().strip(),
+    "LSApplicationCategoryType": "public.app-category.productivity",
     # Export compliance (D140): HTTPS goes through macOS's own TLS, and the rest is authentication and integrity
     # (HMAC, SHA-2, minisign's signatures): exempt, so App Store Connect asks nothing at each build.
     "ITSAppUsesNonExemptEncryption": False,

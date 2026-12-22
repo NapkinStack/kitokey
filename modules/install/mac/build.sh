@@ -16,12 +16,14 @@ for program in shell/kitokey capture/kitokey-capture transcription/kitokey-trans
   install -m755 "$artefacts/$program" "$app/Contents/MacOS/${program#*/}"
 done
 python3 "$here/info.py" "$app" "$version"
+# From Kitokey.png: the Store asks for 512 pt @2x, 1024 px, and the shell's release leaves 512. Where it comes from
+# and how to draw it again: the README, « On a Mac ».
 icons=$work/Kitokey.iconset
 mkdir "$icons"
 for size in 16 32 128 256 512; do
-  sips -z $size $size "$artefacts/shell/com.napkinstack.Kitokey.png" --out "$icons/icon_${size}x${size}.png" >/dev/null
+  sips -z $size $size "$here/Kitokey.png" --out "$icons/icon_${size}x${size}.png" >/dev/null
   double=$((size * 2))
-  [ $double -le 512 ] && sips -z $double $double "$artefacts/shell/com.napkinstack.Kitokey.png" --out "$icons/icon_${size}x${size}@2x.png" >/dev/null
+  sips -z $double $double "$here/Kitokey.png" --out "$icons/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$icons" -o "$app/Contents/Resources/Kitokey.icns"
 # What the programs owe the authors of what they ship (D102), as windows/notices.py names it.
@@ -40,4 +42,6 @@ for program in "$app"/Contents/MacOS/kitokey-*; do
   codesign --force --sign - --entitlements "$here/helpers.entitlements" "$program"
 done
 codesign --force --sign - --entitlements "$here/Kitokey.entitlements" "$app"
+# What App Store Connect would refuse it for, said here, on a pull request too (D140).
+python3 "$here/accepted.py" "$app"
 ditto -c -k --keepParent "$app" "$out/Kitokey-$version-macos-$(uname -m).zip"
