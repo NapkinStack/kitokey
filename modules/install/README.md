@@ -48,7 +48,8 @@ flowchart LR
 ```
 
 **Legend** — grey: what the e2e does · green: what it holds. The paths Kitokey may leave are read
-from [`docs/privacy.md`](../../docs/privacy.md)'s Linux line.
+from [`docs/privacy.md`](../../docs/privacy.md)'s Linux line. Last, eight summaries are asked, a stand-in taking
+`kitokey-llm`'s place: the context Kitokey starts it for must hold the request it is sent, and its answer (#1805).
 
 ## What a computer needs
 
