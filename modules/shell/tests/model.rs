@@ -252,6 +252,19 @@ fn only_a_file_asked_for_and_cut_is_taken_up_at_the_next_start() {
 }
 
 #[test]
+fn a_fetch_taken_up_at_a_start_and_cut_again_is_not_told() {
+    // Offline at each start: a notification each time, for nothing the person did.
+    let cut = Err(model::Failed::Cut("no network".into()));
+    assert!(!model::told(&cut, true));
+    assert!(model::told(&cut, false), "asked for by a click");
+    assert!(model::told(&Ok(()), true), "come, the model is there to use");
+    assert!(
+        model::told(&Err(model::Failed::NoRoom { needed: 2, free: 1 }), true),
+        "taken up no more"
+    );
+}
+
+#[test]
 fn a_fetch_cut_by_quitting_is_resumed_where_it_stopped() {
     // D221 2: Kitokey quit during a fetch leaves its `.part`: the next start takes it up from there.
     let folder = tempfile::tempdir().unwrap();

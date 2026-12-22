@@ -2,8 +2,8 @@
 //! on this machine: what it answers is taken only when it is a list this build would ship.
 
 use std::{
-    io::{BufRead, BufReader, Write},
-    net::TcpListener,
+    io::{self, BufRead, BufReader, Read, Write},
+    net::{TcpListener, TcpStream},
     sync::{Arc, Mutex},
     thread,
     time::Duration,
@@ -505,6 +505,34 @@ fn read_again_when_settings_open_a_refusal_is_said_once_the_list_held_kept_and_a
         other => panic!("older than the one taken: {other:?}"),
     }
     assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list kept");
+}
+
+#[test]
+fn a_list_that_comes_once_a_newer_one_was_taken_meanwhile_is_left() {
+    // Two readings at once, Settings opened twice: both newer than the one held as they ask, the older answers last.
+    let key = test_key();
+    let held = Arc::new(registry::Held::new(registry::shipped(), 300));
+    let older = served_with(200, registry::SHIPPED.into(), "", Some(key.signed_at(registry::SHIPPED, 400)));
+    let list = with_another();
+    let newer = served_with(200, list.clone(), "", Some(key.signed_at(&list, 500)));
+    let relay = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/models.json", relay.local_addr().unwrap());
+    let (meanwhile, public) = (held.clone(), key.public.clone());
+    let to = older.address.replace("http://", "").replace("/models.json", "");
+    thread::spawn(move || {
+        for (at, stream) in relay.incoming().enumerate() {
+            let mut stream = stream.unwrap();
+            if at == 0 {
+                assert_eq!(meanwhile.read_again(&newer.address, Some(&public)), registry::ReadAgain::Taken);
+            }
+            let (mut request, mut server) = ([0; 4096], TcpStream::connect(&to).unwrap());
+            let read = stream.read(&mut request).unwrap();
+            server.write_all(&request[..read]).unwrap();
+            let _ = io::copy(&mut server, &mut stream);
+        }
+    });
+    assert_eq!(held.read_again(&address, Some(&key.public)), registry::ReadAgain::Kept);
+    assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list stays offered");
 }
 
 #[test]

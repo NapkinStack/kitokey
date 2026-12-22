@@ -158,9 +158,6 @@ function placeBack(place) {
   if (Math.round(scrollY) !== Math.round(place.y)) window.scrollTo(0, place.y);
 }
 
-// `again`: the list's address drawn once more after a page gone — never more than once.
-// Whoever asked: a drawing still the current one that fails says so; one superseded answers for
-// nothing. The failure goes on to `page_failed`, with its stack.
 // What is being chosen or typed on the page and not saved yet, which nothing drawn anew by itself may take away.
 function choosing() {
   // The assistant: its answers are not drawn over.
@@ -190,6 +187,9 @@ async function listReadAgain() {
   else if (taken && !choosing()) refresh();
 }
 
+// `again`: the list's address drawn once more after a page gone — never more than once.
+// Whoever asked: a drawing still the current one that fails says so; one superseded answers for
+// nothing. The failure goes on to `page_failed`, with its stack.
 async function refresh(again = false) {
   const mine = ++drawing;
   const place = placeOf();

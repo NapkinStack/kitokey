@@ -160,7 +160,7 @@ pub(crate) fn llm_offer() -> Option<LlmOffer> {
 /// or a fetch is on: room checked first, its sum after. Here, the minutes that waited are made.
 #[tauri::command]
 pub(crate) fn llm_fetch(app: AppHandle) {
-    std::thread::spawn(move || llm_fetch_now(&app));
+    std::thread::spawn(move || llm_fetch_now(&app, false));
 }
 
 /// The one fetch at a time, taken for `file`: said as asked for, on its way. False, another is on.
@@ -180,8 +180,9 @@ fn freed(shell: &Shell, file: &str, outcome: &Result<(), model::Failed>) {
     *shell.fetching.lock().unwrap() = false;
 }
 
-/// As `llm_fetch`, on this thread: true once the fetch has ended, false at once when one is on.
-fn llm_fetch_now(app: &AppHandle) -> bool {
+/// As `llm_fetch`, on this thread: true once the fetch has ended, false at once when one is on. `resumed`: taken up
+/// at a start, with no gesture.
+fn llm_fetch_now(app: &AppHandle, resumed: bool) -> bool {
     let Some(wanted) = llm_published() else {
         tracing::error!("shell.llm_unlisted");
         return true;
@@ -215,7 +216,9 @@ fn llm_fetch_now(app: &AppHandle) -> bool {
         if outcome.is_err() {
             *shell.llm_failed.lock().unwrap() = Some(notice.body.clone());
         }
-        tell(app, &notice);
+        if model::told(&outcome, resumed) {
+            tell(app, &notice);
+        }
         // The confidential minutes that waited for an engine on this computer: made now (D60).
         if outcome.is_ok() {
             let waited: Vec<PathBuf> = shell.llm_waiting.lock().unwrap().iter().cloned().collect();
@@ -243,11 +246,11 @@ pub(crate) fn model_offered_fetch(app: AppHandle, file: String) {
 /// takes it up again.
 pub(crate) fn fetch(app: &AppHandle, index: usize) {
     let app = app.clone();
-    std::thread::spawn(move || fetch_now(&app, index));
+    std::thread::spawn(move || fetch_now(&app, index, false));
 }
 
-/// As `fetch`, on this thread: true once the fetch has ended, false at once when one is on.
-fn fetch_now(app: &AppHandle, index: usize) -> bool {
+/// As `fetch`, on this thread: true once the fetch has ended, false at once when one is on. `resumed`: as above.
+fn fetch_now(app: &AppHandle, index: usize, resumed: bool) -> bool {
     let shell = app.state::<Shell>();
     // The list read once: its address and the file it is kept as are one model's, whatever is
     // read again meanwhile.
@@ -290,6 +293,7 @@ fn fetch_now(app: &AppHandle, index: usize) -> bool {
         });
         let shell = app.state::<Shell>();
         freed(&shell, file, &outcome);
+        let told = model::told(&outcome, resumed);
         let outcome = outcome.map_err(|failed| failed.to_string());
         if let Err(why) = &outcome {
             tracing::error!(detail = %why, "shell.model_fetch_failed");
@@ -297,7 +301,9 @@ fn fetch_now(app: &AppHandle, index: usize) -> bool {
         // The one the transcripts are made with: those in line follow it. Another is chosen
         // in Settings, the choice the user's (D37).
         let chosen = shell.settings().model == to;
-        tell(app, &words::fetched(&outcome, chosen, shell.language()));
+        if told {
+            tell(app, &words::fetched(&outcome, chosen, shell.language()));
+        }
         if outcome.is_err() {
             let text = words::download(shell.language(), published().bytes, published().host);
             label(app, Some(text), true);
@@ -391,12 +397,14 @@ pub(crate) fn first_models(shell: &Shell) -> Vec<(String, u64)> {
         .collect()
 }
 
-/// The files to fetch one after the other, by the thread that does: none, no thread does.
-static QUEUE: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new(None);
+/// The files to fetch one after the other, each with whether a start takes it up, by the thread that does: none, no
+/// thread does.
+static QUEUE: std::sync::Mutex<Option<Vec<(String, bool)>>> = std::sync::Mutex::new(None);
 
 /// Fetches `files` one after the other in the background, each once the fetch that is on has ended (D221).
 /// Asked while a queue runs, they join it. One no longer asked for when its turn comes is left out.
-fn queued(app: &AppHandle, files: Vec<String>) {
+fn queued(app: &AppHandle, files: Vec<String>, resumed: bool) {
+    let files: Vec<(String, bool)> = files.into_iter().map(|file| (file, resumed)).collect();
     let mut queue = QUEUE.lock().unwrap();
     if let Some(waiting) = queue.as_mut() {
         return waiting.extend(files);
@@ -406,14 +414,14 @@ fn queued(app: &AppHandle, files: Vec<String>) {
     let app = app.clone();
     std::thread::spawn(move || {
         loop {
-            let next = {
+            let (next, resumed) = {
                 let mut queue = QUEUE.lock().unwrap();
                 match queue.as_mut().filter(|waiting| !waiting.is_empty()) {
                     Some(waiting) => waiting.remove(0),
                     None => return *queue = None,
                 }
             };
-            while model::asked(&models_folder()).contains(&next) && !file_fetched(&app, &next) {
+            while model::asked(&models_folder()).contains(&next) && !file_fetched(&app, &next, resumed) {
                 std::thread::sleep(Duration::from_millis(200));
             }
         }
@@ -422,17 +430,17 @@ fn queued(app: &AppHandle, files: Vec<String>) {
 
 /// The file asked for, fetched as what it is: true once ended, false when another fetch is on. Here already, or
 /// no longer listed, it is asked for no more.
-fn file_fetched(app: &AppHandle, file: &str) -> bool {
+fn file_fetched(app: &AppHandle, file: &str, resumed: bool) -> bool {
     let to = models_folder().join(file);
     if to.is_file() {
         model::ended(&to, &Ok(()));
         return true;
     }
     if file == llm::MODEL {
-        return llm_fetch_now(app);
+        return llm_fetch_now(app, resumed);
     }
     if let Some(index) = offered().iter().position(|listed| model::file(&listed.published) == file) {
-        return fetch_now(app, index);
+        return fetch_now(app, index, resumed);
     }
     if let Some(wanted) = voices_files().iter().find(|published| model::file(published) == file) {
         return voices_fetch_now(app, wanted);
@@ -448,7 +456,7 @@ pub(crate) fn first_fetch(app: AppHandle) {
     let files: Vec<String> = first_models(&app.state::<Shell>()).into_iter().map(|(file, _)| file).collect();
     // Kept before the first is fetched: a quit between two of them loses none.
     model::ask(&models_folder(), &files);
-    queued(&app, files);
+    queued(&app, files, false);
 }
 
 /// At a start, the files the person asked for that a quit or a cut left unfinished are taken up, and no other
@@ -456,6 +464,6 @@ pub(crate) fn first_fetch(app: AppHandle) {
 pub(crate) fn first_resumed(app: &AppHandle) {
     let files = model::asked(&models_folder());
     if !files.is_empty() {
-        queued(app, files);
+        queued(app, files, true);
     }
 }

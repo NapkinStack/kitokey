@@ -132,6 +132,12 @@ pub fn ended(to: &Path, outcome: &Result<(), Failed>) {
     }
 }
 
+/// Whether the person is told how a fetch ended. One taken up at a start with no gesture, cut again — the network
+/// away —, is said to the log alone: it is taken up once more at the next (D221).
+pub fn told(outcome: &Result<(), Failed>, resumed: bool) -> bool {
+    !(resumed && matches!(outcome, Err(Failed::Cut(_))))
+}
+
 /// The files being written now, and the word that one no longer is.
 static WRITING: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
 static WRITTEN: std::sync::Condvar = std::sync::Condvar::new();

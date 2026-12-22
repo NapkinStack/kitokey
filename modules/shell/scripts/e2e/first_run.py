@@ -5,6 +5,7 @@ import hashlib
 import http.server
 import os
 import shutil
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -183,7 +184,7 @@ def first_fetch_resumed(now: dt.datetime) -> None:
     print("ED. the downloads asked for, cut by quitting, taken up at the next start, and no other (D221)")
     bodies = {"model.bin": os.urandom(1_200_000), "Qwen3-8B-Q4_K_M.gguf": os.urandom(200_000),
               "seg.onnx": os.urandom(50_000), "emb.onnx": os.urandom(50_000)}
-    asked, pace = [], {"seconds": 0.8}
+    asked, pace = [], {"seconds": 0.8, "away": False}
 
     class Ranged(http.server.BaseHTTPRequestHandler):
         """Each file from where it is asked, 30 kB at a time."""
@@ -194,6 +195,8 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         def do_GET(self) -> None:
             name, taken_up = self.path.lstrip("/"), self.headers.get("Range")
             asked.append((name, taken_up))
+            if pace["away"]:
+                return self.send_error(503)
             start = int(taken_up.removeprefix("bytes=").rstrip("-")) if taken_up else 0
             rest = bodies[name][start:]
             self.send_response(206 if taken_up else 200)
@@ -213,10 +216,10 @@ def first_fetch_resumed(now: dt.datetime) -> None:
              for name, body in bodies.items()}
     kept = {"model.bin": "ggml-large-v3-turbo-q8_0.bin"}
 
-    def started(name: str, welcomed: bool) -> tuple[Window, Path]:
+    def started(name: str, welcomed: bool, more: str = "") -> tuple[Window, Path]:
         meetings = WORK / f"resumed-{name}"
         meetings.mkdir(exist_ok=True)
-        window = Window(meetings, "fr_FR.UTF-8", welcomed=welcomed)
+        window = Window(meetings, "fr_FR.UTF-8", more, welcomed=welcomed)
         data = WORK / f"data-resumed-{name}"
         window.env.update(XDG_DATA_HOME=str(data), KITOKEY_SPEECH=str(WORK / "nowhere"),
                           KITOKEY_MODEL_PUBLISHED=named["model.bin"], KITOKEY_LLM_PUBLISHED=named["Qwen3-8B-Q4_K_M.gguf"],
@@ -270,7 +273,17 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         wait_for(browser, lambda _: cut(folder) > 0, 10)
     held = cut(folder)
     asked.clear()
-    pace["seconds"] = 0
+    pace.update(seconds=0, away=True)
+    notified = WORK / "notified-resumed"
+    monitor = subprocess.Popen(["dbus-monitor", "--session", "interface='org.freedesktop.Notifications',member='Notify'"],
+                               stdout=open(notified, "w"), stderr=subprocess.DEVNULL)
+    window, folder = started("one", welcomed=True)
+    with window as browser:
+        away = wait_for(browser, lambda _: asked, 10)
+        # Time for a notification to follow, were it to.
+        time.sleep(1)
+    pace["away"] = False
+    asked.clear()
     window, folder = started("one", welcomed=True)
     with window as browser:
         came = wait_for(browser, lambda _: whole(folder, ["model.bin"]), 20)
@@ -278,4 +291,21 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         time.sleep(2)
         check("one model asked for from Settings and cut by quitting: that one taken up, no other asked for (D221 1)",
               came and held > 0 and asked == [("model.bin", f"bytes={held}-")], (held, asked, sorted(p.name for p in folder.iterdir())))
+        ready = wait_for(browser, lambda _: "Modèle prêt" in notified.read_text(), 5)
+    monitor.terminate()
+    monitor.wait(timeout=10)
+    check("the server away at a start: what is taken up is asked for and its failure not notified, its end at the next start is (D221)",
+          away and ready and "Échec" not in notified.read_text(), (away, ready, notified.read_text()[-600:]))
+    asked.clear()
+    window, folder = started("rest", welcomed=False, more="voices = false\n")
+    folder.mkdir(parents=True)
+    (folder / kept["model.bin"]).write_bytes(bodies["model.bin"])
+    with window as browser:
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-promise #first-next"), 10)
+        size = browser.execute_script("return document.getElementById('first-next').textContent.replace(/\\s/g, ' ')")
+        press(browser, "first-next")
+        came = wait_for(browser, lambda _: whole(folder, ["Qwen3-8B-Q4_K_M.gguf"]), 10)
+        time.sleep(1)
+        check("a model here already and the voices' step off: neither in the size said, neither asked for (D221 1)",
+              came and size == "Télécharger (200 ko)" and asked == [("Qwen3-8B-Q4_K_M.gguf", None)], (size, asked))
     server.shutdown()
