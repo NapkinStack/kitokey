@@ -28,7 +28,7 @@ it contacts · orange: who reads its events, one JSON object per line.
 # meeting it was tried on (cycle 01, D5). The key is read from the environment, written nowhere.
 kitokey-summary <session-folder> --provider https://openrouter.ai/api/v1 --model anthropic/claude-sonnet-5.5
 
-# A model on the machine: nothing leaves it, no key — and, on a laptop, fewer of the actions.
+# A model on the machine: nothing leaves it — and, on a laptop, fewer of the actions.
 kitokey-summary <session-folder> --provider http://localhost:11434/v1 --model mistral
 
 # In a structure (D111): the sections of a kind of meeting, minutes/v5 — general, one_to_one,
@@ -97,7 +97,9 @@ stream, the transcript is untouched and the minutes that were there are still th
 that is not minutes is asked for once more first, the same request: with `qwen3:8b` on this
 laptop, one answer in eleven had another form (#366).
 
-An engine asked with no key — Ollama, llama.cpp's server — is asked the minutes in their
+An engine — Ollama, llama.cpp's server, Kitokey's own: one at an address of this computer, key or
+not (Kitokey starts its own with one, D220, #1801), or one asked with no key on the person's
+network — is asked the minutes in their
 sections' shape, a JSON schema of the meeting's title and of each section of its structure
 (`general`'s without one), their title and content: Ollama's `format` on its own route,
 `response_format` on OpenAI's form (D141, #1221: `qwen3:8b` answered a long meeting without its
@@ -118,8 +120,8 @@ each content in Markdown, one action a line, the transcript never copied — as 
 ([structured outputs](https://docs.ollama.com/capabilities/structured-outputs), read 2026-12-05:
 « pass the JSON schema as a string in the prompt »; [ollama#18567](https://github.com/ollama/ollama/issues/18567),
 2026-09-21). Without it, 2 answers of 12 copied the transcript into the actions until cut (S5 at
-36f8f4a2, 2026-12-05); the decider agreed to this change of the request (2026-12-05). A provider
-with a key is asked as before.
+36f8f4a2, 2026-12-05); the decider agreed to this change of the request (2026-12-05). An online
+service, reached with a key, is asked as before.
 `scripts/repro_minutes.py` replays #1221's meeting against an Ollama, outside a sandbox. It fails on an
 answer refused (`answer.not_minutes`) or a run without minutes, and counts an answer cut and asked
 again apart (`answer.cut_retried`); `--recount <log>` gives that verdict again from a replay's log.
