@@ -59,9 +59,10 @@ fn trace() -> String {
 }
 
 /// `info` unless `KITOKEY_LOG` names a level, `off` included — or, for whoever knows them, a filter.
-/// A level reaches this program's own lines only: a library's are never asked for by it.
+/// A level reaches Kitokey's own lines only — this library's and those of the program that uses it,
+/// the voices' too, each crate named `kitokey_…` —: another library's are never asked for by it.
 fn filter() -> EnvFilter {
-    let own = env!("CARGO_CRATE_NAME");
+    let own = "kitokey_";
     let asked = env("LOG").unwrap_or_default();
     let directives = match asked.trim() {
         level @ ("off" | "error" | "warn" | "info" | "debug" | "trace") => format!("off,{own}={level}"),
