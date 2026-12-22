@@ -1,7 +1,12 @@
 //! The engine's model a computer short of memory writes with and fetches first (D226). Alone in its program: the
 //! memory is read once a run.
 
-use std::{fs, io::Write, net::TcpListener, thread};
+use std::{
+    fs,
+    io::{BufRead, BufReader, Write},
+    net::TcpListener,
+    thread,
+};
 
 use kitokey_shell::{
     llm,
@@ -24,6 +29,9 @@ fn a_computer_short_of_memory_fetches_the_smaller_model() {
     thread::spawn(move || {
         for _ in 0..2 {
             let (mut stream, _) = listener.accept().unwrap();
+            // Read whole before the answer: closed on an unread request, Windows aborts the connection (os error 10053).
+            let request = BufReader::new(stream.try_clone().unwrap());
+            assert!(request.lines().any(|line| line.unwrap().is_empty()));
             let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nGGUF");
         }
     });
