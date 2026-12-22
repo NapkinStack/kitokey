@@ -115,4 +115,4 @@ path refused "Ligne {line}\u{a0}: «\u{a0}model\u{a0}» donne le chemin entier d
 path refused "Ligne {line}\u{a0}: «\u{a0}sessions\u{a0}» donne le chemin entier d’un dossier, depuis / ou depuis ~. Corrigez-le."
 path refused "Line {line}: “model” gives a file’s whole path, from / or from ~. Correct it."
 path refused "Line {line}: “sessions” gives a folder’s whole path, from / or from ~. Correct it."
-placeholders of comment 48: in both languages
+placeholders of comment 49: in both languages
