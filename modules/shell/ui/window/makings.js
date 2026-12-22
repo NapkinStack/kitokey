@@ -265,7 +265,7 @@ function downloadControl({ id, verb, bytes, coming = null, busy = false, task, f
 }
 
 // D222: a model on disk — its size, « In use » when it is, and its deletion, asked first (PDR-0008): « Cancel » focused,
-// « Delete » destructive; the model in use says « Recommended » takes its place.
+// « Delete » destructive; the model in use, unless it is the recommended one, says « Recommended » takes its place.
 function deleteControl(item, sizeSaid) {
   const control = element("span", "fetch");
   // Its size, and why a deletion was refused when it was: said where the person looks (WCAG 2.2, 4.1.3).
@@ -278,7 +278,7 @@ function deleteControl(item, sizeSaid) {
   const remove = iconButton("trash-2", fill(words.model_delete_named, name), `delete-${item.dataset.offered}`);
   remove.classList.add("delete");
   remove.addEventListener("click", async () => {
-    const says = fill(words.model_delete_frees, sizeSaid) + (used ? ` ${words.model_delete_in_use}` : "");
+    const says = fill(words.model_delete_frees, sizeSaid) + (used && item.dataset.recommended !== "true" ? ` ${words.model_delete_in_use}` : "");
     const yes = await ask({ title: fill(words.model_delete_ask, name), says, cancel: words.trash_cancel, confirm: words.model_delete_confirm, destructive: true });
     if (!yes) return;
     let refused = false;

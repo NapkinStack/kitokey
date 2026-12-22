@@ -76,7 +76,7 @@ pub struct Window {
     /// Shows: that dialog, what it says (D222). When: its delete button is pressed. At most: two lines.
     /// Placeholders: {} its size.
     pub model_delete_frees: &'static str,
-    /// Shows: that dialog, after what it says (D222). When: the model is the one in use. At most: one line.
+    /// Shows: that dialog, after what it says (D222). When: the model is the one in use, and not the recommended one. At most: one line.
     /// Placeholders: none.
     pub model_delete_in_use: &'static str,
     /// Shows: that dialog, its destructive button (D222, PDR-0008). When: its delete button is pressed. At most:

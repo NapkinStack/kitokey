@@ -336,6 +336,17 @@ def models_listed(now: dt.datetime) -> None:
         check("the turbo's row and the missing model's offer are one fetch", both, browser.execute_script(turbo_row))
         ready = wait_for(browser, lambda b: b.execute_script(turbo_kept) and "Prêt" in (b.execute_script("return document.getElementById('model-state')?.innerText || ''")), 20)
         check("fetched, the model chosen is ready", ready and (models / "ggml-large-v3-turbo-q8_0.bin").read_bytes() == turbo)
+        # D222 c2: another model than the recommended one in use, deleted: the dialog says what takes its place, and it does.
+        choose(browser, "model", str(models / "ggml-small-q8_0.bin"))
+        used = "return !!document.querySelector('[data-offered=\"{}\"] .chip')"
+        wait_for(browser, lambda b: "ggml-small" in window.file.read_text() and b.execute_script(used.format("ggml-small-q8_0.bin")), 10)
+        browser.find_element(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"] .delete').click()
+        says = "return document.querySelector('dialog[open] p')?.textContent ?? ''"
+        warned = wait_for(browser, lambda b: "Recommandé" in b.execute_script(says), 5)
+        browser.find_element(By.CSS_SELECTOR, "dialog[open] .actions .destructive").click()
+        instead = wait_for(browser, lambda b: b.execute_script(used.format("ggml-large-v3-turbo-q8_0.bin")), 10)
+        check("the model in use deleted: « Recommandé » said to take its place, then in use, the file gone from the disk and the settings (D222 2)",
+              warned and instead and not (models / "ggml-small-q8_0.bin").exists() and "ggml-small" not in window.file.read_text(), window.file.read_text())
     server.shutdown()
 
 

@@ -108,13 +108,14 @@ pub(crate) fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: Strin
 }
 
 /// One of the models to download: its file, its size, what it is good for — none when
-/// this build has no sentence for it —, whether it is here.
+/// this build has no sentence for it —, whether it is here, whether it is the default one.
 #[derive(serde::Serialize)]
 pub(crate) struct Offered {
     file: &'static str,
     bytes: u64,
     good: Option<&'static str>,
     here: bool,
+    recommended: bool,
 }
 
 /// The models Settings offer: the list shipped, or the one read again on the user's gesture
@@ -341,6 +342,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
                 bytes: published_at(index).bytes,
                 good: listed.good.map(|good| words::offered_good(shell.language(), good)),
                 here: models_folder().join(model::file(&listed.published)).is_file(),
+                recommended: model::file(&listed.published) == model::file(&model::DEFAULT),
             })
             .collect(),
         language: settings.language.map(Language::code),

@@ -510,6 +510,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     item.dataset.bytes = String(model.bytes);
     item.dataset.size = size(model.bytes, words);
     item.dataset.used = String(shown.model.split(/[\\/]/).pop() === model.file);
+    item.dataset.recommended = String(model.recommended);
     const said_ = element("div", "said");
     said_.append(element("span", "name", item.dataset.name));
     if (model.good) said_.append(element("span", "says", model.good));
