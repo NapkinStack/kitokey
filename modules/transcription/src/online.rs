@@ -5,7 +5,8 @@
 
 use std::time::Duration;
 
-use ureq::http::Uri;
+use serde_json::Value;
+use ureq::http::{Request, Uri};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use crate::{
@@ -24,8 +25,131 @@ pub struct Refused {
     pub why: String,
 }
 
-fn refused<T>(code: &'static str, why: String) -> Result<T, Refused> {
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(&self.why)
+    }
+}
+
+impl std::error::Error for Refused {}
+
+pub fn refused<T>(code: &'static str, why: String) -> Result<T, Refused> {
     Err(Refused { code: Some(code), why })
+}
+
+/// The key the service wants, when it wants one: handed by the shell, written nowhere (ADR-0013).
+pub fn key() -> Option<String> {
+    crate::log::env("PROVIDER_KEY").filter(|key| !key.is_empty())
+}
+
+/// An address on the web, read: its scheme is http or https, and it names a host.
+pub fn web(address: &str) -> Result<Uri, String> {
+    let typed: Uri = address.parse().map_err(|_| "the service's address is not an address".to_string())?;
+    match (typed.scheme_str(), typed.authority()) {
+        (Some("http" | "https"), Some(_)) => Ok(typed),
+        _ => Err("the service's address must start with http:// or https:// and name a host".into()),
+    }
+}
+
+/// What a person named a service by, judged before anything is sent: its address, without the slash
+/// at its end; its host, with its port; and its key, when there is one.
+pub fn named(address: &str, model: &str, key: Option<&str>) -> Result<(String, String, Option<String>), String> {
+    if address.contains(['?', '#', '@']) || address.chars().any(char::is_whitespace) {
+        return Err("the service's address holds more than an address: no query, no fragment, no user or key in it".into());
+    }
+    let address = address.trim_end_matches('/');
+    let typed = web(address)?;
+    if model.trim().is_empty() {
+        return Err("a model is named for the service".into());
+    }
+    // No space either: a header cannot carry it, and the request would fail as if nobody listened.
+    let key = key.filter(|key| !key.is_empty());
+    if key.is_some_and(|key| !key.chars().all(|c| c.is_ascii_graphic())) {
+        return Err("the key holds a space or a character a request cannot carry".into());
+    }
+    // With its port: two services of one host are two engines, never one transcript continued.
+    let host = typed.authority().map(|authority| authority.to_string()).unwrap_or_default();
+    Ok((address.to_string(), host, key.map(str::to_string)))
+}
+
+/// One request sent within `patience`, never sent elsewhere nor through a proxy: the status it was
+/// answered with, and its answer when that is JSON. `host` is what a failure calls the service.
+pub fn asked(
+    method: &str,
+    uri: &str,
+    host: &str,
+    key: Option<&str>,
+    body: Option<(&str, &[u8])>,
+    patience: Duration,
+) -> Result<(u16, Option<Value>), Refused> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .max_redirects(0)
+        .proxy(None)
+        .http_status_as_error(false)
+        .timeout_global(Some(patience))
+        .timeout_connect(Some(CONNECT))
+        .tls_config(tls())
+        .build()
+        .into();
+    let mut request = Request::builder().method(method).uri(uri);
+    if let Some(key) = key {
+        request = request.header("Authorization", format!("Bearer {key}"));
+    }
+    let sent = match body {
+        Some((kind, bytes)) => request
+            .header("Content-Type", kind)
+            .body(bytes)
+            .map_err(ureq::Error::from)
+            .and_then(|request| agent.run(request)),
+        None => request.body(()).map_err(ureq::Error::from).and_then(|request| agent.run(request)),
+    };
+    match sent {
+        Ok(mut response) => Ok((response.status().as_u16(), response.body_mut().read_json().ok())),
+        Err(ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect)) => {
+            refused("provider.unreachable", format!("{host} could not be reached in time"))
+        }
+        Err(ureq::Error::Timeout(_)) => refused("provider.too_slow", format!("{host} did not answer in time")),
+        Err(error) => refused("provider.unreachable", format!("{host} could not be reached: {error}")),
+    }
+}
+
+/// What a status that is no success means, the service's own sentence kept when it refused the
+/// request itself (HTTP 400) and said why.
+pub fn refusal(host: &str, status: u16, answer: &Value) -> Refused {
+    let (code, why) = match status {
+        401 | 403 => ("provider.refused_key", format!("{host} refused the key (HTTP {status})")),
+        402 => ("provider.no_credit", format!("{host} refused for lack of credit (HTTP 402)")),
+        404 => (
+            "provider.unknown_model",
+            format!("{host} does not know this model or this address (HTTP 404)"),
+        ),
+        429 => (
+            "provider.too_many",
+            format!("{host} refused for too many requests or a quota (HTTP 429)"),
+        ),
+        400 if let Some(said) = said(answer) => {
+            // In its own words: no code, a sentence is never read for a cause.
+            return Refused {
+                code: None,
+                why: format!("{host} refused the request (HTTP 400): {said}"),
+            };
+        }
+        300 | 301 | 302 | 303 | 307 | 308 => (
+            "provider.redirected",
+            format!("{host} sent the request elsewhere, and it was not followed (HTTP {status})"),
+        ),
+        500..=599 => ("provider.down", format!("{host} failed (HTTP {status})")),
+        _ => ("provider.failed", format!("{host} failed (HTTP {status})")),
+    };
+    Refused { code: Some(code), why }
+}
+
+/// An answer that is not what the service says it answers.
+pub fn unreadable(host: &str) -> Refused {
+    Refused {
+        code: Some("provider.failed"),
+        why: format!("{host} sent an answer that could not be read"),
+    }
 }
 
 pub struct Service {
@@ -38,28 +162,12 @@ pub struct Service {
 impl Service {
     /// `address` goes up to and without `/audio/transcriptions`, e.g. `https://api.groq.com/openai/v1`.
     pub fn new(address: &str, model: &str, key: Option<&str>) -> Result<Self, String> {
-        if address.contains(['?', '#', '@']) || address.chars().any(char::is_whitespace) {
-            return Err("the service's address holds more than an address: no query, no fragment, no user or key in it".into());
-        }
-        let uri = format!("{}/audio/transcriptions", address.trim_end_matches('/'));
-        let typed: Uri = uri.parse().map_err(|_| "the service's address is not an address".to_string())?;
-        let (Some("http" | "https"), Some(authority)) = (typed.scheme_str(), typed.authority()) else {
-            return Err("the service's address must start with http:// or https:// and name a host".into());
-        };
-        if model.trim().is_empty() {
-            return Err("a model is named for the service".into());
-        }
-        // No space either: a header cannot carry it, and the request would fail as if nobody listened.
-        let key = key.filter(|key| !key.is_empty());
-        if key.is_some_and(|key| !key.chars().all(|c| c.is_ascii_graphic())) {
-            return Err("the key holds a space or a character a request cannot carry".into());
-        }
+        let (address, host, key) = named(address, model, key)?;
         Ok(Service {
-            // With its port: two services of one host are two hearers, never one transcript continued.
-            host: authority.as_str().to_string(),
-            uri,
+            uri: format!("{address}/audio/transcriptions"),
+            host,
             model: model.to_string(),
-            key: key.map(str::to_string),
+            key,
         })
     }
 
@@ -105,76 +213,20 @@ impl Service {
         body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
         // A minute beyond twice the span's length: a service hears faster than the meeting lasted.
         let patience = Duration::from_secs(60) + Duration::from_secs_f64(2.0 * sound.len() as f64 / RATE as f64);
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .max_redirects(0)
-            .proxy(None)
-            .http_status_as_error(false)
-            .timeout_global(Some(patience))
-            .timeout_connect(Some(CONNECT))
-            .tls_config(tls())
-            .build()
-            .into();
-        let mut call = agent
-            .post(&self.uri)
-            .header("Content-Type", format!("multipart/form-data; boundary={boundary}"));
-        if let Some(key) = &self.key {
-            call = call.header("Authorization", format!("Bearer {key}"));
-        }
-        let mut response = match call.send(&body[..]) {
-            Ok(response) => response,
-            Err(ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect)) => {
-                return refused("provider.unreachable", format!("{host} could not be reached in time"));
-            }
-            Err(ureq::Error::Timeout(_)) => return refused("provider.too_slow", format!("{host} did not answer in time")),
-            Err(error) => return refused("provider.unreachable", format!("{host} could not be reached: {error}")),
-        };
-        match response.status().as_u16() {
-            200 => {}
-            status @ (401 | 403) => return refused("provider.refused_key", format!("{host} refused the key (HTTP {status})")),
-            402 => return refused("provider.no_credit", format!("{host} refused for lack of credit (HTTP 402)")),
-            404 => {
+        let form = format!("multipart/form-data; boundary={boundary}");
+        let (status, answer) = asked("POST", &self.uri, host, self.key.as_deref(), Some((&form, &body)), patience)?;
+        if status != 200 {
+            let answer = answer.unwrap_or_default();
+            // Refused without saying why: the likeliest cause, a model without times.
+            if status == 400 && said(&answer).is_none() {
                 return refused(
-                    "provider.unknown_model",
-                    format!("{host} does not know this model or this address (HTTP 404)"),
+                    "provider.no_times",
+                    format!("{host} refused the request (HTTP 400): choose a model that gives each segment's times"),
                 );
             }
-            429 => {
-                return refused(
-                    "provider.too_many",
-                    format!("{host} refused for too many requests or a quota (HTTP 429)"),
-                );
-            }
-            // What the service said of it, when it says it as OpenAI does — a prompt too long, a
-            // format it does not give —; otherwise the likeliest cause, a model without times.
-            400 => {
-                let answer: serde_json::Value = response.body_mut().read_json().unwrap_or_default();
-                return match said(&answer) {
-                    // In its own words: no code, a sentence is never read for a cause.
-                    Some(said) => Err(Refused {
-                        code: None,
-                        why: format!("{host} refused the request (HTTP 400): {said}"),
-                    }),
-                    None => refused(
-                        "provider.no_times",
-                        format!("{host} refused the request (HTTP 400): choose a model that gives each segment's times"),
-                    ),
-                };
-            }
-            status @ (300 | 301 | 302 | 303 | 307 | 308) => {
-                return refused(
-                    "provider.redirected",
-                    format!("{host} sent the request elsewhere, and it was not followed (HTTP {status})"),
-                );
-            }
-            status @ 500..=599 => return refused("provider.down", format!("{host} failed (HTTP {status})")),
-            status => return refused("provider.failed", format!("{host} failed (HTTP {status})")),
+            return Err(refusal(host, status, &answer));
         }
-        let Ok(answer) = response.body_mut().read_json::<serde_json::Value>() else {
-            return refused("provider.failed", format!("{host} sent an answer that could not be read"));
-        };
-        if !answer.is_object() {
-            return refused("provider.failed", format!("{host} sent an answer that could not be read"));
-        }
+        let answer = answer.filter(Value::is_object).ok_or_else(|| unreadable(host))?;
         let Some(segments) = answer["segments"].as_array() else {
             return refused("provider.no_times", format!("{host} gives no times: choose another model"));
         };
@@ -202,7 +254,7 @@ impl Service {
 /// the window: its controls and spaces collapsed, the marks that reorder or hide text (bidi
 /// overrides and isolates, zero widths) taken out, at most 200 characters — it is the service's
 /// text, never trusted to be short or plain.
-fn said(answer: &serde_json::Value) -> Option<String> {
+fn said(answer: &Value) -> Option<String> {
     let message = answer["error"]["message"].as_str().or_else(|| answer["error"].as_str())?;
     let hidden = |c: &char| matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}');
     let message: String = message.chars().filter(|c| !hidden(c)).collect();
@@ -225,8 +277,7 @@ impl Engine for Service {
     }
 
     fn hear(&mut self, sound: &[f32], language: Option<&str>, context: Option<&str>) -> std::io::Result<Vec<Segment>> {
-        self.ask(sound, language, context)
-            .map_err(|refused| std::io::Error::other(refused.why))
+        self.ask(sound, language, context).map_err(std::io::Error::other)
     }
 }
 
