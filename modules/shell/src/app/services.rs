@@ -84,7 +84,7 @@ pub(crate) async fn services_offered(shell: State<'_, Shell>, name: String) -> R
 
 /// A service's models for the summary, asked with the key the user typed — or the one kept for its
 /// host —: the key tested at once (D95). Only the ids come back; nothing is kept, the key never
-/// logged. Refused, the cause in the Tester's own sentence.
+/// logged. Refused, the cause in the Tester's own sentence; none to offer, said too, never an empty list (D224).
 #[tauri::command]
 pub(crate) async fn minutes_models(shell: State<'_, Shell>, provider: String, key: Option<String>) -> Result<Vec<String>, Told> {
     let host = providers::host(provider.trim()).ok_or_else(|| shell.told(Failure::BadAddress, "no provider's address"))?;
@@ -101,10 +101,14 @@ pub(crate) async fn minutes_models(shell: State<'_, Shell>, provider: String, ke
     })
     .await
     .map_err(|error| shell.told(Failure::Unexpected, error))?;
-    listed.map_err(|cause| {
+    let models = listed.map_err(|cause| {
         tracing::warn!(cause = ?cause, "shell.models_refused");
         words::test_caused(cause, "", shell.language(), shell.settings().developer)
-    })
+    })?;
+    if models.is_empty() {
+        return Err(shell.told(Failure::NoneListed, "no model listed for the minutes"));
+    }
+    Ok(models)
 }
 
 /// Who hears, when a service does (D43): its address and model saved, the user's agreement to its

@@ -42,8 +42,12 @@ struct State {
     heard: Heard,
     /// The meeting's side's loudest since the test sound was asked.
     peak: Option<f32>,
-    /// The last line of its error stream, once its output closed.
+    /// The last line of its error stream, so far.
     complaint: Option<String>,
+    /// Its output and its error stream were read to their end.
+    read: bool,
+    /// When the program was first seen ended.
+    gone: Option<Instant>,
 }
 
 /// The program listening, for as long as the panel shows.
@@ -55,6 +59,9 @@ pub struct SoundCheck {
 
 /// How long the program is given to stop once told, before it is killed: `recording/v1` promises one second.
 const STOPS_WITHIN: Duration = Duration::from_secs(1);
+
+/// How long an ended program's streams are waited for: another process may have inherited them, and keep them open.
+const READ_WITHIN: Duration = Duration::from_secs(1);
 
 impl SoundCheck {
     /// Starts the program listening — the microphone the user chose, or none for Auto. What it says is
@@ -76,17 +83,20 @@ impl SoundCheck {
         let input = program.stdin.take();
         let state = Arc::new(Mutex::new(State::default()));
         // Its error stream read as it comes, so that it never fills: the last line is its sentence.
+        let told = state.clone();
         let complaint = thread::spawn(move || {
             let lines = BufReader::new(errors).lines().map_while(Result::ok);
-            lines.filter(|line| !line.trim().is_empty()).last()
+            for line in lines.filter(|line| !line.trim().is_empty()) {
+                told.lock().unwrap().complaint = Some(line);
+            }
         });
         let told = state.clone();
         thread::spawn(move || {
             for line in BufReader::new(output).lines().map_while(Result::ok) {
                 heard(&mut told.lock().unwrap(), &line);
             }
-            let complaint = complaint.join().ok().flatten();
-            told.lock().unwrap().complaint = complaint;
+            let _ = complaint.join();
+            told.lock().unwrap().read = true;
         });
         Ok(Self {
             program: Mutex::new(program),
@@ -95,12 +105,14 @@ impl SoundCheck {
         })
     }
 
-    /// What the panel shows now.
+    /// What the panel shows now. The program is said ended once all it said is read: its sentence is
+    /// its last word, read on another thread than the one that sees it end (#916).
     pub fn now(&self) -> Heard {
         let ended = self.program.lock().unwrap().try_wait().ok().flatten();
         let mut state = self.state.lock().unwrap();
         if let Some(status) = ended
             && !state.heard.ended
+            && (state.gone.get_or_insert_with(Instant::now).elapsed() > READ_WITHIN || state.read)
         {
             state.heard.ended = true;
             if !status.success() {

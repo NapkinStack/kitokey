@@ -36,14 +36,17 @@ function cameOf(total, missing, coming) {
 }
 
 // How far the engines came, of `total` bytes, read from the shell while a screen of the first run shows (`makings`):
-// screen (1)'s progress and its sizes, screen (2)'s chip.
+// screen (1)'s progress and its sizes, screen (2)'s chip. `firstShare` is the last share read, null while nothing comes.
+let firstShare = null;
 function firstFetching(words, total) {
+  firstShare = 0;
   const { invoke } = window.__TAURI__.core;
   const poll = setInterval(async () => {
     if (!document.querySelector("#welcome > .first-run")) return clearInterval(poll);
     const read = await invoke("makings").catch(() => null);
     if (!read) return;
     const { held, share } = cameOf(total, read.first_bytes, read.model_fetching);
+    firstShare = share;
     const bar = document.getElementById("first-progress");
     if (bar) {
       bar.setAttribute("aria-valuenow", String(share));
@@ -53,10 +56,7 @@ function firstFetching(words, total) {
       bar.setAttribute("aria-valuetext", said.textContent);
     }
     const chip = document.getElementById("first-engines");
-    if (chip) {
-      chip.textContent = fill(words.first_engines, share);
-      chip.hidden = false;
-    }
+    if (chip) chip.textContent = fill(words.first_engines, share);
   }, 250);
 }
 
@@ -66,6 +66,7 @@ async function showFirstRun(words) {
   const { invoke } = window.__TAURI__.core;
   const read = await invoke("makings").catch(() => null);
   const missing = read?.first_bytes ?? 0;
+  firstShare = null;
   const made = element("section", "first-run");
   made.id = "first-promise";
   const heading = element("h1", "", words.first_title);
@@ -138,9 +139,10 @@ function showFirstSound(words, back) {
   const { invoke } = window.__TAURI__.core;
   const made = element("section", "first-run");
   made.id = "first-sound";
-  const chip = element("span", "chip accent", "");
+  // Drawn with the screen, never after: it would push « Continue » down under the click (#1818).
+  const chip = element("span", "chip accent", fill(words.first_engines, firstShare ?? 0));
   chip.id = "first-engines";
-  chip.hidden = true;
+  chip.hidden = firstShare === null;
   const heading = element("h1", "", words.first_sound_title);
   heading.id = "first-sound-heading";
   heading.tabIndex = -1;

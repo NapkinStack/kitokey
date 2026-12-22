@@ -1,6 +1,15 @@
 "use strict";
 // The language just chosen in Settings (D64): focused again once the page is drawn in it.
 let focusLanguage = false;
+// « Après un enregistrement » asked by the first summary's offer (D227): brought in view, its choice focused, once drawn.
+let afterAsked = false;
+function afterFocused() {
+  const title = afterAsked && document.getElementById("after-title");
+  afterAsked = false;
+  if (!title) return;
+  title.closest("section").scrollIntoView();
+  document.querySelector("#settings [aria-labelledby=after-title] input:checked")?.focus({ preventScroll: true });
+}
 // The tab `#/settings/<tab>` asks for, the first otherwise (D123).
 const SETTINGS_TABS = ["recording", "listening", "sharing", "storage", "general"];
 function settingsTab() {
@@ -8,7 +17,7 @@ function settingsTab() {
   return SETTINGS_TABS.includes(asked) ? asked : SETTINGS_TABS[0];
 }
 
-function showSettings(shown, minutes, words, engines = null, services = { minutes: [], transcription: [] }) {
+function showSettings(shown, minutes, words, engines = null) {
   const page = document.getElementById("settings");
   const locked = shown.unreadable !== null;
   // Saved or not, the page is drawn again from what the shell holds; a failure stays said.
@@ -56,9 +65,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   made.setAttribute("role", "radiogroup");
   made.setAttribute("aria-labelledby", "after-title");
   after.append(afterTitle, made);
-  // The voices step after a call, and its question (ADR-0023, D202): on by default, ending « Moteurs », under the models.
-  // Not in « Après un enregistrement » as D201's board 6 drew it: there it pushed the models past the Store shot's frame
-  // (D123, D176), noted in the design backlog.
+  // The voices step after a call, and its question (ADR-0023, D202): on by default, under the engine that tells them (D223).
   const told = element("label", "row");
   const toldBox = element("input");
   toldBox.type = "checkbox";
@@ -132,8 +139,6 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     sending.append(kept, none, opening, adding);
   }
 
-  const models = element("section", "card group");
-  models.append(element("h2", "", words.models_title), element("p", "says", words.models_intro));
   // The first run's assistant again, the current setting chosen (D58).
   const redo = element("div", "row");
   const redoSaid = element("span", "said");
@@ -144,26 +149,36 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   redoButton.disabled = locked;
   redoButton.addEventListener("click", () => (location.hash = "#/welcome/again"));
   redo.append(redoSaid, redoButton);
-  const step = element("div", "step");
   // Who hears (D95): on this computer — a Whisper model, or Apple's SpeechAnalyzer — or a service
   // named, its key tested at once, then one of its models; an address of one's own under « Avancé ».
-  const title = element("span", "name", words.transcription);
-  title.id = "transcription-title";
   // The services that hear, offered by name as the minutes' are (D63); any other, an address of the user's.
   const presetOf = (text) => shown.hearing.findIndex((hearing) => hearing.address === text);
   const preset = shown.engine === "service" ? presetOf(shown.transcription_provider) : -1;
   const own = shown.engine === "service" && preset < 0;
-  // With the engines read (D149, v5's p-settings): Auto, on this computer or a service, one segmented choice — Auto
-  // chosen is saved at once; the others show their setup. Auto is the default Whisper model, named by no setting.
-  const isAuto = !!engines && shown.engine === "whisper" && engines.model === engines.auto_hearing.model;
-  const savedWay = shown.engine === "service" ? "online" : isAuto ? "auto" : "here";
-  const [way, autoRadio, hereRadio, awayRadio] = engines
-    ? guidedSeg("transcription", words, guided.transcription.chosen.way ?? savedWay, locked)
-    : [null, null, ...guidedWhere("transcription", words, guided.transcription.chosen.way ?? savedWay, locked).slice(1)];
-  const hearWay = engines ? way : hereRadio.closest(".choices");
-  const hearToday = element("p", "says");
-  hearToday.id = "transcription-today";
-  hearToday.textContent = words.engine_auto_today;
+  const hostOf = (text) => { try { return new URL(text).host; } catch { return ""; } };
+  // This computer's own host needs no agreement: nothing of the meeting leaves it.
+  // The whole host, its port aside: `localhost.example` or `127.example` is elsewhere. The shell
+  // judges again (`providers::local`); this only spares the agreement where none is needed.
+  const isHere = (host) => /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?$/i.test(host);
+  // Two cards (D223), this computer's saved at once, the service's by its form's « Enregistrer ».
+  const savedWay = shown.engine === "service" ? "online" : "here";
+  const apple = shown.engine === "speechanalyzer";
+  const file = shown.model.split(/[\\/]/).pop();
+  const chosen = shown.models.find((model) => model.path === shown.model);
+  const listed = shown.offered.find((model) => model.file === file);
+  // « Changer de modèle »: this computer's models and those to download, folded at rest, left as the person leaves them.
+  const change = guidedButton("transcription-change", words.place_change, locked);
+  change.setAttribute("aria-controls", "transcription-on-computer");
+  // « Configurer… »: the card chosen, its form opened in place, the focus on its first field.
+  const setup = guidedButton("transcription-setup", words.place_set_up, locked);
+  for (const button of [change, setup]) button.classList.add("small");
+  const [hearWay, hereRadio, awayRadio] = placeCards({
+    job: "transcribe", path: "transcription", words, locked, way: guided.transcription.chosen.way ?? savedWay,
+    here: { state: apple || chosen ? "ready" : listed ? "download" : "none", bytes: listed?.bytes, model: apple ? words.engine_apple : spoken(file), button: change },
+    online: savedWay === "online" && shown.transcription_model
+      ? { state: "ready", model: modelSaid(shown.transcription_model), button: setup, leaves: !isHere(hostOf(shown.transcription_provider)) }
+      : { state: "setup", button: setup },
+  });
   const row = element("div", "row");
   const label = element("label", "name", words.model_name);
   label.htmlFor = "model";
@@ -180,7 +195,8 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     pick.title = missing.textContent;
   }
   for (const model of shown.models) {
-    const option = element("option", "", `${spoken(model.name)} (${fill(words.installed, size(model.bytes, words))})`);
+    const named = `${spoken(model.name)} (${fill(words.installed, size(model.bytes, words))})`;
+    const option = element("option", "", model.name === engines?.auto_hearing.model ? fill(words.place_recommended, named) : named);
     option.value = model.path;
     option.selected = model.path === shown.model;
     pick.append(option);
@@ -217,30 +233,17 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     option.selected = shown.engine === "speechanalyzer";
     pick.append(option);
   }).catch(() => {});
-  // On this computer, chosen at once; while a service hears, with « Enregistrer » — going through
-  // the list, with the keyboard's arrows too, never changes who hears (D25).
-  const hereSave = guidedButton("transcription-here-save", words.save, false, locked);
-  hereSave.hidden = shown.engine !== "service";
+  // On this computer, chosen at once.
   const chooseHere = () => {
-    // The way the person took stays theirs (D149): Auto's own model chosen here keeps « Sur cet ordinateur » shown.
-    if (engines) guided.transcription.chosen.way = "here";
     if (pick.value !== "speechanalyzer") return save({ model: pick.value });
     if (appleHere) return save({ engine: "speechanalyzer" });
     // Not chosen until its model is on the Mac: the gesture comes first, never the download.
     fetchApple.hidden = false;
     fetchApple.focus();
   };
-  pick.addEventListener("change", () => {
-    if (shown.engine !== "service") chooseHere();
-  });
-  hereSave.addEventListener("click", chooseHere);
+  pick.addEventListener("change", chooseHere);
   // A service (D43): nothing sent of a meeting before the user agreed to its host; a host on this
   // computer needs no agreement.
-  const hostOf = (text) => { try { return new URL(text).host; } catch { return ""; } };
-  // This computer's own host needs no agreement: nothing of the meeting leaves it.
-  // The whole host, its port aside: `localhost.example` or `127.example` is elsewhere. The shell
-  // judges again (`providers::local`); this only spares the agreement where none is needed.
-  const isHere = (host) => /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?$/i.test(host);
   const agreement = (id) => {
     const wrap = element("label", "row");
     const box = element("input");
@@ -272,14 +275,14 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   const hearing = () => shown.hearing[Number(servicePick.value)];
   const [keyWrap, serviceKey] = guidedField("transcription-key", words.service_key, "password", "", locked);
   serviceKey.autocomplete = "off";
-  const keyTest = guidedButton("transcription-key-test", words.key_test, false, locked);
+  const keyTest = guidedButton("transcription-key-test", words.key_test, locked);
   const keySaid = element("p", "says");
   keySaid.id = "transcription-key-said";
   keySaid.setAttribute("role", "status");
   const [modelsWrap, serviceModels] = guidedList("transcription-models", words.service_model, locked);
   chosenKeeps("transcription", serviceModels, () => servicePick.value);
   const [agreeWrap, agreeBox, agreeHost, agreeShown] = agreement("transcription-agreed");
-  const saveService = guidedButton("transcription-save", words.service_save, true, locked);
+  const saveService = guidedButton("transcription-save", words.service_save, locked);
   // One « Enregistrer » and one agreement at a time (#860): the service's, « Avancé » folded; unfolded,
   // its own, which saves what the page shows.
   let listedShown = false;
@@ -332,7 +335,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     ownAgreeBox.checked = false;
     keyed.shown();
   });
-  const ownSave = guidedButton("transcription-own-save", words.service_save, false, locked);
+  const ownSave = guidedButton("transcription-own-save", words.service_save, locked);
   const [hearToggle, hearAdvanced] = guidedAdvanced("transcription", words, own, [addressWrap, modelWrap, ownAgreeWrap, ownSave]);
   hearToggle.addEventListener("click", () => {
     paintSaves();
@@ -427,9 +430,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   const service = element("div", "fields");
   service.id = "transcription-away";
   service.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, agreeWrap, saveService, hearToggle, hearAdvanced, testService, serviceSaid);
-  row.append(label, pick, hereSave);
-  const here = element("p", "status here", words.on_this_computer);
-  here.append(element("code", "tag", words.builtin));
+  row.append(label, pick);
   // The language meetings are spoken in, unless one says its own (D65): detected by default.
   const spokenRow = element("div", "row");
   const spokenLabel = element("label", "name", words.meetings_language);
@@ -443,7 +444,6 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     spokenPick.append(option);
   };
   // SpeechAnalyzer hears French and English and detects none: those two, or the system's (D64).
-  const apple = shown.engine === "speechanalyzer";
   const heard = shown.languages.filter(([code]) => !apple || code === "fr" || code === "en");
   spokenAdd("", apple ? words.language_as_system : words.language_detected);
   for (const [code, said] of heard) spokenAdd(code, said);
@@ -457,46 +457,45 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   spokenPick.addEventListener("change", () => save({ meeting_language: spokenPick.value }));
   spokenRow.append(spokenLabel, spokenPick);
   const [spokenToggle, spokenPanel] = languageFolded(words, spokenRow, spokenPick);
-  // The transcription model's state, under its choice: there and ready; else said, and offered, by
-  // paintModel — a line of this step, no card of its own (D95, #782).
-  const chosen = shown.models.find((model) => model.path === shown.model);
+  // The transcription model not here: said, and offered, by paintModel — a line of this step, no card of its own (D95,
+  // #782). Here, its card says « Prêt »: once (D223).
   const state = element("div", "row state");
   const stateSaid = element("div", "said");
-  stateSaid.append(
-    element("span", "name", words.model_state),
-    element("span", "says", chosen ? fill(words.model_here, size(chosen.bytes, words)) : ""),
-  );
+  stateSaid.append(element("span", "name", words.model_state), element("span", "says"));
   state.append(stateSaid);
-  if (chosen) state.append(readySaid(words.model_ready));
-  else state.dataset.missing = "true";
   state.id = "model-state";
+  if (!chosen && !apple) state.dataset.missing = "true";
   paintModel(state);
   const hereBox = element("div");
   hereBox.id = "transcription-on-computer";
-  // The segmented choice already says « Sur cet ordinateur » (D149): no status repeating it under it.
-  hereBox.append(row, speech, ...(engines ? [] : [here]));
-  // The model's state under Auto too: its download offered there when Auto's model is not here yet.
+  hereBox.append(row, speech);
   const drawWhere = () => {
-    hereBox.hidden = !hereRadio.checked;
+    const open = guided.transcription.chosen.open === true;
+    change.setAttribute("aria-expanded", String(open));
+    change.hidden = !hereRadio.checked;
+    hereBox.hidden = !hereRadio.checked || !open;
     service.hidden = !awayRadio.checked;
-    hearToday.hidden = !autoRadio?.checked;
-    state.hidden = awayRadio.checked;
+    setup.hidden = awayRadio.checked;
+    state.hidden = awayRadio.checked || !state.dataset.missing;
   };
-  for (const radio of [hereRadio, awayRadio]) {
-    radio.addEventListener("change", () => {
-      guided.transcription.chosen.way = radio.value;
-      drawWhere();
-    });
-  }
-  if (autoRadio) {
-    const autoChanged = autoSaved(way, autoRadio, guided.transcription.chosen, () => save({ auto: "transcribe" }));
-    autoRadio.addEventListener("change", () => {
-      drawWhere();
-      autoChanged();
-    });
-  }
+  change.addEventListener("click", () => {
+    guided.transcription.chosen.open = guided.transcription.chosen.open !== true;
+    drawWhere();
+  });
+  setup.addEventListener("click", () => {
+    awayRadio.click();
+    servicePick.focus();
+  });
+  awayRadio.addEventListener("change", () => {
+    guided.transcription.chosen.way = "online";
+    drawWhere();
+  });
+  const hereChanged = waySaved(hearWay, hereRadio, guided.transcription.chosen, () => savedWay === "online" && save({ here: "transcribe" }));
+  hereRadio.addEventListener("change", () => {
+    drawWhere();
+    hereChanged();
+  });
   drawWhere();
-  step.append(title, hearWay, hearToday, state, hereBox, service, spokenToggle, spokenPanel);
   // The short list of models to download, each said by what it is good for (D37).
   const offered = element("ul", "offered");
   offered.id = "offered";
@@ -519,17 +518,6 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     item.append(said_, element("span", "state"));
     offered.append(item);
   }
-  // The model Kitokey's own engine writes the minutes with (D143, D219): here, or offered while it is not.
-  const engineRow = element("li", "row");
-  engineRow.id = `row-${minutes.llm_model}`;
-  engineRow.dataset.offered = minutes.llm_model;
-  engineRow.dataset.by = "engine";
-  engineRow.dataset.name = modelSaid(minutes.llm_model);
-  engineRow.dataset.size = words.offered_llm_size;
-  const engineSaid = element("div", "said");
-  engineSaid.append(element("span", "name", engineRow.dataset.name), element("span", "says", words.offered_llm_good));
-  engineRow.append(engineSaid, element("span", "state"));
-  offered.append(engineRow);
   // The list read again when Settings open, with no button (D221): refused, said here once, under
   // the panel's fold so that it is seen folded too (#826).
   const refreshed = element("p", "says", listRefused ? words.offered_refresh_failed : "");
@@ -552,10 +540,23 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   offeredToggle.addEventListener("click", () => unfoldOffered(!offeredOpen));
   unfoldOffered(offeredOpen);
   hereBox.append(offeredToggle, ...offeredPanel, refreshed);
-  paintOffered(offered);
-  const minutesStep = minutesRow(minutes, words, locked, engines, services.minutes ?? [], (job) => save({ auto: job }));
-  models.append(step, minutesStep, element("p", "says", words.models_note), told);
-
+  paintOffered(offered.children);
+  // The voices' two files, on the meeting's page's own control (#1795): its size beside it, never twice on the card.
+  const { name: voicesModel, here: voicesHere } = shown.voices_model;
+  const voicesFetched = element("span", "voices-offer");
+  const voicesFailed = element("p", "says");
+  voicesFailed.id = "voices-fetch-said";
+  voicesFailed.setAttribute("role", "status");
+  const [voicesCard] = placeCards({ job: "voices", path: "voices", words, here: { state: voicesHere ? "ready" : "download", model: voicesModel, button: voicesFetched } });
+  paintVoicesCard(voicesFetched, voicesFailed);
+  const minutesBlock = minutesRow(minutes, words, locked, () => save({ here: "write" }));
+  minutesBlock.append(element("p", "says", words.models_note));
+  // A block for each step (D223): who hears, who tells the voices apart — their question under their card —, who writes.
+  const engineBlocks = [
+    placeBlock("transcription", words.transcription, words.transcription_says, hearWay, state, hereBox, service, spokenToggle, spokenPanel),
+    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCard, voicesFailed, told),
+    minutesBlock,
+  ];
 
   const more = element("section", "card group");
   more.append(element("h2", "", words.general_title));
@@ -932,7 +933,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     words.settings,
     [
       ["recording", recordingName, card(recordingName, remind, check, offer, keys)],
-      ["listening", listeningName, [after, models, formatsSection(words, locked)]],
+      ["listening", listeningName, [...engineBlocks, after, formatsSection(words, locked)]],
       ["sharing", sharingName, card(sharingName, sending, exporting)],
       ["storage", storageName, card(words.storage_title, where, keep)],
       ["general", generalName, more],

@@ -11,7 +11,7 @@ asks. Privacy policy's URL, each listing its language's: <https://kitokey.com/en
 
 ## Screenshots
 
-Made by the window's e2e, scenario CH `store_shots` (D103), from meetings invented for it — nothing of a real
+Made by the window's e2e, scenario CH `store_shots_microsoft` (D103), from meetings invented for it — nothing of a real
 one —, in French then in English, light, at 1920 × 1080: Microsoft's page asks « 1366 x 768 pixels or larger »,
 a `.png` of at most 50 MB, shown « in order », each with a caption of at most 200 characters
 ([*App screenshots, images, and trailers for MSIX app*](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images),
@@ -32,7 +32,8 @@ The shots to upload are those of 2026-12-14, in [`shots/en/`](shots/en/) and [`s
 the head of D176's pull request on main `909b6aec` (cycle 15's lots in). Shot 1's transcript names who spoke, as
 its owner named them (#1205, D131: no voice told by the app); shots 1 and 3 draw the meeting's waveform. Shot 2 is a minute into its recording, both
 meters drawn from a seed the run reports (`STORE_SEEDS`); shot 3 shows the search's results under their group
-headings (D127a); shot 4 shows the Auto hint whole, its last line 8 px at least above the bottom edge (D176). Each
+headings (D127a); shot 4, made again on 2026-12-22 (D223), shows « Nothing leaves
+this computer. » whole on the transcription's card, 8 px at least above the bottom edge (D176). Each
 shot's words, as its page drew them, sit beside it as `<n>-<what>.txt`: `tests/words.rs` reads them (D145, D152,
 D160, D137).
 
@@ -190,5 +191,5 @@ by its letter and function), a module's tests, or a decision. A promise nothing 
 | A free trial of 14 days and 10 meetings, what is left shown in Settings | AW `trial_left` (D83, [PDR-0005](../pdr/0005-on-windows-the-trial-ends-without-locking-the-meetings.md)); `tests/trial.rs`; the real Store's licence by `modules/install/windows/trial.ps1` alone, on a person's Windows, and the private audience's first install |
 | After the trial, every meeting still read, played, corrected and copied | AV `trial_over` (D83) |
 | The minutes written on the computer by Kitokey's own engine alone; the speech model and the summary engine's model downloaded on a click | DQ `kitokey_llm_written` (D219: another local engine answering is asked nothing); DR `kitokey_llm_fetched` (D143: offered with its size and host, fetched on a click, its sum checked); `model::DEFAULT` (874 MB, `huggingface.co`); `registry/models.json`'s `llm` (5,027,783,488 bytes, `huggingface.co`) |
-| The screenshots: four a language, at Microsoft's size | CH `store_shots` (D103) |
+| The screenshots: four a language, at Microsoft's size | CH `store_shots_microsoft` (D103) |
 

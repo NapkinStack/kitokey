@@ -1711,17 +1711,25 @@ fn broken(text: &str) -> Vec<&'static str> {
 /// The sentences right to keep against a rule of D124, each by its key, with its reason: an action
 /// in progress or an entry that opens a dialog keeps its « … » (V3, GNOME HIG and Apple HIG); a raw
 /// value shown under « Avancé », « Détails » or the developer mode keeps it (V1). Never a pattern.
-const KEPT: [(&str, &str, &str); 32] = [
+const KEPT: [(&str, &str, &str); 44] = [
+    ("model", r#"window.place_change[0] "Change model""#, "D218's words (D223)"),
+    ("model", r#"window.place_change[0] "Changer de modèle""#, "D218's words (D223)"),
+    ("model", r#"window.model_choice_others[0] "Other models ({})""#, "D218 (D224)"),
+    ("model", r#"window.model_choice_others[0] "Autres modèles ({})""#, "D218 (D224)"),
+    ("model", r#"window.model_choice_steps[1] "Other models""#, "D218 (D224)"),
+    ("model", r#"window.model_choice_steps[1] "Autres modèles""#, "D218 (D224)"),
+    ("model", r#"window.model_choice_title[0] "Summary model""#, "D218 (D224)"),
+    ("model", r#"window.model_choice_title[0] "Modèle du compte rendu""#, "D218 (D224)"),
+    ("model", r#"window.model_choice_use[0] "Use this model""#, "D218 (D224)"),
+    ("model", r#"window.model_choice_use[0] "Utiliser ce modèle""#, "D218 (D224)"),
+    ("ellipsis", r#"window.place_set_up[0] "Set up…""#, "opens a form (D223)"),
+    ("ellipsis", r#"window.place_set_up[0] "Configurer…""#, "opens a form (D223)"),
     (
         "ellipsis",
         r#"window.seeking[0] "Searching…""#,
         "an action in progress, the search still reading (D127 c2)",
     ),
-    (
-        "ellipsis",
-        r#"window.seeking[0] "Recherche…""#,
-        "an action in progress, the search still reading (D127 c2)",
-    ),
+    ("ellipsis", r#"window.seeking[0] "Recherche…""#, "a search still reading (D127 c2)"),
     (
         "ellipsis",
         r#"window.version_forget[0] "Delete…""#,
@@ -2026,9 +2034,9 @@ fn no_sentence_names_an_address_a_port_a_domain_or_an_engine() {
 const STORE_CHIPS: [&str; 2] = ["Qwen3 8B", "Whisper large v3 turbo"];
 
 /// D176: the Store shots, as each page drew them — their words beside them in `docs/store/shots/<en|fr>/`,
-/// and the Mac App Store's in `docs/store/shots/mac/<en|fr>/` (D140), written by the e2e's `store_shots` — say
-/// no technical word of D145 but a model's chip (D160), no « — » (D137), no « [mm:ss] » written out (D152), and
-/// no « Refaire ▾ » in a header (D160 left each card its own).
+/// and the Mac App Store's in `docs/store/shots/mac/<en|fr>/` (D140), written by the e2e's `store_shots_microsoft`
+/// and `store_shots_mac` — say no technical word of D145 but a model's chip (D160), no « — » (D137), no « [mm:ss] »
+/// written out (D152), and no « Refaire ▾ » in a header (D160 left each card its own).
 #[test]
 fn the_store_shots_say_no_technical_word_nor_a_retired_control() {
     let shots = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/store/shots");
@@ -2157,7 +2165,7 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
         (french.list.undated, "Sans date"),
         (french.minutes.chip_awaiting, "Accord requis"),
         (french.minutes.minutes_waiting, "En attente · {} avant"),
-        (french.settings.minutes_unsaved, "Non enregistré\u{a0}: {} reste utilisé."),
+        (french.settings.place_text_leaves, "Seul le texte part, jamais le son."),
         (
             french.settings.test_sends,
             "Le test envoie une courte phrase à {}, rien de vos réunions.",
@@ -2360,7 +2368,7 @@ fn an_answer_holds_a_failure_as_a_sentence_or_for_developer_mode_never_as_raw_te
     // Those of `makings`, the page's reading of the makings: what a program said, through
     // `shown_detail`, and its cause's sentence.
     // `kitokey-llm`'s fetch: its notice's body, a sentence of `llm_fetched` (D143).
-    const THROUGH_THE_WORDS: [&str; 4] = ["failed", "transcripts_failed", "failed_said", "llm_failed_said"];
+    const THROUGH_THE_WORDS: [&str; 4] = ["failed", "transcripts_failed", "failed_said", "llm_failed"];
     let payloads = payloads();
     let mut read = 0;
     for (name, fields) in &payloads {
@@ -3104,20 +3112,20 @@ fn a_summary_too_long_for_a_channel_offers_its_copy_never_an_export_the_page_lac
     }
 }
 
+/// #1355, D223: a writer gets the text alone; a transcriber the sound and its context (`docs/privacy.md`): said, each (V8).
 #[test]
 fn the_online_card_says_what_leaves_for_its_job_in_both_languages() {
-    // #1355: a summary service gets the text alone; a transcription service gets the audio, once
-    // agreed. The transcription engine's « Online » card never promises the sound stays (V8).
-    for language in BOTH {
-        let window = serde_json::to_value(words::window(language)).unwrap();
-        let writing = window["engine_online_says"].as_str().unwrap_or_default();
-        let hearing = window["engine_online_hears_says"].as_str().unwrap_or_default();
-        let (text, audio, never) = match language {
-            Language::French => ("Seul le texte part", "L’audio part", "jamais le son"),
-            Language::English => ("Only the text leaves", "audio goes", "never the sound"),
-        };
+    for (language, text, never, sound, context) in [
+        (Language::French, "Seul le texte part", "jamais le son", "Le son", "le contexte"),
+        (Language::English, "Only the text leaves", "never the sound", "sound", "context"),
+    ] {
+        let said = words::window(language).settings;
+        let (writing, hearing) = (said.place_text_leaves, said.place_sound_leaves);
         assert!(writing.contains(text) && writing.contains(never), "{language:?} write: {writing:?}");
-        assert!(hearing.contains(audio), "{language:?} transcribe: {hearing:?}");
+        assert!(
+            hearing.contains(sound) && hearing.contains(context),
+            "{language:?} transcribe: {hearing:?}"
+        );
         assert!(
             !hearing.contains(never) && !hearing.contains(text),
             "{language:?} transcribe: {hearing:?}"
@@ -3136,64 +3144,6 @@ fn the_speakers_labels_say_their_source_in_parentheses() {
         let said = words::window(language);
         assert_eq!((said.bar.here_described, said.bar.remote_described), (here, remote), "{language:?}");
     }
-}
-
-#[test]
-fn the_menu_s_model_entry_and_its_notice_say_its_size_as_the_window_does_in_french() {
-    // The window says « 874 Mo », « 1,6 Go » (window.js `size`); the Kitokey menu's entry and the
-    // notice that names it say the size the same way (#1480).
-    assert_eq!(
-        words::download(Language::French, 874_188_075, "huggingface.co"),
-        "Télécharger le modèle (874\u{a0}Mo, huggingface.co)"
-    );
-    let needed = words::model_needed(Language::French, 1_624_555_275, "huggingface.co");
-    assert!(
-        needed
-            .body
-            .contains("«\u{a0}Télécharger le modèle (1,6\u{a0}Go, huggingface.co)\u{a0}»"),
-        "{}",
-        needed.body
-    );
-    // In English, the entry is unchanged.
-    assert_eq!(
-        words::download(Language::English, 874_188_075, "huggingface.co"),
-        "Download the model (874 MB, huggingface.co)"
-    );
-    assert_eq!(
-        words::download(Language::English, 1_624_555_275, "huggingface.co"),
-        "Download the model (1.6 GB, huggingface.co)"
-    );
-}
-
-#[test]
-fn the_engine_s_no_room_says_its_sizes_as_the_window_does_in_french() {
-    // The offer's button says « 10 000 000 Go » (window.js `size`); its refusal, on the same card,
-    // says the sizes the same way: French units, digits grouped, a decimal comma (#1478).
-    let no_room = |needed, free| words::llm_fetched(&Err(kitokey_shell::model::Failed::NoRoom { needed, free }), Language::French).body;
-    assert_eq!(
-        no_room(10_000_000_000_000_000, 59_200_000_000),
-        "Il faut 10\u{202f}000\u{202f}000\u{a0}Go et 59\u{a0}Go sont libres. Libérez de l’espace, puis réessayez."
-    );
-    assert_eq!(
-        no_room(5_027_783_488, 1_240_000_000),
-        "Il faut 5\u{a0}Go et 1,2\u{a0}Go sont libres. Libérez de l’espace, puis réessayez."
-    );
-    assert_eq!(
-        no_room(999_999_999, 874_188_075),
-        "Il faut 1\u{a0}Go et 874\u{a0}Mo sont libres. Libérez de l’espace, puis réessayez."
-    );
-    // In English, the sentence is unchanged.
-    assert_eq!(
-        words::llm_fetched(
-            &Err(kitokey_shell::model::Failed::NoRoom {
-                needed: 5_027_783_488,
-                free: 1_240_000_000
-            }),
-            Language::English
-        )
-        .body,
-        "It needs 5.0 GB and 1.2 GB is free. Free up some space, then try again."
-    );
 }
 
 /// D174, criterion 2: a button's label is a short verb, and a size is a caption beside it, never in the label — the App Store's « Obtenir »
@@ -3261,6 +3211,21 @@ fn the_sound_checks_button_that_records_says_the_empty_windows_short_verb() {
     assert_eq!(words::window(Language::English).settings.check_record, "Start recording");
 }
 
+/// D124, the decider's rule of 2026-11-25 for the product's copy: plain sentences, no typographic
+/// dash. A period, a comma or parentheses take its place, and none waits in the backlog any more:
+/// `no_sentence_holds_ai_typography_the_word_model_or_raw_data` then refuses every « — » but a
+/// `KEPT` one, named with its reason (none today).
+#[test]
+fn no_sentence_waits_for_its_dash_to_be_rewritten() {
+    let waiting: Vec<_> = STILL_WRONG.lines().filter(|line| line.starts_with("dash ")).collect();
+    assert!(
+        waiting.is_empty(),
+        "{} sentences still hold « — »:\n{}",
+        waiting.len(),
+        waiting.join("\n")
+    );
+}
+
 /// D186: where an engine ran, said after a maker line in the voice guide's words — « carte graphique »,
 /// « processeur » —, never the device's name.
 #[test]
@@ -3283,19 +3248,4 @@ fn where_an_engine_ran_is_said_as_the_graphics_card_or_the_processor() {
     ] {
         assert_eq!(technical(said), Vec::<&str>::new(), "{said}");
     }
-}
-
-/// D124, the decider's rule of 2026-11-25 for the product's copy: plain sentences, no typographic
-/// dash. A period, a comma or parentheses take its place, and none waits in the backlog any more:
-/// `no_sentence_holds_ai_typography_the_word_model_or_raw_data` then refuses every « — » but a
-/// `KEPT` one, named with its reason (none today).
-#[test]
-fn no_sentence_waits_for_its_dash_to_be_rewritten() {
-    let waiting: Vec<_> = STILL_WRONG.lines().filter(|line| line.starts_with("dash ")).collect();
-    assert!(
-        waiting.is_empty(),
-        "{} sentences still hold « — »:\n{}",
-        waiting.len(),
-        waiting.join("\n")
-    );
 }

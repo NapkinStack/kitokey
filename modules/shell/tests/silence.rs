@@ -27,13 +27,13 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     (
         "services_offered",
-        2,
-        "an addition to the engine cards of « Refaire ▾ »'s dialog and of Settings (D96, D121, D122): not read, Settings' models and this computer's are still offered; a service that does not answer is logged by the shell",
+        1,
+        "an addition to the engine cards of « Refaire ▾ »'s dialog (D96, D121): not read, Settings' models and this computer's are still offered; a service that does not answer is logged by the shell",
     ),
     (
         "models_offered",
         1,
-        "Settings' engine cards (D122): not read, no cards are drawn and each job's setup is there under « Avancé », every choice as before; the next drawing reads again",
+        "Settings' engine cards (D122, D223): not read, both cards are still drawn, without the size of the minutes' model nor the recommended model's mark; the next drawing reads again",
     ),
     ("makings", 2, "returns no `Result`: it cannot fail"),
     (
@@ -105,9 +105,9 @@ const SILENT: &[(&str, usize, &str)] = &[
         "returns no `Result`: it cannot fail, and ends what it can — the panel's close, and a close of what opened after the panel closed",
     ),
     (
-        "model_fetch",
+        "models_resume",
         1,
-        "returns no `Result`: how the fetch goes is said where it is shown",
+        "returns no `Result`: how the fetches go is said where it is shown",
     ),
     (
         "fetch",
@@ -149,7 +149,7 @@ const SILENT: &[(&str, usize, &str)] = &[
         1,
         "the zoom left by Ctrl + or Ctrl − (D175): not kept, it still holds until Kitokey quits, and the next Ctrl + or Ctrl − saves it again",
     ),
-    ("URL", 6, "no command: an address that does not parse is kept as it was typed"),
+    ("URL", 5, "no command: an address that does not parse is kept as it was typed"),
     ("audio.play", 1, "no command: its handler is the player's own"),
 ];
 

@@ -4,36 +4,39 @@ import datetime as dt
 import json
 import re
 import time
+from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import LAYOUT_AUDIT, axe_violations, rings_in, shot, tokens
-from e2e.page import TOAST_WATCH, choose, press, tab_for, technical
+from e2e.look import LAYOUT_AUDIT, axe_violations, rings_in, shot, shot_themed, tokens
+from e2e.page import choose, press, tab_for, technical
 from e2e.report import check
 from e2e.standins import LLM_MARKER, LLM_MODEL, WORK, own_engine
 from e2e.window import Window, session, stop_from_small, wait_for
 
+# The voices step's two files, as the shipped list names them.
+VOICES_FILES = [entry["address"].rsplit("/", 1)[1] for entry in
+                (json.loads((Path(__file__).resolve().parents[2] / "registry/models.json").read_text())["voices"][0][part] for part in ("segmentation", "embedding"))]
+
 
 def engine_cards_drawn(now: dt.datetime) -> None:
-    """CS. D122: one engine card, the same structure wherever an engine is offered — a fieldset per job,
-    its legend the job, a native radio per card in its label, its state on the card (ready, to download,
-    a key missing), « Auto » first in Settings and the first run, « Par défaut » first in a
-    meeting's Refaire; a confidential meeting offered no online engine; each choice said to its caller
-    with the card's state. Drawn by engineCards() itself, in its three scopes, from models_offered."""
-    print("CS. the engine card: one structure in its three scopes, « Auto » first, its state on the card, no online engine for a confidential meeting (D122)")
+    """CS. D122: a meeting's engine cards, as « Refaire… » draws them until D225: a fieldset per job, its legend the job, a
+    native radio per card in its label, its state on the card (ready, to download), « Par défaut » on the first; a
+    confidential meeting offered no online engine; each choice said to its caller with the card's state. Drawn by
+    engineCards() itself, from models_offered."""
+    print("CS. a meeting's engine cards: one structure, Settings' own first, its state on the card, no online engine for a confidential meeting (D122)")
 
     meetings = WORK / "engine-cards"
     session(meetings / "2026-11-26_10-00", now - dt.timedelta(hours=2), 30, {"local.wav": 1000})
     session(meetings / "2026-11-26_11-00", now - dt.timedelta(hours=1), 30, {"local.wav": 1000})
     (meetings / "2026-11-26_11-00" / "confidential").write_bytes(b"")
     service = {"name": "OpenRouter", "address": "https://openrouter.ai/api/v1", "models": ["mistralai/mistral-small"]}
-    # Each scope drawn by engineCards() into the page, from the shell's own answer; each choice its
+    # Each group drawn by engineCards() into the page, from the shell's own answer; each choice its
     # caller is told, recorded.
     mount = """
         const done = arguments[arguments.length - 1]; const service = arguments[0];
         (async () => {
           const core = window.__TAURI__.core;
-          const next = await core.invoke('models_offered', { name: null });
           const meeting = await core.invoke('models_offered', { name: '2026-11-26_10-00' });
           const kept = await core.invoke('models_offered', { name: '2026-11-26_11-00' });
           const host = document.createElement('div'); host.id = 'cs-cards'; document.body.append(host);
@@ -44,15 +47,12 @@ def engine_cards_drawn(now: dt.datetime) -> None:
             cards.onChange((told) => window.csTold.push([key, told.value, told.state]));
             host.append(cards.box);
           };
-          draw('settings-write', { job: 'write', offered: next, scope: 'settings', services: [service] });
-          draw('settings-transcribe', { job: 'transcribe', offered: next, scope: 'settings', services: [] });
-          draw('meeting-write', { job: 'write', offered: meeting, scope: 'meeting', services: [service] });
-          draw('confidential-write', { job: 'write', offered: kept, scope: 'meeting', services: [service] });
-          draw('first', { job: 'write', offered: next, scope: 'first', services: [] });
-          draw('first-transcribe', { job: 'transcribe', offered: next, scope: 'first', services: [service] });
-          return [next.auto_writing.model, next.auto_hearing.bytes];
+          draw('meeting-write', { job: 'write', offered: meeting, services: [service] });
+          draw('meeting-transcribe', { job: 'transcribe', offered: meeting, services: [] });
+          draw('confidential-write', { job: 'write', offered: kept, services: [service] });
+          return [meeting.auto_writing.model, meeting.auto_hearing.bytes];
         })().then(done, (why) => done(String(why)));"""
-    # One structure, read the same way in every scope: the e2e's one reader of the card.
+    # One structure, read the same way in every group: the e2e's one reader of the card.
     read = """
         const box = document.querySelector(`fieldset[data-cs="${arguments[0]}"]`);
         if (!box) return null;
@@ -63,7 +63,6 @@ def engine_cards_drawn(now: dt.datetime) -> None:
               name: c.querySelector(':scope > label .name')?.textContent ?? null,
               where: c.querySelector(':scope > label .where')?.textContent ?? null,
               said: c.querySelector(':scope > label .state')?.textContent ?? null,
-              facts: c.querySelector(':scope > label .facts')?.textContent ?? null,
               marked: c.querySelector(':scope > label .default') !== null,
               details: c.querySelector(':scope > details > summary') !== null,
               radio: radio ? [radio.name, radio.value, radio.checked, radio.disabled] : null };
@@ -78,50 +77,46 @@ def engine_cards_drawn(now: dt.datetime) -> None:
     with window as browser:
         wait_for(browser, lambda b: b.execute_script("return typeof words === 'object' && words !== null"), 10)
         auto = browser.execute_async_script(mount, service)
-        check("the scopes drawn by engineCards(), from models_offered", isinstance(auto, list), auto)
-        cards = {key: browser.execute_script(read, key) for key in ("settings-write", "settings-transcribe", "meeting-write", "confidential-write", "first", "first-transcribe")}
+        check("the groups drawn by engineCards(), from models_offered", isinstance(auto, list), auto)
+        cards = {key: browser.execute_script(read, key) for key in ("meeting-write", "meeting-transcribe", "confidential-write")}
         every = [card for key in cards if cards[key] for card in cards[key]["cards"]]
         groups = [{card["radio"][0] for card in cards[key]["cards"]} for key in cards if cards[key]]
-        check("each scope one group of radios of its own: one name in a scope, none shared between two",
+        check("each group its own radios: one name in a group, none shared between two",
               all(len(names) == 1 for names in groups) and len(set().union(*groups)) == len(groups), groups)
-        check("one structure in every scope: a fieldset per job, its legend, a native radio in each card's label, its state on the card, « Détails » behind",
+        check("one structure in every group: a fieldset per job, its legend, a native radio in each card's label, its state on the card, « Détails » behind",
               all(cards.values()) and all(c["legend"] for c in cards.values()) and every
               and all(card["radio"] and card["radio"][0].startswith(f"engine-{card['job']}-") and not card["radio"][3] and card["name"] and card["state"] in ("ready", "download", "setup")
                       and card["at"] in ("here", "online") and card["said"] and card["details"] for card in every),
               cards)
-        write = cards["settings-write"]["cards"]
-        check("Settings naming no writer: « Auto » first and chosen, ready with Kitokey's own engine's model here, said on its card, its place said, no model named (D145, D219)",
+        write = cards["meeting-write"]["cards"]
+        check("a meeting that chose none, Settings naming no writer: « Auto » first, marked « Par défaut » and chosen, ready with Kitokey's own engine's model here, said on its card, its place said, no model named (D145, D219)",
               write[0]["engine"] == "auto" and write[0]["radio"][1:3] == ["", True] and write[0]["state"] == "ready" and write[0]["at"] == "here"
-              and write[0]["where"] == "Sur cet ordinateur" and write[0]["said"] == "Prêt",
-              write[:1])
+              and write[0]["where"] == "Sur cet ordinateur" and write[0]["said"] == "Prêt"
+              and [c["marked"] for c in write] == [True, False, False],
+              write)
         check("then Kitokey's own engine, on this computer, and the service set up, online — no other engine of this computer (D219)",
               [c["engine"] for c in write[1:]] == ["local", "service"] and [c["at"] for c in write[1:]] == ["here", "online"],
               write)
-        # Kitokey's own engine's marker is the address of no server: behind « Détails », its model and size alone — in the
-        # first run's cards, in Settings', and in Refaire's « Par défaut » when Settings name that engine (D145, D219).
-        # Cards built aside, never put in the page: the choices told below stay those of the cards above.
+        # Kitokey's own engine's marker is the address of no server: behind « Détails », its model and size alone — « Auto » or
+        # named by Settings, the first card (D145, D219). Built aside, never put in the page.
         shown = browser.execute_async_script("""
             const done = arguments[arguments.length - 1];
-            (async () => {
-              const core = window.__TAURI__.core;
-              const next = await core.invoke('models_offered', { name: null });
-              const meeting = await core.invoke('models_offered', { name: '2026-11-26_10-00' });
+            window.__TAURI__.core.invoke('models_offered', { name: '2026-11-26_10-00' }).then((meeting) => {
               const own = { ...meeting, minutes_provider: meeting.auto_writing.provider, minutes_model: meeting.auto_writing.model };
-              const built = [...['first', 'settings'].map((scope) => [scope, next]), ['meeting', own]]
-                .map(([scope, offered]) => engineCards({ words, job: 'write', offered, scope, services: [] }).box);
+              const built = [meeting, own].map((offered) => engineCards({ words, job: 'write', offered, services: [] }).box);
               done(built.map((box) => [...box.querySelectorAll('.engine-card')].map((card) => card.querySelector(':scope > details')?.textContent ?? '')));
-            })().catch((why) => done(String(why)));""")
+            }).catch((why) => done(String(why)));""")
         check("no engine card's « Détails » shows Kitokey's own engine's marker, the address of no server: its model, behind it (D145, D219)",
-              isinstance(shown, list) and all(any(LLM_MODEL in text for text in scope) for scope in shown)
-              and not any(LLM_MARKER in text for scope in shown for text in scope),
+              isinstance(shown, list) and all(any(LLM_MODEL in text for text in group) for group in shown)
+              and not any(LLM_MARKER in text for group in shown for text in group),
               shown)
-        # Settings' cards drawn again in a dialog as Refaire's, so that the layout audit (D157) reads them as it reads that
+        # The writing cards drawn again in a dialog, as Refaire draws them, so that the layout audit (D157) reads them as it reads that
         # dialog: none of the text a card draws over another, its spans measured too.
         browser.execute_script("""
             const dialog = document.createElement('dialog'); dialog.className = 'dialog redo-dialog'; dialog.id = 'cs-audit';
-            const copy = document.querySelector('#cs-cards [data-cs="settings-write"]').cloneNode(true);
+            const copy = document.querySelector('#cs-cards [data-cs="meeting-write"]').cloneNode(true);
             // A group of its own: radios sharing a name in one document are one group, and the copy's checked one would
-            // uncheck Settings' own.
+            // uncheck the first's.
             for (const radio of copy.querySelectorAll('input[type=radio]')) radio.name += '-audit';
             dialog.append(copy);
             document.body.append(dialog); dialog.showModal();
@@ -129,11 +124,11 @@ def engine_cards_drawn(now: dt.datetime) -> None:
             dialog.getAnimations({ subtree: true }).forEach((a) => a.finish());""")
         audit = browser.execute_script(LAYOUT_AUDIT)
         browser.execute_script("const d = document.getElementById('cs-audit'); d.close(); d.remove()")
-        check("Settings' writing cards: the layout audit finds nothing drawn over anything else nor a card's part out of line"
+        check("the writing cards: the layout audit finds nothing drawn over anything else nor a card's part out of line"
               " with its siblings' (D157)",
               audit["boxes"] > 0 and not audit["overlaps"] and not audit["cards"],
               {"boxes": audit["boxes"], "overlaps": audit["overlaps"], "cards": audit["cards"]})
-        hear = cards["settings-transcribe"]["cards"]
+        hear = cards["meeting-transcribe"]["cards"]
         check("to transcribe, no Whisper model in the scenario's folder: « Auto » the default one, to download at its size",
               hear[0]["engine"] == "auto" and hear[0]["state"] == "download" and hear[0]["said"] == "À télécharger · 874 Mo".replace(" ", " ")
               and hear[0]["radio"][2] and isinstance(auto, list) and auto[1] == 874_188_075,
@@ -141,34 +136,19 @@ def engine_cards_drawn(now: dt.datetime) -> None:
         (models / "ggml-large-v3-turbo-q8_0.bin").write_bytes(b"\0" * 16)
         browser.execute_async_script("""
             const done = arguments[arguments.length - 1];
-            window.__TAURI__.core.invoke('models_offered', { name: null }).then((offered) => {
-              const cards = engineCards({ words, job: 'transcribe', offered, scope: 'settings', services: [] });
-              cards.box.dataset.cs = 'settings-transcribe-here';
+            window.__TAURI__.core.invoke('models_offered', { name: '2026-11-26_10-00' }).then((offered) => {
+              const cards = engineCards({ words, job: 'transcribe', offered, services: [] });
+              cards.box.dataset.cs = 'meeting-transcribe-here';
               document.getElementById('cs-cards').append(cards.box);
               done(true);
             }, (why) => done(String(why)));""")
-        here = (browser.execute_script(read, "settings-transcribe-here") or {"cards": []})["cards"]
+        here = (browser.execute_script(read, "meeting-transcribe-here") or {"cards": []})["cards"]
         check("then the default Whisper model put in the scenario's folder: « Auto » ready, said « Prêt », its place said, no model named (D145)",
               here and here[0]["engine"] == "auto" and here[0]["state"] == "ready" and here[0]["said"] == "Prêt"
               and here[0]["where"] == "Sur cet ordinateur",
               here[:1])
-        own = cards["meeting-write"]["cards"]
-        check("a meeting that chose none: « Par défaut » first, marked and chosen, then the engines",
-              own[0]["marked"] and own[0]["radio"][1:3] == ["", True] and sum(c["marked"] for c in own) == 1 and any(c["at"] == "online" for c in own),
-              own)
         kept = cards["confidential-write"]["cards"]
         check("a confidential meeting is offered no online engine (D60)", kept and all(c["at"] == "here" for c in kept), kept)
-        first = cards["first"]["cards"]
-        check("the first run: three cards by kind, « Auto » first and marked, then this computer, then online — its key missing",
-              [c["radio"][1] for c in first] == ["", "local", "online"] and first[0]["marked"] and first[0]["radio"][2]
-              and [c["state"] for c in first] == ["ready", "ready", "setup"] and first[1]["at"] == "here" and first[2]["at"] == "online",
-              first)
-        # #1355: the « Service en ligne » card says what leaves for its job — the text to write, the audio to transcribe.
-        online = {key: next((c["facts"] for c in (cards[key] or {"cards": []})["cards"] if c["engine"] == "online"), None) for key in ("first", "first-transcribe")}
-        check("the first run's online card says what leaves for its job: the text alone to write, the audio to transcribe — never « jamais le son » there",
-              online["first"] == "Plus rapide. Seul le texte part, jamais le son."
-              and online["first-transcribe"] is not None and "L’audio part" in online["first-transcribe"] and "jamais le son" not in online["first-transcribe"],
-              online)
         # Each card chosen in turn, as a click on its radio: its caller told the card's value and state.
         browser.execute_script("""for (const box of document.querySelectorAll('#cs-cards fieldset'))
             for (const radio of box.querySelectorAll('input[type=radio]')) radio.click();""")
@@ -178,8 +158,8 @@ def engine_cards_drawn(now: dt.datetime) -> None:
 
 
 def disclosures_alike(now: dt.datetime) -> None:
-    """DS. D156, criterion 2 (design audit F5): every `details > summary` — an engine card's « Détails » in Settings,
-    « Détails de la réunion » on a meeting's page — leads with the same disclosure glyph, Lucide's chevron, the browser's
+    """DS. D156, criterion 2 (design audit F5): every `details > summary` — an engine card's « Détails », read in the
+    gallery (Settings' cards have none since D223), « Détails de la réunion » on a meeting's page — leads with the same disclosure glyph, Lucide's chevron, the browser's
     marker gone; Settings' sections 16 px apart in each tab (v5: `p-settings`, GNOME's boxed lists). In French."""
     print("DS. One disclosure glyph in Settings and on a meeting's page; Settings' sections 16 px apart (D156)")
     meetings = WORK / "disclosures"
@@ -199,7 +179,7 @@ def disclosures_alike(now: dt.datetime) -> None:
              " return [p.id, g.slice(1).map((x, i) => Math.round(x.getBoundingClientRect().top - g[i].getBoundingClientRect().bottom))]")
     with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
         browser.execute_script("location.hash = '#/settings/listening'")
-        wait_for(browser, lambda b: b.execute_script(summaries), 10)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "engine-cards-transcribe"), 10)
         in_settings = browser.execute_script(summaries)
         gaps = []
         for key in ["recording", "listening", "sharing", "storage", "general"]:
@@ -213,9 +193,12 @@ def disclosures_alike(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-details"), 10)
         tab_for(browser, "meeting-details")
         on_page = browser.execute_script(summaries)
-        seen = in_settings + on_page
-        check("every details > summary, an engine card's in Settings and « Détails de la réunion », leads with the one disclosure glyph, no marker of the browser's (D156)",
-              bool(in_settings) and any(where == "meeting-details-summary" for where, *_ in on_page)
+        browser.execute_script("location.hash = '#/gallery'")
+        wait_for(browser, lambda b: b.execute_script("return !!document.querySelector('#gallery .engine-card details')"), 10)
+        in_gallery = browser.execute_script(summaries)
+        seen = in_settings + on_page + in_gallery
+        check("every details > summary, an engine card's and « Détails de la réunion », leads with the one disclosure glyph, no marker of the browser's (D156)",
+              bool(in_gallery) and any(where == "meeting-details-summary" for where, *_ in on_page)
               and all(glyph == "glyph disclosure" and tag == "svg" and shown != "list-item" for _, glyph, tag, shown in seen), seen)
 
 
@@ -226,17 +209,18 @@ const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 for (let n = walker.nextNode(); n; n = walker.nextNode()) {
   const p = n.parentElement, text = n.textContent.trim();
   if (!text || !p || p.closest('select, script, style') || !seen(p)) continue;
-  out.push(text);
+  out.push([text, p.matches('.engine-card .model > b')]);
 }
-for (const s of root.querySelectorAll('select')) if (seen(s) && s.selectedOptions[0]) out.push(s.selectedOptions[0].textContent.trim());
-for (const f of root.querySelectorAll('input:not([type=checkbox]):not([type=radio]), textarea')) if (seen(f) && f.value) out.push(f.value);
+for (const s of root.querySelectorAll('select')) if (seen(s) && s.selectedOptions[0]) out.push([s.selectedOptions[0].textContent.trim(), false]);
+for (const f of root.querySelectorAll('input:not([type=checkbox]):not([type=radio]), textarea')) if (seen(f) && f.value) out.push([f.value, false]);
 return out"""
 
 
-def rest_technical(text: str, ids: set[str]) -> list[str]:
+def rest_technical(text: str, ids: set[str], model: bool = False) -> list[str]:
     """What of a sentence read at rest is technical (D149, D123's oracle on #1397): `technical`'s address, port, domain
-    and engine's name, a path, an id the engines offered hold."""
-    found = technical(text)
+    and engine's name, a path, an id the engines offered hold. A card's model (`model`) is said by its name — « Qwen3 8B »,
+    D218's screen 1 —, never by its id."""
+    found = [one for one in technical(text) if not (model and one == "engine")]
     if re.search(r"https?://|\blocalhost\b|(?:^|[\s«(])(?:~?/[\w.-]+){2,}|\b[A-Za-z]:\\", text):
         found.append("address or path")
     found += [f"id {one}" for one in sorted(ids) if one in text]
@@ -244,8 +228,8 @@ def rest_technical(text: str, ids: set[str]) -> list[str]:
 
 
 def fields_ringed(now: dt.datetime) -> None:
-    """RF. D169: every field and every choice card of Settings — a select, a check box, an engine card, a segmented
-    control, a kind tile — focused by the keyboard at 1100 px, light then dark: its family's ring (RINGS, D162) and no
+    """RF. D169: every field and every choice card of Settings — a select, a check box, an engine card,
+    a kind tile — focused by the keyboard at 1100 px, light then dark: its family's ring (RINGS, D162) and no
     ring cut by its container nor reaching a neighbour (the shot's box check, D157). Settings has no text area (the
     meeting's context has one, not read here); 1080 px high, as D155's sweep, each tab read
     from its top: RINGS' « covered » is a corner no element answers for, so one scrolled out of the window."""
@@ -253,7 +237,7 @@ def fields_ringed(now: dt.datetime) -> None:
     meetings = WORK / "fields-ringed"
     meetings.mkdir()
     kinds = {"select": "#settings select", "checkbox": "#settings input[type=checkbox]", "card": "#settings .engine-card input",
-             "seg": "#settings .seg input", "tile": "#settings .kinds .tile input"}
+             "tile": "#settings .kinds .tile input"}
     first = ("return [...document.querySelectorAll(arguments[0])].find((e) => e.getClientRects().length && !e.disabled"
              " && getComputedStyle(e).visibility !== 'hidden' && e.tabIndex >= 0) ? true : false")
     focus = ("const e = [...document.querySelectorAll(arguments[0])].find((e) => e.getClientRects().length && !e.disabled"
@@ -299,78 +283,115 @@ def fields_ringed(now: dt.datetime) -> None:
 
 
 def settings_engine_cards(now: dt.datetime) -> None:
-    """EC. D149, Settings › « Écoute et rédaction » as v5 draws it: a section « Moteurs »; listening one choice among
-    three (Auto, Sur cet ordinateur, Service en ligne), a segmented control of native radios; writing one row of three
-    engine cards, the same three; under each, while Auto is chosen, « Aujourd'hui, Auto utilise un moteur sur cet
-    ordinateur. »; the meetings' language behind its own disclosure, its value in its summary, saved at once. At rest
-    the tab shows no select, no engine id, no address, no path. Each of today's choices still reachable: a Whisper
-    model, Kitokey's own engine (D219), a service, the downloads, Auto chosen back as no engine in settings.toml."""
-    print("EC. Settings › Écoute et rédaction (D149): « Moteurs », a choice of three per job, nothing technical at rest, each engine still chosen and saved")
+    """EC. D223, Settings › Engines as D218 drew it (screens 1 and 10): three blocks, each its title and what it does;
+    transcription and minutes two cards, « Sur cet ordinateur » and « Service en ligne ou votre serveur », native radios in a
+    named group, the model said once on its card, every button outside the card's label. No « Auto », no minutes' model in
+    the transcription's block; an address or a model's id under « Avancé » alone. The voices have one card, « Sur cet
+    ordinateur », no choice: « Prêt » only with both its files here. This computer chosen back clears a service only on a
+    deliberate gesture, never as an arrow passes (#1592). The meetings' language its own disclosure."""
+    print("EC. Settings › Moteurs (D223): three blocks and their cards, the model said once, a service set up in place, no « Auto »")
 
     meetings = WORK / "settings-engine-cards"
     meetings.mkdir()
     data = WORK / "data-settings-engine-cards"
-    # Kitokey's own engine's model here (D219): « Sur cet ordinateur » can be saved to write.
     engine = own_engine(data)
     models = data / "kitokey" / "models"
-    # At rest as v5 draws it: Auto's model here, ready (its download, an empty state, is not the page at rest).
+    # At rest as D218 drew it: each step's recommended model here.
     (models / "ggml-large-v3-turbo-q8_0.bin").write_bytes(b"\0" * 16)
     (models / "ggml-small.bin").write_bytes(b"\0" * 16)
-    # Each job's choice as the page holds it: its group, its radios' values in order, the one checked, and its line.
     read = """
-        const one = (group, today) => { const g = document.getElementById(group); if (!g) return null;
-          const radios = [...g.querySelectorAll('input[type=radio]')];
-          const t = document.getElementById(today);
-          return { tag: g.tagName.toLowerCase(), cls: g.className, role: g.getAttribute('role'), shown: g.getClientRects().length > 0,
-            values: radios.map((r) => r.value), ids: radios.map((r) => r.id), checked: radios.find((r) => r.checked)?.value ?? null,
-            names: radios.map((r) => (r.closest('label')?.innerText ?? '').replace(/\\s+/g, ' ').trim()),
-            marks: radios.map((r) => [...(r.closest('label')?.querySelectorAll('svg') ?? [])].some((m) => m.getClientRects().length > 0)),
-            named: (g.getAttribute('aria-labelledby') ?? '').split(/\\s+/).filter(Boolean)
-              .map((id) => document.getElementById(id)?.textContent.trim() ?? '').join(' ').trim(),
-            title: document.getElementById('transcription-title')?.textContent.trim() ?? null,
-            today: t && t.getClientRects().length > 0 ? t.textContent.trim() : null }; };
+        const seen = (e) => !!e && e.checkVisibility() && !e.closest('[hidden]');
+        const text = (e) => (seen(e) ? e.innerText.replace(/\\s+/g, ' ').trim() : null);
         const panel = document.getElementById('settings-panel-listening');
-        return { hear: one('transcription-where', 'transcription-today'), write: one('engine-cards-write', 'minutes-today'),
-          headings: [...(panel?.querySelectorAll('h2') ?? [])].map((h) => h.textContent.trim()),
-          selects: [...(panel?.querySelectorAll('select') ?? [])].filter((s) => s.getClientRects().length > 0 && !s.closest('[hidden]')).map((s) => s.id),
-          advanced: [...(panel?.querySelectorAll('[aria-expanded]') ?? [])].filter((t) => t.getClientRects().length > 0 && /Avancé|Advanced/.test(t.textContent)).map((t) => t.id) };"""
-    shown = lambda browser, element_id: browser.execute_script("return document.getElementById(arguments[0])?.getClientRects().length > 0", element_id)
-    # A radio chosen as a person does, by its click; the page drawn again since read off a mark on the group.
+        const block = (job) => { const g = document.getElementById(`engine-cards-${job}`); if (!g) return null;
+          const by = (g.getAttribute('aria-labelledby') ?? '').split(/\\s+/).filter(Boolean);
+          const s = g.closest('section');
+          return { tag: g.tagName, title: text(s?.querySelector('h2')), says: text(s?.querySelector('h2 + .says')), named: by.map((id) => document.getElementById(id)?.textContent.trim() ?? '').join(' '),
+            cards: [...g.querySelectorAll('.engine-card')].map((c) => { const r = c.querySelector('input[type=radio]');
+              return { at: c.dataset.where, state: c.dataset.state, name: text(c.querySelector('.name')), where: text(c.querySelector('.where')),
+                mark: text(c.querySelector('.default')), said: text(c.querySelector('.state')), tone: c.querySelector('.state')?.className ?? null,
+                model: text(c.querySelector('.model b')), buttons: [...c.querySelectorAll('button')].filter(seen).map(text),
+                nested: c.querySelectorAll('label button, label a, label select').length,
+                radio: r ? [r.checked, r.disabled] : null, top: Math.round(c.getBoundingClientRect().top) }; }) }; };
+        const within = (job, selector) => document.getElementById(`engine-cards-${job}`)?.closest('section')?.querySelectorAll(selector).length ?? null;
+        return { transcribe: block('transcribe'), voices: block('voices'), write: block('write'),
+          order: [...(panel?.querySelectorAll('.engine-cards') ?? [])].map((e) => e.id),
+          titles: [...(panel?.querySelectorAll('h2') ?? [])].map(text),
+          asked: within('voices', '#voices-told'), writer: ['transcribe', 'voices', 'write'].map((job) => within(job, '[data-by=engine]')),
+          fields: [...(panel?.querySelectorAll('select, input[type=url], input[type=text], input[type=password]') ?? [])].filter(seen).map((e) => e.id),
+          refresh: [...(panel?.querySelectorAll('button') ?? [])].filter((b) => /Actualiser la liste|Refresh/.test(b.textContent)).length,
+          auto: [...(panel?.querySelectorAll('label, option, p, span, button') ?? [])].filter((e) => /\\bAuto\\b/.test(e.textContent)).length,
+          advanced: [...(panel?.querySelectorAll('[aria-expanded]') ?? [])].filter((t) => seen(t) && /Avancé|Advanced/.test(t.textContent)).map((t) => t.id) };"""
+    page = lambda browser: browser.execute_script(read) or {}
+    cards = lambda browser, job: (page(browser).get(job) or {}).get("cards") or [{}, {}]
+    checked = lambda browser, job: [(card.get("radio") or [None])[0] for card in cards(browser, job)]
+    shown = lambda browser, element_id: browser.execute_script("const e = document.getElementById(arguments[0]); return !!e && e.checkVisibility()", element_id)
     picked = "const r = document.getElementById(arguments[0]); if (!r) return false; r.click(); return true"
+    pressed = "const b = document.getElementById(arguments[0]); if (!b) return false; b.focus(); b.click(); return true"
+    keys = lambda browser, *sent: ActionChains(browser).send_keys(*sent).perform()
     marked = "const g = document.getElementById(arguments[0]); if (g) g.dataset.before = 'yes'"
     settled = ("const g = document.getElementById(arguments[0]); if (!g || g.dataset.before) return false;"
                " return g.querySelector('input[type=radio]:checked')?.value === arguments[1]")
     drawn_with = lambda browser, group, value: wait_for(browser, lambda b: b.execute_script(settled, group, value), 5)
-    keys = lambda browser, *sent: ActionChains(browser).send_keys(*sent).perform()
     window = Window(meetings, "fr_FR.UTF-8", 'reminder = false\n', env=engine)
     with window as browser:
         browser.set_window_size(1440, 900)
         browser.execute_script("location.hash = '#/settings/listening'")
-        drawn = wait_for(browser, lambda b: ((b.execute_script(read) or {}).get("hear") or {}).get("shown") and ((b.execute_script(read) or {}).get("write") or {}).get("shown"), 10)
-        at_rest = browser.execute_script(read)
-        hear, write = at_rest["hear"] or {}, at_rest["write"] or {}
-        check("« Écoute et rédaction »: its section is « Moteurs », « Modèles » gone (D149, the audit's M1)",
-              drawn and "Moteurs" in at_rest["headings"] and "Modèles" not in at_rest["headings"], at_rest["headings"])
-        check("listening: one choice of three, a segmented control of native radios — Auto, Sur cet ordinateur, Service en ligne —, Auto chosen",
-              hear.get("cls") == "seg" and hear.get("role") == "radiogroup" and hear.get("values") == ["auto", "here", "online"]
-              and hear.get("names") == ["Auto", "Sur cet ordinateur", "Service en ligne"] and hear.get("checked") == "auto", hear)
-        # The group named by its title (WAI-ARIA APG Radio Group, WCAG 4.1.2: axe has no rule naming a radiogroup), and the
-        # chosen segment marked by its check, not by colour alone (WCAG 1.4.1) — ines's mS3 and mS1 on #1592.
-        check("listening: the segmented control named by its title « Transcription » (aria-labelledby resolved, not empty)",
-              bool(hear.get("named")) and hear.get("named") == hear.get("title") == "Transcription", [hear.get("named"), hear.get("title")])
-        check("listening: the chosen segment alone shows its check — Auto's drawn, the two others' not (1.4.1, not colour alone)",
-              hear.get("marks") == [True, False, False], hear.get("marks"))
-        check("writing: one row of three engine cards — Auto, Sur cet ordinateur, Service en ligne —, Auto chosen",
-              write.get("tag") == "fieldset" and write.get("values") == ["auto", "here", "online"]
-              and [n.split(" ")[0] for n in write.get("names", [])] == ["Auto", "Sur", "Service"] and write.get("checked") == "auto", write)
-        today = "Aujourd’hui, Auto utilise un moteur sur cet ordinateur."
-        check("under each, Auto chosen: « Aujourd’hui, Auto utilise un moteur sur cet ordinateur. », no model named",
-              hear.get("today") == today and write.get("today") == today, [hear.get("today"), write.get("today")])
-        # Nothing technical at rest: no list, no engine id, no address, no path; no « Avancé » shown while Auto is chosen.
-        ids = {"ggml-small", "ggml-large", LLM_MODEL, "Qwen3-8B", "kitokey-llm", "large-v3", "whisper", "127.0.0.1"}
-        said = [one for text in browser.execute_script(LISTENING_AT_REST) or [] for one in rest_technical(text, ids)]
-        check("at rest: no select, no engine id, no address, no path in the tab, no « Avancé » shown (D149)",
-              drawn and at_rest["selects"] == [] and said == [] and at_rest["advanced"] == [], [at_rest["selects"], said, at_rest["advanced"]])
+        drawn = wait_for(browser, lambda b: all(page(b).get(job) for job in ("transcribe", "voices", "write")), 10)
+        rest = page(browser)
+        blocks = {job: rest.get(job) or {} for job in ("transcribe", "voices", "write")}
+        pairs = {job: block.get("cards") or [{}, {}] for job, block in blocks.items()}
+        two = {job: pairs[job] for job in ("transcribe", "write")}
+        alone = pairs["voices"]
+        check("three blocks, in order — Transcription, Voix, Compte rendu —, each its title, a group named by it; the first of the tab, « Après un enregistrement » under them",
+              drawn and rest.get("order") == ["engine-cards-transcribe", "engine-cards-voices", "engine-cards-write"]
+              and [b.get("title") for b in blocks.values()] == [b.get("named") for b in blocks.values()] == ["Transcription", "Voix", "Compte rendu"]
+              and all(b.get("tag") == "FIELDSET" for b in blocks.values()) and rest.get("titles", [])[:4] == ["Transcription", "Voix", "Compte rendu", "Après un enregistrement"], [rest.get("order"), rest.get("titles"), blocks])
+        check("under each title, what the step does", [b.get("says") for b in blocks.values()]
+              == ["Change le son en texte.", "Distingue les voix des autres.", "Écrit le compte rendu à partir de la transcription."], [b.get("says") for b in blocks.values()])
+        check("transcription and minutes: two cards on one line, « Sur cet ordinateur » and « Service en ligne ou votre serveur »",
+              all([c.get("name") for c in pair] == ["Sur cet ordinateur", "Service en ligne ou votre serveur"] and pair[0]["top"] == pair[1]["top"] for pair in two.values()), two)
+        check("« Sur cet ordinateur » checked, marked « Par défaut », « Rien ne quitte cet ordinateur. », in both",
+              all((pair[0].get("radio") or [None])[0] is True and pair[0].get("mark") == "Par défaut" and pair[0].get("where") == "Rien ne quitte cet ordinateur."
+                  for pair in two.values()), two)
+        check("what leaves with a service: the sound and its context to transcribe, the text alone for the minutes",
+              [pair[1].get("where") for pair in two.values()] == ["Le son et le contexte de la réunion partent.", "Seul le texte part, jamais le son."], two)
+        check("a service not set up: « À configurer », neutral, and « Configurer… », never « Clé manquante »",
+              all(pair[1].get("said") == "À configurer" and "neutral" in (pair[1].get("tone") or "") and pair[1].get("buttons") == ["Configurer…"] for pair in two.values()), two)
+        check("the model on its card: Whisper large v3 turbo and Qwen3 8B, here, « Prêt »; 3D-Speaker CAM++, not fetched, to download",
+              [[pair[0].get("model"), pair[0].get("state")] for pair in pairs.values()]
+              == [["Whisper large v3 turbo", "ready"], ["3D-Speaker CAM++", "download"], ["Qwen3 8B", "ready"]], pairs)
+        check("no button within a card's label: nothing interactive nested in the radio's name",
+              all(c.get("nested") == 0 for pair in pairs.values() for c in pair), pairs)
+        # No engine online tells the voices apart: one card, no choice — its download alone, the meeting's page's (#1795).
+        check("the voices have one card, « Sur cet ordinateur », « Rien ne quitte cet ordinateur. »: no radio, no mark, « Télécharger » alone; their question in the same block",
+              rest.get("asked") == 1 and [[c.get(key) for key in ("name", "where", "radio", "mark", "buttons")] for c in alone]
+              == [["Sur cet ordinateur", "Rien ne quitte cet ordinateur.", None, None, ["Télécharger"]]], [rest.get("asked"), alone])
+        check("no « Auto » and no « Actualiser la liste » in the tab; the minutes' engine in the minutes' block alone",
+              drawn and [rest.get("auto"), rest.get("refresh"), rest.get("writer")] == [0, 0, [0, 0, 1]], [rest.get("auto"), rest.get("refresh"), rest.get("writer")])
+        ids = {"ggml-small", "ggml-large", LLM_MODEL, "Qwen3-8B", "kitokey-llm", "large-v3", "whisper.cpp", "127.0.0.1"}
+        said = [one for text, model in browser.execute_script(LISTENING_AT_REST) or [] for one in rest_technical(text, ids, model)]
+        check("at rest: no field, no list, no address, no path, no model's id, no « Avancé »; an engine's name on its card alone",
+              drawn and rest.get("fields") == [] and said == [] and rest.get("advanced") == [], [rest.get("fields"), said, rest.get("advanced")])
+        found = axe_violations(browser)
+        check("fr, light: Settings › Moteurs at rest, no violation of axe's WCAG 2.2 A and AA rules", drawn and found == [], found)
+        shot(browser, "d223-engines-fr-light")
+
+        # Two files make the voices' model: « Prêt » is said with both here, never with one.
+        beside = "const s = document.getElementById('voices-fetch-from'); return s && s.checkVisibility() ? s.textContent.replace(/\\s+/g, ' ').trim() : null"
+        told = lambda b: [*(cards(b, "voices")[0].get(key) for key in ("state", "said")), b.execute_script(beside)]
+        wait_for(browser, lambda b: told(b)[2], 5)
+        absent = told(browser)
+        seen = []
+        for file in VOICES_FILES:
+            (models / file).write_bytes(b"\0" * 16)
+            browser.execute_script("window.drawnBefore = true; location.reload()")
+            wait_for(browser, lambda b: b.execute_script("return !window.drawnBefore && makings !== null") and page(b).get("voices"), 10)
+            seen.append(told(browser))
+        check("the voices' card: « À télécharger » with no file here, 34 Mo beside its button alone; still to download with one of the two; « Prêt », no button, with both",
+              [absent, *seen] == [["download", "À télécharger", "34 Mo"], ["download", "À télécharger", seen[0][2]], ["ready", "Prêt", None]] and seen[0][2], [absent, *seen])
+
+        written = lambda: window.file.read_text() if window.file.exists() else ""
         # The meetings' language: its own disclosure, its value in its summary; pressed by the keyboard, the focus kept.
         lang = ("const t = document.getElementById('meetings-language-toggle'), s = document.getElementById('meetings-language');"
                 " return t ? [t.tagName, t.getAttribute('aria-expanded'), t.textContent.replace(/\\s+/g, ' ').trim(), !!s && s.getClientRects().length > 0,"
@@ -383,8 +404,6 @@ def settings_engine_cards(now: dt.datetime) -> None:
         opened = wait_for(browser, lambda b: (b.execute_script(lang) or [None, None])[1] == "true", 3)
         unfolded = browser.execute_script(lang)
         check("Enter on it: unfolded, its list shown, the focus kept on it", opened and unfolded[3] and unfolded[4], unfolded)
-        written = lambda: window.file.read_text() if window.file.exists() else ""
-        keys_of = lambda: sorted(line.split(" = ")[0] for line in written().splitlines() if " = " in line)
         choose(browser, "meetings-language", "fr")
         saved = wait_for(browser, lambda b: 'meeting_language = "fr"' in written(), 5)
         after = wait_for(browser, lambda b: ((b.execute_script(lang) or [None] * 3)[2] or "").endswith("· Français"), 5)
@@ -396,110 +415,143 @@ def settings_engine_cards(now: dt.datetime) -> None:
         keys(browser, Keys.SPACE)
         refolded = wait_for(browser, lambda b: (b.execute_script(lang) or [None, None])[1] == "false", 3)
         check("Space on it: folded again", refolded, browser.execute_script(lang))
-        # Listening on this computer: its list of models and the downloads; a Whisper model saved, then Auto back.
-        browser.execute_script(picked, "transcription-here")
-        here = wait_for(browser, lambda b: shown(b, "model") and shown(b, "offered-toggle"), 3)
-        check("« Sur cet ordinateur » chosen to listen: the model's list and the downloads shown, its line gone",
-              here and (browser.execute_script(read)["hear"] or {}).get("today") is None, browser.execute_script(read)["hear"])
-        browser.execute_script(marked, "transcription-where")
-        choose(browser, "model", str(models / "ggml-small.bin"))
-        saved = wait_for(browser, lambda b: "ggml-small.bin" in written(), 5)
-        again = drawn_with(browser, "transcription-where", "here")
-        check("a Whisper model chosen: saved as Settings' model, « Sur cet ordinateur » chosen once drawn again", saved and again,
-              [written(), browser.execute_script(read)["hear"]])
-        # An arrow only passing through Auto saves nothing (ines, #1592): Auto saved clears the job's engine (main.rs), and
-        # the native radios check as the focus moves (WAI-ARIA APG: selection follows focus only where it costs nothing).
-        def through_auto(group, here, kept):
-            browser.execute_script("document.getElementById(arguments[0])?.focus()", here)
-            ActionChains(browser).send_keys(Keys.ARROW_LEFT).perform()
-            on_auto = wait_for(browser, lambda b: (b.execute_script(read)[group] or {}).get("checked") == "auto", 2)
-            ActionChains(browser).send_keys(Keys.ARROW_RIGHT).perform()
-            back_ = wait_for(browser, lambda b: (b.execute_script(read)[group] or {}).get("checked") == "here", 2)
-            time.sleep(1)
-            return on_auto and back_ and all(k in written() for k in kept)
-        passed = through_auto("hear", "transcription-here", ["ggml-small.bin"])
-        check("listening: ← to Auto then → back by the keyboard, the Whisper model still saved, nothing cleared (#1592)", passed, [keys_of(), written()])
-        # Auto reached by an arrow and left there, the focus gone from the choice: saved, as the page shows it.
-        browser.execute_script("document.getElementById('transcription-here')?.focus()")
-        ActionChains(browser).send_keys(Keys.ARROW_LEFT).perform()
-        ActionChains(browser).send_keys(Keys.TAB).perform()
-        left = wait_for(browser, lambda b: "model" not in keys_of() and "engine" not in keys_of(), 5)
-        check("listening: Auto reached by ← and the focus taken away by Tab: saved, no `model` in settings.toml (#1592)", left, [keys_of(), written()])
-        browser.execute_script(picked, "transcription-here")
-        choose(browser, "model", str(models / "ggml-small.bin"))
-        wait_for(browser, lambda b: "ggml-small.bin" in written(), 5)
-        drawn_with(browser, "transcription-where", "here")
-        browser.execute_script(marked, "transcription-where")
-        browser.execute_script(picked, "transcription-auto")
-        auto = wait_for(browser, lambda b: "model" not in keys_of() and "engine" not in keys_of(), 5)
-        back = drawn_with(browser, "transcription-where", "auto")
-        check("Auto chosen back to listen: no `model`, no `engine` in settings.toml, Auto chosen", auto and back, [keys_of(), written()])
-        browser.execute_script(picked, "transcription-online")
-        online = wait_for(browser, lambda b: shown(b, "transcription-service") and shown(b, "transcription-advanced"), 3)
-        check("« Service en ligne » chosen to listen: the services and their « Avancé » shown", online,
-              [shown(browser, "transcription-service"), shown(browser, "transcription-advanced")])
-        held = browser.execute_script("return [...(document.getElementById('transcription-advanced-panel')?.querySelectorAll('input, select, button') ?? [])].map((c) => c.id)")
-        check("« Avancé » holds only the own server: its address, its model, its agreement, its « Enregistrer »",
-              held == ["transcription-provider", "transcription-model", "transcription-own-agreed", "transcription-own-save"], held)
-        browser.execute_script(picked, "transcription-auto")
-        wait_for(browser, lambda b: (b.execute_script(read)["hear"] or {}).get("checked") == "auto", 5)
-        # Writing on this computer: Kitokey's own engine saved; then Auto back; a service offered.
-        browser.execute_script(picked, "minutes-here")
-        here = wait_for(browser, lambda b: shown(b, "minutes-save"), 3)
-        check("« Sur cet ordinateur » chosen to write: Kitokey's own engine with « Enregistrer », its line gone, no list of models (D219)",
-              here and (browser.execute_script(read)["write"] or {}).get("today") is None, browser.execute_script(read)["write"])
-        browser.execute_script(marked, "engine-cards-write")
-        browser.execute_script(TOAST_WATCH)
-        press(browser, "minutes-save")
-        saved = wait_for(browser, lambda b: f'minutes_model = "{LLM_MODEL}"' in written() and f'minutes_provider = "{LLM_MARKER}"' in written(), 5)
-        again = drawn_with(browser, "engine-cards-write", "here")
-        check("Kitokey's own engine saved to write, by its marker, « Sur cet ordinateur » chosen once drawn again (D219)", saved and again,
-              [written(), browser.execute_script(read)["write"]])
-        passed = through_auto("write", "minutes-here", [f'minutes_model = "{LLM_MODEL}"', f'minutes_provider = "{LLM_MARKER}"'])
-        check("writing: ← to Auto then → back by the keyboard, Kitokey's own engine still saved (#1592)", passed, [keys_of(), written()])
-        browser.execute_script("document.getElementById('minutes-here')?.focus()")
-        ActionChains(browser).send_keys(Keys.ARROW_LEFT).perform()
-        ActionChains(browser).send_keys(Keys.SPACE).perform()
-        spaced = wait_for(browser, lambda b: "minutes_model" not in keys_of() and "minutes_provider" not in keys_of(), 5)
-        check("writing: Auto reached by ← and Space pressed on it: saved, no `minutes_provider` in settings.toml (#1592)", spaced, [keys_of(), written()])
-        browser.execute_script(picked, "minutes-here")
-        press(browser, "minutes-save")
-        wait_for(browser, lambda b: f'minutes_model = "{LLM_MODEL}"' in written(), 5)
-        drawn_with(browser, "engine-cards-write", "here")
-        browser.execute_script(marked, "engine-cards-write")
-        browser.execute_script(picked, "minutes-auto")
-        auto = wait_for(browser, lambda b: "minutes_model" not in keys_of() and "minutes_provider" not in keys_of(), 5)
-        back = drawn_with(browser, "engine-cards-write", "auto")
-        check("Auto chosen back to write: no `minutes_provider`, no `minutes_model` in settings.toml, Auto chosen", auto and back, [keys_of(), written()])
-        browser.execute_script(picked, "minutes-online")
-        online = wait_for(browser, lambda b: shown(b, "minutes-service") and shown(b, "minutes-advanced"), 3)
-        check("« Service en ligne » chosen to write: the services and their « Avancé » shown", online,
-              [shown(browser, "minutes-service"), shown(browser, "minutes-advanced")])
-        held = browser.execute_script("return [...(document.getElementById('minutes-advanced-panel')?.querySelectorAll('input, select, button') ?? [])].map((c) => c.id)")
-        check("writing's « Avancé » holds only the own server: its address, its model, its « Enregistrer »",
-              held == ["minutes-address", "minutes-model", "minutes-own-save"], held)
-        browser.execute_script(picked, "minutes-auto")
-        wait_for(browser, lambda b: (b.execute_script(read)["write"] or {}).get("checked") == "auto", 5)
-        # The choice the user leaves stays over a drawing: « Sur cet ordinateur » chosen, not saved, Settings drawn again.
-        browser.execute_script(picked, "transcription-here")
-        browser.execute_script(marked, "transcription-where")
+        # « Changer de modèle »: the list opens under it, « Recommandé » its first line; the focus on the button, as the
+        # minutes' (WAI-ARIA APG, Disclosure).
+        browser.execute_script(pressed, "transcription-change")
+        opened = wait_for(browser, lambda b: shown(b, "model"), 3)
+        menu = browser.execute_script("const m = document.getElementById('model'); return m ? [m.options[0]?.textContent ?? '', document.activeElement?.id ?? null,"
+                                      " document.getElementById('transcription-change')?.getAttribute('aria-expanded') ?? null] : null") or ["", None, None]
+        check("« Changer de modèle »: the list opened, « Recommandé » its first line, the focus kept on the button, said unfolded",
+              opened and menu[0].startswith("Recommandé") and menu[1:] == ["transcription-change", "true"], menu)
+        if opened:
+            choose(browser, "model", str(models / "ggml-small.bin"))
+        saved = wait_for(browser, lambda b: "ggml-small.bin" in written() and cards(b, "transcribe")[0].get("model") == "Whisper small", 5)
+        check("another model chosen: saved at once, and named on the card", saved, [written(), cards(browser, "transcribe")[0]])
+        # « Recommandé » leads whatever is chosen, and whatever its name: ggml-base comes before it by name.
+        (models / "ggml-base.bin").write_bytes(b"\0" * 16)
         browser.execute_script("refresh()")
-        kept = drawn_with(browser, "transcription-where", "here") and wait_for(browser, lambda b: shown(b, "model"), 3)
-        check("« Sur cet ordinateur » chosen, Settings drawn again: still chosen, its list shown", kept, browser.execute_script(read)["hear"])
-        browser.execute_script(picked, "transcription-auto")
-        wait_for(browser, lambda b: (b.execute_script(read)["hear"] or {}).get("checked") == "auto", 5)
+        listed = lambda b: b.execute_script("return [...document.querySelectorAll('#model option')].map((o) => o.textContent.replace(/ \\(.*/, ''))")
+        led = wait_for(browser, lambda b: len(listed(b)) == 3, 5)
+        check("« Recommandé » the list's first line, another chosen and one named before it on the disk", led and listed(browser)[0].startswith("Recommandé"), listed(browser))
+
+        # « Configurer… »: the card chosen, its form in place, the focus on its first field; no address but under « Avancé ».
+        for job, path, own_fields in (("transcribe", "transcription", ["transcription-provider", "transcription-model", "transcription-own-agreed", "transcription-own-save"]),
+                                      ("write", "minutes", ["minutes-address", "minutes-model", "minutes-own-save"])):
+            before = written()
+            browser.execute_script(pressed, f"{path}-setup")
+            form = wait_for(browser, lambda b: shown(b, f"{path}-away") and b.execute_script("return document.activeElement?.id") == f"{path}-service", 3)
+            check(f"{path}: « Configurer… » chooses the card and opens its form in place, the focus on its first field, nothing saved yet",
+                  form and checked(browser, job) == [False, True] and written() == before,
+                  [checked(browser, job), browser.execute_script("return document.activeElement?.id"), written()])
+            fields = page(browser).get("fields")
+            check(f"{path}: the form asks no address and no model's id outside « Avancé »", form and not set(own_fields) & set(fields or []), fields)
+            held = browser.execute_script("return [...(document.getElementById(arguments[0])?.querySelectorAll('input, select, button') ?? [])].map((c) => c.id)", f"{path}-advanced-panel")
+            check(f"{path}: « Avancé » holds only the own server, its « Enregistrer » last", held == own_fields, held)
+            # The choice the user leaves stays over a drawing: the service chosen, not saved, Settings drawn again.
+            browser.execute_script(marked, f"engine-cards-{job}")
+            browser.execute_script("refresh()")
+            kept = drawn_with(browser, f"engine-cards-{job}", "online") and wait_for(browser, lambda b: shown(b, f"{path}-away"), 3)
+            check(f"{path}: the service's card chosen, Settings drawn again: still chosen, its form shown, nothing saved", kept and written() == before, [checked(browser, job), written()])
         found = axe_violations(browser)
-        check("fr, light: « Écoute et rédaction » at rest, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
-        shot(browser, "d149-listening-1440-light")
-        # The engines unread (models_offered refused): the choices as before D149, the way on this computer or a
-        # service, nothing hidden behind a choice of « Auto » that cannot be drawn (D122).
+        check("fr, light: both services' forms open, no violation of axe's WCAG 2.2 A and AA rules", shown(browser, "minutes-away") and found == [], found)
+        shot(browser, "d223-engines-services-to-set-up-fr-light")
+        # The engines unread (models_offered refused): each step's two cards still there (D122).
         browser.execute_async_script("const done = arguments[arguments.length - 1]; const invoke = window.__TAURI__.core.invoke;"
+                                     " document.getElementById('engine-cards-write').dataset.before = 'yes';"
                                      " Promise.all([invoke('settings_shown'), invoke('minutes_shown')])"
                                      ".then(([shown, minutes]) => { showSettings(shown, minutes, words, null); done(true); }, (why) => done(String(why)))")
-        bare = wait_for(browser, lambda b: b.execute_script("return !document.getElementById('transcription-auto') && !document.getElementById('minutes-auto')"
-                                                             " && !!document.getElementById('transcription-here') && !!document.getElementById('minutes-here')"), 5)
-        check("models_offered refused: no « Auto », each job's way on this computer or a service still offered", bare,
-              browser.execute_script("return ['transcription-auto', 'minutes-auto', 'transcription-here', 'minutes-here'].map((id) => !!document.getElementById(id))"))
+        bare = wait_for(browser, lambda b: b.execute_script("const g = document.getElementById('engine-cards-write'); return !!g && !g.dataset.before")
+                        and all(len(checked(b, job)) == 2 for job in ("transcribe", "write")), 5)
+        check("models_offered refused: each step's two cards still offered", bare, [checked(browser, job) for job in ("transcribe", "write")])
+
+    # A service chosen by name in the file stays chosen, and leaves only on a deliberate gesture (#1592).
+    service = "https://openrouter.ai/api/v1"
+    chosen = (f'engine = "service"\ntranscription_provider = "{service}"\ntranscription_model = "openai/whisper-1"\ntranscription_agreed = "openrouter.ai"\n'
+              f'minutes_provider = "{service}"\nminutes_model = "mistralai/mistral-small"\n')
+    window = Window(meetings, "en_GB.UTF-8", "reminder = false\n" + chosen, env=engine)
+    with window as browser:
+        browser.set_window_size(1440, 900)
+        browser.execute_script("location.hash = '#/settings/listening'")
+        drawn = wait_for(browser, lambda b: page(b).get("transcribe") and page(b).get("write"), 10)
+        shot_themed(browser, "d223-engines-en-dark", "dark")
+        written = lambda: window.file.read_text()
+        held = lambda b, where: ActionChains(b).move_to_element(b.find_element(By.CSS_SELECTOR, where)).click_and_hold().pause(0.5).release().perform()
+        for job, path in (("transcribe", "transcription"), ("write", "minutes")):
+            away = cards(browser, job)[-1]
+            check(f"{path}: a service the person named: its card checked, « Ready », its model said on it (en, dark)",
+                  drawn and checked(browser, job) == [False, True] and away.get("said") == "Ready" and bool(away.get("model")), away)
+            kept = lambda path=path: f'{path}_provider = "{service}"' in written()
+            browser.execute_script("document.getElementById(arguments[0])?.focus()", f"{path}-online")
+            keys(browser, Keys.ARROW_LEFT)
+            passed = wait_for(browser, lambda b: checked(b, job) == [True, False], 2)
+            keys(browser, Keys.ARROW_RIGHT)
+            back = wait_for(browser, lambda b: checked(b, job) == [False, True], 2)
+            time.sleep(1)
+            check(f"{path}: ← to « On this computer » then → back: the service still saved, nothing cleared (#1592)", passed and back and kept(), written())
+            # Left by Tab for the card's own button, or by a press on it: what the page shows is saved, the press still heard
+            # — here « Set up… » of the other card, whose press chooses the service back: nothing cleared.
+            browser.execute_script("document.getElementById(arguments[0])?.focus()", f"{path}-online")
+            keys(browser, Keys.ARROW_LEFT)
+            wait_for(browser, lambda b: checked(b, job) == [True, False], 2)
+            press(browser, f"{path}-setup")
+            time.sleep(1)
+            check(f"{path}: ← to « On this computer », then « Set up… » pressed: the service chosen back, still saved", kept() and checked(browser, job) == [False, True], [checked(browser, job), written()])
+            # WebKit gives a pressed label or radio no focus: the press alone says nothing, its release chooses (#1592).
+            for part, named in (("label .where", "its words"), ("input", "its radio")):
+                browser.execute_script("document.getElementById(arguments[0])?.focus()", f"{path}-online")
+                keys(browser, Keys.ARROW_LEFT)
+                wait_for(browser, lambda b: checked(b, job) == [True, False], 2)
+                held(browser, f"#engine-cards-{job} [data-where=online] {part}")
+                time.sleep(1)
+                check(f"{path}: ← to « On this computer », then the service's card pressed on {named}, held 0.5 s: the service chosen back, still saved",
+                      kept() and checked(browser, job) == [False, True], [checked(browser, job), written()])
+            browser.execute_script("document.getElementById(arguments[0])?.focus()", f"{path}-online")
+            keys(browser, Keys.ARROW_LEFT)
+            wait_for(browser, lambda b: checked(b, job) == [True, False], 2)
+            keys(browser, Keys.TAB)
+            gone = wait_for(browser, lambda b: not kept() and checked(b, job) == [True, False], 5)
+            at = browser.execute_script("return document.activeElement?.id ?? null")
+            check(f"{path}: ← to « On this computer », then Tab to the card's button: saved, no service named in settings.toml, the focus on « Change model » (#1592)",
+                  gone and f"{path}_model" not in written() and at == f"{path}-change", [at, written()])
+            # Clicked: the same, at once. The service named again in the file first.
+            window.file.write_text("reminder = false\n" + chosen)
+            browser.execute_script("refresh()")
+            again = wait_for(browser, lambda b: checked(b, job) == [False, True], 5)
+            browser.execute_script(picked, f"{path}-here")
+            gone = wait_for(browser, lambda b: not kept() and checked(b, job) == [True, False], 5)
+            check(f"{path}: « On this computer » clicked: saved at once, no service named in settings.toml", again and gone and f"{path}_model" not in written(), written())
+            # Checked by the arrow, then pressed: chosen too, though no change comes.
+            window.file.write_text("reminder = false\n" + chosen)
+            browser.execute_script("refresh()")
+            again = wait_for(browser, lambda b: checked(b, job) == [False, True], 5)
+            browser.execute_script("document.getElementById(arguments[0])?.focus()", f"{path}-online")
+            keys(browser, Keys.ARROW_LEFT)
+            waits = wait_for(browser, lambda b: checked(b, job) == [True, False], 2) and kept()
+            held(browser, f"#engine-cards-{job} [data-where=here] label .where")
+            gone = wait_for(browser, lambda b: not kept() and checked(b, job) == [True, False], 5)
+            check(f"{path}: ← to « On this computer », then its card pressed: saved", again and waits and gone, written())
+        check("what was agreed to is kept", 'transcription_agreed = "openrouter.ai"' in written(), written())
+
+    # The card's promise follows the host, never the card: a server of the person's own on this computer sends nothing
+    # out; one whose name only starts as this computer's does (`providers::local`, #859).
+    nothing = "Rien ne quitte cet ordinateur."
+    for address, promised in (("http://127.0.0.1:9/v1", [nothing, nothing]), ("https://localhost.example/v1", ["Le son et le contexte de la réunion partent.", "Seul le texte part, jamais le son."])):
+        own = (f'reminder = false\nengine = "service"\ntranscription_provider = "{address}"\ntranscription_model = "whisper-1"\n'
+               f'transcription_agreed = "localhost.example"\nminutes_provider = "{address}"\nminutes_model = "m"\n')
+        window = Window(meetings, "fr_FR.UTF-8", own, env=engine)
+        with window as browser:
+            browser.execute_script("location.hash = '#/settings/listening'")
+            wait_for(browser, lambda b: page(b).get("transcribe") and page(b).get("write"), 10)
+            got = [[checked(browser, job), cards(browser, job)[-1].get("where")] for job in ("transcribe", "write")]
+            check(f"a server of one's own saved, {address}: its card checked in both blocks, {promised}", got == [[[False, True], one] for one in promised], got)
+    # Kitokey's own engine as a version before D223 saved it, by its marker: this computer, as with no choice at all.
+    window = Window(meetings, "fr_FR.UTF-8", f'reminder = false\nminutes_provider = "{LLM_MARKER}"\nminutes_model = "{LLM_MODEL}"\n', env=engine)
+    with window as browser:
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: page(b).get("write"), 10)
+        got = cards(browser, "write")
+        check("the minutes' engine saved by its marker: « Sur cet ordinateur » checked, « Prêt », its model on the card",
+              checked(browser, "write") == [True, False] and [got[0].get("said"), got[0].get("model")] == ["Prêt", "Qwen3 8B"], got)
 
 
 def bar_offers_no_engine_nor_language(now: dt.datetime) -> None:

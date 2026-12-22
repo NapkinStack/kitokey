@@ -217,15 +217,16 @@ struct Shell {
     /// What had left before a meeting was said confidential, and to which host: said on its page
     /// while it stays so, until Kitokey quits (D60).
     left: Mutex<HashMap<PathBuf, Vec<Left>>>,
-    /// Confidential meetings whose minutes wait for Kitokey's own engine's model (D60, D219).
-    llm_waiting: Mutex<std::collections::HashSet<PathBuf>>,
+    /// The meetings whose minutes wait for a model of Kitokey's own engine, and its file: a meeting's own choice may
+    /// be another than the settings' (D60, D219, D224).
+    llm_waiting: Mutex<HashMap<PathBuf, String>>,
     /// The model is coming.
     fetching: Mutex<bool>,
     /// The model being fetched, by its file, and how far: the bytes held, of how many (D37).
     fetched: Mutex<Option<(String, u64, u64)>>,
     /// Why `kitokey-llm`'s last fetch failed, as its notice says it: shown where it is offered, with
     /// a retry, until the next fetch begins (D143).
-    llm_failed: Mutex<Option<String>>,
+    llm_failed: Mutex<Option<app::models::LlmFailed>>,
     /// Why the voices' files' last fetch failed and what to do, shown where they are offered, until asked again (#1795).
     voices_failed: Mutex<Option<String>>,
     /// A recording was refused, the trial over: the window says why until one starts (D83).
@@ -321,13 +322,8 @@ impl Shell {
 
     /// The settings written for a command.
     fn write_or_told(&self, settings: &Settings) -> Result<(), Told> {
-        self.write_clearing_or_told(settings, &[])
-    }
-
-    /// `write_or_told`, the `cleared` keys gone from the file (« Auto », D122).
-    fn write_clearing_or_told(&self, settings: &Settings, cleared: &[&str]) -> Result<(), Told> {
         let file = settings::file().ok_or_else(|| self.told(Failure::SettingsUnwritten, "this system names no folder for settings"))?;
-        settings::write_clearing(&file, settings, cleared).map_err(|error| self.told(Failure::SettingsUnwritten, error))
+        settings::write(&file, settings).map_err(|error| self.told(Failure::SettingsUnwritten, error))
     }
 }
 
@@ -428,6 +424,7 @@ fn main() {
             app::models::voices_cancel,
             app::models::model_offered_fetch,
             app::models::model_cancel,
+            app::models::models_resume,
             app::models::model_delete,
             app::settings::registry_refresh,
             app::models::speech_shown,
