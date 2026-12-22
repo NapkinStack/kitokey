@@ -98,7 +98,7 @@ pub(crate) fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: Strin
         let _saving = shell.saving.lock().unwrap();
         let mut settings = shell.read_or_told()?;
         settings.minutes_provider = Some(llm::MARKER.to_string());
-        settings.minutes_model = Some(llm::MODEL.to_string());
+        settings.minutes_model = Some(llm::model().to_string());
         shell.write_or_told(&settings)?;
         *shell.settings.lock().unwrap() = settings;
     }
@@ -262,7 +262,7 @@ pub(crate) fn models_folder() -> PathBuf {
 
 /// Whether `kitokey-llm`'s model is in Kitokey's models folder (D143).
 pub(crate) fn llm_here() -> bool {
-    models_folder().join(llm::MODEL).is_file()
+    models_folder().join(llm::model()).is_file()
 }
 
 /// How `kitokey-llm` is started: beside Kitokey's program, its model in the models folder, its pid
@@ -272,7 +272,7 @@ pub(crate) fn llm_launch() -> llm::Launch {
     llm::Launch {
         program: program("kitokey-llm", "KITOKEY_LLM"),
         before: Vec::new(),
-        model: models.join(llm::MODEL),
+        model: models.join(llm::model()),
         pid_file: models.parent().unwrap_or(&models).join(llm::PID_FILE),
         ready_within: llm::READY_WITHIN,
         idle_after: llm::IDLE_AFTER,
@@ -646,7 +646,7 @@ pub(crate) async fn minutes_shown(shell: State<'_, Shell>) -> Result<MinutesShow
     let provider_local = settings.minutes_provider.as_deref().is_some_and(providers::local);
     Ok(MinutesShown {
         llm_provider: llm::MARKER,
-        llm_model: llm::MODEL,
+        llm_model: llm::model(),
         llm_here: llm_here(),
         provider_local,
         online: providers::online(),
@@ -686,6 +686,8 @@ pub(crate) async fn minutes_saved(
         settings.minutes_model = Some(model.trim().to_string());
         shell.write_or_told(&settings)?;
         *shell.settings.lock().unwrap() = settings;
+        // Another may write now: offered again on their page, a confidential meeting's alone still waiting (D226).
+        shell.llm_waiting.lock().unwrap().retain(|folder| confidential::marked(folder));
         (host, key)
     };
     // Saved: the key now, away from the window and the tray — the keyring may ask the user first.

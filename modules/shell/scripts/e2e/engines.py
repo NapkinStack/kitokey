@@ -429,7 +429,8 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     engine = WORK / "kitokey-llm-fetched-engine"
     engine.write_text(
         "#!/usr/bin/env python3\n"
-        "import http.server, sys\n"
+        "import http.server, os, sys\n"
+        "os.path.isfile(sys.argv[sys.argv.index('-m') + 1]) or sys.exit(1)\n"  # as llama.cpp's server, its model missing
         "class Health(http.server.BaseHTTPRequestHandler):\n"
         "    def do_GET(self):\n"
         "        self.send_response(200 if self.path == '/health' else 404)\n"
@@ -454,9 +455,9 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     focused = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || a.tagName.toLowerCase()"
     button = lambda b, at: b.execute_script(f"return document.getElementById('{at}')?.textContent ?? ''")
 
-    def started(published: str) -> "Window":
-        window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
-        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), KITOKEY_LLM_PUBLISHED=published)
+    def started(published: str | None, named: str = "", **more: str) -> "Window":
+        window = Window(meetings, "fr_FR.UTF-8", f"reminder = false\n{named}")
+        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), **({"KITOKEY_LLM_PUBLISHED": published} if published else {}), **more)
         return window
 
     def offered(browser) -> bool:
@@ -464,6 +465,13 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"), 10)
         press(browser, "make-minutes")
         return wait_for(browser, lambda b: b.find_elements(By.ID, "llm-fetch"), 10)
+
+    # A computer reporting 8 GB, no model named for the trial: the signed list's own is offered, nothing fetched.
+    with started(None, KITOKEY_MEMORY="8000000000") as browser:
+        offered(browser)
+        size = browser.execute_script("return document.getElementById('llm-fetch-from')?.textContent ?? ''")
+        check("a computer of 8 GB, its model not here: the summary card offers Qwen3-4B's 2.5 GB, never Qwen3-8B's 5 GB (D226)",
+              re.fullmatch(r"2,5\s*Go", size) and not (models.exists() and any(models.iterdir())), size)
 
     # No room: said before anything is fetched, with what it needs; Settings' list offers the engine.
     with started(f"{address} {10 ** 16} {sha}") as browser:
@@ -559,6 +567,71 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         check("a wrong sum: said in place, Try again, nothing of it kept (D143)",
               wrong and button(browser, "llm-fetch") == "Réessayer" and sorted(p.name for p in models.iterdir()) == [],
               [browser.execute_script(state), sorted(p.name for p in models.iterdir())])
+    # On a computer of 8 GB, cut then taken up: what comes is kept as the model the engine is started with there, and
+    # named by the minutes, even where the meeting chose the larger one before.
+    with started(f"{address} {len(body)} {sha}", KITOKEY_MEMORY="8000000000") as browser:
+        offered(browser)
+        cuts.append(1_200_000)
+        press(browser, "llm-fetch")
+        cut = wait_for(browser, lambda b: "reprend là où il s’est arrêté" in b.execute_script(state), 20)
+        short = browser.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => m.short_bytes)")
+        check("a computer of 8 GB, its download cut: Qwen3-4B's size is counted among what stopped short (D222 3, D226)", short == len(body), short)
+        press(browser, "llm-fetch")
+        said = lambda: next(iter(re.findall(r"^model: (.*)$", (meeting / "minutes.md").read_text(), re.M)), "") if (meeting / "minutes.md").is_file() else ""
+        wait_for(browser, lambda b: said(), 30)
+        kept = sorted(p.name for p in models.iterdir())
+        check("a computer of 8 GB: the model fetched is kept as Qwen3-4B, and the minutes that waited name it (D226)",
+              cut and kept == [said()] == ["Qwen3-4B-Q4_K_M.gguf"], [cut, said(), kept])
+        wait_for(browser, lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => m.minutes === null)"), 10)
+        (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": "Qwen3-8B-Q4_K_M.gguf"}}))
+        (meeting / "minutes.md").unlink()
+        browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", meeting.name)
+        wait_for(browser, lambda b: said(), 30)
+        check("a computer of 8 GB, the meeting's own choice Qwen3-8B: its minutes name Qwen3-4B, which wrote them (D226)", said() == "Qwen3-4B-Q4_K_M.gguf", said())
+        refused = browser.execute_script("return window.__TAURI__.core.invoke('model_delete', {file: 'Qwen3-4B-Q4_K_M.gguf'}).then(() => null, (why) => String(why))")
+        check("a computer of 8 GB: Qwen3-4B deleted leaves the disk (D222 2, D226)", refused is None and not any(models.iterdir()), [refused, sorted(p.name for p in models.iterdir())])
+    # Updated on a computer of 8 GB: Qwen3-8B named before, by the meeting or by Settings, and Qwen3-4B not here.
+    larger, invoke = "Qwen3-8B-Q4_K_M.gguf", "return window.__TAURI__.core.invoke(arguments[0], arguments[1]).then(() => null, (why) => String(why))"
+    toml = lambda provider: f'minutes_provider = "{provider}"\nminutes_model = "{larger}"\n'
+    # Of the makings, whether this meeting waits for the engine, and whether its last summary is said failed.
+    held = lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => [m.llm_waiting.includes(arguments[0]), arguments[0] in m.failed])", meeting.name)
+    for who, named in (("the confidential meeting", ""), ("Settings", toml(LLM_MARKER)), ("Refaire…, Settings naming another", toml("http://127.0.0.1:9/v1"))):
+        for file in (meeting / "minutes.md", *models.iterdir()):
+            file.unlink(missing_ok=True)
+        with started(f"{address} {len(body)} {sha}", named, KITOKEY_MEMORY="8000000000") as browser:
+            if who.startswith("Refaire"):
+                # Its summary failed by Settings' writer first: a wait that follows takes that failure away.
+                (WORK / "fail-minutes").touch()
+                browser.execute_script(invoke, "minutes_asked", {"name": meeting.name})
+                failed = wait_for(browser, lambda b: held(b) == [False, True], 15)
+                (WORK / "fail-minutes").unlink()
+                browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'; {invoke}", "minutes_redo", {"name": meeting.name, "provider": LLM_MARKER, "model": larger})
+            shown = wait_for(browser, lambda b: b.find_elements(By.ID, "llm-fetch"), 10) if who.startswith("Refaire") else offered(browser)
+            if who.startswith("Refaire"):
+                waits = wait_for(browser, lambda b: held(b)[0], 5)
+                check("a summary that failed, made again by Kitokey's own engine, not here: it waits, no longer said failed (#1824)",
+                      failed and waits and held(browser) == [True, False], [failed, held(browser)])
+            if who == "the confidential meeting":
+                # An online service saved in Settings writes no confidential meeting: it goes on waiting, and is written below.
+                refused = browser.execute_script(invoke, "minutes_saved", {"provider": "https://openrouter.ai/api/v1", "model": "m", "key": None})
+                check("another writer saved in Settings: the confidential meeting still waits for its engine (D226, D60)",
+                      refused is None and held(browser)[0] is True, [refused, held(browser)])
+            if who == "Settings":
+                browser.execute_script(invoke, "minutes_saved", {"provider": LLM_MARKER, "model": larger, "key": None})
+                freed = wait_for(browser, lambda b: not b.find_elements(By.ID, "llm-fetch"), 10)
+                # Its page left, then opened again: the click took #make-minutes away, only a new drawing brings it back.
+                browser.execute_script("location.hash = '#/settings'")
+                wait_for(browser, lambda b: b.find_elements(By.ID, "offered-toggle"), 10)
+                shown = freed and offered(browser)
+                check("the writer chosen again in Settings: the summary waits for the engine no longer, it is offered anew (D226)",
+                      freed and shown, [freed, shown, browser.execute_script(state)])
+            shown and (press(browser, "llm-fetch"), wait_for(browser, lambda b: said(), 30))
+            check(f"a computer of 8 GB, Qwen3-8B named by {who}, Qwen3-4B not here: its download offered, then the minutes written with it (D226)",
+                  shown and said() == "Qwen3-4B-Q4_K_M.gguf", [bool(shown), said(), browser.execute_script(state)])
+            check(f"named by {who}: once written, the summary waits for the engine no longer, so no later download writes it again (#1824)",
+                  bool(said()) and held(browser)[0] is False, [said(), held(browser)])
+        (meeting / "models.json").unlink(missing_ok=True)
+        (meeting / "confidential").unlink(missing_ok=True)
     server.shutdown()
 
 

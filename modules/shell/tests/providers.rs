@@ -344,3 +344,17 @@ fn a_hearing_service_s_key_is_tested_at_once_then_its_transcription_models_liste
     let (credit, _) = serving(&[("/api/v1/models", 402, "{}")], 1);
     assert_eq!(hearing_models(&openai(credit), Some("k")), Err(Cause::NoCredit));
 }
+
+#[test]
+fn a_service_s_models_made_for_code_are_not_offered() {
+    // D224, PDR-0012 decision 3: an id one of whose words begins with « code » (code, coder, codestral,
+    // codex) is a model for code; a word that only holds it (« decoder ») is not.
+    let address = answering(
+        r#"{"data": [{"id": "gpt-x"}, {"id": "qwen/qwen3-coder"}, {"id": "codestral-latest"}, {"id": "openai/gpt-5-codex"}, {"id": "deepseek-code:7b"}, {"id": "mistral-large"}, {"id": "t5-decoder"}]}"#,
+        1,
+    );
+    assert_eq!(
+        service_models(&address, false, None).unwrap(),
+        ["gpt-x", "mistral-large", "t5-decoder"]
+    );
+}
