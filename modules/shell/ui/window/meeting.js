@@ -277,6 +277,12 @@ function paintVoicesOffer(region = document.getElementById("voices-asked")) {
 function paintVoicesCard(holder = document.querySelector("#settings .voices-offer"), failed = document.getElementById("voices-fetch-said")) {
   if (!holder || makings === null) return;
   const shown = makings.voices_offer;
+  // Come between two readings, their download never seen to end: drawn again for its « Ready », once, before its
+  // control goes — the focus on it is then placed back as after any drawing.
+  if (!shown && holder.closest(".engine-card")?.dataset.state === "download" && holder.dataset.key !== "null") {
+    holder.dataset.key = "null";
+    return void refresh();
+  }
   const focused = holder.contains(document.activeElement);
   if (!voicesDrawn(holder, shown)) return;
   failed.textContent = shown?.state === "failed" ? `${words.voices_not_fetched} ${shown.said}` : "";
