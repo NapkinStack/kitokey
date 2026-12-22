@@ -18,6 +18,9 @@ from e2e.report import check
 from e2e.standins import TEST_CAUSES, WORK, ListServed, list_served
 from e2e.window import Window, session, tray_labels, wait_for
 
+# The state on this computer's card for the transcription (D223).
+HEARING_STATE = "return document.querySelector('#engine-cards-transcribe .engine-card[data-where=here] .state')?.innerText.trim() ?? null"
+
 
 def fetched_by_tray(browser, at: str) -> list:
     """D165: the model's offer `at` (a CSS selector) focused, its fetch started by the tray's entry, not by the button —
@@ -114,8 +117,8 @@ def model_offered(now: dt.datetime) -> None:
               held == ["model-fetch", "button"], held)
         (served / "model.bin").write_bytes(right)
         press(browser, "model-fetch")
-        ready = wait_for(browser, lambda b: "Prêt" in b.execute_script(said), 15)
-        check("fetched from Settings, the model is ready there", ready and fetched.read_bytes() == right, browser.execute_script(said))
+        ready = wait_for(browser, lambda b: b.execute_script(HEARING_STATE) == "Prêt", 15)
+        check("fetched from Settings, the model is ready there, said on its card", ready and fetched.read_bytes() == right, browser.execute_script(HEARING_STATE))
         time.sleep(1)
         check("with none in line, no transcript is made", not heard.exists())
         # The model gone again, a meeting waits for it: offered on its page, where it waits.
@@ -333,7 +336,7 @@ def models_listed(now: dt.datetime) -> None:
         browser.execute_script("document.querySelector('[data-offered=\"ggml-large-v3-turbo-q8_0.bin\"] button').click()")
         both = wait_for(browser, lambda b: "%" in b.execute_script(turbo_row) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 5)
         check("the turbo's row and the missing model's offer are one fetch", both, browser.execute_script(turbo_row))
-        ready = wait_for(browser, lambda b: b.execute_script(turbo_kept) and "Prêt" in (b.execute_script("return document.getElementById('model-state')?.innerText || ''")), 20)
+        ready = wait_for(browser, lambda b: b.execute_script(turbo_kept) and b.execute_script(HEARING_STATE) == "Prêt", 20)
         check("fetched, the model chosen is ready", ready and (models / "ggml-large-v3-turbo-q8_0.bin").read_bytes() == turbo)
         # D222 c2: another model than the recommended one in use, deleted: the dialog says what takes its place, and it does.
         choose(browser, "model", str(models / "ggml-small-q8_0.bin"))
@@ -687,10 +690,10 @@ def transcription_guided(now: dt.datetime) -> None:
     try:
         with window as browser:
             browser.find_element(By.ID, "settings-link").click()
-            wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-where"), 5)
-            group = browser.execute_script("const g = document.getElementById('transcription-where'); return [g.getAttribute('role'), [...g.querySelectorAll('input[type=radio]')].map(r => r.id)]")
-            check("the transcription, first step: Auto, on this computer or a service, one choice (D95, D149)",
-                  group == ["radiogroup", ["transcription-auto", "transcription-here", "transcription-online"]], group)
+            wait_for(browser, lambda b: b.find_elements(By.ID, "engine-cards-transcribe"), 5)
+            group = browser.execute_script("const g = document.getElementById('engine-cards-transcribe'); return [g.tagName, [...g.querySelectorAll('input[type=radio]')].map(r => r.id)]")
+            check("the transcription, first step: on this computer or a service, one choice (D95, D223)",
+                  group == ["FIELDSET", ["transcription-here", "transcription-online"]], group)
             press(browser, "transcription-here")
             here = wait_for(browser, lambda b: b.find_element(By.ID, "model").is_displayed(), 5)
             local = browser.execute_script(options, "model")
@@ -779,7 +782,7 @@ def transcription_guided(now: dt.datetime) -> None:
             both = browser.execute_script("return ['transcription-agreed', 'transcription-own-agreed'].filter((id) => { const e = document.getElementById(id); return !!e && e.getClientRects().length > 0; })")
             check("a host elsewhere typed under « Avancé »: one agreement shown, its own (#860)", both == ["transcription-own-agreed"], both)
             own.clear()
-            browser.execute_script("document.getElementById('transcription-where').scrollIntoView({block: 'start'})")
+            browser.execute_script("document.getElementById('engine-cards-transcribe').scrollIntoView({block: 'start'})")
             shot_themed(browser, "d95-transcription-service-light", "light")
             shot_themed(browser, "d95-transcription-service-dark", "dark")
     finally:

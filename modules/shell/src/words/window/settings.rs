@@ -53,12 +53,6 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the transcription's step, the label of the transcription
     /// model's state, under its choice. When: Whisper hears. At most: one line. Placeholders: none.
     pub model_state: &'static str,
-    /// Shows: Settings, « Modèles », the transcription's step, a tag beside that state. When: the
-    /// model is on this computer. At most: one line. Placeholders: none.
-    pub model_ready: &'static str,
-    /// Shows: Settings, « Modèles », the transcription's step, that state. When: the model is on
-    /// this computer. At most: one line. Placeholders: {} its size.
-    pub model_here: &'static str,
     /// The short list of models to download (D37): its heading, the gesture, how far, and the
     /// model chosen that is not here yet, in the choice.
     /// Shows: Settings, « Modèles », the heading of the folded list of models to download (D37),
@@ -142,10 +136,6 @@ pub struct Window {
     /// Shows: Settings, « Après un enregistrement », under that field. When: what is typed is no
     /// number of days the file allows. At most: no limit. Placeholders: {} what was typed.
     pub keep_not_days: &'static str,
-    /// The engine that hears, shipped with Kitokey; and the user's home, as a folder is said.
-    /// Shows: Settings, « Modèles », the transcription's step, a tag beside Whisper, built into
-    /// Kitokey. When: always. At most: one line. Placeholders: none.
-    pub builtin: &'static str,
     /// Shows: Settings, « Modèles », the line under a step's choice, and models to download. When:
     /// a model of this computer is chosen. At most: one line. Placeholders: none.
     pub on_this_computer: &'static str,
@@ -257,6 +247,15 @@ pub struct Window {
     /// What leaves with a service that transcribes (D223). Shows: an engine card, under its name. When: always.
     /// At most: about 40 characters. Placeholders: none.
     pub place_sound_leaves: &'static str,
+    /// A service not set up yet, on its card (D223). Shows: an engine card, its button. When: a service or the person's own
+    /// server not chosen. At most: about 20 characters. Placeholders: none.
+    pub place_set_up: &'static str,
+    /// Another model on this computer (D223). Shows: this computer's engine card, its button, folding the models under it.
+    /// When: this computer chosen. At most: about 25 characters. Placeholders: none.
+    pub place_change: &'static str,
+    /// The recommended model among this computer's (D223). Shows: Settings › Engines, the list of models. When: that
+    /// model is here. At most: one line. Placeholders: {} the model and its size.
+    pub place_recommended: &'static str,
     /// The voices' block (D223). Shows: Settings › Engines, a block's title. When: always. At most: about 20
     /// characters. Placeholders: none.
     pub voices_step: &'static str,
@@ -478,8 +477,6 @@ pub fn window(language: Language) -> Window {
                 "“On this computer” lists the models installed. API keys are stored in Credential Manager, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.",
             ),
             model_state: "Transcription model",
-            model_ready: "Ready",
-            model_here: "Installed · {} · works offline",
             offered_title: "Models to download",
             model_chosen_missing: "{} (not downloaded yet)",
             offered_llm_size: "about 5 GB",
@@ -503,7 +500,6 @@ pub fn window(language: Language) -> Window {
             installed: "installed, {}",
             keep_other: "Other duration…",
             keep_not_days: "“{}” isn’t a valid number of days (1 to 36,500)",
-            builtin: "built in",
             on_this_computer: "On this computer, nothing is sent",
             reminder: [
                 "Remind me to tell participants",
@@ -552,6 +548,9 @@ pub fn window(language: Language) -> Window {
             place_online: "Online service or your server",
             place_nothing_leaves: "Nothing leaves this computer.",
             place_sound_leaves: "Only the sound leaves.",
+            place_set_up: "Set up…",
+            place_change: "Change model",
+            place_recommended: "Recommended · {}",
             voices_step: "Voices",
             engine_online_kind: "Online service",
             check_unavailable: "Unavailable",
@@ -655,8 +654,6 @@ pub fn window(language: Language) -> Window {
                 "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le Gestionnaire d’informations d’identification, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte.",
             ),
             model_state: "Modèle de transcription",
-            model_ready: "Prêt",
-            model_here: "Installé · {} · fonctionne hors connexion",
             offered_title: "Modèles à télécharger",
             model_chosen_missing: "{} (pas encore téléchargé)",
             offered_llm_size: "environ 5 Go",
@@ -680,7 +677,6 @@ pub fn window(language: Language) -> Window {
             installed: "installé, {}",
             keep_other: "Autre durée…",
             keep_not_days: "«\u{a0}{}\u{a0}» n’est pas un nombre de jours valide (de 1 à 36 500)",
-            builtin: "intégré",
             on_this_computer: "Sur cet ordinateur, rien n’est envoyé",
             reminder: [
                 "Me rappeler de prévenir les participants",
@@ -732,6 +728,9 @@ pub fn window(language: Language) -> Window {
             place_online: "Service en ligne ou votre serveur",
             place_nothing_leaves: "Rien ne quitte cet ordinateur.",
             place_sound_leaves: "Seul le son part.",
+            place_set_up: "Configurer…",
+            place_change: "Changer de modèle",
+            place_recommended: "Recommandé · {}",
             voices_step: "Voix",
             engine_online_kind: "Service en ligne",
             check_unavailable: "Indisponible",

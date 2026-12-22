@@ -1714,17 +1714,17 @@ fn broken(text: &str) -> Vec<&'static str> {
 /// The sentences right to keep against a rule of D124, each by its key, with its reason: an action
 /// in progress or an entry that opens a dialog keeps its « … » (V3, GNOME HIG and Apple HIG); a raw
 /// value shown under « Avancé », « Détails » or the developer mode keeps it (V1). Never a pattern.
-const KEPT: [(&str, &str, &str); 32] = [
+const KEPT: [(&str, &str, &str); 36] = [
+    ("model", r#"window.place_change[0] "Change model""#, "D218's words (D223)"),
+    ("model", r#"window.place_change[0] "Changer de modèle""#, "D218's words (D223)"),
+    ("ellipsis", r#"window.place_set_up[0] "Set up…""#, "opens a form (D223)"),
+    ("ellipsis", r#"window.place_set_up[0] "Configurer…""#, "opens a form (D223)"),
     (
         "ellipsis",
         r#"window.seeking[0] "Searching…""#,
         "an action in progress, the search still reading (D127 c2)",
     ),
-    (
-        "ellipsis",
-        r#"window.seeking[0] "Recherche…""#,
-        "an action in progress, the search still reading (D127 c2)",
-    ),
+    ("ellipsis", r#"window.seeking[0] "Recherche…""#, "a search still reading (D127 c2)"),
     (
         "ellipsis",
         r#"window.version_forget[0] "Delete…""#,

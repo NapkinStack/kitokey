@@ -37,14 +37,14 @@ def settings_saved_at_once(now) -> None:
         checked = browser.execute_script("return document.querySelector('input[name=after]:checked').value")
         check("out of the box, the transcript follows", checked == "transcript", checked)
         offered = [o.text for o in browser.find_elements(By.CSS_SELECTOR, "#model option")]
-        names = [text.split(" (")[0] for text in offered]
+        names = [text.removeprefix("Recommandé · ").split(" (")[0] for text in offered]
         # The services are no longer in this list: « Un service », a step of its own (D95, BG).
         check("the models on this computer are offered, by the names people say", names == ["Whisper large v3 turbo", "Whisper small"], names)
         # Its state and size after it, in brackets, never after a « — » (D124): each file here is 1000 bytes.
         check("each model's option says it installed and its size in brackets, no « — » (D124)",
-              offered == ["Whisper large v3 turbo (installé, 1 ko)", "Whisper small (installé, 1 ko)"], offered)
-        ready = browser.find_element(By.ID, "model-state").text
-        check("the transcription model's state is said at the page's end", "Prêt" in ready and "hors connexion" in ready, ready)
+              offered == ["Recommandé · Whisper large v3 turbo (installé, 1 ko)", "Whisper small (installé, 1 ko)"], offered)
+        ready = browser.execute_script("return [document.querySelector('#engine-cards-transcribe .state')?.innerText.trim(), document.getElementById('model-state').checkVisibility()]")
+        check("the transcription model here: « Prêt », said once, on its card (D223)", ready == ["Prêt", False], ready)
         # Each change is saved, then the page is drawn again: the next acts on the new one.
         # The page drawn again under the driver — the window coming back to the front draws it anew,
         # the desktop being in use —: the gesture made again on the new one.

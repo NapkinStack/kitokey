@@ -319,13 +319,8 @@ impl Shell {
 
     /// The settings written for a command.
     fn write_or_told(&self, settings: &Settings) -> Result<(), Told> {
-        self.write_clearing_or_told(settings, &[])
-    }
-
-    /// `write_or_told`, the `cleared` keys gone from the file (« Auto », D122).
-    fn write_clearing_or_told(&self, settings: &Settings, cleared: &[&str]) -> Result<(), Told> {
         let file = settings::file().ok_or_else(|| self.told(Failure::SettingsUnwritten, "this system names no folder for settings"))?;
-        settings::write_clearing(&file, settings, cleared).map_err(|error| self.told(Failure::SettingsUnwritten, error))
+        settings::write(&file, settings).map_err(|error| self.told(Failure::SettingsUnwritten, error))
     }
 }
 

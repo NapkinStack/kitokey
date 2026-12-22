@@ -418,8 +418,8 @@ pub(crate) struct Change {
     zoom: Option<f64>,
     /// The folder every summary is written to too (D109): a path, or empty for none.
     export: Option<String>,
-    /// « Auto » chosen back for one job (D122): its engine, model and service no longer named.
-    auto: Option<Job>,
+    /// This computer chosen back for one step (D223): its service no longer named, what was agreed to kept.
+    here: Option<Job>,
 }
 
 /// What an engine is chosen for: to hear a meeting, or to write its minutes.
@@ -534,26 +534,16 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
     if let Some(engine) = change.engine {
         settings.engine = engine;
     }
-    // « Auto » (D122): Settings name nothing for that job, as a file without its keys reads; what was agreed to stays.
-    let cleared = match change.auto {
-        Some(Job::Transcribe) => settings::AUTO_HEARING,
-        _ => &[][..],
-    };
-    match change.auto {
-        Some(Job::Transcribe) => {
-            let defaults = Settings::default();
-            settings.engine = defaults.engine;
-            settings.model = defaults.model;
-            settings.transcription_provider = None;
-            settings.transcription_model = None;
-        }
+    match change.here {
+        Some(Job::Transcribe) => settings.hear_here(),
+        // Named by nothing, the minutes are written on this computer (D122).
         Some(Job::Write) => {
             settings.minutes_provider = None;
             settings.minutes_model = None;
         }
         None => {}
     }
-    shell.write_clearing_or_told(&settings, cleared)?;
+    shell.write_or_told(&settings)?;
     let relabelled = settings.language != spoken;
     *shell.settings.lock().unwrap() = settings;
     // Another language, spoken at once: the tray's menu; the window draws itself again (D64).

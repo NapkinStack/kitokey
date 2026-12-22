@@ -35,9 +35,9 @@ REVEAL = ("let found = [];"
           " if (p && p.hidden && shown) document.getElementById(p.getAttribute('aria-labelledby'))?.click();"
           " const fold = !arguments[2] && shown && found[0]?.closest('#general-advanced-panel[hidden]');"
           " if (fold) document.getElementById('general-advanced')?.click();"
-          # A job's setup, shown by its choice (D149): « Sur cet ordinateur » or « Service en ligne » chosen, as a person
-          # would — never Auto, which saves —; the meetings' language unfolded from its own disclosure.
-          " const ways = {'transcription-on-computer': 'transcription-here', 'transcription-away': 'transcription-online',"
+          # A job's setup, shown as a person would: its way chosen (D149), never one that saves, or « Changer de modèle » pressed
+          # (D223); the meetings' language unfolded from its own disclosure.
+          " const ways = {'transcription-on-computer': 'transcription-change', 'transcription-away': 'transcription-online',"
           " 'minutes-on-computer': 'minutes-here', 'minutes-away': 'minutes-online'};"
           " for (const box of new Set(shown ? found.map((e) => e.closest(Object.keys(ways).map((id) => `#${id}[hidden]`).join(', '))).filter(Boolean) : []))"
           " document.getElementById(ways[box.id])?.click();"

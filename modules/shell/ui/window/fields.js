@@ -195,37 +195,14 @@ function guidedWhere(path, words, way, locked) {
   return [group, here.querySelector("input"), away.querySelector("input")];
 }
 
-// D149: Auto, on this computer or a service — one choice among three, as v5 draws listening: a segmented control
-// (`.seg`) of native radios, the group and the arrow keys theirs (WAI-ARIA APG, Radio Group); the chosen one checked.
-function guidedSeg(path, words, way, locked) {
-  const group = element("div", "seg");
-  group.id = `${path}-where`;
-  group.setAttribute("role", "radiogroup");
-  group.setAttribute("aria-labelledby", `${path}-title`);
-  const radios = [["auto", words.engine_auto], ["here", words.engine_here], ["online", words.engine_online_kind]].map(([value, text]) => {
-    const label = element("label");
-    const radio = element("input");
-    radio.type = "radio";
-    radio.name = `${path}-where`;
-    radio.value = value;
-    radio.id = `${path}-${value}`;
-    radio.checked = way === value;
-    radio.disabled = locked;
-    label.append(radio, icon("check"), element("span", "", text));
-    group.append(label);
-    return radio;
-  });
-  return [group, ...radios];
-}
-
-// D149 (#1592): the native radios check as an arrow moves the focus, and Auto saved clears the job's engine (main.rs),
-// so an arrow only passing through Auto saves nothing: Auto is saved when chosen by a click, by Space or Enter, or
-// when the focus leaves the choice with Auto still checked — what the page shows is then what is saved (WAI-ARIA
-// APG, Radio Group: the selection follows the focus only where that costs nothing; macOS's segmented control and
-// GNOME's toggle buttons choose on Space). Returns Auto's change handler; `chosen` keeps Auto shown over a drawing.
-function autoSaved(group, autoRadio, chosen, commit) {
+// #1592: the native radios check as an arrow moves the focus, and the way saved at once — « Auto » to write, this computer
+// to hear — clears the step's service, so an arrow only passing through it saves nothing: it is saved when chosen by a
+// click, by Space or Enter, or when the focus leaves the choice with it still checked — what the page shows is then what
+// is saved (WAI-ARIA APG, Radio Group: the selection follows the focus only where that costs nothing; macOS's segmented
+// control and GNOME's toggle buttons choose on Space). Returns its change handler; `chosen` keeps it shown over a drawing.
+function waySaved(group, radio, chosen, commit) {
   let arrowed = false;
-  let waiting = chosen.way === "auto";
+  let waiting = chosen.way === radio.value;
   const save = () => {
     waiting = false;
     delete chosen.way;
@@ -234,23 +211,23 @@ function autoSaved(group, autoRadio, chosen, commit) {
   group.addEventListener("pointerdown", () => (arrowed = false));
   group.addEventListener("keydown", (event) => {
     arrowed = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key);
-    if ((event.key === " " || event.key === "Enter") && waiting && event.target === autoRadio) {
+    if ((event.key === " " || event.key === "Enter") && waiting && event.target === radio) {
       event.preventDefault();
       save();
     }
   });
   // After the radio's own handler: the arrow that checked it is spent.
   group.addEventListener("change", (event) => {
-    if (event.target !== autoRadio) waiting = false;
+    if (event.target !== radio) waiting = false;
     arrowed = false;
   });
   group.addEventListener("focusout", (event) => {
-    if (waiting && autoRadio.checked && !group.contains(event.relatedTarget)) save();
+    if (waiting && radio.checked && !group.contains(event.relatedTarget)) save();
   });
   return () => {
     if (!arrowed) return save();
     waiting = true;
-    chosen.way = "auto";
+    chosen.way = radio.value;
   };
 }
 
@@ -542,7 +519,7 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
     });
   }
   if (autoRadio) {
-    const autoChanged = autoSaved(way, autoRadio, guided.minutes.chosen, () => autoChosen?.("write"));
+    const autoChanged = waySaved(way, autoRadio, guided.minutes.chosen, () => autoChosen?.());
     autoRadio.addEventListener("change", () => {
       draw();
       autoChanged();

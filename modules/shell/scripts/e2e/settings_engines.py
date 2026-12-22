@@ -307,7 +307,7 @@ def fields_ringed(now: dt.datetime) -> None:
 def settings_engine_cards(now: dt.datetime) -> None:
     """EC. D223, Settings › Engines as D218 drew it (screens 1 and 10): transcription a block of two cards, « Sur cet
     ordinateur » and « Service en ligne ou votre serveur », native radios in a named group, the model said once on its card,
-    every button outside the card's label. In its block and the voices' no « Auto », no minutes' model; an address or a
+    every button outside the card's label. In its block and the voices' no « Auto »; an address or a
     model's id under « Avancé » alone. The voices have one card, « Sur cet ordinateur », no choice: « Prêt » only with both its
     files here. This computer chosen back clears a service only on a deliberate gesture, never as an arrow passes (#1592).
     Writing keeps D149's three cards until D223's next pull request; the meetings' language its own disclosure."""
@@ -337,7 +337,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
         const g = document.getElementById('engine-cards-write'), radios = [...(g?.querySelectorAll('input[type=radio]') ?? [])];
         const write = g && { tag: g.tagName, values: radios.map((r) => r.value), checked: radios.find((r) => r.checked)?.value ?? null,
           names: radios.map((r) => text(r.closest('label')) ?? ''), today: text(document.getElementById('minutes-today')) };
-        const hearing = ['transcribe', 'voices'].map((job) => document.getElementById(`engine-cards-${job}`)?.closest('section')).filter(Boolean);
+        const hearing = ['transcribe', 'voices'].map((job) => document.getElementById(`engine-cards-${job}`)?.closest('.step')).filter(Boolean);
         const within = (selector) => hearing.flatMap((s) => [...s.querySelectorAll(selector)]);
         return { transcribe: block('transcribe'), voices: block('voices'), write,
           order: [...(panel?.querySelectorAll('.engine-cards') ?? [])].map((e) => e.id),
@@ -345,7 +345,6 @@ def settings_engine_cards(now: dt.datetime) -> None:
           fields: [...(panel?.querySelectorAll('select, input[type=url], input[type=text], input[type=password]') ?? [])].filter(seen).map((e) => e.id),
           refresh: [...(panel?.querySelectorAll('button') ?? [])].filter((b) => /Actualiser la liste|Refresh/.test(b.textContent)).length,
           auto: within('label, option, p, span, button').filter((e) => /\\bAuto\\b/.test(e.textContent)).length,
-          writer: within('[data-by=engine]').length,
           advanced: [...(panel?.querySelectorAll('[aria-expanded]') ?? [])].filter((t) => seen(t) && /Avancé|Advanced/.test(t.textContent)).map((t) => t.id) };"""
     page = lambda browser: browser.execute_script(read) or {}
     cards = lambda browser, job: (page(browser).get(job) or {}).get("cards") or [{}, {}]
@@ -387,8 +386,8 @@ def settings_engine_cards(now: dt.datetime) -> None:
         check("the voices have one card, « Sur cet ordinateur », « Rien ne quitte cet ordinateur. »: no radio, no mark, no button; their question in the same block",
               rest.get("asked") is True and [[c.get(key) for key in ("name", "where", "radio", "mark", "buttons")] for c in alone]
               == [["Sur cet ordinateur", "Rien ne quitte cet ordinateur.", None, None, []]], [rest.get("asked"), alone])
-        check("in the two blocks no « Auto » and no minutes' model; no « Actualiser la liste » in the tab",
-              drawn and [rest.get("auto"), rest.get("refresh"), rest.get("writer")] == [0, 0, 0], [rest.get("auto"), rest.get("refresh"), rest.get("writer")])
+        check("in the two blocks no « Auto »; no « Actualiser la liste » in the tab",
+              drawn and [rest.get("auto"), rest.get("refresh")] == [0, 0], [rest.get("auto"), rest.get("refresh")])
         write = writes(browser)
         check("writing, until its own pull request: one row of three engine cards — Auto, Sur cet ordinateur, Service en ligne —, Auto chosen",
               write.get("tag") == "FIELDSET" and write.get("values") == ["auto", "here", "online"]

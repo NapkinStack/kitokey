@@ -855,39 +855,3 @@ fn this_computer_chosen_back_to_hear_keeps_the_model_its_card_named() {
     assert!(text.contains("transcription_agreed = \"hears.example\""), "{text}");
     assert!(text.contains("reminder = false"), "the rest of the file is left as it was:\n{text}");
 }
-
-/// D223 (PDR-0012, decision 1): « Auto » is gone from Settings. A file that chose it — no engine named for a step, as
-/// D122 wrote it — reads as « On this computer », its model « Recommended »; a local model named stays that model, and a
-/// service the person named stays chosen, with its model.
-#[test]
-fn a_file_that_chose_auto_reads_as_this_computer_recommended_and_a_service_named_stays_chosen() {
-    use kitokey_shell::settings::{Model, Step, Way};
-    let auto = written("reminder = false\n").unwrap();
-    for step in [Step::Transcription, Step::Minutes] {
-        assert_eq!(auto.way(step), Way::Here(Model::Recommended), "{step:?}");
-    }
-    let folder = tempfile::tempdir().unwrap();
-    let other = folder.path().join("ggml-medium.bin");
-    fs::write(&other, b"model").unwrap();
-    let local = written(&format!("model = '{}'\n", other.display())).unwrap();
-    assert_eq!(local.way(Step::Transcription), Way::Here(Model::Named("ggml-medium.bin".into())));
-    let named = written(
-        "engine = \"service\"\ntranscription_provider = \"https://api.groq.com/openai/v1\"\ntranscription_model = \"whisper-large-v3\"\n\
-         transcription_agreed = \"api.groq.com\"\nminutes_provider = \"http://localhost:8080/v1\"\nminutes_model = \"mistral\"\n",
-    )
-    .unwrap();
-    assert_eq!(
-        named.way(Step::Transcription),
-        Way::Online {
-            address: "https://api.groq.com/openai/v1".into(),
-            model: Some("whisper-large-v3".into())
-        }
-    );
-    assert_eq!(
-        named.way(Step::Minutes),
-        Way::Online {
-            address: "http://localhost:8080/v1".into(),
-            model: Some("mistral".into())
-        }
-    );
-}
