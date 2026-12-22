@@ -138,6 +138,25 @@ engine's graphics memory **11 GB or less** (Ollama: 9,967 MiB), the rpm grown by
 in the .deb on Ubuntu 24.04 and Debian 13. Windows and macOS measured, not bound, by the same date. Missed, this ADR is
 read again, Option 2 included.
 
+**Measured, 2026-12-22** (D226's bench, integrated graphics, Qwen3-8B, a 37-minute invented meeting, two runs): 241 s and 214 s;
+the engine's graphics memory at its peak **11.4 GB** and 8.4 GB, so the 11 GB above were passed in one run of two. Its context,
+40,960 tokens unless told otherwise, takes about 6.0 GB of it (calculated). To be read again with a context sized to the meeting.
+
+**Amended, 2026-12-22** (the decider): the signed list holds three models for the minutes on this computer, all `Q4_K_M` from
+Qwen's official repositories: Qwen3-4B, Qwen3-8B and Qwen3-14B. A time measured on the one laptop above no longer removes a
+model, as that laptop does not stand for the computers Kitokey is sold for. Qwen3-8B stays « Recommended »; Qwen3-4B is, where
+the computer reports less memory than Qwen3-8B needs (ADR-0025 decision 3); Qwen3-14B is the person's own choice, its card
+naming a 16 GB graphics card.
+
+The memory each needs is **calculated, not measured**: its file, its whole context of 40,960 tokens at 16 bits, and 3 GB for the
+system and the engine's buffers, rounded up to 0.1 GB. The project has never run Qwen3-14B.
+
+| Model | File | Context (bytes a token) | With 3 GB more |
+|---|---|---|---|
+| Qwen3-4B | 2.5 GB | 6.0 GB (147,456) | 11.6 GB |
+| Qwen3-8B | 5.0 GB | 6.0 GB (147,456) | 14.1 GB |
+| Qwen3-14B | 9.0 GB | 6.7 GB (163,840) | 18.8 GB |
+
 ## Consequences
 
 **Positive:** the minutes on the computer with nothing to install by hand; the engine Ollama runs, a thirtieth of its

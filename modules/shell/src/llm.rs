@@ -41,8 +41,19 @@ use crate::{
 /// asked (`providers::local`), and resolved by `Engine::address` just before the making starts.
 pub const MARKER: &str = "http://127.0.0.1/kitokey-llm";
 
-/// The model it writes with, by its file's name in Kitokey's models folder (ADR-0010's list, D142).
+/// The model it writes with on a computer with memory enough, by its file's name in Kitokey's models folder
+/// (ADR-0010's list, D142).
 pub const MODEL: &str = "Qwen3-8B-Q4_K_M.gguf";
+
+/// The model this computer writes with and fetches at its first start: the signed list's « Recommended » for the
+/// memory it reports (D226); that memory unread, `MODEL`. Read once a run.
+pub fn model() -> &'static str {
+    static CHOSEN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    CHOSEN.get_or_init(|| {
+        let memory = crate::registry::this_computer_memory().unwrap_or(u64::MAX);
+        crate::registry::engine_for(crate::registry::SHIPPED, memory).map_or(MODEL.into(), |published| model::file(&published).into())
+    })
+}
 
 /// The file that names the engine started: its pid, then its program.
 pub const PID_FILE: &str = "kitokey-llm.pid";
@@ -668,14 +679,14 @@ mod job {
 /// first, then ADR-0010's file from `address`, put in its place only with its published sum. A cut
 /// keeps what came, taken up next time; a file that is not the published one is removed.
 pub fn fetch(published: &Published, address: &str, models: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
-    let to = models.join(MODEL);
+    let to = models.join(model());
     model::room(published, &to)?;
     model::fetch_checked(published, address, &to, progress)
 }
 
 /// As `fetch`, asked of Kitokey's store first when one is given, its published address after (D192).
 pub fn fetch_from(published: &Published, store: Option<&Store>, models: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
-    let to = models.join(MODEL);
+    let to = models.join(model());
     model::room(published, &to)?;
     store::fetch(published, store, &to, progress)
 }
@@ -683,6 +694,13 @@ pub fn fetch_from(published: &Published, store: Option<&Store>, models: &Path, p
 /// Whether who writes is `kitokey-llm`, to be asked its address before the making starts.
 pub fn is_marker(provider: &str) -> bool {
     provider == MARKER
+}
+
+/// Who writes, as `(provider, model)`, named by what is started: `kitokey-llm` writes with this computer's `model`,
+/// whatever name was kept for it (D226). Any other is left as named.
+pub fn written_by((provider, model): (String, String)) -> (String, String) {
+    let model = if is_marker(&provider) { self::model().into() } else { model };
+    (provider, model)
 }
 
 /// Where kitokey-llm wrote a meeting's minutes (D186): the minutes' own `made` and the place the engine
