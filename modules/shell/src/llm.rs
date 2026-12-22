@@ -119,7 +119,8 @@ type Ready = (String, Option<String>, String);
 
 enum Ask {
     Address(usize, Sender<Result<Ready, String>>),
-    Release,
+    /// Of the start whose key this is: a later one is held by others (#1809).
+    Release(String),
     Pid(Sender<(Option<u32>, Option<u32>)>),
     Stop(Sender<()>),
 }
@@ -165,7 +166,7 @@ impl std::fmt::Debug for Held {
 
 impl Drop for Held {
     fn drop(&mut self) {
-        let _ = self.asks.send(Ask::Release);
+        let _ = self.asks.send(Ask::Release(std::mem::take(&mut self.key)));
     }
 }
 
@@ -267,8 +268,8 @@ fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
                 waiting.push((context, reply));
                 give(&mut running, &mut waiting, launch, &mut last_pid, starting);
             }
-            Ok(Ask::Release) => {
-                if let Some(engine) = running.as_mut() {
+            Ok(Ask::Release(key)) => {
+                if let Some(engine) = running.as_mut().filter(|engine| engine.key == key) {
                     engine.holders = engine.holders.saturating_sub(1);
                     if engine.holders == 0 {
                         engine.idle_since = Instant::now();
