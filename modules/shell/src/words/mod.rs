@@ -31,23 +31,8 @@ impl System {
     }
 }
 
-/// Where a key is kept, in each system's own word (D223, #975): Apple's Keychain (« Trousseau d’accès », its app's French
-/// name), GNOME's and KDE's keyring, Windows' Credential Manager (« Gestionnaire d’identification »).
-pub const fn key_store(system: System, language: Language) -> &'static str {
-    // Shows: inside the sentences that say where a key is kept, as tests name them. When: never alone on a screen.
-    // At most: no limit. Placeholders: none.
-    match (system, language) {
-        (System::MacOs, Language::English) => "Keychain",
-        (System::MacOs, Language::French) => "le Trousseau d’accès",
-        (System::Linux, Language::English) => "your keyring",
-        (System::Linux, Language::French) => "le trousseau de clés",
-        (System::Windows, Language::English) => "Credential Manager",
-        (System::Windows, Language::French) => "le Gestionnaire d’identification",
-    }
-}
-
-/// A sentence that names where a key is kept: written whole for each system, as `key_store` names it, the one this
-/// build runs on chosen.
+/// A sentence that names where a key is kept: written whole for each system, in its own word (D223, #975), the one
+/// this build runs on chosen. `tests/words.rs` reads the three, whatever system it runs on.
 macro_rules! by_system {
     ($mac:expr, $linux:expr, $windows:expr $(,)?) => {
         match System::current() {

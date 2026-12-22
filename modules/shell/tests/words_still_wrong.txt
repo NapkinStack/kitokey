@@ -87,7 +87,7 @@ model window.models_note[0] "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèl
 model window.models_note[0] "“On this computer” lists the models installed. API keys are stored in Keychain, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context."
 model window.models_note[1] "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le trousseau de clés, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte."
 model window.models_note[1] "“On this computer” lists the models installed. API keys are stored in your keyring, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context."
-model window.models_note[2] "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le Gestionnaire d’identification, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte."
+model window.models_note[2] "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le Gestionnaire d’informations d’identification, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte."
 model window.models_note[2] "“On this computer” lists the models installed. API keys are stored in Credential Manager, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context."
 model window.models_transcription[0] "Modèle de transcription"
 model window.models_transcription[0] "Transcription model"
@@ -117,4 +117,4 @@ path refused "Ligne {line}\u{a0}: «\u{a0}model\u{a0}» donne le chemin entier d
 path refused "Ligne {line}\u{a0}: «\u{a0}sessions\u{a0}» donne le chemin entier d’un dossier, depuis / ou depuis ~. Corrigez-le."
 path refused "Line {line}: “model” gives a file’s whole path, from / or from ~. Correct it."
 path refused "Line {line}: “sessions” gives a folder’s whole path, from / or from ~. Correct it."
-placeholders of comment 49: in both languages
+placeholders of comment 48: in both languages

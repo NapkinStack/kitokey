@@ -644,7 +644,7 @@ pub fn window(language: Language) -> Window {
             destination_address_said: by_system!(
                 "Collez l’adresse du webhook du canal. Elle est gardée dans le Trousseau d’accès et n’est plus jamais affichée en entier.",
                 "Collez l’adresse du webhook du canal. Elle est gardée dans le trousseau de clés et n’est plus jamais affichée en entier.",
-                "Collez l’adresse du webhook du canal. Elle est gardée dans le Gestionnaire d’identification et n’est plus jamais affichée en entier.",
+                "Collez l’adresse du webhook du canal. Elle est gardée dans le Gestionnaire d’informations d’identification et n’est plus jamais affichée en entier.",
             ),
             destination_add: "Ajouter",
             destination_added: "Destination {} ajoutée.",

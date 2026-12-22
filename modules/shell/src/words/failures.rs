@@ -164,7 +164,7 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::Keyring, French) => by_system!(
             "le Trousseau d’accès ne répond pas. Déverrouillez-le, puis réessayez.",
             "le trousseau de clés ne répond pas. Déverrouillez-le, puis réessayez.",
-            "le Gestionnaire d’identification ne répond pas. Réessayez dans un instant.",
+            "le Gestionnaire d’informations d’identification ne répond pas. Réessayez dans un instant.",
         ),
         (Failure::ProgramNotStarted, English) => "part of Kitokey couldn’t start. Reinstall Kitokey.",
         (Failure::ProgramNotStarted, French) => "un composant de Kitokey n’a pas pu démarrer. Réinstallez Kitokey.",

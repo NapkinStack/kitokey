@@ -636,7 +636,7 @@ pub fn window(language: Language) -> Window {
             models_note: by_system!(
                 "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le Trousseau d’accès, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte.",
                 "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le trousseau de clés, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte.",
-                "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le Gestionnaire d’identification, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte.",
+                "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le Gestionnaire d’informations d’identification, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte.",
             ),
             model_state: "Modèle de transcription",
             model_ready: "Prêt",
@@ -762,7 +762,7 @@ pub fn window(language: Language) -> Window {
             key_not_kept: by_system!(
                 "Choix enregistré, mais la clé n’a pas pu être rangée dans le Trousseau d’accès\u{a0}: {}",
                 "Choix enregistré, mais la clé n’a pas pu être rangée dans le trousseau de clés\u{a0}: {}",
-                "Choix enregistré, mais la clé n’a pas pu être rangée dans le Gestionnaire d’identification\u{a0}: {}",
+                "Choix enregistré, mais la clé n’a pas pu être rangée dans le Gestionnaire d’informations d’identification\u{a0}: {}",
             ),
             minutes_step: "Compte rendu",
             model_name: "Modèle",
