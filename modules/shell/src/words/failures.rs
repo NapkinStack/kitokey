@@ -156,8 +156,16 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::KeyboardSettings, French) => {
             "Impossible d’ouvrir les réglages du clavier d’ici. Ouvrez-les depuis les paramètres du système."
         }
-        (Failure::Keyring, English) => "your system keychain isn’t responding. Unlock it, then try again.",
-        (Failure::Keyring, French) => "le trousseau du système ne répond pas. Déverrouillez-le, puis réessayez.",
+        (Failure::Keyring, English) => by_system!(
+            "Keychain isn’t responding. Unlock it, then try again.",
+            "your keyring isn’t responding. Unlock it, then try again.",
+            "Credential Manager isn’t responding. Try again in a moment.",
+        ),
+        (Failure::Keyring, French) => by_system!(
+            "le Trousseau d’accès ne répond pas. Déverrouillez-le, puis réessayez.",
+            "le trousseau de clés ne répond pas. Déverrouillez-le, puis réessayez.",
+            "le Gestionnaire d’identification ne répond pas. Réessayez dans un instant.",
+        ),
         (Failure::ProgramNotStarted, English) => "part of Kitokey couldn’t start. Reinstall Kitokey.",
         (Failure::ProgramNotStarted, French) => "un composant de Kitokey n’a pas pu démarrer. Réinstallez Kitokey.",
         (Failure::TestRefused, English) => "check the address, model name and key, then try again.",

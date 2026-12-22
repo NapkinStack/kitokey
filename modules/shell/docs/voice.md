@@ -91,7 +91,7 @@ names*).
 | A third party online | service en ligne | online service | « fournisseur », "provider", « API » |
 | What the user tells of a meeting | contexte | context | « prompt », « notes » |
 | The secret | clé d’API | API key | "key" alone, « token » |
-| Where keys are kept | trousseau du système | system keychain | "keyring" |
+| Where keys are kept | each system’s own word: le Trousseau d’accès (macOS), le trousseau de clés (Linux), le Gestionnaire d’identification (Windows) | Keychain, your keyring, Credential Manager (D223, #975) | « trousseau du système », "system keychain" |
 | The icon by the clock | l’icône Kitokey | the Kitokey icon | "tray", « barre système » |
 | Addressing the user | vous | you | « tu » |
 

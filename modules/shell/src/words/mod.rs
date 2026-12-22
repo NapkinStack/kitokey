@@ -10,6 +10,54 @@ use crate::{
     trial::Left,
 };
 
+/// The three systems Kitokey runs on, as a sentence names their own place for a key (D223, #975).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum System {
+    MacOs,
+    Linux,
+    Windows,
+}
+
+impl System {
+    /// The one this build runs on; any other Unix reads as Linux.
+    pub const fn current() -> Self {
+        if cfg!(target_os = "macos") {
+            Self::MacOs
+        } else if cfg!(windows) {
+            Self::Windows
+        } else {
+            Self::Linux
+        }
+    }
+}
+
+/// Where a key is kept, in each system's own word (D223, #975): Apple's Keychain (« Trousseau d’accès », its app's French
+/// name), GNOME's and KDE's keyring, Windows' Credential Manager (« Gestionnaire d’identification »).
+pub const fn key_store(system: System, language: Language) -> &'static str {
+    // Shows: inside the sentences that say where a key is kept, as tests name them. When: never alone on a screen.
+    // At most: no limit. Placeholders: none.
+    match (system, language) {
+        (System::MacOs, Language::English) => "Keychain",
+        (System::MacOs, Language::French) => "le Trousseau d’accès",
+        (System::Linux, Language::English) => "your keyring",
+        (System::Linux, Language::French) => "le trousseau de clés",
+        (System::Windows, Language::English) => "Credential Manager",
+        (System::Windows, Language::French) => "le Gestionnaire d’identification",
+    }
+}
+
+/// A sentence that names where a key is kept: written whole for each system, as `key_store` names it, the one this
+/// build runs on chosen.
+macro_rules! by_system {
+    ($mac:expr, $linux:expr, $windows:expr $(,)?) => {
+        match System::current() {
+            System::MacOs => $mac,
+            System::Windows => $windows,
+            System::Linux => $linux,
+        }
+    };
+}
+
 /// A language the shell speaks. The interface follows the system's, unless the user chose one (D64);
 /// any other is English.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

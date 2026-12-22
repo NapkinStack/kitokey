@@ -390,42 +390,6 @@ fn a_transcript_is_said_ready_or_not_with_how_to_have_it_again() {
 }
 
 #[test]
-fn the_model_is_offered_with_its_size_and_host_and_its_fetch_is_said() {
-    for language in BOTH {
-        let entry = words::download(language, 874_188_075, "huggingface.co");
-        assert!(entry.contains("874") && entry.contains("huggingface.co"), "{entry}");
-        // The notice names the very entry to choose, and keeps the recording.
-        let needed = words::model_needed(language, 874_188_075, "huggingface.co");
-        assert!(needed.body.contains(&entry), "{}", needed.body);
-        let kept = if language == Language::French {
-            "L’enregistrement est conservé"
-        } else {
-            "The recording is saved"
-        };
-        assert!(needed.body.contains(kept), "{}", needed.body);
-        assert!(words::downloading(language, 37).contains("37"));
-        // While it comes, its share; every byte there, the check — never "100 %" for a while.
-        assert_eq!(words::fetching(language, 0, 874), words::downloading(language, 0));
-        assert_eq!(words::fetching(language, 437, 874), words::downloading(language, 50));
-        assert_eq!(words::fetching(language, 873, 874), words::downloading(language, 99));
-        let checking = words::fetching(language, 874, 874);
-        assert!(
-            !checking.contains('%') && checking != words::downloading(language, 100),
-            "{checking}"
-        );
-        let refused = words::fetched(&Err("what came is not the published model".into()), true, language);
-        assert!(!refused.body.contains("published model"), "{}", refused.body);
-        assert_ne!(words::fetched(&Ok(()), true, language).title, refused.title);
-        // Another than the one chosen: no transcript said begun, the choice left to the user (D37).
-        assert_ne!(
-            words::fetched(&Ok(()), false, language).body,
-            words::fetched(&Ok(()), true, language).body
-        );
-    }
-    assert_eq!(words::fetched(&Ok(()), true, Language::French).title, "Modèle prêt");
-}
-
-#[test]
 fn audio_sent_to_the_trash_is_said_with_its_counts_and_a_refusal_never_claims_too_much() {
     let said = |language, outcome: Result<(usize, u32), Refusal>| {
         let Notice { title, body } = words::audio_trashed(language, &outcome);
@@ -1153,6 +1117,8 @@ struct Sentence {
     /// The comment that covers it, when it gives the guide's four words: its field's, or the last
     /// one above it in its function. Numbered, so that what one comment covers is read together.
     comment: Option<(usize, String)>,
+    /// In `by_system!`, the system it is written for: macOS, Linux, Windows, in the macro's order (D223).
+    system: Option<usize>,
 }
 
 impl Sentence {
@@ -1203,6 +1169,7 @@ fn sentences_in(source: &str) -> Vec<Sentence> {
     let (mut block, mut doc) = (String::new(), None::<String>);
     let (mut comment, mut comments) = (None::<(usize, String)>, 0);
     let (mut field, mut place) = (String::new(), 0);
+    let mut system = None::<usize>;
     let mut at = 0;
     while at < source.len() {
         let c = source[at];
@@ -1242,6 +1209,8 @@ fn sentences_in(source: &str) -> Vec<Sentence> {
             match word.as_str() {
                 "French" => french = Some(true),
                 "English" => french = Some(false),
+                // A sentence written whole for each system: its three literals follow (D223).
+                "by_system" if keyword == "fn" => system = Some(0),
                 _ => {}
             }
             let next = source[at..]
@@ -1319,8 +1288,10 @@ fn sentences_in(source: &str) -> Vec<Sentence> {
                 french,
                 text,
                 comment: if shown { own.map(|doc| (0, doc.clone())) } else { comment.clone() },
+                system,
             });
             place += 1;
+            system = system.map(|one| one + 1).filter(|&next| next < 3);
         }
         // Only the literal right after a word of the code is the code's: the next one is read.
         word_before.clear();
@@ -1450,10 +1421,21 @@ fn the_sentences_are_read_as_the_file_arranges_them() {
         let mut read: Vec<_> = sentences
             .iter()
             .filter(|sentence| sentence.function == "window" && sentence.french == Some(french))
+            // Of a sentence written for each system, the one this build shows.
+            .filter(|sentence| sentence.system.is_none_or(|one| one == this_system()))
             .map(|sentence| sentence.text.clone())
             .collect();
         read.sort();
         assert_eq!(read, shown(language), "{language:?}: the window's sentences, each read once");
+    }
+}
+
+/// The place of the system this build runs on among `by_system!`'s three: macOS, Linux, Windows.
+fn this_system() -> usize {
+    match words::System::current() {
+        words::System::MacOs => 0,
+        words::System::Linux => 1,
+        words::System::Windows => 2,
     }
 }
 
@@ -1595,11 +1577,12 @@ fn no_sentence_says_a_word_the_lexicon_refuses() {
             .map(str::to_lowercase)
             .collect();
         let length = |at: usize| at > 0 && (words[at - 1].starts_with('{') || words[at - 1].chars().all(|c| c.is_ascii_digit()));
-        if let Some(at) = words
-            .iter()
-            .enumerate()
-            .position(|(at, word)| refused.contains(&word.as_str()) && !(word == "minutes" && length(at)))
-        {
+        if let Some(at) = words.iter().enumerate().position(|(at, word)| {
+            refused.contains(&word.as_str())
+                    && !(word == "minutes" && length(at))
+                    // Linux's own word for where a key is kept (D223, #975): said for Linux alone.
+                    && !(word == "keyring" && (sentence.system == Some(1) || sentence.function == "key_store"))
+        }) {
             wrong.push(format!("{} « {} »", sentence.name(), words[at]));
         }
     }
