@@ -6,7 +6,9 @@ use std::{
     io::{BufRead, BufReader, Write},
     net::TcpListener,
     path::Path,
+    sync::mpsc,
     thread,
+    time::{Duration, Instant},
 };
 
 use kitokey_shell::model::{self, Published};
@@ -355,4 +357,100 @@ fn a_fetch_cancelled_then_refused_or_cut_by_the_host_is_the_persons_cancel_and_k
     ] {
         assert_eq!(cancelled_then(answer), (Err(model::Failed::Cancelled), false), "{answer}");
     }
+}
+
+/// A host that answers a request with `sent`, one after the other with `pause` between, then says no more and keeps the
+/// connection open until what is given back is dropped. It says each time it has sent one.
+fn silent_after(sent: Vec<Vec<u8>>, pause: Duration) -> (String, mpsc::Receiver<()>, mpsc::Sender<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/model.bin", listener.local_addr().unwrap());
+    let (says, said) = mpsc::channel();
+    let (open, closed) = mpsc::channel::<()>();
+    thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let request = BufReader::new(stream.try_clone().unwrap());
+        assert!(request.lines().any(|line| line.unwrap().is_empty()));
+        let _ = says.send(());
+        for bytes in sent {
+            let _ = stream.write_all(&bytes);
+            let _ = says.send(());
+            thread::sleep(pause);
+        }
+        let _ = closed.recv();
+    });
+    (address, said, open)
+}
+
+const BEGUN: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 300000\r\n\r\n";
+
+#[test]
+fn a_cancel_is_answered_promptly_whatever_the_host_does() {
+    // #1810: silent before its answer, after its head, or midway, the connection left open.
+    for (at, sent) in [
+        ("no answer yet", vec![]),
+        ("its head alone", vec![BEGUN.to_vec()]),
+        ("a beginning of the file", vec![BEGUN.to_vec(), file()[..100_000].to_vec()]),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let to = folder.path().join("ggml.bin");
+        let steps = sent.len() + 1;
+        let (address, said, _open) = silent_after(sent, Duration::ZERO);
+        let (ends, ended) = mpsc::channel();
+        let asked = to.clone();
+        thread::spawn(move || ends.send(model::fetch_checked(&published(&file()), &address, &asked, &mut |_| {})));
+        for _ in 0..steps {
+            said.recv_timeout(Duration::from_secs(5)).unwrap();
+        }
+        // What was sent is received, and the fetch waits for more.
+        thread::sleep(Duration::from_millis(300));
+        model::cancel(&to);
+        let outcome = ended.recv_timeout(Duration::from_secs(3));
+        assert_eq!(outcome, Ok(Err(model::Failed::Cancelled)), "{at}: cancelled, not ended within 3 s");
+        assert!(!to.exists() && !model::part(&to).exists(), "{at}: something of it is kept");
+        // The next one starts, the silent host still holding its connection open.
+        model::ended(&to, &Err(model::Failed::Cancelled));
+        let (address, _server) = served(vec![Serve::Well]);
+        model::fetch(&published(&file()), &address, &to, &mut |_| {}).unwrap();
+    }
+}
+
+#[test]
+fn a_host_silent_too_long_is_a_cut_and_what_came_is_kept() {
+    // #1810: the connection left open, no byte more: the next fetch goes on from what came.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("ggml.bin");
+    let (address, _said, _open) = silent_after(vec![BEGUN.to_vec(), file()[..100_000].to_vec()], Duration::ZERO);
+    let (ends, ended) = mpsc::channel();
+    let asked = to.clone();
+    thread::spawn(move || {
+        ends.send(model::fetch_within(
+            &published(&file()),
+            &address,
+            &asked,
+            Duration::from_secs(1),
+            &mut |_| {},
+        ))
+    });
+    let outcome = ended
+        .recv_timeout(Duration::from_secs(5))
+        .expect("a host silent for 1 s, the fetch still waits after 5 s");
+    assert!(matches!(outcome, Err(model::Failed::Cut(_))), "{outcome:?}");
+    assert_eq!(fs::read(model::part(&to)).unwrap(), &file()[..100_000]);
+}
+
+#[test]
+fn a_slow_host_is_never_cut_for_the_time_the_whole_file_takes() {
+    // #1810: gigabytes on a slow line are legitimate: the limit is on silence, not on the whole body.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("ggml.bin");
+    let mut sent = vec![BEGUN.to_vec()];
+    sent.extend(file().chunks(50_000).map(<[u8]>::to_vec));
+    let (address, _said, _open) = silent_after(sent, Duration::from_millis(400));
+    let began = Instant::now();
+    model::fetch_within(&published(&file()), &address, &to, Duration::from_secs(1), &mut |_| {}).unwrap();
+    assert!(
+        began.elapsed() > Duration::from_secs(2),
+        "the file came in less than twice the silence allowed: nothing is proven"
+    );
+    assert_eq!(fs::read(&to).unwrap(), file());
 }

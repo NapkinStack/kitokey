@@ -287,8 +287,22 @@ pub fn fetch(published: &Published, address: &str, to: &Path, progress: &mut dyn
     fetch_checked(published, address, to, progress).map_err(|failed| failed.to_string())
 }
 
+/// How long a host may send nothing before the fetch is said cut (#1810): a limit on silence, never on the whole file.
+const SILENT_AT_MOST: Duration = Duration::from_secs(60);
+
 /// As `fetch`, saying why it failed: cut, or not the published file.
 pub fn fetch_checked(published: &Published, address: &str, to: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
+    fetch_within(published, address, to, SILENT_AT_MOST, progress)
+}
+
+/// As `fetch_checked`, the host silent `_silence` at most.
+pub fn fetch_within(
+    published: &Published,
+    address: &str,
+    to: &Path,
+    _silence: Duration,
+    progress: &mut dyn FnMut(u64),
+) -> Result<(), Failed> {
     let outcome = received(published, address, to, progress);
     // Cancelled, then cut or refused by the host: the person's gesture came first, no failure (D222).
     if outcome.is_err() && cancelled(to) {

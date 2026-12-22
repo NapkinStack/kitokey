@@ -54,7 +54,7 @@ const window = {
 };
 const element = (tag, cls, text) => new Node_(tag, cls, text);
 const fill = (text, ...by) => by.reduce((said, one) => said.replace("{}", one), text);
-const words = new Proxy({ locale: "en", first_download: "Download ({})", first_got: "{} of {}" }, { get: (all, key) => all[key] ?? key });
+const words = new Proxy({ locale: "en", first_download: "Download ({})", first_got: "{} of {}", first_engines: "{} %" }, { get: (all, key) => all[key] ?? key });
 const { showFirstRun } = new Function(
   "document", "window", "element", "fill", "icon", "size", "emptyPicture", "levelTrack", "setInterval", "clearInterval", "location", "waiting",
   fs.readFileSync(process.argv[1], "utf8") + "; return { showFirstRun };",
@@ -87,8 +87,11 @@ const seen = () => {
     }
     if (step.read) read = step.read;
     await settled();
+    // What the screen shows as it is drawn, before the shell is read again.
+    const chip = document.getElementById("first-engines");
+    const drawn = chip && !chip.hidden ? chip.textContent : null;
     for (const tick of ticks) await tick();
-    steps.push(seen());
+    steps.push({ ...seen(), drawn });
   }
   console.log(JSON.stringify(steps));
 })();
@@ -179,6 +182,24 @@ fn skipped_nothing_is_fetched_and_the_first_run_goes_on() {
     };
     assert_eq!(seen[0]["screen"], "first-sound");
     assert_eq!(seen[0]["fetches"], json!([]));
+    assert_eq!(
+        seen[0]["drawn"],
+        Value::Null,
+        "nothing comes: no place kept for how far it came (#1818)"
+    );
+}
+
+#[test]
+fn the_sound_screen_says_how_far_the_models_came_as_it_is_drawn() {
+    // #1818: shown a moment later, the chip pushed « Continue » down under the click.
+    let steps = json!([
+        { "press": "first-next" },
+        { "read": { "first_bytes": 500, "model_fetching": { "file": "a", "held": 100, "bytes": 300 } } },
+        { "press": "first-next" },
+    ]);
+    let Some(seen) = after(missing(), steps) else { return };
+    assert_eq!(seen[2]["screen"], "first-sound");
+    assert_eq!(seen[2]["drawn"], "20 %");
 }
 
 #[test]
