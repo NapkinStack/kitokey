@@ -167,7 +167,7 @@ def minutes_model_cards(now: dt.datetime) -> None:
             check("downloaded: its card says « Prêt », no download left", wait_for(browser, lambda b: b.execute_script(card) == ["ready", "Qwen3 14B", None], 10), browser.execute_script(card))
             # D222's deletion, on a model's card: asked, done, the dialog kept open and the focus on that model.
             opened(browser)
-            press(browser, f"delete-{other}")
+            browser.find_element(By.ID, f"delete-{other}").click()  # Its dot is a class to press's selector.
             asked = wait_for(browser, lambda b: b.execute_script("return document.activeElement?.dataset.role") == "cancel", 5)
             asks = lambda b: b.execute_script("return document.activeElement?.closest('dialog')?.innerText ?? ''")
             unused = asks(browser)
@@ -178,7 +178,7 @@ def minutes_model_cards(now: dt.datetime) -> None:
             check("a model deleted from its card: asked first, its file gone, its card « À télécharger », the focus on it, nothing chosen in its place",
                   asked and gone and dialog(browser).get("focus") == other and f'minutes_model = "{largest}"' in written(), [asked, dialog(browser)])
             # The one in use: what waits for it said, and the page behind drawn again before the dialog closes.
-            press(browser, f"delete-{largest}")
+            browser.find_element(By.ID, f"delete-{largest}").click()
             wait_for(browser, lambda b: b.execute_script("return document.activeElement?.dataset.role") == "cancel", 5)
             used, after = asks(browser), "Les comptes rendus écrits sur cet ordinateur en ont besoin."
             ActionChains(browser).send_keys(Keys.TAB).send_keys(Keys.ENTER).perform()
