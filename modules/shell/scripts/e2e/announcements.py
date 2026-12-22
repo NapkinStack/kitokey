@@ -401,16 +401,18 @@ def meeting_told_once(now: dt.datetime) -> None:
     done = WORK / "telling-done"
     done.mkdir()
 
-    def stopped(browser, title: str | None = None) -> bool:
+    def stopped(browser, title: str | None = None, confidential: bool = False) -> bool:
         """A recording started and stopped from the window, as the record button does — by the page's
         own click, which moves no focus —; the meeting before it set out of the list first, its folder
-        being the one the played recorder writes. `title`: the meeting named while it is recorded."""
+        being the one the played recorder writes. `title`: the meeting named while it is recorded; `confidential`: said so then."""
         if meeting.exists():
             shutil.move(meeting, done / str(len(list(done.iterdir()))))
         browser.execute_script("document.getElementById('record').click()")
         started = wait_for(browser, lambda b: (meeting / "session.json").exists() and live(b), 10)
         if title:
             (meeting / "title.txt").write_text(title + "\n")
+        if confidential:
+            (meeting / "confidential").touch()
         # The button says it at the click now (D68); a press within half a second is the same press.
         time.sleep(0.6)
         browser.execute_script("document.getElementById('record').click()")
@@ -532,6 +534,13 @@ def meeting_told_once(now: dt.datetime) -> None:
             waits = one_told(browser, mark, lambda t: "member=Notify" in t)
             check("kitokey-llm named, its model not here: one notification, the summary waits for its engine, never said confidential (#1824)",
                   recorded and waits and "Le compte rendu attend son moteur" in told(mark) and "onfidentiel" not in told(mark)
+                  and names(told(mark)), why(browser, recorded, waits, mark))
+            elsewhere(browser)
+            mark = len(notified.read_text())
+            recorded = stopped(browser, confidential=True)
+            waits = one_told(browser, mark, lambda t: "member=Notify" in t)
+            check("the same of a confidential meeting: one notification, and it says why the summary waits (D60, #1824)",
+                  recorded and waits and "Le compte rendu attend son moteur" in told(mark) and "Réunion confidentielle" in told(mark)
                   and names(told(mark)), why(browser, recorded, waits, mark))
             window.file.write_text(window.file.read_text().replace(own, ""))
             elsewhere(browser)

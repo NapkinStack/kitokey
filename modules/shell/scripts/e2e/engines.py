@@ -593,25 +593,43 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     # Updated on a computer of 8 GB: Qwen3-8B named before, by the meeting or by Settings, and Qwen3-4B not here.
     larger, invoke = "Qwen3-8B-Q4_K_M.gguf", "return window.__TAURI__.core.invoke(arguments[0], arguments[1]).then(() => null, (why) => String(why))"
     toml = lambda provider: f'minutes_provider = "{provider}"\nminutes_model = "{larger}"\n'
+    # Of the makings, whether this meeting waits for the engine, and whether its last summary is said failed.
+    held = lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => [m.llm_waiting.includes(arguments[0]), arguments[0] in m.failed])", meeting.name)
     for who, named in (("the confidential meeting", ""), ("Settings", toml(LLM_MARKER)), ("Refaire…, Settings naming another", toml("http://127.0.0.1:9/v1"))):
         for file in (meeting / "minutes.md", *models.iterdir()):
             file.unlink(missing_ok=True)
         with started(f"{address} {len(body)} {sha}", named, KITOKEY_MEMORY="8000000000") as browser:
             if who.startswith("Refaire"):
+                # Its summary failed by Settings' writer first: a wait that follows takes that failure away.
+                (WORK / "fail-minutes").touch()
+                browser.execute_script(invoke, "minutes_asked", {"name": meeting.name})
+                failed = wait_for(browser, lambda b: held(b) == [False, True], 15)
+                (WORK / "fail-minutes").unlink()
                 browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'; {invoke}", "minutes_redo", {"name": meeting.name, "provider": LLM_MARKER, "model": larger})
             shown = wait_for(browser, lambda b: b.find_elements(By.ID, "llm-fetch"), 10) if who.startswith("Refaire") else offered(browser)
+            if who.startswith("Refaire"):
+                waits = wait_for(browser, lambda b: held(b)[0], 5)
+                check("a summary that failed, made again by Kitokey's own engine, not here: it waits, no longer said failed (#1824)",
+                      failed and waits and held(browser) == [True, False], [failed, held(browser)])
+            if who == "the confidential meeting":
+                # An online service saved in Settings writes no confidential meeting: it goes on waiting, and is written below.
+                refused = browser.execute_script(invoke, "minutes_saved", {"provider": "https://openrouter.ai/api/v1", "model": "m", "key": None})
+                check("another writer saved in Settings: the confidential meeting still waits for its engine (D226, D60)",
+                      refused is None and held(browser)[0] is True, [refused, held(browser)])
             if who == "Settings":
                 browser.execute_script(invoke, "minutes_saved", {"provider": LLM_MARKER, "model": larger, "key": None})
                 freed = wait_for(browser, lambda b: not b.find_elements(By.ID, "llm-fetch"), 10)
                 # Its page left, then opened again: the click took #make-minutes away, only a new drawing brings it back.
                 browser.execute_script("location.hash = '#/settings'")
                 wait_for(browser, lambda b: b.find_elements(By.ID, "offered-toggle"), 10)
-                shown = offered(browser)
+                shown = freed and offered(browser)
                 check("the writer chosen again in Settings: the summary waits for the engine no longer, it is offered anew (D226)",
                       freed and shown, [freed, shown, browser.execute_script(state)])
             shown and (press(browser, "llm-fetch"), wait_for(browser, lambda b: said(), 30))
             check(f"a computer of 8 GB, Qwen3-8B named by {who}, Qwen3-4B not here: its download offered, then the minutes written with it (D226)",
                   shown and said() == "Qwen3-4B-Q4_K_M.gguf", [bool(shown), said(), browser.execute_script(state)])
+            check(f"named by {who}: once written, the summary waits for the engine no longer, so no later download writes it again (#1824)",
+                  bool(said()) and held(browser)[0] is False, [said(), held(browser)])
         (meeting / "models.json").unlink(missing_ok=True)
         (meeting / "confidential").unlink(missing_ok=True)
     server.shutdown()
