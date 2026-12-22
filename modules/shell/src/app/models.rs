@@ -335,8 +335,8 @@ pub(crate) fn relabel(app: &AppHandle) {
 
 /// The default models still to fetch, and their bytes (D221): the default transcription model when it
 /// is the one chosen, Kitokey's own minutes model, the voices' files when the step is on — none here.
-pub(crate) fn first_models(app: &AppHandle) -> (bool, bool, Vec<Published>, u64) {
-    let settings = app.state::<Shell>().settings();
+pub(crate) fn first_models(shell: &Shell) -> (bool, bool, Vec<Published>, u64) {
+    let settings = shell.settings();
     let whisper = settings.model == Settings::default().model && !settings.model.is_file();
     let llm = !llm_here() && llm_published().is_some();
     let voices: Vec<Published> = voices_listed()
@@ -355,7 +355,7 @@ pub(crate) fn first_models(app: &AppHandle) -> (bool, bool, Vec<Published>, u64)
 /// Fetches the default models still to fetch, one after the other on this thread (D221): on the first
 /// screen's click, and at a start that finds one a quit cut. Each says how it went where it says it.
 fn first_fetch_now(app: &AppHandle) {
-    let (whisper, llm, voices, _) = first_models(app);
+    let (whisper, llm, voices, _) = first_models(&app.state::<Shell>());
     if whisper {
         fetch_now(app, 0);
     }
@@ -379,7 +379,7 @@ pub(crate) fn first_fetch(app: AppHandle) {
 
 /// At a start, a default model a quit cut is taken up where it stopped; one cancelled left nothing (D221).
 pub(crate) fn first_resumed(app: &AppHandle) {
-    let (whisper, llm, voices, _) = first_models(app);
+    let (whisper, llm, voices, _) = first_models(&app.state::<Shell>());
     let folder = models_folder();
     let begun = (whisper && model::begun(&Settings::default().model))
         || (llm && model::begun(&folder.join(llm::MODEL)))

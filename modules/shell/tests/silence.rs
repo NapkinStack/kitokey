@@ -110,11 +110,6 @@ const SILENT: &[(&str, usize, &str)] = &[
         "returns no `Result`: how the fetch goes is said where it is shown",
     ),
     (
-        "first_fetch",
-        1,
-        "returns no `Result`: how each default model's fetch goes is said where it is shown (D221)",
-    ),
-    (
         "llm_fetch",
         1,
         "returns no `Result`: how the fetch goes, and why it failed, are said where it is offered (D143)",
@@ -132,7 +127,7 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     (
         "speech_shown",
-        2,
+        1,
         "an offer: returns `Ok` on what it reads, and is simply absent otherwise",
     ),
     (
@@ -145,7 +140,7 @@ const SILENT: &[(&str, usize, &str)] = &[
         1,
         "the zoom left by Ctrl + or Ctrl − (D175): not kept, it still holds until Kitokey quits, and the next Ctrl + or Ctrl − saves it again",
     ),
-    ("URL", 8, "no command: an address that does not parse is kept as it was typed"),
+    ("URL", 6, "no command: an address that does not parse is kept as it was typed"),
     ("audio.play", 1, "no command: its handler is the player's own"),
 ];
 

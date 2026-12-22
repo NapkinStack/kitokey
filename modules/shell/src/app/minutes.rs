@@ -424,6 +424,8 @@ pub(crate) struct Makings {
     /// The window's offer of it: its size and host, the size said as the window says sizes (D36).
     model_offer_bytes: u64,
     model_offer_host: &'static str,
+    /// The bytes of the default models still to fetch: the first screen's button and its progress (D221).
+    first_bytes: u64,
     /// Any model being fetched, and how far (D37).
     model_fetching: Option<Fetching>,
     /// A making not made, by its meeting's name: what its program said of it in developer mode,
@@ -490,6 +492,8 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
     let said = |why: &String| words::shown_detail(why, developer);
     // Read under one hold: a second hold of the same lock in the struct below would never be
     // given, its first still held to the statement's end.
+    // Before the one being fetched: placed between the two reads, a model is never counted twice (D221).
+    let first_bytes = first_models(&shell).3;
     let fetched = shell.fetched.lock().unwrap().clone();
     let (failed, failed_said) = {
         let failures = shell.minutes_failed.lock().unwrap();
@@ -570,6 +574,7 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
         voices_told,
         transcripts_waiting,
         model_needed,
+        first_bytes,
         // The default model coming, not another: one fetch at a time, said as such (D37).
         model_coming: fetched.as_ref().is_some_and(|(file, ..)| file == model::file(&model::DEFAULT)),
         model_fetching: fetched.map(|(file, held, bytes)| Fetching { file, held, bytes }),

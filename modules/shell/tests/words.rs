@@ -3259,7 +3259,7 @@ fn no_button_label_holds_a_size() {
     for sentence in sentences() {
         let comment = sentence.comment.as_ref().map(|(_, comment)| comment.as_str()).unwrap_or_default();
         let shown = shows(comment);
-        if !a_button(&shown) || sentence.field.as_ref().is_some_and(|(field, _)| field == "welcome_fetch") {
+        if !a_button(&shown) || sentence.field.as_ref().is_some_and(|(field, _)| field == "first_download") {
             continue;
         }
         buttons += 1;

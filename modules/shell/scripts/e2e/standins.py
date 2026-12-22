@@ -222,6 +222,8 @@ if [ "$1" = listen ]; then
     if [ "$got" = 0 ]; then echo "$line" > "$here/listen-told"; ended told; fi
     [ "$got" -gt 128 ] || ended eof
     loud=0.05; [ -e "$here/listen-loud" ] && loud=0.8
+    # The call never heard, where the scenario says so (D227's silent line).
+    [ -e "$here/listen-silent" ] && loud=0
     echo '{"event":"level","source":"me","level":0.4}'
     echo '{"event":"level","source":"others","level":'$loud'}'
   done
@@ -365,20 +367,6 @@ LLM_MARKER = "http://127.0.0.1/kitokey-llm"
 
 # `kitokey-summary` given Kitokey's own engine's address: 127.0.0.1, the port the engine bound (D143).
 BY_OWN_ENGINE = re.compile(r"--provider http://127\.0\.0\.1:\d+/v1(?!\S)")
-
-
-# D126 3c: a first-run screen's picture, as v5's illus(step) draws it: right before its title, hidden from a screen
-# reader, its colours the tokens' alone (no colour written in it), its motion ended within 5 s (WCAG 2.2 SC 2.2.2:
-# v5's meters and dot loop forever). Expected: picture(n). Reduced motion: STILL_PICTURES, in CU's less-motion window.
-PICTURE = ("const s = document.querySelector(arguments[0] + ' svg.illus'); if (!s) return null;"
-           " const ends = s.getAnimations({ subtree: true }).map((a) => a.effect.getComputedTiming().endTime);"
-           " return [s.dataset.step, s.getAttribute('aria-hidden'), !!s.nextElementSibling?.matches('h1, #none'),"
-           " s.getAttribute('viewBox'), /#[0-9a-f]{3,8}\\b|rgba?\\(/i.test(s.outerHTML),"
-           " ends.length > 0 && ends.every((t) => Number.isFinite(t) && t <= 5000)]")
-
-
-def picture(step: int) -> list:
-    return [str(step), "true", True, "0 0 320 128", False, True]
 
 
 # Another application, as the user's: a window of its own the desktop gives the focus to, as it

@@ -214,8 +214,6 @@ pub(crate) struct SettingsShown {
     models: Vec<Model>,
     /// The short list of models to download, each said by what it is good for (D37).
     offered: Vec<Offered>,
-    /// The bytes of the default models still to fetch, said on the first screen's button (D221).
-    first_bytes: u64,
     /// The services that hear, offered by name (D63).
     hearing: Vec<providers::Hearing>,
     /// The language meetings are spoken in, none: detected; and those offered first (D65).
@@ -332,7 +330,6 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         hearing: providers::hearing(),
         meeting_language: settings.meeting_language.clone(),
         languages: spoken::OFFERED.to_vec(),
-        first_bytes: first_models(&app).3,
         offered: offered()
             .iter()
             .enumerate()

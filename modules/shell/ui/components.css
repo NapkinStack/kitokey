@@ -209,6 +209,19 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 @media (forced-colors: active) { .progress .stage { border: 1px solid CanvasText; } }
 @media (forced-colors: active) { .progress .stage + .stage::before { height: 0; border-top: 1px solid CanvasText; } }
 
+/* The first run's sound lines (D227, D218's screen 6): a line per side — its icon, its name and whose colour it is, its
+   meter, « Heard » once it moved —, on the surface as the progress. Under them, where the person is among its screens:
+   a dot each, the current one in the accent, the others in the edge role (3:1 on the ground, WCAG 2.2 SC 1.4.11). */
+.first-rows { display: grid; gap: var(--sp-2); }
+.first-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-lg); background: var(--color-surface); box-shadow: var(--e1); color: var(--color-text); }
+.first-row > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.first-row .name { display: grid; flex: 1; min-width: 0; }
+.first-row .name > span { color: var(--color-text-soft); font-size: var(--fs-small); }
+.first-row > .chip[hidden], .first-row > .button[hidden] { display: none; }
+.first-steps { display: flex; gap: var(--sp-2); }
+.first-steps i { width: var(--sp-2); height: var(--sp-2); border-radius: var(--r-pill); background: var(--color-edge); }
+.first-steps i.on { background: var(--color-accent); }
+
 /* A tooltip (D165; WAI-ARIA APG tooltip, WCAG 2.2 SC 1.4.13): an icon button's name, under it, at its end. Shown on
    hover and on the keyboard's focus at once; kept while the pointer is on it — its top edge, transparent, bridges
    the gap —; Escape hides it, the focus kept (`.hushed`, window.js). */

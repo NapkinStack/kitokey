@@ -85,10 +85,10 @@ pub struct Window {
     /// Shows: a meeting's page, as a note under its summary (D109). When: a folder is chosen and the
     /// meeting is confidential, so never written there (D60). At most: one line. Placeholders: none.
     pub export_confidential: &'static str,
-    /// How far it came, before its speed is known (D126). Shows: under the progress. When: it
-    /// downloads. At most: about 25 characters. Placeholders: {} the size come, {} the whole size.
+    /// How far they came (D227). Shows: beside `first_getting`. When: they download. At most: about 25 characters.
+    /// Placeholders: {} the size come, {} the whole size.
     pub first_got: &'static str,
-    /// How far it came and how long is left (D126). Shows: under the progress. When: it downloads.
+    /// How far a model came and how long is left (D126). Shows: under a model's progress. When: it downloads.
     /// At most: about 40 characters. Placeholders: {} the size come, {} the whole size, {} the time left.
     pub first_got_left: &'static str,
     /// Shows: « Vérifier le son », as a name for a screen reader. When: icon button (tooltip):
@@ -244,6 +244,9 @@ pub struct Window {
     /// Shows: a meeting's page, as an error. When: confidential + Kitokey's own engine's model not here, nor offered. At most: no
     /// limit. Placeholders: none.
     pub confidential_engine_missing: &'static str,
+    /// Shows: a meeting's page, a link under its summary to Settings at « Après un enregistrement » (D227). When: the
+    /// first summary's page alone. At most: one line. Placeholders: none.
+    pub after_offer: &'static str,
 }
 
 pub fn window(language: Language) -> Window {
@@ -325,6 +328,7 @@ pub fn window(language: Language) -> Window {
             redo_corrections: "Write the summary again with your edits",
             minutes_not_copied: "Couldn’t copy the summary.",
             confidential_engine_missing: "The summary engine is missing, so the summary will wait.",
+            after_offer: "Change what happens after a recording",
         },
         Language::French => Window {
             again_refused: "Impossible de relancer\u{a0}: {}",
@@ -403,6 +407,7 @@ pub fn window(language: Language) -> Window {
             redo_corrections: "Refaire le compte rendu avec les corrections",
             minutes_not_copied: "Impossible de copier le compte rendu.",
             confidential_engine_missing: "Il manque le moteur de rédaction\u{a0}: le compte rendu attendra.",
+            after_offer: "Modifier ce qui se passe après un enregistrement",
         },
     }
 }

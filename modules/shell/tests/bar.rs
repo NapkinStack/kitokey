@@ -7,20 +7,8 @@ mod shell_sources;
 
 static SHELL: std::sync::LazyLock<String> = std::sync::LazyLock::new(shell_sources::shell);
 
-/// Each rule of the style, its selector and its body, comments aside.
-fn rules(style: &str) -> Vec<(String, String)> {
-    let mut bare = String::new();
-    let mut rest = style;
-    while let Some(at) = rest.find("/*") {
-        bare.push_str(&rest[..at]);
-        rest = rest[at..].split_once("*/").map_or("", |(_, after)| after);
-    }
-    bare.push_str(rest);
-    bare.split('}')
-        .filter_map(|rule| rule.rsplit_once('{'))
-        .map(|(selector, body)| (selector.trim().to_string(), body.to_string()))
-        .collect()
-}
+mod css;
+use css::rules;
 
 fn px(body: &str, name: &str) -> Option<f64> {
     body.split(';')

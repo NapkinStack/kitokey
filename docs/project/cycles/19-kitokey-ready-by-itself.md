@@ -115,7 +115,7 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given a first start, when the first run opens, then it is D218's accepted three screens: the first starts the downloads (D221) before it is left and says, in positive words, that recording already works; no screen asks an engine, a confidentiality, a sharing or an after-a-recording question, nor shows a host, an address or a model's id; held by the e2e, red on main today"
+      - "Given a first start, when the first run opens, then it is D218's accepted three screens: the first starts the downloads by its button « Download (x GB) », their total size said first and nothing fetched before it is pressed (D221), or is skipped without them, and says, in positive words, that recording already works; no screen asks an engine, a confidentiality, a sharing or an after-a-recording question, nor shows a host, an address or a model's id; held by the e2e, red on main today"  # amended 2026-12-21, on the coordinator's word, so that it says what D221's criterion 1, as amended 2026-12-19, says; approved with D221's pull request
       - "Given the sound screen, when both meters have moved, then the check is done without a button pressed and the next is « Continue »; one silent, it says which and lets the person go on; held by the e2e with the recorder's stand-in"
       - "Given any screen, when « Skip » is pressed, then the next one shows, or the window opens ready; Settings offer to run the first run again; held by the e2e"
       - "Given a first summary written, when its page is drawn, then it offers once « Change what happens after a recording », opening Settings at that section; held by the e2e"

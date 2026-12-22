@@ -77,7 +77,7 @@ pub struct Window {
     pub offered_llm_good: &'static str,
     /// The list read again as Settings open (D221), when it could not be.
     /// Shows: Settings, « Modèles », under models to download. When: the list could not be read
-    /// again, was not signed, or was older than the one held; once a Settings opening. At most:
+    /// again, was not signed, or was older than the one held; the first time only. At most:
     /// no limit. Placeholders: none.
     pub offered_refresh_failed: &'static str,
     /// Apple's SpeechAnalyzer among who hears, on a Mac with macOS 26 (D42): its name in the

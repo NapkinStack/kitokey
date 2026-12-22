@@ -42,21 +42,23 @@ TOKEN_COLOUR = ("const token = (name, inside = document.body) => { const t = doc
                 " t.style.color = 'var(' + name + ')'; inside.append(t); const c = getComputedStyle(t).color; t.remove(); return c; };")
 
 
-def empty_led(browser, name: str) -> None:
+def empty_led(browser, name: str, ready: bool = False) -> None:
     """D150 (the UX audit's M5): the empty pane, with no meeting or at the first run's end, leads with one primary
     action, « Enregistrer », the design system's `.button.primary`; the example a secondary button beside it (D163, was D155's ghost); its card's words holding no
-    folder, said apart, under it (v5's `p-empty`; Granola's home: one call to action)."""
+    folder, said apart, under it (v5's `p-empty`; Granola's home: one call to action). `ready`, the first run's end: no
+    card and no line of the folder (D218's board 7)."""
     led = browser.execute_script(
-        "const e = document.getElementById('empty'), c = e?.querySelector('.card'), f = document.getElementById('empty-folder');"
+        "const e = document.getElementById('empty'), c = document.getElementById('none')?.parentElement, f = document.getElementById('empty-folder');"
         " if (!e || e.hidden || !c) return null; const x = document.getElementById('empty-example');"
         " return {primary: [...e.querySelectorAll('.button.primary')].filter((b) => b.checkVisibility()).map((b) => b.id),"
         " example: x ? [x.classList.contains('secondary') && !x.classList.contains('ghost'), x.classList.contains('button')] : null,"
-        " folder: !!f && !c.contains(f) && e.contains(f), said: f?.textContent ?? null, words: e.textContent}")
+        " card: c.classList.contains('card'), folder: !!f && !c.contains(f) && e.contains(f), folderShown: !!f && f.checkVisibility(), said: f?.textContent ?? null, words: e.textContent}")
     # No path anywhere in the pane's words: no « / » nor « \\ » between two names, no « Dossier personnel », no « ~ ».
     path = led is not None and bool(re.search(r"\w\s?[/\\]\s?\w|Dossier personnel|Home folder|~", led["words"]))
-    check(f"{name}: one primary action in the pane, « Enregistrer », the example a secondary button (D163), under the card that the meetings stay on this computer, no path in the pane (D150, v5's p-empty)",
+    check(f"{name}: one primary action in the pane, « Enregistrer », the example a secondary button (D163), {'no card, no line of the folder (D218 7)' if ready else 'under the card that the meetings stay on this computer'}, no path in the pane (D150, v5's p-empty)",
           led is not None and led["primary"] == ["empty-record"] and led["example"] == [True, True] and led["folder"] and not path
-          and led["said"] in ("Vos réunions restent sur cet ordinateur.", "Your meetings stay on this computer."), led)
+          and led["card"] != ready and led["folderShown"] != ready
+          and (ready or led["said"] in ("Vos réunions restent sur cet ordinateur.", "Your meetings stay on this computer.")), led)
     # D171 (the audit's V2; Linear's and Notion's empty states: an action says it is one): the example a secondary button
     # with a leading glyph, hidden from a screen reader, its words in the text's colour at 4.5:1 at least on its ground,
     # light then dark (WCAG 2.2 SC 1.4.3).
@@ -531,6 +533,18 @@ AXE_SHA256 = "20c09fe157a8a34a30e241aaa1fcdade657734f08ab379ecfbeb7d45cc46e878"
 
 # WCAG 2.2's A and AA rules as axe tags them; its best practices are no failure here.
 AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
+
+
+def axe_themed(browser, theme: str) -> list:
+    """`axe_violations` in a theme, its roles put on the page where the desktop shows the other one, as `shot_themed`."""
+    forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
+    if forced:
+        browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
+        time.sleep(0.3)
+    violations = axe_violations(browser)
+    if forced:
+        browser.execute_script("document.documentElement.style.cssText = ''")
+    return violations
 
 
 def axe_violations(browser) -> list:
