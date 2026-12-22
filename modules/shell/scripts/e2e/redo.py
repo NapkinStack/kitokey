@@ -11,8 +11,35 @@ from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, shot_themed
 from e2e.page import PAGE_SETTLED, REDO_DIALOG, choose, face_plain, press, redo_choose, redo_closed, redo_open, typed
 from e2e.report import check, page_said
-from e2e.standins import LLM_MARKER, WORK, own_engine
+from e2e.standins import LLM_MARKER, LLM_MODEL, WORK, own_engine
 from e2e.window import Window, session, wait_for
+
+
+class ServiceAnswer(http.server.BaseHTTPRequestHandler):
+    """An online service stood in: its public lists of models, and a key checked against `accepted`."""
+    accepted = "sk-stand-in-good"
+
+    def do_GET(self):
+        key = (self.headers.get("authorization") or "").removeprefix("Bearer ")
+        # The lists of models are public, as OpenRouter's are; a key given is checked.
+        if key != self.accepted and (key or "/models" not in self.path):
+            status, body = 401, {"error": {"message": "Invalid credentials", "code": 401}}
+        elif self.path.endswith("/key"):
+            status, body = 200, {"data": {"label": "stand-in"}}
+        elif self.path.endswith("/models?output_modalities=transcription"):
+            status, body = 200, {"data": [{"id": "openai/whisper-large-v3-turbo"}, {"id": "openai/whisper-large-v3"}]}
+        elif self.path.endswith("/models"):
+            status, body = 200, {"data": [{"id": "anthropic/claude-sonnet-4-5"}, {"id": "openai/gpt-4o-mini"}, {"id": "mistralai/mistral-7b-instruct:free"}]}
+        else:
+            status, body = 404, {}
+        raw = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("content-length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def log_message(self, *_):
+        pass
 
 
 def redo_says_what_is_wrong(now: dt.datetime) -> None:
@@ -68,7 +95,7 @@ def redo_says_what_is_wrong(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "share-open") and b.execute_script(idle), 15)
         redo_open(browser, "transcription")
         # The last card checked, then marked: a dialog drawn anew would come without the mark.
-        browser.execute_script("const p = document.querySelector('dialog.redo-dialog[open]'); const r = [...p.querySelectorAll('input[type=radio]')].at(-1);"
+        browser.execute_script("const p = document.querySelector('dialog.redo-dialog[open]'); const r = [...p.querySelectorAll('input[type=radio]:enabled')].at(-1);"
                                " r.click(); r.focus(); p.dataset.kept = 'yes'")
         before = browser.execute_script(state)
         for width, side in ((830, "narrowed below 840 px"), (1100, "widened again")):
@@ -91,11 +118,11 @@ def redo_says_what_follows(now: dt.datetime) -> None:
         "fr": {"do": "Refaire la transcription", "summary": "compte rendu",
                "both": "Refaire la transcription et le compte rendu", "alone": "Refaire la transcription",
                "keeps": "Le compte rendu actuel est gardé\u202f; refaites-le ensuite si besoin.",
-               "note": "La transcription actuelle reste en place jusqu’à ce que la nouvelle soit terminée, puis va à la corbeille. En cas d’échec, elle est conservée."},
+               "note": "La transcription actuelle est gardée comme version précédente."},
         "en": {"do": "Write the transcript again", "summary": "summary",
                "both": "Write the transcript and the summary again", "alone": "Write the transcript again",
                "keeps": "The current summary is kept; write it again afterwards if needed.",
-               "note": "The current transcript stays until the new one is finished, then goes to the trash. If something goes wrong, it’s kept."},
+               "note": "The current transcript is kept as a previous version."},
     }
     model = WORK / "redo-follows-model.bin"
     model.write_bytes(b"\0" * 16)
@@ -208,9 +235,9 @@ def redo_from_the_bar(now: dt.datetime) -> None:
               bool(opened) and browser.execute_script("return document.activeElement?.matches('dialog[open] input[type=radio]:checked') ?? false"),
               [bool(opened), browser.execute_script("return document.activeElement?.outerHTML?.slice(0, 120)")])
         got = browser.execute_script(dialog) or {}
-        check("« Refaire le compte rendu… »: a dialog of the page, modal, the engine card to write, the meeting's own choice checked (« Par défaut »), its button naming the making, never an engine (D121, D122)",
+        check("« Refaire le compte rendu… »: a dialog of the page, modal, the engine card to write, Settings' own checked, its button naming the making, never an engine (D121, D122)",
               bool(opened) and got.get("modal") is True and got.get("title") == "Refaire le compte rendu" and got.get("job") == "write"
-              and got.get("checked") == "" and got.get("go") == ["Annuler", "Refaire le compte rendu"]
+              and got.get("checked") == "online" and got.get("go") == ["Annuler", "Refaire le compte rendu"]
               and any(name.startswith("Sur cet ordinateur") for name in got.get("names", [])), got)
         if not opened:
             return
@@ -247,7 +274,7 @@ def redo_from_the_bar(now: dt.datetime) -> None:
         focused = browser.execute_script("const a = document.activeElement; return a?.matches('dialog[open] input[type=radio]:checked')"
                                          " ? a.closest('.engine-card')?.textContent.trim() ?? '' : a?.outerHTML?.slice(0, 120) ?? null")
         check("« Refaire le compte rendu… » opened again: the engine kept for the meeting checked, the focus on it (WCAG 2.4.3)",
-              bool(reopened) and reopened.get("checked") not in (None, "") and "Sur cet ordinateur" in (focused or ""), [reopened, focused])
+              bool(reopened) and reopened.get("checked") == "here" and "Sur cet ordinateur" in (focused or ""), [reopened, focused])
         # A making written while the dialog is open: no redraw under it, « Refaire… » kept to come back to (#1337).
         # Written once the dialog is open: a reading between the press and the dialog drew the page again, as it
         # should, and took the node kept before (#1576, a probe: a read 40 ms after the press, the dialog at 144 ms).
@@ -346,8 +373,8 @@ def redo_choice_starts_nothing(now: dt.datetime) -> None:
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
         got = redo_open(browser, "minutes") or {}
         check("Refaire's dialog: its button names the making, never an engine — Settings' checked at first (D121, criterion 3)",
-              got.get("go") == ["Annuler", "Refaire le compte rendu"] and got.get("checked") == "Votre serveur", got)
-        redo_choose(browser, "Sur cet ordinateur")
+              got.get("go") == ["Annuler", "Refaire le compte rendu"] and got.get("checked") == "online", got)
+        redo_choose(browser, "here")
         time.sleep(0.5)
         got = browser.execute_script(REDO_DIALOG) or {}
         check("another engine checked: the button still names the making alone — nothing started",
@@ -358,7 +385,7 @@ def redo_choice_starts_nothing(now: dt.datetime) -> None:
         seen = browser.execute_script("const d = document.querySelector('dialog.redo-dialog[open]'); return !!d && d.getClientRects().length > 0"
                                       " && !!document.getElementById('redo-dialog-do')?.getClientRects().length")
         check("an engine checked in Refaire's dialog starts nothing, and the dialog stays open, the choice shown (D96)",
-              kept.get("checked") == "Sur cet ordinateur" and seen and browser.execute_script(idle) and untouched(), [kept, seen])
+              kept.get("checked") == "here" and seen and browser.execute_script(idle) and untouched(), [kept, seen])
         ActionChains(browser).send_keys(Keys.ESCAPE).perform()
         closed = redo_closed(browser)
         check("Escape leaves everything as it was — the dialog closed, nothing kept for the meeting, nothing made",
@@ -366,18 +393,18 @@ def redo_choice_starts_nothing(now: dt.datetime) -> None:
               (closed, (meeting / "models.json").exists()))
         # « Annuler », after a choice: the same.
         redo_open(browser, "minutes")
-        redo_choose(browser, "Sur cet ordinateur")
+        redo_choose(browser, "here")
         press(browser, "redo-dialog-cancel")
         closed = redo_closed(browser)
         check("« Annuler » after a choice leaves everything as it was — the dialog closed, nothing kept, nothing made",
               closed and not (meeting / "models.json").exists() and untouched() and browser.execute_script(idle),
               (closed, (meeting / "models.json").exists()))
-    # No model for the summary in Settings, none chosen: « Auto » first, the button the making alone (D96, D122).
+    # No model for the summary in Settings, none chosen: this computer, the button the making alone (D96, D225).
     with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
         got = redo_open(browser, "minutes") or {}
-        check("no model for the summary in Settings: « Auto » first and checked, the button the making alone",
-              got.get("marked") == ["Auto"] and got.get("checked") == "Auto" and got.get("go") == ["Annuler", "Refaire le compte rendu"], got)
+        check("no model for the summary in Settings: this computer checked and « Par défaut », the button the making alone",
+              got.get("marked") == ["here"] and got.get("checked") == "here" and got.get("go") == ["Annuler", "Refaire le compte rendu"], got)
         press(browser, "redo-dialog-cancel")
 
 
@@ -387,38 +414,13 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
     beside those on this computer — not Settings' one alone; a meeting said confidential is offered the
     models on this computer alone (D91)."""
     print("BQ. Refaire: a service set up with its key offers every model it lists, grouped under its name (D96)")
-    good = "sk-stand-in-good"
+    good = ServiceAnswer.accepted
     # The service that transcribes answers on a host of its own, to its own key alone: its key is kept under the
     # transcription's account (D43), and read under the host — where none is kept for it — no model is offered.
     heard = "sk-stand-in-heard"
 
-    class Answer(http.server.BaseHTTPRequestHandler):
-        accepted = good
-
-        def do_GET(self):
-            key = (self.headers.get("authorization") or "").removeprefix("Bearer ")
-            # The lists of models are public, as OpenRouter's are; a key given is checked.
-            if key != self.accepted and (key or "/models" not in self.path):
-                status, body = 401, {"error": {"message": "Invalid credentials", "code": 401}}
-            elif self.path.endswith("/key"):
-                status, body = 200, {"data": {"label": "stand-in"}}
-            elif self.path.endswith("/models?output_modalities=transcription"):
-                status, body = 200, {"data": [{"id": "openai/whisper-large-v3-turbo"}, {"id": "openai/whisper-large-v3"}]}
-            elif self.path.endswith("/models"):
-                status, body = 200, {"data": [{"id": "anthropic/claude-sonnet-4-5"}, {"id": "openai/gpt-4o-mini"}, {"id": "mistralai/mistral-7b-instruct:free"}]}
-            else:
-                status, body = 404, {}
-            raw = json.dumps(body).encode()
-            self.send_response(status)
-            self.send_header("content-length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
-
-        def log_message(self, *_):
-            pass
-
-    Heard = type("Heard", (Answer,), {"accepted": heard})
-    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) for handler in (Answer, Heard)]
+    Heard = type("Heard", (ServiceAnswer,), {"accepted": heard})
+    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) for handler in (ServiceAnswer, Heard)]
     for server in servers:
         threading.Thread(target=server.serve_forever, daemon=True).start()
     stand = f"http://127.0.0.1:{servers[0].server_address[1]}/api/v1"
@@ -496,41 +498,27 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
             redo_open(browser, "minutes")
             got = browser.execute_script(REDO_DIALOG) or {}
             face_plain(browser, "dialog.redo-dialog[open] fieldset.engine-cards", "Refaire's engine cards")
-            # Cards named by their role: each one's accessible name — its label's words, the caption in them — its own (D145, WCAG 2.4.6).
-            spoken_ = browser.execute_script("return [...document.querySelectorAll('dialog.redo-dialog[open] .engine-card > label')]"
-                                             ".map((l) => l.textContent.replace(/\\s+/g, ' ').trim())")
-            check("Refaire's cards: each one's accessible name its own, a role named twice told apart by its caption (D145)",
-                  spoken_ and len(set(spoken_)) == len(spoken_), spoken_)
-            # Told apart or not, each card still says where it runs: « Moteur externe » alone would read as away from here (V8).
-            placed = browser.execute_script("return [...document.querySelectorAll('dialog.redo-dialog[open] .engine-card')]"
-                                            ".map((c) => [c.dataset.where, c.querySelector(':scope > label').textContent.replace(/\\s+/g, ' ').trim()])")
-            check("Refaire's cards: each one says where it runs, « Sur cet ordinateur » or online, a role told apart by its model too (D145, V8)",
-                  placed and all(("Sur cet ordinateur" in said) if at == "here" else ("en ligne" in said.lower()) for at, said in placed), placed)
-            service = [n for n in got.get("online", []) if n.endswith(" · OpenRouter")]
-            here = [n for n in got.get("names", []) if n not in got.get("online", [])]
-            check("Refaire's dialog offers the service's models, each as people say it and named with the service, beside this computer's (D96, D122)",
-                  all(any(entry.startswith(name) for entry in service) for name in ("GPT 4o Mini", "Mistral 7b Instruct Free"))
-                  and "Sur cet ordinateur" in here, got)
-            check("no raw identifier offered: no « / », no « : » in a model's name", not any("/" in o or ":free" in o for o in got.get("names", [])), got)
+            check("Refaire's dialog: Settings' service checked and « Par défaut », its model as people say it, this computer beside it (D225)",
+                  got.get("checked") == "online" and got.get("marked") == ["online"] and got.get("free") == ["here", "online"]
+                  and got["models"]["online"] == "Claude Sonnet 4.5" and got["typed"] == 0, got)
+            redo_choose(browser, "online", "openai/gpt-4o-mini")
+            got = browser.execute_script(REDO_DIALOG) or {}
+            check("« Changer de modèle » offers the service's models: another chosen is said on its card, nothing kept yet (D96, D225)",
+                  got["models"]["online"] == "GPT 4o Mini" and not (meetings / "2026-10-18_12-00" / "models.json").exists(), got)
             check("its button names the making, never a model (D121, criterion 3, over D96's « and its model »)",
                   got.get("go") == ["Annuler", "Refaire le compte rendu"], got)
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
             # Refaire la transcription: the service's transcription models, named with the service.
             got = redo_open(browser, "transcription") or {}
-            service = [n for n in got.get("online", []) if n.endswith(" · OpenRouter")]
-            check("Refaire la transcription offers the service's transcription models, named with the service, as people say them (D96)",
-                  any(entry.startswith("Whisper Large V3") for entry in service) and not any("/" in entry for entry in got.get("names", [])), got)
-            check("Settings' own first, « Par défaut », checked; the button the making alone (D121, D122)",
-                  got.get("marked") == got.get("names", [None])[:1] and got.get("checked") == (got.get("names") or [None])[0]
+            check("Refaire la transcription: Settings' service checked, « Par défaut », its model said; the button the making alone (D96, D121, D225)",
+                  got.get("marked") == ["online"] and got.get("checked") == "online" and got["models"]["online"] == "Whisper Large V3 Turbo"
                   and got.get("go") == ["Annuler", "Refaire la transcription"], got)
-            other = next((n for n in service if n.startswith("Whisper Large V3 ·")), None)
-            if other:
-                redo_choose(browser, other)
+            redo_choose(browser, "online", "openai/whisper-large-v3")
             time.sleep(0.5)
             after = browser.execute_script(REDO_DIALOG) or {}
-            check("another of the service's models checked: the button unchanged, nothing started (D96, D121)",
-                  bool(other) and after.get("checked") == other and after.get("go") == ["Annuler", "Refaire la transcription"], [other, after])
+            check("another of the service's models chosen: the button unchanged, nothing started (D96, D121)",
+                  after["models"]["online"] == "Whisper Large V3" and after.get("go") == ["Annuler", "Refaire la transcription"], after)
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
             # Confidential: this computer's models alone.
@@ -538,16 +526,135 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
             local = redo_open(browser, "minutes") or {}
             time.sleep(2)
             local = browser.execute_script(REDO_DIALOG) or local
-            # The service's own answer for it: none. Settings' card stays — the stand-in is on 127.0.0.1,
-            # which D91 rightly counts as this computer; what D96 adds is held here.
+            # The service's own answer for it: none. Settings' card stays, its model named — the stand-in is on
+            # 127.0.0.1, which D91 rightly counts as this computer —: nothing leaves by either card.
             answered = browser.execute_async_script(
                 "const done = arguments[arguments.length - 1];"
                 " window.__TAURI__.core.invoke('services_offered', {name: arguments[0]}).then(done, (why) => done(String(why)))",
                 "2026-10-18_14-00")
-            check("a meeting said confidential: no service's models offered — none asked of the service, none of its models (D91, D96)",
-                  answered == {"minutes": [], "transcription": []} and bool(local.get("names"))
-                  and not any(n.endswith(" · OpenRouter") or n.startswith(("GPT 4o Mini", "Mistral 7b Instruct Free")) for n in local.get("names", [])),
-                  (answered, local))
+            check("a meeting said confidential: none asked of the service that transcribes, and nothing leaves by any card offered (D91, D96)",
+                  answered == [] and local.get("free") == ["here", "online"]
+                  and all(says == "Rien ne quitte cet ordinateur." for says in local["says"].values()), (answered, local))
     finally:
         for server in servers:
             server.shutdown()
+
+
+def redo_adds_a_service(now: dt.datetime) -> None:
+    """EA. D225, criterion 1. « Ajouter un service… » in Refaire's dialog, no service set up: Settings open at the
+    engine, the service's form open — the dialog itself takes no address and no key —, and say before anything is
+    saved that the service is for every meeting, and what leaves; left without saving, Settings are as they were and
+    nothing comes back; saved, the meeting comes back, its dialog open, the service checked, over the meeting's own choice."""
+    print("EA. Refaire: « Ajouter un service… » opens Settings at the engine, and comes back with the service checked (D225)")
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), ServiceAnswer)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    meetings = WORK / "redo-adds"
+    name = "2026-10-18_12-00"
+    session(meetings / name, now - dt.timedelta(hours=2), 3, {"local.wav": 1000})
+    (meetings / name / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
+    (meetings / name / "minutes.md").write_text("---\ncontract: minutes/v1\nmodel: m\ncontext: null\n---\n\n## A\n\n## B\n\n## C\n")
+    # The meeting's own choice, this computer: the service added is checked all the same.
+    own = json.dumps({"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}})
+    (meetings / name / "models.json").write_text(own)
+    window = Window(meetings, "fr_FR.UTF-8", env=own_engine(WORK / "data-redo-adds"))
+    window.env.update(KITOKEY_ONLINE=f"http://127.0.0.1:{server.server_address[1]}/api/v1")
+    settings = lambda: window.file.read_text() if window.file.exists() else ""
+    at = "return location.hash"
+    # The form as shown: what it says of its reach, what its card says leaves, whether « Enregistrer » shows yet.
+    form = ("const shown = (id) => !!document.getElementById(id)?.checkVisibility(), said = document.getElementById('minutes-for-all');"
+            " return { hash: location.hash, open: shown('minutes-service'), focus: document.activeElement?.id, all: said?.checkVisibility() ? said.textContent : null,"
+            " described: document.getElementById('minutes-service')?.getAttribute('aria-describedby') ?? null,"
+            " leaves: document.querySelector('#engine-cards-write [data-where=online] .where')?.textContent, save: shown('minutes-online-save') }")
+    every = "Ce service rédigera les comptes rendus de toutes vos réunions, pas seulement de celle-ci."
+    came_back = lambda b: b.execute_script(at) == f"#/meeting/{name}" and b.execute_script(REDO_DIALOG)
+
+    def to_settings(browser, step: str) -> bool:
+        """« Ajouter un service… » pressed in a step's dialog, its form awaited; False, said, where nothing could follow."""
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
+        got = redo_open(browser, step) or {}
+        offered = bool(browser.find_elements(By.ID, "redo-add-service"))
+        check(f"Refaire's dialog ({step}), no service set up: its online card offers « Ajouter un service… », no field takes an address or a key",
+              offered and got.get("typed") == 0 and got.get("free") == ["here"] and got["buttons"].get("online") == "Ajouter un service…", got)
+        if not offered:
+            return False
+        press(browser, "redo-add-service")
+        opened = wait_for(browser, lambda b: b.execute_script("return document.activeElement?.id") == f"{step}-service", 10)
+        check(f"pressed ({step}): the dialog gone, Settings at the engine, the service's form open, the focus on its first field",
+              opened and browser.execute_script(REDO_DIALOG) is None and browser.execute_script(at) == "#/settings/listening",
+              browser.execute_script(form))
+        return opened
+
+    try:
+        with window as browser:
+            browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
+            redo_open(browser, "minutes")
+            tops = browser.execute_script("return [...document.querySelectorAll('dialog.redo-dialog[open] .engine-card')].map((c) => Math.round(c.getBoundingClientRect().top))")
+            check("Refaire's dialog in a window this wide: its two cards side by side, as D218's screen 4", len(tops) == 2 and tops[0] == tops[1], tops)
+            wait_for(browser, lambda b: not b.execute_script("return document.querySelector('dialog.redo-dialog[open]').getAnimations().length"), 3)  # drawn whole, not as it fades in
+            for theme in ("light", "dark"):
+                shot_themed(browser, f"d225-redo-fr-{theme}", theme)
+            if not to_settings(browser, "minutes"):
+                return
+            said = browser.execute_script(form)
+            check("before anything is saved, Settings say the service is for every meeting, and what leaves",
+                  said["all"] == every and said["described"] == "minutes-for-all" and not said["save"]
+                  and said["leaves"] == "Seul le texte part, jamais le son.", said)
+            face_plain(browser, "#minutes-away", "Settings' form come from Refaire")
+            for theme in ("light", "dark"):
+                shot_themed(browser, f"d225-add-service-fr-{theme}", theme)
+            # Left another way: nothing saved, no dialog, and Settings opened later say nothing of that meeting.
+            before = settings()
+            browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
+            wait_for(browser, lambda b: b.execute_async_script(PAGE_SETTLED), 15)
+            time.sleep(0.5)
+            check("Settings left without saving: no dialog comes back, Settings' own choice as it was",
+                  browser.execute_script(REDO_DIALOG) is None and settings() == before and "minutes_provider" not in before, settings())
+            browser.execute_script("location.hash = '#/settings/listening'")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-setup"), 10)
+            press(browser, "minutes-setup")
+            said = browser.execute_script(form)
+            check("Settings opened by themselves: the form says nothing of a meeting", said["open"] and said["all"] is None, said)
+            # Saved: the key tested, a model chosen, the meeting back.
+            if not to_settings(browser, "minutes"):
+                return
+            choose(browser, "minutes-service", "0")
+            if not typed(browser, "minutes-key", ServiceAnswer.accepted):
+                return
+            press(browser, "minutes-key-test")
+            wait_for(browser, lambda b: b.find_element(By.ID, "minutes-models").is_displayed(), 10)
+            choose(browser, "minutes-models", "openai/gpt-4o-mini")
+            said = browser.execute_script(form)
+            check("« Enregistrer » offered: what it is for is still said above it", said["save"] and said["all"] == every, said)
+            press(browser, "minutes-online-save")
+            back = wait_for(browser, came_back, 10)
+            got = browser.execute_script(REDO_DIALOG) or {}
+            check("saved: back at the meeting, its dialog open, the service checked and « Par défaut », no field in it",
+                  back and got.get("checked") == "online" and got.get("marked") == ["online"] and got["models"]["online"] == "GPT 4o Mini"
+                  and got["typed"] == 0 and 'minutes_model = "openai/gpt-4o-mini"' in settings(), [browser.execute_script(at), got, settings()])
+            check("nothing kept for the meeting until « Refaire » is pressed", (meetings / name / "models.json").read_text() == own,
+                  (meetings / name / "models.json").read_text())
+            press(browser, "redo-dialog-cancel")
+            redo_closed(browser)
+            # The transcription's: a host elsewhere, its agreement — « mes réunions », the host — asked before it is saved.
+            if not to_settings(browser, "transcription"):
+                return
+            press(browser, "transcription-advanced")
+            if not typed(browser, "transcription-provider", "https://hears.example/v1") or not typed(browser, "transcription-model", "whisper-1"):
+                return
+            agreement = browser.find_element(By.ID, "transcription-own-agreed").find_element(By.XPATH, "..").text
+            press(browser, "transcription-own-save")
+            refused = wait_for(browser, lambda b: "cochez d’abord" in b.find_element(By.ID, "transcription-said").text, 5)
+            check("the transcription's: its agreement says every meeting's sound and the host; not ticked, nothing saved, Settings stay",
+                  refused and agreement == "J’accepte que le son de mes réunions soit envoyé à hears.example"
+                  and "transcription_provider" not in settings() and browser.execute_script(at) == "#/settings/listening", [agreement, settings()])
+            press(browser, "transcription-own-agreed")
+            press(browser, "transcription-own-save")
+            back = wait_for(browser, came_back, 10)
+            got = browser.execute_script(REDO_DIALOG) or {}
+            check("agreed and saved: back at the meeting, the transcription's dialog open, the service checked",
+                  back and got.get("title") == "Refaire la transcription" and got.get("checked") == "online" and got["typed"] == 0,
+                  [browser.execute_script(at), got])
+    finally:
+        server.shutdown()

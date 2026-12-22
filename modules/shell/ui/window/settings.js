@@ -374,6 +374,7 @@ function showSettings(shown, minutes, words, engines = null) {
     serviceAnswer ??= { said: "", asking: false };
     serviceAnswer.said = saved;
     serviceSaid.textContent = saved;
+    if (saved === "") redoBack("transcription");
   };
   const serviceKeyId = () => `service:${servicePick.value}`;
   saveService.addEventListener("click", () => saveHearing(hearing().address, serviceModels.value, keyed.typed(serviceKeyId()), serviceKeyId(), agreeBox, null, serviceModels));

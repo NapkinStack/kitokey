@@ -214,9 +214,6 @@ pub struct Window {
     /// Shows: Settings, « Après un enregistrement », the export row, as a button. When: a folder is
     /// chosen. At most: about 20 characters. Placeholders: none.
     pub export_stop: &'static str,
-    /// The first engine card in Settings and the first run (D122): Kitokey chooses. Shows: an engine
-    /// card, as its name. When: no engine chosen. At most: 12 characters. Placeholders: none.
-    pub engine_auto: &'static str,
     /// Where an engine runs (D122). Shows: an engine card, as where it runs; the first run's second
     /// card, as its name. When: this computer. At most: about 20 characters. Placeholders: none.
     pub engine_here: &'static str,
@@ -235,6 +232,16 @@ pub struct Window {
     /// A service not set up yet, on its card (D223). Shows: an engine card, its button. When: a service or the person's own
     /// server not chosen. At most: about 20 characters. Placeholders: none.
     pub place_set_up: &'static str,
+    /// Opens Settings at the engine, then comes back (D225). Shows: « Refaire… »'s online card, as a button. When: no
+    /// service is set up. At most: about 25 characters. Placeholders: none.
+    pub place_add_service: &'static str,
+    /// What a service saved from one meeting's « Refaire… » is for, said before it is saved (D225). Shows: Settings ›
+    /// Engines, above the summary service's form. When: opened by « Ajouter un service… ». At most: about 100 characters.
+    /// Placeholders: none.
+    pub place_for_all: &'static str,
+    /// Why no service can be chosen (D225, D60). Shows: « Refaire… »'s online card, under its name. When: the meeting is
+    /// confidential. At most: about 60 characters. Placeholders: none.
+    pub place_confidential: &'static str,
     /// Another model on this computer (D223). Shows: this computer's engine card, its button, folding the models under it.
     /// When: this computer chosen. At most: about 25 characters. Placeholders: none.
     pub place_change: &'static str,
@@ -514,13 +521,15 @@ pub fn window(language: Language) -> Window {
             ],
             export_none: "No folder",
             export_stop: "Stop exporting",
-            engine_auto: "Auto",
             engine_here: "On this computer",
             place_online: "Online service or your server",
             place_nothing_leaves: "Nothing leaves this computer.",
             place_sound_leaves: "The meeting’s sound and its context leave.",
             place_text_leaves: "Only the text leaves, never the sound.",
             place_set_up: "Set up…",
+            place_add_service: "Add a service…",
+            place_for_all: "This service will write the summaries of all your meetings, not just this one.",
+            place_confidential: "Confidential meeting: nothing leaves this computer.",
             place_change: "Change model",
             place_recommended: "Recommended · {}",
             voices_step: "Voices",
@@ -691,13 +700,15 @@ pub fn window(language: Language) -> Window {
             ],
             export_none: "Aucun dossier",
             export_stop: "Ne plus exporter",
-            engine_auto: "Auto",
             engine_here: "Sur cet ordinateur",
             place_online: "Service en ligne ou votre serveur",
             place_nothing_leaves: "Rien ne quitte cet ordinateur.",
             place_sound_leaves: "Le son et le contexte de la réunion partent.",
             place_text_leaves: "Seul le texte part, jamais le son.",
             place_set_up: "Configurer…",
+            place_add_service: "Ajouter un service…",
+            place_for_all: "Ce service rédigera les comptes rendus de toutes vos réunions, pas seulement de celle-ci.",
+            place_confidential: "Réunion confidentielle\u{a0}: rien ne quitte cet ordinateur.",
             place_change: "Changer de modèle",
             place_recommended: "Recommandé · {}",
             voices_step: "Voix",

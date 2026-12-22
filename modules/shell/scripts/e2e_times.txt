@@ -96,7 +96,6 @@ bar_opened 112.0
 bar_offers_no_engine_nor_language 2.9
 formats_redone 12.3
 formats_managed 23.9
-engine_cards_drawn 1.0
 settings_engine_cards 5.7
 fields_ringed 17.8
 disclosures_alike 1.2

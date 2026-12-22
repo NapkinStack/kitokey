@@ -30,10 +30,6 @@ pub struct Window {
     /// Redo…, as a group's name. When: the engines that transcribe. At most: about 30 characters.
     /// Placeholders: none.
     pub engine_transcribe: &'static str,
-    /// An online engine at an address no known service names, by its role (D145). Shows: an engine
-    /// card, as its name. When: the person's own server. At most: about 20 characters.
-    /// Placeholders: none.
-    pub engine_yours: &'static str,
     /// The system's own transcription, by its role (D145). Shows: an engine card, as its name.
     /// When: macOS's SpeechAnalyzer. At most: about 30 characters. Placeholders: none.
     pub engine_apple: &'static str,
@@ -73,9 +69,6 @@ pub struct Window {
     /// An engine's state when its size is not known (D122). Shows: an engine card, as its state.
     /// When: its model to download first, its size not known. At most: about 20 characters. Placeholders: none.
     pub engine_download_unsized: &'static str,
-    /// The disclosure that holds an engine's id, address and size (D122). Shows: an engine card, as a
-    /// disclosure. When: always, folded. At most: 12 characters. Placeholders: none.
-    pub engine_details: &'static str,
     /// Shows: the recording bar and Redo…, as an error. When: choice not saved. At most: no limit.
     /// Placeholders: {} failure sentence.
     pub models_not_kept: &'static str,
@@ -240,7 +233,6 @@ pub fn window(language: Language) -> Window {
             models_minutes: "Summary model",
             models_none: "no model chosen",
             engine_transcribe: "Transcription engine",
-            engine_yours: "Your server",
             engine_apple: "Apple’s transcription",
             model_choice_title: "Summary model",
             model_choice_steps: ["Suggested", "Other models"],
@@ -254,7 +246,6 @@ pub fn window(language: Language) -> Window {
             model_graphics: "For a {} GB graphics card",
             engine_download: "To download · {}",
             engine_download_unsized: "To download",
-            engine_details: "Details",
             models_not_kept: "Choice not saved: {}",
             format_names: ["Standard", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"],
             format_abouts: [
@@ -349,7 +340,6 @@ pub fn window(language: Language) -> Window {
             models_minutes: "Modèle du compte rendu",
             models_none: "aucun modèle choisi",
             engine_transcribe: "Moteur de transcription",
-            engine_yours: "Votre serveur",
             engine_apple: "Transcription d’Apple",
             model_choice_title: "Modèle du compte rendu",
             model_choice_steps: ["Suggérés", "Autres modèles"],
@@ -363,7 +353,6 @@ pub fn window(language: Language) -> Window {
             model_graphics: "Pour une carte graphique de {}\u{a0}Go",
             engine_download: "À télécharger · {}",
             engine_download_unsized: "À télécharger",
-            engine_details: "Détails",
             models_not_kept: "Choix non enregistré\u{a0}: {}",
             format_names: [
                 "Standard",

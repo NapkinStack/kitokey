@@ -8,15 +8,10 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.expected_conditions import staleness_of
 from selenium.webdriver.support.wait import WebDriverWait
 from e2e.look import buttons_fit, shot
-from e2e.page import REDO_DIALOG, TAB_OF, TOAST_WATCH, advanced_unfolded, kept_versions, press, redo_choose, redo_open, redo_pick, said_in_place, show_tab, to_settings, toast_now
+from e2e.page import REDO_DIALOG, TAB_OF, TOAST_WATCH, advanced_unfolded, kept_versions, press, redo_choose, redo_open, said_in_place, show_tab, to_settings, toast_now
 from e2e.report import LINES, check, lines_seen
 from e2e.standins import BY_OWN_ENGINE, LLM_MARKER, LLM_MODEL, WORK, own_engine
 from e2e.window import Window, wait_for
-
-
-def redo_offered(browser, step: str) -> list[str]:
-    """The cards Refaire's dialog offers for a step, opened if it is not: their names."""
-    return (redo_open(browser, step) or {}).get("names", [])
 
 
 def sent_on_the_word(now) -> None:
@@ -267,15 +262,15 @@ def sent_on_the_word(now) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
         browser.execute_script("document.querySelector('dialog.redo-dialog[open] fieldset')?.scrollIntoView({block: 'center'})")
         shot(browser, "6-redo")
-        offered = redo_offered(browser, "minutes")
+        offered = browser.execute_script(REDO_DIALOG) or {}
         check(
-            "Refaire's dialog offers Settings' engine first, « Par défaut », then Kitokey's own engine on this computer (D121, D122, D219)",
-            offered == ["Votre serveur", "Sur cet ordinateur"],
+            "Refaire's dialog offers the two places, Settings' server checked and « Par défaut », Kitokey's own engine beside it (D225, D219)",
+            offered.get("marked") == ["online"] and offered.get("checked") == "online" and offered.get("free") == ["here", "online"],
             offered,
         )
         before = (asked / "minutes.md").read_text()
         kept_before = len(kept_versions(asked, "minutes"))
-        redo_pick(browser, "minutes", 1)
+        redo_choose(browser, "here")
         browser.find_element(By.ID, "redo-dialog-do").click()
         def aside(folder):
             return sorted(folder.glob("minutes-before-*.md")) if folder.exists() else []
@@ -310,7 +305,7 @@ def sent_on_the_word(now) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"))
         redo_open(browser, "minutes")
         wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
-        redo_pick(browser, "minutes", 1)
+        redo_choose(browser, "here")
         browser.find_element(By.ID, "redo-dialog-do").click()
         # Made from its page, Kitokey's window in front: its end told there, never by a notification (D92).
         failed = wait_for(browser, lambda b: "Le dernier Refaire a échoué" in state(b) and b.find_elements(By.ID, "minutes-again"), 10)
@@ -376,7 +371,7 @@ def sent_on_the_word(now) -> None:
         browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"))
         redo_open(browser, "minutes")
-        redo_pick(browser, "minutes", 0)
+        redo_choose(browser, "online")
         time.sleep(1)
         since = len(heard.read_text())
         browser.find_element(By.ID, "redo-dialog-do").click()
@@ -423,7 +418,7 @@ def sent_on_the_word(now) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"))
         redo_open(browser, "minutes")
         wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
-        redo_pick(browser, "minutes", 1)
+        redo_choose(browser, "here")
         browser.find_element(By.ID, "redo-dialog-do").click()
         written = wait_for(browser, lambda b: f"model: {LLM_MODEL}" in (asked / "minutes.md").read_text(), 10)
         time.sleep(2)
@@ -453,11 +448,11 @@ def sent_on_the_word(now) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"))
         redo_open(browser, "transcription")
         wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
-        offered = redo_offered(browser, "transcription")
-        # Settings hear with « Auto » here: its card first, « Par défaut » (D122, as BO), then this computer's Whisper models.
-        check("Refaire's dialog offers Settings' choice first, « Auto », « Par défaut », then the Whisper models of this computer (D121, D122)",
-              offered == ["Auto", "Whisper large v3 turbo", "Whisper small"], offered)
-        redo_choose(browser, "Whisper small")
+        offered = browser.execute_script(REDO_DIALOG) or {}
+        check("Refaire's dialog: Settings' model on this computer checked, « Par défaut », another to choose, no service set up (D225)",
+              offered.get("checked") == "here" and offered.get("marked") == ["here"] and offered["models"]["here"] == "Whisper large v3 turbo"
+              and offered["buttons"] == {"here": "Changer de modèle", "online": "Ajouter un service…"}, offered)
+        redo_choose(browser, "here", "ggml-small.bin")
         browser.find_element(By.ID, "redo-dialog-do").click()
         redone = wait_for(browser, lambda b: kept_versions(asked, "transcript") == [heard], 10)
         check(
@@ -513,7 +508,7 @@ def sent_on_the_word(now) -> None:
         redo_open(browser, "transcription")
         wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
         paths = [browser.execute_script("return window.__TAURI__.core.invoke('settings_shown').then(s => s.model)")]
-        redo_choose(browser, "Whisper small")
+        redo_choose(browser, "here", "ggml-small.bin")
         browser.find_element(By.ID, "redo-dialog-do").click()
         # Being made: said by the page's one bar, the step and what makes it, its card silent (D92, #938).
         bar = ("const m = document.getElementById('making'); return m && m.getClientRects().length"

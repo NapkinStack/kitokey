@@ -267,17 +267,20 @@ def context_opened(browser):
     return browser.find_element(By.ID, "context-text")
 
 
-REDO_DIALOG = ("const d = document.querySelector('dialog.redo-dialog[open]'); if (!d) return null; const cards = d.querySelector('fieldset.engine-cards');"
-               " const card = (c) => (c.querySelector('label > .caption') ?? c.querySelector('.name')).textContent;"
-               " return {title: d.querySelector('h2')?.textContent ?? '', job: cards?.dataset.job ?? null,"
-               " names: cards ? [...cards.querySelectorAll('.engine-card')].map(card) : [],"
-               " checked: cards ? [...cards.querySelectorAll('.engine-card')].filter((c) => c.querySelector('input:checked')).map(card)[0] ?? null : null,"
-               " value: cards?.querySelector('input[type=radio]:checked')?.value ?? null,"
-               " marked: cards ? [...cards.querySelectorAll('.engine-card')].filter((c) => c.querySelector('.default')).map(card) : [],"
-               " online: cards ? [...cards.querySelectorAll('.engine-card[data-where=online]')].map(card) : [],"
-               " said: document.getElementById('redo-dialog-models-said')?.textContent ?? null,"
-               " says: [...d.querySelectorAll(':scope > .says, :scope > .note')].filter((n) => !n.hidden).map((n) => n.textContent),"
-               " go: [...d.querySelectorAll('.actions button')].map((b) => b.textContent.trim())}")
+# « Refaire… »'s dialog (D225): Settings' two cards by their place, `here` and `online`; the one checked, the one marked
+# « Par défaut », the model and the button each says; what it says beside, its actions, and any field typed in.
+REDO_DIALOG = """const d = document.querySelector('dialog.redo-dialog[open]'); if (!d) return null;
+    const text = (e) => (e ? e.textContent.replace(/\\s+/g, ' ').trim() : null);
+    const cards = Object.fromEntries([...d.querySelectorAll('.engine-card')].map((c) => [c.dataset.where, c]));
+    const each = (read) => Object.fromEntries(Object.entries(cards).map(([where, card]) => [where, read(card)]));
+    const where = (selector) => Object.keys(cards).filter((key) => cards[key].querySelector(selector));
+    return { title: text(d.querySelector('h2')), engine: text(d.querySelector('#redo-engine-title')), places: Object.keys(cards),
+      names: each((c) => text(c.querySelector('.name'))), says: each((c) => text(c.querySelector('.where'))), states: each((c) => c.dataset.state),
+      models: each((c) => text(c.querySelector('.model b'))), buttons: each((c) => text(c.querySelector('button'))),
+      free: where('input:enabled'), checked: where('input:checked')[0] ?? null, marked: where('.default'),
+      typed: d.querySelectorAll('input:not([type=radio]), textarea').length, said: text(document.getElementById('redo-dialog-models-said')),
+      notes: [...d.querySelectorAll(':scope > .says, :scope > .note')].filter((n) => !n.hidden).map(text),
+      go: [...d.querySelectorAll('.actions button')].map(text) };"""
 
 
 # The meeting shown is drawn with what the shell has made, and nothing is being made: no redraw is owed to it.
@@ -327,18 +330,19 @@ def version_back(browser, step: str, place: int = 0) -> None:
     press(browser, f"{step}-made-current-{place}")
 
 
-def redo_choose(browser, name: str) -> None:
-    """The card of that name — its caption, when it has one (D145) — checked in Refaire's dialog, as a click on it."""
-    browser.execute_script("const d = document.querySelector('dialog.redo-dialog[open]');"
-                           " [...d.querySelectorAll('.engine-card')].find((c) => (c.querySelector('label > .caption') ?? c.querySelector('.name')).textContent === arguments[0])"
-                           ".querySelector('input').click()", name)
-
-
-def redo_pick(browser, step: str, index: int) -> None:
-    """The card at that place checked in Refaire's dialog for a step, opened if it is not: the first « Par défaut »,
-    Settings' own (D122)."""
-    redo_open(browser, step)
-    browser.execute_script("document.querySelectorAll('dialog.redo-dialog[open] .engine-card input')[arguments[0]].click()", index)
+def redo_choose(browser, place: str, model: str | None = None) -> None:
+    """A place's card, `here` or `online`, checked in Refaire's dialog; `model`: chosen first by « Changer de modèle »,
+    by its id — a Whisper file's name, a service's model."""
+    if model is not None:
+        press(browser, f"redo-{place}-change")
+        listed = ("return [...document.querySelectorAll('dialog.model-choice[open] input')].map((i) => i.value)")
+        wait_for(browser, lambda b: b.execute_script(listed), 10)
+        if model not in browser.execute_script(listed):
+            press(browser, "model-choice-others")
+        browser.execute_script("[...document.querySelectorAll('dialog.model-choice[open] input')].find((i) => i.value === arguments[0]).click()", model)
+        press(browser, "model-choice-use")
+        wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "dialog.model-choice"), 3)
+    browser.execute_script("document.getElementById(arguments[0]).click()", f"redo-engine-{place}")
 
 
 def redo_closed(browser) -> bool:
