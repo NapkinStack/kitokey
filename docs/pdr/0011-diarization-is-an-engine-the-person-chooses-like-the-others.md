@@ -24,11 +24,12 @@
   ([PDR-0012](./0012-an-engine-is-chosen-in-two-places-the-same-way-everywhere.md)), and the first run asks no engine
   question ([PDR-0013](./0013-the-first-run-is-three-screens-and-kitokey-gets-ready-by-itself.md)). Where this record
   says « Auto », read « On this computer », « Recommended ». Everything else is unchanged.
-- **Amended, 2026-12-22**: decisions 4 and 6 and the criterion on the warning, decided by the decider in their
-  conversation with the coordinator: the online service for the voices is any one the person sets up, as for
-  transcription (PDR-0012 decision 2, cycle 19's D239 and D240). The warning names the address the sound goes to; it no
-  longer says where the service is hosted, which Kitokey cannot know of an address typed by the person. Everything else
-  is unchanged.
+- **Amended, 2026-12-22**: decision 6 and the criterion on the warning, decided by the decider in their conversation
+  with the coordinator: the online service for the voices is any one the person sets up, as for transcription (PDR-0012
+  decision 2, cycle 19's D239 and D240). The warning names the address the sound goes to; it no longer says where the
+  service is hosted, which Kitokey cannot know of an address typed by the person. What follows from it is the framer's,
+  to confirm: decision 4 and the criteria on the question and on a quit, so that no meeting's sound leaves without a
+  gesture on that meeting. Everything else is unchanged.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Modules affected**: `shell` (Settings, the first run, a meeting's page), `transcription` (a step that tells
   the voices of the call's lines). No contract changes: `transcript/v1` keeps `voice` and `given` as they are; the
@@ -130,7 +131,9 @@ names given by a person (renamed everywhere at once). Where the market goes: loc
 4. **The number of voices is asked after the call, never before, and never blocks** (amended 2026-12-14). Once
    the recording stops, the meeting's page asks « Combien de personnes vous parlaient ? », answered in one gesture:
    **1 · 2 · 3 · 4 · 5+** (« 5+ » then takes the exact number: the engine needs one; no range). It is asked only
-   when the call's track holds speech and the chosen engine takes the number; a meeting transcribed before
+   when the call's track holds speech and the chosen engine takes the number *(amended 2026-12-22: with an online
+   service, whether it takes the number or not, since the answer is the gesture that sends the sound; framer, to
+   confirm)*; a meeting transcribed before
    Kitokey dated its transcripts is not asked, its « Refaire » offers the number. **1** has nothing to separate:
    the lines keep « Les autres » and the question is done. **2 or more**
    tells the voices on the audio already recorded, in about a twentieth of the call's length on the processor
@@ -144,10 +147,11 @@ names given by a person (renamed everywhere at once). Where the market goes: loc
 6. **Online is a warned, explicit choice.** Choosing a service says, before it is chosen, that the call's sound —
    the other participants' voices, personal data — is sent to that service, named by its address. *(Amended 2026-12-22:
    it was « named with where it is hosted ». The warning says what Kitokey knows, and that how long the sound is kept, in
-   which country, and whether it trains the service's models are the service's own terms, which Kitokey cannot promise. A service that fails, tells no voice or
-   refuses a long meeting is said plainly; the voices can then be told on this computer, on the person's gesture, and
-   nothing is sent elsewhere by itself.)* No sound leaves for a meeting marked « Confidentielle »: it is made on this
-   computer alone, as its transcript and minutes already are (D60).
+   which country, and whether it trains the service's models are the service's own terms, which Kitokey cannot promise. A
+   service that fails, tells no voice or refuses a long meeting is said plainly; the voices can then be told on this
+   computer, on the person's gesture. No meeting's sound leaves without a gesture on that meeting since the service was
+   chosen.)* No sound leaves for a meeting marked « Confidentielle »: it is made on this computer alone, as its
+   transcript and minutes already are (D60).
 7. **No voiceprint on disk** (#1230): a voice's embedding lives in memory while the engine runs and is never
    written, here or by Kitokey on a service's behalf.
 
@@ -166,14 +170,15 @@ applies to this engine too).
 - [ ] Given « Auto » with no local engine that met a spike's threshold, when a meeting is transcribed, then its lines
   keep « Les autres » and Auto's card says that the voices are not separated yet
 - [ ] Given a recording that stops, whose call's track holds at least one segment and whose chosen engine takes the
-  number, when its page opens, then it asks « Combien de personnes vous parlaient ? » with 1 · 2 · 3 · 4 · 5+ in one
-  gesture, and the transcript and the minutes are made whether it is answered or not; otherwise nothing is asked
+  number, or is an online service (amended 2026-12-22), when its page opens, then it asks « Combien de personnes vous
+  parlaient ? » with 1 · 2 · 3 · 4 · 5+ in one gesture, and the transcript and the minutes are made whether it is answered or not; otherwise nothing is asked
 - [ ] Given the question, when it appears, then it is a region of the meeting's page, not a dialog, that takes no
   focus (WCAG 3.2.2) and is announced politely (`role="status"`, 4.1.3); its answers are a radio group with its
   legend (WAI-ARIA APG: one Tab stop, arrows inside), each target at least 44 px; « 5+ » opens a number field in
   the same place, focus moved there by the gesture; a hint under the legend reads « sans vous compter »
 - [ ] Given a number given before the transcript is complete, when Kitokey is quit and opened again, then the
-  number is kept and the voices are told once the transcript is complete
+  number is kept and the voices are told once the transcript is complete; with an online service, on a gesture asked
+  again after the restart (amended 2026-12-22)
 - [ ] Given « Auto » with a local engine that met it only with the number of voices, when no number is given or
   « 1 » is, then the lines keep « Les autres »; when 2 or more is, then the voices are told without transcribing
   again (the transcript's file the same, byte for byte)

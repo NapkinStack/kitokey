@@ -106,7 +106,9 @@ steps, and picks the minutes' model from a short set of cards that say what each
 4. **« Refaire… » never takes an address or a key**: a link opens Settings at the engine and comes back.
 5. **Words**: « moteur » / « engine » names where the work is done, « modèle » / « model » the AI chosen inside it,
    as the products above say; the shape of a summary stays a « format ». No host name, address or file name is shown
-   outside Settings' « Advanced » fold. *This amends PDR-0008 decision 5, which kept « modèle » for neither; the
+   outside Settings' « Advanced » fold *(amended 2026-12-22: but where a person must know where their meeting goes: the
+   field where they type an address, the warning read before a first sending, and the sentence that says what had left a
+   meeting before it was said confidential, D60)*. *This amends PDR-0008 decision 5, which kept « modèle » for neither; the
    framer's reading of the decider's « model cards », to confirm with this record.*
 6. **One shape per block in Settings**: the installed model said once; no minutes model offered in the
    transcription's block; the voices' block drawn like the two others.
@@ -127,7 +129,8 @@ read (PDR-0011 decision 6, as amended 2026-12-22); a confidential meeting is mad
   quality, one « Recommended », and « Other models » lists the rest, no model made for code among them
 - [ ] Given « Refaire… », when it opens, then the meeting's current engine and model are selected, the same two
   cards are drawn, and no field asks an address or a key
-- [ ] Given any screen but Settings' « Advanced » fold, when it is read, then it shows no host, address or file name
+- [ ] Given any screen but Settings' « Advanced » fold, when it is read, then it shows no host, address or file name,
+  but for decision 5's exceptions (amended 2026-12-22)
 
 ---
 
