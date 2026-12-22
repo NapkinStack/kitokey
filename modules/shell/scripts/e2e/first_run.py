@@ -234,15 +234,19 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         part = folder / f"{kept['model.bin']}.part"
         return part.stat().st_size if part.is_file() else 0
 
-    live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
-    window, folder = started("all", welcomed=False)
-    with window as browser:
+    def asked_and_past(browser, folder: Path) -> None:
+        """The models asked for on the first screen, the first one coming, then the window, its sidebar shown."""
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-promise #first-next"), 10)
         press(browser, "first-next")
         wait_for(browser, lambda b: cut(folder) > 0, 10)
         press(browser, "first-next")
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-sound #first-next"), 10)
         press(browser, "first-next")
+
+    live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
+    window, folder = started("all", welcomed=False)
+    with window as browser:
+        asked_and_past(browser, folder)
         wait_for(browser, lambda b: b.find_element(By.ID, "record").is_displayed(), 10)
         press(browser, "record")
         meeting = lambda: next(iter((WORK / "resumed-all").glob("*/session.json")), None)
@@ -308,4 +312,51 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         time.sleep(1)
         check("a model here already and the voices' step off: neither in the size said, neither asked for (D221 1)",
               came and size == "Télécharger (200 ko)" and asked == [("Qwen3-8B-Q4_K_M.gguf", None)], (size, asked))
+    asked.clear()
+    pace["seconds"] = 0.3
+    told = WORK / "notified-cancelled"
+    monitor = subprocess.Popen(["dbus-monitor", "--session", "interface='org.freedesktop.Notifications',member='Notify'"],
+                               stdout=open(told, "w"), stderr=subprocess.DEVNULL)
+    window, folder = started("cancelled", welcomed=False)
+    with window as browser:
+        asked_and_past(browser, folder)
+        shown = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+        # By the keyboard, as whoever has no pointer: the focus is then to be on what takes the button's place (D101).
+        on = lambda b: b.execute_script("return document.activeElement?.id ?? null")
+        entered = lambda name: (browser.execute_script("document.getElementById(arguments[0])?.focus()", name),
+                                ActionChains(browser).send_keys(Keys.ENTER).perform())
+        entered("engines-cancel")
+        stopped = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-resume"), 10)
+        # Time for the next one to be asked for, were it to be.
+        time.sleep(2)
+        left = sorted(p.name for p in folder.iterdir())
+        check("the sidebar's « Annuler » while others wait their turn: the one on stops, none after it starts, nothing is kept nor asked for (D222 3)",
+              shown and stopped and asked == [("model.bin", None)] and left == [], (shown, stopped, asked, left))
+        focus = [on(browser)]
+        entered("engines-resume")
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel"), 10)
+        focus.append(on(browser))
+        pace["seconds"] = 0
+        wait_for(browser, lambda b: whole(folder, ["model.bin"]) and not b.find_element(By.ID, "engines-arriving").is_displayed(), 20)
+        focus.append(on(browser))
+        check("the sidebar's « Annuler » then « Reprendre » pressed at the keyboard, then the download ended: the focus on what takes the button's place, "
+              "then on the control after the line, never on the page's start (D222 3, WCAG 2.4.3)",
+              focus == ["engines-resume", "engines-cancel", "settings-link"], focus)
+    monitor.terminate()
+    monitor.wait(timeout=10)
+    check("a download the person cancelled is no failure: nothing notified (D222 1)", "Échec" not in told.read_text(), told.read_text()[-600:])
+    pace["seconds"] = 0.1
+    window, folder = started("another", welcomed=True)
+    with window as browser:
+        line = ("return readMakings().then(() => { const s = document.getElementById('engines-arriving');"
+                " return s.offsetParent === null ? null : s.innerText })")
+        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch')")
+        coming = wait_for(browser, lambda b: b.execute_script(line), 10)
+        came = wait_for(browser, lambda _: whole(folder, ["Qwen3-8B-Q4_K_M.gguf"]), 20)
+        # Time for its fetch to be over for the shell too.
+        time.sleep(1)
+        after = browser.execute_script(line)
+        needed = browser.execute_script("return window.__TAURI__.core.invoke('makings').then(m => m.model_needed)")
+        check("the minutes' model alone asked for and come, the transcription's never asked for: the sidebar's line goes, nothing said stopped (D222 3)",
+              coming and came and needed and after is None, (coming, came, needed, after))
     server.shutdown()

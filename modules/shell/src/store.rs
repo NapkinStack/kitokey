@@ -68,7 +68,8 @@ pub fn fetch(published: &Published, store: Option<&Store>, to: &Path, progress: 
     if to.is_file() {
         return Ok(());
     }
-    if let Some(store) = store {
+    // Cancelled while it waited: no address is asked for, and the fetch below ends at once (D222).
+    if let Some(store) = store.filter(|_| !model::cancelled(to)) {
         match signed(store, model::file(published)) {
             // The signed address is a credential for its hour: never said, to the logs or anyone.
             Ok(address) => match model::fetch_checked(published, &address, to, progress) {

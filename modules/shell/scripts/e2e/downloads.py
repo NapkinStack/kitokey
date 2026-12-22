@@ -93,6 +93,15 @@ def own_models(now: dt.datetime) -> None:
         browser.execute_script("return window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: arguments[1]})", meeting.name, other)
         said = browser.execute_script(shown, meeting.name)
         check("a host to write that Settings do not name: said gone", said["gone"] == ["minutes"], said)
+        # Its page names what stands in and where it runs (D225, #969): here, Settings' server on this computer.
+        stands = "const g = document.getElementById('models-gone'); return g?.checkVisibility() ? g.textContent : null"
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: b.execute_script(stands) is None, 5)
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.execute_script(stands), 10)
+        said = browser.execute_script(stands) or ""
+        check("a meeting's service gone, Settings' model on this computer: its page names that model and says « sur cet ordinateur » (D225, #969)",
+              said.endswith("Settings Writer le remplace, sur cet ordinateur."), said)
         writing.unlink(missing_ok=True)
         browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", meeting.name)
         wrote = wait_for(browser, lambda b: "settings-writer" in read(writing), 15)
@@ -113,6 +122,53 @@ def own_models(now: dt.datetime) -> None:
         browser.execute_script("return window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: {}})", meeting.name)
         removed = wait_for(browser, lambda b: not (meeting / "models.json").exists(), 5)
         check("none chosen: models.json removed", removed)
+        # Its page drawn anew, the one before marked: nothing gone, the line hidden.
+        browser.execute_script("const g = document.getElementById('models-gone'); if (g) g.dataset.before = 'yes'; location.hash = '#/'")
+        wait_for(browser, lambda b: b.find_element(By.ID, "meeting").get_attribute("hidden") is not None, 5)
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        drawn = wait_for(browser, lambda b: b.execute_script("const g = document.getElementById('models-gone'); return !!g && !g.dataset.before && !document.getElementById('meeting').hidden"), 10)
+        # « Détails » opened: folded, it would hide the line whatever the page drew.
+        browser.execute_script("document.getElementById('meeting-details').open = true")
+        around = browser.execute_script("return document.getElementById('models-gone').parentElement.checkVisibility()")
+        check("no model gone: its page, « Détails » open, says nothing of it, the line hidden (D91)",
+              drawn and around and browser.execute_script(stands) is None, (drawn, around, browser.execute_script(stands)))
+    # Settings' engines online (D225, #969): each sentence on the page — the service named, in both languages, then a
+    # server Kitokey does not offer. Nothing is made, no host asked.
+    offered = {"KITOKEY_ONLINE": "https://online.example/v1", "KITOKEY_HEARING": "https://online.example/v1"}
+    settings = lambda host: (f'reminder = false\nengine = "service"\ntranscription_provider = "https://{host}/v1"\ntranscription_model = "whisper-1"\n'
+                             f'transcription_agreed = "{host}"\nminutes_provider = "https://{host}/v1"\nminutes_model = "openai/gpt-4o-mini"\n')
+    (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "whisper", "model": own.name}, "minutes": {"provider": "https://other.example/v1", "model": "m"}}))
+
+    def page_says(browser) -> str:
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: b.execute_script(stands) is None, 5)
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.execute_script(stands), 10)
+        return browser.execute_script(stands) or ""
+
+    heard, written = "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u00a0: ", "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u00a0: "
+    english = ("The transcription engine chosen for this meeting is no longer available. ", "The summary service chosen for this meeting is no longer set up. ")
+    by_service = {"fr": f"{heard}Whisper 1 le remplace en ligne, par OpenRouter. {written}GPT 4o Mini le remplace en ligne, par OpenRouter.",
+                  "en": f"{english[0]}Whisper 1 takes its place online, through OpenRouter. {english[1]}GPT 4o Mini takes its place online, through OpenRouter."}
+    for language, locale in (("fr", "fr_FR.UTF-8"), ("en", "en_US.UTF-8")):
+        window = Window(meetings, locale, settings("online.example"))
+        window.env.update(XDG_DATA_HOME=str(data), **offered)
+        with window as browser:
+            said = page_says(browser)
+            check(f"a meeting's engines gone, Settings' online: its page names each and the service ({language}, D225, #969)", said == by_service[language], said)
+            if language == "en":
+                continue
+            window.file.write_text(window.file.read_text().replace("online.example", "mine.example"))
+            # Read again by the app, a refusal said by the check.
+            reread = browser.execute_script("return window.__TAURI__.core.invoke('models_offered', {name: arguments[0]}).then(() => 'read', (why) => JSON.stringify(why))", meeting.name)
+            said = page_says(browser)
+            check("Settings' on a server Kitokey does not offer: its page says it is the one chosen in Settings, never whose (D225)",
+                  reread == "read" and said == f"{heard}Whisper 1 le remplace, sur le serveur choisi dans les Réglages. {written}GPT 4o Mini le remplace, sur le serveur choisi dans les Réglages.", (reread, said))
+            (meeting / "confidential").write_bytes(b"")
+            said = page_says(browser)
+            check("the same meeting said confidential: both made on this computer, no server named (D60, D225)",
+                  said.count("le remplace, sur cet ordinateur.") == 2 and "serveur" not in said and "en ligne" not in said, said)
+            (meeting / "confidential").unlink()
 
 
 def cancelled_at_once(now: dt.datetime) -> None:
@@ -426,15 +482,17 @@ def models_on_the_page(now: dt.datetime) -> None:
     named = (f'after = "nothing"\nreminder = false\nmodel = "{model}"\nminutes_provider = "{here}"\nminutes_model = "qwen3:14b"\n'
              'transcription_provider = "https://hears.example/v1"\ntranscription_model = "whisper-1"\n')
     meetings = WORK / "page-models"
-    made, waiting = (meetings / name for name in ("2026-10-18_12-00", "2026-10-18_13-00"))
+    made, waiting, lost = (meetings / name for name in ("2026-10-18_12-00", "2026-10-18_13-00", "2026-10-18_14-00"))
     heard = ('{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"ggml-page-settings.bin","language":null,"context":null}\n'
              '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n'
              '{"type":"complete","duration":1.0,"made":"2026-10-18T12:30:00+02:00"}\n')
     written = ("---\ncontract: minutes/v1\nmade: 2026-10-18T12:40:00+02:00\nmodel: qwen3:14b\ncontext: null\n---\n\n"
                "## A\n\nLes minutes d'avant.\n\n## B\n\n## C\n")
-    for folder in (made, waiting):
+    for folder in (made, waiting, lost):
         session(folder, now - dt.timedelta(hours=2), 3, {"local.wav": 1000})
         (folder / "transcript.jsonl").write_text(heard)
+    # Its own model by a service Settings no longer name: gone (D91).
+    (lost / "models.json").write_text(json.dumps({"minutes": {"provider": "https://other.example/v1", "model": "gone-1"}}))
     (made / "minutes.md").write_text(written)
     (WORK / "summary-args").unlink(missing_ok=True)
     (WORK / "hearing-args").unlink(missing_ok=True)
@@ -459,6 +517,13 @@ def models_on_the_page(now: dt.datetime) -> None:
         got = browser.execute_script(lists)
         check("a version made: no list nor button in its line, its model chosen in Refaire's dialog (D160 withdrawing D93's criterion 5)",
               drawn and got["minutes"] is None and got["transcription"] is None and untouched(), got)
+        # The meeting's own model gone: Settings' shown in its place, the one gone not offered (D91, D225).
+        browser.execute_script(f"location.hash = '#/meeting/{lost.name}'")
+        shown = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == lost.name
+                         and (b.execute_script(lists)["minutes"] or {}).get("shown") == "Qwen3 14b, via 127.0.0.1:9", 10)
+        got = browser.execute_script(lists)["minutes"] or {}
+        check("a summary waiting, the meeting's own model gone: Settings' shown in its list, the one gone not offered (D225)",
+              shown and got.get("offered") == ["Qwen3 8B", "Qwen3 14b, via 127.0.0.1:9"], got)
         # A summary waiting for its model: the list beside « Rédiger le compte rendu », which names it.
         (WORK / "summary-args").unlink(missing_ok=True)
         browser.execute_script(f"location.hash = '#/meeting/{waiting.name}'")
@@ -488,6 +553,8 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
     fetch cut by the server (the coordinator's reading of 2026-12-13: « cancelled » is a fetch interrupted or failed,
     no « Annuler » added), the same button back with its verb, in its box, the focus on it; the fetch whole, the
     progress gone. Criterion 2: the label a short verb, the size a caption beside it, never in the label."""
+    # D222: the control D218 drew — pictogram, size alone beside, « Annuler » while it comes —, and the sidebar's line
+    # while it comes and once stopped, « Reprendre » there.
     print("FP. a model's download shown where it is pressed: the button its own progress, its verb back when cut (D174)")
     served, whole = WORK / "served-in-place", os.urandom(300_000)
     served.mkdir()
@@ -523,15 +590,27 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
     read = ("const e = document.querySelector('#model-state #model-fetch'); if (!e) return null; const r = e.getBoundingClientRect();"
             " return {tag: e.tagName.toLowerCase(), role: e.getAttribute('role'), now: e.getAttribute('aria-valuenow'),"
             " share: e.querySelector('.share')?.textContent ?? '', bar: !!e.querySelector('.done'), text: e.textContent.trim(),"
-            " box: [r.x + scrollX, r.y + scrollY, r.width, r.height], focused: document.activeElement === e}")
+            " box: [r.x + scrollX, r.y + scrollY, r.width, r.height], focused: document.activeElement === e,"
+            " cancel: document.getElementById('model-fetch-cancel')?.getAttribute('aria-label') ?? null, side: side(), drawn: drawn()};"
+            " function side() { const s = document.getElementById('engines-arriving'); if (!s?.offsetParent) return null; const by = (n) => document.getElementById(n?.getAttribute('aria-describedby') ?? '')?.textContent ?? null;"
+            " return [s.innerText, s.title, by(s), by(document.getElementById('engines-cancel'))] }"
+            " function drawn() { const s = document.getElementById('engines-arriving'), what = s?.querySelector('.what'); if (!what) return null;"
+            " return [getComputedStyle(s).backgroundColor, getComputedStyle(s.closest('.sidebar')).backgroundColor, getComputedStyle(what).animationName] }")
     with window as browser:
         browser.set_window_size(1100, 800)
         browser.execute_script("location.hash = '#/settings/listening'")
         offered = wait_for(browser, lambda b: b.execute_script(read), 10)
         rest = browser.execute_script(read) or {}
         caption = browser.execute_script("return document.getElementById('model-fetch-from')?.textContent ?? ''")
+        slot = browser.execute_script("const s = document.querySelector('#model-state .fetch-slot'); return s && [s.getAttribute('aria-hidden'), s.tabIndex, s.childElementCount]")
         check("D174 c2: the model's button a short verb, no size in it; its size a caption beside it",
               offered and rest.get("text") == "Télécharger" and not re.search(r"\d", rest.get("text", "")) and caption.startswith("300 ko"), (rest, caption))
+        mark = browser.execute_script("return !!document.querySelector('#model-state #model-fetch svg[data-icon=\"download\"]')")
+        check("D222 c1: the control D218 drew — its pictogram and verb, the size alone beside it: no host, address nor file name",
+              mark and caption.strip() == "300 ko" and rest.get("side") is None, (mark, caption, rest.get("side")))
+        check("D222 c1: at rest the × slot kept so the box never moves (D174), empty and inert: hidden from assistive technologies, no focus stop",
+              slot == ["true", -1, 0], slot)
+        browser.execute_script("window.apart = []; const s = document.getElementById('engines-arriving'); new MutationObserver(() => { const bar = document.querySelector('#model-state #model-fetch')?.getAttribute('role') === 'progressbar'; if (bar !== (s.dataset.kind === 'coming')) window.apart.push([bar, s.innerText]) }).observe(s, {childList: true})")
         browser.execute_script("const e = document.querySelector('#model-state #model-fetch'); e.focus(); e.click()")
         seen, found, start = [], None, time.monotonic()
         while time.monotonic() < start + 8:
@@ -548,13 +627,35 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
               bool(seen) and all(s["bar"] and re.search(r"\d+\s?%", s["share"]) and s["now"] is not None for s in seen) and moved == [],
               {"seen": seen[:3], "moved": moved[:3], "rest": rest})
         check("D174 c1: the progress coming, axe-core finds a progressbar with its value and no violation of WCAG 2.2 A and AA", found == [], found)
+        check("D222 c1: while it comes, « Annuler » beside its box, an icon button named so", bool(seen) and all(s["cancel"] == "Annuler" for s in seen), seen[:3])
+        check("D222 c3: while it comes, the sidebar says the engines being made ready and how far, and that recording already works",
+              (wrong := [s["side"] for s in seen if not (s["side"] and "Préparation des moteurs" in s["side"][0] and re.search(r"\d+\s?%", s["side"][0]) and s["side"][1] == "Vous pouvez déjà enregistrer.")]) == [] and bool(seen), wrong)
+        check("D222 c3: that recording already works is the line's description and its « Annuler »'s, said to a keyboard and a screen reader, not on hover alone",
+              (wrong := [s["side"] for s in seen if (s["side"] or [])[2:] != ["Vous pouvez déjà enregistrer."] * 2]) == [] and bool(seen), wrong)
+        check("D222 c3: the sidebar's line on a ground of its own, its words never faded (D218's screen 9)",
+              bool(seen) and all(s["drawn"] and s["drawn"][0] != s["drawn"][1] and s["drawn"][2] == "none" for s in seen), [s["drawn"] for s in seen[:3]])
         back = wait_for(browser, lambda b: (lambda g: g and g["tag"] == "button" and g["role"] is None)(b.execute_script(read)), 15)
         after = browser.execute_script(read) or {}
+        check("D222 c3: the fetch cut, the sidebar's line and the card change together, never one still coming beside the other stopped", browser.execute_script("return window.apart") == [], browser.execute_script("return window.apart"))
         check("D174 c1: the fetch cut by the server, the same button back with its verb, in its box (± 1 px), the focus on it",
               back and after.get("text") == "Télécharger" and after.get("focused")
               and all(abs(a - b) <= 1 for a, b in zip(after.get("box", []), rest.get("box", []))), (after, rest))
         cut["on"] = False
         browser.execute_script("const e = document.querySelector('#model-state #model-fetch'); e.focus(); e.click()")
+        coming = wait_for(browser, lambda b: (b.execute_script(read) or {}).get("cancel") is not None, 10)
+        browser.execute_script("document.getElementById('model-fetch-cancel')?.click()")
+        back = wait_for(browser, lambda b: (lambda g: g and g["tag"] == "button" and g["role"] is None)(b.execute_script(read)), 10)
+        after = browser.execute_script(read) or {}
+        parts = sorted(str(f.relative_to(data)) for f in data.rglob("*") if f.is_file() and f.stat().st_size and "model" in f.name)
+        check("D222 c1: « Annuler » pressed, the fetch stops, the same button back with its verb, the focus on it, nothing of it kept",
+              coming and back and after.get("text") == "Télécharger" and after.get("focused") and parts == [], (after, parts))
+        stopped = wait_for(browser, lambda b: b.execute_script(
+            "const s = document.getElementById('engines-arriving'), r = document.getElementById('engines-resume');"
+            " return s?.offsetParent && r && s.innerText.includes('Téléchargement arrêté') && r.textContent.trim() === 'Reprendre'"), 10)
+        check("D222 c3: the download stopped, the sidebar says so and offers « Reprendre »", stopped,
+              browser.execute_script("return document.getElementById('engines-arriving')?.outerHTML ?? null"))
+        browser.execute_script("document.getElementById('engines-resume')?.click()")
         ended = wait_for(browser, lambda b: b.execute_script(read) is None, 20)
-        check("D174 c1: the fetch whole, the progress gone, nothing offered again", ended, browser.execute_script(read))
+        check("D174 c1, D222 c3: resumed from the sidebar, the fetch whole, the progress gone, nothing offered again, the sidebar's line gone",
+              ended and browser.execute_script("return !document.getElementById('engines-arriving')?.offsetParent"), browser.execute_script(read))
     server.shutdown()

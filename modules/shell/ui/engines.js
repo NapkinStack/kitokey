@@ -20,12 +20,13 @@ function engineCard(job, group, { engine, value, name, at, state, said, facts, m
   radio.value = value;
   radio.checked = checked;
   label.append(radio, element("span", "name", name));
-  // « Par défaut » and the state are D120's chips: the default in the accent, ready a success, a key missing a warning.
+  // « Par défaut » and the state are D120's chips: the default in the accent, ready a success, any other neutral — a
+  // service not set up is something to do, not a fault (D222).
   if (mark) label.append(element("span", "default chip accent", mark));
   // Where it runs, unless the card's name already says it (« Sur cet ordinateur », the coordinator's audit of #1307).
   const where = said.where ?? (at === "online" ? said.online : said.here);
   if (where !== name) label.append(element("span", said.caption ? "where caption" : "where", where));
-  label.append(element("span", `state chip ${{ ready: "success", key: "warning" }[state] ?? "neutral"}`, said.state));
+  label.append(element("span", `state chip ${state === "ready" ? "success" : "neutral"}`, said.state));
   if (facts) label.append(element("span", "facts", facts));
   const more = element("details");
   // Its « Détails » led by the window's one disclosure glyph (D156), as « Détails de la réunion » is.
@@ -49,7 +50,7 @@ function engineCards({ job, offered, words, scope, services = [] }) {
   const stateSaid = (state, bytes) =>
     state === "ready" ? words.engine_ready
     : state === "download" ? (bytes ? fill(words.engine_download, size(bytes, words)) : words.engine_download_unsized)
-    : words.engine_key;
+    : words.engine_to_set_up;
   const said = (state, bytes, where, caption = false) => ({
     here: words.engine_here, online: words.engine_online, where, caption, state: stateSaid(state, bytes), details: words.engine_details,
   });
@@ -69,7 +70,7 @@ function engineCards({ job, offered, words, scope, services = [] }) {
   const cards = [];
   if (scope === "first") {
     // The first run: three cards by kind, no list of models (mock-up v6, the decider's).
-    const online = services.length > 0 ? "ready" : "key";
+    const online = services.length > 0 ? "ready" : "setup";
     cards.push(
       { engine: "auto", value: "", name: words.engine_auto, at: "here", state: auto.state, said: autoSaid, facts: words.engine_auto_says, mark: words.engine_default, details: autoDetails, checked: true },
       { engine: "local", value: "local", name: words.engine_here, at: "here", state: auto.state, said: said(auto.state, auto.bytes), facts: words.engine_here_says, details: autoDetails, checked: false },
@@ -79,7 +80,7 @@ function engineCards({ job, offered, words, scope, services = [] }) {
     // The meeting's own choice — unless it is gone, or a service while it is confidential: then « Par défaut », the
     // dialog saying why (D91).
     const step = writing ? "minutes" : "transcription";
-    const usable = scope === "meeting" && !(offered.gone ?? []).includes(step) && !(offered.unused ?? []).includes(step);
+    const usable = scope === "meeting" && !(offered.gone ?? []).some((one) => one.step === step) && !(offered.unused ?? []).includes(step);
     const own = usable ? (writing ? offered.chosen.minutes : offered.chosen.transcription) : null;
     const ownValue = own ? modelValue(writing ? "minutes" : "transcription", own) : "";
     // Settings' choice, as one value: none named is « Auto ».

@@ -421,9 +421,10 @@ pub(crate) struct Makings {
     /// The line waits for the default Whisper model, offered in the menu, or coming.
     model_needed: bool,
     model_coming: bool,
-    /// The window's offer of it: its size and host, the size said as the window says sizes (D36).
+    /// It was asked for and stopped short: the sidebar's « Resume » (D222).
+    model_stopped: bool,
+    /// The window's offer of it: its size, said as the window says sizes (D36).
     model_offer_bytes: u64,
-    model_offer_host: &'static str,
     /// The bytes of the default models still to fetch: the first screen's button and its progress (D221).
     first_bytes: u64,
     /// Any model being fetched, and how far (D37).
@@ -574,12 +575,12 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
         voices_told,
         transcripts_waiting,
         model_needed,
+        model_stopped: model_needed && model::stopped(&Settings::default().model),
         first_bytes,
         // The default model coming, not another: one fetch at a time, said as such (D37).
         model_coming: fetched.as_ref().is_some_and(|(file, ..)| file == model::file(&model::DEFAULT)),
         model_fetching: fetched.map(|(file, held, bytes)| Fetching { file, held, bytes }),
         model_offer_bytes: published().bytes,
-        model_offer_host: published().host,
         transcripts_failed: shell
             .transcripts_failed
             .lock()
