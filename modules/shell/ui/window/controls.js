@@ -226,10 +226,10 @@ function iconButton(glyph, name, id) {
   return button;
 }
 
-// A brand's own mark where Kitokey names its service (#1238): Discord's, OpenRouter's and Hugging Face's, the files
+// A brand's own mark where Kitokey names its service (#1238): Discord's and OpenRouter's, the files
 // their owners give, unaltered (ui/brands/BRANDS.md) — OpenRouter's Ink on light and Cloud on dark, as its page says.
 // Any other brand: an icon of the page's (`fallback`), its name in the words beside it. Decorative: the words name it.
-const BRANDS = { discord: ["discord-symbol.svg"], openrouter: ["openrouter-glyph-ink.svg", "openrouter-glyph-cloud.svg"], huggingface: ["huggingface.svg"] };
+const BRANDS = { discord: ["discord-symbol.svg"], openrouter: ["openrouter-glyph-ink.svg", "openrouter-glyph-cloud.svg"] };
 function brandMark(brand, fallback) {
   const files = BRANDS[brand];
   if (!files) return icon(fallback);

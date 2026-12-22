@@ -130,9 +130,9 @@ function drawState(said, shown, of, offered) {
   } else if (shown.kind === "model") {
     // Coming: its offer measured in its own box (D165) — what it waits for said as before, so nothing before the
     // box moves; the progress says it comes. Fetched from elsewhere, no box: said coming in words.
-    if (shown.coming && makings.model_fetching) said.replaceChildren(element("span", "what", words.transcript_model_needed), ...modelFetch(false, words.transcript_fetch_then, makings.model_fetching));
+    if (shown.coming && makings.model_fetching) said.replaceChildren(element("span", "what", words.transcript_model_needed), modelFetch(false, words.transcript_fetch_then, makings.model_fetching));
     else if (shown.coming) said.replaceChildren(element("span", "what", words.transcript_model_coming));
-    else said.replaceChildren(element("span", "what", words.transcript_model_needed), ...modelFetch(shown.busy, words.transcript_fetch_then));
+    else said.replaceChildren(element("span", "what", words.transcript_model_needed), modelFetch(shown.busy, words.transcript_fetch_then));
   } else if (shown.kind === "engine") {
     // Kitokey's own engine's model not here: offered, as Settings offer it — once it is there, the minutes are
     // made (D143, D219); not offered (not shipped, or not listed), the wait is said.
@@ -178,8 +178,10 @@ function keepingFocus(root, draw) {
   if (place) placeBack(place);
   return drawn;
 }
+// How far a fetch came, in whole percent.
+const shareOf = (coming) => Math.min(100, Math.floor((100 * coming.held) / Math.max(coming.bytes, 1)));
 function measure(bar, says, coming) {
-  const share = Math.min(100, Math.floor((100 * coming.held) / Math.max(coming.bytes, 1)));
+  const share = shareOf(coming);
   bar.setAttribute("aria-valuenow", String(share));
   bar.querySelector(".done").style.width = `${share}%`;
   bar.querySelector(".share").textContent = fill(words.fetch_share, share);
@@ -193,14 +195,18 @@ function measure(bar, says, coming) {
   // Heard as its share alone: the bytes are its description, the caption, said once (ines on #1572).
   bar.setAttribute("aria-valuetext", fill(words.fetch_share, share));
 }
-function measured(button, says, task, coming) {
-  const bar = element("div", `${button.className} measured`);
-  bar.id = button.id;
-  bar.tabIndex = -1;
+function progressbar(look, task) {
+  const bar = element("div", look);
   bar.setAttribute("role", "progressbar");
   bar.setAttribute("aria-label", task);
   bar.setAttribute("aria-valuemin", "0");
   bar.setAttribute("aria-valuemax", "100");
+  return bar;
+}
+function measured(button, says, task, coming) {
+  const bar = progressbar(`${button.className} measured`, task);
+  bar.id = button.id;
+  bar.tabIndex = -1;
   if (says.id) bar.setAttribute("aria-describedby", says.id);
   const label = element("span", "held");
   label.append(...button.childNodes);
@@ -215,30 +221,54 @@ function measuredAgain(root, coming) {
   if (bar && says && coming) measure(bar, says, coming);
 }
 
-// The tray's own fetch of the default model, offered where the window says it is missing (D36).
-// On a meeting's page it names what follows, the transcript (#933); in Settings, the download alone.
-// Drawn as its button and the caption that says its size and host (D145, D165); coming, as its progress.
-function modelFetch(busy = false, said = words.model_offer, coming = null) {
-  const fetch_ = element("button", "button secondary", said);
-  fetch_.type = "button";
-  fetch_.id = "model-fetch";
-  // Fetched from Hugging Face: its mark before the words (#1238), its host in the caption under it (D145).
-  if (/(^|\.)huggingface\.co$/.test(makings.model_offer_host ?? "")) fetch_.prepend(brandMark("huggingface"));
-  fetch_.disabled = busy;
-  fetch_.addEventListener("click", async () => {
-    // Where the user is, read before the button goes: what says the model coming takes its place (D101).
+function fetchOnPress(button, fetch) {
+  button.addEventListener("click", async () => {
+    // Where the user is, read before the button goes: what says it coming takes its place (D101, #944).
     const place = placeOf();
-    waiting(fetch_, true);
-    await window.__TAURI__.core.invoke("model_fetch").catch(() => {});
+    waiting(button, true);
+    await fetch().catch(() => {});
     await readMakings();
     placeBack(place);
   });
-  // Its size and host under the button, never in it, as `kitokey-llm`'s offer says it (D145, #1461, D165).
-  const bytes = size(makings.model_offer_bytes, words);
-  const from = element("span", "says llm-from", said === words.model_offer ? fill(words.llm_from, bytes, makings.model_offer_host) : fill(words.fetch_once_from, bytes, makings.model_offer_host));
-  from.id = "model-fetch-from";
-  fetch_.setAttribute("aria-describedby", from.id);
-  return [coming ? measured(fetch_, from, words.fetching_hearing, coming) : fetch_, from];
+}
+
+// D222, D218's screen 8: a model's download, one control wherever a model is fetched — its pictogram and verb, its size
+// beside; pressed, the same box its progress, the bytes beside, « Annuler » after it. The size alone: no host, address
+// nor file name (the hosts are `docs/privacy.md`'s). Its last slot kept while idle: the box never moves (D174).
+function downloadControl({ id, verb, bytes, coming = null, busy = false, task, fetch }) {
+  const button = element("button", "button secondary", verb);
+  button.type = "button";
+  button.id = id;
+  button.prepend(icon("download"));
+  button.disabled = busy;
+  fetchOnPress(button, fetch);
+  const says = element("span", "says fetch-size", size(bytes, words));
+  says.id = `${id}-from`;
+  button.setAttribute("aria-describedby", says.id);
+  const control = element("span", "fetch");
+  if (!coming) {
+    // The slot kept for « Cancel », empty and inert: nothing to read nor to reach.
+    const slot = element("span", "fetch-slot");
+    slot.setAttribute("aria-hidden", "true");
+    control.append(says, button, slot);
+    return control;
+  }
+  const cancel = iconButton("x", words.making_cancel, `${id}-cancel`);
+  cancel.addEventListener("click", async () => {
+    waiting(cancel, true);
+    await window.__TAURI__.core.invoke("model_cancel", { all: false }).catch(() => {});
+    await readMakings();
+    document.getElementById(id)?.focus();
+  });
+  control.append(says, measured(button, says, task, coming), cancel);
+  return control;
+}
+
+// The tray's own fetch of the default model, offered where the window says it is missing (D36). On a meeting's page it
+// names what follows, the transcript (#933); in Settings, the download alone.
+function modelFetch(busy = false, said = words.model_offer, coming = null) {
+  return downloadControl({ id: "model-fetch", verb: said, bytes: makings.model_offer_bytes, coming, busy, task: words.fetching_hearing,
+    fetch: () => window.__TAURI__.core.invoke("model_fetch") });
 }
 
 // `kitokey-llm`'s summary engine (D143), offered while its model is not here: measured in its button while it
@@ -252,29 +282,19 @@ function llmShown() {
   return makings.llm_failed_said ? { state: "failed", said: makings.llm_failed_said, busy } : { state: "offer", busy };
 }
 
-// What `llmShown` says, drawn: how far, or the button that fetches it — after why it failed, Try again.
+// What `llmShown` says, drawn: how far, or the control that fetches it — after why it failed, Try again.
 function llmDrawn(shown, id) {
-  const offer = makings.llm_offer;
-  const label = shown.state === "failed" ? words.try_again : words.llm_offer;
-  const fetch_ = element("button", "button secondary", label);
-  fetch_.type = "button";
-  fetch_.id = id;
-  fetch_.disabled = shown.busy;
-  fetch_.addEventListener("click", async () => {
-    // Where the user is, read before the button goes: what says it coming takes its place (D101, #944).
-    const place = placeOf();
-    waiting(fetch_, true);
-    await window.__TAURI__.core.invoke("llm_fetch").catch(() => {});
-    await readMakings();
-    placeBack(place);
-  });
-  if (shown.state === "failed") return [element("span", "what", shown.said), fetch_];
-  // Its size and host under the button, never in it, as the welcome says it (D126, #1461, D165).
-  const from = element("span", "says llm-from", fill(words.llm_from, size(offer.bytes, words), offer.host));
-  from.id = `${id}-from`;
-  fetch_.setAttribute("aria-describedby", from.id);
-  if (shown.state === "far") return [measured(fetch_, from, words.fetching_writing, makings.model_fetching), from];
-  return [fetch_, from];
+  const fetch = () => window.__TAURI__.core.invoke("llm_fetch");
+  if (shown.state === "failed") {
+    const again = element("button", "button secondary", words.try_again);
+    again.type = "button";
+    again.id = id;
+    again.disabled = shown.busy;
+    fetchOnPress(again, fetch);
+    return [element("span", "what", shown.said), again];
+  }
+  const coming = shown.state === "far" ? makings.model_fetching : null;
+  return [downloadControl({ id, verb: words.llm_offer, bytes: makings.llm_offer.bytes, coming, busy: shown.busy, task: words.fetching_writing, fetch })];
 }
 
 // Each model of Settings' list: here, coming and how far, or offered — one fetch at a time (D37).
@@ -282,7 +302,7 @@ function paintOffered(list = document.getElementById("offered")) {
   if (!list || makings === null) return;
   const coming = makings.model_fetching;
   for (const item of list.children) {
-    const far = coming?.file === item.dataset.offered ? Math.floor((100 * coming.held) / Math.max(coming.bytes, 1)) : null;
+    const far = coming?.file === item.dataset.offered ? shareOf(coming) : null;
     // Kitokey's own engine's model: here, or offered while it is not (D143) — never another engine's install (D219).
     const engine = item.dataset.by === "engine";
     const here = engine ? makings.llm_here : item.dataset.here === "true";
@@ -298,7 +318,11 @@ function paintOffered(list = document.getElementById("offered")) {
   }
 }
 function drawOffered(item, state, kind, llm, far, coming) {
-  if (kind === "here") state.replaceChildren(readySaid(words.on_this_computer));
+  if (kind === "here") {
+    const control = element("span", "fetch");
+    control.append(element("span", "says fetch-size", item.dataset.size), readySaid(words.on_this_computer));
+    state.replaceChildren(control);
+  }
   else if (llm) {
     const held = state.contains(document.activeElement);
     state.replaceChildren(...llmDrawn(llm, "offered-llm"));
@@ -306,24 +330,10 @@ function drawOffered(item, state, kind, llm, far, coming) {
   }
   else if (kind === "unoffered") state.replaceChildren();
   else {
-    const fetch_ = element("button", "button secondary", words.offered_fetch);
-    fetch_.type = "button";
     // Its id, its progress's too: the focus that pressed it found again on each drawing (D101, ines on #1572).
-    fetch_.id = `fetch-${item.dataset.offered}`;
-    fetch_.disabled = kind === "busy";
-    fetch_.addEventListener("click", async () => {
-      waiting(fetch_, true);
-      const { invoke } = window.__TAURI__.core;
-      const asked = invoke("model_offered_fetch", { file: item.dataset.offered });
-      await asked.catch(() => {});
-      readMakings();
-    });
-    // Coming: measured in its own box, the bytes beside (D165).
-    if (far !== null) {
-      const says = element("span", "says");
-      says.id = `${item.dataset.offered}-far`;
-      state.replaceChildren(measured(fetch_, says, words.fetching_hearing, coming), says);
-    } else state.replaceChildren(fetch_);
+    state.replaceChildren(downloadControl({ id: `fetch-${item.dataset.offered}`, verb: words.offered_fetch, bytes: Number(item.dataset.bytes),
+      coming: far !== null ? coming : null, busy: kind === "busy", task: words.fetching_hearing,
+      fetch: () => window.__TAURI__.core.invoke("model_offered_fetch", { file: item.dataset.offered }) }));
   }
 }
 
@@ -340,13 +350,57 @@ function paintModel(state = document.getElementById("model-state")) {
   if (came) return refresh();
   state.querySelector(".says").textContent = { coming: words.model_coming, named: words.model_named_missing }[kind] ?? words.model_missing;
   keepingFocus(state, () => {
-    state.querySelector("#model-fetch")?.remove();
-    state.querySelector("#model-fetch-from")?.remove();
+    state.querySelector(".fetch")?.remove();
     // Another model coming: offered, not yet clickable — one fetch at a time (D37).
-    if (kind.startsWith("needed")) state.append(...modelFetch(busy));
+    if (kind.startsWith("needed")) state.append(modelFetch(busy));
     // Coming: its button measured in its own box (D165).
-    else if (kind === "coming" && makings.model_fetching) state.append(...modelFetch(false, words.model_offer, makings.model_fetching));
+    else if (kind === "coming" && makings.model_fetching) state.append(modelFetch(false, words.model_offer, makings.model_fetching));
   });
+}
+
+// D222, D218's screen 9: the sidebar's line while the engines arrive — how far, « Cancel » —, its tooltip saying recording
+// already works; the default model asked for and stopped short, « Resume ».
+// The focus on its button stays on what replaces it; the line gone, on the control after.
+function paintArriving(line = document.getElementById("engines-arriving")) {
+  if (!line || makings === null) return;
+  const coming = makings.model_fetching;
+  const kind = coming ? "coming" : makings.model_stopped ? "stopped" : "";
+  const held = line.contains(document.activeElement);
+  line.hidden = kind === "";
+  if (line.dataset.kind !== kind) {
+    line.dataset.kind = kind;
+    line.title = kind === "coming" ? words.engines_record_now : "";
+    const answer = kind === "coming" ? iconButton("x", words.making_cancel, "engines-cancel") : element("button", "button secondary", words.engines_resume);
+    answer.type = "button";
+    if (kind === "stopped") answer.id = "engines-resume";
+    answer.addEventListener("click", async () => {
+      waiting(answer, true);
+      if (kind === "coming") await window.__TAURI__.core.invoke("model_cancel", { all: true }).catch(() => {});
+      else await window.__TAURI__.core.invoke("model_fetch").catch(() => {});
+      await readMakings();
+    });
+    const bar = progressbar("track", words.engines_arriving);
+    bar.append(element("i", "done"));
+    const lead = icon(kind === "coming" ? "download" : "triangle-alert");
+    // That recording already works: the line's tooltip, and its description and its « Cancel »'s, so a keyboard and a
+    // screen reader reach it too — no hover there (WCAG 2.2, 1.4.13); D218's screen 9 draws no such words.
+    line.removeAttribute("aria-describedby");
+    if (kind === "coming") {
+      const now = element("span", "", words.engines_record_now);
+      now.id = "engines-record-now";
+      now.hidden = true;
+      line.setAttribute("aria-describedby", now.id);
+      answer.setAttribute("aria-describedby", now.id);
+      line.replaceChildren(lead, element("span", "what", words.engines_arriving), element("strong", "share"), answer, bar, now);
+    } else if (kind === "stopped") line.replaceChildren(lead, element("span", "what", words.engines_stopped), answer);
+    else line.replaceChildren();
+    if (held) (kind ? answer : document.getElementById("settings-link")).focus();
+  }
+  if (!coming) return;
+  const share = shareOf(coming);
+  line.querySelector(".share").textContent = fill(words.fetch_share, share);
+  line.querySelector(".track").setAttribute("aria-valuenow", String(share));
+  line.querySelector(".track .done").style.width = `${share}%`;
 }
 
 // The model being fetched when the page was last painted: once it ends, Settings are drawn again.
@@ -359,6 +413,7 @@ function paintMakings() {
   const ended = lastFetching !== null && fetching === null;
   lastFetching = fetching;
   if (ended && document.getElementById("offered")) return refresh();
+  paintArriving();
   paintModel();
   paintOffered();
   for (const chip_ of document.querySelectorAll(".chip.making")) {

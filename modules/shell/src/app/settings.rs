@@ -107,13 +107,12 @@ pub(crate) fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: Strin
     Ok(())
 }
 
-/// One of the models to download: its file, its size, its host, what it is good for — none when
+/// One of the models to download: its file, its size, what it is good for — none when
 /// this build has no sentence for it —, whether it is here.
 #[derive(serde::Serialize)]
 pub(crate) struct Offered {
     file: &'static str,
     bytes: u64,
-    host: &'static str,
     good: Option<&'static str>,
     here: bool,
 }
@@ -340,7 +339,6 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
             .map(|(index, listed)| Offered {
                 file: model::file(&listed.published),
                 bytes: published_at(index).bytes,
-                host: published_at(index).host,
                 good: listed.good.map(|good| words::offered_good(shell.language(), good)),
                 here: models_folder().join(model::file(&listed.published)).is_file(),
             })
