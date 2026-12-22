@@ -248,7 +248,7 @@ function downloadControl({ id, verb, bytes, coming = null, busy = false, task, f
   const cancel = iconButton("x", words.making_cancel, `${id}-cancel`);
   cancel.addEventListener("click", async () => {
     waiting(cancel, true);
-    await window.__TAURI__.core.invoke("model_cancel").catch(() => {});
+    await window.__TAURI__.core.invoke("model_cancel", { all: false }).catch(() => {});
     await readMakings();
     document.getElementById(id)?.focus();
   });
@@ -399,7 +399,7 @@ function paintArriving(line = document.getElementById("engines-arriving")) {
     if (kind === "stopped") answer.id = "engines-resume";
     answer.addEventListener("click", async () => {
       waiting(answer, true);
-      if (kind === "coming") await window.__TAURI__.core.invoke("model_cancel").catch(() => {});
+      if (kind === "coming") await window.__TAURI__.core.invoke("model_cancel", { all: true }).catch(() => {});
       else await window.__TAURI__.core.invoke("model_fetch").catch(() => {});
       await readMakings();
     });

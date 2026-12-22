@@ -120,11 +120,6 @@ const SILENT: &[(&str, usize, &str)] = &[
         "returns no `Result`: it cannot fail, and the fetch it stops says its end where it was shown (D222)",
     ),
     (
-        "first_fetch",
-        1,
-        "returns no `Result`: how each default model's fetch goes is said where it is shown (D221)",
-    ),
-    (
         "registry_refresh",
         1,
         "`.catch(() => null)`: a refusal is said once by the lines after it, the list held kept (D221)",

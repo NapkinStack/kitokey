@@ -52,22 +52,24 @@ pub fn part(to: &Path) -> PathBuf {
     to.with_file_name(name)
 }
 
-/// The fetches asked to stop, by the file each writes until it is whole.
+/// The fetches asked to stop, by the file each brings.
 static CANCELLED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
 
-/// Cancels the fetch running to `to`: it stops at its next bytes, keeps nothing of them, and is
-/// not taken up at the next start (D221). With none running, nothing is stopped.
+/// Cancels the fetch of `to` that is on or waits its turn: it stops at its next step, keeps nothing of what came,
+/// and is not taken up at the next start (D221). It holds until that fetch `ended`, whatever it is at (D222).
 pub fn cancel(to: &Path) {
-    CANCELLED.lock().unwrap().push(part(to));
+    CANCELLED.lock().unwrap().push(to.to_owned());
     forget(to);
 }
 
-/// Whether the fetch writing `part` was cancelled, the cancel then spent.
-fn cancelled(part: &Path) -> bool {
-    let mut cancelled = CANCELLED.lock().unwrap();
-    let before = cancelled.len();
-    cancelled.retain(|asked| asked != part);
-    cancelled.len() != before
+/// Whether the fetch to `to` was cancelled, and has not ended since.
+pub fn cancelled(to: &Path) -> bool {
+    CANCELLED.lock().unwrap().iter().any(|cancelled| cancelled == to)
+}
+
+/// The cancel of `to` holds no more: its fetch ended, or its turn came and it was left out.
+pub fn spent(to: &Path) {
+    CANCELLED.lock().unwrap().retain(|cancelled| cancelled != to);
 }
 
 /// Beside the models, the files the person asked for that are not whole yet, one name a line (D221): all that a
@@ -125,17 +127,20 @@ fn keep(folder: &Path, all: &[String]) {
     }
 }
 
-/// A fetch to `to` ended so: only one that was cut stays asked for, and is taken up at the next start.
+/// A fetch to `to` ended so: only one that was cut stays asked for, and is taken up at the next start. Its cancel is
+/// spent with it.
 pub fn ended(to: &Path, outcome: &Result<(), Failed>) {
+    spent(to);
     if !matches!(outcome, Err(Failed::Cut(_))) {
         forget(to);
     }
 }
 
 /// Whether the person is told how a fetch ended. One taken up at a start with no gesture, cut again — the network
-/// away —, is said to the log alone: it is taken up once more at the next (D221).
+/// away —, is said to the log alone: it is taken up once more at the next (D221). One the person cancelled is no
+/// failure (D222).
 pub fn told(outcome: &Result<(), Failed>, resumed: bool) -> bool {
-    !(resumed && matches!(outcome, Err(Failed::Cut(_))))
+    !matches!((outcome, resumed), (Err(Failed::Cancelled), _) | (Err(Failed::Cut(_)), true))
 }
 
 /// The files being written now, and the word that one no longer is.
@@ -249,9 +254,20 @@ pub fn fetch(published: &Published, address: &str, to: &Path, progress: &mut dyn
 
 /// As `fetch`, saying why it failed: cut, or not the published file.
 pub fn fetch_checked(published: &Published, address: &str, to: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
+    let outcome = received(published, address, to, progress);
+    if matches!(outcome, Err(Failed::Cancelled)) {
+        // Here, the file closed: Windows removes none still open.
+        let _ = fs::remove_file(part(to));
+    }
+    outcome
+}
+
+/// As `fetch_checked`, what came before a cancel left in `.part`.
+fn received(published: &Published, address: &str, to: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
     let part = part(to);
-    // A cancel asked before this fetch began is not this fetch's.
-    cancelled(&part);
+    if cancelled(to) {
+        return Err(Failed::Cancelled);
+    }
     if let Some(folder) = to.parent() {
         fs::create_dir_all(folder).map_err(|error| Failed::Cut(format!("{} cannot be made ({error})", folder.display())))?;
     }
@@ -260,7 +276,7 @@ pub fn fetch_checked(published: &Published, address: &str, to: &Path, progress: 
         held = 0;
     }
     if held < published.bytes {
-        held = receive(address, &part, held, progress)?;
+        held = receive(address, to, held, progress)?;
     }
     progress(held);
     // Short of its size: cut, though the answer closed cleanly (chunked or close-delimited, with no
@@ -279,12 +295,16 @@ pub fn fetch_checked(published: &Published, address: &str, to: &Path, progress: 
             published.host
         )));
     }
+    if cancelled(to) {
+        return Err(Failed::Cancelled);
+    }
     fs::rename(&part, to).map_err(|error| Failed::Cut(format!("{} cannot be put in its place ({error})", to.display())))
 }
 
-/// Receives the file from `held` bytes on into `part`, and says how many it holds then. A
+/// Receives the file from `held` bytes on into its `.part`, and says how many it holds then. A
 /// server that does not take up a file where it stopped sends it whole: it is written anew.
-fn receive(address: &str, part: &Path, held: u64, progress: &mut dyn FnMut(u64)) -> Result<u64, Failed> {
+fn receive(address: &str, to: &Path, held: u64, progress: &mut dyn FnMut(u64)) -> Result<u64, Failed> {
+    let part = &part(to);
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(30)))
         .timeout_recv_response(Some(Duration::from_secs(60)))
@@ -326,10 +346,7 @@ fn receive(address: &str, part: &Path, held: u64, progress: &mut dyn FnMut(u64))
             .map_err(|error| Failed::Cut(format!("{} cannot be written ({error})", part.display())))?;
         held += read as u64;
         progress(held);
-        if cancelled(part) {
-            // Closed first: Windows removes no file still open.
-            drop(file);
-            let _ = fs::remove_file(part);
+        if cancelled(to) {
             return Err(Failed::Cancelled);
         }
     }
