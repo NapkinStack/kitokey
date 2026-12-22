@@ -4,6 +4,7 @@ import datetime as dt
 import json
 import re
 import time
+from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -12,6 +13,10 @@ from e2e.page import TOAST_WATCH, choose, press, tab_for, technical
 from e2e.report import check
 from e2e.standins import LLM_MARKER, LLM_MODEL, WORK, own_engine
 from e2e.window import Window, session, stop_from_small, wait_for
+
+# The voices step's two files, as the shipped list names them.
+VOICES_FILES = [address.rsplit("/", 1)[-1] for address in
+                (json.loads((Path(__file__).resolve().parents[2] / "registry/models.json").read_text())["voices"][0][part]["address"] for part in ("segmentation", "embedding"))]
 
 
 def engine_cards_drawn(now: dt.datetime) -> None:
@@ -488,6 +493,32 @@ def settings_engine_cards(now: dt.datetime) -> None:
         check("« Sur cet ordinateur » chosen, Settings drawn again: still chosen, its list shown", kept, browser.execute_script(read)["hear"])
         browser.execute_script(picked, "transcription-auto")
         wait_for(browser, lambda b: (b.execute_script(read)["hear"] or {}).get("checked") == "auto", 5)
+        # The voices (D223): where they are told apart, one card and no choice — no engine online does it (until D239).
+        voice = """
+            const g = document.getElementById('engine-cards-voices'); if (!g) return null;
+            const text = (e) => (e && e.checkVisibility() ? e.innerText.replace(/\\s+/g, ' ').trim() : null);
+            const own = g.closest('section') ?? g.parentElement;
+            return { tag: g.tagName, named: document.getElementById(g.getAttribute('aria-labelledby'))?.textContent.trim() ?? null,
+              cards: [...g.querySelectorAll('.engine-card')].map((c) => ({ name: text(c.querySelector('.name')), where: text(c.querySelector('.where')),
+                model: text(c.querySelector('.model b')), mark: text(c.querySelector('.default')), state: c.dataset.state, said: text(c.querySelector('.state')) })),
+              controls: g.querySelectorAll('input, button, select, a').length, auto: /\\bAuto\\b/.test(g.textContent),
+              asked: !!own?.querySelector('#voices-told') };"""
+        voices = browser.execute_script(voice) or {}
+        alone = voices.get("cards") or []
+        check("the voices: a group named « Voix », their question under it, one card and nothing to choose — no radio, no button, no « Auto » (D223)",
+              [voices.get(key) for key in ("tag", "named", "controls", "auto", "asked")] == ["FIELDSET", "Voix", 0, False, True] and len(alone) == 1, voices)
+        check("the voices' card: « Sur cet ordinateur », « Rien ne quitte cet ordinateur. », its model named, no « Par défaut »",
+              [[c.get(key) for key in ("name", "where", "model", "mark")] for c in alone]
+              == [["Sur cet ordinateur", "Rien ne quitte cet ordinateur.", "3D-Speaker CAM++", None]], alone)
+        # Two files make the voices' model: « Prêt » is said with both here, never with one.
+        states = [[c.get("state"), c.get("said")] for c in alone]
+        for name in VOICES_FILES:
+            (models / name).write_bytes(b"\0" * 16)
+            browser.execute_script("document.getElementById('engine-cards-voices')?.setAttribute('data-before', 'yes'); refresh()")
+            wait_for(browser, lambda b: b.execute_script("const g = document.getElementById('engine-cards-voices'); return !!g && !g.dataset.before"), 5)
+            states += [[c.get("state"), c.get("said")] for c in (browser.execute_script(voice) or {}).get("cards", [])]
+        check("the voices' card: to download with no file here, still so with one of the two, « Prêt » with both",
+              [state for state, _ in states] == ["download", "download", "ready"] and (states[0][1] or "").startswith("À télécharger · ") and states[2][1] == "Prêt", states)
         found = axe_violations(browser)
         check("fr, light: « Écoute et rédaction » at rest, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
         shot(browser, "d149-listening-1440-light")
