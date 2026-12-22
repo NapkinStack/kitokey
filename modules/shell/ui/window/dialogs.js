@@ -113,10 +113,6 @@ function channelSheet(words) {
   kind.focus();
 }
 
-// « Refaire le compte rendu » and « Refaire la transcription » (D121, criterion 3; no ellipsis, the voice guide D124): a dialog of the page (D120) with D122's
-// engine card for the meeting, its own choice checked — « Par défaut » being Settings' —, the panels' notes, « Annuler »
-// then a button naming the making, never an engine. Another engine chosen is kept for the meeting first, as Refaire…
-// keeps it (D93, D96); then the making starts, said where it is made (D25). Escape keeps everything as it was.
 // The page's one banner of refusals (D121 4b-2b, criterion 5): the trash, the folder, an export, a send, « Confidentielle »,
 // the models « Refaire » reads — a page's error in a banner, a field's beside its field, as GNOME's and Apple's HIG
 // place them. An alert, one sentence at a time, the last replacing the one before; the focus left where it is; emptied
