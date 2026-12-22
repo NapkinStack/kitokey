@@ -171,7 +171,7 @@ fn segment(line: &str) -> io::Result<Segment> {
 }
 
 /// A span as a session's first form holds a track: one channel, 16 kHz, 16-bit.
-pub(crate) fn write_span(out: &mut impl Write, sound: &[f32]) -> io::Result<()> {
+pub fn write_span(out: &mut impl Write, sound: &[f32]) -> io::Result<()> {
     let bytes = (sound.len() * 2) as u32;
     out.write_all(b"RIFF")?;
     out.write_all(&(36 + bytes).to_le_bytes())?;

@@ -336,18 +336,25 @@ fn a_fetch_cancelled_while_it_waits_for_the_files_other_writer_asks_nobody() {
     let folder = tempfile::tempdir().unwrap();
     let to = folder.path().join(FILE);
     let (hugging_face, asked) = played(vec![(200, file())]);
+    let (worker, worker_asked) = played(vec![(200, signed(&format!("{hugging_face}{FILE}")))]);
     let published = published(&hugging_face, &file());
-    let writing = Writing::alone(&to);
-    let waiting = {
-        let to = to.clone();
-        thread::spawn(move || store::fetch(&published, None, &to, &mut |_| {}))
+    let store = Store {
+        worker: &worker,
+        secret: FAKE_SECRET,
+        bucket: &hugging_face,
     };
-    thread::sleep(std::time::Duration::from_millis(100));
-    cancel(&to);
-    drop(writing);
-    assert_eq!(waiting.join().unwrap(), Err(Failed::Cancelled));
+    let writing = Writing::alone(&to);
+    let outcome = thread::scope(|scope| {
+        let waiting = scope.spawn(|| store::fetch(&published, Some(&store), &to, &mut |_| {}));
+        thread::sleep(std::time::Duration::from_millis(100));
+        cancel(&to);
+        drop(writing);
+        waiting.join().unwrap()
+    });
+    assert_eq!(outcome, Err(Failed::Cancelled));
     assert!(!to.exists());
-    assert_eq!(probed(&hugging_face, asked), ["GET /probe HTTP/1.1"]);
+    let asked = [probed(&worker, worker_asked), probed(&hugging_face, asked)];
+    assert_eq!(asked, [["GET /probe HTTP/1.1"]; 2]);
 }
 
 #[test]

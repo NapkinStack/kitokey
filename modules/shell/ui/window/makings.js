@@ -264,6 +264,51 @@ function downloadControl({ id, verb, bytes, coming = null, busy = false, task, f
   return control;
 }
 
+// What follows a model's deletion: summaries need Kitokey's own; the one in use, « Recommended » takes its place — once
+// downloaded when it is not here —, or, itself deleted, transcripts wait for it. Another, nothing.
+function afterDeletion(item) {
+  if (item.dataset.by === "engine") return words.model_delete_writes;
+  if (item.dataset.used !== "true") return "";
+  if (item.dataset.recommended === "true") return words.model_delete_waits;
+  const instead = document.querySelector('#offered [data-recommended="true"]');
+  return instead?.dataset.here === "true" ? words.model_delete_in_use : words.model_delete_later;
+}
+
+// D222: a model on disk — its size, « In use » when it is, and its deletion, asked first (PDR-0008): « Cancel » focused,
+// « Delete » destructive; it says what comes next.
+function deleteControl(item, sizeSaid) {
+  const control = element("span", "fetch");
+  // Its size, and why a deletion was refused when it was: said where the person looks (WCAG 2.2, 4.1.3).
+  const caption = element("span", "says fetch-size", sizeSaid);
+  caption.setAttribute("role", "status");
+  control.append(caption);
+  if (item.dataset.used === "true") control.append(stateChip(chip(words.model_in_use, "success"), icon("check")));
+  const name = item.dataset.name;
+  const remove = iconButton("trash-2", fill(words.model_delete_named, name), `delete-${item.dataset.offered}`);
+  remove.classList.add("delete");
+  remove.addEventListener("click", async () => {
+    const says = `${fill(words.model_delete_frees, sizeSaid)} ${afterDeletion(item)}`.trim();
+    const yes = await ask({ title: fill(words.model_delete_ask, name), says, cancel: words.trash_cancel, confirm: words.model_delete_confirm, destructive: true });
+    if (!yes) return;
+    let refused = false;
+    await window.__TAURI__.core.invoke("model_delete", { file: item.dataset.offered }).catch((why) => {
+      refused = true;
+      caption.textContent = fill(words.model_delete_refused, why);
+    });
+    if (refused) return remove.focus();
+    // The focus on the row while it is drawn again, then on its download; that one waiting for another to end, it
+    // stays on the row, never on another model's deletion (WCAG 2.4.3).
+    item.tabIndex = -1;
+    item.focus({ preventScroll: true });
+    await readMakings();
+    await refresh();
+    const row = document.getElementById(item.id);
+    if (row && document.activeElement === row) row.querySelector(FOCUSABLE)?.focus({ preventScroll: true });
+  });
+  control.append(remove);
+  return control;
+}
+
 // The tray's own fetch of the default model, offered where the window says it is missing (D36). On a meeting's page it
 // names what follows, the transcript (#933); in Settings, the download alone.
 function modelFetch(busy = false, said = words.model_offer, coming = null) {
@@ -318,11 +363,7 @@ function paintOffered(list = document.getElementById("offered")) {
   }
 }
 function drawOffered(item, state, kind, llm, far, coming) {
-  if (kind === "here") {
-    const control = element("span", "fetch");
-    control.append(element("span", "says fetch-size", item.dataset.size), readySaid(words.on_this_computer));
-    state.replaceChildren(control);
-  }
+  if (kind === "here") state.replaceChildren(deleteControl(item, item.dataset.size));
   else if (llm) {
     const held = state.contains(document.activeElement);
     state.replaceChildren(...llmDrawn(llm, "offered-llm"));
@@ -359,12 +400,17 @@ function paintModel(state = document.getElementById("model-state")) {
 }
 
 // D222, D218's screen 9: the sidebar's line while the engines arrive — how far, « Cancel » —, its tooltip saying recording
-// already works; the default model asked for and stopped short, « Resume ».
-// The focus on its button stays on what replaces it; the line gone, on the control after.
+// already works; the default model asked for and stopped short, « Resume ». One total for every file coming,
+// grown when another joins them, less one that stopped short: it did not come. The focus on its button stays on what
+// replaces it; the line gone, on the control after.
+const arriving = { total: 0, left: 0, short: 0 };
 function paintArriving(line = document.getElementById("engines-arriving")) {
   if (!line || makings === null) return;
-  const coming = makings.model_fetching;
-  const kind = coming ? "coming" : makings.model_stopped ? "stopped" : "";
+  const left = makings.coming_bytes;
+  const kind = left > 0 ? "coming" : makings.model_stopped ? "stopped" : "";
+  const short = Math.max(0, makings.short_bytes - arriving.short);
+  arriving.total = left > 0 ? arriving.total - short + Math.max(0, left - arriving.left + short) : 0;
+  Object.assign(arriving, { left, short: makings.short_bytes });
   const held = line.contains(document.activeElement);
   line.hidden = kind === "";
   if (line.dataset.kind !== kind) {
@@ -396,8 +442,9 @@ function paintArriving(line = document.getElementById("engines-arriving")) {
     else line.replaceChildren();
     if (held) (kind ? answer : document.getElementById("settings-link")).focus();
   }
-  if (!coming) return;
-  const share = shareOf(coming);
+  // « Cancel » pressed: those that waited are no longer counted, the share stays where it was until the line changes.
+  if (kind !== "coming" || line.querySelector('[aria-disabled="true"]')) return;
+  const { share } = cameOf(arriving.total, left, makings.model_fetching);
   line.querySelector(".share").textContent = fill(words.fetch_share, share);
   line.querySelector(".track").setAttribute("aria-valuenow", String(share));
   line.querySelector(".track .done").style.width = `${share}%`;

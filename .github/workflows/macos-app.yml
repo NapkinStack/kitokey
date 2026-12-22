@@ -46,6 +46,18 @@ jobs:
           # The commit before, to see what changed (main is merged by squash; a pull request's ref is its merge).
           fetch-depth: 2
 
+      # Before anything is built (D140): the identities the Store's step signs with, main's or the run's own, each
+      # sign something small, or the job stops there and says which.
+      - name: The Store's two identities, each signs
+        env:
+          APP_CERT: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_APP_CERT_P12_BASE64 || '' }}
+          APP_CERT_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_APP_CERT_PASSWORD || '' }}
+          APP_IDENTITY: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_APP_SIGNING_IDENTITY || '' }}
+          PKG_CERT: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_PKG_INSTALLER_CERT_P12_BASE64 || '' }}
+          PKG_CERT_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_PKG_INSTALLER_CERT_PASSWORD || '' }}
+          PKG_IDENTITY: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_PKG_INSTALLER_SIGNING_IDENTITY || '' }}
+        run: bash modules/install/mac/signs.sh
+
       # Each module's dependencies as main last built them, whisper.cpp's among them (its build script's output).
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -267,34 +279,19 @@ jobs:
           # A failure says its cause in an annotation, the secret by its name, never a value (mac/tried.sh).
           source modules/install/mac/tried.sh
           keychain=$RUNNER_TEMP/store.keychain-db
-          password=$(uuidgen)
-          security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 3600 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          security list-keychains -d user -s "$keychain" login.keychain-db
           missing=""
           for secret in APP_CERT APP_CERT_PASSWORD APP_IDENTITY PKG_CERT PKG_CERT_PASSWORD PKG_IDENTITY \
             ASC_ISSUER ASC_KEY_ID ASC_KEY; do
             [ -n "${!secret}" ] || missing="$missing $secret"
           done
-          if [ -z "$missing" ]; then
-            bash modules/install/mac/identities.sh "$keychain"
-            identity=$APP_IDENTITY installer=$PKG_IDENTITY signer="the team's Apple Distribution"
-          else
-            # An identity the run makes: a key and a certificate for code signing, for this run alone.
-            openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=Kitokey run $GITHUB_RUN_ID" \
-              -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=critical,codeSigning" \
-              -keyout "$RUNNER_TEMP/run.key" -out "$RUNNER_TEMP/run.pem"
-            openssl pkcs12 -export -inkey "$RUNNER_TEMP/run.key" -in "$RUNNER_TEMP/run.pem" -passout "pass:$password" \
-              -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -out "$RUNNER_TEMP/run.p12"
-            security import "$RUNNER_TEMP/run.p12" -k "$keychain" -P "$password" -T /usr/bin/codesign
-            identity=$(openssl x509 -in "$RUNNER_TEMP/run.pem" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)
-            installer="" signer="an identity the run made"
+          signer="the team's Apple Distribution" profile=modules/install/mac/embedded.provisionprofile
+          if [ -n "$missing" ]; then
+            source modules/install/mac/run-certificates.sh
+            signer="an identity the run made"
           fi
-          # No `-s`, and productsign beside productbuild in identities.sh: the setting seen signing on a GitHub Mac
-          # (run 50942061827, 2026-12-22). Why productbuild hung on main that day is not established.
-          tried "opening the keychain's keys to codesign and productbuild" \
-            security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain"
+          bash modules/install/mac/keychain.sh "$keychain" "$profile"
+          identity=$APP_IDENTITY installer=$PKG_IDENTITY
+          if [ -n "$missing" ]; then installer=""; fi
           pkg=$RUNNER_TEMP/Kitokey.pkg
           bash modules/install/mac/store.sh dist/install/Kitokey-*-macos-arm64.zip "$BUILD" "$identity" "$pkg" \
             "$installer"
