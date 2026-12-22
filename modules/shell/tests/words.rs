@@ -1434,32 +1434,18 @@ fn the_sentences_are_read_as_the_file_arranges_them() {
 /// Windows' Credential Manager. The three systems' sentences are read, whatever system runs this.
 #[test]
 fn where_a_key_is_kept_is_said_in_each_systems_own_word() {
-    const STORES: [[&str; 2]; 3] = [
-        ["Keychain", "le Trousseau d’accès"],
-        ["your keyring", "le trousseau de clés"],
-        ["Credential Manager", "le Gestionnaire d’informations d’identification"],
-    ];
-    // The sentences written for each system that speak of another thing: the login switch (#642), a folder (#1758). Any
-    // other names the system's store.
-    const NO_KEY: [&str; 6] = [
-        "start-at-login setting",
-        "lancement automatique",
-        "Turned off in ",
-        "Désactivé dans ",
-        "can’t write in this folder",
-        "impossible d’écrire dans ce dossier",
-    ];
     let mut read = [[0; 2]; 3];
     for sentence in sentences() {
         let (text, lower) = (&sentence.text, sentence.text.to_lowercase());
-        assert!(!lower.contains("system keychain"), "{text}");
-        assert!(!lower.contains("trousseau du système"), "{text}");
-        let Some(system) = sentence.system else { continue };
-        if NO_KEY.iter().any(|other| text.contains(other)) {
+        assert!(
+            !lower.contains("system keychain") && !lower.contains("trousseau du système"),
+            "{text}"
+        );
+        let Some(system) = sentence.system.filter(|_| !words_sources::speaks_of_no_key(text)) else {
             continue;
-        }
+        };
         let french = usize::from(sentence.french.expect("a language"));
-        assert!(text.contains(STORES[system][french]), "system {system}: {text}");
+        assert!(text.contains(words_sources::KEY_STORES[system][french]), "system {system}: {text}");
         read[system][french] += 1;
     }
     assert_eq!(read, [[4; 2]; 3], "the four sentences, in both languages, for each system");

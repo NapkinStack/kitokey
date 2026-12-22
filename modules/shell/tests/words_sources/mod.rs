@@ -27,3 +27,24 @@ fn folder(folder: &str) -> String {
         }
     })
 }
+
+/// The word each system has for where a key is kept (D223), English then French: macOS, Linux, Windows.
+pub const KEY_STORES: [[&str; 2]; 3] = [
+    ["Keychain", "le Trousseau d’accès"],
+    ["your keyring", "le trousseau de clés"],
+    ["Credential Manager", "le Gestionnaire d’informations d’identification"],
+];
+
+/// Whether a sentence written for each system speaks of another thing than where a key is kept: the login switch
+/// (#642), a folder (#1758). Any other names the system's store.
+pub fn speaks_of_no_key(sentence: &str) -> bool {
+    const SAID: [&str; 6] = [
+        "start-at-login setting",
+        "lancement automatique",
+        "Turned off in ",
+        "Désactivé dans ",
+        "can’t write in this folder",
+        "impossible d’écrire dans ce dossier",
+    ];
+    SAID.iter().any(|said| sentence.contains(said))
+}
