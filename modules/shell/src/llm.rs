@@ -286,12 +286,17 @@ fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
     let mut running: Option<Running> = None;
     let mut last_pid = None;
     let mut waiting = Vec::new();
+    // A start was stopped: its `Ask::Stop` comes behind what was asked meanwhile, for which nothing is started.
+    let mut stopping = false;
     let tick = (launch.idle_after / 4).clamp(Duration::from_millis(50), Duration::from_secs(30));
     loop {
         match asked.recv_timeout(tick) {
+            Ok(Ask::Address(_, reply)) if stopping => {
+                let _ = reply.send(Err(STOPPED.into()));
+            }
             Ok(Ask::Address(needs, reply)) => {
                 waiting.push((needs, reply));
-                give(&mut running, &mut waiting, launch, &mut last_pid, starting);
+                stopping |= give(&mut running, &mut waiting, launch, &mut last_pid, starting);
             }
             Ok(Ask::Release(key)) => {
                 if let Some(engine) = running.as_mut().filter(|engine| engine.key == key) {
@@ -300,12 +305,13 @@ fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
                         engine.idle_since = Instant::now();
                     }
                 }
-                give(&mut running, &mut waiting, launch, &mut last_pid, starting);
+                stopping |= give(&mut running, &mut waiting, launch, &mut last_pid, starting);
             }
             Ok(Ask::Pid(reply)) => {
                 let _ = reply.send((running.as_ref().map(|engine| engine.child.id()), last_pid));
             }
             Ok(Ask::Stop(reply)) => {
+                stopping = false;
                 for (_, waited) in waiting.drain(..) {
                     let _ = waited.send(Err(STOPPED.into()));
                 }
@@ -335,7 +341,8 @@ type Waiting = Vec<(Needs, Sender<Result<Ready, String>>)>;
 /// Gives the engine to all who wait for it, started first when it is not running, or runs with another model or for fewer
 /// tokens than they need — then only once nobody holds it: until that, they wait (#1798). One engine at a time, each
 /// some gigabytes of memory: who asked first says which model, and those who need the same one have it with them (D224).
-fn give(running: &mut Option<Running>, waiting: &mut Waiting, launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) {
+/// Whether it was stopped while it started.
+fn give(running: &mut Option<Running>, waiting: &mut Waiting, launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) -> bool {
     while let Some(model) = waiting.first().map(|(needs, _)| needs.model.clone()) {
         let alike = waiting.iter().filter(|(needs, _)| needs.model == model);
         let context = alike.map(|(needs, _)| needs.context).max().unwrap_or_default();
@@ -345,7 +352,7 @@ fn give(running: &mut Option<Running>, waiting: &mut Waiting, launch: &Launch, l
         }
         if let Some(engine) = running.as_ref().filter(|engine| engine.model != model || engine.context < context) {
             if engine.holders > 0 {
-                return;
+                return false;
             }
             tracing::info!(from = engine.context, to = context, model, "shell.llm_replaced");
             stop(running, launch);
@@ -359,7 +366,7 @@ fn give(running: &mut Option<Running>, waiting: &mut Waiting, launch: &Launch, l
             for (_, reply) in waiting.drain(..) {
                 let _ = reply.send(Err(STOPPED.into()));
             }
-            return;
+            return true;
         }
         let (served, others) = std::mem::take(waiting).into_iter().partition(|(needs, _)| needs.model == model);
         *waiting = others;
@@ -375,6 +382,7 @@ fn give(running: &mut Option<Running>, waiting: &mut Waiting, launch: &Launch, l
             });
         }
     }
+    false
 }
 
 /// The engine started with `model`: on the graphics card, else once more on the processor.

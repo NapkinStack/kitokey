@@ -21,6 +21,9 @@ use kitokey_shell::{
 /// The context asked for where a test says nothing of it.
 const ROOM: usize = 8192;
 
+/// The model the stand-in never finishes loading.
+const SLOW: &str = "slow.gguf";
+
 /// Not a test of its own: the stand-in, when this program is run again as the engine.
 #[test]
 fn stand_in() {
@@ -70,6 +73,8 @@ fn stand_in() {
     }
     // How long it answers 503 before 200, an argument of its own: « never » never answers 200.
     let ready_after = args.iter().find_map(|arg| arg.strip_prefix("ready-after=")).unwrap_or("0");
+    // A model by the name of `SLOW` is never loaded, whatever the others take.
+    let ready_after = if model.ends_with(SLOW) { "never" } else { ready_after };
     let ready_at = ready_after.parse::<u64>().ok().map(|ms| Instant::now() + Duration::from_millis(ms));
     let listener = TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
     // Given port 0, it binds a free port itself and says which, in llama.cpp's server's own words
@@ -230,6 +235,23 @@ fn contexts(folder: &Folder) -> Vec<String> {
         .lines()
         .map(str::to_string)
         .collect()
+}
+
+/// The model of each start, as the stand-in was given it.
+fn heard(folder: &Folder) -> Vec<String> {
+    let heard = std::fs::read_to_string(folder.0.join("models")).unwrap_or_default();
+    heard.lines().map(str::to_string).collect()
+}
+
+type Answer = std::sync::mpsc::Receiver<Result<(String, llm::Held), String>>;
+
+/// Asked beside the test, and not answered at once: it waits its turn before the test goes on.
+fn asked_and_waiting(engine: &std::sync::Arc<Engine>, model: &'static str, context: usize) -> Answer {
+    let (answered, answer) = std::sync::mpsc::channel();
+    let asking = engine.clone();
+    std::thread::spawn(move || answered.send(asking.address(model, context)));
+    assert!(answer.recv_timeout(Duration::from_millis(500)).is_err(), "{model} waits");
+    answer
 }
 
 /// The log, kept for the tests to read: one subscriber for this program, its engines' threads included.
@@ -902,8 +924,63 @@ fn another_model_asked_for_waits_then_is_loaded_in_place_of_the_one_before() {
         .expect("the second model");
     assert!(gone_within(first, Duration::from_secs(5)), "the first is gone");
     assert_eq!(health(&address), 200);
-    let heard = std::fs::read_to_string(folder.0.join("models")).unwrap();
-    assert_eq!(heard.lines().collect::<Vec<_>>(), [llm::model(), "other.gguf"]);
+    assert_eq!(heard(&folder), [llm::model(), "other.gguf"]);
+}
+
+/// Two meetings waiting for two models (D224): each is written by its own, started for its own context, in turn.
+#[test]
+fn two_waiting_for_two_models_are_each_given_their_own() {
+    let folder = Folder::new("two-models");
+    std::fs::write(folder.0.join("other.gguf"), b"GGUF").unwrap();
+    let engine = std::sync::Arc::new(Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300))));
+    let (_, held) = engine.address(llm::model(), ROOM).expect("the first model");
+    let other = asked_and_waiting(&engine, "other.gguf", ROOM);
+    let larger = asked_and_waiting(&engine, llm::model(), 40_960);
+    drop(held);
+    let (_, held) = other.recv_timeout(Duration::from_secs(20)).expect("answered").expect("its model");
+    assert!(
+        larger.recv_timeout(Duration::from_millis(500)).is_err(),
+        "never given another's model"
+    );
+    drop(held);
+    let _held = larger.recv_timeout(Duration::from_secs(20)).expect("answered").expect("its model");
+    assert_eq!(heard(&folder), [llm::model(), "other.gguf", llm::model()]);
+    assert_eq!(contexts(&folder), ["8192", "8192", "40960"], "each for its own context");
+}
+
+/// Kitokey ends while a model loads and another is waited for, asked before the load or during it: all are answered, and
+/// no engine is started after the stop, which would keep its gigabytes on macOS (#1493).
+#[test]
+fn a_stop_while_a_model_loads_starts_no_other() {
+    for before in [true, false] {
+        let folder = Folder::new(&format!("stopped-loading-{before}"));
+        for model in [SLOW, "other.gguf"] {
+            std::fs::write(folder.0.join(model), b"GGUF").unwrap();
+        }
+        let engine = std::sync::Arc::new(Engine::new(launch(&folder, "0", Duration::from_secs(60), Duration::from_secs(300))));
+        let held = before.then(|| engine.address(llm::model(), ROOM).expect("the first model"));
+        let started = heard(&folder).len();
+        let slow = asked_and_waiting(&engine, SLOW, ROOM);
+        let asked = before.then(|| asked_and_waiting(&engine, "other.gguf", ROOM));
+        drop(held);
+        let until = Instant::now() + Duration::from_secs(10);
+        while heard(&folder).len() == started {
+            assert!(Instant::now() < until, "it was started");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let other = asked.unwrap_or_else(|| asked_and_waiting(&engine, "other.gguf", ROOM));
+        engine.stop_within(Duration::from_millis(200));
+        for answer in [slow, other] {
+            let refused = answer
+                .recv_timeout(Duration::from_secs(10))
+                .expect("answered")
+                .expect_err("stopped");
+            assert!(refused.contains("stopped before it was ready"), "{before}: {refused}");
+        }
+        assert_eq!(engine.pid(), None);
+        assert_eq!(heard(&folder).last().map(String::as_str), Some(SLOW), "{before}: none after it");
+        engine.address("other.gguf", ROOM).expect("asked after the stop, it is started");
+    }
 }
 
 /// The model's name comes from settings.toml, a file anyone may write: a name alone, of a file that is here.
