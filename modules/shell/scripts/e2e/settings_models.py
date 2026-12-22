@@ -188,6 +188,21 @@ def minutes_model_cards(now: dt.datetime) -> None:
             press(browser, "model-choice-cancel")
             check("the dialog closed after a deletion: the focus back on « Changer de modèle », the page drawn again behind",
                   closed(browser) and browser.execute_script("return document.activeElement?.id") == "minutes-change", browser.execute_script("return document.activeElement?.id"))
+            # Come between two readings of what is being made, its download seen by none: every reading held until it has
+            # ended, the race made certain.
+            browser.execute_script(
+                "const t = window.__TAURI__, core = t.core, real = core.invoke.bind(core); window.__real = real;"
+                " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, {invoke: (c, a, o) =>"
+                " c === 'makings' && window.__hold ? window.__hold.then(() => real(c, a, o)) : real(c, a, o)});"
+                " const top = Object.assign({}, t, {core: held}); try { window.__TAURI__ = top; } catch (x) {}"
+                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', {configurable: true, writable: true, value: top});"
+                " window.__hold = new Promise((r) => { window.__release = r; });")
+            press(browser, "offered-llm")
+            ended = wait_for(browser, lambda b: b.execute_async_script(
+                "const done = arguments[1]; window.__real('makings').then((m) => done(m.model_fetching === null && m.llm_files.includes(arguments[0])))", largest), 15)
+            browser.execute_script("window.__release(); window.__hold = null")
+            check("downloaded between two readings, seen coming by none: its card says « Prêt » all the same, no download left",
+                  ended and wait_for(browser, lambda b: b.execute_script(card) == ["ready", "Qwen3 14B", None], 5), [ended, browser.execute_script(card)])
             # The service set up, its key kept: its models as cards, then the rest.
             press(browser, "minutes-online")
             choose(browser, "minutes-service", "0")
