@@ -341,6 +341,24 @@ def models_listed(now: dt.datetime) -> None:
         used = "return !!document.querySelector('[data-offered=\"{}\"] .chip')"
         wait_for(browser, lambda b: "ggml-small" in window.file.read_text() and b.execute_script(used.format("ggml-small-q8_0.bin")), 10)
         says = "return document.querySelector('dialog[open] p')?.textContent ?? ''"
+        # A file of the same name chosen in another folder is the one in use, not the list's.
+        elsewhere = WORK / "elsewhere" / "ggml-small-q8_0.bin"
+        elsewhere.parent.mkdir(exist_ok=True)
+        elsewhere.write_bytes(small)
+        saved = window.file.read_text()
+        window.file.write_text(saved.replace(str(models / "ggml-small-q8_0.bin"), str(elsewhere)))
+        browser.execute_script("refresh()")
+        other = wait_for(browser, lambda b: b.execute_script("return document.getElementById('model').value") == str(elsewhere), 10)
+        chip = browser.execute_script(used.format("ggml-small-q8_0.bin"))
+        browser.find_element(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"] .delete').click()
+        wait_for(browser, lambda b: b.execute_script(says), 5)
+        asked_so = browser.execute_script(says)
+        check("a model of the same name in use from another folder: the list's is not « Utilisé », its deletion names no « Recommandé » (D222 2)",
+              other and not chip and "Cela libère" in asked_so and "Recommandé" not in asked_so, (other, chip, asked_so))
+        browser.find_element(By.CSS_SELECTOR, "dialog[open] [data-role=cancel]").click()
+        window.file.write_text(saved)
+        browser.execute_script("refresh()")
+        wait_for(browser, lambda b: b.execute_script(used.format("ggml-small-q8_0.bin")), 10)
         # The recommended one not on this computer: it takes the place once downloaded, and the dialog says so.
         aside = (models / "ggml-large-v3-turbo-q8_0.bin").rename(models / "aside")
         browser.execute_script("refresh()")

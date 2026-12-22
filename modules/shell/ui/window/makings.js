@@ -264,8 +264,6 @@ function downloadControl({ id, verb, bytes, coming = null, busy = false, task, f
   return control;
 }
 
-// D222: a model on disk — its size, « In use » when it is, and its deletion, asked first (PDR-0008): « Cancel » focused,
-// « Delete » destructive; it says what comes next.
 // What follows a model's deletion: summaries need Kitokey's own; the one in use, « Recommended » takes its place — once
 // downloaded when it is not here —, or, itself deleted, transcripts wait for it. Another, nothing.
 function afterDeletion(item) {
@@ -275,6 +273,9 @@ function afterDeletion(item) {
   const instead = document.querySelector('#offered [data-recommended="true"]');
   return instead?.dataset.here === "true" ? words.model_delete_in_use : words.model_delete_later;
 }
+
+// D222: a model on disk — its size, « In use » when it is, and its deletion, asked first (PDR-0008): « Cancel » focused,
+// « Delete » destructive; it says what comes next.
 function deleteControl(item, sizeSaid) {
   const control = element("span", "fetch");
   // Its size, and why a deletion was refused when it was: said where the person looks (WCAG 2.2, 4.1.3).
