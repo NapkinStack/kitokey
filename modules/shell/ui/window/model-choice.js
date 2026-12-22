@@ -113,7 +113,10 @@ function chooseModel(words, { cards, others, used }) {
     dialog.close();
     dialog.remove();
     // The page may have been drawn again behind: the same button by its id (D101).
-    (back?.isConnected ? back : document.getElementById(back?.id))?.focus();
+    const opener = back?.isConnected ? back : document.getElementById(back?.id);
+    opener?.focus();
+    // close() gave it the focus without scrolling, and focus() then does nothing: its ring brought whole into the window (D157).
+    opener?.scrollIntoView({ block: "nearest" });
     answered(said);
   };
   dialog.addEventListener("cancel", (event) => {
