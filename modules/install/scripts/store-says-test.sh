@@ -38,6 +38,7 @@ STUB
 cat > "$work/bin/productbuild" <<'STUB'
 #!/usr/bin/env bash
 echo "productbuild $*" | tee -a "$CALLS"
+[ -z "${PRODUCTBUILD_WAITS:-}" ] || exec sleep 20
 [ -z "${PRODUCTBUILD_FAILS:-}" ] || { echo "productbuild: error: Cannot write product to $5"; exit 1; }
 STUB
 cat > "$work/bin/ditto" <<'STUB'
@@ -147,6 +148,8 @@ store CODESIGN_FAILS=verify
 said "a bundle that does not verify once signed is said" 1 "the signed Kitokey.app does not verify"
 store CODESIGN_FAILS=sign
 said "a signature refused names the program and the identity's secret" 1 kitokey-capture MACOS_APP_SIGNING_IDENTITY "not valid"
+store PRODUCTBUILD_WAITS=1 TRIED_WITHIN=1
+said "a tool that never answers is stopped, and said" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY "no answer within 1 s"
 store PRODUCTBUILD_FAILS=1
 said "a package refused names the installer's secret" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY
 if [ "$failed" = 0 ]; then echo "store-says: passed"; else echo "store-says: FAILED"; exit 1; fi

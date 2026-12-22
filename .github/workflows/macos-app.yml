@@ -291,8 +291,9 @@ jobs:
             identity=$(openssl x509 -in "$RUNNER_TEMP/run.pem" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)
             installer="" signer="an identity the run made"
           fi
-          tried "opening the keychain's keys to codesign" \
-            security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          # Every key: `-s`, those that can sign, may leave the installer's out (productbuild hung, 2026-12-22).
+          tried "opening the keychain's keys to codesign and productbuild" \
+            security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain"
           pkg=$RUNNER_TEMP/Kitokey.pkg
           bash modules/install/mac/store.sh dist/install/Kitokey-*-macos-arm64.zip "$BUILD" "$identity" "$pkg" \
             "$installer"
@@ -319,10 +320,11 @@ jobs:
           else
             mkdir -p "$RUNNER_TEMP/keys"
             printf '%s\n' "$ASC_KEY" >"$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
-            API_PRIVATE_KEYS_DIR=$RUNNER_TEMP/keys xcrun altool --upload-package "$pkg" -t osx --apple-id "$apple_id" \
+            API_PRIVATE_KEYS_DIR=$RUNNER_TEMP/keys within 900 \
+              xcrun altool --upload-package "$pkg" -t osx --apple-id "$apple_id" \
               --bundle-id com.napkinstack.Kitokey --bundle-short-version-string "$version" --bundle-version "$BUILD" \
               --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER" ||
-              failed "the upload to App Store Connect failed (APPSTORE_CONNECT_API_* secrets): see the log"
+              failed "the upload failed or took over 15 min (APPSTORE_CONNECT_API_*): see the log, App Store Connect"
             upload="done"
             echo "uploaded=true" >>"$GITHUB_OUTPUT"
           fi

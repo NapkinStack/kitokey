@@ -5,7 +5,14 @@ failed() { # failed <what stopped>
   echo "::error::$1"
   exit 1
 }
+within() { # within <seconds> <command…>: stopped past them, exit 142 (SIGALRM; a Mac has no `timeout`)
+  perl -e 'alarm shift; exec @ARGV or exit 127' "$@"
+}
 why() { # why <the tool's output> <its exit code>
+  if [ "$2" = 142 ]; then
+    echo "no answer within ${TRIED_WITHIN:-300} s, stopped: it may wait for the keychain's leave to use its key, which no one gives here"
+    return
+  fi
   case $1 in
     *"MAC verification failed"*) echo "macOS could not open it with this password" ;;
     *"Unknown format"*) echo "not a p12" ;;
@@ -19,6 +26,6 @@ why() { # why <the tool's output> <its exit code>
 tried() { # tried <what> <command…>: nothing said when it holds
   local what=$1 out code=0
   shift
-  out=$("$@" 2>&1) || code=$?
+  out=$(within "${TRIED_WITHIN:-300}" "$@" 2>&1) || code=$?
   [ "$code" = 0 ] || failed "$what: $(why "$out" "$code")"
 }

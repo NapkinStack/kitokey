@@ -5,10 +5,11 @@
 set -euo pipefail
 source "$(dirname "$0")/tried.sh"
 keychain=$1 profile=${2:-$(dirname "$0")/embedded.provisionprofile}
-brought() { # brought <APP|PKG> <its secrets' prefix> <the program that signs with it>
-  local cert=$1_CERT password=$1_CERT_PASSWORD p12=$RUNNER_TEMP/$1.p12 out code=0 opened reason
+brought() { # brought <APP|PKG> <its secrets' prefix> <each program that signs with it…>
+  local cert=$1_CERT password=$1_CERT_PASSWORD p12=$RUNNER_TEMP/$1.p12 out code=0 opened reason program trusted=()
+  for program in "${@:3}"; do trusted+=(-T "$program"); done
   base64 -d <<<"${!cert}" >"$p12" 2>/dev/null || failed "$2_CERT_P12_BASE64 is not base64: store what \`base64 -i <the p12>\` prints"
-  out=$(security import "$p12" -k "$keychain" -P "${!password}" -T "$3" 2>&1) || code=$?
+  out=$(security import "$p12" -k "$keychain" -P "${!password}" "${trusted[@]}" 2>&1) || code=$?
   if [ "$code" != 0 ]; then
     reason=$(why "$out" "$code")
     # macOS says « wrong password? » of a format it does not read as well: openssl tells the two apart.
@@ -65,7 +66,7 @@ named() { # named <APP|PKG> <its secrets' prefix>: its identity is in the keycha
   fi
 }
 brought APP MACOS_APP /usr/bin/codesign
-brought PKG MACOS_PKG_INSTALLER /usr/bin/productbuild
+brought PKG MACOS_PKG_INSTALLER /usr/bin/productbuild /usr/bin/productsign
 identities=$(security find-identity "$keychain" 2>&1) || true
 app=$(trimmed "$APP_IDENTITY") installer=$(trimmed "$PKG_IDENTITY")
 if ! held APP "$app" && ! held PKG "$installer" && held APP "$installer" && held PKG "$app"; then
