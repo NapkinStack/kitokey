@@ -20,7 +20,7 @@ work=$(mktemp -d)
 trap 'podman unshare rm -rf "$work"' EXIT
 top=$work/kitokey-$version
 mkdir -p "$top"
-git -C "$root" archive --format=tar "$ref" LICENSE modules/install/notices modules/install/llm $(printf 'modules/%s ' $assembled) | tar -x -C "$top"
+git -C "$root" archive --format=tar "$ref" LICENSE modules/install/notices modules/install/llm modules/install/scripts/programs.py $(printf 'modules/%s ' $assembled) | tar -x -C "$top"
 # Each module's release, as its manifest declares it, run from its folder into dist/<module>.
 {
   echo '# Each module this package assembles, released as its manifest says (copr/srpm.sh).'
@@ -32,6 +32,9 @@ git -C "$root" archive --format=tar "$ref" LICENSE modules/install/notices modul
     echo "mkdir -p dist/$module && (cd modules/$module && NSTACK_DIST=\"\$top/dist/$module\" $command)"
   done
 } > "$top/assemble.sh"
+# What a module's build takes from the network beyond its crates (its scripts/fetch.sh), each file's sum checked:
+# inside too, so that the build needs none (D245).
+for fetch in "$top"/modules/*/scripts/fetch.sh; do bash "$fetch"; done
 # llama.cpp's source at that ref's llm/PIN, its sum checked: the spec's Source1 (ADR-0020).
 bash "$top/modules/install/llm/fetch.sh" "$work" >/dev/null
 llm_tag=$(sed -n 's/^tag=//p' "$top/modules/install/llm/PIN")
@@ -42,7 +45,8 @@ podman run --rm --security-opt label=disable -v "$work:/work" -v "$out:/out" -w 
   registry.fedoraproject.org/fedora:44 bash -euo pipefail -c "
 dnf install -y -q cargo rpm-build xz >/dev/null 2>&1
 cd kitokey-$version && mkdir .cargo
-manifests=\$(ls modules/*/Cargo.toml)
+# Every program's: a module may hold two, as transcription does.
+manifests=\$(find modules -name Cargo.lock | sort | sed 's/lock\$/toml/')
 first=\${manifests%%\$'\n'*}
 cargo vendor --locked --versioned-dirs --manifest-path \$first \$(for m in \${manifests#\$first}; do printf -- '-s %s ' \$m; done) \
   vendor 2>/dev/null > .cargo/config.toml

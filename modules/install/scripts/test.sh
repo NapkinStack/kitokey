@@ -26,6 +26,8 @@ OWED = ["LICENSE.txt", "MPL-SOURCES.txt"] + [f"THIRD-PARTY-NOTICES-{program}.htm
         ("kitokey", "kitokey-capture", "kitokey-transcription", "kitokey-summary", "kitokey-export", "kitokey-send")]
 # kitokey-llm's (ADR-0020, D142): llama.cpp's licence and those of what it builds in, in every package.
 OWED.append("THIRD-PARTY-NOTICES-kitokey-llm.txt")
+# kitokey-voices' (D245), the crates and sherpa-onnx's libraries, which transcription's release leaves beside its own.
+OWED.append("THIRD-PARTY-NOTICES-kitokey-voices.html")
 # Windows' kitokey-llm, as windows/llm.py lays it in the artefacts: the server and the libraries it loads.
 LLM_LAID = ("kitokey-llm.exe", "llama.dll", "vcruntime140.dll")
 def pages(artefacts):
@@ -33,6 +35,7 @@ def pages(artefacts):
     for module in ("shell", "capture", "transcription", "summary", "export", "send"):
         os.makedirs(os.path.join(artefacts, module), exist_ok=True)
         open(os.path.join(artefacts, module, "THIRD-PARTY-NOTICES.html"), "w").write(f"<p>{module}'s crates</p>")
+    open(os.path.join(artefacts, "transcription", "THIRD-PARTY-NOTICES-kitokey-voices.html"), "w").write("<p>sherpa-onnx's libraries</p>")
     os.makedirs(os.path.join(artefacts, "llm"), exist_ok=True)
     open(os.path.join(artefacts, "llm", "THIRD-PARTY-NOTICES-kitokey-llm.txt"), "w").write("llama.cpp's licences")
     for name in LLM_LAID:
@@ -41,8 +44,44 @@ def check(what, held, got=""):
     global failed
     print(f"  {'ok  ' if held else 'FAIL'}  {what}" + ("" if held else f"\n        got: {got}"))
     failed |= not held
+# No package misses a program the shell starts (D245): scripts/programs.py reads the names in the shell's built
+# program, where the compiler lays one text against the next, and each package's own making calls it on what it lays.
+PROGRAMS = os.path.join(os.path.dirname(sys.argv[1]), "scripts", "programs.py")
+BESIDE = ("kitokey-capture", "kitokey-transcription", "kitokey-voices", "kitokey-summary", "kitokey-export", "kitokey-send", "kitokey-llm")
+SHELL = b"\x7fELF\0" + b"\0".join(name.encode() for name in BESIDE) + b"listening\0kitokey-speech\0kitokey-llm-said\0"
+def named(system, shell, held, exe=""):
+    """programs.py on a package's folder: whether it is refused, and what it says."""
+    with tempfile.TemporaryDirectory() as folder:
+        for name in held:
+            open(os.path.join(folder, name + exe), "wb").write(b"")
+        open(os.path.join(folder, "kitokey" + exe), "wb").write(shell)
+        ran = subprocess.run([sys.executable, PROGRAMS, system, folder], capture_output=True, text=True)
+        return ran.returncode, ran.stderr
+for system, exe in (("linux", ""), ("windows", ".exe")):
+    check(f"{system}: a package that holds each program its shell names is made, the Mac's kitokey-speech missing (D245)",
+          named(system, SHELL, BESIDE, exe) == (0, ""), named(system, SHELL, BESIDE, exe))
+    got = named(system, SHELL, [name for name in BESIDE if name != "kitokey-voices"], exe)
+    check(f"{system}: one without kitokey-voices is refused, and it is named", got[0] == 1 and "kitokey-voices" in got[1] and "Traceback" not in got[1], got)
+got = named("macos", SHELL, BESIDE)
+check("macos: kitokey-speech is asked for there", got[0] == 1 and "kitokey-speech" in got[1], got)
+got = named("linux", SHELL + b"kitokey-absent\0", BESIDE)
+check("a program no list names is refused, and it is named", got[0] == 1 and "kitokey-absent" in got[1] and "kitokey-voices" not in got[1], got)
+got = named("linux", SHELL + b"kitokey-llm-tool\0", BESIDE)
+check("one that only starts as another does is refused too", got[0] == 1 and "kitokey-llm-tool" in got[1], got)
+got = named("linux", SHELL + b"/home/a/kitokey-wt/src/main.rs\0", BESIDE)
+check("a folder in a path is no program", got == (0, ""), got)
+got = named("linux", b"\x7fELF\0", BESIDE)
+check("a shell that names none is refused: nothing was read", got[0] == 1, got)
+# Each maker of a package, but Windows' two, run below: it reads what it laid, before the package is made.
+makers = {"kitokey.spec": ("python3 %{programs} linux %{buildroot}%{_bindir}", "%files"),
+          "deb/build.sh": ('python3 /programs.py linux "$root/usr/bin"', "dpkg-deb --build"),
+          "mac/build.sh": ('python3 "$here/../scripts/programs.py" macos "$app/Contents/MacOS"', "codesign --force"),
+          "ppa/debian/rules": ("python3 modules/install/scripts/programs.py linux $(root)/usr/bin", "override_dh_strip")}
+for maker, (call, made) in makers.items():
+    said = open(os.path.join(os.path.dirname(sys.argv[1]), maker), encoding="utf-8").read()
+    check(f"{maker} asks it before its package is made", call in said and said.index(call) < said.index(made), call)
 check("what is installed is what %files lists", installed == files, installed ^ files)
-for program in ("kitokey", "kitokey-capture", "kitokey-transcription", "kitokey-summary", "kitokey-export", "kitokey-send"):
+for program in ("kitokey", "kitokey-capture", "kitokey-transcription", "kitokey-voices", "kitokey-summary", "kitokey-export", "kitokey-send"):
     check(f"{program} in /usr/bin, beside the others", f"/usr/bin/{program}" in files)
 check("the desktop entry is named as the application's id", "/usr/share/applications/com.napkinstack.Kitokey.desktop" in files)
 check("its icon, under the same name", "/usr/share/icons/hicolor/512x512/apps/com.napkinstack.Kitokey.png" in files)
@@ -54,7 +93,7 @@ check("pw-metadata required: capture runs it, no library names it", re.search(r"
 check("the tray's library required: the shell opens it at run time, no link names it",
       re.search(r"^Requires:.*\blib(ayatana-)?appindicator-gtk3\b", spec, re.M) is not None)
 pairs = re.findall(r"^install -D\S* %\{artefacts\}/\S+/(\S+) %\{buildroot\}%\{_bindir\}/(\S+)$", spec, re.M)
-check("each program installs its own artefact", len(pairs) == 6 and all(a == b for a, b in pairs), pairs)
+check("each program installs its own artefact", len(pairs) == 7 and all(a == b for a, b in pairs), pairs)
 scriptlets = re.findall(r"^%(pre|post|preun|postun|pretrans|posttrans|trigger\w*)\b", spec, re.M)
 check("no scriptlet: installing and removing touch nothing but the package's files", not scriptlets, scriptlets)
 # The .deb (D27): made by deb/build.sh from the same artefacts — what it installs is judged on the
@@ -223,7 +262,7 @@ for built_for, what in (("ubuntu-24.04", "one built for ubuntu-24.04"), ("stand-
 # here by the same mac/info.py, and read.
 mac = sys.argv[4]
 macbuild = open(os.path.join(mac, "build.sh"), encoding="utf-8").read()
-for program in ("shell/kitokey", "capture/kitokey-capture", "transcription/kitokey-transcription", "summary/kitokey-summary",
+for program in ("shell/kitokey", "capture/kitokey-capture", "transcription/kitokey-transcription", "transcription/kitokey-voices", "summary/kitokey-summary",
                 "export/kitokey-export",
                 "send/kitokey-send",
                 # Apple's SpeechAnalyzer, through transcription's Swift program (D42, ADR-0012).
@@ -529,21 +568,26 @@ windows = os.path.join(os.path.dirname(mac), "windows", "build.py")
 with tempfile.TemporaryDirectory() as work:
     artefacts, out = os.path.join(work, "artefacts"), os.path.join(work, "out")
     names = ("shell/kitokey.exe", "capture/kitokey-capture.exe",
-             "transcription/kitokey-transcription.exe", "summary/kitokey-summary.exe", "export/kitokey-export.exe", "send/kitokey-send.exe")
+             "transcription/kitokey-transcription.exe", "transcription/kitokey-voices.exe", "summary/kitokey-summary.exe", "export/kitokey-export.exe", "send/kitokey-send.exe")
     for name in names:
         os.makedirs(os.path.join(artefacts, os.path.dirname(name)), exist_ok=True)
-        open(os.path.join(artefacts, name), "wb").write(name.encode())
+        open(os.path.join(artefacts, name), "wb").write(SHELL if name == "shell/kitokey.exe" else name.encode())
     pages(artefacts)
     os.makedirs(out)
     subprocess.run([sys.executable, windows, artefacts, "1.2.3", out], check=True, stdout=subprocess.DEVNULL)
     made = os.listdir(out)
     check("Windows' zip is named by its version and processor", made == ["Kitokey-1.2.3-windows-x64.zip"], made)
     inside = sorted(zipfile.ZipFile(os.path.join(out, made[0])).namelist()) if made else []
-    check("the six programs side by side in one folder, where the shell looks for them, and what they owe beside them",
+    check("the seven programs side by side in one folder, where the shell looks for them, and what they owe beside them",
           inside == sorted([f"Kitokey/{name.split('/')[1]}" for name in names] + [f"Kitokey/{owed}" for owed in OWED]
                            + [f"Kitokey/{laid}" for laid in LLM_LAID]), inside)
     shell_page = zipfile.ZipFile(os.path.join(out, made[0])).read("Kitokey/THIRD-PARTY-NOTICES-kitokey.html") if made else b""
     check("each program's page is its module's, as its release left it", shell_page == b"<p>shell's crates</p>", shell_page)
+    open(os.path.join(artefacts, "shell/kitokey.exe"), "ab").write(b"kitokey-absent\0")
+    os.remove(os.path.join(out, made[0]))
+    ran = subprocess.run([sys.executable, windows, artefacts, "1.2.3", out], capture_output=True, text=True)
+    check("the shell naming a program it does not hold, no zip is made and it is named (D245)",
+          ran.returncode == 1 and "kitokey-absent" in ran.stderr and not os.listdir(out), (ran.returncode, ran.stderr, os.listdir(out)))
 # Windows' package (D54): made on Windows by windows/msix.py; its manifest and what it holds, read here.
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(mac), "windows"))
@@ -605,11 +649,11 @@ with tempfile.TemporaryDirectory() as work:
     artefacts, stage = os.path.join(work, "artefacts"), os.path.join(work, "stage")
     for name in names:
         os.makedirs(os.path.join(artefacts, os.path.dirname(name)), exist_ok=True)
-        open(os.path.join(artefacts, name), "wb").write(name.encode())
+        open(os.path.join(artefacts, name), "wb").write(SHELL if name == "shell/kitokey.exe" else name.encode())
     pages(artefacts)
     msix.stage(artefacts, "1.2.3", stage)
     held = {os.path.relpath(os.path.join(folder, file), stage).replace(os.sep, "/") for folder, _, files in os.walk(stage) for file in files}
-    check("the six programs, the manifest, its logos and what they owe are what it holds, and no more",
+    check("the seven programs, the manifest, its logos and what they owe are what it holds, and no more",
           held == {name.split("/")[1] for name in names} | {"AppxManifest.xml"} | {logo.replace("\\", "/") for logo in sizes} | set(OWED)
           | set(LLM_LAID), held)
     licence = open(os.path.join(stage, "LICENSE.txt"), encoding="utf-8").read()
@@ -617,6 +661,16 @@ with tempfile.TemporaryDirectory() as work:
     mpl = open(os.path.join(stage, "MPL-SOURCES.txt"), encoding="utf-8").read()
     check("where the MPL crates' sources are, and that their licence governs them (MPL-2.0 §3.2)",
           "https://crates.io/crates/" in mpl and "Mozilla Public License 2.0" in mpl and "3.2" in mpl, mpl)
+    check("where Eigen's are, which kitokey-voices links through sherpa-onnx and ONNX Runtime (D245)",
+          "https://gitlab.com/libeigen/eigen/-/tree/5.0.1" in mpl and "1d8b82b0740839c0de7f1242a3585e3390ff5f33" in mpl, mpl)
+    shell = os.path.join(artefacts, "shell/kitokey.exe")
+    open(shell, "ab").write(b"kitokey-absent\0")
+    try:
+        msix.stage(artefacts, "1.2.3", os.path.join(work, "absent"))
+        check("the shell naming a program it does not hold, no package is made and it is named (D245)", False)
+    except SystemExit as refused:
+        check("the shell naming a program it does not hold, no package is made and it is named (D245)", "kitokey-absent" in str(refused), refused)
+    open(shell, "wb").write(SHELL)
     os.remove(os.path.join(artefacts, "capture", "THIRD-PARTY-NOTICES.html"))
     try:
         msix.stage(artefacts, "1.2.3", os.path.join(work, "again"))
@@ -718,15 +772,17 @@ check("the MSIX's size is recorded with its version, the commit and the run that
 ppa = os.path.join(os.path.dirname(sys.argv[1]), "ppa")
 rules_path = os.path.join(ppa, "debian", "rules")
 with tempfile.TemporaryDirectory() as tree:
-    for name in ("LICENSE", "modules/install/notices/MPL-SOURCES.txt", "modules/install/llm/PIN",
+    for name in ("LICENSE", "modules/install/notices/MPL-SOURCES.txt", "modules/install/llm/PIN", "modules/install/scripts/programs.py",
+                 "dist/transcription/THIRD-PARTY-NOTICES-kitokey-voices.html",
                  "dist/shell/com.napkinstack.Kitokey.desktop", "dist/shell/com.napkinstack.Kitokey.png",
                  "dist/llm/kitokey-llm", "dist/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt") + tuple(
                  f"dist/{m}/{p}" for m, p in (("shell", "kitokey"), ("capture", "kitokey-capture"),
-                 ("transcription", "kitokey-transcription"), ("summary", "kitokey-summary"),
+                 ("transcription", "kitokey-transcription"), ("transcription", "kitokey-voices"), ("summary", "kitokey-summary"),
                  ("export", "kitokey-export"), ("send", "kitokey-send"))) + tuple(
                  f"dist/{m}/THIRD-PARTY-NOTICES.html" for m in ("shell", "capture", "transcription", "summary", "export", "send")):
         os.makedirs(os.path.dirname(os.path.join(tree, name)) or tree, exist_ok=True)
-        open(os.path.join(tree, name), "w").write(name)
+        given = SHELL if name == "dist/shell/kitokey" else open(PROGRAMS, "rb").read() if name.endswith("programs.py") else name.encode()
+        open(os.path.join(tree, name), "wb").write(given)
     ran = subprocess.run(["make", "-s", "-f", rules_path, "override_dh_auto_install"], cwd=tree,
                          capture_output=True, text=True) if os.path.exists(rules_path) else None
     laid = {os.path.join("/", os.path.relpath(os.path.join(d, f), os.path.join(tree, "debian/kitokey")))
@@ -748,6 +804,11 @@ check("one Rust of Ubuntu's archive builds it, vendors its crates and is asked f
       len(rusts) >= 5 and len(set(rusts)) == 1, rusts)
 check("kitokey-llm built from llama.cpp's source in the source package, fetched through llm/fetch.sh",
       "llm/fetch.sh" in text(os.path.join(ppa, "source.sh")) and "modules/install/llm/build.sh llama.cpp-$(llm_tag).tar.gz dist/llm" in text(rules_path))
+for recipe in ("ppa/source.sh", "copr/srpm.sh"):
+    said = text(os.path.join(os.path.dirname(sys.argv[1]), recipe))
+    check(f"{recipe}: what each module fetches is inside, and the crates of every lock file, a module's second program among them (D245)",
+          'for fetch in "$top"/modules/*/scripts/fetch.sh' in said and "find modules -name Cargo.lock" in said
+          and "modules/install/scripts/programs.py" in said, said[-1500:])
 ppa_scripts = [f for f in os.listdir(os.path.join(ppa, "debian")) if f in ("preinst", "postinst", "prerm", "postrm", "triggers")] if os.path.isdir(os.path.join(ppa, "debian")) else ["no ppa/debian"]
 check("no maintainer script in the PPA's package either", not ppa_scripts, ppa_scripts)
 print("test: passed" if not failed else "test: FAILED")

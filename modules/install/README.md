@@ -114,7 +114,7 @@ a container of each Debian, neither of which had seen Kitokey:
 |---|---|---|
 | Its C library | glibc 2.36 | glibc 2.41 |
 | `apt install ./kitokey_*_amd64.deb` | **refused**: the package asks for `libc6 (>= 2.39)` and Ubuntu 24.04's « t64 » library names | installed |
-| Each of the six programs' `--version` | — | each says its name |
+| Each of the six programs' `--version`, before `kitokey-voices` was packed | — | each says its name |
 | Kitokey started with no screen (Xvfb, a session bus) | — | still running after 15 s |
 
 Debian 13 is verified that far: the tray, a recording and the player were not tried there. Debian 12 needs a
@@ -122,12 +122,18 @@ Debian 13 is verified that far: the tray, a recording and the player were not tr
 
 ## What every package owes its third parties (D102)
 
-Each format lays the same eight files beside the programs: Kitokey's `LICENSE`, as `LICENSE.txt`;
+Each format lays the same ten files beside the programs: Kitokey's `LICENSE`, as `LICENSE.txt`;
 `notices/MPL-SOURCES.txt`, which says where the Mozilla Public License crates' sources are
-(MPL-2.0 §3.2); and each program's `THIRD-PARTY-NOTICES.html`, the page its module's release left
+(MPL-2.0 §3.2), and Eigen's; and each program's `THIRD-PARTY-NOTICES.html`, the page its module's release left
 in `dist/<module>/`, named by the program — `THIRD-PARTY-NOTICES-kitokey.html`,
 `…-kitokey-capture.html`, `…-kitokey-transcription.html`, `…-kitokey-summary.html`,
-`…-kitokey-export.html`, `…-kitokey-send.html`.
+`…-kitokey-export.html`, `…-kitokey-send.html`, and the two that no module's release names so:
+`…-kitokey-voices.html`, the page transcription leaves for its second program (D245), and
+`…-kitokey-llm.txt`, `kitokey-llm`'s.
+
+No package is made without a program the shell starts (D245): `scripts/programs.py`, called by each format's own
+recipe, reads their names in the shell's built program and refuses one the package does not hold, by its name. A
+name that is no program, or the program of another system alone, is listed there with its reason.
 
 | Format | Where |
 |---|---|
@@ -174,7 +180,7 @@ KITOKEY_TARGET=fedora-44 KITOKEY_VERSION=0.2.0 bash modules/install/scripts/e2e.
 ```
 
 On a Mac, `nstack release` makes `dist/install/Kitokey-<version>-macos-arm64.zip`: the app,
-its six programs in `Contents/MacOS` and transcription's `kitokey-speech` (D42), signed ad hoc, not by Apple. GitHub's macOS runner makes
+its seven programs in `Contents/MacOS` and transcription's `kitokey-speech` (D42), signed ad hoc, not by Apple. GitHub's macOS runner makes
 it on every change to a program on `main` (`.github/workflows/macos-app.yml`, the job *the app*; on a pull request only when it changes install) and keeps it 7
 days on the run. Opened the first time through System Settings → Privacy & Security → Open
 Anyway (D38).

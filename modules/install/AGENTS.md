@@ -69,6 +69,10 @@
   `codesign` breaks its seal, and macOS says a downloaded app so changed is *damaged*.
 - A package's writes under `AppData` go to its own data and go with it; a test outside the package reads
   them at `%LOCALAPPDATA%\Packages\<family>\LocalCache`, never at `%APPDATA%`.
+- A program the shell starts and a recipe does not lay → its package is refused (`scripts/programs.py`, D245): add it
+  to every recipe (`kitokey.spec`, `deb/`, `ppa/debian/rules`, `mac/build.sh`, `windows/`), never to the script's lists.
+- A module that fetches more than crates → its `scripts/fetch.sh`, which the source packages run before they are
+  packed: Copr and Launchpad build without the network.
 - A program run, not linked, by another (capture runs `pw-metadata`), or a library opened at run
   time (the shell's tray: appindicator) → name its package in the spec's `Requires` and in
   `deb/build.sh`'s `depends`: rpmbuild and dpkg-shlibdeps see linked libraries only.

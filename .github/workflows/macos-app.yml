@@ -93,7 +93,7 @@ jobs:
           unpacked=$(mktemp -d)
           ditto -x -k "$zip" "$unpacked"
           app=$unpacked/Kitokey.app
-          for program in kitokey kitokey-capture kitokey-transcription kitokey-speech kitokey-summary \
+          for program in kitokey kitokey-capture kitokey-transcription kitokey-voices kitokey-speech kitokey-summary \
             kitokey-export kitokey-send kitokey-llm; do
             test -x "$app/Contents/MacOS/$program"
           done
@@ -125,7 +125,8 @@ jobs:
           echo "$said"
           grep -qF "(build ${tag#b}, commit $tag)" <<<"$said"
           # kitokey-transcription too, now built with Metal (D182): Apple's frameworks, nothing beside.
-          for program in kitokey-llm kitokey-transcription; do
+          # The voices' (D245): sherpa-onnx and ONNX Runtime inside it.
+          for program in kitokey-llm kitokey-transcription kitokey-voices; do
             linked=$(otool -L "$app/Contents/MacOS/$program" | tail -n +2)
             echo "$linked"
             if grep -vE '^\s+(/usr/lib/|/System/Library/)' <<<"$linked"; then
@@ -133,6 +134,8 @@ jobs:
               exit 1
             fi
           done
+          # The voices' answers with sherpa-onnx's own refusal of models that do not exist (D245).
+          bash modules/install/scripts/voices-tried.sh "$(bare "$app/Contents/MacOS/kitokey-voices")"
           # What the programs owe their third parties (D102), as modules/install/windows/notices.py names them.
           owed=$(python3 - <<'PY'
           import sys

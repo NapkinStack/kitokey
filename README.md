@@ -36,19 +36,22 @@ sudo dnf copr enable @napkinstack/kitokey
 sudo dnf install kitokey
 ```
 
-**On Ubuntu 24.04 and Debian 13**, from a package built from this repository — none is published for them yet
-(#1214). The `.deb` made for Ubuntu 24.04 also installs and starts on Debian 13, not on Debian 12
-([`modules/install`](modules/install/#on-debian)). Building needs `git`, [`uv`](https://docs.astral.sh/uv/) and
-`podman`:
+**On Ubuntu 24.04**, from the PPA `napkinstack/kitokey`, with the system's updates:
+
+```bash
+sudo add-apt-repository ppa:napkinstack/kitokey
+sudo apt install kitokey
+```
+
+**On Debian 13**, from the `.deb` made for Ubuntu 24.04, built from this repository; it does not install on
+Debian 12 ([`modules/install`](modules/install/#on-debian)). Building needs `git`,
+[`uv`](https://docs.astral.sh/uv/) and `podman`:
 
 ```bash
 git clone https://github.com/NapkinStack/kitokey && cd kitokey
 bash .nstack/install-engine.sh                        # nstack, at the version this repository records
 
-nstack release                                        # Fedora: every program, then the rpm
-sudo dnf install ./dist/install/kitokey-*.x86_64.rpm
-
-KITOKEY_TARGET=ubuntu-24.04 nstack release         # Ubuntu: built in its container, then the .deb
+KITOKEY_TARGET=ubuntu-24.04 nstack release            # every program built in an Ubuntu container, then the .deb
 sudo apt install ./dist/install/kitokey_*_amd64.deb
 ```
 

@@ -147,13 +147,20 @@ jobs:
           import notices  # what the programs owe their third parties, by name (D102)
           import llm  # kitokey-llm and what it loads, as release.sh laid it (ADR-0020)
           names = sorted(zipfile.ZipFile(sys.argv[1]).namelist())
-          programs = ("kitokey", "kitokey-capture", "kitokey-transcription", "kitokey-summary", "kitokey-export",
-                      "kitokey-send")
+          programs = ("kitokey", "kitokey-capture", "kitokey-transcription", "kitokey-voices", "kitokey-summary",
+                      "kitokey-export", "kitokey-send")
           owed = [name for _, name in notices.files("dist")]
           wanted = sorted([f"Kitokey/{p}.exe" for p in programs] + [f"Kitokey/{name}" for name in owed]
                           + [f"Kitokey/{name}" for _, name in llm.laid("dist")])
           print(names)
           sys.exit(names != wanted)
+          PY
+          # The voices' program, the same file in the zip and in the Store's package (D245).
+          python - "$zip" dist/install/Kitokey-*-x64.msix <<'PY'
+          import sys, zipfile
+          read = [zipfile.ZipFile(path).read(name) for path, name in
+                  zip(sys.argv[1:3], ("Kitokey/kitokey-voices.exe", "kitokey-voices.exe"))]
+          sys.exit(None if read[0] == read[1] else "kitokey-voices.exe differs between the zip and the package")
           PY
           # kitokey-llm starts from the unpacked folder, its libraries beside it, and says llm/PIN's build (D142).
           # llama.cpp's own zip names its git commit, not the tag our source builds name: the build number alone.
@@ -163,6 +170,8 @@ jobs:
           said=$("$unpacked/Kitokey/kitokey-llm.exe" --version 2>&1)
           echo "$said"
           grep -qF "(build ${tag#b}, commit " <<<"$said"
+          # kitokey-voices answers with sherpa-onnx's own refusal of models that do not exist (D245).
+          bash modules/install/scripts/voices-tried.sh "$unpacked/Kitokey/kitokey-voices.exe"
 
       # #1666: Kitokey's own program is a window program (PE subsystem 2), so Windows opens no console beside
       # it; the programs it starts stay console programs (3), which a person may also run in a terminal.
@@ -170,8 +179,8 @@ jobs:
         run: |
           python - dist/install/Kitokey-*-windows-x64.zip <<'PY'
           import struct, sys, zipfile
-          wanted = {"kitokey": 2, "kitokey-capture": 3, "kitokey-transcription": 3, "kitokey-summary": 3,
-                    "kitokey-export": 3, "kitokey-send": 3}
+          wanted = {"kitokey": 2, "kitokey-capture": 3, "kitokey-transcription": 3, "kitokey-voices": 3,
+                    "kitokey-summary": 3, "kitokey-export": 3, "kitokey-send": 3}
           archive = zipfile.ZipFile(sys.argv[1])
           wrong = []
           for program, subsystem in wanted.items():

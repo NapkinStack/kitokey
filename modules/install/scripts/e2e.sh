@@ -24,13 +24,17 @@ version=${KITOKEY_VERSION:-}
 if [ -z "$package$copr" ]; then
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
-  for program in shell/kitokey capture/kitokey-capture transcription/kitokey-transcription summary/kitokey-summary export/kitokey-export send/kitokey-send; do
+  for program in shell/kitokey capture/kitokey-capture transcription/kitokey-transcription transcription/kitokey-voices summary/kitokey-summary export/kitokey-export send/kitokey-send; do
     mkdir -p "$work/$(dirname "$program")"
     printf '#!/bin/sh\necho "%s: usage: …" >&2\nexit 2\n' "$(basename "$program")" > "$work/$program"
     chmod +x "$work/$program"
     # The page each module's release leaves beside its program (D102), which every package lays.
     printf '<p>%s: stand-in notices</p>\n' "$(basename "$program")" > "$work/$(dirname "$program")/THIRD-PARTY-NOTICES.html"
   done
+  # The shell's names what it starts, as the built one does: each package reads them there (D245).
+  echo '# kitokey-capture kitokey-transcription kitokey-voices kitokey-summary kitokey-export kitokey-send kitokey-llm' >> "$work/shell/kitokey"
+  mv "$work/transcription/THIRD-PARTY-NOTICES.html" "$work/transcription/THIRD-PARTY-NOTICES-kitokey-voices.html"
+  echo '<p>kitokey-transcription: stand-in notices</p>' > "$work/transcription/THIRD-PARTY-NOTICES.html"
   # kitokey-llm's stand-in (ADR-0020): saying llm/PIN's tag, as the program built from it does.
   mkdir -p "$work/llm"
   printf '#!/bin/sh\necho "version: 0 (build %s, commit %s)"\n' "$(sed -n 's/^tag=b//p' "$here/llm/PIN")" "$(sed -n 's/^tag=//p' "$here/llm/PIN")" > "$work/llm/kitokey-llm"
@@ -92,7 +96,7 @@ case $target in
   *) echo "e2e: no package is made for '$target'" >&2; exit 2 ;;
 esac
 given=(); [ -z "$package" ] || given=(-v "$package:$file:ro")
-podman run --rm --security-opt label=disable ${given[@]+"${given[@]}"} -v "$here/scripts/judge-installed.sh:/judge.sh:ro" \
+podman run --rm --security-opt label=disable ${given[@]+"${given[@]}"} -v "$here/scripts/judge-installed.sh:/judge.sh:ro" -v "$here/scripts/voices-tried.sh:/voices-tried.sh:ro" \
   -v "$here/scripts/removal.sh:/removal.sh:ro" -v "$here/scripts/as-user.sh:/as-user.sh:ro" -v "$here/scripts/start-as-user.py:/start-as-user.py:ro" \
   -e minimised="${minimised:-}" -e add="$add" -e remove="$remove" -e listed="$listed" -e scripts="$scripts" -e expected="$expected" -e optional="$optional" -e old="$old" -e gone="$gone" \
   -e llm_tag="$(sed -n 's/^tag=//p' "$here/llm/PIN")" -e real="$real" -e copr="$copr" -e version="$version" -e kept="$kept" -e kept_fr="$kept_fr" -e tools="$tools" -e driver="$driver" "$image" bash -euo pipefail -c '
@@ -107,12 +111,14 @@ echo "{}" > $HOME/Kitokey/2026-10-18_10-00/session.json
 check "a Wholeheard 0.2.0 is there before" "eval \"\$old\" >/tmp/old.log 2>&1 || { tail -5 /tmp/old.log; false; }"
 check "installed, every dependency found" "eval \"\$add\" >/tmp/add.log 2>&1 || { tail -5 /tmp/add.log; false; }"
 check "it takes Wholeheard'"'"'s place: Wholeheard removed, its program gone" "eval \"\$gone\" && ! test -e /usr/bin/wholeheard"
-for program in kitokey kitokey-capture kitokey-transcription kitokey-summary kitokey-export kitokey-send; do
+for program in kitokey kitokey-capture kitokey-transcription kitokey-voices kitokey-summary kitokey-export kitokey-send; do
   check "$program on the path, every library found" "command -v $program >/dev/null && ! ldd \$(command -v $program) 2>/dev/null | grep -q \"not found\""
   # A program says its usage; the shell, a window with no display here, goes as far as GTK.
   check "$program answers as itself" "{ timeout 10 $program 2>&1 || true; } | grep -qE \"^$program: usage|initialize GTK\""
   [ -z "$copr" ] || check "$program says the tag'"'"'s version, $version" "test \"\$($program --version)\" = \"$program $version\""
 done
+# The voices' own: sherpa-onnx refuses models that do not exist, so it is inside and runs (D245).
+[ -z "$real" ] || check "kitokey-voices answers with sherpa-onnx'"'"'s own refusal" "bash /voices-tried.sh /usr/bin/kitokey-voices"
 # kitokey-llm (ADR-0020, D142): llama.cpp'"'"'s server at llm/PIN'"'"'s tag, every library found; packed, 25 MB or
 # less — what the package grows by. gzip -9, in every image, packs less tightly than the rpm'"'"'s zstd -19.
 check "kitokey-llm on the path, every library found" "command -v kitokey-llm >/dev/null && ! ldd \$(command -v kitokey-llm) 2>/dev/null | grep -q \"not found\""
