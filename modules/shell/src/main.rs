@@ -421,6 +421,7 @@ fn main() {
             app::recording::sound_check_mark,
             app::recording::sound_check_close,
             app::models::model_fetch,
+            app::models::first_fetch,
             app::models::model_offered_fetch,
             app::settings::registry_refresh,
             app::models::speech_shown,
@@ -704,6 +705,7 @@ fn main() {
             shortcut(app.handle());
             offers(app.handle());
             ends_on_sigterm(app.handle());
+            first_resumed(app.handle());
             // The audio kept longer than the settings say goes to the trash, now and every hour.
             let handle = app.handle().clone();
             std::thread::spawn(move || {

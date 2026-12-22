@@ -75,13 +75,10 @@ pub struct Window {
     /// Shows: Settings, « Modèles », models to download, what the summary's model is good for. When:
     /// always; also Settings' summary step, « On this computer » (D219). At most: one line. Placeholders: none.
     pub offered_llm_good: &'static str,
-    /// The list read again on the user's gesture (D40): the button, its host filled in; and
-    /// what is said when it could not be.
-    /// Shows: Settings, « Modèles », models to download, a button: the list read again, its host
-    /// shown (D40). When: always. At most: one line. Placeholders: {} the host.
-    pub offered_refresh: &'static str,
-    /// Shows: Settings, « Modèles », models to download, under that button. When: the list could
-    /// not be read again, or was not signed. At most: no limit. Placeholders: none.
+    /// The list read again as Settings open (D221), when it could not be.
+    /// Shows: Settings, « Modèles », under models to download. When: the list could not be read
+    /// again, was not signed, or was older than the one held; the first time only. At most:
+    /// no limit. Placeholders: none.
     pub offered_refresh_failed: &'static str,
     /// Apple's SpeechAnalyzer among who hears, on a Mac with macOS 26 (D42): its name in the
     /// choice; its model not on the Mac yet; the gesture that has macOS fetch it, and from whom;
@@ -471,7 +468,6 @@ pub fn window(language: Language) -> Window {
             model_chosen_missing: "{} (not downloaded yet)",
             offered_llm_size: "about 5 GB",
             offered_llm_good: "For summaries, on this computer",
-            offered_refresh: "Refresh list ({})",
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
             speech_option: "Apple SpeechAnalyzer, on this Mac",
             speech_missing: "Apple’s model not downloaded yet",
@@ -637,7 +633,6 @@ pub fn window(language: Language) -> Window {
             model_chosen_missing: "{} (pas encore téléchargé)",
             offered_llm_size: "environ 5 Go",
             offered_llm_good: "Pour le compte rendu, sur cet ordinateur",
-            offered_refresh: "Actualiser la liste ({})",
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",
             speech_option: "SpeechAnalyzer d’Apple, sur ce Mac",
             speech_missing: "modèle d’Apple pas encore téléchargé",

@@ -54,21 +54,42 @@ pub(crate) fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option
 /// The voices step's model fetched, then its run started — registered among those running before it is no longer said
 /// on its way.
 pub(crate) fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, on: bool) -> std::io::Result<()> {
-    let Some(listed) = registry::voices(registry::SHIPPED)
-        .ok()
-        .and_then(|listed| listed.into_iter().next())
-    else {
+    let Some(listed) = voices_listed() else {
         tracing::error!("shell.voices_unlisted");
         return Ok(());
     };
     // Not fetched, the number given is kept all the same: the step runs once a transcript is written again.
-    let model = telling::fetch(&listed, store::BUILT.as_ref(), &models_folder())
+    let model = telling::fetch(&listed, voices_store(), &models_folder())
         .inspect_err(|failed| tracing::error!(?failed, "shell.voices_model_failed"))
         .ok();
     match (given, &model) {
         (Some(hint), _) => shell.voices.given(folder, hint, model.as_ref(), on).map(drop),
         (None, Some(model)) => shell.voices.written(folder, model, on).map(drop),
         (None, None) => Ok(()),
+    }
+}
+
+/// The voices step's model as the list ships it — or, for whoever tries Kitokey, its two files as
+/// `KITOKEY_VOICES_PUBLISHED` names them, segmentation then embedding, separated by `;`.
+pub(crate) fn voices_listed() -> Option<registry::Voices> {
+    let shipped = registry::voices(registry::SHIPPED).ok()?.into_iter().next()?;
+    let Ok(named) = std::env::var("KITOKEY_VOICES_PUBLISHED") else {
+        return Some(shipped);
+    };
+    let (segmentation, embedding) = named.split_once(';')?;
+    Some(registry::Voices {
+        segmentation: published_from(segmentation)?,
+        embedding: published_from(embedding)?,
+        ..shipped
+    })
+}
+
+/// Where the voices' files are asked first: a trial's named files are never asked of the store (D192).
+pub(crate) fn voices_store() -> Option<&'static store::Store<'static>> {
+    if std::env::var("KITOKEY_VOICES_PUBLISHED").is_ok() {
+        None
+    } else {
+        store::BUILT.as_ref()
     }
 }
 
@@ -403,6 +424,8 @@ pub(crate) struct Makings {
     /// The window's offer of it: its size and host, the size said as the window says sizes (D36).
     model_offer_bytes: u64,
     model_offer_host: &'static str,
+    /// The bytes of the default models still to fetch: the first screen's button and its progress (D221).
+    first_bytes: u64,
     /// Any model being fetched, and how far (D37).
     model_fetching: Option<Fetching>,
     /// A making not made, by its meeting's name: what its program said of it in developer mode,
@@ -469,6 +492,8 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
     let said = |why: &String| words::shown_detail(why, developer);
     // Read under one hold: a second hold of the same lock in the struct below would never be
     // given, its first still held to the statement's end.
+    // Before the one being fetched: placed between the two reads, a model is never counted twice (D221).
+    let first_bytes = first_models(&shell).iter().map(|(_, bytes)| bytes).sum();
     let fetched = shell.fetched.lock().unwrap().clone();
     let (failed, failed_said) = {
         let failures = shell.minutes_failed.lock().unwrap();
@@ -549,6 +574,7 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
         voices_told,
         transcripts_waiting,
         model_needed,
+        first_bytes,
         // The default model coming, not another: one fetch at a time, said as such (D37).
         model_coming: fetched.as_ref().is_some_and(|(file, ..)| file == model::file(&model::DEFAULT)),
         model_fetching: fetched.map(|(file, held, bytes)| Fetching { file, held, bytes }),

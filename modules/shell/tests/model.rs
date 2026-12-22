@@ -206,3 +206,83 @@ fn room_counts_what_the_part_already_holds() {
     let begun_nowhere = folder.path().join("other.bin");
     assert!(matches!(model::room(&model, &begun_nowhere), Err(model::Failed::NoRoom { .. })));
 }
+
+#[test]
+fn a_fetch_cancelled_keeps_no_part_and_is_asked_for_no_more_so_it_comes_back_only_on_a_click() {
+    // D221 2: cancelled, nothing of it is taken — no model, no `.part` a next start would resume.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("ggml.bin");
+    model::ask(folder.path(), &["ggml.bin".into(), "other.bin".into()]);
+    let (address, _server) = served(vec![Serve::Well]);
+    let cancelled = model::fetch_checked(&published(&file()), &address, &to, &mut |held| {
+        if held > 100_000 {
+            model::cancel(&to);
+        }
+    })
+    .unwrap_err();
+    assert!(matches!(cancelled, model::Failed::Cancelled), "{cancelled}");
+    assert!(!to.exists() && !model::part(&to).exists());
+    assert_eq!(model::asked(folder.path()), ["other.bin"], "the other one asked for stays");
+}
+
+#[test]
+fn only_a_file_asked_for_and_cut_is_taken_up_at_the_next_start() {
+    // D221 1 and 2: a `.part` alone says nothing of who asked for it.
+    let folder = tempfile::tempdir().unwrap();
+    let at = |file: &str| folder.path().join(file);
+    fs::write(model::part(&at("begun.bin")), b"x").unwrap();
+    assert!(model::asked(folder.path()).is_empty(), "begun, never asked for");
+    let files: Vec<String> = ["cut", "whole", "wrong", "full"].map(String::from).into();
+    model::ask(folder.path(), &files);
+    model::ask(folder.path(), &files[..1]);
+    assert_eq!(
+        model::asked(folder.path()),
+        files,
+        "each once, in the order asked, before any is fetched"
+    );
+    model::ended(&at("cut"), &Err(model::Failed::Cut("no network".into())));
+    model::ended(&at("whole"), &Ok(()));
+    model::ended(&at("wrong"), &Err(model::Failed::NotPublished("another file".into())));
+    model::ended(&at("full"), &Err(model::Failed::NoRoom { needed: 2, free: 1 }));
+    assert_eq!(model::asked(folder.path()), ["cut"]);
+    // Cancelled while it waits its turn: nothing runs yet, and it is not taken up.
+    model::cancel(&at("cut"));
+    assert!(model::asked(folder.path()).is_empty());
+    assert!(!at("asked").exists(), "nothing asked for any more leaves no file beside the models");
+}
+
+#[test]
+fn a_fetch_taken_up_at_a_start_and_cut_again_is_not_told() {
+    // Offline at each start: a notification each time, for nothing the person did.
+    let cut = Err(model::Failed::Cut("no network".into()));
+    assert!(!model::told(&cut, true));
+    assert!(model::told(&cut, false), "asked for by a click");
+    assert!(model::told(&Ok(()), true), "come, the model is there to use");
+    assert!(
+        model::told(&Err(model::Failed::NoRoom { needed: 2, free: 1 }), true),
+        "taken up no more"
+    );
+}
+
+#[test]
+fn a_fetch_cut_by_quitting_is_resumed_where_it_stopped() {
+    // D221 2: Kitokey quit during a fetch leaves its `.part`: the next start takes it up from there.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("ggml.bin");
+    fs::write(model::part(&to), &file()[..120_000]).unwrap();
+    let (address, server) = served(vec![Serve::Well]);
+    model::fetch(&published(&file()), &address, &to, &mut |_| {}).unwrap();
+    assert_eq!(fs::read(&to).unwrap(), file());
+    assert_eq!(server.join().unwrap(), [Some(120_000)]);
+    assert!(!model::part(&to).exists(), "whole, nothing left to resume");
+}
+
+#[test]
+fn a_cancel_asked_for_no_fetch_running_stops_none_started_after_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("ggml.bin");
+    model::cancel(&to);
+    let (address, _server) = served(vec![Serve::Well]);
+    model::fetch(&published(&file()), &address, &to, &mut |_| {}).unwrap();
+    assert_eq!(fs::read(&to).unwrap(), file());
+}
