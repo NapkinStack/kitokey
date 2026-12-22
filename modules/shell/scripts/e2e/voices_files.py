@@ -60,6 +60,8 @@ def voices_files_asked(now: dt.datetime) -> None:
     bodies = {"seg.onnx": os.urandom(90_000), "emb.onnx": os.urandom(240_000)}
     others = {"model.bin": os.urandom(1_000), "Qwen3-8B-Q4_K_M.gguf": os.urandom(120_000)}
     asked, serving = [], {"seconds": 0.0, "cut": False}
+    # A file held after its first 30 kB until the scene lets it go: what the page says meanwhile is never a race.
+    gates: dict[str, threading.Event] = {}
 
     class Host(http.server.BaseHTTPRequestHandler):
         """Every request counted, each file from where it is asked, 30 kB at a time; cut, it hangs up after the first."""
@@ -82,6 +84,8 @@ def voices_files_asked(now: dt.datetime) -> None:
                     if serving["cut"]:
                         self.close_connection = True
                         return
+                    if at == 0 and name in gates:
+                        gates[name].wait(60)
                     time.sleep(serving["seconds"])
             except OSError:
                 pass  # Kitokey quit.
@@ -125,6 +129,13 @@ def voices_files_asked(now: dt.datetime) -> None:
     def hint(folder: Path) -> int | None:
         kept = folder / "voices.json"
         return json.loads(kept.read_text()).get("hint") if kept.is_file() else None
+
+    def stopped(browser, models: Path) -> bool:
+        """« Annuler » heard by Kitokey, neither file asked for any more; the first is let go only then."""
+        kept = models / "asked"
+        heard_ = wait_for(browser, lambda _: not kept.is_file() or not set(bodies) & set(kept.read_text().split()), 5)
+        gates.pop("seg.onnx").set()
+        return heard_
 
     def whole(models: Path) -> bool:
         return all((models / name).is_file() and (models / name).read_bytes() == body for name, body in bodies.items())
@@ -231,6 +242,7 @@ def voices_files_asked(now: dt.datetime) -> None:
         page(browser, names[0])
         offered(browser, "Télécharger")
         before, rest = list(asked), browser.execute_script(offer) or {}
+        gates["seg.onnx"] = threading.Event()
         pressed = entered(browser)
         coming = pressed and wait_for(browser, lambda b: (b.execute_script(offer) or {}).get("role") == "progressbar", 5)
         got = browser.execute_script(offer)
@@ -245,7 +257,7 @@ def voices_files_asked(now: dt.datetime) -> None:
         cancelled = coming and wait_for(browser, lambda b: b.execute_script("const x = document.getElementById('voices-fetch-cancel'); x?.focus(); return !!x"), 5)
         if cancelled:
             ActionChains(browser).send_keys(Keys.ENTER).perform()
-        back = cancelled and offered(browser, "Télécharger")
+        back = stopped(browser, models) and cancelled and offered(browser, "Télécharger")
         # Time for the second file to be asked, were it to.
         time.sleep(2)
         got, left = browser.execute_script(offer) or {}, sorted(one.name for one in models.iterdir() if one.name.startswith(("seg", "emb")))
@@ -313,20 +325,23 @@ def voices_files_asked(now: dt.datetime) -> None:
     with window as browser:
         page(browser, names[0])
         offered(browser, "Télécharger")
+        gates["seg.onnx"] = threading.Event()
         coming = entered(browser) and wait_for(browser, lambda b: (b.execute_script(offer) or {}).get("cancel"), 5)
         browser.execute_script(every)
         if coming:
             press(browser, "voices-fetch-cancel")
-        spared = coming and wait_for(browser, lambda _: (models / llm).is_file(), 15) and offered(browser, "Télécharger")
+        spared = stopped(browser, models) and coming and wait_for(browser, lambda _: (models / llm).is_file(), 15) and offered(browser, "Télécharger")
         check("« Annuler » on the voices, another model in line: that one still comes, the voices' second file never asked",
               spared and [name for name, _ in asked] == ["seg.onnx", llm], [coming, asked])
         (models / llm).unlink(missing_ok=True)
+        gates[llm] = threading.Event()
         browser.execute_script(every)
         waits = offered(browser, "En attente d’un autre téléchargement.")
         got = browser.execute_script(offer) or {}
         check("asked for behind another model: the page says the voices wait for it, never that they come", waits and got["role"] is None, got)
         if waits:
             shot_themed(browser, "i1795-waiting-fr-light", "light")
+        gates.pop(llm).set()
         came = waits and wait_for(browser, lambda _: whole(models), 20)
         check("their turn come, both files whole with nothing more pressed", came, asked)
 
@@ -357,15 +372,16 @@ def voices_files_asked(now: dt.datetime) -> None:
             layout_audit(browser, "EE en dark, the voices' download cut")
             shot_themed(browser, "i1795-cut-en-dark", "dark")
         # Taken up, then cancelled: the failure is over, never said again.
-        serving.update(cut=False, seconds=1.5)
+        serving["cut"] = False
+        gates["seg.onnx"] = threading.Event()
         coming = failed and entered(browser) and wait_for(browser, lambda b: (b.execute_script(offer) or {}).get("cancel"), 5)
         if coming:
             press(browser, "voices-fetch-cancel")
-        back = coming and offered(browser, "Download")
+        back = stopped(browser, models) and coming and offered(browser, "Download")
         got = browser.execute_script(offer) or {}
         check("cut, « Try again », then « Cancel »: the offer as before, the failure not said again",
               back and got["said"].endswith("Download the voices engine once."), [coming, got])
-        serving.update(cut=True, seconds=0.0)
+        serving["cut"] = True
         failed = back and entered(browser) and offered(browser, "Try again")
         serving["cut"] = False
         asked.clear()
