@@ -27,7 +27,7 @@ Obsoletes:      summit < 0.2.0
 Provides:       summit = %{version}-%{release}
 Summary:        Records a meeting, transcribes it and writes its minutes, on your machine
 License:        GPL-3.0-only
-ExclusiveArch:  x86_64 aarch64
+ExclusiveArch:  x86_64
 %if 0%{?from_source}
 Source0:        kitokey-%{version}.tar.xz
 # llama.cpp's source at llm/PIN's tag, its sum checked by copr/srpm.sh and again by llm/build.sh.

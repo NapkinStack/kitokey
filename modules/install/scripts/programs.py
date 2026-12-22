@@ -16,12 +16,15 @@ import sys
 NO_PROGRAM = {
     "kitokey-shell": "the shell's own crate",
     "kitokey-llm-said": "the thread that reads what kitokey-llm says",
-    "kitokey-peaks": "the thread that draws a meeting's waveform",
+    "kitokey-peaks": "the thread that draws a meeting's waveform, a name the Mac's shell holds",
     "kitokey-trial": "the trial's file, .kitokey-trial",
     "kitokey-trial-meetings": "the trial's other file, .kitokey-trial-meetings",
     "kitokey-writable-": "the file that tries whether a folder can be written, .kitokey-writable-<n>",
-    "kitokey-models": "the bucket the models are downloaded from",
-    "kitokey-transcri": "kitokey-transcription's first 16 bytes, which the compiler compares at once",
+}
+# A program's name cut by the compiler, which compares 16 bytes at once, and what follows it in the whole name: the
+# start alone is no program, the whole name is one.
+CUT = {
+    "kitokey-transcri": "ption",
 }
 # The programs one system alone has, and why.
 ONLY_ON = {
@@ -32,11 +35,12 @@ ONLY_ON = {
 def missing(system, shell, held):
     """The names in the shell's program that are neither <held> nor listed above; it must name one at least."""
     known = set(held) | set(NO_PROGRAM) | {name for name, (only, _) in ONLY_ON.items() if only != system}
-    # A name between two / is a folder of the machine that built it.
-    named = {name.decode() for name in re.findall(rb"(?!(?<=/)kitokey-[a-z-]+/)kitokey-[a-z][a-z-]*", shell)}
+    # A name between two slashes, of either kind, is a folder: of an address, or of the machine that built it.
+    named = {name.decode() for name in re.findall(rb"(?!(?<=[/\\])kitokey-[a-z-]+[/\\])kitokey-[a-z][a-z-]*", shell)}
     if not named:
         return ["(none named: this is not the shell's built program)"]
-    explained = re.compile("|".join(re.escape(name) + ("" if name.endswith("-") else "(?!-)") for name in sorted(known)))
+    explained = re.compile("|".join([re.escape(name) + ("" if name.endswith("-") else "(?!-)") for name in sorted(known)]
+                                    + [f"{start}(?!{rest})" for start, rest in CUT.items()]))
     return sorted(name for name in named if not explained.match(name))
 
 

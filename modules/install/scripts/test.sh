@@ -48,7 +48,7 @@ def check(what, held, got=""):
 # program, where the compiler lays one text against the next, and each package's own making calls it on what it lays.
 PROGRAMS = os.path.join(os.path.dirname(sys.argv[1]), "scripts", "programs.py")
 BESIDE = ("kitokey-capture", "kitokey-transcription", "kitokey-voices", "kitokey-summary", "kitokey-export", "kitokey-send", "kitokey-llm")
-SHELL = b"\x7fELF\0" + b"\0".join(name.encode() for name in BESIDE) + b"listening\0kitokey-speech\0kitokey-llm-said\0"
+SHELL = b"\x7fELF\0" + b"\0".join(name.encode() for name in BESIDE) + b"listening\0kitokey-speech\0kitokey-llm-said\0kitokey-transcriCertificateEntry\0"
 def named(system, shell, held, exe=""):
     """programs.py on a package's folder: whether it is refused, and what it says."""
     with tempfile.TemporaryDirectory() as folder:
@@ -60,32 +60,26 @@ def named(system, shell, held, exe=""):
 for system, exe in (("linux", ""), ("windows", ".exe")):
     check(f"{system}: a package that holds each program its shell names is made, the Mac's kitokey-speech missing (D245)",
           named(system, SHELL, BESIDE, exe) == (0, ""), named(system, SHELL, BESIDE, exe))
-    got = named(system, SHELL, [name for name in BESIDE if name != "kitokey-voices"], exe)
-    check(f"{system}: one without kitokey-voices is refused, and it is named", got[0] == 1 and "kitokey-voices" in got[1] and "Traceback" not in got[1], got)
+    for absent in BESIDE:
+        got = named(system, SHELL, [name for name in BESIDE if name != absent], exe)
+        check(f"{system}: one without {absent} is refused, and it alone is named", got[0] == 1 and f"names {absent}" in got[1] and got[1].count("kitokey-") == 1, got)
 got = named("macos", SHELL, BESIDE)
 check("macos: kitokey-speech is asked for there", got[0] == 1 and "kitokey-speech" in got[1], got)
 got = named("linux", SHELL + b"kitokey-absent\0", BESIDE)
 check("a program no list names is refused, and it is named", got[0] == 1 and "kitokey-absent" in got[1] and "kitokey-voices" not in got[1], got)
 got = named("linux", SHELL + b"kitokey-llm-tool\0", BESIDE)
 check("one that only starts as another does is refused too", got[0] == 1 and "kitokey-llm-tool" in got[1], got)
-got = named("linux", SHELL + b"/home/a/kitokey-wt/src/main.rs\0", BESIDE)
+got = named("linux", SHELL + b"/home/a/kitokey-wt/src/main.rs\0C:\\a\\kitokey-wt\\src\\main.rs\0", BESIDE)
 check("a folder in a path is no program", got == (0, ""), got)
 got = named("linux", b"\x7fELF\0", BESIDE)
 check("a shell that names none is refused: nothing was read", got[0] == 1, got)
-# Each maker of a package, but Windows' two, run below: it reads what it laid, before the package is made.
-makers = {"kitokey.spec": ("python3 %{programs} linux %{buildroot}%{_bindir}", "%files"),
-          "deb/build.sh": ('python3 /programs.py linux "$root/usr/bin"', "dpkg-deb --build"),
-          "mac/build.sh": ('python3 "$here/../scripts/programs.py" macos "$app/Contents/MacOS"', "codesign --force"),
-          "ppa/debian/rules": ("python3 modules/install/scripts/programs.py linux $(root)/usr/bin", "override_dh_strip")}
-for maker, (call, made) in makers.items():
-    said = open(os.path.join(os.path.dirname(sys.argv[1]), maker), encoding="utf-8").read()
-    check(f"{maker} asks it before its package is made", call in said and said.index(call) < said.index(made), call)
 check("what is installed is what %files lists", installed == files, installed ^ files)
 for program in ("kitokey", "kitokey-capture", "kitokey-transcription", "kitokey-voices", "kitokey-summary", "kitokey-export", "kitokey-send"):
     check(f"{program} in /usr/bin, beside the others", f"/usr/bin/{program}" in files)
 check("the desktop entry is named as the application's id", "/usr/share/applications/com.napkinstack.Kitokey.desktop" in files)
 check("its icon, under the same name", "/usr/share/icons/hicolor/512x512/apps/com.napkinstack.Kitokey.png" in files)
 check("nothing outside /usr: the user's meetings and settings are never the package's", all(f.startswith("/usr/") for f in files), files)
+check("it is made for x86_64 alone: no sherpa-onnx is pinned for another processor of Linux (D245)", re.findall(r"^ExclusiveArch:\s+(.*)$", spec, re.M) == ["x86_64"])
 check("its licence is the repository's, GPL-3.0", re.search(r"^License:\s+GPL-3\.0-only$", spec, re.M) is not None)
 check("what it owes its third parties is in its licences' folder, from source or not (D102)",
       all(f"/usr/share/licenses/kitokey/{name}" in files for name in OWED), sorted(files))
@@ -582,7 +576,9 @@ with tempfile.TemporaryDirectory() as work:
           inside == sorted([f"Kitokey/{name.split('/')[1]}" for name in names] + [f"Kitokey/{owed}" for owed in OWED]
                            + [f"Kitokey/{laid}" for laid in LLM_LAID]), inside)
     shell_page = zipfile.ZipFile(os.path.join(out, made[0])).read("Kitokey/THIRD-PARTY-NOTICES-kitokey.html") if made else b""
-    check("each program's page is its module's, as its release left it", shell_page == b"<p>shell's crates</p>", shell_page)
+    voices_page = zipfile.ZipFile(os.path.join(out, made[0])).read("Kitokey/THIRD-PARTY-NOTICES-kitokey-voices.html") if made else b""
+    check("each program's page is its module's, as its release left it",
+          (shell_page, voices_page) == (b"<p>shell's crates</p>", b"<p>sherpa-onnx's libraries</p>"), (shell_page, voices_page))
     open(os.path.join(artefacts, "shell/kitokey.exe"), "ab").write(b"kitokey-absent\0")
     os.remove(os.path.join(out, made[0]))
     ran = subprocess.run([sys.executable, windows, artefacts, "1.2.3", out], capture_output=True, text=True)
@@ -773,7 +769,7 @@ ppa = os.path.join(os.path.dirname(sys.argv[1]), "ppa")
 rules_path = os.path.join(ppa, "debian", "rules")
 with tempfile.TemporaryDirectory() as tree:
     for name in ("LICENSE", "modules/install/notices/MPL-SOURCES.txt", "modules/install/llm/PIN", "modules/install/scripts/programs.py",
-                 "dist/transcription/THIRD-PARTY-NOTICES-kitokey-voices.html",
+                 "dist/transcription/THIRD-PARTY-NOTICES-kitokey-voices.html", "dist/transcription/kitokey-speech",
                  "dist/shell/com.napkinstack.Kitokey.desktop", "dist/shell/com.napkinstack.Kitokey.png",
                  "dist/llm/kitokey-llm", "dist/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt") + tuple(
                  f"dist/{m}/{p}" for m, p in (("shell", "kitokey"), ("capture", "kitokey-capture"),
@@ -787,6 +783,25 @@ with tempfile.TemporaryDirectory() as tree:
                          capture_output=True, text=True) if os.path.exists(rules_path) else None
     laid = {os.path.join("/", os.path.relpath(os.path.join(d, f), os.path.join(tree, "debian/kitokey")))
             for d, _, fs in os.walk(os.path.join(tree, "debian/kitokey")) for f in fs}
+    # Every maker but Windows' two, run above, on a shell naming a program it does not hold (D245): the spec's %install as
+    # rpmbuild runs it, the .deb's recipe on this tree's paths, the Mac's as far as any system goes. Each ends there.
+    install = spec.split("\n%install\n", 1)[1].split("\n%files", 1)[0]
+    for macro, value in {"%{artefacts}": "dist", "%{llm}": "dist/llm", "%{licence}": "LICENSE", "%{owed}": "modules/install/notices",
+                         "%{programs}": PROGRAMS, "%{buildroot}": "rpm", "%{_bindir}": "/usr/bin", "%{_datadir}": "/usr/share"}.items():
+        install = install.replace(macro, value)
+    deb = text(sys.argv[2]).replace("/artefacts/", "dist/").replace("/programs.py", PROGRAMS).replace("root=/tmp/package", "root=deb")
+    for file, script in (("spec.sh", install), ("deb.sh", deb), ("bin/apt-get", "#!/bin/sh\n")):
+        os.makedirs(os.path.dirname(os.path.join(tree, file)), exist_ok=True)
+        open(os.path.join(tree, file), "w", encoding="utf-8").write(script)
+    os.chmod(os.path.join(tree, "bin/apt-get"), 0o755)
+    open(os.path.join(tree, "dist/shell/kitokey"), "ab").write(b"kitokey-absent\0")
+    for maker, command in {"kitokey.spec": ["bash", "-e", "spec.sh"], "deb/build.sh": ["bash", "-euo", "pipefail", "deb.sh"],
+                           "mac/build.sh": ["bash", os.path.join(mac, "build.sh"), "dist", "1.2.3", tree],
+                           "ppa/debian/rules": ["make", "-s", "-f", rules_path, "override_dh_auto_install"]}.items():
+        stopped = subprocess.run(command, cwd=tree, capture_output=True, text=True, env={**os.environ, "PATH": f"{tree}/bin:{os.environ['PATH']}"})
+        last = [line for line in stopped.stderr.splitlines() if not line.startswith("make:")][-1:]
+        check(f"{maker}: the shell naming a program it does not hold, no package is made and it is named (D245)",
+              stopped.returncode != 0 and last and last[0].startswith("programs: the shell names kitokey-absent, "), (stopped.returncode, stopped.stderr[-600:]))
 expected = {f.replace("/usr/share/licenses/kitokey/", "/usr/share/doc/kitokey/") for f in files}
 check("the PPA's package lays what the rpm lists, its notices in its documentation's folder (D180, D102)",
       ran is not None and ran.returncode == 0 and laid == expected, ran and (ran.stderr, laid ^ expected))
