@@ -101,7 +101,7 @@ pub(crate) fn write_minutes_from(
                 return;
             }
             told(words::minutes(&words::Minutes::Unchosen, shell.language()));
-            // At « Écoute et rédaction », where who writes is chosen (D123).
+            // At « Moteurs », where who writes is chosen (D123).
             return open_window_at(app, "#/settings/listening");
         }
     };

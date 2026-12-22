@@ -16,6 +16,7 @@ pub mod engines;
 pub mod example;
 pub mod exporting;
 pub mod flac;
+pub mod folders;
 pub mod folding;
 pub mod formats;
 pub mod keys;

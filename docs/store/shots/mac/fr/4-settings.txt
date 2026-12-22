@@ -2,33 +2,78 @@ Démarrer un enregistrement
 
 La semaine dernière
 Revue produit de la semaine
-sam. 19 déc. · 14:30 
+dim. 20 déc. · 14:30 
 22 min
 Comité de pilotage T4
-jeu. 17 déc. · 11:00 
+ven. 18 déc. · 11:00 
 45 min
 Atelier Lumen, devis et planning
-mar. 15 déc. · 16:30 
+mer. 16 déc. · 16:30 
 31 min
-Plus tôt en décembre
 Atelier Lumen, cadrage du projet
-dim. 13 déc. · 10:15 
+lun. 14 déc. · 10:15 
 25 min
+Plus tôt en décembre
 Point individuel avec Hugo
-ven. 11 déc. · 14:00 
+sam. 12 déc. · 14:00 
 30 min
 Point d’équipe hebdo
-mer. 9 déc. · 09:30 
+jeu. 10 déc. · 09:30 
 25 min
 149 Mo
 ·
 6 réunions
 Réglages
 Enregistrement
-Écoute et rédaction
+Moteurs
 Partage
 Confidentialité
 Général
+Transcription
+
+Change le son en texte.
+
+Sur cet ordinateur
+Par défaut
+Rien ne quitte cet ordinateur.
+Prêt
+Whisper large v3 turbo
+Changer de modèle
+Service en ligne ou votre serveur
+Le son et le contexte de la réunion partent.
+À configurer
+Configurer…
+Langue des réunions · Détection automatique
+Voix
+
+Distingue les voix des autres.
+
+Sur cet ordinateur
+Rien ne quitte cet ordinateur.
+À télécharger
+3D-Speaker CAM++
+34 Mo
+Télécharger
+
+Distinguer les voix des autres
+Après l’appel, Kitokey demande combien de personnes parlaient, puis marque chaque voix sur les lignes de l’appel : « Voix 1 », « Voix 2 » et ainsi de suite. Sur cet ordinateur, rien ne part.
+Compte rendu
+
+Écrit le compte rendu à partir de la transcription.
+
+Sur cet ordinateur
+Par défaut
+Rien ne quitte cet ordinateur.
+Prêt
+Qwen3 8B
+Changer de modèle
+Service en ligne ou votre serveur
+Seul le texte part, jamais le son.
+À configurer
+Configurer…
+
+« Sur cet ordinateur » liste les modèles installés. Les clés d’API sont rangées dans le trousseau de clés, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord : un service de transcription reçoit le son et le contexte de vos réunions ; un service de compte rendu, seulement leur texte et leur contexte.
+
 Après un enregistrement
 Ne rien faire
 L’audio est conservé. Vous lancez la transcription quand vous voulez.
@@ -36,49 +81,6 @@ Transcrire
 Sur cet ordinateur, sans connexion.
 Transcrire, puis rédiger le compte rendu
 Tout s’enchaîne. Une notification vous prévient quand le compte rendu est prêt.
-Moteurs
-
-Pour chaque étape, choisissez qui fait le travail : un moteur sur cet ordinateur, un service en ligne ou votre propre serveur.
-
-Transcription
-Auto
-Sur cet ordinateur
-Service en ligne
-
-Aujourd’hui, Auto utilise un moteur sur cet ordinateur.
-
-Modèle de transcription
-Installé · 874 Mo · fonctionne hors connexion
- Prêt
-Langue des réunions · Détection automatique
-Compte rendu
-Moteur de rédaction
-Auto
-Par défaut
-Sur cet ordinateur
-Prêt
-Kitokey choisit le meilleur moteur de cet ordinateur. Recommandé. Rien ne part.
-Détails
-Sur cet ordinateur
-Prêt
-Privé et gratuit. Un peu plus lent.
-Détails
-Service en ligne
-En ligne
-Clé manquante
-Plus rapide. Seul le texte part, jamais le son.
-Détails
-
-Sur cet ordinateur, rien n’est envoyé
-
-Pour le compte rendu, sur cet ordinateur
-
-Enregistrer
-
-« Sur cet ordinateur » liste les modèles installés. Les clés d’API sont rangées dans le trousseau du système, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord : un service de transcription reçoit le son et le contexte de vos réunions ; un service de compte rendu, seulement leur texte et leur contexte.
-
-Distinguer les voix des autres
-Après l’appel, Kitokey demande combien de personnes parlaient, puis marque chaque voix sur les lignes de l’appel : « Voix 1 », « Voix 2 » et ainsi de suite. Sur cet ordinateur, rien ne part.
 Formats
 
 La forme dans laquelle un compte rendu est rédigé : ses sections, dans leur ordre. L’un sert par défaut ; chaque réunion peut en prendre un autre.
