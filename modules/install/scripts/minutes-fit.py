@@ -77,8 +77,8 @@ FIGURES = [
     "Le compte est FR76 3000 4000 0312 3456 7890 143, à créditer le 14/03/2027.",
 ]
 WORDS = ["Oui.", "Non.", "Ok.", "Ah."]
-# Each as many lines as the window's step of context takes (measured 2026-12-22): one more line, and it asks 4,096
-# tokens more. So little is left over, and a request grown past its allowance is seen; the short one shows it first.
+# Each close under a step of the window's context (computed 2026-12-22): 5 to 9 more lines, and it asks 4,096 tokens
+# more. So little is left over, and a request grown past its allowance is seen; the short one shows it first.
 MEETINGS = {
     "a short French meeting": [SAID[at % len(SAID)] for at in range(60)],
     "a long French meeting": [SAID[at % len(SAID)] for at in range(440)],
