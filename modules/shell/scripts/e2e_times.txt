@@ -11,7 +11,6 @@ transcription_guided 7.3
 kitokey_llm_written 5.1
 engines_ran_on 5.6
 kitokey_llm_fetched 16.1
-first_run 35.5
 first_run_ready 36.3
 first_run_screens 30.7
 context_written 24.6
@@ -86,6 +85,7 @@ text_size_kept 2.5
 menus_answer_keys 3.6
 meeting_icon_tooltips 61.1
 channel_added_from_page 16.8
+after_offered_under_first_summary 6.4
 meeting_exported 17.2
 redo_from_the_bar 14.8
 meeting_trashed 11.5

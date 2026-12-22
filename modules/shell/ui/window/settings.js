@@ -1,4 +1,6 @@
 "use strict";
+// The language just chosen in Settings (D64): focused again once the page is drawn in it.
+let focusLanguage = false;
 // The tab `#/settings/<tab>` asks for, the first otherwise (D123).
 const SETTINGS_TABS = ["recording", "listening", "sharing", "storage", "general"];
 function settingsTab() {
@@ -953,15 +955,6 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     focusLanguage = false;
     tabs.choose("general");
     document.getElementById("app-language")?.focus();
-  }
-  // From the assistant's « Choisir mon service »: the minutes' choice, in view and focused.
-  if (focusMinutes) {
-    focusMinutes = false;
-    tabs.choose("listening");
-    document.getElementById("minutes-online")?.click();
-    const minutesPick = document.getElementById("minutes-service");
-    minutesPick?.scrollIntoView({ block: "center" });
-    minutesPick?.focus();
   }
 }
 

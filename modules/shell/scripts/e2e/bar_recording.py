@@ -68,10 +68,10 @@ def bar_at_rest_then_recording(now) -> None:
         after = trace(browser, "level-me")
         check("the trace moves left a bar a reading, the newest at the right (#1179)",
               len(after) == len(before) == 40 and any(after[:-k] == before[k:] for k in (1, 2, 3)), [before, after])
-        # Each side's colour as board 5 draws it: here in the accent, the meeting in green.
+        # Each side's colour: here in the accent (board 5), the meeting in the others' voice colour, as every mark of theirs (D228, criterion 3).
         colours = browser.execute_script(
-            TOKEN_COLOUR + "return [getComputedStyle(document.querySelector('#level-me > i')).backgroundColor === token('--accent'), getComputedStyle(document.querySelector('#level-others > i')).backgroundColor === token('--ok')]")
-        check("your level in the accent, the meeting's in green (board 5)", colours == [True, True], colours)
+            TOKEN_COLOUR + "return [getComputedStyle(document.querySelector('#level-me > i')).backgroundColor === token('--accent'), getComputedStyle(document.querySelector('#level-others > i')).backgroundColor === token('--color-voice-others')]")
+        check("your level in the accent (board 5), the meeting's in the others' voice colour (D228, criterion 3)", colours == [True, True], colours)
         # What each side is recorded from, named under its level, and followed (D33).
         # Read from the page: WebKitWebDriver leaves this line out of an element's text, though drawn (shot 6-small-devices).
         named = lambda b: tuple(b.execute_script("return ['device-me', 'device-others'].map(id => document.getElementById(id).textContent)"))

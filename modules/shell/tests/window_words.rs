@@ -1,5 +1,5 @@
 //! A screen's words in both languages, the French typeset as French: a space before ? ! ; is a narrow one, before :
-//! a no-break one, never a plain space, and no straight apostrophe. Moved from `tests/words.rs` (D237), unchanged.
+//! a no-break one, never a plain space, and no straight apostrophe. Moved from `tests/words.rs` (D237).
 
 use kitokey_shell::words::{self, Language};
 
@@ -8,10 +8,9 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
     let french = words::window(Language::French);
     let english = words::window(Language::English);
     let said = [
-        french.first_run.welcome_question,
-        french.first_run.welcome_writer,
-        french.first_run.welcome_here[1],
-        french.first_run.welcome_connected[1],
+        french.first_run.first_lead,
+        french.first_run.first_silent,
+        french.first_run.first_call,
         french.settings.engine_not_here,
         french.settings.welcome_again[1],
     ];
@@ -22,15 +21,19 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
         }
         assert!(!sentence.contains('\''), "{sentence}");
     }
-    assert!(french.first_run.welcome_question.ends_with("confidentiels\u{202f}?"));
+    assert!(
+        french.first_run.first_silent.contains("entendu\u{a0}:"),
+        "{}",
+        french.first_run.first_silent
+    );
     assert!(
         french.settings.engine_not_here.contains("téléchargé\u{a0}:"),
         "{}",
         french.settings.engine_not_here
     );
-    assert_eq!(french.first_run.welcome_private[0], "Mode privé");
-    assert_eq!(english.first_run.welcome_private[0], "Private mode");
-    assert_eq!(english.first_run.welcome_connected[0], "Connected mode");
+    // D218's screen 5, its promise, in both languages.
+    assert_eq!(french.first_run.first_title, "Tout reste sur cet ordinateur.");
+    assert_eq!(english.first_run.first_title, "Everything stays on this computer.");
 }
 
 #[test]
