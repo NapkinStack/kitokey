@@ -770,6 +770,9 @@ confirm)*, since the boards are drawn at 1,280 px alone. It shares the shell's p
 after the first two, and after D239b when that one is not cut. The stores' shots are made once, last: those on main date from 2026-12-14
 and 2026-12-21, before this cycle's screens.
 
+The tab « After a recording », which D218's board 1 draws, comes with the menu in a column: in French, six tabs in a row
+take about 737 px where Settings' page is 720 px wide *(computed by D225's author, in Adwaita Sans at 15 px)*, and D123 holds them to one line.
+
 ## What needs a person
 
 | Deliverable | Who | The literal gesture |
