@@ -56,9 +56,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   made.setAttribute("role", "radiogroup");
   made.setAttribute("aria-labelledby", "after-title");
   after.append(afterTitle, made);
-  // The voices step after a call, and its question (ADR-0023, D202): on by default, ending « Moteurs », under the models.
-  // Not in « Après un enregistrement » as D201's board 6 drew it: there it pushed the models past the Store shot's frame
-  // (D123, D176), noted in the design backlog.
+  // The voices step after a call, and its question (ADR-0023, D202): on by default, under the engine that tells them (D223).
   const told = element("label", "row");
   const toldBox = element("input");
   toldBox.type = "checkbox";
@@ -554,7 +552,14 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   hereBox.append(offeredToggle, ...offeredPanel, refreshed);
   paintOffered(offered);
   const minutesStep = minutesRow(minutes, words, locked, engines, services.minutes ?? [], (job) => save({ auto: job }));
-  models.append(step, minutesStep, element("p", "says", words.models_note), told);
+  // The voices, between the two (D223): their one engine's card, then their question.
+  const voicesStep = element("div", "step");
+  const voicesTitle = element("span", "name", words.voices_step);
+  voicesTitle.id = "voices-title";
+  const { name: voicesModel, here: voicesHere, bytes } = shown.voices_model;
+  const [voicesCard] = placeCards({ job: "voices", path: "voices", words, here: { state: voicesHere ? "ready" : "download", bytes, model: voicesModel } });
+  voicesStep.append(voicesTitle, voicesCard, told);
+  models.append(step, voicesStep, minutesStep, element("p", "says", words.models_note));
 
 
   const more = element("section", "card group");

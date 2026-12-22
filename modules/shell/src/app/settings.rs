@@ -174,6 +174,26 @@ pub(crate) struct Model {
     bytes: u64,
 }
 
+/// The voices step's model as its card says it (D223).
+#[derive(serde::Serialize)]
+pub(crate) struct VoicesModel {
+    /// Its own name, the same in every language.
+    name: &'static str,
+    here: bool,
+    bytes: u64,
+}
+
+/// Here once its two files are; not listed, to download with no size.
+fn voices_model() -> VoicesModel {
+    let files = voices_listed().map(|listed| [listed.segmentation, listed.embedding]);
+    let here = |file: &model::Published| models_folder().join(model::file(file)).is_file();
+    VoicesModel {
+        name: "3D-Speaker CAM++",
+        here: files.as_ref().is_some_and(|files| files.iter().all(here)),
+        bytes: files.iter().flatten().map(|file| file.bytes).sum(),
+    }
+}
+
 /// What the settings page shows: the choices as they stand, the models on this computer, and
 /// why the file is not written when it could not be read.
 #[derive(serde::Serialize)]
@@ -193,6 +213,7 @@ pub(crate) struct SettingsShown {
     single_keys: bool,
     /// The voices step after a transcript, and its question (D202).
     voices: bool,
+    voices_model: VoicesModel,
     /// A call another application starts is offered to be recorded (D30).
     offer: bool,
     /// Kitokey starts with the user's session (D32): its entry, as the desktop reads it; on
@@ -313,6 +334,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         reminder: settings.reminder,
         single_keys: settings.single_keys,
         voices: settings.voices,
+        voices_model: voices_model(),
         offer: settings.offer,
         autostart,
         autostart_offered,
