@@ -333,14 +333,19 @@ def store_lasted(row: str) -> int:
     return 60 * int(hours[1] if hours else 0) + int(minutes[1] if minutes else 0)
 
 
-def store_shots(now: dt.datetime) -> None:
-    """CH. The stores' screenshots: the Microsoft Store's (D103), then the Mac App Store's (D140) — the same scenes at
-    2880 × 1800, one of the four 16:10 sizes App Store Connect takes for the Mac, drawn as a Retina Mac draws them: a
-    window of 1440 × 900 points on a screen of scale 2, its pixels twice as many each way, never a page zoomed (the
-    coordinator, 2026-12-19). The session's screen is set to scale 2 through Mutter's own settings for that pass alone,
-    and set back after it."""
+def store_shots_microsoft(now: dt.datetime) -> None:
+    """CH, the Microsoft Store's screenshots (D103): a scenario of its own, so the shards place it apart from the Mac
+    App Store's (#1791)."""
     print("CH. the Store's screenshots: four a language, French and English, 1920 × 1080, from meetings invented for them (D103)")
     store_pass(now, "store", (1920, 1080), "")
+
+
+def store_shots_mac(now: dt.datetime) -> None:
+    """CH, the Mac App Store's screenshots (D140): the Microsoft Store's scenes at 2880 × 1800, one of the four 16:10
+    sizes App Store Connect takes for the Mac, drawn as a Retina Mac draws them: a window of 1440 × 900 points on a
+    screen of scale 2, its pixels twice as many each way, never a page zoomed (the coordinator, 2026-12-19). The
+    session's screen is set to scale 2 through Mutter's own settings for this scenario alone, and set back after it;
+    a scenario of its own, so the shards place it apart from the Microsoft Store's (#1791)."""
     print("CH. the Mac App Store's screenshots: the same four a language at 2880 × 1800, a 1440 × 900 window on a screen of scale 2 (D140)")
     monitor_scale(2.0)
     try:

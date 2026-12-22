@@ -156,6 +156,105 @@ exit 1"#,
     check.stop();
 }
 
+/// A program that says its sentence and fails, while a child of its own keeps its streams open until
+/// `close` is there, or the folder gone: the order a loaded machine gives by chance (#916).
+const ENDS_BEFORE_ITS_STREAMS: &str = r#"echo $$ > "$here/pid"
+echo "kitokey-capture: no source could be opened: nothing to listen to" >&2
+(while [ -d "$here" ] && [ ! -e "$here/close" ]; do sleep 0.02; done) &
+exit 1"#;
+
+/// Returns once the program that wrote its number in `folder` has ended, not yet waited for.
+fn ended(folder: &Path) {
+    let given = Instant::now();
+    let state = || {
+        let pid = fs::read_to_string(folder.join("pid")).ok()?;
+        let stat = fs::read_to_string(format!("/proc/{}/stat", pid.trim())).ok()?;
+        stat.rsplit(')').next()?.trim().chars().next()
+    };
+    while state() != Some('Z') {
+        assert!(given.elapsed() < Duration::from_secs(3), "the program has not ended");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn a_check_is_said_ended_only_once_all_its_program_said_is_read() {
+    let folder = tempfile::tempdir().unwrap();
+    let check = played(folder.path(), ENDS_BEFORE_ITS_STREAMS, None);
+    ended(folder.path());
+    let seen = Instant::now();
+    let heard = check.now();
+    assert!(!heard.ended && heard.failed.is_none(), "its streams are still open: {heard:?}");
+    fs::write(folder.path().join("close"), "").unwrap();
+    let heard = once(&check, |heard| heard.ended);
+    // Said as its streams close, not at the second they are waited for at most, counted from its end first seen.
+    assert!(seen.elapsed() < Duration::from_secs(1), "said {:?} after its end", seen.elapsed());
+    assert_eq!(
+        heard.failed.as_deref(),
+        Some("kitokey-capture: no source could be opened: nothing to listen to")
+    );
+    check.stop();
+}
+
+/// Its output closes first; its sentence comes later on its error stream, after another line and before a blank one.
+const SAYS_ITS_SENTENCE_LAST: &str = r#"echo $$ > "$here/pid"
+echo "a line before" >&2
+(exec >&-; while [ -d "$here" ] && [ ! -e "$here/close" ]; do sleep 0.02; done
+echo "kitokey-capture: no source could be opened: nothing to listen to" >&2
+echo "" >&2) &
+exit 1"#;
+
+#[test]
+fn a_check_is_said_ended_with_the_last_line_said_after_its_output_closed() {
+    let folder = tempfile::tempdir().unwrap();
+    let check = played(folder.path(), SAYS_ITS_SENTENCE_LAST, None);
+    ended(folder.path());
+    std::thread::sleep(Duration::from_millis(100));
+    let heard = check.now();
+    assert!(!heard.ended && heard.failed.is_none(), "its error stream is still open: {heard:?}");
+    fs::write(folder.path().join("close"), "").unwrap();
+    let heard = once(&check, |heard| heard.ended);
+    assert_eq!(
+        heard.failed.as_deref(),
+        Some("kitokey-capture: no source could be opened: nothing to listen to")
+    );
+    check.stop();
+}
+
+/// Its error stream closes first; a device is said later on its output.
+const SAYS_A_DEVICE_LAST: &str = r#"echo $$ > "$here/pid"
+echo "kitokey-capture: no source could be opened: nothing to listen to" >&2
+(exec 2>&-; while [ -d "$here" ] && [ ! -e "$here/close" ]; do sleep 0.02; done
+echo '{"event":"device","source":"others","device":"Speaker"}') &
+exit 1"#;
+
+#[test]
+fn a_check_is_said_ended_with_the_device_said_after_its_error_stream_closed() {
+    let folder = tempfile::tempdir().unwrap();
+    let check = played(folder.path(), SAYS_A_DEVICE_LAST, None);
+    ended(folder.path());
+    std::thread::sleep(Duration::from_millis(100));
+    let heard = check.now();
+    assert!(!heard.ended && heard.failed.is_none(), "its output is still open: {heard:?}");
+    fs::write(folder.path().join("close"), "").unwrap();
+    let heard = once(&check, |heard| heard.ended);
+    assert!(heard.ended && heard.devices[1].as_deref() == Some("Speaker"), "{heard:?}");
+    check.stop();
+}
+
+#[test]
+fn a_check_whose_streams_never_close_is_said_ended_all_the_same_with_what_was_read() {
+    let folder = tempfile::tempdir().unwrap();
+    let check = played(folder.path(), ENDS_BEFORE_ITS_STREAMS, None);
+    let heard = once(&check, |heard| heard.ended);
+    assert!(heard.ended, "{heard:?}");
+    assert_eq!(
+        heard.failed.as_deref(),
+        Some("kitokey-capture: no source could be opened: nothing to listen to")
+    );
+    check.stop();
+}
+
 #[test]
 fn a_program_that_does_not_stop_is_ended_within_a_second_and_a_half() {
     let folder = tempfile::tempdir().unwrap();

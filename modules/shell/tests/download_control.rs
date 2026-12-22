@@ -58,6 +58,18 @@ fn the_files_stopped_short_are_told_once_each_until_asked_for_again() {
 }
 
 #[test]
+fn the_files_stopped_are_told_in_the_order_they_were_asked_for() {
+    // #1811: « Resume » takes them up in that order, never by name.
+    let folder = tempfile::tempdir().unwrap();
+    let files = ["ggml-second.bin", "a-first-by-name.bin"];
+    for file in files {
+        model::cancel(&folder.path().join(file));
+    }
+    model::ended(&folder.path().join(files[0]), &Err(model::Failed::Cancelled));
+    assert_eq!(model::stopped_in(folder.path()), files);
+}
+
+#[test]
 fn a_deletion_the_system_refuses_never_says_the_model_is_not_installed() {
     // D222 2: the file still on disk — no right on its folder, a program holding it —, the row says to check the folder.
     let folder = tempfile::tempdir().unwrap();

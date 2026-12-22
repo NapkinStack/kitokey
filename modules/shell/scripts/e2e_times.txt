@@ -1,6 +1,7 @@
 # Each window scenario's time, in seconds, as a full run said it (scripts/e2e_window.py's « (name: N s) »):
 # what scripts/e2e_shards.py balances the shards by, in main()'s order. Every figure measured on 2026-12-21 by
-# #1781's full attest at 2138af4a, green, its 130 scenarios; a scenario not listed counts as the median.
+# #1781's full attest at 2138af4a, green, its 130 scenarios, but the two
+# store_shots: 141 s before the Mac's pass, then 285 - 141 s (#1791); a scenario not listed counts as the median.
 model_offered 43.2
 models_listed 12.7
 list_refreshed 5.1
@@ -40,7 +41,8 @@ nothing_silent 64.7
 gestures_answer 20.8
 window_looks 17.0
 pages_seen 17.5
-store_shots 285.0
+store_shots_microsoft 141.0
+store_shots_mac 144.0
 actions_rows 2.7
 dates_mentioned 13.0
 keys_taught 15.3

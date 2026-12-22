@@ -100,9 +100,9 @@ const SILENT: &[(&str, usize, &str)] = &[
         "returns no `Result`: it cannot fail, and ends what it can — the panel's close, and a close of what opened after the panel closed",
     ),
     (
-        "model_fetch",
+        "models_resume",
         1,
-        "returns no `Result`: how the fetch goes is said where it is shown",
+        "returns no `Result`: how the fetches go is said where it is shown",
     ),
     (
         "fetch",

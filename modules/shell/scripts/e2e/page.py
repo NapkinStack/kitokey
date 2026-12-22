@@ -143,21 +143,35 @@ COVERED = ("const i = document.getElementById(arguments[0]); if (!i) return 'no 
            " const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return i.contains(e) ? null : (e?.outerHTML ?? 'nothing').slice(0, 160)")
 
 
-def readings_held(browser, command: str) -> None:
-    """The page's own `command` asked of the shell, held from now until `readings_released`: a race made certain (#906).
+def readings_held(browser, command: str, answered: bool = False) -> None:
+    """The page's own `command` asked of the shell, held from now until `readings_released`: a race made certain (#906) —
+    before the shell reads, or, `answered`, once it has, its answer alone held, `window.__answered` then true.
     The shell is still reached by a check through `window.__real`."""
     browser.execute_script(
         "if (!window.__real) { const t = window.__TAURI__, core = t.core, real = core.invoke.bind(core);"
         " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, {invoke: (c, a, o) =>"
-        " c === window.__holding && window.__hold ? window.__hold.then(() => real(c, a, o)) : real(c, a, o)});"
+        " c !== window.__holding || !window.__hold ? real(c, a, o) : !window.__late ? window.__hold.then(() => real(c, a, o))"
+        " : ((hold) => real(c, a, o).then((got) => { window.__answered = true; return hold.then(() => got); }))(window.__hold)});"
         " const top = Object.assign({}, t, {core: held}); try { window.__TAURI__ = top; } catch (x) {}"
         " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', {configurable: true, writable: true, value: top});"
         " window.__real = real; }"
-        " window.__holding = arguments[0]; window.__hold = new Promise((r) => { window.__release = r; });", command)
+        " window.__holding = arguments[0]; window.__late = arguments[1]; window.__answered = false;"
+        " window.__hold = new Promise((r) => { window.__release = r; });", command, answered)
 
 
 def readings_released(browser) -> None:
     browser.execute_script("window.__release(); window.__hold = null")
+
+
+def drawn_under(browser, act) -> None:
+    """The page drawn again with `act` done between its reading and its drawing (#1842): the reading's answer held,
+    `act`, then let through."""
+    readings_held(browser, "opened", answered=True)
+    browser.execute_script("window.drawnUnder = false; refresh().then(() => { window.drawnUnder = true; })")
+    wait_for(browser, lambda b: b.execute_script("return window.__answered"), 5)
+    act()
+    readings_released(browser)
+    wait_for(browser, lambda b: b.execute_script("return window.drawnUnder"), 5)
 
 
 def press(browser, element_id: str) -> None:
