@@ -16,6 +16,7 @@ use kitokey_shell::{
     recording::{Recording, Said},
     settings,
     summarising::{Event, Summarising},
+    telling::{self, Service, Steps, Teller},
     transcription::{Hearer, Transcription},
     words::Failure,
 };
@@ -93,6 +94,30 @@ echo '{"event":"written","file":"x"}'"#,
     .unwrap();
     while !matches!(events.recv_timeout(Duration::from_secs(10)).unwrap(), Event::Ended(_)) {}
 
+    // The voices told by a service, with a key of their own (D239).
+    let tells = folder.path().join("kitokey-voices");
+    script(&tells, "exit 1");
+    fs::write(
+        session.join("transcript.jsonl"),
+        "{\"type\":\"segment\",\"speaker\":\"others\",\"track\":\"remote\",\"start\":0.0,\"end\":1.0,\"text\":\"a\"}\n\
+         {\"type\":\"complete\",\"duration\":1.0,\"made\":\"2026-12-15T10:42:07+01:00\"}\n",
+    )
+    .unwrap();
+    let service = Teller::Service(
+        Service {
+            provider: "https://voices.example".into(),
+            model: "a-model".into(),
+        },
+        Some("a-voices-key-for-the-test".into()),
+    );
+    let told = Steps::new(tells).given(&session, 2, Some(&service), true).unwrap().unwrap();
+    told.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert!(
+        !fs::read_to_string(session.join(telling::FILE))
+            .unwrap()
+            .contains("a-voices-key-for-the-test")
+    );
+
     // A recording whose program fails, naming the session's full path as an older version did.
     let records = folder.path().join("kitokey-capture");
     script(
@@ -149,6 +174,11 @@ exit 1"#,
         (&asked["session"], &asked["host"], &asked["key"]),
         (&"2026-10-20_10-00".into(), &"openrouter.ai".into(), &true.into())
     );
+    let asked = lines.iter().find(|line| line["message"] == "shell.voices").unwrap();
+    assert_eq!(
+        (&asked["host"], &asked["model"], &asked["key"]),
+        (&"voices.example".into(), &"a-model".into(), &true.into())
+    );
     let refused = lines.iter().find(|line| line["message"] == "shell.command_failed").unwrap();
     assert_eq!(
         (&refused["failure"], &refused["detail"]),
@@ -175,7 +205,12 @@ exit 1"#,
     let failed: Vec<_> = lines.iter().map(|line| line["message"].as_str().unwrap()).collect();
     assert_eq!(failed.iter().filter(|step| **step == "shell.minutes_failed").count(), 1, "{text}");
     assert_eq!(failed.iter().filter(|step| **step == "shell.recording_failed").count(), 2, "{text}");
-    for said in ["a-key-for-the-test", "/models", &*folder.path().to_string_lossy()] {
+    for said in [
+        "a-key-for-the-test",
+        "a-voices-key-for-the-test",
+        "/models",
+        &*folder.path().to_string_lossy(),
+    ] {
         assert!(!text.contains(said), "the log holds {said:?}: {text}");
     }
 }

@@ -5,11 +5,12 @@
 //! it and starts it again; given later, it runs again on the same audio — never a transcription.
 //! Nothing waits for it: the minutes start as they did. A segment's voice is read in the order
 //! `voices/v1` sets: a person's word in the transcript, then this file when it was made on that
-//! transcript, then none.
+//! transcript, then none. A service the person agreed to may tell them instead (D239), never a
+//! confidential meeting's; why it failed is kept for the meeting's page.
 
 use std::{
-    collections::HashMap,
-    io,
+    collections::{HashMap, HashSet},
+    io::{self, BufRead, BufReader},
     path::{Path, PathBuf},
     process::{Child, Stdio},
     sync::{
@@ -25,10 +26,13 @@ use serde_json::Value;
 use tracing::{error, info};
 
 use crate::{
-    correction,
+    confidential, correction,
     model::{self, Failed},
+    providers,
     registry::Voices,
+    settings::Settings,
     store::{self, Store},
+    summarising::Cause,
     transcription::{cancel, last_line, named},
     voices::TRANSCRIPT,
 };
@@ -47,6 +51,34 @@ pub struct Model {
     pub threshold: f64,
 }
 
+/// A service that tells the voices apart, as `kitokey-voices` takes it (D238).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Service {
+    pub provider: String,
+    pub model: String,
+}
+
+/// Who tells the voices apart: this computer's engine, or a service with its key when one is kept.
+pub enum Teller {
+    Here(Model),
+    Service(Service, Option<String>),
+}
+
+/// The service that tells this meeting's voices: the one the settings name, once the user agreed to its
+/// host — or it is this computer —, never a confidential meeting's (D60). None: this computer's engine.
+pub fn service(settings: &Settings, folder: &Path) -> Option<Service> {
+    let (provider, model) = settings.voices_provider.clone().zip(settings.voices_model.clone())?;
+    let host = providers::host(&provider)?;
+    let agreed = providers::local(&provider) || settings.voices_agreed.as_ref() == Some(&host);
+    (agreed && !confidential::marked(folder)).then_some(Service { provider, model })
+}
+
+/// The keyring's account of the voices' service: apart from the minutes' and the transcription's, as
+/// one host may do each with a key of its own.
+pub fn key_account(host: &str) -> String {
+    format!("voices {host}")
+}
+
 /// How a run of the step ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Told {
@@ -54,8 +86,9 @@ pub enum Told {
     Made,
     /// Stopped by a number given again, or by Kitokey quitting: no failure.
     Stopped,
-    /// Ended without making it: its last line on the error stream.
-    Failed(String),
+    /// Ended without making it: its last line on the error stream, and its cause when the program
+    /// named one this version knows.
+    Failed(String, Option<Cause>),
 }
 
 /// Fetches the model's files that are not in `models` yet, as Whisper's are (D192): the worker
@@ -107,6 +140,19 @@ fn kept_file(folder: &Path) -> Option<Value> {
 pub fn told(folder: &Path) -> bool {
     let made = made_of(&lines(folder));
     made.is_some() && kept_file(folder).is_some_and(|kept| kept.get("told").is_some() && kept["aligned_on"].as_str() == made.as_deref())
+}
+
+/// The number of voices told on the transcript as it stands and the one asked, when they differ (D239): those the
+/// lines bear, one alone being written with no line told (`voices/v1`).
+pub fn other_number(folder: &Path) -> Option<(usize, u32)> {
+    let asked = hint(folder).filter(|_| told(folder))?;
+    let kept = kept_file(folder)?;
+    let voices: HashSet<&str> = kept["told"]
+        .as_array()?
+        .iter()
+        .filter_map(|entry| entry["voice"].as_str())
+        .collect();
+    (asked > 1 && voices.len() != asked as usize).then_some((voices.len(), asked))
 }
 
 /// The number of voices kept for the meeting, given by the person.
@@ -212,6 +258,18 @@ impl Run {
 pub struct Steps {
     program: PathBuf,
     running: Mutex<HashMap<PathBuf, Run>>,
+    /// The meetings a service failed to tell, until their step runs again.
+    failed: Arc<Mutex<HashMap<PathBuf, Option<Cause>>>>,
+}
+
+/// The cause the program's `failed` line names, its output read to its end so that it never fills.
+fn cause(output: impl io::Read) -> Option<Cause> {
+    let lines = BufReader::new(output).lines().map_while(Result::ok);
+    let failed = lines
+        .filter_map(|line| serde_json::from_str::<Value>(&line).ok())
+        .filter(|said| said["event"] == "failed")
+        .last()?;
+    Cause::of(failed["code"].as_str()?)
 }
 
 impl Steps {
@@ -219,13 +277,14 @@ impl Steps {
         Steps {
             program,
             running: Mutex::new(HashMap::new()),
+            failed: Arc::default(),
         }
     }
 
     /// A number of voices given by the person: kept, and once the transcript is complete, the
     /// step started with it — the one running stopped first. Nothing when the number is not asked.
-    /// Without a model (its files could not be fetched), the number is kept and nothing starts.
-    pub fn given(&self, folder: &Path, hint: u32, model: Option<&Model>, on: bool) -> io::Result<Option<Receiver<Told>>> {
+    /// With no teller (the model's files could not be fetched), the number is kept and nothing starts.
+    pub fn given(&self, folder: &Path, hint: u32, teller: Option<&Teller>, on: bool) -> io::Result<Option<Receiver<Told>>> {
         let complete = complete(folder);
         if !on || hint == 0 || (complete && !asked(folder, on)) {
             return Ok(None);
@@ -242,22 +301,27 @@ impl Steps {
             run.stop();
         }
         keep(folder, hint)?;
-        match model {
-            Some(model) if complete => self.start(folder, model).map(Some),
+        match teller {
+            Some(teller) if complete => self.start(folder, teller).map(Some),
             _ => Ok(None),
         }
     }
 
     /// A transcript written: the step started when a number is kept and its voices are not made on
     /// this transcript yet. Never waited for.
-    pub fn written(&self, folder: &Path, model: &Model, on: bool) -> io::Result<Option<Receiver<Told>>> {
+    pub fn written(&self, folder: &Path, teller: &Teller, on: bool) -> io::Result<Option<Receiver<Told>>> {
         let Some(kept) = kept_file(folder).filter(|_| asked(folder, on)) else {
             return Ok(None);
         };
         if !kept["hint"].is_u64() || told(folder) {
             return Ok(None);
         }
-        self.start(folder, model).map(Some)
+        self.start(folder, teller).map(Some)
+    }
+
+    /// Whether the last run on this meeting failed at the service, and its cause when it named one (D239).
+    pub fn failed(&self, folder: &Path) -> Option<Option<Cause>> {
+        self.failed.lock().unwrap().get(folder).copied()
     }
 
     /// The meetings whose step runs now, for the page's progress card (D232): a run ended, or stopped, is not.
@@ -280,21 +344,36 @@ impl Steps {
         }
     }
 
-    fn start(&self, folder: &Path, model: &Model) -> io::Result<Receiver<Told>> {
+    fn start(&self, folder: &Path, teller: &Teller) -> io::Result<Receiver<Told>> {
         let mut running = self.running.lock().unwrap();
         if let Some(run) = running.remove(folder) {
             run.stop();
         }
+        self.failed.lock().unwrap().remove(folder);
         let mut command = crate::background::command(&self.program);
-        command
-            .arg(folder)
-            .arg("--segmentation")
-            .arg(&model.segmentation)
-            .arg("--embedding")
-            .arg(&model.embedding)
-            .arg("--threshold")
-            .arg(model.threshold.to_string());
-        info!(session = %named(folder), model = %named(&model.embedding), "shell.voices");
+        command.arg(folder).env_remove("KITOKEY_PROVIDER_KEY");
+        match teller {
+            Teller::Here(model) => {
+                command
+                    .arg("--segmentation")
+                    .arg(&model.segmentation)
+                    .arg("--embedding")
+                    .arg(&model.embedding)
+                    .arg("--threshold")
+                    .arg(model.threshold.to_string());
+                info!(session = %named(folder), model = %named(&model.embedding), "shell.voices");
+            }
+            Teller::Service(Service { provider, model }, key) => {
+                command.args(["--provider", provider, "--model", model]);
+                let host = providers::host(provider).unwrap_or_default();
+                info!(session = %named(folder), host, model, key = key.is_some(), "shell.voices");
+                // In its environment alone, never its arguments.
+                if let Some(key) = key {
+                    command.env("KITOKEY_PROVIDER_KEY", key);
+                }
+            }
+        }
+        let online = matches!(teller, Teller::Service(..));
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let mut child = command
@@ -303,10 +382,11 @@ impl Steps {
             .stderr(Stdio::piped())
             .spawn()
             .inspect_err(|error| error!(detail = %error, "shell.voices_failed"))?;
-        let (Some(mut output), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
+        let (Some(output), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
             return Err(io::Error::other("the voices step could not be listened to"));
         };
-        thread::spawn(move || io::copy(&mut output, &mut io::sink()));
+        let (coded, code) = mpsc::channel();
+        thread::spawn(move || coded.send(cause(output)));
         let (last, kept) = (Arc::new(Mutex::new(String::new())), mpsc::channel());
         let (said, (done, all_read)) = (Arc::clone(&last), kept);
         thread::spawn(move || {
@@ -318,6 +398,7 @@ impl Steps {
             stopped: Arc::new(AtomicBool::new(false)),
         };
         let (waited, stopped, folder) = (Arc::clone(&run.program), Arc::clone(&run.stopped), folder.to_path_buf());
+        let failed = Arc::clone(&self.failed);
         running.insert(folder.clone(), run);
         let (tell, told) = mpsc::channel();
         thread::spawn(move || {
@@ -338,7 +419,11 @@ impl Steps {
             } else {
                 let why = last.lock().map(|said| said.clone()).unwrap_or_default();
                 error!(detail = %crate::log::without(&why, folder.parent()), status = ?status, "shell.voices_failed");
-                Told::Failed(why)
+                let cause = code.recv_timeout(Duration::from_secs(1)).ok().flatten();
+                if online {
+                    failed.lock().unwrap().insert(folder, cause);
+                }
+                Told::Failed(why, cause)
             };
             let _ = tell.send(ended);
         });

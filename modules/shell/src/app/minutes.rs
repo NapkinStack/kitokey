@@ -51,20 +51,26 @@ pub(crate) fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option
     }
 }
 
-/// The voices step's model fetched, then its run started — registered among those running before it is no longer said
+/// The voices step's service, or its model fetched, then its run started — registered among those running before it is no longer said
 /// on its way.
 pub(crate) fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, on: bool) -> std::io::Result<()> {
-    let Some(listed) = voices_listed() else {
-        tracing::error!("shell.voices_unlisted");
-        return Ok(());
+    let teller = if let Some(service) = telling::service(&shell.settings(), folder) {
+        let key = providers::host(&service.provider).and_then(|host| keys::key(&telling::key_account(&host)).ok().flatten());
+        Some(telling::Teller::Service(service, key))
+    } else {
+        let Some(listed) = voices_listed() else {
+            tracing::error!("shell.voices_unlisted");
+            return Ok(());
+        };
+        // Not fetched, the number given is kept all the same: the step runs once a transcript is written again.
+        telling::fetch(&listed, voices_store(), &models_folder())
+            .inspect_err(|failed| tracing::error!(?failed, "shell.voices_model_failed"))
+            .ok()
+            .map(telling::Teller::Here)
     };
-    // Not fetched, the number given is kept all the same: the step runs once a transcript is written again.
-    let model = telling::fetch(&listed, voices_store(), &models_folder())
-        .inspect_err(|failed| tracing::error!(?failed, "shell.voices_model_failed"))
-        .ok();
-    match (given, &model) {
-        (Some(hint), _) => shell.voices.given(folder, hint, model.as_ref(), on).map(drop),
-        (None, Some(model)) => shell.voices.written(folder, model, on).map(drop),
+    match (given, &teller) {
+        (Some(hint), _) => shell.voices.given(folder, hint, teller.as_ref(), on).map(drop),
+        (None, Some(teller)) => shell.voices.written(folder, teller, on).map(drop),
         (None, None) => Ok(()),
     }
 }

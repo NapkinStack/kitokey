@@ -158,6 +158,11 @@ pub struct Settings {
     pub single_keys: bool,
     /// The voices step after a transcript (ADR-0023, D200): on, the number of voices is asked and the step runs.
     pub voices: bool,
+    /// Who tells the voices apart when a service does (D239), as `kitokey-voices --provider` takes it, its model's
+    /// name, and the host the user agreed to send a call's sound to. None: on this computer.
+    pub voices_provider: Option<String>,
+    pub voices_model: Option<String>,
+    pub voices_agreed: Option<String>,
     /// Every window's look, the system's by default (D98).
     pub appearance: Appearance,
     /// The full window's zoom as the person left it with Ctrl + and Ctrl − (D175): opened again at it, over the
@@ -222,6 +227,9 @@ impl Default for Settings {
             folded: false,
             single_keys: true,
             voices: true,
+            voices_provider: None,
+            voices_model: None,
+            voices_agreed: None,
             appearance: Appearance::System,
             zoom: 1.0,
             language: None,
@@ -316,6 +324,9 @@ struct Written {
     folded: Option<bool>,
     single_keys: Option<bool>,
     voices: Option<bool>,
+    voices_provider: Option<String>,
+    voices_model: Option<String>,
+    voices_agreed: Option<String>,
     appearance: Option<Appearance>,
     zoom: Option<f64>,
     language: Option<String>,
@@ -358,7 +369,7 @@ impl std::fmt::Display for Unread {
 }
 
 /// The keys a settings file may hold: those a refusal names.
-const KEYS: [&str; 33] = [
+const KEYS: [&str; 36] = [
     "reminder",
     "sessions",
     "export",
@@ -383,6 +394,9 @@ const KEYS: [&str; 33] = [
     "folded",
     "single_keys",
     "voices",
+    "voices_provider",
+    "voices_model",
+    "voices_agreed",
     "appearance",
     "zoom",
     "language",
@@ -484,6 +498,9 @@ pub fn read(path: &Path) -> Result<Settings, Unread> {
     settings.transcription_provider = written.transcription_provider.filter(|named| !named.trim().is_empty());
     settings.transcription_model = written.transcription_model.filter(|named| !named.trim().is_empty());
     settings.transcription_agreed = written.transcription_agreed.filter(|named| !named.trim().is_empty());
+    settings.voices_provider = written.voices_provider.filter(|named| !named.trim().is_empty());
+    settings.voices_model = written.voices_model.filter(|named| !named.trim().is_empty());
+    settings.voices_agreed = written.voices_agreed.filter(|named| !named.trim().is_empty());
     if let Some(keep) = written.keep_audio {
         let at = line(keep.span().start);
         settings.keep_audio = match keep.get_ref() {
@@ -667,6 +684,9 @@ pub fn write_clearing(path: &Path, settings: &Settings, cleared: &[&str]) -> io:
         ),
         ("transcription_model", &settings.transcription_model, &before.transcription_model),
         ("transcription_agreed", &settings.transcription_agreed, &before.transcription_agreed),
+        ("voices_provider", &settings.voices_provider, &before.voices_provider),
+        ("voices_model", &settings.voices_model, &before.voices_model),
+        ("voices_agreed", &settings.voices_agreed, &before.voices_agreed),
         ("microphone", &settings.microphone, &before.microphone),
         (
             "microphone_description",
@@ -800,6 +820,9 @@ mod tests {
             folded,
             single_keys,
             voices,
+            voices_provider,
+            voices_model,
+            voices_agreed,
             appearance,
             zoom,
             language,

@@ -18,7 +18,9 @@ use std::{
 use kitokey_shell::{
     model::Published,
     registry::{Hint, Voices},
-    telling::{self, Model, Steps, Told},
+    settings::Settings,
+    summarising::Cause,
+    telling::{self, Model, Service, Steps, Teller, Told},
 };
 use sha2::{Digest, Sha256};
 
@@ -41,12 +43,24 @@ fn meeting(root: &Path, made: Option<&str>) -> PathBuf {
     folder
 }
 
-fn model() -> Model {
-    Model {
+fn model() -> Teller {
+    Teller::Here(Model {
         segmentation: "/models/model.onnx".into(),
         embedding: "/models/campplus.onnx".into(),
         threshold: 0.5,
-    }
+    })
+}
+
+const HOST: &str = "voices.example";
+
+fn service(key: Option<&str>) -> Teller {
+    Teller::Service(
+        Service {
+            provider: format!("https://{HOST}"),
+            model: "a-model".into(),
+        },
+        key.map(str::to_string),
+    )
 }
 
 /// A test at a time, for its whole run, from writing its script to its last start: another test's
@@ -192,7 +206,7 @@ fn the_step_that_ends_badly_says_why_with_its_last_line() {
     let _one = one_at_a_time();
     let steps = program(root.path(), "echo 'the models were refused' >&2; exit 1");
     let told = steps.given(&folder, 2, Some(&model()), true).unwrap().unwrap();
-    assert_eq!(end(&told), Told::Failed("the models were refused".into()));
+    assert_eq!(end(&told), Told::Failed("the models were refused".into(), None));
 }
 
 #[test]
@@ -427,4 +441,172 @@ fn a_number_given_without_the_models_files_is_kept_and_starts_nothing() {
     assert_eq!(telling::hint(&folder), Some(2));
     thread::sleep(Duration::from_millis(300));
     assert!(runs(root.path()).is_empty());
+}
+
+/// The settings once the service is chosen, the host agreed to being `agreed`.
+fn chosen(provider: &str, agreed: Option<&str>) -> Settings {
+    Settings {
+        voices_provider: Some(provider.into()),
+        voices_model: Some("a-model".into()),
+        voices_agreed: agreed.map(str::to_string),
+        ..Settings::default()
+    }
+}
+
+#[test]
+fn the_service_tells_the_voices_only_once_its_host_is_agreed_to() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    let address = format!("https://{HOST}");
+    assert_eq!(telling::service(&Settings::default(), &folder), None, "on this computer by default");
+    assert_eq!(telling::service(&chosen(&address, None), &folder), None);
+    assert_eq!(telling::service(&chosen(&address, Some("api.elsewhere.example")), &folder), None);
+    let agreed = telling::service(&chosen(&address, Some(HOST)), &folder);
+    assert_eq!(
+        agreed,
+        Some(Service {
+            provider: address.clone(),
+            model: "a-model".into()
+        })
+    );
+    // An address that names no host is no service, whatever was agreed to.
+    assert_eq!(telling::service(&chosen("precision", None), &folder), None);
+    let unnamed = Settings {
+        voices_model: None,
+        ..chosen(&address, Some(HOST))
+    };
+    assert_eq!(telling::service(&unnamed, &folder), None);
+}
+
+/// D60: said confidential, its voices are told on this computer whatever Settings chose — a service at
+/// this computer's own address included, as for its transcript.
+#[test]
+fn a_confidential_meeting_s_voices_are_never_told_by_a_service() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    fs::write(folder.join("session.json"), "{}").unwrap();
+    let (elsewhere, here) = (
+        chosen(&format!("https://{HOST}"), Some(HOST)),
+        chosen("http://127.0.0.1:9000", None),
+    );
+    assert!(telling::service(&elsewhere, &folder).is_some() && telling::service(&here, &folder).is_some());
+    kitokey_shell::confidential::mark(&folder, true).unwrap();
+    assert_eq!(telling::service(&elsewhere, &folder), None);
+    assert_eq!(telling::service(&here, &folder), None);
+}
+
+#[test]
+fn a_service_is_started_with_its_address_and_model_its_key_in_the_environment_alone() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    let _one = one_at_a_time();
+    let steps = program(
+        root.path(),
+        &format!("echo \"key=$KITOKEY_PROVIDER_KEY\" >> \"$1/../keys\"\n{WRITES}"),
+    );
+    let told = steps
+        .given(&folder, 2, Some(&service(Some("a-key-of-the-test"))), true)
+        .unwrap()
+        .unwrap();
+    assert_eq!(end(&told), Told::Made);
+    let told = steps.given(&folder, 3, Some(&service(None)), true).unwrap().unwrap();
+    assert_eq!(end(&told), Told::Made);
+    let asked = |hint| format!("{} --provider https://{HOST} --model a-model hint={hint}", folder.display());
+    assert_eq!(runs(root.path()), [asked(2), asked(3)], "the arguments never hold the key");
+    assert_eq!(
+        fs::read_to_string(root.path().join("keys")).unwrap(),
+        "key=a-key-of-the-test\nkey=\n"
+    );
+}
+
+/// Why a service did not tell the voices is kept for the meeting's page until its step runs again; the number
+/// given and the transcript stay as they were.
+#[test]
+fn a_service_that_fails_says_its_cause_until_the_step_runs_again() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    let transcript = fs::read(folder.join("transcript.jsonl")).unwrap();
+    let _one = one_at_a_time();
+    let refused = |code: &str| {
+        format!("echo '{{\"event\":\"hearing\"}}'\necho '{{\"event\":\"failed\"{code}}}'\necho 'the service refused' >&2\nexit 1")
+    };
+    let steps = program(root.path(), &refused(r#","code":"provider.no_credit""#));
+    assert_eq!(steps.failed(&folder), None);
+    let told = steps.given(&folder, 2, Some(&service(None)), true).unwrap().unwrap();
+    assert_eq!(end(&told), Told::Failed("the service refused".into(), Some(Cause::NoCredit)));
+    assert_eq!(steps.failed(&folder), Some(Some(Cause::NoCredit)));
+    assert_eq!(kept(&folder), serde_json::json!({"contract": "voices/v1", "hint": 2}));
+    assert_eq!(fs::read(folder.join("transcript.jsonl")).unwrap(), transcript);
+    // A failure with no code, or one this version does not know: failed all the same, no cause named.
+    for code in ["", r#","code":"provider.of_tomorrow""#] {
+        program(root.path(), &refused(code));
+        let told = steps.given(&folder, 2, Some(&service(None)), true).unwrap().unwrap();
+        assert_eq!(end(&told), Told::Failed("the service refused".into(), None));
+        assert_eq!(steps.failed(&folder), Some(None));
+    }
+    // Run again, it is no longer failed: neither while it runs, nor once made.
+    program(root.path(), &format!("sleep 1\n{WRITES}"));
+    let told = steps.given(&folder, 2, Some(&service(None)), true).unwrap().unwrap();
+    assert_eq!(steps.failed(&folder), None);
+    assert_eq!(end(&told), Told::Made);
+    assert_eq!(steps.failed(&folder), None);
+}
+
+/// Neither a run stopped by a number given again, nor one of this computer's engine, which is logged alone.
+#[test]
+fn a_run_stopped_or_one_of_this_computer_is_not_said_failed() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    let _one = one_at_a_time();
+    let steps = program(root.path(), "sleep 5");
+    let told = steps.given(&folder, 2, Some(&service(None)), true).unwrap().unwrap();
+    steps.end();
+    assert_eq!(end(&told), Told::Stopped);
+    assert_eq!(steps.failed(&folder), None);
+    program(root.path(), "echo 'the models were refused' >&2; exit 1");
+    let told = steps.given(&folder, 2, Some(&model()), true).unwrap().unwrap();
+    assert_eq!(end(&told), Told::Failed("the models were refused".into(), None));
+    assert_eq!(steps.failed(&folder), None);
+}
+
+/// Read from the file, so that it is still said once Kitokey is started again.
+#[test]
+fn another_number_of_voices_told_than_the_one_asked_is_said_with_both() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    let told = |hint: &str, voices: &[&str], aligned_on: &str| {
+        let told: Vec<_> = voices
+            .iter()
+            .enumerate()
+            .map(|(at, voice)| serde_json::json!({"track": "remote", "start": at as f64, "voice": voice}))
+            .collect();
+        let file = format!(
+            r#"{{"contract":"voices/v1","hint":{hint},"aligned_on":"{aligned_on}","made":"{MADE}","told":{}}}"#,
+            serde_json::Value::from(told)
+        );
+        fs::write(folder.join(telling::FILE), file).unwrap();
+    };
+    assert_eq!(telling::other_number(&folder), None, "no file");
+    telling::keep(&folder, 3).unwrap();
+    assert_eq!(telling::other_number(&folder), None, "not told yet");
+    told("3", &["1", "2", "1"], MADE);
+    assert_eq!(telling::other_number(&folder), Some((2, 3)));
+    told("2", &["1", "2", "3"], MADE);
+    assert_eq!(telling::other_number(&folder), Some((3, 2)));
+    told("2", &["1", "2", "1"], MADE);
+    assert_eq!(telling::other_number(&folder), None, "the number asked");
+    // One voice is written with no line told (voices/v1), and a number of none asks nothing.
+    told("1", &[], MADE);
+    assert_eq!(telling::other_number(&folder), None);
+    told("null", &["1", "2"], MADE);
+    assert_eq!(telling::other_number(&folder), None);
+    told("3", &["1", "2"], "2026-12-14T09:00:00+01:00");
+    assert_eq!(telling::other_number(&folder), None, "told on another transcript");
+}
+
+#[test]
+fn the_voices_key_is_kept_apart_from_the_transcription_s_and_the_minutes() {
+    let account = telling::key_account(HOST);
+    assert_ne!(account, HOST);
+    assert_ne!(account, kitokey_shell::transcription::key_account(HOST));
 }

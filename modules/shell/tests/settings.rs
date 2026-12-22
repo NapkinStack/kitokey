@@ -536,6 +536,32 @@ fn a_transcription_service_is_named_as_the_minutes_one_is() {
 }
 
 #[test]
+fn a_service_for_the_voices_is_named_as_the_transcription_one_is() {
+    let named =
+        written("voices_provider = \"https://voices.example\"\nvoices_model = \"a-model\"\nvoices_agreed = \"voices.example\"\n").unwrap();
+    assert_eq!(named.voices_provider.as_deref(), Some("https://voices.example"));
+    assert_eq!(named.voices_model.as_deref(), Some("a-model"));
+    assert_eq!(named.voices_agreed.as_deref(), Some("voices.example"));
+    // The voices themselves stay on or off by their own setting, and blank names none.
+    assert!(named.voices);
+    assert_eq!(written("voices_provider = \" \"\n").unwrap().voices_provider, None);
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settings.toml");
+    write(&path, &named).unwrap();
+    assert_eq!(read(&path).unwrap(), named);
+    // Back on this computer: the service leaves the file, the host agreed to stays.
+    let here = Settings {
+        voices_provider: None,
+        voices_model: None,
+        ..named
+    };
+    write(&path, &here).unwrap();
+    assert_eq!(read(&path).unwrap(), here);
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(!text.contains("voices_provider") && !text.contains("voices_model"), "{text}");
+}
+
+#[test]
 fn welcomed_is_false_until_written_and_kept_by_every_other_write() {
     // Absent is not welcomed yet: the first start's file, written by the autostart, says nothing of it.
     assert!(!Settings::default().welcomed);
