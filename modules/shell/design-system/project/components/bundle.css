@@ -119,6 +119,8 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 /* The radio, the name and the state from their row's top, not on a baseline: on one, WebKitGTK drew sibling cards 2 and 3 px
    apart — a state with a glyph beside one without (D157). */
 .engine-card .name { align-self: start; font-weight: 600; }
+/* No « Par défaut » after it, the name takes the chip's column and its gap too: « Service en ligne ou votre serveur » on one line. */
+.engine-card label > .name:not(:has(+ .default)) { grid-column: 2 / -1; }
 .engine-card .where { grid-row: 2; }
 .engine-card .where { grid-column: 2 / -1; color: var(--color-text-soft); font-size: var(--fs-small); }
 /* Its state a chip under its name; « Par défaut » a chip at the name's end. */
