@@ -526,9 +526,11 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
             " return {tag: e.tagName.toLowerCase(), role: e.getAttribute('role'), now: e.getAttribute('aria-valuenow'),"
             " share: e.querySelector('.share')?.textContent ?? '', bar: !!e.querySelector('.done'), text: e.textContent.trim(),"
             " box: [r.x + scrollX, r.y + scrollY, r.width, r.height], focused: document.activeElement === e,"
-            " cancel: document.getElementById('model-fetch-cancel')?.getAttribute('aria-label') ?? null, side: side()};"
+            " cancel: document.getElementById('model-fetch-cancel')?.getAttribute('aria-label') ?? null, side: side(), drawn: drawn()};"
             " function side() { const s = document.getElementById('engines-arriving'); if (!s?.offsetParent) return null; const by = (n) => document.getElementById(n?.getAttribute('aria-describedby') ?? '')?.textContent ?? null;"
-            " return [s.innerText, s.title, by(s), by(document.getElementById('engines-cancel'))] }")
+            " return [s.innerText, s.title, by(s), by(document.getElementById('engines-cancel'))] }"
+            " function drawn() { const s = document.getElementById('engines-arriving'), what = s?.querySelector('.what'); if (!what) return null;"
+            " return [getComputedStyle(s).backgroundColor, getComputedStyle(s.closest('.sidebar')).backgroundColor, getComputedStyle(what).animationName] }")
     with window as browser:
         browser.set_window_size(1100, 800)
         browser.execute_script("location.hash = '#/settings/listening'")
@@ -565,6 +567,8 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
                                  and s["side"][1] == "Vous pouvez déjà enregistrer." for s in seen), seen[:3])
         check("D222 c3: that recording already works is the line's description and its « Annuler »'s, said to a keyboard and a screen reader, not on hover alone",
               bool(seen) and all(s["side"][2:] == ["Vous pouvez déjà enregistrer."] * 2 for s in seen), seen[:3])
+        check("D222 c3: the sidebar's line on a ground of its own, its words never faded (D218's screen 9)",
+              bool(seen) and all(s["drawn"] and s["drawn"][0] != s["drawn"][1] and s["drawn"][2] == "none" for s in seen), [s["drawn"] for s in seen[:3]])
         back = wait_for(browser, lambda b: (lambda g: g and g["tag"] == "button" and g["role"] is None)(b.execute_script(read)), 15)
         after = browser.execute_script(read) or {}
         check("D174 c1: the fetch cut by the server, the same button back with its verb, in its box (± 1 px), the focus on it",

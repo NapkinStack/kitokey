@@ -331,8 +331,10 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .fetch > :not(.fetch-size) { flex: none; }
 .fetch > .fetch-size { color: var(--color-text-soft); font-size: var(--fs-small); font-variant-numeric: tabular-nums; min-width: 0; text-align: end; }
 .fetch > .fetch-slot { width: 32px; flex: none; }
-.arriving { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--color-surface); font-size: var(--fs-small); }
-.arriving > .what { flex: 1 1 0; min-width: 0; }
-.arriving > .share { font-variant-numeric: tabular-nums; }
-.arriving > .track { flex-basis: 100%; height: 4px; border-radius: 2px; background: var(--color-divider); overflow: hidden; }
-.arriving > .track > .done { display: block; height: 100%; width: 0; background: var(--color-accent); }
+.engines-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); font-size: var(--fs-small); }
+.engines-line > svg { color: var(--color-accent); }
+.engines-line[data-kind="stopped"] > svg { color: var(--color-warning); }
+.engines-line > .what { flex: 1 1 0; min-width: 0; }
+.engines-line > .share { font-variant-numeric: tabular-nums; }
+.engines-line > .track { flex-basis: 100%; height: 4px; border-radius: 2px; background: var(--color-divider); overflow: hidden; }
+.engines-line > .track > .done { display: block; height: 100%; width: 0; background: var(--color-accent); }
