@@ -237,13 +237,38 @@ deliverables:
     module: transcription
     state: ready          # entered 2026-12-22, decided by the decider: replaces the engine D238 delivered; before D239
     acceptance:
-      - "Given a meeting whose `voices.json` holds a number of 2 or more, when the voices step runs with a service's address and model, its key, if any, read from the environment as transcription's is (ADR-0013), then one request asks for the voices at `<address>/audio/transcriptions`, and its turns go through the one alignment into a valid `voices/v1` naming the service's host and model, whether the voices come on `words[]` alone, on `segments[]` or on `speaker_segments[]`, as `speaker` or `speaker_id`, a number or a text; words of one voice that follow each other within 0.8 s are one turn, so that a line takes the voice that covers it most and not that of its longest word; `transcript.jsonl` is the same byte for byte and no file of `contracts/voices/v1` changes; held by the module's tests against a fake service answering each shape, red on main today"
-      - "Given the request the fake service received, when it is read, then it holds the call's track alone, as one FLAC that reads back to the same 16-bit samples (one WAV at an address known to take no FLAC), the model, and the fields that ask for voices — Mistral's own at Mistral's address, OpenRouter's at any other —, with the number of voices only at an address whose documentation takes it; no sound of the microphone's track, no name, title, context, language, transcript, folder name nor sample of a known voice; a number of 1 sends nothing; the key is in the request's header and in no file or log; an address without TLS is refused unless it is this computer's, and a redirect is not followed; held by the module's tests"
+      - "Given a meeting whose `voices.json` holds a number of 2 or more, when the voices step runs with a service's address and model, its key, if any, read from the environment as transcription's is (ADR-0013), then one request asks for the voices at `<address>/audio/transcriptions`, and its turns go through the one alignment into a valid `voices/v1` naming the service's host and model, whether the voices come on `words[]` alone, on `segments[]` or on `speaker_segments[]`, as `speaker` or `speaker_id`, a number or a text; words, or segments, of one voice that follow each other within 0.8 s are one turn, so that a line takes the voice that covers it most and not that of its longest word; `transcript.jsonl` is the same byte for byte and no file of `contracts/voices/v1` changes; held by the module's tests against a fake service answering each shape, red on main today"
+      - "Given the request the fake service received, when it is read, then it holds the call's track alone, as one FLAC that reads back to the same 16-bit samples (one WAV at Mistral's address, whose pages do not say that it takes FLAC), the model, and the fields that ask for voices — Mistral's own at Mistral's address, OpenRouter's at any other —, with the number of voices only at an address whose documentation takes it; no sound of the microphone's track, no name, title, context, language, transcript, folder name nor sample of a known voice; a number of 1 sends nothing; the key is in the request's header and in no file or log; an address without TLS is refused unless it is this computer's, and a redirect is not followed; held by the module's tests"
       - "Given the text the service wrote of the call, when the step ends, well or not, then no word of it is in the meeting's folder, the log or the program's output; held by the module's tests, which search for the fake service's words"
-      - "Given an answer read whole where no voice is told, when the step ends, then it fails as `provider.no_voices`; given HTTP 413, HTTP 400 whose error type is Mistral's `invalid_request_prompt_too_long`, or a sound over the size known for the address, refused before anything is sent, as `provider.too_long`; given any other HTTP 400 or 422, as `provider.refused_request`, which names no cause, the service's own words in the log alone; given a key refused, no credit, too many requests, no answer in time (HTTP 408, 504 and 524 among them), a service that is down, or an answer that cannot be read, a voice without its times among them, with the reason `transcript/v1` lists for it; each time nothing is sent again by itself, `voices.json` keeps the number given and the transcript is whole; run again, it tells the voices; held by the module's tests"
+      - "Given an answer read whole where no voice is told, when the step ends, then it fails as `provider.no_voices`; given HTTP 413, HTTP 400 whose error type is Mistral's `invalid_request_prompt_too_long`, or a sound over the size known for the address, refused before anything is sent, as `provider.too_long`; given any other HTTP 400 or 422, as `provider.refused_request`, which names no cause, the service's own words in the log alone; given no answer in time, HTTP 408, 504 and 524 among them, as `provider.too_slow`; given an answer that cannot be read, a voice without its times among them, as `provider.failed`; given HTTP 404, as `provider.unknown_model`; given a redirect, as `provider.redirected`; given a key refused, no credit, too many requests or a service that is down, with the reason `transcript/v1` lists for it; each time nothing is sent again by itself, `voices.json` keeps the number given and the transcript is whole; run again, it tells the voices; held by the module's tests"
       - "Given `kitokey-voices --test` with a service's address and model, when it runs, then it sends a few seconds of speech of the program's own, nothing of a meeting, asks for voices as the step does, writes no file, and ends well only if a voice is told, else with the step's own reasons on its output's last line; held by the module's tests, red on main today"
       - "Given a service that tells another number of voices than the one given, when the step ends, then the voices are written as told, and the program's `written` line says how many there are; held by the module's tests"
-      - "Given the merge, when the module's sources, tests, manifest and README are read, then nothing of pyannoteAI's service is left, its upload address, its job and its deletions with it, the local segmentation model keeping its name; and the README says of the `failed` line's reasons which are `transcript/v1`'s and which are this program's own; held by the sheet's scenario that reads them"
+      - "Given the merge, when the module's sources, tests, manifest and README are read, then nothing of pyannoteAI's service is left, its upload address, its job and its deletions with it, the local segmentation model keeping its name; and the README says of the `failed` line's reasons which are `transcript/v1`'s, which are this program's own, and that it departs from `transcript/v1` for HTTP 408, 504 and 524 and for a voice without its times; held by the sheet's scenario that reads them"
+  - id: D241
+    title: "A model is changed by the signed list alone: the list is kept, it rules every step, and a model that leaves it serves until its replacement is here"
+    module: shell
+    state: ready          # entered 2026-12-22, decided by the decider: changing a model must be quick; after D243, and after D223 to D226 are merged
+    acceptance:
+      - "Given a newer signed list taken when Settings opens, when Kitokey is quit and started again with no network, then that list, kept on disk with its signature and verified again before it is read, rules the minutes', the voices' and the online models as it does Whisper's; when the kept list is missing, altered or does not read, or when the list shipped with an update was signed later, the shipped one rules; an older list is still refused (D221); held by the shell's tests with a test key, red on main today"
+      - "Given a minutes model of the list on this computer, when `kitokey-llm` is started with it, then it is started for one request at a time, with that entry's own `context`, `sampling` and `reasoning` when it has them, and as today when it has none; an entry whose `engine` asks for a later llama.cpp than the one installed is neither offered nor recommended, and the rest of the list is kept; held by the shell's tests with a stand-in engine, red on main today"
+      - "Given a list whose minutes' and online models are all others, when the shell's tests read it in place of the shipped one, then they pass, and no file of `src/`, `tests/` or `scripts/` names a local minutes model's file of the shipped list; held by a test that searches for those names, red on main today"
+      - "Given a minutes model or the voices' files on disk, when the list no longer recommends them and what it recommends is not whole on disk, then the step still runs with the ones on disk, the settings their entry gave kept with them, nothing waits and nothing is fetched without a gesture; once the new one is whole, the next meeting is made with it; held by the shell's tests and the e2e, red on main today"
+      - "Given that a newer model is recommended and not here, when Settings' engines are drawn, then the step's block says once that a newer model is available, with its size and D222's download control, and a model file that left the list is shown with its size and can be deleted as D222 says, in both languages and by keyboard, axe-core finding no violation; held by the e2e and `tests/words.rs`, red on main today"
+  - id: D242
+    title: "The minutes on this computer are written by models of the 2026 generation: Qwen3.5-4B, Gemma 4 12B or Gemma 4 26B-A4B, by the computer's memory"
+    module: shell
+    state: ready          # entered 2026-12-22, decided by the decider: models of the latest generation, chosen for the users' computers; by the list alone, after D241
+    acceptance:
+      - "Given the signed list, when it is read, then its minutes models on this computer are Qwen3.5-4B, Gemma 4 12B QAT and Gemma 4 26B-A4B QAT, no Qwen3 among them, each with the bytes and the SHA-256 of its table row in this cycle, an address that names its revision and never `main`, and the memory it needs; the pull request changes no file of `src/` nor `ui/`; held by the registry's tests, which refuse a minutes model whose address names no revision, red on main today, and the sheet reading the diff"
+      - "Given a computer that reports 8, 16, 24 or 32 GB, when « Recommended » is read, then it is Qwen3.5-4B at 8 GB, Gemma 4 12B at 16 and 24 GB, and Gemma 4 26B-A4B at 32 GB; given a model file the store signs but does not hold (HTTP 404), then it comes from Hugging Face and no screen says so; held by the shell's tests, the memory and the hosts stood in"
+      - "Given the repository's three invented meetings (`modules/platform/bench/meeting.txt`, and the French and English examples of `modules/shell/scripts/example.py`) as transcripts, when `kitokey-summary` and `kitokey-llm` write each one's minutes with the three new models and with Qwen3-8B, on any machine, a rented one included, then a table in the pull request gives for each the facts wrong or invented (a name, a number, a date, a decision, an owner), the decisions and tasks missing, and the words in another language; a model that fails to write one, or invents more than Qwen3-8B over the three, does not enter the list and the decider is told; the time taken is not judged; held by the sheet, read before the list is signed"
+      - "Given the merge, when the documents that name the minutes' model are read, then ADR-0020 carries the amendment said in this cycle's notes, the stores' listings, `docs/support.md` and `modules/install/README.md` say the new models and sizes, and the licences « À propos » opens name the two models' licence, Apache-2.0; held by the sheet's scenario that reads them"
+  - id: D243
+    title: "Qwen3's own settings are sent to Qwen3 alone, so that a later Qwen takes those the list gives"
+    module: summary
+    state: ready          # entered 2026-12-22, the coordinator's proposal, to confirm: the one part of D241 outside the shell; before D241
+    acceptance:
+      - "Given an engine of this computer asked with a model named `Qwen3.5-4B-Q4_K_M.gguf` or `qwen3.5:4b`, when the request is read, then it holds none of the sampling values Qwen gives for Qwen3; with `Qwen3-8B-Q4_K_M.gguf` or `qwen3:8b`, it holds them as today; held by `tests/shaped.rs`, red on main today for the first two"
 ---
 
 # Cycle 19 — Kitokey ready by itself
@@ -275,6 +300,7 @@ flowchart LR
     R["R · D233 to D237<br/>the shell's big files split"]:::clean
     S["S · D202 D208 D130<br/>from cycle 18, merged first"]:::carried
     V["V · D238, D240, D239<br/>voices by an online service"]:::online
+    M["M · D243, D241, D242<br/>the list rules, 2026 models"]:::lot
     S --> R
     R --> A1
     R --> B1
@@ -283,6 +309,7 @@ flowchart LR
     A1 --> A2 --> C
     A1 --> B1 --> B2
     B1 --> V
+    B2 --> M
     D218 -.-> A2
     D218 -.-> B1
     D218 -.-> C
@@ -299,8 +326,8 @@ flowchart LR
 **Legend** — amber: the drawing every screen waits on · green: the lots that make Kitokey ready by itself · blue:
 the testers' builds, independent · grey: the window's polish, first to cut · violet: the shell's big files split
 first, behaviour unchanged · teal: cycle 18's three, carried with their pull requests open · crimson: what sends the
-call's sound out, only on the person's choice; in that order, and D239 alone waits for B1. A plain arrow: merged
-before; dotted: built to its accepted screens.
+call's sound out, only on the person's choice; in that order, and D239 alone waits for B1. In M, D243 waits for
+nothing. A plain arrow: merged before; dotted: built to its accepted screens.
 
 ## Goal
 
@@ -336,6 +363,10 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 | V2 | D240 | transcription | that engine replaced by any service of transcription's route | 1,200 lines, about half of them D238's engine and tests leaving |
 | V3 | D239a | shell | the voices step by a service: what may leave and when, a confidential meeting, its failures and the number on the meeting's page | 900 lines |
 | V4 | D239b | shell | Settings' card, its form, the trial, the warning, the key; `privacy.md` and the listings | 900 lines |
+| M1 | D243 | summary | Qwen3's settings for Qwen3 alone | 40 lines |
+| M2 | D241a | shell | the kept list, its fields, the tests by rule | 750 lines, about 20 files |
+| M3 | D241b | shell | the model that leaves: it serves, the newer one is said, the old one deleted | 500 lines, about 15 files |
+| M4 | D242 | shell | the three models, the minutes read before signing, the documents | 350 lines, most of them documents |
 
 Order: D202, D208 and D130, carried from cycle 18 with their pull requests open, merge first, before R1 or R splits a
 file they change. Then R1, then R: its four splits on one branch, one pull request, one sheet and one attest (the decider,
@@ -344,7 +375,8 @@ file branches after the split is merged. D218 first, the coordinator's mock-up, 
 day (no screen of its own) and merges before A2 and B1; A2's D221 needs no screen and starts after A1, its D222 once
 D218 is answered. B2 after B1. C after A2 (it shows A2's downloads). W is independent and starts the first day. E
 needs D218, and D232 needs D202 merged. V2 is another module and waits for no lot; V3
-comes after V2, V4 after V3 and B1. Six shell lots share the window's end-to-end slot: A1, A2, B1 and C take it first.
+comes after V2, V4 after V3 and B1. M1 is another module too and waits for no lot; M2 comes after B2 and M1, then M3,
+then M4. V3, V4, M2 and M3 change the same files of the shell, so they are merged one after the other. Six shell lots share the window's end-to-end slot: A1, A2, B1 and C take it first.
 
 ## Deliverables
 
@@ -497,8 +529,8 @@ Sources: [1] [speech to text](https://openrouter.ai/docs/guides/overview/multimo
   only reads FLAC today; it would write it with `libflac-sys`, which `capture` ships (ADR-0016) and this module's
   tests use. On the call's side of the app's two example meetings, at 16,000 samples a second, FLAC takes 6.8 and 8.1 kB
   a second against 32 (measured with ffmpeg, 2026-12-22): 25 MB hold about 50 to 60 minutes instead of 13. Those
-  voices are synthetic and their silences clean, so a real call may hold less. Mistral's pages do not say whether a file
-  sent may be FLAC: D240's author checks it at the source, and sends WAV there if it may not.
+  voices are synthetic and their silences clean, so a real call may hold less. Mistral's pages do not say that a
+  file sent may be FLAC: WAV goes there, where a file may weigh 2 GB.
 - **No proposed service is sure to take an hour.** OpenRouter's 60 s of processing may stop a long call before its size
   does. Mistral's pages disagree: they say that [more than an hour is supported](https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-files),
   but their example counts 750 tokens for 34 s of sound, which would fill the 65,536 in about 50 minutes, and
@@ -539,6 +571,92 @@ D239b Settings *(framer, to confirm)*. D238 took 1,346 lines and #1826 took 1,03
 request of it would be near 1,800. D239a changes nothing for the person until D239b lets them choose a service. Not
 known: how well any of these services tells French voices apart.
 
+### D241, D242, D243
+
+Entered on 2026-12-22, decided by the decider in their conversation with the coordinator: the models offered are of the
+latest generation; changing one must be quick; the users' computers are the reference, not the team's laptop; Cloudflare
+R2 keeps only the models most people download, under 10 GB in all, and the others come from Hugging Face; the large
+local models may be offered from there. The end date does not move. What follows is the coordinator's proposal,
+confirmed by the approval of this framing.
+
+**What a change of model costs today** (read in #1821's head, 83e3717c). A list read again rules Whisper's models alone
+and is forgotten when Kitokey quits. The minutes' and the voices' models are read from the list built in (`src/llm.rs`,
+`src/app/models.rs`, `src/app/minutes.rs`); the online ones are in the list, and no code reads them before D224. The
+context, 40,960 tokens, is Qwen3's, written in `src/llm.rs`. When « Recommended » changes, the minutes wait for the new
+file, and the old one can no longer be deleted from Settings.
+
+- **D241 is two pull requests**: the kept list, its fields and the tests (criteria 1 to 3), then the model that leaves
+  (criteria 4 and 5). No server, no catalogue, no download without a gesture. Four optional fields, each for a need met
+  here: `context`, since Qwen3's is no longer everyone's; `reasoning`, since Qwen3.5 thinks by default and its thinking
+  counts in the 4,096 tokens of an answer; `sampling`, since Qwen3.5's file carries none, where Gemma's do and the engine
+  reads them; `engine`, for a model that needs a later llama.cpp. b12774 has the options they set [1].
+- **One request at a time**: b12774 opens four by default. They share Qwen3's room, but each adds its own window with
+  Gemma: about 1.0 GB more for the 12B (calculated).
+- **The default Whisper model stays the build's own** (ADR-0010 decision 4) *(framer, to confirm)*: a list that puts
+  another first is refused as today. Replacing Whisper needs a new engine, so a release, in any case.
+- **D243 is apart because a deliverable has one module.** `modules/summary/src/provider.rs` sends Qwen3's sampling to
+  every name that holds « qwen3 », Qwen3.5's too, and a request's values win over the engine's. About 40 lines.
+
+**The three models of D242**, read at the source on 2026-12-22, no model downloaded:
+
+| Model | File, at its revision | Bytes | SHA-256 | Licence |
+|---|---|---|---|---|
+| Qwen3.5-4B [2] | `unsloth/Qwen3.5-4B-GGUF`, `e87f176479d0855a907a41277aca2f8ee7a09523`, `Qwen3.5-4B-Q4_K_M.gguf` | 2,740,937,888 | `00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4` | Apache-2.0 [5] |
+| Gemma 4 12B QAT [3] | `google/gemma-4-12B-it-qat-q4_0-gguf`, `29d097773436b69ff9feafd636ab4cf873786537`, `gemma-4-12b-it-qat-q4_0.gguf` | 6,975,879,296 | `93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b` | Apache-2.0 [6] |
+| Gemma 4 26B-A4B QAT [4] | `google/gemma-4-26B-A4B-it-qat-q4_0-gguf`, `d1c082be9cf3c8a514acf63b8761f4b41935842e`, `gemma-4-26B_q4_0-it.gguf` | 14,439,363,584 | `3eca3b8f6d7baf218a7dd6bba5fb59a56ee25fe2d567b6f5f589b4f697eca51d` | Apache-2.0 [6] |
+
+The memory each needs, **calculated, not measured**: its file, its context of 40,960 tokens at 16 bits for one request, and
+3 GB for the system and the engine's buffers, rounded up to 0.1 GB. Gemma's context has two parts: the layers that see
+the whole meeting, and a window of 1,536 places for the others.
+
+| Model | File | Context (bytes a token, then the window) | With 3 GB more | `memory` in the list | « Recommended » | First download [7] | Comes from |
+|---|---|---|---|---|---|---|---|
+| Qwen3.5-4B | 2.74 GB | 1.34 GB (32,768), and 0.05 GB of fixed state | 7.2 GB | 7.2 GB | 8 GB | 3.6 GB | Hugging Face |
+| Gemma 4 12B | 6.98 GB | 0.67 GB (16,384), 0.50 GB | 11.2 GB | 11.2 GB | 16 and 24 GB | 7.9 GB | R2 |
+| Gemma 4 26B-A4B | 14.44 GB | 0.84 GB (20,480), 0.31 GB | 18.6 GB | 26.0 GB | 32 GB and more | 15.3 GB | Hugging Face, decided |
+
+The 26B's `memory` is above its calculation on purpose *(framer, to confirm)*: a computer sold with 24 GB reports up to
+25.8, and keeps the 12B, so that the person's other programs keep their room. The 26B stays theirs to choose there.
+
+- **No engine update is needed.** Checked in llama.cpp's own sources at b12774, the build Kitokey ships: it knows both
+  architectures, `gemma4` and `qwen35` [8], and its Gemma 4 loader asks for each of the 658 tensors the 26B's exact file
+  names in its header, experts and their scales included, at the same shapes. Checked by reading: nothing was run, and the
+  minutes read before signing are its first run.
+- **R2 holds 8.15 GB**: Gemma 4 12B, the two Whisper files (874,188,075 and 264,464,607 bytes) and the voices' two
+  (34,274,078): 8,148,806,056 bytes. With Qwen3.5-4B it would be 10.89 GB, over the 10 allowed.
+- **No public measure of how faithful minutes are in French was found.** In English, the share of summaries that
+  invent something, on [Vectara's leaderboard](https://github.com/vectara/hallucination-leaderboard) of 2026-11-30, is 4.8 %
+  for Qwen3-8B, 5.7 % for Qwen3-4B, 5.2 % for Gemma 4 26B-A4B and 10.5 to 12.1 % for the larger Qwen3.5; the 12B and
+  Qwen3.5-4B are not in it. So the gain is in memory, context and generation; no gain in fidelity is claimed, and
+  Qwen3.5-4B is the one to read most closely. Hence the third criterion, the smallest gate that is still useful: twelve
+  minutes, read once. If Qwen3.5-4B fails it, 8 GB keeps Qwen3-4B until another is found *(framer, to confirm)*.
+- **Qwen publishes no GGUF of Qwen3.5-4B**; the file is Unsloth's conversion *(framer, to confirm)*. Google's two are its own.
+- **ADR-0020's amendment** is written in D242's pull request, since #1821 changes that record now: the list's three
+  models, their publishers, the memory table above and the one request at a time replace its three Qwen3 of 2026-12-22.
+  D226's criteria stay as they are delivered: the choice by memory is theirs, the names were of that day.
+
+**Not in this cycle.**
+- **Transcription and voices on newer models** through [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp):
+  a new engine, with an ADR of its own, at the next framing.
+- **Qwen4**: one size is open, [35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B). It enters on two conditions *(the
+  coordinator's proposal)*: an engine at b12969 or later, the first with
+  [its support](https://github.com/ggml-org/llama.cpp/pull/33626), checked on the three systems; and its
+  [reported defect in French](https://github.com/ggml-org/llama.cpp/issues/34491) (wrong agreements, a missing verb, words
+  of other languages; open, not confirmed by the maintainers) closed, or not found in the same minutes read before signing.
+- **Voxtral 3 for online transcription**, before OpenAI's `whisper-1` stops on 2027-02-26: #1802, next to D240 in the
+  same module. It is code, so it needs a deliverable: the next framing's, after D240 and before that date.
+
+Sources: [1] [`arg.cpp`](https://github.com/ggml-org/llama.cpp/blob/b12774/common/arg.cpp),
+[`server.cpp`](https://github.com/ggml-org/llama.cpp/blob/b12774/tools/server/server.cpp) and
+[`common.cpp`](https://github.com/ggml-org/llama.cpp/blob/b12774/common/common.cpp) at b12774 ·
+[2] [file](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/tree/e87f176479d0855a907a41277aca2f8ee7a09523) ·
+[3] [file](https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/tree/29d097773436b69ff9feafd636ab4cf873786537) ·
+[4] [file](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf/tree/d1c082be9cf3c8a514acf63b8761f4b41935842e) ·
+[5] [Qwen's page](https://huggingface.co/Qwen/Qwen3.5-4B) · [6] [Google's licence page](https://gemma.ai/resources/apache-2/) ·
+[7] with the default Whisper model and the voices' files ·
+[8] [`llama-arch.cpp`](https://github.com/ggml-org/llama.cpp/blob/b12774/src/llama-arch.cpp) and
+[`gemma4.cpp`](https://github.com/ggml-org/llama.cpp/blob/b12774/src/models/gemma4.cpp) at b12774.
+
 ## What needs a person
 
 | Deliverable | Who | The literal gesture |
@@ -546,8 +664,9 @@ known: how well any of these services tells French voices apart.
 | this cycle | the decider | approve, on the forge, the pull request that closes cycle 18 and starts this one (#1727); PDR-0012, PDR-0013, ADR-0025, the four records they amend and security rule 1 were approved with #1710 |
 | D202 | the decider | later, on your word: record a real call of three or more people, give the number, and say in #129 whether the voices read right |
 | D218 | the decider | read the mock-up the coordinator sends and answer in its pull request: accepted, or what to change; nothing that draws a screen is built before |
-| D221, D224, D226 | the decider | once the author pushes a changed `modules/shell/registry/models.json`, sign it in your own terminal with the command the author gives in the pull request, as for D200's list; put each new model file in the bucket with the upload script the coordinator hands you |
+| D221, D224, D226 | the decider | once the author pushes a changed `modules/shell/registry/models.json`, sign it in your own terminal with the command the author gives in the pull request, as for D200's list; put each new model file in the bucket with the upload script the coordinator hands you, but not D226's Qwen3-4B and Qwen3-14B: with them the bucket passes 10 GB, and Hugging Face serves them until D242 |
 | D239 | the decider | before the release that carries it, on that release's test build: *Settings* → *Engines* → *Voices* → « Online service or your server », choose OpenRouter or Mistral, paste your key, choose a model, read the warning and accept it; record a call of about ten minutes with two people or more who agreed, give their number, and say in #129 which service and model it was and whether the voices read right |
+| D242 | the decider | once its pull request shows the minutes read, in this order: (1) in the signing worker, take the `Qwen3-` files off its list of files; (2) in Cloudflare, *R2* → `kitokey-models`, delete those files, before anything is added; (3) upload `gemma-4-12b-it-qat-q4_0.gguf` alone, with the upload script the coordinator hands you; (4) add that name to the worker's list; (5) in your own terminal, at the pull request's head: `minisign -Sm modules/shell/registry/models.json -s ~/.minisign/kitokey-models.key`, and give the coordinator the `.minisig` file. Between (1) and (4), Hugging Face serves what is asked |
 | D229 | the decider | in [Partner Center](https://partner.microsoft.com/dashboard), Kitokey → *Start your submission* → *Packages*: upload the MSIX attached to the release; *Pricing and availability* → *Visibility* → *Private audience* → *Create a new group* with each tester's personal Microsoft account address; submit; once published, send testers the link of *App identity* → *URL if your app is only visible to certain people* |
 | D140 | the decider | say to the coordinator whether Apple validated the developer account; once it is: in App Store Connect, *Users and Access* → *Integrations* → *App Store Connect API* → generate a key (role App Manager), and give the key, the distribution certificate and the provisioning profile as the repository secrets D134 names; then *TestFlight* → a group of internal testers |
 | D229, D140, D231 | the testers | install from the private link or TestFlight, record a real call, check the minutes come with nothing installed, and answer in #482 (Windows) or #426 (Mac) |
@@ -564,6 +683,8 @@ None of these is a deliverable; the cycle does not wait for them.
 | App Review reads downloaded models against 2.4.5 (iv) | Apple | the first external TestFlight build | at its review |
 | The services' answers are known from their documentation alone | the decider's real call (*What needs a person*) | the release that carries D239; its merge goes on, on the fake service | before that release |
 | A call of an hour or so is refused: OpenRouter's 25 MB and 60 s of processing, Mistral's window | the services | nothing: said on the page, « On this computer » offered | none |
+| OpenAI stops `whisper-1`, its only transcription model in Kitokey (#1802) | OpenAI | nothing here; the next framing takes it | 2027-02-26 |
+| D242's gestures come late | the decider | D242 alone: the list can be signed after the cycle, with no release, once D241 is in an app | the cycle's twelfth day |
 | A1 over 800 lines in deletions | the budget | A1's single pull request | A1's first day |
 
 ## Out of scope
@@ -581,7 +702,8 @@ confidential meeting written online (#1335); `summary`'s handling of an Ollama s
 - The voices by an online service: `diarized_json` for a vLLM server; Opus in place of FLAC, over two hours in
   OpenRouter's 25 MB by [its own count](https://openrouter.ai/docs/guides/overview/multimodal/stt.md), if long meetings
   are refused there: an encoder new to the project.
-- The design backlog's other lines; gemma-4-12B against Qwen3-8B on the minutes' bench (cycle 18's *Later*).
+- The design backlog's other lines.
+- Transcription and voices on newer models through transcribe.cpp; Qwen4; Voxtral 3 (#1802): D241 to D243's notes say when.
 
 ## Open questions
 
@@ -589,9 +711,13 @@ confidential meeting written online (#1335); `summary`'s handling of an Ollama s
 
 **Not blocking:**
 1. The appetite: two weeks *(framer, to confirm)*. At the circuit breaker, cut in this order: D231, D230, D232,
-   D226, D239 then D240 — both when D239 is cut before D240 is merged, which alone gives the person nothing; D238's
+   D226, D242, D239 then D240 — both when D239 is cut before D240 is merged, which alone gives the person nothing; D238's
    engine then stays unreached until a later cycle replaces it — *(framer, to confirm)*, D140 (deferred again without
    Apple's validation), D228's third criterion, D224 (the model then chosen in the card's menu), D225's second criterion.
+   D242 goes early because it is the one that can be done later without a release; D241 and D243 are cut last of the
+   deliverables entered on 2026-12-22, and D242 falls with them *(framer, to confirm)*. Whether they fit: D241 and D243 do if
+   D223 to D226 are merged by 2026-12-26; D242 does only if its gestures follow at once. With D239 and D240 in the same
+   days, there is no room for a second try.
 2. #975: each system's own word for where a key is kept *(framer, to confirm)*.
 3. PDR-0012 decision 5: « modèle » said again for the AI chosen inside an engine, amending PDR-0008 decision 5 — the
    framer's reading of the decider's « model cards » *(to confirm)*.

@@ -117,6 +117,10 @@ steps, and picks the minutes' model from a short set of cards that say what each
 
 ## Expected behaviour
 
+**When a newer model is recommended** *(added 2026-12-22, the coordinator's proposal, to confirm; cycle 19's D241)*: the one
+on this computer keeps working until the newer one is whole. Settings say that a newer one is available, with its size;
+it is downloaded on the person's gesture, never by itself, and the old file can then be deleted.
+
 **Business rules:** the default is always this computer; nothing leaves until a service is chosen and its warning
 read (PDR-0011 decision 6, as amended 2026-12-22); a confidential meeting is made on this computer alone.
 
