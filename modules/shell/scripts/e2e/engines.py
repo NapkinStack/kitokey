@@ -735,12 +735,12 @@ def models_advanced(now: dt.datetime) -> None:
         said = wait_for(browser, lambda b: b.find_elements(By.ID, "models-gone") and b.find_element(By.ID, "models-gone").is_displayed(), 10)
         gone_said = browser.execute_script("return document.getElementById('models-gone')?.textContent")
         check("a model chosen for the meeting and gone: said on its page, Settings' standing in",
-              said and gone_said == "La transcription choisie pour cette réunion n’est plus disponible\u00a0: Whisper adv settings la remplace, sur cet ordinateur.", gone_said)
+              said and gone_said == "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u00a0: Whisper adv settings le remplace, sur cet ordinateur.", gone_said)
         check("« Détails » folded, opened by the page to say it (D121 4b)",
               browser.execute_script("return document.getElementById('meeting-details')?.open") is True, browser.execute_script("return document.getElementById('meeting-details')?.open"))
         got = redo_open(browser, "transcription") or {}
         check("and in Refaire's dialog: « Par défaut » checked, by its role (D145), the model gone said, never silently another",
-              got.get("checked") == "Sur cet ordinateur" and "Whisper adv settings la remplace, sur cet ordinateur" in (got.get("said") or ""), got)
+              got.get("checked") == "Sur cet ordinateur" and "Whisper adv settings le remplace, sur cet ordinateur" in (got.get("said") or ""), got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
         # Confidential, Settings hearing and writing by services: no card is online — Settings' says who makes it

@@ -122,17 +122,42 @@ def own_models(now: dt.datetime) -> None:
         browser.execute_script("return window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: {}})", meeting.name)
         removed = wait_for(browser, lambda b: not (meeting / "models.json").exists(), 5)
         check("none chosen: models.json removed", removed)
-    # Settings' model online (D225, #969): the service named, in both languages — nothing is made, no host asked.
-    online = 'reminder = false\nminutes_provider = "https://online.example/v1"\nminutes_model = "openai/gpt-4o-mini"\n'
-    (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": "https://other.example/v1", "model": "m"}}))
-    for locale, end in (("fr_FR.UTF-8", "GPT 4o Mini le remplace en ligne, par OpenRouter."), ("en_US.UTF-8", "GPT 4o Mini takes its place online, through OpenRouter.")):
-        window = Window(meetings, locale, online)
-        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_ONLINE="https://online.example/v1")
+    # Settings' engines online (D225, #969): each sentence on the page — the service named, in both languages, then a
+    # server Kitokey does not offer. Nothing is made, no host asked.
+    offered = {"KITOKEY_ONLINE": "https://online.example/v1", "KITOKEY_HEARING": "https://online.example/v1"}
+    settings = lambda host: (f'reminder = false\nengine = "service"\ntranscription_provider = "https://{host}/v1"\ntranscription_model = "whisper-1"\n'
+                             f'transcription_agreed = "{host}"\nminutes_provider = "https://{host}/v1"\nminutes_model = "openai/gpt-4o-mini"\n')
+    (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "whisper", "model": own.name}, "minutes": {"provider": "https://other.example/v1", "model": "m"}}))
+
+    def page_says(browser) -> str:
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: b.execute_script(stands) is None, 5)
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.execute_script(stands), 10)
+        return browser.execute_script(stands) or ""
+
+    heard, written = "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u00a0: ", "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u00a0: "
+    english = ("The transcription engine chosen for this meeting is no longer available. ", "The summary service chosen for this meeting is no longer set up. ")
+    by_service = {"fr": f"{heard}Whisper 1 le remplace en ligne, par OpenRouter. {written}GPT 4o Mini le remplace en ligne, par OpenRouter.",
+                  "en": f"{english[0]}Whisper 1 takes its place online, through OpenRouter. {english[1]}GPT 4o Mini takes its place online, through OpenRouter."}
+    for language, locale in (("fr", "fr_FR.UTF-8"), ("en", "en_US.UTF-8")):
+        window = Window(meetings, locale, settings("online.example"))
+        window.env.update(XDG_DATA_HOME=str(data), **offered)
         with window as browser:
-            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            wait_for(browser, lambda b: b.execute_script(stands), 10)
-            said = browser.execute_script(stands) or ""
-            check(f"a meeting's service gone, Settings' model online: its page names that model and the service ({locale[:2]}, D225, #969)", said.endswith(end), said)
+            said = page_says(browser)
+            check(f"a meeting's engines gone, Settings' online: its page names each and the service ({language}, D225, #969)", said == by_service[language], said)
+            if language == "en":
+                continue
+            window.file.write_text(settings("mine.example"))
+            browser.execute_script("return window.__TAURI__.core.invoke('models_offered', {name: arguments[0]})", meeting.name)
+            said = page_says(browser)
+            check("Settings' on a server Kitokey does not offer: its page says it is the one chosen in Settings, never whose (D225)",
+                  said == f"{heard}Whisper 1 le remplace, sur le serveur choisi dans les Réglages. {written}GPT 4o Mini le remplace, sur le serveur choisi dans les Réglages.", said)
+            (meeting / "confidential").write_bytes(b"")
+            said = page_says(browser)
+            check("the same meeting said confidential: both made on this computer, no server named (D60, D225)",
+                  said.count("le remplace, sur cet ordinateur.") == 2 and "serveur" not in said and "en ligne" not in said, said)
+            (meeting / "confidential").unlink()
 
 
 def cancelled_at_once(now: dt.datetime) -> None:

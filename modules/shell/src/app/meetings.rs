@@ -210,7 +210,7 @@ pub(crate) fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, To
         meeting_language: shell.settings().meeting_language,
         apple: shell.settings().engine == Engine::SpeechAnalyzer,
         system_language: shell.system.code(),
-        models_gone: stand_ins(&shell.settings(), &folder),
+        models_gone: stand_ins(&shell, &shell.settings(), &folder),
         kept_minutes,
         speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
         voices: speakers::voices(&folder),
@@ -293,11 +293,11 @@ pub(crate) fn gone_of(settings: &Settings, folder: &Path) -> Vec<meeting_models:
 }
 
 /// What stands in for each of them (D225).
-fn stand_ins(settings: &Settings, folder: &Path) -> Vec<meeting_models::StandIn> {
+fn stand_ins(shell: &Shell, settings: &Settings, folder: &Path) -> Vec<meeting_models::StandIn> {
     let confidential = confidential::marked(folder);
     gone_of(settings, folder)
         .into_iter()
-        .map(|step| meeting_models::stand_in(settings, step, confidential))
+        .map(|step| meeting_models::stand_in(settings, step, confidential, || apple_ready(shell.system.code())))
         .collect()
 }
 
@@ -386,7 +386,7 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
             let folder = session_folder(shell, name)?;
             (
                 meeting_models::read(&folder),
-                stand_ins(&settings, &folder),
+                stand_ins(shell, &settings, &folder),
                 confidential::marked(&folder),
             )
         }

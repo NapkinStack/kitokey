@@ -457,11 +457,11 @@ fn what_stands_in_for_a_model_gone_says_its_name_and_where_it_runs() {
     let folder = tempfile::tempdir().unwrap();
     let online = settings(folder.path());
     let said = |settings: &Settings, step: Step, confidential: bool| {
-        let one = meeting_models::stand_in(settings, step, confidential);
+        let one = meeting_models::stand_in(settings, step, confidential, || true);
         assert_eq!(one.step, step);
         (one.model, one.place)
     };
-    // The minutes: Settings' service, by its name; one Kitokey does not offer is the person's own server.
+    // The minutes: Settings' service, by its name; one Kitokey does not offer, a server.
     let minutes_model = online.minutes_model.clone().unwrap();
     let openrouter = Place::Service("OpenRouter".into());
     assert_eq!(said(&online, Step::Minutes, false), (minutes_model.clone(), openrouter));
@@ -505,5 +505,17 @@ fn what_stands_in_for_a_model_gone_says_its_name_and_where_it_runs() {
         said(&service, Step::Transcription, false),
         ("whisper-large-v3".into(), Place::Server)
     );
-    assert_eq!(said(&service, Step::Transcription, true), (file, Place::Here));
+    assert_eq!(said(&service, Step::Transcription, true), (file.clone(), Place::Here));
+
+    // What will hear, not what Settings name: Whisper on this computer, for a service whose host was not agreed to
+    // (ADR-0013) and for Apple's not ready on this Mac.
+    for agreed in [None, Some("elsewhere.example".to_string())] {
+        let not_agreed = Settings {
+            transcription_agreed: agreed,
+            ..service.clone()
+        };
+        assert_eq!(said(&not_agreed, Step::Transcription, false), (file.clone(), Place::Here));
+    }
+    let not_ready = meeting_models::stand_in(&apple, Step::Transcription, false, || false);
+    assert_eq!((not_ready.model, not_ready.place), (file, Place::Here));
 }
