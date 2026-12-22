@@ -1,6 +1,9 @@
 // Temporary (#1758, #642): what a sandboxed app and the program it starts reach of a folder it was given.
 import AppKit
-import ServiceManagement
+
+@_silgen_name("real_keep") func realKeep(_ folder: UnsafePointer<CChar>, _ kept: UnsafePointer<CChar>)
+@_silgen_name("real_open") func realOpen(_ kept: UnsafePointer<CChar>)
+@_silgen_name("real_login") func realLogin()
 
 let home = URL(fileURLWithPath: NSHomeDirectory())
 let arguments = CommandLine.arguments
@@ -44,35 +47,17 @@ func reach(_ url: URL, _ when: String) {
     } catch { say("\(when), no plain bookmark: \(error.localizedDescription)") }
 }
 
-func keep(_ url: URL) {
-    do {
-        let scoped = try url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
-        try scoped.write(to: home.appendingPathComponent("kept"))
-        say("security-scoped bookmark made, \(scoped.count) bytes")
-        say("its program, by the security-scoped bookmark: \(child(url.path, "child-scoped-\(mode)", scoped))")
-    } catch { say("no security-scoped bookmark: \(error.localizedDescription)") }
-}
+func keep(_ url: URL) { realKeep(url.path, home.path + "/kept") }
 
 func again() {
     say("by the path alone, the app: \(wrote(folder, "app-path"))")
     say("by the path alone, its program: \(child(folder, "child-path", nil))")
-    guard let scoped = try? Data(contentsOf: home.appendingPathComponent("kept")) else { return say("no bookmark kept") }
-    var stale = false
-    do {
-        let url = try URL(resolvingBookmarkData: scoped, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale)
-        say("resolved, stale \(stale), access \(url.startAccessingSecurityScopedResource())")
-        reach(url, "bookmark opened")
-    } catch { say("not resolved: \(error.localizedDescription)") }
+    realOpen(home.path + "/kept")
+    say("after it, the app: \(wrote(folder, "app-\(mode)"))")
+    say("after it, its program, by the path: \(child(folder, "child-\(mode)", nil))")
 }
 
-func login() {
-    let service = SMAppService.mainApp
-    let names = ["notRegistered", "enabled", "requiresApproval", "notFound"]
-    func status() -> String { names[service.status.rawValue] }
-    say("login item: \(status()) at first")
-    do { try service.register(); say("login item registered: \(status())") } catch { say("not registered: \(error)") }
-    do { try service.unregister(); say("login item unregistered: \(status())") } catch { say("not unregistered: \(error)") }
-}
+func login() { realLogin() }
 
 final class Delegate: NSObject, NSApplicationDelegate {
     var given = false

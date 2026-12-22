@@ -9,6 +9,8 @@ on:
     paths:
       - ".github/probe/**"
       - ".github/workflows/store-probe.yml"
+      - "modules/shell/src/folders.rs"
+      - "modules/shell/src/autostart.rs"
 
 permissions:
   contents: read
@@ -23,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15]
+        os: [macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:

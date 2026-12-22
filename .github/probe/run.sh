@@ -4,7 +4,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 mac=$here/../../modules/install/mac
 work=$(mktemp -d)
-swiftc -O "$here/app.swift" -o "$work/probe" &
+(cd "$here/real" && MACOSX_DEPLOYMENT_TARGET=14.6 cargo build --release --target-dir "$work/target")
+swiftc -O "$here/app.swift" -L "$work/target/release" -lreal -framework ServiceManagement -framework AppKit -o "$work/probe" &
 swiftc -O "$here/child.swift" -o "$work/probe-child" &
 wait %1
 wait %2
