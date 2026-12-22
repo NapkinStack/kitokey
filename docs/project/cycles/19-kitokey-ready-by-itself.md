@@ -251,7 +251,7 @@ deliverables:
     acceptance:
       - "Given a newer signed list taken when Settings opens, when Kitokey is quit and started again with no network, then that list, kept on disk with its signature and verified again before it is read, rules the minutes', the voices' and the online models as it does Whisper's; when the kept list is missing, altered or does not read, or when the list shipped with an update was signed later, the shipped one rules; an older list is still refused (D221); held by the shell's tests with a test key, red on main today"
       - "Given a minutes model of the list on this computer, when `kitokey-llm` is started with it, then it is started for one request at a time, with that entry's own `context`, `sampling` and `reasoning` when it has them, and as today when it has none; an entry whose `engine` asks for a later llama.cpp than the one installed is neither offered nor recommended, and the rest of the list is kept; held by the shell's tests with a stand-in engine, red on main today"
-      - "Given a list whose minutes' and online models are all others, when the shell's tests read it in place of the shipped one, then they pass, and no file of `src/`, `tests/` or `scripts/` names a local minutes model's file of the shipped list; held by a test that searches for those names, red on main today"
+      - "Given a list whose minutes' and online models are all others, when the shell's tests read it in place of the shipped one, then they pass, and no file of `src/`, `ui/`, `tests/` or `scripts/` names a local minutes model's file of the shipped list, and the size a screen says is the one its entry gives, never a sentence's own (« about 5 GB »); held by a test that searches for those names and one that reads the size said, red on main today"
       - "Given a minutes model or the voices' files on disk, when the list no longer recommends them and what it recommends is not whole on disk, then the step still runs with the ones on disk, the settings their entry gave kept with them, nothing waits and nothing is fetched without a gesture; once the new one is whole, the next meeting is made with it; held by the shell's tests and the e2e, red on main today"
       - "Given that a newer model is recommended and not here, when Settings' engines are drawn, then the step's block says once that a newer model is available, with its size and D222's download control, and a model file that left the list is shown with its size and can be deleted as D222 says, in both languages and by keyboard, axe-core finding no violation; held by the e2e and `tests/words.rs`, red on main today"
   - id: D242
@@ -287,6 +287,15 @@ deliverables:
       - "Given the source packages `ppa/source.sh` and `copr/srpm.sh` make, when each is built without the network, then it builds and its package holds `kitokey-voices`: what D244's script fetches and the crates of every program are inside, sums checked before they are packed; held by the check « Built as Launchpad builds it, offline, and installed », red on main today, and by one build of Copr's source package in a Fedora 44 container without network, run by the author, its output in the pull request"
       - "Given each package, when its notices are read, then the voices' page is laid beside the others', `MPL-SOURCES.txt` says where Eigen's sources are, the .deb's copyright file names the page, and lintian reports no error, any new override carrying its reason; held by `scripts/test.sh` and the job `Ubuntu app`"
       - "Given `README.md`, when its installation part is read, then Ubuntu 24.04 installs from the PPA `napkinstack/kitokey` in two commands, and a package built from the repository is said for Debian 13 alone; held by the two commands run in an Ubuntu 24.04 container that never saw Kitokey, their output in the pull request"
+  - id: D246
+    title: "Settings' menu and the window's sidebar are drawn as D218's boards draw them: the menu in a column on the left, « Record » and « Settings » in words"
+    module: shell
+    state: ready          # entered 2026-12-22, decided by the decider: the mock-up is followed for the window's frame too; after D225, before the stores' last shots
+    acceptance:
+      - "Given Settings in a window 1,280 px wide, when it opens, then its tabs are a column on the left of the pane, in the order of D218's board 1, the open one marked as there; given the window at its smallest width, 420 px, they are a row above the pane and none is cut; every tab, field and sentence of today is still reached; held by the e2e, which reads their places at both widths, red on main today"
+      - "Given the sidebar, when it is drawn, then its button says « Record » (« Enregistrer ») with a microphone, its search « Search meetings » (« Chercher une réunion »), and Settings is named in words at its foot; the space used and the bar's button, which the boards do not draw, stay; while a recording runs the button stops it, as today; held by the e2e and `tests/words.rs`, red on main today"
+      - "Given both, when axe-core and the layout audit (D157) read them in both languages and both themes, then they find no violation nor overlap, and the arrows move between the tabs along the way they are drawn; held by the e2e"
+      - "Given the stores' four shots, when D223 to D225, D239, D242 and this deliverable are merged, or cut, then they are made once, in French and English, for Windows and the Mac, and until then a pull request makes one again only when a test of the shots fails; held by the sheet, and the decider's approval of `docs/store/`"
 ---
 
 # Cycle 19 — Kitokey ready by itself
@@ -329,6 +338,9 @@ flowchart LR
     A1 --> B1 --> B2
     B1 --> V
     B2 --> M
+    F["F · D246<br/>the frame as the mock-up,<br/>the stores' last shots"]:::lot
+    B2 --> F
+    D218 -.-> F
     P --> V
     D218 -.-> A2
     D218 -.-> B1
@@ -389,6 +401,7 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 | M2 | D241a | shell | the kept list, its fields, the tests by rule | 750 lines, about 20 files |
 | M3 | D241b | shell | the model that leaves: it serves, the newer one is said, the old one deleted | 500 lines, about 15 files |
 | M4 | D242 | shell | the three models, the minutes read before signing, the documents | 350 lines, most of them documents |
+| F | D246 | shell | Settings' menu in a column, the sidebar's words, the stores' last shots | 400 lines, about 15 files, the shots apart |
 
 Order: D202, D208 and D130, carried from cycle 18 with their pull requests open, merge first, before R1 or R splits a
 file they change. Then R1, then R: its four splits on one branch, one pull request, one sheet and one attest (the decider,
@@ -452,7 +465,7 @@ Two departures from D218's screen 1, decided by the coordinator on 2026-12-22. T
 « The meeting's sound and its context leave. », where the drawing says that only the sound does: the context the person
 wrote is sent too (`docs/privacy.md`, *A service to transcribe*), and the drawing's sentence promised less than what
 leaves. The minutes' card keeps its sentence. « After a recording » stays in the tab, under the engines: its own tab,
-which the drawing shows, comes with D224 and D225.
+which the drawing shows, comes with D246.
 
 ### D224
 
@@ -625,6 +638,9 @@ file, and the old one can no longer be deleted from Settings.
   Gemma: about 1.0 GB more for the 12B (calculated).
 - **The default Whisper model stays the build's own** (ADR-0010 decision 4) *(framer, to confirm)*: a list that puts
   another first is refused as today. Replacing Whisper needs a new engine, so a release, in any case.
+- **The voices' model is changed by the list only for one that passed PDR-0011 decision 2's measured threshold** (#129): the
+  list carries the answer, it does not replace the measure.
+- **If D224 is cut**, D241 waits for D223, D225 and D226 alone.
 - **D243 is apart because a deliverable has one module.** `modules/summary/src/provider.rs` sends Qwen3's sampling to
   every name that holds « qwen3 », Qwen3.5's too, and a request's values win over the engine's. About 40 lines.
 
@@ -750,6 +766,22 @@ Ubuntu. So before the tag, one meeting is told by hand from an installed rpm *(t
 - **The source scripts stay ignorant of a module's insides**: they run D244's script in each assembled module that has
   one, as they run its `release`, and vendor every `Cargo.toml` of those modules.
 
+### D246
+
+Entered on 2026-12-22, decided by the decider: the mock-up is the one source for the window's frame too. The boards of
+D218 that show Settings draw its menu as a column on the left and name « Record » and « Settings »; no criterion said so, and the
+window kept its tabs in a row, « Start recording » and an icon. What a board does not draw is not removed: the space
+used, the bar's button, the fold of the sidebar. The layout at the smallest width is the coordinator's proposal *(to
+confirm)*, since the boards are drawn at 1,280 px alone. It shares the shell's page with D224, D225 and D239b, so it comes
+after the first two, and after D239b when that one is not cut. The stores' shots are made once, last: those on main date from 2026-12-14
+and 2026-12-21, before this cycle's screens.
+
+The tab « After a recording », which D218's board 1 draws, comes with the menu in a column: in French, six tabs in a row
+take about 737 px where Settings' page is 720 px wide *(computed by D225's author, in Adwaita Sans at 15 px)*, and D123 holds them to one line.
+
+The unchecked radio of the list rows (`.choice`) joins it: measured at 1.59:1 in light and 1.88:1 in dark on 2026-12-22, it is
+raised to the 3:1 that the cards already keep (#1310). The row's own border, at 3.56:1 and 3.75:1, was enough until then.
+
 ## What needs a person
 
 | Deliverable | Who | The literal gesture |
@@ -812,6 +844,7 @@ Runtime built from their sources.
    Apple's validation), D228's third criterion, D224 (the model then chosen in the card's menu), D225's second criterion.
    D242 goes early because it is the one that can be done later without a release; D241 and D243 are cut last of the
    deliverables entered on 2026-12-22, and D242 falls with them *(framer, to confirm)*.
+   D246 is cut after D242 and before D239 *(the coordinator's proposal, to confirm)*; the stores' shots are then made without it.
    **D244 and D245 are not cut**: without them no release can be made *(the coordinator's proposal, to confirm)*.
    Whether they fit: D241 and D243 do if D223 to D226 are merged by 2026-12-26; D242 does only if its gestures follow
    at once. With D239 and D240 in the same days, there is no room for a second try.
