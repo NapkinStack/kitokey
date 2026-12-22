@@ -5,7 +5,8 @@
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::TcpListener,
-    process::Command,
+    path::Path,
+    process::{Command, Output},
     sync::mpsc::{self, Receiver},
     thread,
 };
@@ -93,4 +94,37 @@ pub fn answering_natively(text: &str, done: &str) -> String {
 pub fn answering_natively_having_read(text: &str, done: &str, read: usize) -> String {
     serde_json::json!({ "message": { "role": "assistant", "content": text }, "done": true, "done_reason": done, "prompt_eval_count": read })
         .to_string()
+}
+
+/// The program as if this name on the internet led to a stand-in on this machine, in a namespace of its own: the
+/// only way a test reaches what is kept to an online service, no test ever calling a real one. `folder` holds the
+/// names it reads. Where this system lets no user make one, the test cannot run: it fails, saying so (#918), as a
+/// test that proves nothing is never counted green (`tests.md`). The attest's machine allows it. `unshare` is
+/// named: a test gives it a program that refuses, as a system without user namespaces does.
+#[cfg(target_os = "linux")]
+pub fn program_reaching(unshare: &str, name: &str, folder: &Path) -> Command {
+    let free = Command::new(unshare).args(["-Urm", "true"]).output();
+    assert!(
+        free.is_ok_and(|output| output.status.success()),
+        "NOT RUN, so not passed: this system lets no user make a namespace (`unshare -Urm`)"
+    );
+    let hosts = folder.join("hosts");
+    std::fs::write(&hosts, format!("127.0.0.1 {name}\n")).unwrap();
+    let mut command = Command::new(unshare);
+    command
+        .args(["-Urm", "sh", "-c", r#"mount --bind "$1" /etc/hosts && shift && exec "$@""#, "sh"])
+        .arg(&hosts)
+        .arg(env!("CARGO_BIN_EXE_kitokey-summary"));
+    command
+}
+
+/// What `program_reaching` gave, once it is known to have run.
+#[cfg(target_os = "linux")]
+pub fn ran(output: Output) -> Output {
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success() || !said.contains("mount"),
+        "NOT RUN, so not passed: this system lets no user mount: {said}"
+    );
+    output
 }
