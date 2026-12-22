@@ -521,10 +521,17 @@ with tempfile.TemporaryDirectory() as work:
           info.get("CFBundleLocalizations") == ["en", "fr"], strings)
 # What App Store Connect refuses the app for (D140), read on the built app by mac/accepted.py: an app info.py wrote,
 # programs that are a Mach-O header alone, an icon that is its list of images; then each of them wrong, one at a time.
-def mach_o(least):
+def mach_o(least, embedded=None):
     major, minor = map(int, least.split("."))
-    return struct.pack("<8I", 0xFEEDFACF, 0x0100000C, 0, 2, 1, 24, 0, 0) + struct.pack("<6I", 0x32, 24, 1, major << 16 | minor << 8, 26 << 16, 0)
-def refused(plist=None, icon=(b"ic09", b"ic10"), **programs):
+    build = struct.pack("<6I", 0x32, 24, 1, major << 16 | minor << 8, 26 << 16, 0)
+    if embedded is None:
+        return struct.pack("<8I", 0xFEEDFACF, 0x0100000C, 0, 2, 1, len(build), 0, 0) + build
+    # A segment __TEXT of two sections, the second an Info.plist laid after the header.
+    at = 32 + 72 + 2 * 80 + len(build)
+    section = lambda name, size: struct.pack("<16s16s2Q8I", name, b"__TEXT", 0, size, at, 0, 0, 0, 0, 0, 0, 0)
+    segment = struct.pack("<2I16s4Q4I", 0x19, 72 + 2 * 80, b"__TEXT", 0, 0, 0, 0, 5, 5, 2, 0) + section(b"__text", 0) + section(b"__info_plist", len(embedded))
+    return struct.pack("<8I", 0xFEEDFACF, 0x0100000C, 0, 2, 2, len(segment + build), 0, 0) + segment + build + embedded
+def refused(plist=None, icon=(b"ic09", b"ic10"), embedded=None, **programs):
     with tempfile.TemporaryDirectory() as work:
         app = os.path.join(work, "Kitokey.app")
         subprocess.run([sys.executable, os.path.join(mac, "info.py"), app, "1.2.3"], check=True)
@@ -534,7 +541,7 @@ def refused(plist=None, icon=(b"ic09", b"ic10"), **programs):
         plistlib.dump({key: value for key, value in info.items() if value}, open(path, "wb"))
         os.makedirs(os.path.join(contents, "MacOS"))
         for name, least in {"kitokey": "14.6", "kitokey-llm": "14.6", "kitokey-speech": "26.0", **{k.replace("_", "-"): v for k, v in programs.items()}}.items():
-            open(os.path.join(contents, "MacOS", name), "wb").write(mach_o(least))
+            open(os.path.join(contents, "MacOS", name), "wb").write(mach_o(least, embedded if name == "kitokey" else None))
         held = b"".join(kind + struct.pack(">I", 9) + b"." for kind in icon)
         open(os.path.join(contents, "Resources", "Kitokey.icns"), "wb").write(b"icns" + struct.pack(">I", 8 + len(held)) + held)
         done = subprocess.run([sys.executable, os.path.join(mac, "accepted.py"), app], capture_output=True, text=True)
@@ -549,8 +556,13 @@ for what, given, wanted in (
     ("kitokey-llm compiled for the builder's macOS", {"kitokey_llm": "26.0"}, ["90869"]),
     ("no image of 1024 px in the icon", {"icon": (b"ic09",)}, ["90236"]),
     ("no category", {"plist": {"LSApplicationCategoryType": None}}, ["90242"]),
+    ("a program that embeds an Info.plist with no identifier, as build 737's (#1849)", {"embedded": plistlib.dumps({"CFBundleName": "Kitokey"})}, ["90049"]),
+    ("one with an identifier Apple does not take", {"embedded": plistlib.dumps({"CFBundleIdentifier": "com.napkinstack.Kito key"})}, ["90049"]),
+    ("one that does not read", {"embedded": b"<plist>"}, ["90049"]),
 ):
     check(f"refused as App Store Connect does: {what} (D140)", refused(**given) == wanted, refused(**given))
+named = refused(embedded=plistlib.dumps({"CFBundleIdentifier": "com.napkinstack.Kitokey"}))
+check("a program that embeds an Info.plist with its identifier is refused for nothing (#1849)", named == [], named)
 check("mac/build.sh ends its app with that check, before the zip, from a mark of 1024 px (D140)",
       0 < macbuild.find('python3 "$here/accepted.py" "$app"') < macbuild.find("ditto -c -k")
       and struct.unpack(">2I", open(os.path.join(mac, "Kitokey.png"), "rb").read()[16:24]) == (1024, 1024), macbuild)

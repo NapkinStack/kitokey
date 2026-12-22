@@ -195,7 +195,7 @@ with ImageMagick 7 and librsvg:
 magick -background none -density 1536 modules/shell/icons/kitokey.svg -resize 1024x1024 -define png:exclude-chunks=date,time PNG32:modules/install/mac/Kitokey.png
 ```
 
-`mac/build.sh` ends with `mac/accepted.py`: what App Store Connect reads of the app and refused on 2026-12-22 (D140),
+`mac/build.sh` ends with `mac/accepted.py`: what App Store Connect reads of the app and refused on 2026-12-22 (D140, #1849),
 said by the build, on a pull request too, not by Apple after the merge.
 
 For the Mac App Store (D134), the same job makes an installer package from that app with `mac/store.sh`: the
