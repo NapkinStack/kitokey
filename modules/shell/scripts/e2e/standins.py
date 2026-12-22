@@ -323,7 +323,7 @@ PRIVATE = sorted({str(STARTED_HOME), "/ " + " / ".join(STARTED_HOME.parts[1:]), 
 # D145: what Kitokey's face says — a button, a state, a card's name and chips — never a host, a port, a
 # domain or an engine's name; the source in a caption, the id behind « Détails », a select's options aside.
 FACE = ("const root = document.querySelector(arguments[0]); if (!root) return null;"
-        " const aside = 'details, .caption, .llm-from, .welcome-from, select';"
+        " const aside = 'details, .caption, .llm-from, select';"
         " return [...root.querySelectorAll('button, .state, .says, .what, .engine-card .name, .engine-card .where, .chip')]"
         ".filter((e) => e.getClientRects().length && !e.closest(aside))"
         ".map((e) => { const c = e.cloneNode(true); c.querySelectorAll(aside).forEach((a) => a.remove());"

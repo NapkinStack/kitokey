@@ -70,7 +70,7 @@ fn the_signature_asked_again_is_said_in_the_log_once_at_info() {
         .with_target(false)
         .with_writer(move || writer.clone())
         .finish();
-    let listed = tracing::subscriber::with_default(subscriber, || registry::fetch(&address, Some(&public)));
+    let listed = tracing::subscriber::with_default(subscriber, || registry::fetch(&address, Some(&public), 0));
     assert!(listed.is_ok(), "{listed:?}");
     let text = String::from_utf8(kept.0.lock().unwrap().clone()).unwrap();
     let said: Vec<serde_json::Value> = text

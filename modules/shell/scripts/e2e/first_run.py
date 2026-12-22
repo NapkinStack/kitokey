@@ -1,8 +1,14 @@
 """The window's e2e: first_run (moved from e2e_window.py, D234)."""
 from __future__ import annotations
 import datetime as dt
+import hashlib
+import http.server
+import os
 import shutil
+import subprocess
+import threading
 import time
+from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -80,8 +86,8 @@ def first_run_ready(now: dt.datetime) -> None:
         with window as browser:
             asked = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-promise #first-next"), 10)
             check(f"{short}: not welcomed, the first run opens on its first screen", asked)
-            # Screens (1) and (2) left by « Continue » (CV holds them).
-            press(browser, "first-next")
+            # Screens (1) and (2) left with nothing fetched (CV holds them).
+            press(browser, "first-skip")
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-sound #first-next"), 10)
             press(browser, "first-next")
             shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
@@ -149,7 +155,7 @@ def first_run_ready(now: dt.datetime) -> None:
             window.env.update(XDG_DATA_HOME=str(WORK / f"data-ready-{short}-still"), KITOKEY_SPEECH=str(WORK / "nowhere"))
             with window as browser:
                 wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-promise #first-next"), 10)
-                press(browser, "first-next")
+                press(browser, "first-skip")
                 wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-sound #first-next"), 10)
                 press(browser, "first-next")
                 shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
@@ -169,3 +175,137 @@ def first_run_ready(now: dt.datetime) -> None:
                 said = browser.execute_script(pane)
                 check(f"{short}: started again, welcomed: the empty pane is the ordinary one, « Record » not said ready",
                       drawn and said[0] != texts[0] and said[2] != texts[2], said)
+
+
+def first_fetch_resumed(now: dt.datetime) -> None:
+    """ED. The first screen's downloads across a quit (D221): a call is recorded while they come; Kitokey quit during
+    one, the next start takes them all up with nothing pressed, the one cut from where it stopped. And only what was
+    asked for: one model fetched from Settings and cut so brings that one back, no other."""
+    print("ED. the downloads asked for, cut by quitting, taken up at the next start, and no other (D221)")
+    bodies = {"model.bin": os.urandom(1_200_000), "Qwen3-8B-Q4_K_M.gguf": os.urandom(200_000),
+              "seg.onnx": os.urandom(50_000), "emb.onnx": os.urandom(50_000)}
+    asked, pace = [], {"seconds": 0.8, "away": False}
+
+    class Ranged(http.server.BaseHTTPRequestHandler):
+        """Each file from where it is asked, 30 kB at a time."""
+
+        def log_message(self, *_) -> None:
+            pass
+
+        def do_GET(self) -> None:
+            name, taken_up = self.path.lstrip("/"), self.headers.get("Range")
+            asked.append((name, taken_up))
+            if pace["away"]:
+                return self.send_error(503)
+            start = int(taken_up.removeprefix("bytes=").rstrip("-")) if taken_up else 0
+            rest = bodies[name][start:]
+            self.send_response(206 if taken_up else 200)
+            self.send_header("Content-Length", str(len(rest)))
+            self.end_headers()
+            try:
+                for at in range(0, len(rest), 30_000):
+                    self.wfile.write(rest[at:at + 30_000])
+                    self.wfile.flush()
+                    time.sleep(pace["seconds"])
+            except OSError:
+                pass  # Kitokey quit.
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ranged)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    named = {name: f"http://127.0.0.1:{server.server_address[1]}/{name} {len(body)} {hashlib.sha256(body).hexdigest()}"
+             for name, body in bodies.items()}
+    kept = {"model.bin": "ggml-large-v3-turbo-q8_0.bin"}
+
+    def started(name: str, welcomed: bool, more: str = "") -> tuple[Window, Path]:
+        meetings = WORK / f"resumed-{name}"
+        meetings.mkdir(exist_ok=True)
+        window = Window(meetings, "fr_FR.UTF-8", more, welcomed=welcomed)
+        data = WORK / f"data-resumed-{name}"
+        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_SPEECH=str(WORK / "nowhere"),
+                          KITOKEY_MODEL_PUBLISHED=named["model.bin"], KITOKEY_LLM_PUBLISHED=named["Qwen3-8B-Q4_K_M.gguf"],
+                          KITOKEY_VOICES_PUBLISHED=f"{named['seg.onnx']};{named['emb.onnx']}")
+        return window, data / "kitokey" / "models"
+
+    def whole(folder: Path, names) -> bool:
+        return all((folder / kept.get(name, name)).is_file() and (folder / kept.get(name, name)).read_bytes() == bodies[name] for name in names)
+
+    def cut(folder: Path) -> int:
+        """The bytes the model's download left, once Kitokey has quit."""
+        part = folder / f"{kept['model.bin']}.part"
+        return part.stat().st_size if part.is_file() else 0
+
+    live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
+    window, folder = started("all", welcomed=False)
+    with window as browser:
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-promise #first-next"), 10)
+        press(browser, "first-next")
+        wait_for(browser, lambda b: cut(folder) > 0, 10)
+        press(browser, "first-next")
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-sound #first-next"), 10)
+        press(browser, "first-next")
+        wait_for(browser, lambda b: b.find_element(By.ID, "record").is_displayed(), 10)
+        press(browser, "record")
+        meeting = lambda: next(iter((WORK / "resumed-all").glob("*/session.json")), None)
+        recording = wait_for(browser, lambda b: meeting() and live(b), 10)
+        # A press within half a second is the same press (D68).
+        time.sleep(0.6)
+        press(browser, "record")
+        over = wait_for(browser, lambda b: not live(b) and "stopped" in meeting().read_text(), 10)
+        check("a call recorded, started then stopped, while the models come (D221 1)",
+              recording and over and 0 < cut(folder) < len(bodies["model.bin"]) and len(asked) == 1, (recording, over, cut(folder), asked))
+    held = cut(folder)
+    check("Kitokey quit during the first download: what came is kept, no other begun",
+          0 < held < len(bodies["model.bin"]) and [name for name, _ in asked] == ["model.bin"], (held, asked))
+    asked.clear()
+    pace["seconds"] = 0
+    window, folder = started("all", welcomed=True)
+    with window as browser:
+        came = wait_for(browser, lambda _: whole(folder, bodies), 20)
+        check("the next start, nothing pressed: the one cut taken up where it stopped, then the others asked for, each once, whole (D221 2)",
+              came and asked == [("model.bin", f"bytes={held}-")] + [(name, None) for name in list(bodies)[1:]], (held, asked))
+    asked.clear()
+    pace["seconds"] = 0.3
+    window, folder = started("one", welcomed=True)
+    with window as browser:
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#model-state button#model-fetch:not(:disabled)"), 10)
+        press(browser, "model-fetch")
+        wait_for(browser, lambda _: cut(folder) > 0, 10)
+    held = cut(folder)
+    asked.clear()
+    pace.update(seconds=0, away=True)
+    notified = WORK / "notified-resumed"
+    monitor = subprocess.Popen(["dbus-monitor", "--session", "interface='org.freedesktop.Notifications',member='Notify'"],
+                               stdout=open(notified, "w"), stderr=subprocess.DEVNULL)
+    window, folder = started("one", welcomed=True)
+    with window as browser:
+        away = wait_for(browser, lambda _: asked, 10)
+        # Time for a notification to follow, were it to.
+        time.sleep(1)
+    pace["away"] = False
+    asked.clear()
+    window, folder = started("one", welcomed=True)
+    with window as browser:
+        came = wait_for(browser, lambda _: whole(folder, ["model.bin"]), 20)
+        # Time for another to be asked for, were it to be.
+        time.sleep(2)
+        check("one model asked for from Settings and cut by quitting: that one taken up, no other asked for (D221 1)",
+              came and held > 0 and asked == [("model.bin", f"bytes={held}-")], (held, asked, sorted(p.name for p in folder.iterdir())))
+        ready = wait_for(browser, lambda _: "Modèle prêt" in notified.read_text(), 5)
+    monitor.terminate()
+    monitor.wait(timeout=10)
+    check("the server away at a start: what is taken up is asked for and its failure not notified, its end at the next start is (D221)",
+          away and ready and "Échec" not in notified.read_text(), (away, ready, notified.read_text()[-600:]))
+    asked.clear()
+    window, folder = started("rest", welcomed=False, more="voices = false\n")
+    folder.mkdir(parents=True)
+    (folder / kept["model.bin"]).write_bytes(bodies["model.bin"])
+    with window as browser:
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-promise #first-next"), 10)
+        size = browser.execute_script("return document.getElementById('first-next').textContent.replace(/\\s/g, ' ')")
+        press(browser, "first-next")
+        came = wait_for(browser, lambda _: whole(folder, ["Qwen3-8B-Q4_K_M.gguf"]), 10)
+        time.sleep(1)
+        check("a model here already and the voices' step off: neither in the size said, neither asked for (D221 1)",
+              came and size == "Télécharger (200 ko)" and asked == [("Qwen3-8B-Q4_K_M.gguf", None)], (size, asked))
+    server.shutdown()

@@ -129,6 +129,8 @@ let testing = false;
 let generalAdvanced = false;
 // « Modèles à télécharger » unfolded by the user, kept over the page's drawings (#782).
 let offeredOpen = false;
+// The list read again at this opening of Settings was refused: said until Settings close (D221).
+let listRefused = false;
 // The form adding a destination unfolded (D110): folded at first, no address asked in the common
 // case (E5); kept while Settings are drawn again, as a destination added redraws them.
 let destinationOpen = false;

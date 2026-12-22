@@ -17,9 +17,10 @@ from e2e.window import Window, wait_for
 
 def first_run_screens(now: dt.datetime) -> None:
     """CV. D227, the first run as D218's accepted screens 5, 6 and 7, in French and in English, shot in both themes.
-    (1) The promise (shot 5): recording already works, said in positive words, while the engines come — their download
-    asked at once, before any click —, how far they came; « Continue » alone, which leaves it with the download still
-    going (its skip: a second one would say the same thing, Apple HIG). (2) The sound (shot 6): the microphone and the
+    (1) The promise (shot 5): recording already works, said in positive words; « Download (x GB) » says the default
+    models' total size and nothing is asked of the network before it is pressed (D221, App Store Review Guidelines
+    4.2.3(ii)); pressed, it becomes « Continue » where it is, focused and said, how far they came shown, and leaves the
+    screen with the download still going; « Skip » goes on with nothing fetched, Settings offering it. (2) The sound (shot 6): the microphone and the
     call's sound, each « Heard » once its meter moved; both heard, the check done with no button pressed, « Continue »
     the next; one silent, it says which and lets the person go on; « Skip » leaves it with its meters still; « Back »
     to (1). (3) The window, ready (shot 7). No screen asks an engine, a confidentiality, a sharing or an
@@ -27,12 +28,15 @@ def first_run_screens(now: dt.datetime) -> None:
     The first start's own checks, scenario Y's until D126 (their names kept): the full window opens on it, with
     --window or without, no sidebar beside it, welcomed written as soon as it is shown, the small window kept as the
     one reopened, never shown again once welcomed, nothing written when it is left midway."""
-    print("CV. the first run: D218's three screens, each left at once, the downloads started on the first (D227)")
+    print("CV. the first run: D218's three screens, each left at once, the downloads asked for by the first's button (D227, D221)")
     served, model = WORK / "served-first", os.urandom(1_200_000)
     served.mkdir()
-    (served / "model.bin").write_bytes(model)
+    # The default models, 1.5 MB in all: the transcription's, the summary's and the voices' two files (D221).
+    others = {"Qwen3-8B-Q4_K_M.gguf": os.urandom(200_000), "seg.onnx": os.urandom(50_000), "emb.onnx": os.urandom(50_000)}
+    for name, body in {"model.bin": model, **others}.items():
+        (served / name).write_bytes(body)
     asked = []
-    # Asked for at once on screen (1), served slowly (about 12 s): its coming is seen there, and it still comes when
+    # Asked for on screen (1), served slowly (about 12 s): its coming is seen there, and it still comes when
     # (1) is left.
     flowing = threading.Event()
 
@@ -52,7 +56,8 @@ def first_run_screens(now: dt.datetime) -> None:
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    published = f"http://127.0.0.1:{server.server_address[1]}/model.bin {len(model)} {hashlib.sha256(model).hexdigest()}"
+    named = {name: f"http://127.0.0.1:{server.server_address[1]}/{name} {len(body)} {hashlib.sha256(body).hexdigest()}"
+             for name, body in {"model.bin": model, **others}.items()}
     title = "const h = document.querySelector('#first-promise h1'); return h && h.offsetParent ? h.textContent.trim() : null"
     title2 = "const h = document.querySelector('#first-sound h1'); return h && h.offsetParent ? h.textContent.trim() : null"
     welcome = "return !document.getElementById('welcome').hidden && document.getElementById('welcome').innerText || ''"
@@ -75,7 +80,8 @@ def first_run_screens(now: dt.datetime) -> None:
         meetings.mkdir()
         window = Window(meetings, locale, small=True, welcomed=False, args=args)
         window.env.update(XDG_DATA_HOME=str(WORK / f"data-first-screens-{name}"), KITOKEY_SPEECH=str(WORK / "nowhere"),
-                          KITOKEY_MODEL_PUBLISHED=published)
+                          KITOKEY_MODEL_PUBLISHED=named["model.bin"], KITOKEY_LLM_PUBLISHED=named["Qwen3-8B-Q4_K_M.gguf"],
+                          KITOKEY_VOICES_PUBLISHED=f"{named['seg.onnx']};{named['emb.onnx']}")
         return window
 
     def nothing_asked(browser, lang: str, screen: str) -> None:
@@ -104,7 +110,7 @@ def first_run_screens(now: dt.datetime) -> None:
             "   return [Math.round(Math.min(...in_.map((e) => Math.min(e.left - r.left, r.right - e.right)))),"
             "     Math.round(Math.min(...in_.map((e) => Math.min(e.top - r.top, r.bottom - e.bottom))))]; })")
         check(f"{lang}: {screen} its blocks' content 16 px at least from their sides, 12 px from their top and bottom (ines's F4)",
-              len(blocks) == (1 if name == "promise" else 2) and all(side >= 16 and over >= 12 for side, over in blocks), blocks)
+              len(blocks) == (1 if name in ("offer", "promise") else 2) and all(side >= 16 and over >= 12 for side, over in blocks), blocks)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d227-{name}-{lang}-{theme}", theme)
         wide = browser.get_window_size()
@@ -159,8 +165,25 @@ def first_run_screens(now: dt.datetime) -> None:
                     "   getComputedStyle(s.querySelector('.link')).strokeDasharray !== 'none', !!s.querySelector('.k-mark .arms')]")
                 check(f"{lang}: (1) « Direction 1 » as the board draws it: the K in the document, three lines, a dotted line to it (D218 5)",
                       board == [True, 3, True, True, True], board)
+                offer = "return [...document.querySelectorAll('#first-promise button')].map((b) => [b.id, b.textContent.replace(/\\s/g, ' ').trim(), b.classList.contains('primary')])"
+                offered = browser.execute_script(offer)
+                total = "Télécharger (1,5 Mo)" if lang == "fr" else "Download (1.5 MB)"
+                check(f"{lang}: (1) « Download » says the default models' total size, « Skip » beside it (D221)",
+                      offered == [["first-skip", "Passer" if lang == "fr" else "Skip", False], ["first-next", total, True]], offered)
+                nothing_asked(browser, lang, "(1) before the download")
+                looked(browser, lang, "(1) before the download", "offer")
+                check(f"{lang}: (1) nothing asked of the network before « Download » is pressed (D221)",
+                      asked == [] and browser.execute_script(progress) is None, asked)
+                # From the keyboard, as whoever cannot see the change: the focus stays on the button, its new name said.
+                browser.execute_script("document.getElementById('first-next').focus()")
+                real_keys("ff0d")
                 fetching = wait_for(browser, lambda b: "/model.bin" in asked, 5)
-                check(f"{lang}: (1) the downloads start at once, before any click (D221)", fetching, asked)
+                check(f"{lang}: (1) « Download » pressed: the default models asked for (D221)", fetching, asked)
+                changed = browser.execute_script("const a = document.activeElement, s = document.querySelector('#first-promise [role=status]');"
+                                                 " return [a.id, a.textContent.trim(), s?.textContent ?? '']")
+                go_on = "Continuer" if lang == "fr" else "Continue"
+                check(f"{lang}: (1) the button becomes « Continue » where it is, still focused, the change said by a status (WCAG 4.1.3)",
+                      changed[:2] == ["first-next", go_on] and go_on in changed[2], changed)
                 flowing.set()
                 said = wait_for(browser, lambda b: (p := b.execute_script(progress)) and len(re.findall(size, p[1])) >= 2, 8)
                 got = browser.execute_script(progress)
@@ -172,7 +195,7 @@ def first_run_screens(now: dt.datetime) -> None:
                 steps = browser.execute_script("const s = document.getElementById('first-steps'); return s ? [s.getAttribute('aria-label'), [...s.children].map((i) => i.classList.contains('on'))] : null")
                 check(f"{lang}: (1) its steps « 1 of 3 »", steps is not None and steps[1] == [True, False, False] and (lang != "fr" or steps[0] == "Étape 1 sur 3"), steps)
                 buttons = browser.execute_script("return [...document.querySelectorAll('#first-promise button')].map((b) => [b.id, b.textContent.trim(), b.classList.contains('primary')])")
-                check(f"{lang}: (1) « Continue » alone, the primary", buttons == [["first-next", "Continuer" if lang == "fr" else "Continue", True]], buttons)
+                check(f"{lang}: (1) once asked for, « Continue » alone, the primary", buttons == [["first-next", "Continuer" if lang == "fr" else "Continue", True]], buttons)
                 nothing_asked(browser, lang, "(1)")
                 looked(browser, lang, "(1)", "promise")
                 # Left at once: the download still going (criterion 3, screen by screen).
@@ -223,6 +246,11 @@ def first_run_screens(now: dt.datetime) -> None:
                       ready and "minutes_provider" not in text and "minutes_model" not in text, (browser.find_element(By.ID, "none").text, text))
                 check(f"{lang}: (2) left, the sound no longer listened to", wait_for(browser, lambda b: b.execute_script(listening) is False, 3), browser.execute_script(listening))
                 if lang == "fr":
+                    folder = WORK / "data-first-screens-fr" / "kitokey" / "models"
+                    whole = lambda: all((folder / name).is_file() and (folder / name).read_bytes() == body for name, body in others.items())
+                    came = wait_for(browser, lambda _: whole(), 30)
+                    check("one press: the summary's model and the voices' files fetched after the transcription's, each once, whole (D221)",
+                          came and sorted(asked) == sorted(f"/{name}" for name in named), (asked, sorted(p.name for p in folder.iterdir())))
                     check("the window left is not changed: the small one stays the one reopened (D35)", "window =" not in text, text)
                     # Settings offer to run it again: « Run setup again » opens screen (1).
                     browser.execute_script("location.hash = '#/settings/general'")
@@ -240,6 +268,7 @@ def first_run_screens(now: dt.datetime) -> None:
         # From the applications' menu, not welcomed: the first run all the same. The call silent: said by name, the
         # person let go on; « Skip » leaves screen (2) with its meters still, the window ready.
         silent.write_text("")
+        asked.clear()
         window = started("menu", "fr_FR.UTF-8", ["--window"])
         with window as browser:
             drawn = wait_for(browser, lambda b: b.execute_script(title) is not None, 10)
@@ -248,7 +277,7 @@ def first_run_screens(now: dt.datetime) -> None:
                   (browser.window_handles, browser.execute_script(welcome)))
             wait_for(browser, lambda b: "welcomed = true" in window.file.read_text(), 5)
             before = window.file.read_text()
-            press(browser, "first-next")
+            press(browser, "first-skip")
             wait_for(browser, lambda b: b.execute_script(title2) is not None and b.execute_script(listening) is True, 10)
             said = wait_for(browser, lambda b: shown(b, "first-silent"), 12)
             line = browser.execute_script("return document.getElementById('first-silent')?.textContent.trim() ?? ''")
@@ -306,9 +335,15 @@ def first_run_screens(now: dt.datetime) -> None:
                              and b.find_element(By.ID, "none").text == "Prêt. Enregistrez votre premier appel.", 10)
             check("(2) « Passer »: the window opens ready", ready, browser.find_element(By.ID, "none").text)
             check("(2) skipped, the sound no longer listened to", wait_for(browser, lambda b: b.execute_script(listening) is False, 3))
+            # Both screens skipped: nothing fetched, and Settings say the model missing and offer it (D36); a meeting's
+            # page does too (models_catalogue).
+            browser.execute_script("location.hash = '#/settings/listening'")
+            missing = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#model-state button#model-fetch:not(:disabled)"), 5)
+            check("(1) « Passer »: nothing asked of the network, the model still offered by Settings (D221)",
+                  missing and asked == [], (asked, browser.execute_script("return document.getElementById('model-state')?.textContent ?? null")))
             browser.execute_script("location.hash = '#/welcome/again'")
             wait_for(browser, lambda b: b.execute_script(title) is not None, 5)
-            press(browser, "first-next")
+            press(browser, "first-skip")
             on_two = wait_for(browser, lambda b: b.execute_script(title2) is not None and b.execute_script(listening) is True, 10)
             browser.execute_script("location.hash = '#/settings'")
             left = wait_for(browser, lambda b: b.execute_script(listening) is False, 3)

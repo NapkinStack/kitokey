@@ -16,6 +16,10 @@ pub struct Window {
     /// Goes on to the next screen (D227). Shows: the first run, as its primary button. When: its first and second
     /// screens. At most: 12 characters. Placeholders: none.
     pub first_next: &'static str,
+    /// Asks for the default models, their total size said before anything is fetched (D221, App Store Review Guidelines
+    /// 4.2.3(ii)). Shows: the first run's first screen, as its primary button, before `first_next`. When: a default
+    /// model is not here yet. At most: about 22 characters. Placeholders: {} the size.
+    pub first_download: &'static str,
     /// Where the user is among the first run's screens, read by a screen reader on its three dots (D227). Shows: the
     /// first run, above its buttons, as dots. When: its first and second screens. At most: about 20 characters.
     /// Placeholders: {} the screen's number.
@@ -54,8 +58,9 @@ pub struct Window {
     /// second screen, under its lines. When: one side or both unheard after 8 s. At most: two lines. Placeholders: {}
     /// the sides unheard, their names in lower case, joined by a comma.
     pub first_silent: &'static str,
-    /// Leaves the sound's screen for the window, ready (D227). Shows: the first run's second screen, as a button.
-    /// When: always. At most: 12 characters. Placeholders: none.
+    /// Goes on without what the screen offers (D227): the models not fetched, or the sound not checked. Shows: the
+    /// first run's first and second screens, as a button. When: on the first, before its models are asked for (D221);
+    /// on the second, always. At most: 12 characters. Placeholders: none.
     pub first_skip: &'static str,
 }
 
@@ -65,6 +70,7 @@ pub fn window(language: Language) -> Window {
             first_title: "Everything stays on this computer.",
             first_lead: "Kitokey listens to your calls, then writes the transcript and the summary right here. Nothing is sent anywhere.",
             first_next: "Continue",
+            first_download: "Download ({})",
             first_step: "Step {} of 3",
             first_sound_title: "Let’s check the sound.",
             first_sound_lead: "Say a few words, then play the test sound.",
@@ -83,6 +89,7 @@ pub fn window(language: Language) -> Window {
             first_title: "Tout reste sur cet ordinateur.",
             first_lead: "Kitokey écoute vos appels, puis écrit la transcription et le compte rendu ici même. Rien n’est envoyé nulle part.",
             first_next: "Continuer",
+            first_download: "Télécharger ({})",
             first_step: "Étape {} sur 3",
             first_sound_title: "Vérifions le son.",
             first_sound_lead: "Dites quelques mots, puis jouez le son de test.",

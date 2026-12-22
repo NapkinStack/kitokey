@@ -1,5 +1,6 @@
-// D227: the first run, D218's accepted screens 5, 6 and 7. (1) The promise: everything stays on this computer, the
-// engines asked for at once (`model_fetch`) and how far they came, recording already possible; « Continue » alone.
+// D227: the first run, D218's accepted screens 5, 6 and 7. (1) The promise: everything stays on this computer,
+// recording already possible; « Download (x GB) » asks for the default models (`first_fetch`, D221), nothing before it,
+// then becomes « Continue » where it is, how far they came shown; « Skip » goes on without them.
 // (2) The sound: the microphone and the call's sound, each « Heard » once its meter moved — the meters Settings'
 // « Check the sound » reads (`sound_check_*`), listened to only while the screen shows —; both heard, the check is
 // done with no button pressed; one silent, said by name, the person let go on. Back, Skip, Continue. (3) The window,
@@ -27,26 +28,23 @@ function firstButton(id, className, text, act) {
   return one;
 }
 
-// How far the engines came, read from the shell while a screen of the first run shows (`makings`): screen (1)'s
-// progress and its sizes, screen (2)'s chip. Come whole, said whole.
-function firstFetching(words) {
+// How far the engines came, of `total` bytes, read from the shell while a screen of the first run shows (`makings`):
+// screen (1)'s progress and its sizes, screen (2)'s chip. One total for them all: what is no longer missing, and what
+// came of the one being fetched.
+function firstFetching(words, total) {
   const { invoke } = window.__TAURI__.core;
-  let last = null;
   const poll = setInterval(async () => {
     if (!document.querySelector("#welcome > .first-run")) return clearInterval(poll);
     const read = await invoke("makings").catch(() => null);
     if (!read) return;
-    if (read.model_fetching) last = read.model_fetching;
-    const fetching = read.model_fetching ?? (last && { held: last.bytes, bytes: last.bytes });
-    if (!fetching) return;
-    const { held, bytes } = fetching;
-    const share = Math.min(100, Math.floor((100 * held) / Math.max(bytes, 1)));
+    const held = Math.min(total, Math.max(0, total - read.first_bytes + (read.model_fetching?.held ?? 0)));
+    const share = Math.floor((100 * held) / Math.max(total, 1));
     const bar = document.getElementById("first-progress");
     if (bar) {
       bar.setAttribute("aria-valuenow", String(share));
       bar.firstChild.style.width = `${share}%`;
       const said = document.getElementById("first-progress-said");
-      said.textContent = fill(words.first_got, size(held, words), size(bytes, words));
+      said.textContent = fill(words.first_got, size(held, words), size(total, words));
       bar.setAttribute("aria-valuetext", said.textContent);
     }
     const chip = document.getElementById("first-engines");
@@ -61,18 +59,16 @@ function firstFetching(words) {
 async function showFirstRun(words) {
   const page = document.getElementById("welcome");
   const { invoke } = window.__TAURI__.core;
-  const offered = await invoke("models_offered", { name: null }).catch(() => null);
-  const fetching = offered?.auto_hearing.state === "download";
+  const read = await invoke("makings").catch(() => null);
+  const missing = read?.first_bytes ?? 0;
   const made = element("section", "first-run");
   made.id = "first-promise";
   const heading = element("h1", "", words.first_title);
   heading.id = "welcome-heading";
   heading.tabIndex = -1;
   made.append(emptyPicture(), heading, element("p", "says", words.first_lead));
-  // The engines coming, and that recording does not wait for them.
+  // That recording does not wait for the engines; and, once they are asked for, how far they came.
   const getting = element("div", "progress");
-  getting.setAttribute("role", "group");
-  getting.setAttribute("aria-labelledby", "first-getting");
   const task = element("div", "task");
   const label = element("b", "", words.first_getting);
   label.id = "first-getting";
@@ -88,21 +84,47 @@ async function showFirstRun(words) {
   bar.append(element("i"));
   const record = element("p", "says", words.first_can_record);
   record.id = "first-can-record";
-  getting.append(task, bar, record);
-  getting.hidden = !fetching;
-  const actions = element("div", "welcome-actions");
-  actions.append(firstButton("first-next", "button primary", words.first_next, () => showFirstSound(words, () => {
+  getting.append(record);
+  getting.hidden = missing === 0;
+  const on = () => showFirstSound(words, () => {
     page.replaceChildren(made);
     heading.focus();
-  })));
-  made.append(getting, firstSteps(words, 1), actions);
+  });
+  let asking = missing > 0 && !read.model_fetching;
+  // The button changed under the focus is said by a status (WCAG 4.1.3): a new name alone may not be.
+  const told = element("span", "unseen", "");
+  told.setAttribute("role", "status");
+  const skip = firstButton("first-skip", "button secondary", words.first_skip, on);
+  const next = firstButton("first-next", "button primary", words.first_next, (event) => {
+    // The second click of a double click on « Download » is not « Continue ».
+    if (!asking) return event.detail > 1 ? null : on();
+    asking = false;
+    skip.remove();
+    next.textContent = words.first_next;
+    told.textContent = `${words.first_getting} · ${words.first_next}`;
+    invoke("first_fetch").catch(() => {});
+    coming();
+  });
+  // Held down, Enter repeats: « Download » and « Continue » would be one press.
+  next.addEventListener("keydown", (event) => {
+    if (event.repeat && event.key === "Enter") event.preventDefault();
+  });
+  const coming = () => {
+    getting.setAttribute("role", "group");
+    getting.setAttribute("aria-labelledby", label.id);
+    getting.prepend(task, bar);
+    firstFetching(words, missing);
+  };
+  const actions = element("div", "welcome-actions");
+  actions.append(next);
+  if (asking) {
+    next.textContent = fill(words.first_download, size(missing, words));
+    actions.prepend(skip);
+  }
+  made.append(getting, firstSteps(words, 1), actions, told);
   page.replaceChildren(made);
   heading.focus();
-  // What « Auto » needs to hear, asked for at once: what Settings would fetch (`model_fetch`, D221).
-  if (fetching) {
-    invoke("model_fetch").catch(() => {});
-    firstFetching(words);
-  }
+  if (missing > 0 && !asking) coming();
 }
 
 // Screen (2): the sound checked while the engines come. `back` draws screen (1) again.
