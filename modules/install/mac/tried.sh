@@ -5,16 +5,18 @@ failed() { # failed <what stopped>
   echo "::error::$1"
   exit 1
 }
-stuck=$(mktemp -d)/stack # a tool stopped by `within`: its stack, from macOS's `sample`; .agent: SecurityAgent, if it ran
+stuck=$(mktemp -u) # a tool stopped by `within`: its stack, from macOS's `sample`; .agent: SecurityAgent, if it ran. `why` removes both
 within() { # within <seconds> <command…>: past them its stack is read, then it is stopped, exit 142 (a Mac has no `timeout`)
   perl -e 'my ($stuck, $limit) = splice @ARGV, 0, 2;
     my $tool = fork // exit 127;
     if (!$tool) { exec @ARGV or exit 127 }
-    $SIG{ALRM} = sub {
-      system "sample $tool 1 -file $stuck >/dev/null 2>&1; pgrep -x SecurityAgent >$stuck.agent";
+    if (!eval { local $SIG{ALRM} = sub { die }; alarm $limit; waitpid $tool, 0; alarm 0; 1 }) {
+      my $reader = fork; # its alarm outlives the exec: `sample` is stopped too, after 30 s at most
+      if (defined $reader && !$reader) { alarm($limit < 30 ? $limit : 30); exec "exec sample $tool 1 -file $stuck >/dev/null 2>&1" or exit 127 }
+      waitpid $reader, 0 if $reader;
+      system "pgrep -x SecurityAgent >$stuck.agent";
       kill "KILL", $tool; waitpid $tool, 0; exit 142;
-    };
-    alarm $limit; waitpid $tool, 0;
+    }
     exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$stuck" "$@"
 }
 graph() { # the stopped tool's call graph alone: `sample` writes the process's path and more above it
@@ -30,6 +32,7 @@ why() { # why <the tool's output> <its exit code>
     local agent="not running" where
     where=$(waited)
     if [ -s "$stuck.agent" ]; then agent=running; fi
+    rm -f "$stuck" "$stuck.agent"
     echo "no answer within ${TRIED_WITHIN:-300} s, stopped while in: ${where:-no stack read}; SecurityAgent (the keychain's prompt) $agent"
     return
   fi
