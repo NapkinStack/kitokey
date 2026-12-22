@@ -153,12 +153,28 @@ fn the_task_read_is_the_one_the_package_manifest_declares() {
 }
 
 #[test]
-fn outside_windows_there_is_no_startup_task_and_the_entry_is_the_setting() {
-    if cfg!(windows) {
-        // No entry under AppData\Roaming\autostart, which Windows never reads.
+fn the_entry_is_the_setting_on_linux_alone() {
+    if cfg!(any(windows, target_os = "macos")) {
+        // No entry under AppData\Roaming\autostart nor Library/Application Support/autostart, which no session reads.
         assert!(autostart::file().is_none());
+        // Neither a package nor a bundle here: Settings offer nothing.
+        assert_eq!(autostart::task(), Ok(None));
     } else {
         assert!(autostart::file().is_some());
         assert_eq!(autostart::task(), Ok(None));
     }
+}
+
+/// macOS answers « on » with an error when the user has not approved the item, or when it is on already: the switch then
+/// says where to turn it back on, as on Windows, which refuses with no error — never a second explanation (#642).
+#[test]
+fn a_refusal_the_switch_itself_explains_is_no_failure() {
+    use autostart::Task;
+    assert!(
+        autostart::settled(true, Task::DisabledByUser),
+        "held: the switch's own line says where"
+    );
+    assert!(autostart::settled(true, Task::Enabled) && autostart::settled(false, Task::Disabled));
+    assert!(autostart::settled(false, Task::DisabledByUser), "off, waiting or not");
+    assert!(!autostart::settled(true, Task::Disabled) && !autostart::settled(false, Task::Enabled));
 }
