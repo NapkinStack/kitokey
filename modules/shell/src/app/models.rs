@@ -260,7 +260,7 @@ pub(crate) fn model_cancel(shell: State<'_, Shell>, all: bool) {
 /// disk; the transcription model in use gives way to « Recommended ».
 #[tauri::command]
 pub(crate) fn model_delete(shell: State<'_, Shell>, file: String) -> Result<(), Told> {
-    let listed = offered().iter().any(|listed| model::file(&listed.published) == file) || file == llm::MODEL;
+    let listed = offered().iter().any(|listed| model::file(&listed.published) == file) || file == llm::model();
     if !listed || shell.fetched.lock().unwrap().as_ref().is_some_and(|(coming, ..)| *coming == file) {
         return Err(shell.told(Failure::ModelAbsent, "no model of the list by that name is on disk"));
     }
@@ -491,7 +491,7 @@ pub(crate) fn coming_bytes(on: Option<&(String, u64, u64)>) -> (u64, u64) {
 
 /// The size of one of the files a start or the first screen asks for, as listed; none listed so, nothing.
 fn bytes_of(file: &str) -> u64 {
-    if file == llm::MODEL {
+    if file == llm::model() {
         return llm_published().map_or(0, |published| published.bytes);
     }
     match offered().iter().position(|listed| model::file(&listed.published) == file) {

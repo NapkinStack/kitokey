@@ -566,17 +566,29 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         check("a wrong sum: said in place, Try again, nothing of it kept (D143)",
               wrong and button(browser, "llm-fetch") == "Réessayer" and sorted(p.name for p in models.iterdir()) == [],
               [browser.execute_script(state), sorted(p.name for p in models.iterdir())])
-    # On a computer of 8 GB, cut then taken up: what comes is kept as the model the engine is started with there.
+    # On a computer of 8 GB, cut then taken up: what comes is kept as the model the engine is started with there, and
+    # named by the minutes, even where the meeting chose the larger one before.
     with started(f"{address} {len(body)} {sha}", KITOKEY_MEMORY="8000000000") as browser:
         offered(browser)
         cuts.append(1_200_000)
         press(browser, "llm-fetch")
         cut = wait_for(browser, lambda b: "reprend là où il s’est arrêté" in b.execute_script(state), 20)
+        short = browser.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => m.short_bytes)")
+        check("a computer of 8 GB, its download cut: Qwen3-4B's size is counted among what stopped short (D222 3, D226)", short == len(body), short)
         press(browser, "llm-fetch")
-        written = wait_for(browser, lambda b: (meeting / "minutes.md").is_file(), 30)
+        said = lambda: next(iter(re.findall(r"^model: (.*)$", (meeting / "minutes.md").read_text(), re.M)), "") if (meeting / "minutes.md").is_file() else ""
+        wait_for(browser, lambda b: said(), 30)
         kept = sorted(p.name for p in models.iterdir())
-        check("a computer of 8 GB: the model fetched is kept as Qwen3-4B, and the minutes that waited are written with it (D226)",
-              cut and written and kept == ["Qwen3-4B-Q4_K_M.gguf"], [cut, written, kept])
+        check("a computer of 8 GB: the model fetched is kept as Qwen3-4B, and the minutes that waited name it (D226)",
+              cut and kept == [said()] == ["Qwen3-4B-Q4_K_M.gguf"], [cut, said(), kept])
+        wait_for(browser, lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => m.minutes === null)"), 10)
+        (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": "Qwen3-8B-Q4_K_M.gguf"}}))
+        (meeting / "minutes.md").unlink()
+        browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", meeting.name)
+        wait_for(browser, lambda b: said(), 30)
+        check("a computer of 8 GB, the meeting's own choice Qwen3-8B: its minutes name Qwen3-4B, which wrote them (D226)", said() == "Qwen3-4B-Q4_K_M.gguf", said())
+        refused = browser.execute_script("return window.__TAURI__.core.invoke('model_delete', {file: 'Qwen3-4B-Q4_K_M.gguf'}).then(() => null, (why) => String(why))")
+        check("a computer of 8 GB: Qwen3-4B deleted leaves the disk (D222 2, D226)", refused is None and not any(models.iterdir()), [refused, sorted(p.name for p in models.iterdir())])
     server.shutdown()
 
 
