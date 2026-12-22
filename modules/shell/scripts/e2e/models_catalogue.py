@@ -342,7 +342,7 @@ def models_listed(now: dt.datetime) -> None:
         wait_for(browser, lambda b: "ggml-small" in window.file.read_text() and b.execute_script(used.format("ggml-small-q8_0.bin")), 10)
         browser.find_element(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"] .delete').click()
         says = "return document.querySelector('dialog[open] p')?.textContent ?? ''"
-        warned = wait_for(browser, lambda b: "Recommandé" in b.execute_script(says), 5)
+        warned = wait_for(browser, lambda b: "Recommandé" in b.execute_script(says) and "attendront" not in b.execute_script(says), 5)
         browser.find_element(By.CSS_SELECTOR, "dialog[open] .actions .destructive").click()
         instead = wait_for(browser, lambda b: b.execute_script(used.format("ggml-large-v3-turbo-q8_0.bin")), 10)
         check("the model in use deleted: « Recommandé » said to take its place, then in use, the file gone from the disk and the settings (D222 2)",

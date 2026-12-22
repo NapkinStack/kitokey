@@ -610,8 +610,8 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
         dialog = browser.execute_script(
             "const d = document.querySelector('dialog[open]'); return d && {title: d.querySelector('h2').textContent, says: d.querySelector('p').textContent,"
             " focused: document.activeElement?.dataset.role ?? null, yes: d.querySelector('.actions .destructive')?.textContent ?? null}") or {}
-        check("D222 c2: « Supprimer » asks first: its title and size freed, the recommended model never said to take its own place, « Annuler » focused, its button destructive",
-              asked and dialog.get("title", "").startswith("Supprimer ") and "300 ko" in dialog.get("says", "") and "Recommandé" not in dialog.get("says", "")
+        check("D222 c2: « Supprimer » asks first: its title and size freed, the recommended model said to be waited for, never to take its own place, « Annuler » focused, its button destructive",
+              asked and dialog.get("title", "").startswith("Supprimer ") and "300 ko" in dialog.get("says", "") and "attendront son téléchargement" in dialog.get("says", "") and "Recommandé" not in dialog.get("says", "")
               and dialog.get("focused") == "cancel" and dialog.get("yes") == "Supprimer", dialog)
         browser.find_element(By.CSS_SELECTOR, "dialog[open] .actions .destructive").click()
         gone = wait_for(browser, lambda b: not any(f.is_file() and f.name == on_disk.get("file") for f in data.rglob("*")), 5)

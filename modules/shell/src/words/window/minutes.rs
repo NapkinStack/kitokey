@@ -79,6 +79,9 @@ pub struct Window {
     /// Shows: that dialog, after what it says (D222). When: the model is the one in use, and not the recommended one. At most: one line.
     /// Placeholders: none.
     pub model_delete_in_use: &'static str,
+    /// Shows: that dialog, after what it says (D222). When: the model is the one in use and the recommended one:
+    /// nothing takes its place. At most: one line. Placeholders: none.
+    pub model_delete_waits: &'static str,
     /// Shows: that dialog, its destructive button (D222, PDR-0008). When: its delete button is pressed. At most:
     /// 12 characters. Placeholders: none.
     pub model_delete_confirm: &'static str,
@@ -299,6 +302,7 @@ pub fn window(language: Language) -> Window {
             model_delete_ask: "Delete {}?",
             model_delete_frees: "It frees {}. You can download it again later.",
             model_delete_in_use: "“Recommended” takes its place.",
+            model_delete_waits: "Transcripts made with this model will wait until you download it.",
             model_delete_confirm: "Delete",
             fetch_share: "{}%",
             fetching_hearing: "Setting up transcription",
@@ -386,6 +390,7 @@ pub fn window(language: Language) -> Window {
             model_delete_ask: "Supprimer {}\u{202f}?",
             model_delete_frees: "Cela libère {}. Vous pourrez le télécharger de nouveau plus tard.",
             model_delete_in_use: "«\u{a0}Recommandé\u{a0}» prend sa place.",
+            model_delete_waits: "Les transcriptions faites avec ce modèle attendront son téléchargement.",
             model_delete_confirm: "Supprimer",
             fetch_share: "{}\u{202f}%",
             fetching_hearing: "Préparation de la transcription",
