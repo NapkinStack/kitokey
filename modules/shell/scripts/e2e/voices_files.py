@@ -19,7 +19,8 @@ from e2e.window import Window, playable, session, wait_for
 
 
 # kitokey-voices played here: when it began and ended on which meeting, kept beside it, and one voice told on the
-# transcript's call line, as voices/v1 says. A second long, so that two at once would be seen.
+# transcript's call line, as voices/v1 says. Longer than the second Kitokey waits
+# before each meeting, or a second one begun without waiting for the first would find it ended.
 TELLER = WORK / "kitokey-voices-told"
 
 
@@ -32,7 +33,7 @@ def said(what):
     with open(log, "a") as runs:
         runs.write(json.dumps({"what": what, "meeting": folder.name, "at": time.time()}) + "\\n")
 said("began")
-time.sleep(1)
+time.sleep(2.5)
 lines = [json.loads(line) for line in (folder / "transcript.jsonl").read_text().splitlines()]
 made = next(line["made"] for line in lines if line["type"] == "complete")
 told = [{"track": "remote", "start": line["start"], "voice": "1"} for line in lines if line.get("track") == "remote"]
