@@ -122,6 +122,12 @@ def own_models(now: dt.datetime) -> None:
         browser.execute_script("return window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: {}})", meeting.name)
         removed = wait_for(browser, lambda b: not (meeting / "models.json").exists(), 5)
         check("none chosen: models.json removed", removed)
+        # Its page drawn anew, the one before marked: nothing gone, the line hidden.
+        browser.execute_script("const g = document.getElementById('models-gone'); if (g) g.dataset.before = 'yes'; location.hash = '#/'")
+        wait_for(browser, lambda b: b.find_element(By.ID, "meeting").get_attribute("hidden") is not None, 5)
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        drawn = wait_for(browser, lambda b: b.execute_script("const g = document.getElementById('models-gone'); return !!g && !g.dataset.before && !document.getElementById('meeting').hidden"), 10)
+        check("no model gone: its page says nothing of it, the line hidden (D91)", drawn and browser.execute_script(stands) is None, (drawn, browser.execute_script(stands)))
     # Settings' engines online (D225, #969): each sentence on the page — the service named, in both languages, then a
     # server Kitokey does not offer. Nothing is made, no host asked.
     offered = {"KITOKEY_ONLINE": "https://online.example/v1", "KITOKEY_HEARING": "https://online.example/v1"}

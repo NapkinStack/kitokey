@@ -475,6 +475,22 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
             press(browser, "transcription-save")
             heard = wait_for(browser, lambda b: 'transcription_model = "openai/whisper-large-v3-turbo"' in window.file.read_text(), 5)
             check("a service that transcribes set up, its key kept, a model saved", heard, window.file.read_text())
+            # The meeting's own service, Settings now naming another: gone, though its key is kept and its card there (D91, D225).
+            kept, models = window.file.read_text(), meetings / "2026-10-18_12-00" / "models.json"
+            own = {"engine": "service", "provider": window.env["KITOKEY_HEARING"], "model": "openai/whisper-large-v3-turbo"}
+            models.write_text(json.dumps({"transcription": own}))
+            window.file.write_text(kept.replace(f'transcription_provider = "{own["provider"]}"', 'transcription_provider = "https://elsewhere.example/v1"'))
+            browser.execute_script("location.hash = '#/meeting/2026-10-18_12-00'")
+            got = redo_open(browser, "transcription") or {}
+            cards = browser.execute_script("return [...document.querySelectorAll('dialog.redo-dialog[open] .engine-card input')].map((i) => [i.value, i.checked])")
+            check("the meeting's service set up still, Settings naming another: said gone, « Par défaut » checked, the service's card there and not (D91, D225)",
+                  window.file.read_text() != kept and "n’est plus disponible" in (got.get("said") or "") and cards[:1] == [["", True]]
+                  and [checked for value, checked in cards if value and json.loads(value) == own] == [False], (got, cards))
+            press(browser, "redo-dialog-cancel")
+            redo_closed(browser)
+            window.file.write_text(kept)
+            models.unlink()
+            browser.execute_script("location.hash = '#/'")
             # Refaire's dialog for the summary: the service's models, each named with the service, beside this computer's.
             browser.execute_script("location.hash = '#/meeting/2026-10-18_12-00'")
             redo_open(browser, "minutes")
