@@ -520,6 +520,14 @@ fn an_answer_in_pieces_is_whole_only_when_it_says_so() {
     assert_eq!(followed(&address).unwrap_err().1, Some("provider.failed"));
 }
 
+/// The other fields the format of events allows (WHATWG, server-sent events): a person's own server may send them.
+#[test]
+fn an_answer_in_pieces_is_read_whatever_else_its_events_say() {
+    let named = |piece: String| (0, format!("event: message\nid: 1\nretry: 3000\n{piece}"));
+    let events = vec![named(piece("named, ")), named(piece("and whole")), named(end("stop"))];
+    assert_eq!(followed(&engine_by_hand(None, true, events, false)).unwrap(), "named, and whole");
+}
+
 /// Only an engine writing minutes is followed so: the test in Settings, which nothing cancels, ends in its time.
 #[test]
 fn what_is_not_minutes_asked_to_an_engine_ends_within_the_patience_given() {

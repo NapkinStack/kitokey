@@ -90,14 +90,16 @@ struct Said {
     read: Option<u64>,
 }
 
-/// An answer's body as it came: one JSON value, or pieces to join — OpenAI's events (`data: …`, a comment's `:`
-/// aside) or Ollama's lines. In pieces, it is whole only when one says why it ended.
+/// An answer's body as it came: one JSON value, or pieces to join — OpenAI's events (`data: …`, comments and
+/// the format's other fields aside) or Ollama's lines. In pieces, it is whole only when one says why it ended.
 fn said(body: &str) -> Option<Said> {
     let (pieces, streamed) = match serde_json::from_str::<serde_json::Value>(body) {
         Ok(whole) => (vec![whole], false),
         Err(_) => {
-            let lines = body.lines().map(|line| line.strip_prefix("data:").unwrap_or(line).trim());
-            let lines = lines.filter(|line| !line.is_empty() && !line.starts_with(':') && *line != "[DONE]");
+            let aside = [":", "event:", "id:", "retry:"];
+            let lines = body.lines().filter(|line| !aside.iter().any(|field| line.starts_with(field)));
+            let lines = lines.map(|line| line.strip_prefix("data:").unwrap_or(line).trim());
+            let lines = lines.filter(|line| !line.is_empty() && *line != "[DONE]");
             (lines.map(serde_json::from_str).collect::<Result<_, _>>().ok()?, true)
         }
     };
