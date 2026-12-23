@@ -16,6 +16,6 @@ hold_days: 7
 lot_size: 4
 owner_team: NapkinStack/maintainers
 project_name: Kitokey
-review_budget_files: 15
+review_budget_files: 60
 review_budget_lines: 1500
 upstream_feedback: auto
