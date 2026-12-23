@@ -52,29 +52,49 @@ from [`docs/privacy.md`](../../docs/privacy.md)'s Linux line.
 
 ## What a computer needs
 
-Measured on 2026-11-25 on one laptop: an AMD Ryzen AI 7 PRO 350 (8 cores, 16 threads), 24 GB of memory (23 GiB),
-its built-in Radeon 860M graphics, Fedora 45. One machine and one set of runs: these are this machine's figures,
-not bounds.
+Two ways to use it, and what each asks. No figure here comes from the speed or the memory of a team's computer
+(`docs/project/rules/always.md`): memory is calculated from the models' files and what the engine keeps for a meeting,
+disk from the files' sizes and the format recorded.
+
+- **The transcript on the computer, the minutes by a service you choose**:
+  - 8 GB of memory: the speech model's file is 0.9 GB, and its engine adds its working memory. whisper.cpp states no
+    total for this model; for the largest one, whose file is 2.9 GiB, it states about 3.9 GB [1];
+  - 1 GB free for the speech and the voices' models, then about 2 GB for each hour that records.
+- **Everything on the computer**: Kitokey recommends the minutes' model by the memory the computer reports, and the
+  person may choose another.
+
+  | Memory | Recommended | Its file | It asks for, at most | The models' files together |
+  |---|---|---|---|---|
+  | 8 GB | Qwen3 4B | 2.5 GB | 11.6 GB | 3.4 GB |
+  | 12, 16 or 24 GB | Gemma 4 12B | 7.0 GB | 11.2 GB | 7.9 GB |
+  | 32 GB or more | Gemma 4 26B-A4B | 14.4 GB | 18.6 GB | 15.3 GB |
+
+  « At most » is the file, the room for the longest meeting (40,960 tokens at 16 bits, one request at a time) and 3 GB
+  for the system and the engine's buffers: ADR-0020 gives each term. A shorter meeting asks for less: with Qwen3 4B, one
+  of 37 minutes, 10.3 GB. So a computer with 8 GB writes to its disk meanwhile, and is slow.
+  The 26B was never run by the project: it is compatible by its publisher and by the engine's source (ADR-0020).
+  - Free disk: the models' files, then about 2 GB for each hour that records.
+- **A graphics card**: none is needed. With Vulkan on Linux and Windows, or Metal on a Mac, the engines use it, a
+  built-in one too, and are faster; else they run on the processor.
+- **A meeting on disk**: 2.07 GB an hour while it records, two tracks at 48 kHz, 24 bits, two channels (calculated).
+  Once stopped, FLAC without loss: 175 MB an hour on 1.4 h of meetings (measured; it depends on what is said, not on
+  the computer).
+
+[1] [whisper.cpp's README, *Memory usage*](https://github.com/ggml-org/whisper.cpp#memory-usage), read 2026-12-23.
+
+### What one laptop took
+
+An example, and neither a requirement nor a bound: measured on 2026-11-25 on an AMD Ryzen AI 7 PRO 350 (8 cores,
+16 threads), 24 GB of memory (23 GiB), its built-in Radeon 860M graphics, Fedora 45. Qwen3-8B, the model recommended that
+day, left the list with D242.
 
 | | Measured | Read |
 |---|---|---|
 | Transcribing a 30-minute meeting with the default model (`ggml-large-v3-turbo-q8_0`, 874 MB) | **8 min 46 s** with `--features vulkan` on the built-in graphics; **54 min 36 s** on the processor, its memory at most 1.67 GB | the graphics card makes it six times faster; with Vulkan, the model's memory is shared with the graphics and not counted in the process's |
-| Writing its minutes on the computer with the recommended model (`qwen3:8b`, 5,225 MB) through Ollama 0.40.16 | **about 8 min** with the built-in graphics, one retry included (482.5 s); Ollama's memory at most **10.7 GB** (on the processor) | the model sometimes answers without its sections and is asked again: #1221 |
+| Writing its minutes on the computer with the model recommended that day (`qwen3:8b`, 5,225 MB) through Ollama 0.40.16 | **about 8 min** with the built-in graphics, one retry included (482.5 s); Ollama's memory at most **10.7 GB** (on the processor) | the model sometimes answers without its sections and is asked again: #1221 |
 | Writing its minutes with Kitokey's own engine, no Ollama needed (`kitokey-llm`: llama.cpp b12774 with Vulkan; `Qwen3-8B-Q4_K_M.gguf`, 5,028 MB), on 2026-12-07 | **201 s and 326 s** with the built-in graphics, the minutes written at the first answer each time; the engine's graphics memory at most **10,899 MiB (10.64 GiB)**. Ollama, in the same session: 638 s and 269 s, 8,912 MiB (8.70 GiB) | within ADR-0020's 9 minutes; within its 11 GB read as 11 GiB, as the ADR gives its own figures in MiB (« 9,967 MiB »): 365 MiB to spare. Read as SI gigabytes, 10,899 MiB is 11.4 GB, above it. About 60 s to read the transcript, then 0.104 s for each word-piece written, and the answer is bounded at 4,096 of them: 8.1 min at most for one answer, whatever the run |
 | A meeting on disk | **about 2 GB free** while an hour records: two tracks of 1,037 MB an hour each (48 kHz, 24 bits, two channels). **About 0.2 GB kept** an hour once stopped, as FLAC without loss: 175 MB an hour, on 1.4 h of meetings | older meetings, recorded before FLAC, stay as WAV: #1215 |
 | The package | the rpm of `main` at 30128b0: 17.1 MB to download, 85.6 MB installed | — |
-
-Two ways to use it, and what each asks. The memory and disk come from the runs above, except « 8 GB », which is
-not measured:
-
-- **The transcript on the computer, the minutes by a service you choose**:
-  - 8 GB of memory: the transcription takes 1.7 GB at most; the window and the system take the rest, not measured;
-  - 4 GB free, then about 2 GB for each hour that records;
-  - a graphics card with Vulkan, a built-in one being enough. With it, a meeting's transcript takes about a third
-    of the meeting's length; without one, about twice its length.
-- **Everything on the computer**:
-  - 16 GB of memory at least (Ollama alone took 10.7 GB), and 24 to 32 GB to work in comfort;
-  - 10 GB free for the two models, then about 2 GB for each hour that records.
 
 **How it was measured.**
 - The meeting was invented: 30 minutes of two French voices made by `espeak-ng`, taking turns on the two tracks, in

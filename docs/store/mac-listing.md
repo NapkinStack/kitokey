@@ -49,7 +49,7 @@ is sent. A meeting you say confidential never leaves.
 You tell the other participants that you are recording: Kitokey shows them nothing, and reminds you to.
 
 What it downloads: at first start, Kitokey says the size of its models — the speech model (874 MB), the
-summary model (5.0 GB) and the voices' model (34 MB) — and downloads them when you click « Download ».
+summary model (2.5, 7.0 or 14.4 GB, the one for your Mac's memory) and the voices' model (34 MB) — and downloads them when you click « Download ».
 Choose a service instead, and neither the speech nor the summary model is needed.
 
 Features:
@@ -85,7 +85,7 @@ C'est à vous de prévenir les autres participants que vous enregistrez : Kitoke
 vous le rappelle.
 
 Ce qu'il télécharge : au premier démarrage, Kitokey dit la taille de ses modèles — le modèle de parole
-(874 Mo), le modèle de rédaction (5,0 Go) et celui des voix (34 Mo) — et les télécharge quand vous
+(874 Mo), le modèle de rédaction (2,5, 7,0 ou 14,4 Go, celui de la mémoire de votre Mac) et celui des voix (34 Mo) — et les télécharge quand vous
 cliquez sur « Télécharger ». Choisissez plutôt un service, et ni le modèle de parole ni celui de rédaction
 n'est nécessaire.
 
@@ -107,7 +107,7 @@ and no sign-in: there is no demo account to give.
 
 Models downloaded after installation (2.4.5 (iv), 4.2.3 (ii)). Kitokey transcribes and writes minutes with
 machine-learning models run on the Mac. They are data files read by the code you review — the speech model
-(Whisper large-v3-turbo, 874 MB), the summary model (Qwen3 8B, 5.0 GB) and the voices' model (34 MB) —, never
+(Whisper large-v3-turbo, 874 MB), the summary model (by the Mac's memory: Qwen3 4B, 2.5 GB; Gemma 4 12B, 7.0 GB; Gemma 4 26B-A4B, 14.4 GB) and the voices' model (34 MB) —, never
 code: nothing downloaded adds a feature or changes the app. At first start, the first screen says their total
 size and downloads them only when the user clicks « Download ». Skipped, nothing is downloaded: each model is
 then offered where it is needed, by a button with its size. They come from Kitokey's own storage, or from
