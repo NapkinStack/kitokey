@@ -315,7 +315,7 @@ class Window:
         if findings is not None:
             self.browser.find_elements = find_all_in_their_tab
         # Whichever window opened: the small one at rest, or the full one's sections named.
-        wait_for(self.browser, lambda b: b.find_elements(By.ID, "small-record") or b.execute_script("return (document.getElementById('settings-link').getAttribute('aria-label') || '') !== ''"))
+        wait_for(self.browser, lambda b: b.find_elements(By.ID, "small-record") or b.execute_script("return document.getElementById('settings-link').textContent !== ''"))
         return self.browser
 
     def start_driver(self) -> int:

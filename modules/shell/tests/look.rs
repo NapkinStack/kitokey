@@ -2653,19 +2653,14 @@ fn under_forced_colours_each_control_keeps_its_border_and_each_ring_its_outline(
             missing.push(format!("{one}: no border in ButtonBorder or CanvasText"));
         }
     }
-    // Every tab now bordered alike, the chosen one says it by its line in the system's highlight.
-    if !forced_gives(
-        &forced,
-        ".tab[aria-selected=\"true\"]",
-        &["border-bottom", "border-bottom-color"],
-        &["highlight"],
-    ) {
-        missing.push(".tab[aria-selected=\"true\"]: no line in Highlight".to_string());
-    }
-    // In a column (D246), where its line is a shadow, which forced colours drop, its border says it.
-    let chosen = ".tabs-beside > .tabs > .tab[aria-selected=\"true\"]";
-    if !forced_gives(&forced, chosen, &["border"], &["highlight"]) {
-        missing.push(format!("{chosen}: no border in Highlight"));
+    // Every tab now bordered alike, the chosen one says it in Highlight: by its line; in a column (D246), by its border.
+    for (chosen, by) in [
+        (".tab[aria-selected=\"true\"]", "border-bottom-color"),
+        (".tabs-beside > .tabs > .tab[aria-selected=\"true\"]", "border"),
+    ] {
+        if !forced_gives(&forced, chosen, &[by], &["highlight"]) {
+            missing.push(format!("{chosen}: no {by} in Highlight"));
+        }
     }
     // Each focus ring a shadow alone draws — its outline taken away —, outside forced colours, given an outline in
     // Highlight. A shadow beside an outline (the toast's tint) leaves that outline, which forced colours keep.

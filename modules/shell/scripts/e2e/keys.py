@@ -231,8 +231,11 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                         if lead is None:
                             unmoved.append((group, "its Tab stop gone from the page"))
                             continue
-                        # A list of tabs is moved through by → (WAI-ARIA APG's Tabs, horizontal), any other group by ↓.
-                        ActionChains(browser).send_keys(Keys.ARROW_RIGHT if group.startswith("tab ") else Keys.ARROW_DOWN).perform()
+                        # A list of tabs in a row is moved through by → (WAI-ARIA APG's Tabs, horizontal), one in a column
+                        # (D246), as any other group, by ↓.
+                        flat = group.startswith("tab ") and browser.execute_script(
+                            "return document.activeElement.closest('[role=tablist]').getAttribute('aria-orientation')") != "vertical"
+                        ActionChains(browser).send_keys(Keys.ARROW_RIGHT if flat else Keys.ARROW_DOWN).perform()
                         to = browser.execute_script(KEY_ARROWED)
                         # The meetings' list (D147): ↓ from its last row goes nowhere, ↑ then; either opens that row's
                         # meeting, so the surface swept is asked for again, for the groups after it.
@@ -248,12 +251,12 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                             time.sleep(0.5)
                         if not (to[0] != lead and to[1] == group):
                             unmoved.append((group, to))
-                        # → chose the next tab, its panel in place of this surface's: ← chooses this one back, so that
+                        # The arrow chose the next tab, its panel in place of this surface's: the other way chooses this one back, so that
                         # the groups after it are tried on the surface swept (D123).
                         if group.startswith("tab "):
-                            ActionChains(browser).send_keys(Keys.ARROW_LEFT).perform()
+                            ActionChains(browser).send_keys(Keys.ARROW_LEFT if flat else Keys.ARROW_UP).perform()
                             if not wait_for(browser, drawn, 5):
-                                unmoved.append((group, "← chose no tab back"))
+                                unmoved.append((group, "the arrow back chose no tab"))
                     moving = {group for group in led if group not in {g for g, _ in unmoved}}
                     # A radio out of Tab's order keeps its tabIndex at 0: the browser leaves it out, the arrows
                     # reach it (HTML's radio group), so a radio is credited by its group whatever its tabIndex.
@@ -427,7 +430,7 @@ def keys_taught(now: dt.datetime) -> None:
         alone = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').hidden"), 5)
         to_body(browser)
         chord(browser, Keys.CONTROL, "f")
-        check("Ctrl+F on the list alone: the focus in the sidebar's « Rechercher »", alone and browser.execute_script(focused)[0] == "find", browser.execute_script(focused))
+        check("Ctrl+F on the list alone: the focus in the sidebar's « Chercher une réunion »", alone and browser.execute_script(focused)[0] == "find", browser.execute_script(focused))
         browser.set_window_size(1100, 800)
         # « ? »: the sheet, a modal dialog listing every shortcut; Échap closes it, the focus back where it was.
         to_body(browser)

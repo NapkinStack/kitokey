@@ -629,7 +629,7 @@ def minutes_beside_transcript(now) -> None:
         browser.execute_script("[...document.querySelectorAll('#groups .session')].at(-1).focus()")
         browser.switch_to.active_element.send_keys(Keys.TAB)
         focused = browser.execute_script("return document.activeElement.id")
-        check("after the meetings, freeing space, beside the weights", focused == "free-link", focused)
+        check("after the meetings, Réglages, first of the foot (D246)", focused == "settings-link", focused)
         # The whole of the sidebar's order, exactly (D89): no stop added, moved or skipped.
         browser.execute_script("document.getElementById('fold').focus()")
         order = ["fold"]

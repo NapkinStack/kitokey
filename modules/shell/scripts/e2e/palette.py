@@ -80,7 +80,7 @@ def palette_used(now: dt.datetime) -> None:
         rows = browser.execute_script("return [...document.querySelectorAll('#groups .session')].map((r) => r.getAttribute('href'))")
         # Said where a search is looked for: the sidebar's field says Ctrl+K in its tooltip (criterion 1), never as its own key.
         hint = browser.execute_script("const f = document.getElementById('find'); return [f.title, f.getAttribute('aria-keyshortcuts')]")
-        check("the sidebar's « Rechercher » says Ctrl+K and the palette in its tooltip, not as its own aria-keyshortcuts",
+        check("the sidebar's « Chercher une réunion » says Ctrl+K and the palette in its tooltip, not as its own aria-keyshortcuts",
               hint == ["Rechercher une action ou une réunion (Ctrl+K)", None], hint)
         # From a field, Ctrl+K opens the palette all the same (D147, superseding D128b's criterion 1: a Ctrl key is the
         # window's, as VS Code's and Linear's); Échap closes it.

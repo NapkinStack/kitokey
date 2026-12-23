@@ -258,7 +258,8 @@ def two_panes(now: dt.datetime) -> None:
               sorted(made) == sorted(["Transcribed on Oct 23 at 4:42 AM · Whisper large v3 turbo · in 31 min 52 s · $0.012",
                                       "Summary of Oct 23 at 5:00 AM · Claude Sonnet, via openrouter.ai · in 3 s"]), made)
         english = [browser.find_element(By.ID, "record-said").text] + [
-            [browser.find_element(By.ID, i).get_attribute(a) for a in ("aria-label", "title")] for i in ("fold", "unfold", "free-link", "small-link", "settings-link")]
+            [browser.find_element(By.ID, i).get_attribute(a) for a in ("aria-label", "title")] for i in ("fold", "unfold", "free-link", "small-link")] + [
+            [browser.find_element(By.ID, "settings-link").text, browser.find_element(By.ID, "settings-link").get_attribute("title")]]
         browser.execute_script("document.activeElement.blur()")
         stops = []
         for _ in range(45):
