@@ -13,7 +13,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.expected_conditions import staleness_of
 from selenium.webdriver.support.select import Select
 from e2e.look import buttons_fit, fetch_measured, measured_where_asked, shot_themed
-from e2e.page import TOAST_WATCH, choose, face_plain, press, toast_said
+from e2e.page import TOAST_WATCH, choose, face_plain, press, readings_held, readings_released, toast_said
 from e2e.report import check
 from e2e.standins import TEST_CAUSES, WORK, ListServed, list_served
 from e2e.window import Window, session, tray_labels, wait_for
@@ -378,6 +378,16 @@ def models_listed(now: dt.datetime) -> None:
         instead = wait_for(browser, lambda b: b.execute_script(used.format("ggml-large-v3-turbo-q8_0.bin")), 10)
         check("the model in use deleted: « Recommandé » said to take its place, then in use, the file gone from the disk and the settings (D222 2)",
               warned and instead and not (models / "ggml-small-q8_0.bin").exists() and "ggml-small" not in window.file.read_text(), window.file.read_text())
+        # Come between two readings of what is being made, its download seen by none (D225).
+        fetch = "[data-offered='ggml-small-q8_0.bin'] .fetch > button"
+        wait_for(browser, lambda b: b.execute_script("return document.querySelector(arguments[0])?.disabled === false", fetch), 10)
+        readings_held(browser, "makings")
+        browser.execute_script("document.querySelector(arguments[0]).click()", fetch)
+        ended = wait_for(browser, lambda b: (models / "ggml-small-q8_0.bin").exists() and b.execute_async_script(
+            "const done = arguments[0]; window.__real('makings').then((m) => done(m.model_fetching === null))"), 15)
+        readings_released(browser)
+        check("a transcription model downloaded between two readings, seen coming by none: its row holds it all the same, its deletion offered, no download left",
+              ended and wait_for(browser, lambda b: b.execute_script(small_kept) and "Télécharger" not in b.execute_script(small_row), 5), [ended, browser.execute_script(small_row)])
     server.shutdown()
 
 

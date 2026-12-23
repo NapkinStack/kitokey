@@ -10,7 +10,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, shot, shot_themed
-from e2e.page import choose, press, typed
+from e2e.page import choose, press, readings_held, readings_released, typed
 from e2e.report import check
 from e2e.standins import LLM_MODEL, WORK, own_engine
 from e2e.window import Window, wait_for
@@ -195,17 +195,11 @@ def minutes_model_cards(now: dt.datetime) -> None:
                   closed(browser) and browser.execute_script("return document.activeElement?.id") == "minutes-change", browser.execute_script("return document.activeElement?.id"))
             # Come between two readings of what is being made, its download seen by none: every reading held until it has
             # ended, the race made certain.
-            browser.execute_script(
-                "const t = window.__TAURI__, core = t.core, real = core.invoke.bind(core); window.__real = real;"
-                " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, {invoke: (c, a, o) =>"
-                " c === 'makings' && window.__hold ? window.__hold.then(() => real(c, a, o)) : real(c, a, o)});"
-                " const top = Object.assign({}, t, {core: held}); try { window.__TAURI__ = top; } catch (x) {}"
-                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', {configurable: true, writable: true, value: top});"
-                " window.__hold = new Promise((r) => { window.__release = r; });")
+            readings_held(browser, "makings")
             press(browser, "offered-llm")
             ended = wait_for(browser, lambda b: b.execute_async_script(
                 "const done = arguments[1]; window.__real('makings').then((m) => done(m.model_fetching === null && m.llm_files.includes(arguments[0])))", largest), 15)
-            browser.execute_script("window.__release(); window.__hold = null")
+            readings_released(browser)
             check("downloaded between two readings, seen coming by none: its card says « Prêt » all the same, no download left",
                   ended and wait_for(browser, lambda b: b.execute_script(card) == ["ready", "Qwen3 14B", None], 5), [ended, browser.execute_script(card)])
             # The service set up, its key kept: its models as cards, then the rest.
@@ -233,6 +227,15 @@ def minutes_model_cards(now: dt.datetime) -> None:
                   got.get("ids") == rest and got["checked"] == [] and not got["use"] and got["buttons"] == ["Retour", "Annuler", "Utiliser ce modèle"], got)
             check("the list: its group and its step named, and it scrolls inside the dialog",
                   got.get("named") == ["Modèle du compte rendu", "Autres modèles", "2 · Autres modèles"] and got["scrolls"], [got.get("named"), got.get("scrolls")])
+
+            # The list's radios are one stop of Tab: the checked one, or the first when none is (WAI-ARIA APG).
+            def tabbed(back: bool) -> str:
+                keys = ActionChains(browser)
+                (keys.key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT) if back else keys.send_keys(Keys.TAB)).perform()
+                return browser.execute_script("const e = document.activeElement; return e.type === 'radio' ? e.value : e.id || e.tagName")
+            went = [browser.execute_script("return document.activeElement.value"), tabbed(True), tabbed(False)]
+            check("the list, none chosen: Shift+Tab from its first model to the last button, Tab back to it, never on the dialog itself (APG, WCAG 2.4.3)",
+                  went == [rest[0], "model-choice-cancel", rest[0]], went)
             labels = browser.execute_script("return [...document.querySelectorAll('dialog.model-choice .models label')].map((l) => l.innerText.replace(/\\s+/g, ' ').trim())")
             check("two models that read the same without their date: told apart by their id, each line its own (WCAG 2.4.6)",
                   len(set(labels)) == 14 and "openai/gpt-4o-2024-08-06" in labels[-1] and "/" not in labels[0], labels)
@@ -249,6 +252,9 @@ def minutes_model_cards(now: dt.datetime) -> None:
             got = opened(browser)
             check("a model of the list in use: the dialog opens on the list, that one checked and focused",
                   got.get("ids") == rest and got["checked"] == [rest[1]] and got["focus"] == rest[1], got)
+            went = [tabbed(True), tabbed(False)]
+            check("the list, its second model chosen: Shift+Tab from it to the last button, Tab back to it, never on the dialog itself (APG, WCAG 2.4.3)",
+                  went == ["model-choice-use", rest[1]], went)
             press(browser, "model-choice-cancel")
             closed(browser)
             # The service refuses its list: why, in place; then lists again, one curated model gone from it.

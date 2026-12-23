@@ -187,8 +187,10 @@ def service_named(now: dt.datetime) -> None:
         named = wait_for(browser, lambda b: "Rédigé par whisper-large-v3, via api.groq.com" in makers(b), 5)
         check("a meeting a service heard names the service, never this computer", named and not any("sur cet ordinateur" in m for m in makers(browser)), makers(browser))
         browser.execute_script("location.hash = '#/settings/listening'")
-        note = wait_for(browser, lambda b: "reçoit le son et le contexte de vos réunions" in b.find_element(By.ID, "settings").text, 5)
-        check("Settings say a transcription service receives the meetings' sound", note and "L’audio ne quitte jamais" not in browser.find_element(By.ID, "settings").text)
+        # On the service's card (D223, D225): the note under both blocks says where a key is kept, and that alone.
+        leaves = "return document.querySelector('#engine-cards-transcribe [data-where=online] .where')?.innerText ?? null"
+        told = wait_for(browser, lambda b: b.execute_script(leaves) == "Le son et le contexte de la réunion partent.", 5)
+        check("Settings say on its card that a transcription service receives the meeting's sound and context", told, browser.execute_script(leaves))
         check("another address and back: the last answer is gone", browser.execute_script(said) == "", browser.execute_script(said))
         # Offered by name, as the minutes' services are (D63).
         offered = lambda b, id_: b.execute_script("return [...document.querySelectorAll(arguments[0])].map(o => [o.value, o.textContent])", f"#{id_} option")

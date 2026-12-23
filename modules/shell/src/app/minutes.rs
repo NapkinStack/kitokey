@@ -498,6 +498,8 @@ pub(crate) struct Makings {
     llm_failed: Option<LlmFailed>,
     /// Its models that are here, by their files: Settings say each on this computer (D143, D224).
     llm_files: Vec<String>,
+    /// The listed models to transcribe with that are here, by their files (D225).
+    hearing_files: Vec<&'static str>,
     /// What the user last cancelled of a meeting, by its name: `transcript` or `minutes` (D92).
     stopped: HashMap<String, &'static str>,
     /// The minutes left of a meeting's making, by its name, from the speeds measured here: none
@@ -679,6 +681,7 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .collect(),
         llm_failed: shell.llm_failed.lock().unwrap().clone(),
         llm_files: llm_files(),
+        hearing_files: hearing_files(),
         stopped: shell
             .stopped
             .lock()

@@ -110,6 +110,7 @@ window.addEventListener("hashchange", (event) => {
   nameRefused = null;
   // Another address: the assistant, shown again, is drawn anew — even if the drawing that left it was cut short.
   delete document.getElementById("welcome").dataset.shown;
+  redoOnTheWay();
   refresh();
   window.scrollTo(0, 0);
 });
