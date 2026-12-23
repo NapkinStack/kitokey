@@ -259,9 +259,10 @@ deliverables:
     module: shell
     state: ready          # entered 2026-12-22, decided by the decider: models of the latest generation, chosen for the users' computers; by the list alone, after D241; amended 2026-12-23, decided by the decider: quality is read in published benchmarks, 8 GB keeps Qwen3-4B
     acceptance:
-      - "Given the signed list, when it is read, then its minutes models on this computer are Qwen3-4B, Gemma 4 12B QAT and Gemma 4 26B-A4B QAT, neither Qwen3-8B nor Qwen3-14B among them, each with the bytes and the SHA-256 of its table row in this cycle, an address that names its revision and never `main`, and its row's `memory`; the pull request changes no file of `src/` nor `ui/`; held by the registry's tests, which refuse a minutes model whose address names no revision, red on main today, and the sheet reading the diff"
-      - "Given a computer that reports 8, 16, 24 or 32 GB, when « Recommended » is read, then it is Qwen3-4B at 8 GB, Gemma 4 12B at 16 and 24 GB, and Gemma 4 26B-A4B at 32 GB; given a model file the store signs but does not hold (HTTP 404), then it comes from Hugging Face and no screen says so; held by the shell's tests, the memory and the hosts stood in"
-      - "Given the pull request, when it is read, then a table gives, for each model of the list and each it replaces, what published benchmarks say of its summaries, each figure with its source and date, and names each model a benchmark does not hold; given the invented meeting `modules/platform/bench/meeting.txt` as a transcript, when `kitokey-llm` is started with each model new to the list, Gemma 4 12B and Gemma 4 26B-A4B, on any machine that holds it, and `kitokey-summary` asks it once, then complete minutes in the form of `minutes/v1` are written; neither their quality nor the time taken is judged; a model not run is said « not run », never passed, and does not enter the list; held by the sheet, read before the list is signed"
+      - "Given the signed list, when it is read, then its minutes models on this computer are Qwen3-4B, Gemma 4 12B QAT and Gemma 4 26B-A4B QAT, neither Qwen3-8B nor Qwen3-14B among them, each with the bytes and the SHA-256 of its table row in this cycle, an address that names its revision and never `main`, and its row's `memory` — but for a Gemma 4 26B-A4B the third criterion leaves out, whose place Qwen3-8B then keeps, not « Recommended » —; the pull request that changes the list changes no file of `src/` nor `ui/`; held by the registry's tests, which refuse a minutes model whose address names no revision, red on main today, and the sheet reading the diff"
+      - "Given a computer that reports 8, 16, 24 or 32 GB, when « Recommended » is read, then it is Qwen3-4B at 8 GB, Gemma 4 12B at 16 and 24 GB, and Gemma 4 26B-A4B at 32 GB, or Gemma 4 12B there when the third criterion leaves the 26B out; given a model file the store signs but does not hold (HTTP 404), then it comes from Hugging Face and no screen says so; held by the shell's tests, the memory and the hosts stood in"
+      - "Given the pull request, when it is read, then a table gives, for each model of the list and each it replaces, what published benchmarks say of its summaries, each figure with its source and date, and names each model a benchmark does not hold; given the invented meeting `modules/platform/bench/meeting.txt` as a transcript, when `kitokey-llm` is started with each model new to the list, Gemma 4 12B and Gemma 4 26B-A4B, on any machine that holds it, and `kitokey-summary` asks it once, then complete minutes in the form of `minutes/v1` are written; neither their quality nor the time taken is judged; a model not run is said « not run », never passed, and does not enter the list; without the 12B's run, the list is not signed; held by the sheet, read before the list is signed"
+      - "Given the two new models' files, `gemma-4-12b-it-qat-q4_0.gguf` and `gemma-4-26B_q4_0-it.gguf`, when the window or a sentence of the shell names them, then it says « Gemma 4 12B » and « Gemma 4 26B », and every name `tests/model_said.rs` reads today is unchanged; in a pull request of its own (D242a), in a release before the list is signed; held by `tests/model_said.rs`, which runs the page's rule and the shell's, red on main today"
       - "Given the merge, when the documents that name the minutes' model are read, then ADR-0020 carries the amendment said in this cycle's notes, the stores' listings, `docs/support.md` and `modules/install/README.md` say the new models and sizes, and the licences « À propos » opens name the two models' licence, Apache-2.0; held by the sheet's scenario that reads them"
   - id: D243
     title: "Qwen3's own settings are sent to Qwen3 alone, so that a later Qwen takes those the list gives"
@@ -327,7 +328,7 @@ flowchart LR
     R["R · D233 to D237<br/>the shell's big files split"]:::clean
     S["S · D202 D208 D130<br/>from cycle 18, merged first"]:::carried
     V["V · D238, D240, D239<br/>voices by an online service"]:::online
-    M["M · D243, D241, D242<br/>the list rules, 2026 models"]:::lot
+    M["M · D243, D241, D242<br/>the list rules, the three models"]:::lot
     P["P · D244, D245<br/>the voices' program<br/>in every package"]:::ship
     S --> R
     R --> A1
@@ -400,7 +401,8 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 | M1 | D243 | summary | Qwen3's settings for Qwen3 alone | 40 lines |
 | M2 | D241a | shell | the kept list, its fields, the tests by rule | 750 lines, about 20 files |
 | M3 | D241b | shell | the model that leaves: it serves, the newer one is said, the old one deleted | 500 lines, about 15 files |
-| M4 | D242 | shell | the three models, the published benchmarks, one run of each new model, the documents | 350 lines, most of them documents |
+| M4 | D242a | shell | the names people read of the two new models, in a release before the list | 60 lines |
+| M5 | D242b | shell | the list of three models, the published benchmarks, one run of each new model, the documents | 350 lines, most of them documents |
 | F | D246 | shell | Settings' menu in a column, the sidebar's words, the stores' last shots | 400 lines, about 15 files, the shots apart |
 
 Order: D202, D208 and D130, carried from cycle 18 with their pull requests open, merge first, before R1 or R splits a
@@ -669,10 +671,19 @@ the whole meeting, and a window of 1,536 places for the others.
 **The 12B's `memory` is above its calculation on purpose** *(framer, to confirm)*. « Recommended » is the largest model whose
 `memory` the computer holds and, below them all, the one with the smallest `memory` (`registry::recommended`). At 11.2 GB
 the 12B would be that smallest one, under Qwen3-4B's 11.6, and a computer with 8 GB would be given the 12B. At 12.0 it is
-Qwen3-4B, whose entry keeps its context and its `memory`.
+Qwen3-4B, whose entry keeps its context and its `memory`. **12 GB changes**: a computer sold with 12 GB that reports 12.0 or
+more (12 GiB are 12.88) is given the 12B; today it is given Qwen3-4B, since Qwen3-8B asks for 14.1.
 
-**What 8 GB does not hold.** Qwen3-4B keeps 147,456 bytes a token, 4.5 times Qwen3.5-4B's. The engine is started for
-the meeting's length, not for the whole context: a 37-minute meeting asks for 32,768 tokens, so 4.8 GB, and 10.3 GB with
+**The names are fixed first** (D242a). A model's name is read from its file, by one rule in the page (`modelSaid`) and in
+the shell (`model_said`): on main it gives « Gemma 4 12b It » and « Gemma 4 26B Q4 0 It ». The list cannot correct it, and
+an app already installed takes the list with no release: so the fix is in a release before the list is signed.
+
+**If the 26B cannot be run.** It may not fit on the team's workstation, 23 GiB in all, so the decider names another machine,
+theirs or a rented one, before gesture (1) of *What needs a person*. Without one, the list is signed without it: Qwen3-8B
+keeps the third place, not « Recommended », since a list holds three models at least (`registry::place`); a computer with
+32 GB is given the 12B; the decider is told *(framer, to confirm)*.
+
+**What 8 GB does not hold.** Qwen3-4B keeps 147,456 bytes a token. The engine is started for the meeting's length, not for the whole context: a 37-minute meeting asks for 32,768 tokens, so 4.8 GB, and 10.3 GB with
 its file and the 3 GB (calculated). A computer with 8 GB then writes to its disk, and is slow. It is so today, since D226.
 
 The 26B's `memory` is above its calculation on purpose *(framer, to confirm)*: a computer sold with 24 GB reports up to
@@ -698,7 +709,8 @@ The 26B's `memory` is above its calculation on purpose *(framer, to confirm)*: a
   | Qwen3.5, from 27B to 122B, and its two online models | 10.5 to 12.1 % | not offered |
   | **Gemma 4 12B, Qwen3.5-4B** | **absent** | 16 and 24 GB; not offered |
 
-  So no gain in fidelity is claimed: the 12B takes Qwen3-8B's place without a figure of its own, for its memory and its
+  Vectara asked Qwen3's models through their maker's online service, DashScope: its figures are not those of the
+  quantised files Kitokey runs. So no gain in fidelity is claimed: the 12B takes Qwen3-8B's place without a figure of its own, for its memory and its
   generation. No benchmark of minutes or summaries in French was found that holds any of these models.
 - **Publishers**: the two Gemma files are Google's own, Qwen3-4B's is Qwen's.
 - **ADR-0020's amendment** is written in D242's pull request, since #1821 changes that record now: the list's three
@@ -814,7 +826,7 @@ raised to the 3:1 that the cards already keep (#1310). The row's own border, at 
 | D218 | the decider | read the mock-up the coordinator sends and answer in its pull request: accepted, or what to change; nothing that draws a screen is built before |
 | D221, D224, D226 | the decider | once the author pushes a changed `modules/shell/registry/models.json`, sign it in your own terminal with the command the author gives in the pull request, as for D200's list; put each new model file in the bucket with the upload script the coordinator hands you, but not D226's Qwen3-4B and Qwen3-14B: with them the bucket passes 10 GB, and Hugging Face serves them |
 | D239 | the decider | before the release that carries it, on that release's test build: *Settings* → *Engines* → *Voices* → « Online service or your server », choose OpenRouter or Mistral, paste your key, choose a model, read the warning and accept it; record a call of about ten minutes with two people or more who agreed, give their number, and say in #129 which service and model it was and whether the voices read right |
-| D242 | the decider | once its pull request shows the benchmarks' table and each new model's run, in this order: (1) in the signing worker, take the `Qwen3-` files off its list of files, Qwen3-4B's too: Hugging Face serves it; (2) in Cloudflare, *R2* → `kitokey-models`, delete those files, before anything is added; (3) upload `gemma-4-12b-it-qat-q4_0.gguf` alone, with the upload script the coordinator hands you; (4) add that name to the worker's list; (5) in your own terminal, at the pull request's head: `minisign -Sm modules/shell/registry/models.json -s ~/.minisign/kitokey-models.key`, and give the coordinator the `.minisig` file. Between (1) and (4), Hugging Face serves what is asked |
+| D242 | the decider | name the machine Gemma 4 26B-A4B is run on (32 GB of memory or more), or say it is left out; then, once a release carries D242a and the list's pull request shows the benchmarks' table and the runs, in this order: (1) in the signing worker, take the `Qwen3-` files off its list of files, Qwen3-4B's too: Hugging Face serves it; (2) in Cloudflare, *R2* → `kitokey-models`, delete those files, before anything is added; (3) upload `gemma-4-12b-it-qat-q4_0.gguf` alone, with the upload script the coordinator hands you; (4) add that name to the worker's list; (5) in your own terminal, at the pull request's head: `minisign -Sm modules/shell/registry/models.json -s ~/.minisign/kitokey-models.key`, and give the coordinator the `.minisig` file. Between (1) and (4), Hugging Face serves what is asked |
 | D229 | the decider | in [Partner Center](https://partner.microsoft.com/dashboard), Kitokey → *Start your submission* → *Packages*: upload the MSIX attached to the release; *Pricing and availability* → *Visibility* → *Private audience* → *Create a new group* with each tester's personal Microsoft account address; submit; once published, send testers the link of *App identity* → *URL if your app is only visible to certain people* |
 | D140 | the decider | say to the coordinator whether Apple validated the developer account; once it is: in App Store Connect, *Users and Access* → *Integrations* → *App Store Connect API* → generate a key (role App Manager), and give the key, the distribution certificate and the provisioning profile as the repository secrets D134 names; then *TestFlight* → a group of internal testers |
 | D229, D140, D231 | the testers | install from the private link or TestFlight, record a real call, check the minutes come with nothing installed, and answer in #482 (Windows) or #426 (Mac) |
@@ -834,7 +846,7 @@ None of these is a deliverable; the cycle does not wait for them.
 | The services' answers are known from their documentation alone | the decider's real call (*What needs a person*) | the release that carries D239; its merge goes on, on the fake service | before that release |
 | A call of an hour or so is refused: OpenRouter's 25 MB and 60 s of processing, Mistral's window | the services | nothing: said on the page, « On this computer » offered | none |
 | OpenAI stops `whisper-1`, its only transcription model in Kitokey (#1802) | OpenAI | nothing here; the next framing takes it | 2027-02-26 |
-| D242's gestures come late | the decider | D242 alone: the list can be signed after the cycle, with no release, once D241 is in an app | the cycle's twelfth day |
+| D242's gestures come late | the decider | D242 alone: the list can be signed after the cycle, with no release, once D241 and D242a are in an app | the cycle's twelfth day |
 | A1 over 800 lines in deletions | the budget | A1's single pull request | A1's first day |
 
 ## Out of scope
