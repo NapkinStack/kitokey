@@ -162,15 +162,19 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .option-card:hover { border-color: var(--color-edge); }
 .option-card:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
 .option-card input { margin: var(--sp-1) 0 0; accent-color: var(--color-accent); }
-/* A card's radio, and a row's (`.choice`, D246), drawn here rather than by the platform: WebKitGTK rings an unchecked one at 1.57:1 (#1310); the edge
-   role holds 3:1 on the surface (WCAG 1.4.11). Checked, the accent's ring and its dot. */
+/* A row to choose among a few: a radio, its words, chosen on the tint as a card is (D246). */
+.choice { display: flex; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--color-edge); cursor: pointer; }
+.choice:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
+.choice input { margin: 2px 0 0; }
+/* A card's radio, and a row's, drawn here rather than by the platform: WebKitGTK rings an unchecked one at 1.57:1 (#1310),
+   1.59:1 in a row; the edge role holds 3:1 on the surface (WCAG 1.4.11). Checked, the accent's ring and its dot. */
 .engine-card input, .option-card input, .choice input {
   appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--color-edge);
   border-radius: var(--r-pill); background: var(--color-surface); cursor: pointer;
 }
 /* One ring per focus (D157, the design audit's S4): the card rings its radio, which draws none of its own. */
 .engine-card input:focus, .option-card input:focus, .choice input:focus { outline: none; }
-.engine-card input:disabled { opacity: .45; }
+.engine-card input:disabled, .choice input:disabled { opacity: .45; }
 .engine-card label:has(input:disabled) { cursor: not-allowed; }
 .engine-card input:checked, .option-card input:checked, .choice input:checked {
   border-color: var(--color-accent); background: radial-gradient(circle closest-side, var(--color-accent) 55%, transparent 62%), var(--color-surface);
@@ -308,7 +312,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
   .tabs-beside { display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: var(--sp-6); align-items: start; }
   .tabs-beside > .tabs { flex-flow: column nowrap; display: flex; gap: 2px; border-bottom: 0; }
   .tabs-beside > .tabs > .tab { height: auto; margin: 0; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-sm); line-height: 1.45; text-align: start; white-space: normal; }
-  .tabs-beside > .tabs > .tab[aria-selected="true"] { background: var(--color-tint); box-shadow: inset 3px 0 0 var(--color-accent); }
+  .tabs-beside > .tabs > .tab[aria-selected="true"] { background: var(--color-tint); box-shadow: inset 2px 0 0 var(--color-accent); }
   .tabs-beside > .tab-panel { padding-top: 0; }
 }
 /* A tab's panel stays in the Tab order (WAI-ARIA APG's tabs pattern): its ring 2 px in, with no tint — a whole panel
@@ -333,6 +337,9 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 @media (forced-colors: active) { .button, .tab, input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select, textarea { border: 1px solid ButtonBorder; } }
 @media (forced-colors: active) { .tab { border-bottom-width: 2px; } }
 @media (forced-colors: active) { .tab[aria-selected="true"] { border-bottom-color: Highlight; } }
+/* In a column (D246) the tint and the line are dropped with the backgrounds: each tab edged, the chosen one in Highlight. */
+@media (forced-colors: active) { .tabs-beside > .tabs > .tab { border: 1px solid ButtonBorder; } }
+@media (forced-colors: active) { .tabs-beside > .tabs > .tab[aria-selected="true"] { border: 2px solid Highlight; } }
 @media (forced-colors: active) { input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, select:focus, textarea:focus { outline: 2px solid Highlight; } }
 /* Subdued: words that say less than those beside them — a line of the call no told voice covers (D201's drawing, 3) —
    in the soft text and italic, never a colour of their own. */

@@ -214,10 +214,7 @@ button.who:hover { text-decoration: underline; }
 #settings .state { flex-direction: row; align-items: center; justify-content: space-between; }
 /* The models to download (D37): a row each, its state at its end. */
 .offered { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.choice { display: flex; gap: 12px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--edge); cursor: pointer; }
-.choice:has(input:checked) { border-color: var(--accent); background: var(--color-tint); }
 .row input[type="checkbox"] { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
-.choice input { margin: 2px 0 0; }
 .said { display: flex; flex-direction: column; gap: 2px; flex: 1 1 320px; min-width: 0; }
 .said .name, .row > .name { font-weight: 600; }
 .says { color: var(--soft); font-size: 14px; margin: 0; }
