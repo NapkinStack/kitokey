@@ -104,6 +104,7 @@ fn an_ollama_is_asked_for_its_structures_sections_as_a_schema_and_its_json_is_wr
     let sent: Value = serde_json::from_str(&sent).unwrap();
     holds_the_sections(&sent["format"], &["progress", "blockers", "actions"]);
     assert!(sent.get("response_format").is_none(), "{sent}");
+    assert_eq!(sent["stream"], true, "{sent}");
     assert!(minutes.contains("title: \"Point du matin\"\n"), "{minutes}");
     assert!(
         minutes.ends_with(
@@ -276,6 +277,7 @@ fn an_engine_asked_with_no_key_answers_in_4096_tokens_at_most_and_a_qwen3_alone_
         written(folder.path(), &run_model(folder.path(), &address, None, None, model));
         let sent = body(received.recv().unwrap());
         assert_eq!(sent["max_tokens"], 4096, "{model}: {sent}");
+        assert_eq!(sent["stream"], true, "{model}: {sent}");
         if qwen { qwen_s(&sent) } else { none_of_qwen_s(&sent) }
     }
 }
@@ -508,6 +510,7 @@ fn an_online_service_is_asked_as_before_and_its_cut_answer_is_not_asked_again() 
     let mut fields: Vec<_> = sent.as_object().unwrap().keys().map(String::as_str).collect();
     fields.sort_unstable();
     assert_eq!(fields, ["messages", "model", "stream"], "{sent}");
+    assert_eq!(sent["stream"], false, "{sent}");
     let asked = sent["messages"][0]["content"].as_str().unwrap();
     assert!(
         asked.contains("Open your answer on one line") && asked.contains("What stops someone") && !asked.contains("JSON"),

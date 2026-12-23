@@ -4,7 +4,7 @@
 //! The minutes exist whole or not at all: an answer that is not minutes is refused before a
 //! byte is written, and the file takes its name only once it is complete.
 
-use std::{fs, io, path::Path};
+use std::{collections::BTreeMap, fs, io, path::Path};
 
 pub mod log;
 pub mod provider;
@@ -21,6 +21,8 @@ pub struct Segment {
     pub start: f64,
     pub end: f64,
     pub text: String,
+    /// Its voice, told or given, as `speakers.json` keys it: `<track>/<voice>`; none, not known.
+    pub voice: Option<String>,
 }
 
 /// Why something a file or a provider gave was refused: one sentence, for the user — and,
@@ -93,11 +95,13 @@ pub fn read_transcript(text: &str) -> Result<Vec<Segment>, Refused> {
         // A segment is known by its speaker and its start: said twice, it is read once.
         // Adding zero makes the two zeros one: -0.0 and 0.0 are the same start.
         if known.insert((speaker == "me", (start + 0.0).to_bits())) {
+            let track = value["track"].as_str().unwrap_or(if speaker == "me" { "local" } else { "remote" });
             segments.push(Segment {
                 speaker: speaker.into(),
                 start,
                 end,
                 text: text.into(),
+                voice: value["voice"].as_str().map(|voice| format!("{track}/{voice}")),
             });
         }
     }
@@ -320,16 +324,33 @@ fn kept(word: &str) -> &'static str {
     Box::leak(word.to_owned().into_boxed_str())
 }
 
-/// The names a person gave the meeting's two sides (#1205), as `speakers.json` of `session-audio/v3` holds them;
-/// none, the side keeps the transcript's word alone. No producer tells voices apart yet: their names are not read.
+/// The names a person gave the meeting's two sides and its voices (#1205), as `speakers.json` of `session-audio/v3`
+/// holds them; none, the line keeps the transcript's word alone.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Names {
     pub me: Option<String>,
     pub others: Option<String>,
+    /// Keyed as [`Segment::voice`].
+    pub voices: BTreeMap<String, String>,
+}
+
+impl Names {
+    /// The name a line takes: its voice's, else its side's.
+    fn of(&self, segment: &Segment) -> Option<&String> {
+        let side = if segment.speaker == "me" { &self.me } else { &self.others };
+        self.of_voice(segment).or(side.as_ref())
+    }
+
+    fn of_voice(&self, segment: &Segment) -> Option<&String> {
+        segment.voice.as_ref().and_then(|voice| self.voices.get(voice))
+    }
 }
 
 /// The rule said with the names, after the one on the transcript's two words (#1205).
 const NAMED: &str = "A name in brackets after \"me\" or \"others\" is the one the user gave that side: write it for them.\n";
+/// The same where a line takes a voice's name.
+const NAMED_VOICE: &str =
+    "A name in brackets after \"me\" or \"others\" is the one the user gave whoever says that line: write it for them.\n";
 /// Where it goes: the end of the rule on "me" and "others".
 const AFTER_SIDES: &str = "or the names the meeting or the context gives.\n";
 
@@ -347,16 +368,18 @@ pub fn speakers(folder: &Path) -> Names {
     else {
         return Names::default();
     };
-    let name = |key: &str| {
-        object
-            .get(key)
-            .and_then(serde_json::Value::as_str)
-            .filter(|name| allowed(name))
-            .map(str::to_string)
-    };
+    let read = |value: &serde_json::Value| value.as_str().filter(|name| allowed(name)).map(str::to_string);
+    let name = |key: &str| object.get(key).and_then(read);
     Names {
         me: name("me"),
         others: name("others"),
+        voices: object
+            .get("voices")
+            .and_then(serde_json::Value::as_object)
+            .into_iter()
+            .flatten()
+            .filter_map(|(voice, name)| Some((voice.clone(), read(name)?)))
+            .collect(),
     }
 }
 
@@ -377,6 +400,18 @@ const GUESSED: &str = "Write everything in the language the meeting is held in";
 /// runs in 5 with the first sentence alone). None, `asked` as it is.
 pub fn in_language(asked: String, language: Option<&str>) -> String {
     let Some(code) = language else { return asked };
+    let (_, coded, closing) = said_in(code);
+    let mut asked = asked.replacen(
+        GUESSED,
+        &format!("Write everything in {coded}, the language the meeting is held in"),
+        1,
+    );
+    asked.push_str(&format!("\n{closing}\n"));
+    asked
+}
+
+/// A language as a request says it: its name, its name with its code, and the request's last line, in that language.
+fn said_in(code: &str) -> (String, String, String) {
     let (name, closing) = match code {
         "fr" => ("French", "Réponds en français, titres compris."),
         "en" => ("English", "Answer in English, the titles included."),
@@ -385,22 +420,13 @@ pub fn in_language(asked: String, language: Option<&str>) -> String {
         "it" => ("Italian", "Rispondi in italiano, anche i titoli."),
         "pt" => ("Portuguese", "Responda em português, incluindo os títulos."),
         "nl" => ("Dutch", "Antwoord in het Nederlands, ook de titels."),
-        _ => ("", ""),
+        _ => {
+            let coded = format!("the language of ISO 639-1 code \"{code}\"");
+            let closing = format!("Answer in {coded}, the titles included.");
+            return (coded.clone(), coded, closing);
+        }
     };
-    let (named, closing) = if name.is_empty() {
-        (
-            format!("Write everything in the language of ISO 639-1 code \"{code}\", the language the meeting is held in"),
-            format!("Answer in the language of ISO 639-1 code \"{code}\", the titles included."),
-        )
-    } else {
-        (
-            format!("Write everything in {name} ({code}), the language the meeting is held in"),
-            closing.to_string(),
-        )
-    };
-    let mut asked = asked.replacen(GUESSED, &named, 1);
-    asked.push_str(&format!("\n{closing}\n"));
-    asked
+    (name.into(), format!("{name} ({code})"), closing.into())
 }
 
 /// What a provider is asked for `minutes/v4`: [`request_in`] without a structure.
@@ -447,7 +473,7 @@ pub fn request_shaped(segments: &[Segment], context: Option<&str>, structure: Op
     asked
 }
 
-/// [`request_in`], each line saying its side's name beside the transcript's word, « me (Sarah) », and one rule saying
+/// [`request_in`], each line saying its voice's name, else its side's, beside the transcript's word, « me (Sarah) », and one rule saying
 /// what that name is (#1205). Without a name, the request is [`request_in`]'s, byte for byte.
 pub fn request_named(segments: &[Segment], context: Option<&str>, structure: Option<&Structure>, names: &Names) -> String {
     let mut asked = String::from(
@@ -531,22 +557,120 @@ pub fn request_named(segments: &[Segment], context: Option<&str>, structure: Opt
     if let Some(context) = context.map(str::trim).filter(|context| !context.is_empty()) {
         asked.push_str(&format!("Context given by the user:\n{context}\n\n"));
     }
-    if (names.me.is_some() || names.others.is_some())
+    if segments.iter().any(|segment| names.of(segment).is_some())
         && let Some(at) = asked.find(AFTER_SIDES)
     {
-        asked.insert_str(at + AFTER_SIDES.len(), NAMED);
+        let voices = segments.iter().any(|segment| names.of_voice(segment).is_some());
+        asked.insert_str(at + AFTER_SIDES.len(), if voices { NAMED_VOICE } else { NAMED });
     }
     asked.push_str("Transcript:\n");
     for segment in segments {
         let seconds = segment.start as u64;
-        let name = if segment.speaker == "me" { &names.me } else { &names.others };
-        let who = match name {
+        let who = match names.of(segment) {
             Some(name) => format!("{} ({name})", segment.speaker),
             None => segment.speaker.clone(),
         };
         asked.push_str(&format!("[{:02}:{:02}] {}: {}\n", seconds / 60, seconds % 60, who, segment.text));
     }
     asked
+}
+
+/// From how long a meeting, in seconds, an engine is asked its minutes in two halves (#1437): it wrote those of a
+/// 30-min meeting uncut (2026-11-26); of a 37-min one, it was cut or left out some nine tasks in ten (2026-12-05).
+const LONG: f64 = 30.0 * 60.0;
+
+/// The two halves a long meeting's minutes are asked in, by its lines; none, asked once. Only v4's sections and
+/// `general`'s: another structure's have no one summary to join.
+pub fn halves<'a>(segments: &'a [Segment], structure: Option<&Structure>) -> Option<(&'a [Segment], &'a [Segment])> {
+    let long = segments.len() > 1 && segments.last().is_some_and(|last| last.end >= LONG);
+    (long && structure.is_none_or(|structure| structure.name == STRUCTURES[0].name)).then(|| segments.split_at(segments.len() / 2))
+}
+
+/// The minutes of one half, accepted: each section's title as it is written, and its content.
+#[derive(Debug)]
+pub struct Half {
+    sections: Vec<(String, String)>,
+    /// How many times its answer held that were not written.
+    pub removed: usize,
+}
+
+/// A provider's answer to a half's request — or the reason it is not minutes.
+pub fn half(answer: &str, segments: &[Segment], structure: Option<&Structure>) -> Result<Half, Refused> {
+    use pulldown_cmark::{Event, HeadingLevel, Parser, Tag};
+
+    let (_, body, removed) = judged(answer, segments, structure)?;
+    let titles: Vec<_> = Parser::new(&body)
+        .into_offset_iter()
+        .filter(|(event, _)| {
+            matches!(
+                event,
+                Event::Start(Tag::Heading {
+                    level: HeadingLevel::H2,
+                    ..
+                })
+            )
+        })
+        .map(|(_, range)| range)
+        .collect();
+    let ends = titles.iter().skip(1).map(|next| next.start).chain([body.len()]);
+    let sections = titles
+        .iter()
+        .zip(ends)
+        .map(|(title, end)| {
+            let content = body[title.end..end].trim_matches('\n').trim_end();
+            (body[title.clone()].trim_end().to_string(), content.to_string())
+        })
+        .collect();
+    Ok(Half { sections, removed })
+}
+
+/// What a provider is asked for the one summary of a meeting's two halves (#1437): measured on Qwen3-8B, its words
+/// are the trial's.
+pub fn request_joined(first: &Half, second: &Half, language: Option<&str>) -> String {
+    let (name, closing) = match language.map(said_in) {
+        Some((name, _, closing)) => (name, format!("\n{closing}\n")),
+        None => ("the language the meeting is held in".into(), String::new()),
+    };
+    format!(
+        "Here are two summaries of one meeting: the first of its beginning, the second of what followed. Write the one \
+         summary of the whole meeting, in {name}, for a person who was not there: what the meeting was for and what came \
+         out of it, in a few sentences, in one paragraph. Never say that there were two summaries or two parts. Say once \
+         what both say. Where the second changes what the first says, write what the second says. Write only what they \
+         say: no name, no figure, no decision of your own.\n\
+         Answer with one JSON object, nothing before or after it: its \"title\" names the meeting in a few words, at most \
+         80 characters, never a date, without a slash; its \"summary\" is the paragraph.\n\n\
+         First summary:\n{}\n\nSecond summary:\n{}\n{closing}",
+        first.sections[0].1, second.sections[0].1
+    )
+}
+
+/// The JSON schema of that summary, its keys in the order they are written ([`shape`]).
+pub const JOINED: &str = r#"{"type":"object","properties":{"title":{"type":"string","minLength":1},"summary":{"type":"string","minLength":1}},"required":["title","summary"],"additionalProperties":false}"#;
+
+/// The whole meeting's answer, for [`minutes_in`] to judge: the title and the summary of the answer to
+/// [`request_joined`], then what both halves hold in each other section.
+pub fn joined(first: &Half, second: &Half, answer: &str) -> Result<String, Refused> {
+    let (title, said) = titled(without_thought(answer))?;
+    let Some(summary) = said.get("summary").and_then(serde_json::Value::as_str) else {
+        return no_minutes("its JSON holds no summary");
+    };
+    let mut written = format!("# {title}\n\n{}\n\n{summary}\n\n", first.sections[0].0);
+    for ((named, one), (_, two)) in first.sections.iter().zip(&second.sections).skip(1) {
+        written.push_str(&format!("{named}\n\n{}\n\n", both(one, two)));
+    }
+    Ok(written)
+}
+
+/// What two halves hold in one section, one after the other, nothing left out: the sentence that says a half has
+/// nothing is the model's own, and nothing tells it from a decision. Said the same by both, once.
+fn both(one: &str, two: &str) -> String {
+    use pulldown_cmark::{Event, Parser, Tag};
+
+    let listed = |text: &str| matches!(Parser::new(text).next(), Some(Event::Start(Tag::List(_))));
+    match one == two {
+        true => one.into(),
+        false => format!("{one}{}{two}", if listed(one) && listed(two) { "\n" } else { "\n\n" }),
+    }
 }
 
 /// What made the minutes, as their front matter says it.
@@ -709,25 +833,39 @@ pub fn shape(structure: Option<&Structure>) -> String {
     )
 }
 
+fn no_minutes<T>(why: impl std::fmt::Display) -> Result<T, Refused> {
+    refused("answer.not_minutes", format!("the provider's answer is not minutes: {why}"))
+}
+
+/// An answer without the thought left before it.
+fn without_thought(answer: &str) -> &str {
+    let trimmed = answer.trim_start().trim_start_matches('\u{feff}');
+    match trimmed.strip_prefix("<think>").and_then(|rest| rest.split_once("</think>")) {
+        Some((_, after)) => after.trim_start(),
+        None => answer,
+    }
+}
+
+/// A JSON answer and its title.
+fn titled(answer: &str) -> Result<(String, serde_json::Map<String, serde_json::Value>), Refused> {
+    let Ok(serde_json::Value::Object(said)) = serde_json::from_str::<serde_json::Value>(answer.trim()) else {
+        return no_minutes("its JSON does not read as an object");
+    };
+    match said.get("title").and_then(serde_json::Value::as_str) {
+        Some(title) => Ok((title.to_string(), said)),
+        None => no_minutes("its JSON holds no title"),
+    }
+}
+
 /// The answer as the minutes' Markdown: a thought left before it set aside; JSON in `shape`'s form
 /// written as its title and its sections, in the structure's order, judged then as any answer; any
 /// other text as it came, an engine that ignored the schema. JSON of another form is not minutes.
 fn in_sections<'a>(answer: &'a str, structure: Option<&Structure>) -> Result<std::borrow::Cow<'a, str>, Refused> {
-    let trimmed = answer.trim_start().trim_start_matches('\u{feff}');
-    let answer = match trimmed.strip_prefix("<think>").and_then(|rest| rest.split_once("</think>")) {
-        Some((_, after)) => after.trim_start(),
-        None => answer,
-    };
+    let answer = without_thought(answer);
     if !answer.trim_start().starts_with(['{', '[']) {
         return Ok(answer.into());
     }
-    let not_minutes = |why: &str| refused("answer.not_minutes", format!("the provider's answer is not minutes: {why}"));
-    let Ok(serde_json::Value::Object(said)) = serde_json::from_str::<serde_json::Value>(answer.trim()) else {
-        return not_minutes("its JSON does not read as an object");
-    };
-    let Some(title) = said.get("title").and_then(serde_json::Value::as_str) else {
-        return not_minutes("its JSON holds no title");
-    };
+    let (title, said) = titled(answer)?;
     let mut written = format!("# {title}\n\n");
     for section in structure.unwrap_or(&STRUCTURES[0]).sections {
         let part = &said.get(section.id);
@@ -735,7 +873,7 @@ fn in_sections<'a>(answer: &'a str, structure: Option<&Structure>) -> Result<std
             part.and_then(|part| part["title"].as_str()),
             part.and_then(|part| part["content"].as_str()),
         ) else {
-            return not_minutes(&format!("its JSON holds no section {}", section.id));
+            return no_minutes(format!("its JSON holds no section {}", section.id));
         };
         written.push_str(&format!("## {named}\n\n{content}\n\n"));
     }
@@ -947,6 +1085,22 @@ fn quoted(text: &str) -> String {
     out + "\""
 }
 
+/// An answer that is minutes: its title, its sections as they are written, and how many times went.
+fn judged(answer: &str, segments: &[Segment], structure: Option<&Structure>) -> Result<(Option<String>, String, usize), Refused> {
+    // One way to end a line, before anything reads it: readers do not agree on a lone
+    // carriage return, and the file is written with the line ends it was judged with.
+    let answer = in_sections(answer, structure)?;
+    let unified = answer.replace("\r\n", "\n").replace('\r', "\n");
+    let (title, body) = without_title(unified.trim().trim_start_matches('\u{feff}').trim());
+    // Judged as it will be written: a section that held only a time it may not keep is empty.
+    // v4's times are its second and third sections'; in a structure, every section's (`minutes/v5`).
+    let (body, removed) = with_times_checked(body, segments, if structure.is_some() { 1 } else { 2 });
+    if let Some(why) = not_minutes(&body, structure.map_or(3, |structure| structure.sections.len())) {
+        return no_minutes(why);
+    }
+    Ok((title, body, removed))
+}
+
 /// The minutes file for a provider's answer, `minutes/v4` — or the reason the answer is not minutes.
 pub fn minutes(answer: &str, made: &Made) -> Result<Minutes, Refused> {
     minutes_in(answer, made, None)
@@ -955,17 +1109,7 @@ pub fn minutes(answer: &str, made: &Made) -> Result<Minutes, Refused> {
 /// The minutes file for a provider's answer — `minutes/v5` in a structure, `minutes/v4` without
 /// one — or the reason the answer is not minutes.
 pub fn minutes_in(answer: &str, made: &Made, structure: Option<&Structure>) -> Result<Minutes, Refused> {
-    // One way to end a line, before anything reads it: readers do not agree on a lone
-    // carriage return, and the file is written with the line ends it was judged with.
-    let answer = in_sections(answer, structure)?;
-    let unified = answer.replace("\r\n", "\n").replace('\r', "\n");
-    let (title, body) = without_title(unified.trim().trim_start_matches('\u{feff}').trim());
-    // Judged as it will be written: a section that held only a time it may not keep is empty.
-    // v4's times are its second and third sections'; in a structure, every section's (`minutes/v5`).
-    let (body, removed) = with_times_checked(body, made.segments, if structure.is_some() { 1 } else { 2 });
-    if let Some(why) = not_minutes(&body, structure.map_or(3, |structure| structure.sections.len())) {
-        return refused("answer.not_minutes", format!("the provider's answer is not minutes: {why}"));
-    }
+    let (title, body, removed) = judged(answer, made.segments, structure)?;
     let context = made
         .context
         .map(str::trim)

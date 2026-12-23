@@ -5,7 +5,13 @@
 //! reader, a redirection is refused, and no proxy the environment names is used
 //! (rules/security.md, 1).
 
-use std::{net::IpAddr, time::Duration};
+use std::{
+    io::Read,
+    net::IpAddr,
+    sync::mpsc::{self, RecvTimeoutError},
+    thread,
+    time::Duration,
+};
 
 use ureq::http::Uri;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
@@ -63,11 +69,64 @@ fn cut_by_its_window(read: usize, window: usize) -> bool {
     [4, 5].iter().any(|keep| read == window - (window - keep) / 2)
 }
 
-/// The patience Ollama and an engine ([`Provider::is_engine`]) are given: what any provider gets, and a
-/// second for each 20 bytes it has to read, a laptop's processor taking some 14 tokens a second
-/// (measured on `qwen3:8b`, 2026-10-31).
-pub fn patience(given: Duration, request: &str) -> Duration {
-    given + Duration::from_secs((request.len() / 20) as u64)
+/// The most bytes of an answer that are read: past them it is not whole, whatever sends it.
+const READ: u64 = 10 * 1024 * 1024;
+
+/// What a request under way is heard to do.
+enum Heard {
+    Status(u16),
+    Some(Vec<u8>),
+    /// The answer's end, or its connection's: what came says whether it is whole.
+    End,
+    Failed(ureq::Error),
+}
+
+/// What an answer says, sent whole or in pieces.
+struct Said {
+    text: Option<String>,
+    reason: serde_json::Value,
+    usage: serde_json::Value,
+    /// How many tokens of the request Ollama read.
+    read: Option<u64>,
+}
+
+/// An answer's body as it came: one JSON value, or pieces to join — OpenAI's events (`data: …`, comments and
+/// the format's other fields aside) or Ollama's lines. In pieces, it is whole only when one says why it ended.
+fn said(body: &str) -> Option<Said> {
+    let (pieces, streamed) = match serde_json::from_str::<serde_json::Value>(body) {
+        Ok(whole) => (vec![whole], false),
+        Err(_) => {
+            let aside = [":", "event:", "id:", "retry:"];
+            let lines = body.lines().filter(|line| !aside.iter().any(|field| line.starts_with(field)));
+            let lines = lines.map(|line| line.strip_prefix("data:").unwrap_or(line).trim());
+            let lines = lines.filter(|line| !line.is_empty() && *line != "[DONE]");
+            (lines.map(serde_json::from_str).collect::<Result<_, _>>().ok()?, true)
+        }
+    };
+    let last = pieces.last()?;
+    let mut said = Said {
+        text: None,
+        reason: serde_json::Value::Null,
+        usage: last["usage"].clone(),
+        read: last["prompt_eval_count"].as_u64(),
+    };
+    for piece in &pieces {
+        let choice = &piece["choices"][0];
+        for text in [&choice["delta"], &choice["message"], &piece["message"]] {
+            if let Some(text) = text["content"].as_str() {
+                said.text.get_or_insert_default().push_str(text);
+            }
+        }
+        for reason in [&choice["finish_reason"], &piece["done_reason"]] {
+            if !reason.is_null() {
+                said.reason = reason.clone();
+            }
+        }
+    }
+    if said.reason.is_null() && (streamed || last["done"] == false) {
+        said.reason = "unfinished".into();
+    }
+    Some(said)
 }
 
 fn refused<T>(code: &'static str, why: impl Into<String>) -> Result<T, Refused> {
@@ -263,17 +322,22 @@ impl Provider {
             .flatten()
     }
 
-    /// How long a request is waited for: Ollama, and an engine ([`Self::is_engine`]) such as kitokey-llm on a
-    /// processor (D181), as long as `patience` says; an online service, the patience it was given.
-    pub fn waits(&self, request: &str, ollama: bool) -> Duration {
-        if ollama || self.is_engine() {
-            patience(self.patience, request)
-        } else {
-            self.patience
-        }
+    /// Whether an engine silent for long is still there: any answer at all to a small question on a connection of its
+    /// own. Ollama says nothing while it reads a request, however long that takes the computer it is on.
+    fn is_there(&self, agent: &ureq::Agent) -> bool {
+        let models = self.uri.to_string().replace("/chat/completions", "/models");
+        agent
+            .get(models)
+            .config()
+            .timeout_global(Some(CONNECT.min(self.patience)))
+            .build()
+            .call()
+            .is_ok()
     }
 
-    /// Asks once, and gives the answer's text — or what failed, in one sentence.
+    /// Asks once, and gives the answer's text — or what failed, in one sentence. An engine asked for minutes answers in
+    /// pieces and has no time to end in: it is given up only once it said nothing for the patience given and is no
+    /// longer there, so that no computer is too slow for a meeting. Anything else ends within that patience.
     pub fn ask(&self, request: &str) -> Result<Answer, Refused> {
         let host = self.named();
         let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -288,18 +352,18 @@ impl Provider {
         let ollama = self.ollama(&agent);
         // An Ollama that did not say what it is goes the cut way: the logs say which way it went.
         tracing::info!(ollama = ollama.is_some(), "summary.route");
-        let waited = self.waits(request, ollama.is_some());
+        // An engine: in the minutes' shape, its answer bounded, a Qwen3 as Qwen says.
+        let engine = self.shape.as_ref().filter(|_| self.is_engine());
         let mut call = agent
             .post(ollama.as_ref().unwrap_or(&self.uri))
             .config()
-            .timeout_global(Some(waited))
+            .timeout_global(engine.is_none().then_some(self.patience))
             .build();
         if let Some(key) = &self.key {
             call = call.header("Authorization", format!("Bearer {key}"));
         }
-        let mut body = serde_json::json!({ "model": self.model, "stream": false, "messages": [{ "role": "user", "content": request }] });
-        // An engine: in the minutes' shape, its answer bounded, a Qwen3 as Qwen says.
-        let engine = self.shape.as_ref().filter(|_| self.is_engine());
+        let mut body =
+            serde_json::json!({ "model": self.model, "stream": engine.is_some(), "messages": [{ "role": "user", "content": request }] });
         let room = if engine.is_some() { SHAPED_ANSWER } else { ANSWER };
         if ollama.is_some() {
             body["options"] = serde_json::json!({ "num_ctx": window(request, room), "num_predict": room });
@@ -324,20 +388,65 @@ impl Provider {
                 )
             });
         }
-        let mut response = match call.header("Content-Type", "application/json").send(sent.as_str()) {
-            Ok(response) => response,
-            Err(ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect)) => {
+        let (tell, heard) = mpsc::channel();
+        let call = call.header("Content-Type", "application/json");
+        thread::spawn(move || {
+            let response = match call.send(sent.as_str()) {
+                Ok(response) => response,
+                Err(error) => return drop(tell.send(Heard::Failed(error))),
+            };
+            let _ = tell.send(Heard::Status(response.status().as_u16()));
+            let mut body = response.into_body().into_reader().take(READ);
+            let mut some = [0; 8192];
+            loop {
+                let heard = match body.read(&mut some) {
+                    Ok(0) | Err(_) => Heard::End,
+                    Ok(read) => Heard::Some(some[..read].to_vec()),
+                };
+                let more = matches!(heard, Heard::Some(_));
+                if tell.send(heard).is_err() || !more {
+                    return;
+                }
+            }
+        });
+        let next = || loop {
+            let heard = match engine {
+                Some(_) => heard.recv_timeout(self.patience),
+                None => heard.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            };
+            match heard {
+                Ok(heard) => return Ok(heard),
+                Err(RecvTimeoutError::Disconnected) => return Ok(Heard::End),
+                Err(RecvTimeoutError::Timeout) if self.is_there(&agent) => tracing::info!("summary.silent"),
+                Err(RecvTimeoutError::Timeout) => {
+                    return refused(
+                        "provider.too_slow",
+                        format!(
+                            "{host} said nothing for {} s, and does not answer any more",
+                            self.patience.as_secs()
+                        ),
+                    );
+                }
+            }
+        };
+        let status = match next()? {
+            Heard::Status(status) => status,
+            Heard::Failed(ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect)) => {
                 return refused(
                     "provider.unreachable",
                     format!("{host} could not be reached within {} s", CONNECT.as_secs()),
                 );
             }
-            Err(ureq::Error::Timeout(_)) => {
-                return refused("provider.too_slow", format!("{host} did not answer within {} s", waited.as_secs()));
+            Heard::Failed(ureq::Error::Timeout(_)) => {
+                return refused(
+                    "provider.too_slow",
+                    format!("{host} did not answer within {} s", self.patience.as_secs()),
+                );
             }
-            Err(error) => return refused("provider.unreachable", format!("{host} could not be reached: {error}")),
+            Heard::Failed(error) => return refused("provider.unreachable", format!("{host} could not be reached: {error}")),
+            _ => return refused("provider.unreachable", format!("{host} could not be reached")),
         };
-        match response.status().as_u16() {
+        match status {
             200 => {}
             status @ (401 | 403) => return refused("provider.refused_key", format!("{host} refused the key (HTTP {status})")),
             402 => {
@@ -367,20 +476,18 @@ impl Provider {
             status @ 500..=599 => return refused("provider.down", format!("{host} failed (HTTP {status})")),
             status => return refused("provider.failed", format!("{host} failed (HTTP {status})")),
         }
-        let Ok(answer) = response.body_mut().read_json::<serde_json::Value>() else {
+        let mut body = Vec::new();
+        while let Heard::Some(more) = next()? {
+            body.extend(more);
+        }
+        let Some(answer) = std::str::from_utf8(&body).ok().and_then(said) else {
             return refused(
                 "provider.failed",
                 format!("{host} sent an answer that could not be read to its end"),
             );
         };
-        let (reason, said) = if ollama.is_some() {
-            (&answer["done_reason"], &answer["message"]["content"])
-        } else {
-            let choice = &answer["choices"][0];
-            (&choice["finish_reason"], &choice["message"]["content"])
-        };
         // An answer is whole when the provider says it stopped by itself, or says nothing.
-        match reason {
+        match &answer.reason {
             serde_json::Value::Null => {}
             reason if reason == "stop" => {}
             reason if reason == "length" => {
@@ -393,7 +500,7 @@ impl Provider {
         }
         // Ollama cuts a request longer than its window without a word, and answers what was left
         // (#1083): only how much it read tells.
-        let read = answer["prompt_eval_count"].as_u64().filter(|_| ollama.is_some());
+        let read = answer.read.filter(|_| ollama.is_some());
         let cut = |read: u64| (read as usize) * BYTES_A_TOKEN < request.len() || cut_by_its_window(read as usize, window(request, room));
         if let Some(read) = read.filter(|&read| cut(read)) {
             return refused(
@@ -404,11 +511,8 @@ impl Provider {
                 ),
             );
         }
-        match said.as_str() {
-            Some(text) if !text.trim().is_empty() => Ok(Answer {
-                text: text.to_string(),
-                usage: answer["usage"].clone(),
-            }),
+        match answer.text {
+            Some(text) if !text.trim().is_empty() => Ok(Answer { text, usage: answer.usage }),
             _ => refused("provider.failed", format!("{host} answered without any text")),
         }
     }
