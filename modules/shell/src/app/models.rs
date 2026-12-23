@@ -284,12 +284,15 @@ pub(crate) fn model_offered_fetch(app: AppHandle, file: String) {
 /// With none, nothing is stopped.
 #[tauri::command]
 pub(crate) fn model_cancel(shell: State<'_, Shell>, all: bool) {
-    if all {
-        for (file, _) in QUEUE.lock().unwrap().iter().flatten() {
-            model::cancel(&models_folder().join(file));
-        }
-    }
-    if let Some((file, ..)) = shell.fetched.lock().unwrap().as_ref() {
+    // The one running first, as it was asked for: « Resume » takes them up in that order (#1811, #1828).
+    let queue = QUEUE.lock().unwrap();
+    let on = shell.fetched.lock().unwrap().as_ref().map(|(file, ..)| file.clone());
+    let waiting = queue
+        .iter()
+        .flatten()
+        .map(|(file, _)| file)
+        .filter(|file| all && on.as_ref() != Some(*file));
+    for file in on.iter().chain(waiting) {
         model::cancel(&models_folder().join(file));
     }
 }
@@ -625,6 +628,28 @@ fn asked_for(app: &AppHandle, files: Vec<String>) {
     app.state::<Shell>().voices_failed.lock().unwrap().take();
     model::ask(&models_folder(), &files);
     queued(app, files, false);
+}
+
+/// The settings written: where another model or a service was chosen for a step, that step's files stopped short are
+/// wanted no more, the one chosen aside — else the sidebar offers « Resume » for a model put aside (#1828).
+pub(crate) fn replaced(before: &Settings, now: &Settings) {
+    let folder = models_folder();
+    let heard = (before.engine, &before.model) != (now.engine, &now.model);
+    let written = (&before.minutes_provider, &before.minutes_model) != (&now.minutes_provider, &now.minutes_model);
+    let here = now.minutes_provider.as_deref().is_none_or(llm::is_marker);
+    for file in model::stopped_in(&folder) {
+        let to = folder.join(&file);
+        let gone = if llm_published(&file).is_some() {
+            written && !(here && llm_chosen(now) == file)
+        } else {
+            heard
+                && offered().iter().any(|listed| model::file(&listed.published) == file)
+                && !(now.engine == Engine::Whisper && now.model == to)
+        };
+        if gone {
+            model::unstopped(&to);
+        }
+    }
 }
 
 /// The sidebar's « Resume » (#1811): every file asked for that stopped short, in its order, and no other.

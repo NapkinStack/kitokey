@@ -198,10 +198,8 @@ fn what_does_not_answer_as_a_page_is_refused() {
 
 #[test]
 fn a_server_that_does_not_answer_is_said_so() {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = format!("http://{}/models.json", listener.local_addr().unwrap());
-    drop(listener);
-    assert!(registry::fetch(&address, Some(&test_key().public), 0).is_err());
+    // Never a port bound then let go: another test's stand-in can take it, and be asked in its place (#1841).
+    assert!(registry::fetch("http://127.0.0.1:9/models.json", Some(&test_key().public), 0).is_err());
 }
 
 #[test]
@@ -570,10 +568,9 @@ fn a_network_away_is_not_a_refusal_and_leaves_the_first_one_to_say() {
     // Read with no gesture: a person offline is told nothing, and a list refused after that is still said.
     let key = test_key();
     let held = held_since(300);
-    let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
     let list = with_another();
     let failing = served_with(503, list.clone(), "", Some(key.signed_at(&list, 400)));
-    for address in [format!("http://{nobody}/models.json"), failing.address.clone()] {
+    for address in ["http://127.0.0.1:9/models.json".to_owned(), failing.address.clone()] {
         let read = held.read_again(&address, Some(&key.public));
         assert!(matches!(read, registry::ReadAgain::Unread(_)), "{address}: {read:?}");
     }
