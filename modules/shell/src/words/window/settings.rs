@@ -39,8 +39,8 @@ pub struct Window {
     /// Shows: Settings, « Après un enregistrement », a choice: its name, then its line under it.
     /// When: always. At most: one line each. Placeholders: none.
     pub after_minutes: [&'static str; 2],
-    /// Shows: Settings, « Modèles », its last line: where a key is kept, what leaves the computer.
-    /// When: always. At most: no limit. Placeholders: none.
+    /// Shows: Settings, « Modèles », its last line: where a key is kept. What leaves the computer is said on each card.
+    /// When: always. At most: one line. Placeholders: none.
     pub models_note: &'static str,
     /// The transcription model's state, at the page's end.
     /// Shows: Settings, « Modèles », the transcription's step, the label of the transcription
@@ -55,10 +55,6 @@ pub struct Window {
     /// list. When: it is not on this computer yet (D37). At most: one line. Placeholders: {} the
     /// model, as people say it.
     pub model_chosen_missing: &'static str,
-    /// The minutes' model of the list, Kitokey's own engine's (D143, D219): its size, what it is good for.
-    /// Shows: Settings, « Modèles », models to download, the summary's model's size. When: always.
-    /// At most: one line. Placeholders: none.
-    pub offered_llm_size: &'static str,
     /// Shows: Settings, « Modèles », models to download, what the summary's model is good for. When:
     /// always; also Settings' summary step, « On this computer » (D219). At most: one line. Placeholders: none.
     pub offered_llm_good: &'static str,
@@ -218,9 +214,6 @@ pub struct Window {
     /// Shows: Settings, « Après un enregistrement », the export row, as a button. When: a folder is
     /// chosen. At most: about 20 characters. Placeholders: none.
     pub export_stop: &'static str,
-    /// The first engine card in Settings and the first run (D122): Kitokey chooses. Shows: an engine
-    /// card, as its name. When: no engine chosen. At most: 12 characters. Placeholders: none.
-    pub engine_auto: &'static str,
     /// Where an engine runs (D122). Shows: an engine card, as where it runs; the first run's second
     /// card, as its name. When: this computer. At most: about 20 characters. Placeholders: none.
     pub engine_here: &'static str,
@@ -239,6 +232,16 @@ pub struct Window {
     /// A service not set up yet, on its card (D223). Shows: an engine card, its button. When: a service or the person's own
     /// server not chosen. At most: about 20 characters. Placeholders: none.
     pub place_set_up: &'static str,
+    /// Opens Settings at the engine, then comes back (D225). Shows: « Refaire… »'s online card, as a button. When: no
+    /// service is set up. At most: about 25 characters. Placeholders: none.
+    pub place_add_service: &'static str,
+    /// What a service saved from one meeting's « Refaire… » is for, said before it is saved (D225). Shows: Settings ›
+    /// Engines, above the summary service's form. When: opened by « Ajouter un service… ». At most: about 100 characters.
+    /// Placeholders: none.
+    pub place_for_all: &'static str,
+    /// Why no service can be chosen (D225, D60). Shows: « Refaire… »'s online card, under its name. When: the meeting is
+    /// confidential. At most: about 60 characters. Placeholders: none.
+    pub place_confidential: &'static str,
     /// Another model on this computer (D223). Shows: this computer's engine card, its button, folding the models under it.
     /// When: this computer chosen. At most: about 25 characters. Placeholders: none.
     pub place_change: &'static str,
@@ -446,14 +449,13 @@ pub fn window(language: Language) -> Window {
                 "One after the other. You’ll get a notification when the summary is ready.",
             ],
             models_note: by_system!(
-                "“On this computer” lists the models installed. API keys are stored in Keychain, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.",
-                "“On this computer” lists the models installed. API keys are stored in your keyring, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.",
-                "“On this computer” lists the models installed. API keys are stored in Credential Manager, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.",
+                "API keys are stored in Keychain, never in a file.",
+                "API keys are stored in your keyring, never in a file.",
+                "API keys are stored in Credential Manager, never in a file.",
             ),
             model_state: "Transcription model",
             offered_title: "Models to download",
             model_chosen_missing: "{} (not downloaded yet)",
-            offered_llm_size: "about 5 GB",
             offered_llm_good: "For summaries, on this computer",
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
             speech_option: "Apple SpeechAnalyzer, on this Mac",
@@ -519,13 +521,15 @@ pub fn window(language: Language) -> Window {
             ],
             export_none: "No folder",
             export_stop: "Stop exporting",
-            engine_auto: "Auto",
             engine_here: "On this computer",
             place_online: "Online service or your server",
             place_nothing_leaves: "Nothing leaves this computer.",
             place_sound_leaves: "The meeting’s sound and its context leave.",
             place_text_leaves: "Only the text leaves, never the sound.",
             place_set_up: "Set up…",
+            place_add_service: "Add a service…",
+            place_for_all: "This service will write the summaries of all your meetings, not just this one.",
+            place_confidential: "Confidential meeting: nothing leaves this computer.",
             place_change: "Change model",
             place_recommended: "Recommended · {}",
             voices_step: "Voices",
@@ -621,14 +625,13 @@ pub fn window(language: Language) -> Window {
                 "Tout s’enchaîne. Une notification vous prévient quand le compte rendu est prêt.",
             ],
             models_note: by_system!(
-                "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le Trousseau d’accès, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte.",
-                "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le trousseau de clés, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte.",
-                "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le Gestionnaire d’informations d’identification, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte.",
+                "Les clés d’API sont rangées dans le Trousseau d’accès, jamais dans un fichier.",
+                "Les clés d’API sont rangées dans le trousseau de clés, jamais dans un fichier.",
+                "Les clés d’API sont rangées dans le Gestionnaire d’informations d’identification, jamais dans un fichier.",
             ),
             model_state: "Modèle de transcription",
             offered_title: "Modèles à télécharger",
             model_chosen_missing: "{} (pas encore téléchargé)",
-            offered_llm_size: "environ 5 Go",
             offered_llm_good: "Pour le compte rendu, sur cet ordinateur",
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",
             speech_option: "SpeechAnalyzer d’Apple, sur ce Mac",
@@ -697,13 +700,15 @@ pub fn window(language: Language) -> Window {
             ],
             export_none: "Aucun dossier",
             export_stop: "Ne plus exporter",
-            engine_auto: "Auto",
             engine_here: "Sur cet ordinateur",
             place_online: "Service en ligne ou votre serveur",
             place_nothing_leaves: "Rien ne quitte cet ordinateur.",
             place_sound_leaves: "Le son et le contexte de la réunion partent.",
             place_text_leaves: "Seul le texte part, jamais le son.",
             place_set_up: "Configurer…",
+            place_add_service: "Ajouter un service…",
+            place_for_all: "Ce service rédigera les comptes rendus de toutes vos réunions, pas seulement de celle-ci.",
+            place_confidential: "Réunion confidentielle\u{a0}: rien ne quitte cet ordinateur.",
             place_change: "Changer de modèle",
             place_recommended: "Recommandé · {}",
             voices_step: "Voix",

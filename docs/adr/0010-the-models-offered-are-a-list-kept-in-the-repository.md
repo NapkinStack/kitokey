@@ -34,7 +34,7 @@ flowchart LR
     K["The decider's key<br/>models.json.minisig beside it,<br/>the private key in no repository"]:::repo
     K -.->|"the public key built in"| V{"Its signature<br/>verifies?"}:::app
     F -.->|"on the user's gesture,<br/>its host shown"| V
-    V -.->|"yes"| U["The list up to date<br/>until Kitokey quits"]:::app
+    V -.->|"yes"| U["The list up to date,<br/>kept on disk (D241)"]:::app
     V -.->|"no: refused, said once"| S
     S --> P["Settings: the models offered"]:::user
     U --> P

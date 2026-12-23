@@ -394,8 +394,17 @@ def voices_files_asked(now: dt.datetime) -> None:
         got = shown(browser)
         check("« Réessayer »: one progress for both files, still on its way at the second, the focus kept, the failure said no more",
               coming and got["focused"] and got["said"] == "", [got, asked])
+        # Cut again with nothing pressed, « Annuler » holding the focus: the card drawn anew never drops it.
+        held = coming and browser.execute_script("const x = document.getElementById('voices-fetch-cancel'); x?.focus(); return !!x && document.activeElement === x")
+        serving["cut"] = True
         gates.pop("emb.onnx").set()
-        done = coming and wait_for(browser, lambda b: whole(models) and shown(b).get("state") == "ready", 20)
+        failed = held and wait_for(browser, lambda b: shown(b).get("text") == "Réessayer", 10)
+        got = shown(browser)
+        check("cut while « Annuler » holds the focus, nothing pressed: the focus on « Réessayer », which takes its place",
+              failed and got["focused"], [held, got, asked])
+        serving["cut"] = False
+        asks(browser)
+        done = failed and wait_for(browser, lambda b: whole(models) and shown(b).get("state") == "ready", 20)
         got = shown(browser)
         check("both files whole: the card « Prêt », its control gone, the focus on the page's controls still",
               done and got["text"] is None and not got["lost"], [got, asked])
@@ -439,6 +448,20 @@ def voices_files_asked(now: dt.datetime) -> None:
         got = browser.execute_script(offer) or {}
         check("cut, « Try again », then « Cancel »: the offer as before, the failure not said again",
               back and got["said"].endswith("Download the voices engine once."), [coming, got])
+        # The same from the sidebar's « Resume »: whichever button asks again, the failure is over.
+        serving["cut"] = True
+        failed = back and entered(browser) and offered(browser, "Try again")
+        serving["cut"] = False
+        gates["seg.onnx"] = threading.Event()
+        if failed:
+            browser.execute_script("window.__TAURI__.core.invoke('models_resume')")
+        coming = failed and wait_for(browser, lambda b: (b.execute_script(offer) or {}).get("cancel"), 5)
+        if coming:
+            press(browser, "voices-fetch-cancel")
+        back = stopped(browser, models) and coming and offered(browser, "Download")
+        got = browser.execute_script(offer) or {}
+        check("cut, the sidebar's « Resume », then « Cancel »: the offer as before, the failure not said again (#1811)",
+              back and got["said"].endswith("Download the voices engine once."), [failed, coming, got])
         serving["cut"] = True
         failed = back and entered(browser) and offered(browser, "Try again")
         serving["cut"] = False

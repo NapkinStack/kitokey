@@ -86,8 +86,9 @@ pub(crate) fn agreed(app: AppHandle, shell: State<'_, Shell>, name: String, host
     Ok(())
 }
 
-/// Written on this computer instead: Kitokey's own engine, saved by its marker as Settings' « Sur cet
-/// ordinateur » saves it, for these minutes and the next ones (D219); nothing is agreed to, nothing leaves.
+/// Written on this computer instead, for these minutes and the next ones (D219): saved as Settings' « Sur cet
+/// ordinateur » saves it, no model named, so that « Recommandé » goes on following this computer (D226); nothing is
+/// agreed to, nothing leaves.
 #[tauri::command]
 pub(crate) fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
@@ -97,8 +98,8 @@ pub(crate) fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: Strin
     {
         let _saving = shell.saving.lock().unwrap();
         let mut settings = shell.read_or_told()?;
-        settings.minutes_provider = Some(llm::MARKER.to_string());
-        settings.minutes_model = Some(llm::model().to_string());
+        settings.minutes_provider = None;
+        settings.minutes_model = None;
         shell.write_or_told(&settings)?;
         *shell.settings.lock().unwrap() = settings;
     }
@@ -260,6 +261,13 @@ pub(crate) fn models_folder() -> PathBuf {
     Settings::default().model.parent().map(PathBuf::from).unwrap_or_default()
 }
 
+/// The model `kitokey-llm` writes with on this computer: the one the person chose, else the recommended one (D224).
+pub(crate) fn llm_chosen(settings: &Settings) -> String {
+    let named = settings.minutes_provider.clone().zip(settings.minutes_model.clone());
+    let here = named.filter(|(provider, _)| llm::is_marker(provider)).map(llm::written_by);
+    here.map_or_else(|| llm::model().into(), |(_, model)| model)
+}
+
 /// Whether `kitokey-llm`'s model is in Kitokey's models folder (D143).
 pub(crate) fn llm_here() -> bool {
     models_folder().join(llm::model()).is_file()
@@ -272,8 +280,8 @@ pub(crate) fn llm_launch() -> llm::Launch {
     llm::Launch {
         program: program("kitokey-llm", "KITOKEY_LLM"),
         before: Vec::new(),
-        model: models.join(llm::model()),
         pid_file: models.parent().unwrap_or(&models).join(llm::PID_FILE),
+        models,
         ready_within: llm::READY_WITHIN,
         idle_after: llm::IDLE_AFTER,
     }
@@ -555,6 +563,9 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
             }
         }
     }
+    if matches!(change.here, Some(Job::Write)) {
+        writer_chosen(&shell, &settings);
+    }
     let relabelled = settings.language != spoken;
     *shell.settings.lock().unwrap() = settings;
     // Another language, spoken at once: the tray's menu; the window draws itself again (D64).
@@ -630,14 +641,65 @@ pub(crate) async fn choose_folder(app: AppHandle) -> Option<PathBuf> {
     chosen.into_path().ok()
 }
 
+/// A curated minutes model as its card says it (D224): its size in bytes on this computer, a key for a service's.
+#[derive(serde::Serialize)]
+pub(crate) struct CardShown {
+    id: String,
+    bytes: Option<u64>,
+    size: Option<usize>,
+    speed: usize,
+    quality: usize,
+    recommended: bool,
+    /// The graphics card's memory it is made for, in GB, where its card says it (D226).
+    graphics: Option<u64>,
+    /// Its file is in the models folder; a service's is never here.
+    here: bool,
+}
+
+/// The curated minutes models of each place: `here`, then each service by its name.
+pub(crate) fn minutes_cards() -> std::collections::BTreeMap<String, Vec<CardShown>> {
+    let memory = registry::this_computer_memory().unwrap_or(u64::MAX);
+    let places = registry::minutes(registry::SHIPPED).unwrap_or_else(|why| {
+        tracing::error!(detail = %why, "shell.minutes_uncurated");
+        Vec::new()
+    });
+    let shown = |place: registry::Place| {
+        let recommended = registry::recommended(&place, memory).id.clone();
+        let cards = place.models.iter().map(|model| {
+            let (bytes, size) = match model.size {
+                registry::Size::Bytes(bytes) => (Some(bytes), None),
+                registry::Size::Small => (None, Some(0)),
+                registry::Size::Medium => (None, Some(1)),
+                registry::Size::Large => (None, Some(2)),
+            };
+            CardShown {
+                id: model.id.clone(),
+                bytes,
+                size,
+                speed: model.speed as usize,
+                quality: model.quality as usize,
+                recommended: model.id == recommended,
+                graphics: model.graphics,
+                here: bytes.is_some() && models_folder().join(&model.id).is_file(),
+            }
+        });
+        (place.place.clone(), cards.collect())
+    };
+    places.into_iter().map(shown).collect()
+}
+
 /// Who can write the minutes, and who does: the page never receives a key, only whether one is
 /// kept for the chosen provider.
 #[derive(serde::Serialize)]
 pub(crate) struct MinutesShown {
     /// Kitokey's own engine, as Settings save it by name, and whether its model is here (D143, D219).
     llm_provider: &'static str,
-    llm_model: &'static str,
+    llm_model: String,
     llm_here: bool,
+    /// Its model absent, as its download is offered (D224).
+    llm_offer: Option<LlmOffer>,
+    /// The models offered as cards, by place (D224).
+    cards: std::collections::BTreeMap<String, Vec<CardShown>>,
     online: Vec<OnlineOffered>,
     provider: Option<String>,
     model: Option<String>,
@@ -657,10 +719,13 @@ pub(crate) async fn minutes_shown(shell: State<'_, Shell>) -> Result<MinutesShow
         .and_then(|host| keys::key(&host).ok().flatten())
         .is_some();
     let provider_local = settings.minutes_provider.as_deref().is_some_and(providers::local);
+    let llm_model = llm_chosen(&settings);
     Ok(MinutesShown {
         llm_provider: llm::MARKER,
-        llm_model: llm::model(),
-        llm_here: llm_here(),
+        llm_here: models_folder().join(&llm_model).is_file(),
+        llm_offer: llm_offer(&llm_model),
+        llm_model,
+        cards: minutes_cards(),
         provider_local,
         online: providers::online(),
         provider: settings.minutes_provider,
@@ -698,9 +763,8 @@ pub(crate) async fn minutes_saved(
         settings.minutes_provider = Some(provider.trim().to_string());
         settings.minutes_model = Some(model.trim().to_string());
         shell.write_or_told(&settings)?;
+        writer_chosen(&shell, &settings);
         *shell.settings.lock().unwrap() = settings;
-        // Another may write now: offered again on their page, a confidential meeting's alone still waiting (D226).
-        shell.llm_waiting.lock().unwrap().retain(|folder| confidential::marked(folder));
         (host, key)
     };
     // Saved: the key now, away from the window and the tray — the keyring may ask the user first.

@@ -31,7 +31,8 @@ icu_properties = { version = "2.4.0", default-features = false, features = ["com
 sha2 = "0.10.9"
 hmac = "0.12.1"
 sys-locale = "0.3.2"
-tauri = { version = "2.12.3", features = ["tray-icon", "image-png"] }
+# custom-protocol: compiled for production, as `tauri build` does and `cargo build` alone does not (#1849).
+tauri = { version = "2.12.3", features = ["custom-protocol", "tray-icon", "image-png"] }
 tauri-plugin-notification = "2"
 tauri-plugin-dialog = "2.8.1"
 tauri-plugin-single-instance = "2.5.4"

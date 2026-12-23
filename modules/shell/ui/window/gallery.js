@@ -201,16 +201,9 @@ function galleryProgress(words) {
   return made;
 }
 
-// The engine cards as D122 draws them (`engines.js`), from invented offers: two groups
-// side by side — a radio chosen in one leaves the others' as they were. Then as `placeCards` draws them (D223): a step
-// with two cards, a step done here alone.
+// The engine cards as `placeCards` draws them (D223), from invented models: ready beside a service to set up, a model to
+// download beside a service ready — a radio chosen in one group leaves the other's —, a step done here alone.
 function galleryEngines(words) {
-  const offered = {
-    auto_hearing: { model: "ggml-small.bin", state: "ready", bytes: 487601967 },
-    auto_writing: { model: "Qwen3-8B-Q4_K_M.gguf", provider: "http://127.0.0.1/kitokey-llm", state: "ready", bytes: 5225376000 },
-    whisper: ["ggml-large-v3-turbo-q8_0.bin"], apple: false, service: null, engine: "whisper", model: "ggml-small.bin",
-    minutes_provider: null, minutes_model: null, confidential: false, chosen: {},
-  };
   const step = (name, title, here, online) => {
     const path = `gallery-${name}`;
     const heading = element("h3", "", title);
@@ -219,9 +212,8 @@ function galleryEngines(words) {
     return [heading, cards];
   };
   return [
-    engineCards({ job: "transcribe", offered, words }).box,
-    engineCards({ job: "write", offered, words }).box,
-    ...step("transcribe", words.transcription, { state: "download", bytes: 487601967, model: "Whisper small" }, { state: "setup" }),
+    ...step("transcribe", words.transcription, { state: "ready", model: "Whisper small" }, { state: "setup" }),
+    ...step("write", words.minutes_step, { state: "download", bytes: 5027783488, model: "Qwen3 8B" }, { state: "ready", model: "GPT 6.2 Sol" }),
     ...step("voices", words.voices_step, { state: "ready", model: "3D-Speaker CAM++" }),
   ];
 }

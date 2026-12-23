@@ -312,8 +312,33 @@ fn values_that_are_not_choices_are_refused_and_blanks_are_none() {
     ))
     .unwrap();
     assert_eq!(own.minutes_model.as_deref(), Some(kitokey_shell::llm::model()));
+    // One of the list named before, by v1.0.0's file or by the person, stays theirs whatever the memory (D224).
+    let kept = written(&format!(
+        "minutes_provider = \"{marker}\"\nminutes_model = \"Qwen3-8B-Q4_K_M.gguf\"\n"
+    ))
+    .unwrap();
+    assert_eq!(kept.minutes_model.as_deref(), Some("Qwen3-8B-Q4_K_M.gguf"));
     // Only `false` was "nothing follows".
     assert_eq!(written("transcript = true\n").unwrap().after, After::Transcript);
+}
+
+#[test]
+fn another_choice_saved_names_no_model_of_kitokey_s_own_engine() {
+    // « Recommandé » follows this computer's memory only while no model is named (D226, D224).
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settings.toml");
+    let marker = kitokey_shell::llm::MARKER;
+    let unlisted = format!("minutes_provider = \"{marker}\"\nminutes_model = \"a-model-named-before.gguf\"\n");
+    for before in [String::new(), unlisted] {
+        fs::write(&path, &before).unwrap();
+        let mut settings = read(&path).unwrap();
+        settings.welcomed = !settings.welcomed;
+        settings.reminder = !settings.reminder;
+        write(&path, &settings).unwrap();
+        let after = fs::read_to_string(&path).unwrap();
+        assert!(after.contains("reminder") && !after.contains("Qwen"), "{after}");
+        assert!(after.starts_with(&before), "{after}");
+    }
 }
 
 #[test]

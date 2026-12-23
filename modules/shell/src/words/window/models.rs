@@ -30,22 +30,45 @@ pub struct Window {
     /// Redo…, as a group's name. When: the engines that transcribe. At most: about 30 characters.
     /// Placeholders: none.
     pub engine_transcribe: &'static str,
-    /// An online engine at an address no known service names, by its role (D145). Shows: an engine
-    /// card, as its name. When: the person's own server. At most: about 20 characters.
-    /// Placeholders: none.
-    pub engine_yours: &'static str,
     /// The system's own transcription, by its role (D145). Shows: an engine card, as its name.
     /// When: macOS's SpeechAnalyzer. At most: about 30 characters. Placeholders: none.
     pub engine_apple: &'static str,
+    /// The minutes' models (D224). Shows: the « Change model » dialog, as its title. When: always. At most: about 30
+    /// characters. Placeholders: none.
+    pub model_choice_title: &'static str,
+    /// The two steps of the choice (D224). Shows: the « Change model » dialog, under its title. When: the models have
+    /// both. At most: about 20 characters each. Placeholders: none.
+    pub model_choice_steps: [&'static str; 2],
+    /// Opens the models that are not on a card (D224). Shows: the « Change model » dialog, as a button. When: there
+    /// are some. At most: about 25 characters. Placeholders: {} how many.
+    pub model_choice_others: &'static str,
+    /// Keeps the model chosen (D224). Shows: the « Change model » dialog, as its button. When: always. At most: about
+    /// 25 characters. Placeholders: none.
+    pub model_choice_use: &'static str,
+    /// The one Kitokey advises (D224). Shows: a model's card, beside its name. When: on one card of each place.
+    /// At most: about 15 characters. Placeholders: none.
+    pub model_recommended: &'static str,
+    /// A model already fetched (D224). Shows: a model's card, as its state. When: its file is on this computer.
+    /// At most: about 20 characters. Placeholders: none.
+    pub model_on_disk: &'static str,
+    /// How large a service's model is, small to large (D224). Shows: a model's card. When: the model is a service's.
+    /// At most: about 20 characters each. Placeholders: none.
+    pub model_sizes: [&'static str; 3],
+    /// How fast it writes, fast to slow (D224). Shows: a model's card. When: always. At most: about 20 characters
+    /// each. Placeholders: none.
+    pub model_speeds: [&'static str; 3],
+    /// How good its summaries are, good to best (D224). Shows: a model's card. When: always. At most: about 25
+    /// characters each. Placeholders: none.
+    pub model_qualities: [&'static str; 3],
+    /// The graphics card a large model is made for (D226). Shows: a model's card, after its quality. When: the signed
+    /// list says one. At most: about 40 characters. Placeholders: {} the card's memory, in GB.
+    pub model_graphics: &'static str,
     /// An engine's state (D122). Shows: an engine card, as its state. When: its model to download
     /// first. At most: about 25 characters. Placeholders: {} its size.
     pub engine_download: &'static str,
     /// An engine's state when its size is not known (D122). Shows: an engine card, as its state.
     /// When: its model to download first, its size not known. At most: about 20 characters. Placeholders: none.
     pub engine_download_unsized: &'static str,
-    /// The disclosure that holds an engine's id, address and size (D122). Shows: an engine card, as a
-    /// disclosure. When: always, folded. At most: 12 characters. Placeholders: none.
-    pub engine_details: &'static str,
     /// Shows: the recording bar and Redo…, as an error. When: choice not saved. At most: no limit.
     /// Placeholders: {} failure sentence.
     pub models_not_kept: &'static str,
@@ -210,11 +233,19 @@ pub fn window(language: Language) -> Window {
             models_minutes: "Summary model",
             models_none: "no model chosen",
             engine_transcribe: "Transcription engine",
-            engine_yours: "Your server",
             engine_apple: "Apple’s transcription",
+            model_choice_title: "Summary model",
+            model_choice_steps: ["Suggested", "Other models"],
+            model_choice_others: "Other models ({})",
+            model_choice_use: "Use this model",
+            model_recommended: "Recommended",
+            model_on_disk: "On this computer",
+            model_sizes: ["Size: small", "Size: medium", "Size: large"],
+            model_speeds: ["Speed: fast", "Speed: medium", "Speed: slow"],
+            model_qualities: ["Quality: good", "Quality: very good", "Quality: the best"],
+            model_graphics: "For a {} GB graphics card",
             engine_download: "To download · {}",
             engine_download_unsized: "To download",
-            engine_details: "Details",
             models_not_kept: "Choice not saved: {}",
             format_names: ["Standard", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"],
             format_abouts: [
@@ -309,11 +340,19 @@ pub fn window(language: Language) -> Window {
             models_minutes: "Modèle du compte rendu",
             models_none: "aucun modèle choisi",
             engine_transcribe: "Moteur de transcription",
-            engine_yours: "Votre serveur",
             engine_apple: "Transcription d’Apple",
+            model_choice_title: "Modèle du compte rendu",
+            model_choice_steps: ["Suggérés", "Autres modèles"],
+            model_choice_others: "Autres modèles ({})",
+            model_choice_use: "Utiliser ce modèle",
+            model_recommended: "Recommandé",
+            model_on_disk: "Sur le disque",
+            model_sizes: ["Taille : petite", "Taille : moyenne", "Taille : grande"],
+            model_speeds: ["Vitesse : rapide", "Vitesse : moyenne", "Vitesse : lente"],
+            model_qualities: ["Qualité : bonne", "Qualité : très bonne", "Qualité : la meilleure"],
+            model_graphics: "Pour une carte graphique de {}\u{a0}Go",
             engine_download: "À télécharger · {}",
             engine_download_unsized: "À télécharger",
-            engine_details: "Détails",
             models_not_kept: "Choix non enregistré\u{a0}: {}",
             format_names: [
                 "Standard",

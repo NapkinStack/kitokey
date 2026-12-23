@@ -531,6 +531,9 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     ? { pencil: correcting.closest("li").querySelector(".edit").id, value: correcting.value, caret: correcting.selectionStart, end: correcting.selectionEnd }
     : null;
   if (correction) correcting.dataset.redrawn = "";
+  // And the caret of a field the page always has — the context, the search —, its text put back with it (#1842).
+  const at = same ? document.activeElement : null;
+  const caret = at?.matches("#context-text, #search") ? { id: at.id, start: at.selectionStart, end: at.selectionEnd } : null;
   page.dataset.name = nameOf(session);
   const [secret, left, secretDescribed] = confidentialCard(session, confidential, words);
   const [spoken, spokenSaid] = languageRow(
@@ -633,6 +636,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     search.value = searching;
     search.dispatchEvent(new Event("input"));
   }
+  if (caret) document.getElementById(caret.id)?.setSelectionRange(caret.start, caret.end);
   if (typing) {
     const button = document.getElementById("rename");
     // Typed in, it takes the focus back; the user gone elsewhere, they are not brought back.

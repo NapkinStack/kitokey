@@ -26,11 +26,6 @@ const SILENT: &[(&str, usize, &str)] = &[
         "what a summary offers to send (D110): not read, no send is offered and nothing is listed, and the next drawing reads again; it fails only when the meeting is gone",
     ),
     (
-        "services_offered",
-        1,
-        "an addition to the engine cards of « Refaire ▾ »'s dialog (D96, D121): not read, Settings' models and this computer's are still offered; a service that does not answer is logged by the shell",
-    ),
-    (
         "models_offered",
         1,
         "Settings' engine cards (D122, D223): not read, both cards are still drawn, without the size of the minutes' model nor the recommended model's mark; the next drawing reads again",
@@ -105,9 +100,9 @@ const SILENT: &[(&str, usize, &str)] = &[
         "returns no `Result`: it cannot fail, and ends what it can — the panel's close, and a close of what opened after the panel closed",
     ),
     (
-        "model_fetch",
+        "models_resume",
         1,
-        "returns no `Result`: how the fetch goes is said where it is shown",
+        "returns no `Result`: how the fetches go is said where it is shown",
     ),
     (
         "fetch",
