@@ -56,12 +56,7 @@ pub(crate) fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option
 /// The voices step's run started, a service chosen or its model here — registered among those running before it is no longer said on its
 /// way.
 pub(crate) fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, on: bool) -> std::io::Result<()> {
-    let teller = voices_teller(shell, folder);
-    match (given, &teller) {
-        (Some(hint), _) => shell.voices.given(folder, hint, teller.as_ref(), on).map(drop),
-        (None, Some(teller)) => shell.voices.written(folder, teller, on).map(drop),
-        (None, None) => Ok(()),
-    }
+    shell.voices.told_by(folder, given, || voices_teller(shell, folder), on).map(drop)
 }
 
 /// The voices of every meeting whose number is kept and whose voices are not made, newest first and one at a time:
@@ -87,10 +82,8 @@ pub(crate) fn voices_caught_up(app: &AppHandle) {
                 free = if voices_held(&shell) { 0 } else { free + 1 };
             }
             // Read again: said confidential, or another service chosen, while it waited.
-            let Some(teller) = voices_teller(&shell, &listed.folder) else {
-                continue;
-            };
-            match shell.voices.written(&listed.folder, &teller, shell.settings().voices) {
+            let teller = || voices_teller(&shell, &listed.folder);
+            match shell.voices.told_by(&listed.folder, None, teller, shell.settings().voices) {
                 Ok(Some(told)) => drop(told.recv()),
                 Ok(None) => {}
                 Err(error) => tracing::error!(detail = %error, "shell.voices_not_started"),

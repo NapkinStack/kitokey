@@ -45,6 +45,12 @@ fn service() -> Teller {
     })
 }
 
+/// The number given while the service is chosen, as the window gives it: the gesture first.
+fn given(steps: &Steps, folder: &Path, hint: u32) -> Option<Receiver<Told>> {
+    steps.gesture(folder, Some(ADDRESS));
+    steps.given(folder, hint, Some(&service()), true).unwrap()
+}
+
 fn here() -> Teller {
     Teller::Here(Model {
         segmentation: "/models/model.onnx".into(),
@@ -98,7 +104,7 @@ fn the_service_is_started_with_its_address_and_model_and_the_key_in_the_environm
     let folder = meeting(root.path());
     let _one = one_at_a_time();
     let steps = program(root.path(), &format!("{SENDS}\n{WRITES}"));
-    let told = steps.given(&folder, 3, Some(&service()), true).unwrap().expect("the step starts");
+    let told = given(&steps, &folder, 3).expect("the step starts");
     assert_eq!(end(&told), Told::Made);
     assert_eq!(
         runs(root.path()),
@@ -157,7 +163,7 @@ fn a_failure_says_its_cause_and_its_host_until_the_step_starts_again() {
         let _one = one_at_a_time();
         let fails = format!("echo '{{\"event\":\"failed\",\"code\":\"{code}\"}}'; echo 'it failed' >&2; exit 1");
         let steps = program(root.path(), &format!("[ \"$2\" = --provider ] || sleep 30\n{fails}"));
-        let told = steps.given(&folder, 3, Some(&service()), true).unwrap().unwrap();
+        let told = given(&steps, &folder, 3).unwrap();
         assert_eq!(end(&told), Told::Failed("it failed".into()));
         let failed = steps.failed(&folder).expect("the failure is kept for the page");
         assert_eq!((failed.host.as_deref(), failed.cause), (Some(HOST), cause), "{code}");
@@ -175,7 +181,7 @@ fn said_confidential_while_its_sound_leaves_the_sending_stops_and_its_host_is_sa
     let folder = meeting(root.path());
     let _one = one_at_a_time();
     let steps = program(root.path(), &format!("[ \"$2\" = --provider ] || exit 0\n{SENDS}\nexec sleep 30"));
-    let told = steps.given(&folder, 3, Some(&service()), true).unwrap().unwrap();
+    let told = given(&steps, &folder, 3).unwrap();
     assert_eq!(sent_soon(&steps, &folder).as_deref(), Some(HOST));
     assert!(steps.withdrawn(&folder), "a service was telling them");
     assert_eq!(end(&told), Told::Stopped);
@@ -196,7 +202,7 @@ fn stopped_before_anything_left_no_host_is_said() {
         root.path(),
         "echo '{\"event\":\"hearing\",\"engine\":\"voices.example\"}'; touch \"$1/heard\"; exec sleep 30",
     );
-    let told = steps.given(&folder, 3, Some(&service()), true).unwrap().unwrap();
+    let told = given(&steps, &folder, 3).unwrap();
     let since = Instant::now();
     while !folder.join("heard").exists() && since.elapsed() < Duration::from_secs(10) {
         thread::sleep(Duration::from_millis(20));
@@ -280,7 +286,7 @@ fn a_gesture_after_a_failure_says_it_no_more_and_a_failure_here_draws_no_page_ag
     let folder = meeting(root.path());
     let _one = one_at_a_time();
     let steps = program(root.path(), "exit 1");
-    end(&steps.given(&folder, 3, Some(&service()), true).unwrap().unwrap());
+    end(&given(&steps, &folder, 3).unwrap());
     assert!(steps.failed(&folder).is_some());
     steps.gesture(&folder, Some(ADDRESS));
     assert!(steps.failed(&folder).is_none());
@@ -309,4 +315,164 @@ fn another_number_told_by_a_service_is_said_on_this_transcript_alone() {
     assert_eq!(other("sherpa-onnx", made, &["1", "2"]), None);
     telling::keep(&folder, 3).unwrap();
     assert_eq!(telling::told_other(&folder), None);
+}
+
+/// Said confidential, as the window says it: the file first, then the step told.
+fn said_confidential(steps: &Steps, folder: &Path) {
+    fs::write(folder.join("session.json"), "{}").unwrap();
+    confidential::mark(folder, true).unwrap();
+    assert!(!steps.withdrawn(folder), "no service was telling them yet");
+}
+
+#[test]
+fn said_confidential_between_the_service_read_and_its_start_nothing_is_sent() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    let _one = one_at_a_time();
+    let steps = program(root.path(), &format!("{SENDS}\n{WRITES}"));
+    steps.gesture(&folder, Some(ADDRESS));
+    let teller = service();
+    said_confidential(&steps, &folder);
+    assert!(steps.given(&folder, 3, Some(&teller), true).unwrap().is_none(), "a number given");
+    assert!(steps.written(&folder, &teller, true).unwrap().is_none(), "a transcript written");
+    // The file written, the step not told yet: refused all the same.
+    steps.gesture(&folder, Some(ADDRESS));
+    assert!(steps.given(&folder, 3, Some(&teller), true).unwrap().is_none(), "a number given");
+    assert!(steps.written(&folder, &teller, true).unwrap().is_none(), "a transcript written");
+    assert!(runs(root.path()).is_empty());
+}
+
+#[test]
+fn a_service_refused_at_its_start_the_voices_are_told_on_this_computer() {
+    for number in [Some(4), None] {
+        let root = tempfile::tempdir().unwrap();
+        let folder = meeting(root.path());
+        let _one = one_at_a_time();
+        let steps = program(root.path(), "exit 1");
+        steps.gesture(&folder, Some(ADDRESS));
+        // Said confidential once the service is read, before its start: read again, it is this computer.
+        let reads = std::cell::Cell::new(0);
+        let teller = || {
+            reads.set(reads.get() + 1);
+            if reads.get() > 1 {
+                return Some(here());
+            }
+            said_confidential(&steps, &folder);
+            Some(service())
+        };
+        let told = steps.told_by(&folder, number, teller, true).unwrap().expect("told here");
+        end(&told);
+        let runs = runs(root.path());
+        assert_eq!(runs.len(), 1, "{runs:?}");
+        assert!(runs[0].contains("--segmentation") && !runs[0].contains("--provider"), "{runs:?}");
+        assert_eq!(telling::hint(&folder), Some(number.unwrap_or(3)));
+    }
+}
+
+#[test]
+fn another_service_chosen_between_the_first_read_and_its_start_neither_is_sent_anything() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    let _one = one_at_a_time();
+    let steps = program(root.path(), "exit 1");
+    steps.gesture(&folder, Some(ADDRESS));
+    steps.chosen(Some("https://other.example/v1"));
+    assert!(steps.given(&folder, 3, Some(&service()), true).unwrap().is_none());
+    // A gesture made for the other still counts for it, the first refused.
+    steps.gesture(&folder, Some("https://other.example/v1"));
+    assert!(steps.written(&folder, &service(), true).unwrap().is_none());
+    let Teller::Service(first) = service() else { unreachable!() };
+    let other = Teller::Service(Service {
+        provider: "https://other.example/v1".into(),
+        ..first
+    });
+    assert!(steps.may(&folder, &other));
+    assert!(runs(root.path()).is_empty());
+}
+
+#[test]
+fn a_gesture_withdrawn_does_not_count_once_the_meeting_is_no_longer_confidential() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    let _one = one_at_a_time();
+    let steps = program(root.path(), "exit 1");
+    steps.gesture(&folder, Some(ADDRESS));
+    said_confidential(&steps, &folder);
+    confidential::mark(&folder, false).unwrap();
+    assert!(!steps.may(&folder, &service()));
+    assert!(steps.written(&folder, &service(), true).unwrap().is_none());
+    assert!(runs(root.path()).is_empty());
+}
+
+#[test]
+fn two_numbers_given_at_once_the_second_is_sent_with_the_gesture_the_first_used() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    let _one = one_at_a_time();
+    let steps = program(root.path(), "exec sleep 30");
+    // Both said before either starts: one gesture for the two.
+    steps.gesture(&folder, Some(ADDRESS));
+    let first = given(&steps, &folder, 3).unwrap();
+    let second = steps
+        .given(&folder, 4, Some(&service()), true)
+        .unwrap()
+        .expect("the number given last is told");
+    assert_eq!(end(&first), Told::Stopped);
+    assert_eq!(telling::hint(&folder), Some(4));
+    // Withdrawn, that gesture goes with the run.
+    assert!(steps.withdrawn(&folder));
+    assert_eq!(end(&second), Told::Stopped);
+    assert!(!steps.may(&folder, &service()));
+    // Another service chosen meanwhile, the first one's gesture is not carried to it.
+    let third = given(&steps, &folder, 3).unwrap();
+    steps.chosen(Some("https://other.example/v1"));
+    assert!(steps.given(&folder, 4, None, true).unwrap().is_none());
+    assert_eq!(end(&third), Told::Stopped);
+    let Teller::Service(first) = service() else { unreachable!() };
+    let other = Teller::Service(Service {
+        provider: "https://other.example/v1".into(),
+        ..first
+    });
+    assert!(!steps.may(&folder, &other), "sent to a service no gesture was made for");
+}
+
+#[test]
+fn a_service_with_no_key_is_handed_none_even_one_kitokey_was_started_with() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    let _one = one_at_a_time();
+    // This test's program alone, started again with a key in its environment: no other test's is changed.
+    if std::env::var_os("KITOKEY_PROVIDER_KEY").is_none() {
+        let again = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "a_service_with_no_key_is_handed_none_even_one_kitokey_was_started_with",
+                "--nocapture",
+            ])
+            .env("KITOKEY_PROVIDER_KEY", "sk-inherited")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&again.stdout);
+        assert!(
+            again.status.success() && said.contains("1 passed"),
+            "{said}{}",
+            String::from_utf8_lossy(&again.stderr)
+        );
+        return;
+    }
+    let steps = program(root.path(), "exit 1");
+    steps.gesture(&folder, Some(ADDRESS));
+    let Teller::Service(with) = service() else { unreachable!() };
+    let without = Teller::Service(Service { key: None, ..with });
+    end(&steps.written(&folder, &without, true).unwrap().expect("the step starts"));
+    end(&steps.given(&folder, 3, Some(&here()), true).unwrap().expect("told here"));
+    let runs = runs(root.path());
+    assert_eq!(runs.len(), 2);
+    assert!(runs.iter().all(|run| run.ends_with(" key=")), "{runs:?}");
+}
+
+#[test]
+fn a_service_written_for_a_log_says_whether_it_has_a_key_and_never_the_key() {
+    let said = format!("{:?}", service());
+    assert!(said.contains("key: true") && !said.contains("sk-voices"), "{said}");
 }

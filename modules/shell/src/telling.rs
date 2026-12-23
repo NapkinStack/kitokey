@@ -338,8 +338,8 @@ pub fn shown(folder: &Path) -> crate::meeting::Read<crate::meeting::Transcript> 
 struct Run {
     program: Arc<Mutex<Child>>,
     stopped: Arc<AtomicBool>,
-    /// A service tells them, not this computer.
-    service: bool,
+    /// The address of the service that tells them, none on this computer.
+    service: Option<String>,
 }
 
 impl Run {
@@ -403,10 +403,10 @@ impl Steps {
         self.gestures.lock().unwrap().1.insert(folder.to_path_buf());
     }
 
-    /// Whether a gesture still counts for the meeting, with this service.
+    /// Whether a gesture still counts for the meeting, with this service: read alone, the one chosen since is kept.
     fn gestured(&self, folder: &Path, service: &str) -> bool {
-        self.chosen(Some(service));
-        self.gestures.lock().unwrap().1.contains(folder)
+        let gestures = self.gestures.lock().unwrap();
+        gestures.0.as_deref() == Some(service) && gestures.1.contains(folder)
     }
 
     /// The host the meeting's sound began to leave to since the start.
@@ -420,11 +420,12 @@ impl Steps {
     }
 
     /// The meeting said confidential: a service's run on it stopped at once, its connection closed with it. Whether one
-    /// was; the voices are then still to be told here.
+    /// was; the voices are then still to be told here. The gesture goes under the lock a start reads it under: one not
+    /// registered yet is refused there.
     pub fn withdrawn(&self, folder: &Path) -> bool {
-        self.gestures.lock().unwrap().1.remove(folder);
         let mut running = self.running.lock().unwrap();
-        if !running.get(folder).is_some_and(|run| run.service) {
+        self.gestures.lock().unwrap().1.remove(folder);
+        if !running.get(folder).is_some_and(|run| run.service.is_some()) {
             return false;
         }
         let run = running.remove(folder).expect("read under the same lock");
@@ -448,10 +449,17 @@ impl Steps {
         {
             return Ok(None);
         }
-        // The run on the number before stopped first: it would write over the number given.
-        if let Some(run) = self.running.lock().unwrap().remove(folder) {
+        // The run on the number before stopped first: it would write over the number given. The gesture it used is this
+        // number's, its service still the one chosen: two numbers given at once are one gesture.
+        let mut running = self.running.lock().unwrap();
+        if let Some(run) = running.remove(folder) {
             run.stop();
+            let mut gestures = self.gestures.lock().unwrap();
+            if run.service.is_some() && gestures.0 == run.service {
+                gestures.1.insert(folder.to_path_buf());
+            }
         }
+        drop(running);
         keep(folder, hint)?;
         match teller {
             Some(teller) if complete => self.start(folder, teller),
@@ -462,10 +470,34 @@ impl Steps {
     /// A transcript written: the step started when a number is kept and its voices are not made on
     /// this transcript yet. By a service, only on a gesture made since it was chosen (D239). Never waited for.
     pub fn written(&self, folder: &Path, teller: &Teller, on: bool) -> io::Result<Option<Receiver<Told>>> {
-        if !waits(folder, on) || !self.may(folder, teller) {
+        if !waits(folder, on) {
             return Ok(None);
         }
         self.start(folder, teller)
+    }
+
+    /// The step started by whoever `teller` reads, with the number given or the one kept. A service refused at its
+    /// start, the meeting said confidential or to be told here since it was read: read again, this computer tells them.
+    pub fn told_by(
+        &self,
+        folder: &Path,
+        given: Option<u32>,
+        teller: impl Fn() -> Option<Teller>,
+        on: bool,
+    ) -> io::Result<Option<Receiver<Told>>> {
+        let read = teller();
+        let started = match (given, &read) {
+            (Some(hint), _) => self.given(folder, hint, read.as_ref(), on)?,
+            (None, Some(teller)) => self.written(folder, teller, on)?,
+            (None, None) => None,
+        };
+        if started.is_none()
+            && matches!(read, Some(Teller::Service(_)))
+            && let Some(here @ Teller::Here(_)) = teller()
+        {
+            return self.written(folder, &here, on);
+        }
+        Ok(started)
     }
 
     /// Whether `teller` may start on the meeting with no word asked: always on this computer.
@@ -509,18 +541,24 @@ impl Steps {
         if self.ended.load(Ordering::SeqCst) {
             return Ok(None);
         }
+        // Read again under the lock `withdrawn` takes: said confidential, or another service chosen, since the teller
+        // was read, nothing leaves.
+        if matches!(teller, Teller::Service(_)) && (confidential::marked(folder) || !self.may(folder, teller)) {
+            info!(session = %named(folder), "shell.voices_not_sent");
+            return Ok(None);
+        }
         if let Some(run) = running.remove(folder) {
             run.stop();
         }
         let mut command = crate::background::command(&self.program);
         command.arg(folder).env_remove("KITOKEY_PROVIDER_KEY");
-        let host = match teller {
+        let (host, service) = match teller {
             Teller::Here(model) => {
                 command.arg("--segmentation").arg(&model.segmentation);
                 command.arg("--embedding").arg(&model.embedding);
                 command.arg("--threshold").arg(model.threshold.to_string());
                 info!(session = %named(folder), model = %named(&model.embedding), "shell.voices");
-                None
+                (None, None)
             }
             Teller::Service(service) => {
                 command.args(["--provider", &service.provider, "--model", &service.model]);
@@ -529,7 +567,7 @@ impl Steps {
                 }
                 let host = providers::host(&service.provider).unwrap_or_default();
                 info!(session = %named(folder), host, model = service.model, key = service.key.is_some(), "shell.voices");
-                Some(host)
+                (Some(host), Some(service.provider.clone()))
             }
         };
         // The gesture counts once: after a failure, nothing is sent again without another.
@@ -568,7 +606,7 @@ impl Steps {
         let run = Run {
             program: Arc::new(Mutex::new(child)),
             stopped: Arc::new(AtomicBool::new(false)),
-            service: host.is_some(),
+            service,
         };
         let (waited, stopped, folder) = (Arc::clone(&run.program), Arc::clone(&run.stopped), folder.to_path_buf());
         running.insert(folder.clone(), run);
