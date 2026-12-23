@@ -940,7 +940,7 @@ function showSettings(shown, minutes, words, engines = null) {
   const typedIn = document.activeElement?.matches("#sessions, #export-folder, #keep-other") ? document.activeElement : null;
   if (typedIn) typedIn.dataset.redrawn = "";
   const underTyping = (row) => typedIn && row.querySelector(`#${typedIn.id}`) ? typedIn.closest(".row") : row;
-  // D123: a tab per subject, each setting of today in its own (ux-ia §2); « After a recording » its own (D246, D218's board 1). A tab its address, `#/settings/<tab>`,
+  // D123: a tab per subject, each setting of today in its own (ux-ia §2); « After a recording » its own, the formats under it (D246, D218's board 1). A tab its address, `#/settings/<tab>`,
   // followed by `replaceState`: no step in the history, and opening Settings rewrites nothing that is asked.
   const card = (title, ...rows) => {
     const made = element("section", "card group");
@@ -953,8 +953,8 @@ function showSettings(shown, minutes, words, engines = null) {
     words.settings,
     [
       ["recording", recordingName, card(recordingName, remind, check, offer, keys)],
-      ["listening", listeningName, [...engineBlocks, formatsSection(words, locked)]],
-      ["after", afterName, after],
+      ["listening", listeningName, engineBlocks],
+      ["after", afterName, [after, formatsSection(words, locked)]],
       ["sharing", sharingName, card(sharingName, sending, underTyping(exporting))],
       ["storage", storageName, card(words.storage_title, underTyping(where), underTyping(keep))],
       ["general", generalName, more],

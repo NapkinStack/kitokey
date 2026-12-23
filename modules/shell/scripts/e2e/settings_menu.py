@@ -96,6 +96,11 @@ def settings_menu_beside(now: dt.datetime) -> None:
             for theme in ("light", "dark"):
                 browser.execute_script("document.activeElement?.blur()")
                 shot_themed(browser, f"eh-{key}-{width}-{short}-{theme}", theme)
+                if key == "after":
+                    # The shot's layout audit measures what the window shows: the formats, under the fold, brought into it.
+                    browser.execute_script("document.getElementById('formats').scrollIntoView({block: 'start'})")
+                    shot_themed(browser, f"eh-formats-{width}-{short}-{theme}", theme)
+                    browser.execute_script("scrollTo(0, 0)")
                 found = axe_themed(browser, theme)
                 check(f"{short}, {theme}, {width} px: the tab « {key} », no violation of axe's WCAG 2.2 A and AA rules (D246)", found == [], found)
 
