@@ -47,7 +47,7 @@ only when you do one of these:
 
 | Your choice | What is sent | To |
 |---|---|---|
-| A service to transcribe | The meeting's sound, and its context and language | The service you chose: `openrouter.ai`, `api.openai.com` |
+| A service to transcribe | The meeting's sound, and its context and language | The service you chose: `openrouter.ai`, or the address you typed |
 | A service to write the minutes | The transcript, the names you gave its speakers and the context | The service you chose: `openrouter.ai`, `api.openai.com`, `api.mistral.ai`, or the address you typed |
 | A service to tell the voices apart | The call's sound, never your microphone's, once you said how many people were talking to you; that number too, when the service takes it (Together's address) | The service you chose: `openrouter.ai`, which passes it on to the company that runs the model, `api.mistral.ai`, or the address you typed |
 | Open that service's form in Settings, OpenRouter chosen | A request for its list of models, without your key | `openrouter.ai` |
@@ -153,7 +153,7 @@ part que si vous faites l'un de ces choix :
 
 | Votre choix | Ce qui est envoyé | Vers |
 |---|---|---|
-| Un service pour transcrire | Le son de la réunion, son contexte et sa langue | Le service choisi : `openrouter.ai`, `api.openai.com` |
+| Un service pour transcrire | Le son de la réunion, son contexte et sa langue | Le service choisi : `openrouter.ai`, ou l'adresse saisie |
 | Un service pour écrire le compte rendu | La transcription, les noms que vous avez donnés aux intervenants et le contexte | Le service choisi : `openrouter.ai`, `api.openai.com`, `api.mistral.ai`, ou l'adresse saisie |
 | Un service pour distinguer les voix | Le son de l'appel, jamais celui de votre micro, une fois dit combien de personnes vous parlaient ; ce nombre aussi, quand le service le prend (l'adresse de Together) | Le service choisi : `openrouter.ai`, qui le transmet à l'entreprise qui fait fonctionner le modèle, `api.mistral.ai`, ou l'adresse saisie |
 | Ouvrir le formulaire de ce service dans les Réglages, OpenRouter choisi | La demande de sa liste de modèles, sans votre clé | `openrouter.ai` |
