@@ -418,14 +418,14 @@ function paintModel(state = document.getElementById("model-state")) {
 }
 
 // D222, D218's screen 9: the sidebar's line while the engines arrive — how far, « Cancel » —, its tooltip saying recording
-// already works; the default model asked for and stopped short, « Resume ». One total for every file coming,
+// already works; any file asked for and stopped short, « Resume » (#1828). One total for every file coming,
 // grown when another joins them, less one that stopped short: it did not come. The focus on its button stays on what
 // replaces it; the line gone, on the control after.
 const arriving = { total: 0, left: 0, short: 0 };
 function paintArriving(line = document.getElementById("engines-arriving")) {
   if (!line || makings === null) return;
   const left = makings.coming_bytes;
-  const kind = left > 0 ? "coming" : makings.model_stopped ? "stopped" : "";
+  const kind = left > 0 ? "coming" : makings.short_bytes > 0 ? "stopped" : "";
   const short = Math.max(0, makings.short_bytes - arriving.short);
   arriving.total = left > 0 ? arriving.total - short + Math.max(0, left - arriving.left + short) : 0;
   Object.assign(arriving, { left, short: makings.short_bytes });

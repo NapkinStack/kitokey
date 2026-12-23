@@ -68,16 +68,12 @@ pub fn cancel(to: &Path) {
 /// The files asked for since the start that stopped short — cancelled, even waiting their turn, cut or refused.
 static STOPPED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
 
-/// Whether `to` was asked for and stopped short, and not asked for again since (D222): « Resume » is for it alone.
-pub fn stopped(to: &Path) -> bool {
-    STOPPED.lock().unwrap().iter().any(|stopped| stopped == to)
-}
-
 /// The files of `folder` asked for and stopped short, each once, in the order they stopped — the queue's, for all
-/// cancelled at once: they are no longer coming (D222), and « Resume » takes them up so (#1811).
+/// cancelled at once: they are no longer coming (D222), and « Resume » takes them up so (#1811). One on disk came
+/// whole before its cancel was read: nothing of it is left to take up (#1828).
 pub fn stopped_in(folder: &Path) -> Vec<String> {
     let stopped = STOPPED.lock().unwrap();
-    let inside = stopped.iter().filter(|to| to.parent() == Some(folder));
+    let inside = stopped.iter().filter(|to| to.parent() == Some(folder) && !to.is_file());
     let mut names: Vec<String> = Vec::new();
     for name in inside.filter_map(|to| to.file_name()?.to_str()) {
         if !names.iter().any(|told| told == name) {
