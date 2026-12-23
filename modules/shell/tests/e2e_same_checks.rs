@@ -26,7 +26,7 @@ fn compared(name: &str, first: &str, second: &str) -> (Option<i32>, String) {
 }
 
 const HERE: &str = "
-  ok    test ! -s /home/a/.cache/kitokey-headless/run-11/tmp/tmp.AbC/errors
+  ok    test ! -s /srv/a/.cache/kitokey-headless/run-11/tmp/tmp.AbC/errors
   ok    kill -0 1992350
   ok    is 127.0.0.1:38277 127.0.0.1:38277
   ok    ended within two seconds (1.18 s)
@@ -39,7 +39,7 @@ const HERE: &str = "
 #[test]
 fn what_a_run_writes_of_itself_is_no_difference_nor_is_a_result() {
     let there = "
-  ok    test ! -s /home/e2e/.cache/kitokey-headless/run-7/tmp/tmp.xYz/errors
+  ok    test ! -s /var/lib/e2e/.cache/kitokey-headless/run-7/tmp/tmp.xYz/errors
   ok    kill -0 412
   FAIL  is 127.0.0.1:41731 127.0.0.1:41731
   ok    ended within two seconds (1.71 s)
