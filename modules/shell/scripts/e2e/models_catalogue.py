@@ -43,6 +43,9 @@ def model_offered(now: dt.datetime) -> None:
     served.mkdir()
     (served / "model.bin").write_bytes(os.urandom(300_000))  # served first: not the published file
     asked = []
+    # Its last bytes kept while its progress is measured, until its value was read twice.
+    whole = threading.Event()
+    whole.set()
 
     # Served slowly — 30 kB every 0.3 s, three seconds a fetch — so that its coming is seen.
     class Slow(http.server.SimpleHTTPRequestHandler):
@@ -54,6 +57,8 @@ def model_offered(now: dt.datetime) -> None:
 
         def copyfile(self, source, sink):
             while chunk := source.read(30_000):
+                if source.tell() == 300_000:
+                    whole.wait(10)
                 sink.write(chunk)
                 sink.flush()
                 time.sleep(0.3)
@@ -104,7 +109,8 @@ def model_offered(now: dt.datetime) -> None:
         kept = fetched_by_tray(browser, "#model-state #model-fetch")
         check("in Settings, the offer focused and its fetch started by the tray: the focus on its progress, then on the offer again once refused, never on the page's start (D101, D165)",
               kept == [["model-fetch", "div", "progressbar"], ["model-fetch", "button", None]], kept)
-        measured = fetch_measured(browser, "#model-state #model-fetch")
+        whole.clear()
+        measured = fetch_measured(browser, "#model-state #model-fetch", risen=whole.set)
         check("pressed, the button's own box becomes its progress: a progressbar named by its task, its value rising, the bytes beside (D165)",
               measured_where_asked(measured, "Préparation de la transcription"), measured)
         coming = wait_for(browser, lambda b: "Téléchargement en cours" in b.execute_script(said) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 3)
@@ -201,7 +207,8 @@ def model_offered(now: dt.datetime) -> None:
         (served / "model.bin").write_bytes(right)
         check("on a meeting's page, the offer focused and its fetch started by the tray: the focus on its progress, then on the offer again once refused, never on the page's start (D101, D165)",
               kept == [["model-fetch", "div", "progressbar"], ["model-fetch", "button", None]], kept)
-        measured = fetch_measured(browser, "#transcript-state #model-fetch")
+        whole.clear()
+        measured = fetch_measured(browser, "#transcript-state #model-fetch", risen=whole.set)
         check("pressed on a meeting's page, the offer's own box becomes its progress, named by its task, the bytes beside (D165)",
               measured_where_asked(measured, "Préparation de la transcription"), measured)
         coming = wait_for(browser, lambda b: "téléchargement en cours" in b.execute_script(waits) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 3)
