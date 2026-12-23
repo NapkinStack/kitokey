@@ -49,6 +49,8 @@ pub(crate) struct Opened {
     voices_asked: bool,
     /// The number a person gave, as `voices.json` keeps it; none, not given.
     voices_given: Option<u32>,
+    /// The number of voices a service told, when it is not the number given (D239).
+    voices_told_other: Option<usize>,
     /// Every transcript kept, the same way (D113, D189).
     kept_transcripts: Vec<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -226,6 +228,7 @@ fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
         voices_lost,
         voices_asked: telling::asked(&folder, shell.settings().voices),
         voices_given: telling::hint(&folder),
+        voices_told_other: telling::told_other(&folder),
         kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).meeting.minutes_sections).minutes_on_other(),
         after_offered,
@@ -514,6 +517,9 @@ pub(crate) fn title_saved(shell: State<'_, Shell>, name: String, title: String) 
 pub(crate) struct ConfidentialShown {
     on: bool,
     left: Vec<Left>,
+    /// The service that tells its voices, and where it stands (D239): none, told on this computer, as every
+    /// confidential meeting's.
+    voices_service: Option<VoicesService>,
 }
 
 pub(crate) fn confidential_of(shell: &Shell, folder: &Path) -> ConfidentialShown {
@@ -531,6 +537,7 @@ pub(crate) fn confidential_of(shell: &Shell, folder: &Path) -> ConfidentialShown
     }
     ConfidentialShown {
         on,
+        voices_service: voices_service(shell, folder),
         left: if on { left } else { Vec::new() },
     }
 }
@@ -743,7 +750,7 @@ pub(crate) fn context_redo(app: AppHandle, shell: State<'_, Shell>, name: String
     if let Some(closed) = context::closed(making(&shell, &folder), &meeting::transcript(&folder)) {
         return Err(shell.told(closed.failure(), format!("{name} cannot be made again now: {closed:?}")));
     }
-    voices_gesture(&shell, &folder);
+    voices_as_settings(&shell, &folder);
     // One that cannot begin — no model, the program missing — says why on its page.
     retranscribe_or_say(&app, folder, Again::Settings, Cancel::default());
     Ok(())

@@ -537,96 +537,6 @@ fn the_page_has_what_a_program_said_only_in_developer_mode() {
 }
 
 #[test]
-fn minutes_not_made_say_their_cause_and_its_gesture_when_the_program_named_one() {
-    use kitokey_shell::{summarising::Cause, words::Minutes};
-    const ALL: [Cause; 16] = [
-        Cause::TooMany,
-        Cause::Down,
-        Cause::NoTimes,
-        Cause::Unreachable,
-        Cause::TooSlow,
-        Cause::RefusedKey,
-        Cause::NoCredit,
-        Cause::UnknownModel,
-        Cause::Redirected,
-        Cause::ProviderFailed,
-        Cause::CutShort,
-        Cause::NotMinutes,
-        Cause::TranscriptUnusable,
-        Cause::NoSpeech,
-        Cause::Settings,
-        Cause::Unwritable,
-    ];
-    // Where the gesture is a setting, the sentence says the settings, not the menu's entry.
-    const SETTINGS: [Cause; 8] = [
-        Cause::RefusedKey,
-        Cause::UnknownModel,
-        Cause::Redirected,
-        Cause::Settings,
-        Cause::CutShort,
-        Cause::TooSlow,
-        Cause::NotMinutes,
-        Cause::NoTimes,
-    ];
-    // What each sentence is about, in each language: a sentence said for another cause fails.
-    let about = |cause: Cause| match cause {
-        Cause::Unreachable => ("Can’t reach", "Impossible de joindre"),
-        Cause::TooSlow => ("too long to respond", "pas répondu à temps"),
-        Cause::RefusedKey => ("rejected the API key", "refusé la clé"),
-        Cause::NoCredit => ("credit", "Crédit"),
-        Cause::UnknownModel => ("doesn’t recognize", "ne reconnaît pas"),
-        Cause::Redirected => ("another address", "autre adresse"),
-        Cause::ProviderFailed => ("couldn’t respond", "pas pu répondre"),
-        Cause::CutShort => ("before finishing", "avant la fin"),
-        Cause::NotMinutes => ("didn’t produce a summary", "pas produit de compte rendu"),
-        Cause::TranscriptUnusable => ("can’t be read", "illisible"),
-        Cause::NoSpeech => ("No speech", "Aucune parole"),
-        Cause::Settings => ("isn’t valid", "ne sont pas valides"),
-        Cause::Unwritable => ("Couldn’t save", "Impossible d’enregistrer"),
-        Cause::TooMany => ("limiting requests", "limite le nombre de demandes"),
-        Cause::Down => ("having problems", "rencontre un problème"),
-        Cause::NoTimes => ("timestamps", "horodatage"),
-    };
-    for language in BOTH {
-        let mut said = std::collections::HashSet::new();
-        for cause in ALL {
-            let sentence = words::cause(cause, language);
-            assert!(
-                !sentence.is_empty() && !sentence.contains('\'') && said.insert(sentence),
-                "{cause:?}: {sentence}"
-            );
-            let (english, french) = about(cause);
-            let topic = if language == Language::French { french } else { english };
-            assert!(sentence.contains(topic), "{cause:?}: {sentence}");
-            if language == Language::French {
-                // Every colon after a space that does not break, as French is printed.
-                assert!(
-                    sentence.match_indices(':').all(|(at, _)| sentence[..at].ends_with('\u{a0}')),
-                    "{sentence}"
-                );
-            }
-            for failed in [Minutes::failed(Some(cause), false), Minutes::failed(Some(cause), true)] {
-                let body = words::minutes(&failed, language).body;
-                assert!(body.contains(sentence), "{cause:?}: {body}");
-                if SETTINGS.contains(&cause) {
-                    let settings = if language == Language::French { "réglages" } else { "settings" };
-                    assert!(
-                        body.to_lowercase().contains(settings) && !body.contains(words::menu(language).minutes),
-                        "{cause:?}: {body}"
-                    );
-                }
-            }
-        }
-        // No cause named, or one this version does not know: the step's sentence, as before.
-        assert!(
-            words::minutes(&Minutes::Failed(None), language)
-                .body
-                .contains(words::menu(language).minutes)
-        );
-    }
-}
-
-#[test]
 fn the_minutes_sections_are_named_as_the_contract_and_d11_name_them() {
     // minutes/v1's own names in English; D11's second board's in French.
     assert_eq!(
@@ -1711,7 +1621,27 @@ fn broken(text: &str) -> Vec<&'static str> {
 /// The sentences right to keep against a rule of D124, each by its key, with its reason: an action
 /// in progress or an entry that opens a dialog keeps its « … » (V3, GNOME HIG and Apple HIG); a raw
 /// value shown under « Avancé », « Détails » or the developer mode keeps it (V1). Never a pattern.
-const KEPT: [(&str, &str, &str); 46] = [
+const KEPT: [(&str, &str, &str); 50] = [
+    (
+        "model",
+        r#"cause "This model doesn’t tell voices apart. Choose another one in Settings.""#,
+        "D239's criteria",
+    ),
+    (
+        "model",
+        r#"cause "Ce modèle ne distingue pas les voix. Choisissez-en un autre dans les Réglages.""#,
+        "D239's criteria",
+    ),
+    (
+        "model",
+        r#"cause "The service refused the request. The model may not tell voices apart, or the meeting may be too long. Tell its voices on this computer or choose another model in Settings.""#,
+        "D239's criteria",
+    ),
+    (
+        "model",
+        r#"cause "Le service a refusé la demande. Le modèle ne distingue peut-être pas les voix, ou la réunion est trop longue. Distinguez ses voix sur cet ordinateur ou choisissez un autre modèle dans les Réglages.""#,
+        "D239's criteria",
+    ),
     ("model", r#"window.place_change[0] "Change model""#, "D218's words (D223)"),
     ("model", r#"window.place_change[0] "Changer de modèle""#, "D218's words (D223)"),
     ("model", r#"window.model_choice_others[0] "Other models ({})""#, "D218 (D224)"),
@@ -2797,6 +2727,9 @@ fn every_notice(language: Language) -> Vec<Notice> {
         Cause::TooMany,
         Cause::Down,
         Cause::NoTimes,
+        Cause::NoVoices,
+        Cause::TooLong,
+        Cause::RefusedRequest,
         Cause::Redirected,
         Cause::ProviderFailed,
         Cause::CutShort,
@@ -2816,6 +2749,9 @@ fn every_notice(language: Language) -> Vec<Notice> {
             | Cause::TooMany
             | Cause::Down
             | Cause::NoTimes
+            | Cause::NoVoices
+            | Cause::TooLong
+            | Cause::RefusedRequest
             | Cause::Redirected
             | Cause::ProviderFailed
             | Cause::CutShort

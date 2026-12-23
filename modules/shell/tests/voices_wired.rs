@@ -37,8 +37,18 @@ fn callers(called: &str) -> Vec<&'static str> {
 
 #[test]
 fn a_transcript_written_starts_the_voices_step_after_a_stop_as_after_a_refaire() {
-    // The first transcript, after a stop (`transcribe`), and one made again (`retranscribe`) (lina, #1700).
-    assert_eq!(callers("voices_after_written("), ["retranscribe", "transcribe"]);
+    // The first transcript, after a stop (`transcribe`), and one made again (`retranscribe`) (lina, #1700); a meeting
+    // said confidential, and the two gestures of a meeting whose voices a service tells (D239).
+    assert_eq!(
+        callers("voices_after_written("),
+        [
+            "confidential_set",
+            "retranscribe",
+            "transcribe",
+            "voices_again",
+            "voices_on_this_computer"
+        ]
+    );
     let after = body("voices_after_written");
     assert!(after.contains("voices_run(") && after.contains(", None)"), "{after}");
     // In `transcribe`, on the transcript written, never on a failure.
@@ -80,6 +90,26 @@ fn a_models_file_is_fetched_only_where_a_click_asked_for_it() {
 #[test]
 fn a_cancel_stops_the_files_the_offer_says_asked_for() {
     assert_eq!(callers("voices_in_line("), ["voices_cancel", "voices_offer"]);
+}
+
+/// D239: « Try again » is a gesture for the service; « On this computer » is none, and leaves Settings as they are.
+#[test]
+fn trying_again_is_a_gesture_and_telling_them_here_is_not() {
+    let again = body("voices_again");
+    assert!(
+        again.find("voices_gesture(").unwrap() < again.find("voices_after_written(").unwrap(),
+        "{again}"
+    );
+    let here = body("voices_on_this_computer");
+    assert!(
+        here.contains("voices_told_here") && !here.contains("voices_gesture(") && !here.contains("settings"),
+        "{here}"
+    );
+    // A transcript made again follows Settings again.
+    assert_eq!(
+        callers("voices_as_settings("),
+        ["context_redo", "transcript_again", "transcript_redo", "transcript_redo_own"]
+    );
 }
 
 #[test]

@@ -35,7 +35,7 @@ pub(crate) fn transcript_corrected(shell: State<'_, Shell>, name: String, track:
 #[tauri::command]
 pub(crate) fn transcript_redo(app: AppHandle, shell: State<'_, Shell>, name: String, model: PathBuf) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
-    voices_gesture(&shell, &folder);
+    voices_as_settings(&shell, &folder);
     retranscribe(&app, folder, Again::Model(model), Cancel::default()).map_err(|(failure, detail)| shell.told(failure, detail))
 }
 
@@ -44,7 +44,7 @@ pub(crate) fn transcript_redo(app: AppHandle, shell: State<'_, Shell>, name: Str
 #[tauri::command]
 pub(crate) fn transcript_redo_own(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
-    voices_gesture(&shell, &folder);
+    voices_as_settings(&shell, &folder);
     retranscribe(&app, folder, Again::Own, Cancel::default()).map_err(|(failure, detail)| shell.told(failure, detail))
 }
 
@@ -53,7 +53,7 @@ pub(crate) fn transcript_redo_own(app: AppHandle, shell: State<'_, Shell>, name:
 #[tauri::command]
 pub(crate) fn transcript_again(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
-    voices_gesture(&shell, &folder);
+    voices_as_settings(&shell, &folder);
     // Read, and the lock let go, before it is asked again: retranscribe takes it too.
     let tried = shell.transcripts_tried.lock().unwrap().get(&folder).cloned().flatten();
     match tried {
