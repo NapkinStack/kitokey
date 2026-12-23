@@ -112,8 +112,8 @@ code: nothing downloaded adds a feature or changes the app. At first start, the 
 size and downloads them only when the user clicks « Download ». Skipped, nothing is downloaded: each model is
 then offered where it is needed, by a button with its size. They come from Kitokey's own storage, or from
 huggingface.co when it does not answer, and each file is checked against its signed SHA-256 before use. The
-user may instead choose an online service with their own key, and then neither the speech nor the summary
-model is needed.
+user may instead choose an online service with their own key, and then the model it replaces — speech,
+summary or voices — is not needed.
 
 Kitokey works on its own (4.2.3 (i)): its engines are inside the app. It never needs Ollama, nor any other app.
 Until a model is on the Mac, a meeting is still recorded, and the window says what waits.

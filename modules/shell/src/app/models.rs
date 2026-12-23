@@ -191,7 +191,13 @@ pub(crate) fn hearing_files() -> Vec<&'static str> {
 /// or a fetch is on: room checked first, its sum after. Here, the minutes that waited are made.
 #[tauri::command]
 pub(crate) fn llm_fetch(app: AppHandle, file: String) {
-    std::thread::spawn(move || llm_fetch_now(&app, &file, false));
+    let Some(wanted) = llm_wanted(&file) else {
+        return;
+    };
+    // Taken before the page is answered: it reads how far the fetch came at once (D165).
+    if llm_taken(&app.state::<Shell>(), &file, wanted.bytes) {
+        std::thread::spawn(move || llm_fetch_taken(&app, &file, &wanted, false));
+    }
 }
 
 /// The one fetch at a time, taken for `file`: said as asked for, on its way. False, another is on.
@@ -215,19 +221,37 @@ fn freed(shell: &Shell, file: &str, outcome: &Result<(), model::Failed>) {
 /// As `llm_fetch`, on this thread: true once the fetch has ended, false at once when one is on. `resumed`: taken up
 /// at a start, with no gesture.
 fn llm_fetch_now(app: &AppHandle, file: &str, resumed: bool) -> bool {
-    let Some(wanted) = llm_published(file) else {
-        tracing::error!("shell.llm_unlisted");
+    let Some(wanted) = llm_wanted(file) else {
         return true;
     };
-    let to = models_folder().join(file);
-    if to.is_file() {
-        return true;
-    }
-    let shell = app.state::<Shell>();
-    if !taken(&shell, file, wanted.bytes) {
+    if !llm_taken(&app.state::<Shell>(), file, wanted.bytes) {
         return false;
     }
-    *shell.llm_failed.lock().unwrap() = None;
+    llm_fetch_taken(app, file, &wanted, resumed);
+    true
+}
+
+/// `file` as listed, when it is still to fetch.
+fn llm_wanted(file: &str) -> Option<Published> {
+    let wanted = llm_published(file);
+    if wanted.is_none() {
+        tracing::error!("shell.llm_unlisted");
+    }
+    wanted.filter(|_| !models_folder().join(file).is_file())
+}
+
+/// As `taken`, and why the one before failed is said no more.
+fn llm_taken(shell: &Shell, file: &str, bytes: u64) -> bool {
+    let taken = taken(shell, file, bytes);
+    if taken {
+        *shell.llm_failed.lock().unwrap() = None;
+    }
+    taken
+}
+
+/// The fetch of `file`, already taken, to its end.
+fn llm_fetch_taken(app: &AppHandle, file: &str, wanted: &Published, resumed: bool) {
+    let to = models_folder().join(file);
     {
         // A model named for a trial (the e2e's fakes) is never asked of the store (D192).
         let shop = if std::env::var("KITOKEY_LLM_PUBLISHED").is_ok() {
@@ -235,7 +259,7 @@ fn llm_fetch_now(app: &AppHandle, file: &str, resumed: bool) -> bool {
         } else {
             store::BUILT
         };
-        let outcome = llm::fetch_from(&wanted, shop.as_ref(), &to, &mut |held| {
+        let outcome = llm::fetch_from(wanted, shop.as_ref(), &to, &mut |held| {
             if let Some((_, far, _)) = app.state::<Shell>().fetched.lock().unwrap().as_mut() {
                 *far = held;
             }
@@ -265,7 +289,6 @@ fn llm_fetch_now(app: &AppHandle, file: &str, resumed: bool) -> bool {
             }
         }
     }
-    true
 }
 
 /// One of the models Settings offer, fetched on the user's click, unless it is there (D37).
@@ -321,13 +344,26 @@ pub(crate) fn model_delete(shell: State<'_, Shell>, file: String) -> Result<(), 
 /// the menu and the waiting transcript is made; cut or refused, it is said, and the entry
 /// takes it up again.
 pub(crate) fn fetch(app: &AppHandle, index: usize) {
-    let app = app.clone();
-    std::thread::spawn(move || fetch_now(&app, index, false));
+    let coming = wanted_at(index);
+    // Taken before the page is answered: it reads how far the fetch came at once (D165).
+    if taken(&app.state::<Shell>(), coming.0, coming.1.bytes) {
+        let app = app.clone();
+        std::thread::spawn(move || model_fetch_taken(&app, index, coming, false));
+    }
 }
 
 /// As `fetch`, on this thread: true once the fetch has ended, false at once when one is on. `resumed`: as above.
 fn fetch_now(app: &AppHandle, index: usize, resumed: bool) -> bool {
-    let shell = app.state::<Shell>();
+    let coming = wanted_at(index);
+    if !taken(&app.state::<Shell>(), coming.0, coming.1.bytes) {
+        return false;
+    }
+    model_fetch_taken(app, index, coming, resumed);
+    true
+}
+
+/// The model at `index`: the file it is kept as, what is fetched, and the store it is asked of.
+fn wanted_at(index: usize) -> (&'static str, Published, Option<store::Store<'static>>) {
     // The list read once: its address and the file it is kept as are one model's, whatever is
     // read again meanwhile.
     let listed = offered().get(index).map_or(model::DEFAULT, |listed| listed.published);
@@ -335,11 +371,12 @@ fn fetch_now(app: &AppHandle, index: usize, resumed: bool) -> bool {
     let named = published_named(index);
     let shop = if named.is_some() { None } else { store::BUILT };
     let wanted = named.unwrap_or_else(|| store::shown(listed, shop.as_ref()));
-    let file = model::file(&listed);
+    (model::file(&listed), wanted, shop)
+}
+
+/// The fetch of the model at `index`, already taken, to its end.
+fn model_fetch_taken(app: &AppHandle, index: usize, (file, wanted, shop): (&str, Published, Option<store::Store>), resumed: bool) {
     let to = models_folder().join(file);
-    if !taken(&shell, file, wanted.bytes) {
-        return false;
-    }
     // The tray's entry is the default model's: it says how far that one is, and waits while
     // another comes — one fetch at a time.
     let label = move |app: &AppHandle, text: Option<String>, enabled: bool| {
@@ -383,11 +420,11 @@ fn fetch_now(app: &AppHandle, index: usize, resumed: bool) -> bool {
         if outcome.is_err() {
             let text = words::download(shell.language(), published().bytes, published().host);
             label(app, Some(text), true);
-            return true;
+            return;
         }
         if index != 0 {
             label(app, None, true);
-            return true;
+            return;
         }
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
@@ -399,7 +436,6 @@ fn fetch_now(app: &AppHandle, index: usize, resumed: bool) -> bool {
             transcribe_next(app);
         }
     }
-    true
 }
 
 /// The tray's menu in the language spoken now (D64): each entry's words, as it stands.

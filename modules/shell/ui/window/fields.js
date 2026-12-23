@@ -140,7 +140,7 @@ let destinationOpen = false;
 // not yet saved: kept while Settings are drawn again by a model come or the window's width, until
 // the user acts (ux.md: an error stays until corrected). Another address forgets these two.
 const guided = {};
-for (const path of ["minutes", "transcription"]) guided[path] = { advanced: null, answers: new Map(), chosen: {} };
+for (const path of ["minutes", "voices", "transcription"]) guided[path] = { advanced: null, answers: new Map(), chosen: {} };
 
 // The guided path's pieces (D95), the same for the transcription and the summary.
 function guidedField(id, text, type, value, locked) {
@@ -263,25 +263,8 @@ function languageFolded(words, row, pick) {
 // another host (`keyFor`'s `host:…`). Returns the key typed for one of them, and what to call when the
 // address changes.
 function guidedKeyTested(path, words, locked, { servicePick, key, keyTest, keySaid, modelsPick }, ask, shownSaved, keyFor) {
-  // A key typed and not yet saved: kept across a drawing for what it was typed for, as the model chosen
-  // with it — in the page's memory alone, never written nor logged, forgotten with the choices at
-  // another address (#948). A key leaves only for the host it was typed for: another service or
-  // another host shows its own, or none (#964; OWASP ASVS, a secret sent to its recipient alone).
-  const keys = () => guided[path].chosen.keys ?? {};
-  const shown = () => {
-    key.value = keys()[keyFor()] ?? "";
-  };
-  shown();
-  key.addEventListener("input", () => {
-    guided[path].chosen.keys = { ...keys(), [keyFor()]: key.value };
-  });
+  const { shown, typed, forget } = keysTyped(path, key, keyFor);
   servicePick.addEventListener("change", shown);
-  const typed = (id) => (id === keyFor() ? key.value : keys()[id]) || null;
-  // Saved: no longer needed in the page; the field says a key is kept (#964).
-  const forget = (id) => {
-    const { [id]: _, ...rest } = keys();
-    guided[path].chosen.keys = rest;
-  };
   keyTest.addEventListener("click", async () => {
     waiting(keyTest, true);
     keySaid.textContent = words.testing;
@@ -303,6 +286,33 @@ function guidedKeyTested(path, words, locked, { servicePick, key, keyTest, keySa
   });
   return { shown, typed, forget };
 }
+// The key field alone, for a step whose service is tried as it is saved too (the voices, D239).
+function keysTyped(path, key, keyFor) {
+  // A key typed and not yet saved: kept across a drawing for what it was typed for, as the model chosen
+  // with it — in the page's memory alone, never written nor logged, forgotten with the choices at
+  // another address (#948). A key leaves only for the host it was typed for: another service or
+  // another host shows its own, or none (#964; OWASP ASVS, a secret sent to its recipient alone).
+  const keys = () => guided[path].chosen.keys ?? {};
+  const shown = () => {
+    key.value = keys()[keyFor()] ?? "";
+  };
+  shown();
+  key.addEventListener("input", () => {
+    guided[path].chosen.keys = { ...keys(), [keyFor()]: key.value };
+  });
+  const typed = (id) => (id === keyFor() ? key.value : keys()[id]) || null;
+  // Saved: no longer needed in the page; the field says a key is kept (#964).
+  const forget = (id) => {
+    const { [id]: _, ...rest } = keys();
+    guided[path].chosen.keys = rest;
+  };
+  return { shown, typed, forget };
+}
+
+// This computer's own host needs no agreement: nothing of the meeting leaves it. The whole host, its port aside:
+// `localhost.example` or `127.example` is elsewhere. The shell judges again (`providers::local`); this only spares the
+// agreement where none is needed.
+const isHere = (host) => /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?$/i.test(host);
 
 // What a key is kept for: the service chosen, or an address of one's own on another host (#964).
 function keyHost(address) {

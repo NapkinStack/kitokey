@@ -304,7 +304,8 @@ card, no radio.
     <div class="engine-card" data-state="setup" data-where="online"><label><input type="radio" name="t"><span class="name">Service en ligne ou votre serveur</span><span class="where">Le son et le contexte de la réunion partent.</span><span class="state chip neutral">À configurer</span></label></div>
   </fieldset>
   <fieldset class="engine-cards two" aria-label="Voix">
-    <div class="engine-card sole" data-state="ready" data-where="here"><span class="name">Sur cet ordinateur</span><span class="where">Rien ne quitte cet ordinateur.</span><span class="state chip success">Prêt</span><div class="model"><b>3D-Speaker CAM++</b></div></div>
+    <div class="engine-card" data-state="ready" data-where="here"><label><input type="radio" name="v" checked><span class="name">Sur cet ordinateur</span><span class="default chip accent">Par défaut</span><span class="where">Rien ne quitte cet ordinateur.</span><span class="state chip success">Prêt</span></label><div class="model"><b>3D-Speaker CAM++</b></div></div>
+    <div class="engine-card" data-state="setup" data-where="online"><label><input type="radio" name="v"><span class="name">Service en ligne ou votre serveur</span><span class="where">Seul le son de l’appel part, jamais celui de votre micro.</span><span class="state chip neutral">À configurer</span></label></div>
   </fieldset>
 </div>"""),
     "Chip": ("Feedback", 90, """A chip says a short fact on an item, in one of five tones: neutral; accent, « Par défaut »; success, ready
