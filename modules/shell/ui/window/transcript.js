@@ -285,7 +285,8 @@ function whoPanel(card, read, segment, who, words, session, names) {
   input.addEventListener("input", () => { chosen = false; });
   input.addEventListener("keydown", (event) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") chosen = true;
-    if (event.key !== "Enter" || event.isComposing) return;
+    // 229: the Enter that ends a composition, which WebKit says once it is over (Japanese, Chinese).
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
     if (!chosen) {
       event.preventDefault();
       if (!save.disabled) panel.requestSubmit();

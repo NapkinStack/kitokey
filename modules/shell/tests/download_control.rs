@@ -66,6 +66,9 @@ fn a_file_cancelled_as_it_came_whole_is_not_said_stopped() {
     fs::write(&to, b"whole").unwrap();
     model::ended(&to, &Ok(()));
     assert!(model::stopped_in(folder.path()).is_empty());
+    // Deleted since, on the person's word: it did not stop short either.
+    model::delete(&to).unwrap();
+    assert!(model::stopped_in(folder.path()).is_empty());
 }
 
 #[test]
