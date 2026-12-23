@@ -316,7 +316,14 @@ function paintVoicesOffer(region = document.getElementById("voices-asked")) {
 // The same on the voices' card in Settings (D223), why it failed said under the card.
 function paintVoicesCard(holder = document.querySelector("#settings .voices-offer"), failed = document.getElementById("voices-fetch-said")) {
   if (!holder || makings === null) return;
-  const shown = makings.voices_offer;
+  const newer = makings.voices_newer;
+  const shown = makings.voices_offer ?? newer;
+  // The newer ones came: the page drawn again with what is now in use, once (D241).
+  if (!shown && holder.dataset.newer) {
+    delete holder.dataset.newer;
+    return void refresh();
+  }
+  if (newer) holder.dataset.newer = "true";
   // Come between two readings, their download never seen to end: drawn again for its « Ready », once, before its
   // control goes — the focus on it is then placed back as after any drawing.
   if (!shown && holder.closest(".engine-card")?.dataset.state === "download" && holder.dataset.key !== "null") {
@@ -325,7 +332,7 @@ function paintVoicesCard(holder = document.querySelector("#settings .voices-offe
   }
   const focused = holder.contains(document.activeElement);
   if (!voicesDrawn(holder, shown)) return;
-  failed.textContent = shown?.state === "failed" ? `${words.voices_not_fetched} ${shown.said}` : "";
+  failed.textContent = shown?.state === "failed" ? `${words.voices_not_fetched} ${shown.said}` : newer ? words.model_newer : "";
   if (focused) document.getElementById("voices-fetch")?.focus();
 }
 // The voices' files' control in `holder`, drawn when what it says changed; else its progress alone, and false.

@@ -213,13 +213,13 @@ pub(crate) fn voices_teller(shell: &Shell, folder: &Path) -> Option<telling::Tel
     voices_here().map(telling::Teller::Here)
 }
 
-/// The voices step's model, both its files here.
-fn voices_here() -> Option<telling::Model> {
+/// The voices step's model, both its files here: the list's, or until then one that left it (D241).
+pub(crate) fn voices_here() -> Option<telling::Model> {
     let listed = voices_listed();
     if listed.is_none() {
         tracing::error!("shell.voices_unlisted");
     }
-    telling::here(&listed?, &models_folder())
+    telling::serving(&listed?, &registry::list().left.voices, &models_folder())
 }
 
 /// The voices step's model as the list held names it — or, for whoever tries Kitokey, its two files as
@@ -577,6 +577,8 @@ pub(crate) struct Makings {
     voices_made: HashMap<String, u64>,
     /// The voices' files, offered on a meeting's page while they are not here (#1795).
     voices_offer: Option<telling::Offer>,
+    /// The same where the step runs with files that left the list: newer ones, offered in Settings alone (D241).
+    voices_newer: Option<telling::Offer>,
     transcripts_waiting: Vec<String>,
     /// The line waits for the default Whisper model, offered in the menu, or coming.
     model_needed: bool,
@@ -702,7 +704,12 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
         .map(|folder| named(&folder))
         .collect();
     let settings = shell.settings();
-    let voices_offer = voices_offer(&shell);
+    let (voices_newer, voices_offer) = if voices_here().is_some() {
+        // A service tells the voices: no newer model is offered beside it (D239).
+        (voices_offer(&shell).filter(|_| settings.voices_provider.is_none()), None)
+    } else {
+        (None, voices_offer(&shell))
+    };
     let left = time_left(&shell, &settings, writing.clone().zip(by.clone()));
     let (transcripts_waiting, model_needed) = {
         let waiting = shell.waiting.lock().unwrap();
@@ -744,6 +751,7 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
         voices_told,
         voices_made: shell.voices.made().iter().map(|(folder, times)| (named(folder), *times)).collect(),
         voices_offer,
+        voices_newer,
         transcripts_waiting,
         model_needed,
         coming_bytes,
