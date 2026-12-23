@@ -194,7 +194,7 @@ fn left_shown(files: &[String], used: bool) -> LeftShown {
     }
 }
 
-/// The engine's models that left the list (D241), `writes` the one in use: none while a service is the `provider`.
+/// The engine's models that left the list (D241), `writes` the one in use: none said so while a service is the `provider`, though a confidential meeting's minutes still need it.
 pub(crate) fn llm_left(writes: &str, provider: Option<&str>) -> Vec<LeftShown> {
     let service = provider.is_some_and(|provider| !llm::is_marker(provider));
     let files = llm::unlisted(&models_folder());
