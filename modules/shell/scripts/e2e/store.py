@@ -311,7 +311,7 @@ STORE_BOXES = ("const boxes = [...document.querySelectorAll('#settings *')].filt
                "  for (const r of range.getClientRects()) boxes.push({top: r.top, bottom: r.bottom, what: n.textContent.trim(), tab: !!n.parentElement.closest('[role=tablist]')}); }"
                # A control drawn as a card — an engine's option (D219) — is one box whole: an edge through its padding cuts it.
                "for (const e of document.querySelectorAll('#settings .engine-card, #settings button, #settings label')) if (e.offsetParent) {"
-               "  const r = e.getBoundingClientRect(); boxes.push({top: r.top, bottom: r.bottom, what: e.className || e.tagName, tab: !!e.closest('[role=tablist]')}); }")
+               "  const r = e.getBoundingClientRect(); boxes.push({top: r.top, bottom: r.bottom, what: e.className || e.tagName, tab: !!e.closest('[role=tablist]'), card: e.matches('.engine-card')}); }")
 
 
 def png_size(file: Path) -> tuple[int, int]:
@@ -552,17 +552,18 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
             # — where neither edge crosses a control or a line of text. None: `storeFit` names the band, for the edge check.
             browser.execute_script(
                 STORE_BOXES +
-                "const crosses = (y, clear = 0) => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y - clear);"
+                # A line of text or a control 8 px clear of the bottom edge (D176), a card's own edge 4.
+                "const crosses = (y, clear = 0) => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y - (r.card ? clear / 2 : clear));"
                 "const tabs = document.querySelector('#settings [role=tablist]');"
-                # In a column the tabs stay in sight whatever the scroll (D246): any scroll keeps them whole, and no edge meets them.
+                # In a column the tabs stay in sight whatever the scroll (D246), and no edge meets them: the transcription's cards bound it, whole.
                 "const stays = getComputedStyle(tabs).position === 'sticky'; if (stays) boxes.splice(0, boxes.length, ...boxes.filter(b => !b.tab));"
-                "const to = Math.min(stays ? Infinity : Math.floor(tabs.getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight - innerHeight);"
+                "const to = Math.min(Math.floor((stays ? document.querySelector('#settings .engine-card') : tabs).getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight - innerHeight);"
                 "const clear = y => !crosses(y) && !crosses(y + innerHeight, 8);"
                 "let fits = [...Array(Math.max(0, to + 1)).keys()].find(clear);"
                 # None with the tabs whole — the Mac's 900 points (D140, the coordinator, 2026-12-21) —: the tabs wholly out
                 # of the image, at the first scroll past them where both edges fall between two rows. Never a tab cut.
                 "const past = Math.ceil(tabs.getBoundingClientRect().bottom + scrollY), last = document.documentElement.scrollHeight - innerHeight;"
-                "if (fits === undefined) fits = [...Array(Math.max(0, last - past + 1)).keys()].map(y => y + past).find(clear);"
+                "if (fits === undefined && !stays) fits = [...Array(Math.max(0, last - past + 1)).keys()].map(y => y + past).find(clear);"
                 "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} or ${past}..${last} (page px), an edge across a control or a line of text` : null;"
                 "scrollTo(0, fits ?? 0); document.documentElement.style.overflow = 'hidden'")
             time.sleep(0.4)
