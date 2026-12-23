@@ -354,6 +354,26 @@ function chosenKeeps(path, list, key) {
   });
 }
 
+// A field of « Avancé » typed and not yet saved — an address, a model's name —: kept across a drawing as the key is,
+// in the page's memory alone (#1843). Its `defaultValue` stays what is saved: `choosing` still tells the two apart.
+function typedKept(path, input) {
+  input.value = guided[path].chosen.typed?.[input.id] ?? input.value;
+  input.addEventListener("input", () => {
+    guided[path].chosen.typed = { ...guided[path].chosen.typed, [input.id]: input.value };
+  });
+}
+// The form closed, this computer chosen: what was typed in it goes, its key too, on the page as in its memory (#1843).
+function typedForgotten(path) {
+  const { chosen } = guided[path];
+  delete chosen.keys;
+  for (const input of document.querySelectorAll(`#${path}-away input:not([type=checkbox])`)) {
+    input.value = input.defaultValue;
+    input.dispatchEvent(new Event("input"));
+  }
+  delete chosen.keys;
+  delete chosen.typed;
+}
+
 // The minutes' block (D223): its two cards, this computer's saved at once by `hereChosen`, the service's by its form's
 // « Enregistrer »; under them this computer's model to download, or that form.
 function minutesRow(minutes, words, locked, hereChosen) {
@@ -410,7 +430,10 @@ function minutesRow(minutes, words, locked, hereChosen) {
     } catch (why) {
       failed = fill(words.not_saved, why);
     }
-    if (failed === null && keyId) keyed.forget(keyId);
+    if (failed === null && keyId) {
+      keyed.forget(keyId);
+      delete guided.minutes.chosen.typed;
+    }
     notSaved = failed;
     await refresh();
     if (failed === null && provider !== minutes.llm_provider) redoBack("minutes");
@@ -467,6 +490,7 @@ function minutesRow(minutes, words, locked, hereChosen) {
   // « Avancé »: an address of one's own, OpenAI's way of asking, its model named by hand.
   const [addressWrap, address] = field("minutes-address", words.address, "url", own ? minutes.provider : "");
   const [modelWrap, model] = field("minutes-model", words.model_name, "text", own ? minutes.model : "");
+  for (const input of [address, model]) typedKept("minutes", input);
   const ownSave = button("minutes-own-save", words.save);
   // Its address left empty: the service chosen above, with a model it does not list — a new release,
   // an id of its own — named by hand.
@@ -525,7 +549,10 @@ function minutesRow(minutes, words, locked, hereChosen) {
     guided.minutes.chosen.way = "online";
     draw();
   });
-  const hereChanged = waySaved(way, hereRadio, guided.minutes.chosen, () => savedWay === "online" && hereChosen());
+  const hereChanged = waySaved(way, hereRadio, guided.minutes.chosen, () => {
+    typedForgotten("minutes");
+    if (savedWay === "online") hereChosen();
+  });
   hereRadio.addEventListener("change", () => {
     draw();
     hereChanged();
