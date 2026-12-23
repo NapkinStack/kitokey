@@ -9,7 +9,7 @@ bash "$here/scripts/release-tag-test.sh"
 # D140: the Mac App Store's step says its own cause, and never a secret's value.
 bash "$here/scripts/store-says-test.sh"
 python3 - "$here/kitokey.spec" "$here/deb/build.sh" "$here/deb/control.in" "$here/mac" <<'PY'
-import gzip, json, os, plistlib, re, runpy, struct, subprocess, sys, tempfile, zipfile
+import gzip, json, os, plistlib, re, runpy, shlex, struct, subprocess, sys, tempfile, zipfile
 spec = open(sys.argv[1], encoding="utf-8").read()
 macros = {"%{_bindir}": "/usr/bin", "%{_datadir}": "/usr/share", "%{buildroot}": ""}
 def expand(path):
@@ -849,6 +849,16 @@ check("one Rust of Ubuntu's archive builds it, vendors its crates and is asked f
       len(rusts) >= 5 and len(set(rusts)) == 1, rusts)
 check("kitokey-llm built from llama.cpp's source in the source package, fetched through llm/fetch.sh",
       "llm/fetch.sh" in text(os.path.join(ppa, "source.sh")) and "modules/install/llm/build.sh llama.cpp-$(llm_tag).tar.gz dist/llm" in text(rules_path))
+# What the container runs, as the shell hands it over: a quote inside, an apostrophe in a comment even, ends it early, and
+# the rest runs on the machine (#1858).
+for recipe, last in (("ppa/source.sh", "_source.changes /out/"), ("copr/srpm.sh", "rpmbuild -bs"), ("scripts/e2e.sh", "e2e: FAILED")):
+    said = text(os.path.join(os.path.dirname(sys.argv[1]), recipe))
+    try:
+        words = shlex.split(said[said.index("\npodman run"):])
+        inside = words[words.index("-c") + 1]
+    except ValueError as never_closed:
+        inside = str(never_closed)
+    check(f"{recipe} hands its container the whole script, to its last line", last in inside, inside[-300:])
 for recipe in ("ppa/source.sh", "copr/srpm.sh"):
     said = text(os.path.join(os.path.dirname(sys.argv[1]), recipe))
     check(f"{recipe}: what each module fetches is inside, and the crates of every lock file, a module's second program among them (D245)",

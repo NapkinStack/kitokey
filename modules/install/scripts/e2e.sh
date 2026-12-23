@@ -118,7 +118,7 @@ for program in kitokey kitokey-capture kitokey-transcription kitokey-voices kito
   check "$program answers as itself" "{ timeout 10 $program 2>&1 || true; } | grep -qE \"^$program: usage|initialize GTK\""
   [ -z "$copr" ] || check "$program says the tag'"'"'s version, $version" "test \"\$($program --version)\" = \"$program $version\""
 done
-# The voices' own: sherpa-onnx refuses models that do not exist, so it is inside and runs (D245).
+# Its own answer: sherpa-onnx refuses models that do not exist, so it is inside and runs (D245).
 [ -z "$real" ] || check "kitokey-voices answers with sherpa-onnx'"'"'s own refusal" "bash /voices-tried.sh /usr/bin/kitokey-voices"
 # kitokey-llm (ADR-0020, D142): llama.cpp'"'"'s server at llm/PIN'"'"'s tag, every library found; packed, 25 MB or
 # less — what the package grows by. gzip -9, in every image, packs less tightly than the rpm'"'"'s zstd -19.

@@ -45,7 +45,7 @@ podman run --rm --security-opt label=disable -v "$work:/work" -v "$out:/out" -w 
   registry.fedoraproject.org/fedora:44 bash -euo pipefail -c "
 dnf install -y -q cargo rpm-build xz >/dev/null 2>&1
 cd kitokey-$version && mkdir .cargo
-# Every program's: a module may hold two, as transcription does.
+# Of every program: a module may hold two, as transcription does.
 manifests=\$(find modules -name Cargo.lock | sort | sed 's/lock\$/toml/')
 first=\${manifests%%\$'\n'*}
 cargo vendor --locked --versioned-dirs --manifest-path \$first \$(for m in \${manifests#\$first}; do printf -- '-s %s ' \$m; done) \

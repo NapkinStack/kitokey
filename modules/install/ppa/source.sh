@@ -48,7 +48,7 @@ apt-get update -qq && apt-get install -y -qq --no-install-recommends cargo-1.97 
 export PATH=/usr/lib/rust-1.97/bin:$PATH
 revision=1~${series}1
 cd kitokey-$version && mkdir .cargo
-# Every program's: a module may hold two, as transcription does.
+# Of every program: a module may hold two, as transcription does.
 manifests=$(find modules -name Cargo.lock | sort | sed "s/lock$/toml/")
 first=$(head -1 <<<"$manifests")
 cargo vendor --locked --versioned-dirs --manifest-path $first $(tail -n +2 <<<"$manifests" | sed "s/^/-s /") \
