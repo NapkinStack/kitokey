@@ -66,10 +66,11 @@ pub fn serving(models: &Path) -> Option<String> {
         return Some(model().into());
     }
     let list = registry::list();
-    let left: Vec<_> = list.left.minutes.iter().filter(|model| here(&model.id)).cloned().collect();
+    let runs = |file: &str| here(file) && !list.needs_later_engine(file);
+    let left: Vec<_> = list.left.minutes.iter().filter(|model| runs(&model.id)).cloned().collect();
     if left.is_empty() {
         // Fetched by a Kitokey that kept no entry: the smallest, the surest to fit in this computer's memory.
-        return unlisted(models).into_iter().next();
+        return usable(models).into_iter().next();
     }
     let place = registry::Place {
         place: list.places[0].place.clone(),
@@ -101,6 +102,22 @@ pub fn unlisted(models: &Path) -> Vec<String> {
         .collect();
     found.sort();
     found.into_iter().map(|(_, file)| file).collect()
+}
+
+/// Those this build's engine runs: one whose entry asks for a later engine stays on disk, to be deleted, never taken (D246).
+pub fn usable(models: &Path) -> Vec<String> {
+    let list = registry::list();
+    let mut files = unlisted(models);
+    files.retain(|file| !list.needs_later_engine(file));
+    files
+}
+
+/// The models this computer can write with, whole in `models`: the listed ones, then those that left the list.
+pub fn files(models: &Path) -> Vec<String> {
+    let list = registry::list();
+    let listed = list.places[0].models.iter().map(|model| model.id.clone());
+    let here = listed.filter(|file| models.join(file).is_file());
+    here.chain(usable(models)).collect()
 }
 
 /// The most tokens `model` is started for: what the list says of it, or `WHOLE_CONTEXT`.
@@ -833,7 +850,7 @@ pub fn written_by((provider, model): (String, String), models: &Path) -> (String
         return (provider, model);
     }
     let serving = serving(models).unwrap_or_else(|| self::model().into());
-    let stays = serving != self::model() && unlisted(models).contains(&model);
+    let stays = serving != self::model() && usable(models).contains(&model);
     (provider, if stays { model } else { serving })
 }
 
