@@ -12,7 +12,7 @@ use std::{
 
 use kitokey_shell::{
     llm::{self, Engine, Launch},
-    registry,
+    registry, settings,
 };
 
 /// Not a test of its own: the engine, which writes its arguments beside its model and answers it is ready.
@@ -62,6 +62,14 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
     let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
     let signature = minisign::sign(None, &pair.sk, list.as_bytes(), None, None).unwrap().to_string();
     std::fs::write(&kept, format!("{}\n{list}", signature.trim_end())).unwrap();
+    // The logs' level is read before the list is begun, from settings that name the model written with.
+    let settings = folder.path().join("settings.toml");
+    let named = format!(
+        "log = \"debug\"\nminutes_provider = \"{}\"\nminutes_model = \"minutes-0.gguf\"\n",
+        llm::MARKER
+    );
+    std::fs::write(&settings, named).unwrap();
+    assert_eq!(settings::log_level(&settings), Some(settings::Log::Debug));
     registry::begin(&kept, Some(&pair.pk.to_base64()));
 
     // The largest recommended needs a later engine: the next one is this computer's, and the one written with.

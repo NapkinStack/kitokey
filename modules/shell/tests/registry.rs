@@ -661,6 +661,12 @@ fn the_kept_list_is_taken_up_at_the_start_and_a_meeting_written_within_its_model
     let at = |what: &str| source.find(what).unwrap_or_else(|| panic!("no {what} in the shell's sources"));
     let begun = at("registry::begin(&kept_list(), registry::PUBLIC_KEY);");
     assert!(at("migrate::carry_over(&places)") < begun && begun < at("autostart::at_start("));
+    // Reading the settings asks the list which model writes: before it is begun, that would begin the shipped one.
+    let before = &source[at("\nfn main() {")..begun];
+    assert!(
+        !before.contains("settings::read("),
+        "the settings are read before the list is begun"
+    );
     at("shell.llm.address(&model, llm::context_for(&folder, llm::whole(&model)))");
 }
 

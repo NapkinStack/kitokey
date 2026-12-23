@@ -364,8 +364,7 @@ fn main() {
     // set before anything runs beside it, so that the shell and every program it starts read it.
     if std::env::var_os("KITOKEY_LOG").is_none()
         && let Some(level) = settings::file()
-            .and_then(|file| settings::read(&file).ok())
-            .map(|chosen| chosen.log)
+            .and_then(|file| settings::log_level(&file))
             .filter(|level| *level != Log::Info)
     {
         // SAFETY: the program's first step, before any thread of it exists.
