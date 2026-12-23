@@ -74,7 +74,7 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
 
     // The largest recommended needs a later engine: the next one is this computer's, and the one written with.
     assert_eq!(llm::model(), "minutes-1.gguf");
-    let named = |model: &str| llm::written_by((llm::MARKER.into(), model.into())).1;
+    let named = |model: &str| llm::written_by((llm::MARKER.into(), model.into()), folder.path()).1;
     assert_eq!(named("minutes-0.gguf"), "minutes-0.gguf");
     assert_eq!(named("minutes-2.gguf"), "minutes-1.gguf", "never the one a later engine runs");
 
