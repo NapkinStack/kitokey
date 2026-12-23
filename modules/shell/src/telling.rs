@@ -30,7 +30,7 @@ use crate::{
     providers,
     registry::Voices,
     summarising::{self, Cause},
-    transcription::{cancel, last_line, named},
+    transcription::{self, Refused, cancel, last_line, named},
     voices::TRANSCRIPT,
 };
 
@@ -77,6 +77,17 @@ pub enum Teller {
 /// The keyring's account of a voices service's key: apart from the transcription's and the minutes' (ADR-0013).
 pub fn key_account(host: &str) -> String {
     format!("voices {host}")
+}
+
+/// A service named to tell the voices, checked before anything is saved, as one named to hear is: its address in https
+/// too, but this computer's.
+pub fn service_named(provider: &str, model: &str, agreed: bool) -> Result<(String, Option<String>), Refused> {
+    let provider = provider.trim();
+    let https = provider.get(..8).is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"));
+    if !https && !providers::local(provider) {
+        return Err(Refused::Address);
+    }
+    transcription::service_named(provider, model, agreed)
 }
 
 /// The service that tells this meeting's voices, its key still to be read: the settings', once its host is agreed to or

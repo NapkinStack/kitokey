@@ -143,10 +143,10 @@ def fields_ringed(now: dt.datetime) -> None:
 
 def settings_engine_cards(now: dt.datetime) -> None:
     """EC. D223, Settings › Engines as D218 drew it (screens 1 and 10): three blocks, each its title and what it does;
-    transcription and minutes two cards, « Sur cet ordinateur » and « Service en ligne ou votre serveur », native radios in a
+    two cards, « Sur cet ordinateur » and « Service en ligne ou votre serveur », native radios in a
     named group, the model said once on its card, every button outside the card's label. No « Auto », no minutes' model in
-    the transcription's block; an address or a model's id under « Avancé » alone. The voices have one card, « Sur cet
-    ordinateur », no choice: « Prêt » only with both its files here. This computer chosen back clears a service only on a
+    the transcription's block; an address or a model's id under « Avancé » alone. The voices' « Sur cet
+    ordinateur » is « Prêt » only with both its files here. This computer chosen back clears a service only on a
     deliberate gesture, never as an arrow passes (#1592). The meetings' language its own disclosure."""
     print("EC. Settings › Moteurs (D223): three blocks and their cards, the model said once, a service set up in place, no « Auto »")
 
@@ -200,32 +200,28 @@ def settings_engine_cards(now: dt.datetime) -> None:
         rest = page(browser)
         blocks = {job: rest.get(job) or {} for job in ("transcribe", "voices", "write")}
         pairs = {job: block.get("cards") or [{}, {}] for job, block in blocks.items()}
-        two = {job: pairs[job] for job in ("transcribe", "write")}
-        alone = pairs["voices"]
         check("three blocks, in order — Transcription, Voix, Compte rendu —, each its title, a group named by it; alone in the tab (D246)",
               drawn and rest.get("order") == ["engine-cards-transcribe", "engine-cards-voices", "engine-cards-write"]
               and [b.get("title") for b in blocks.values()] == [b.get("named") for b in blocks.values()] == ["Transcription", "Voix", "Compte rendu"]
               and all(b.get("tag") == "FIELDSET" for b in blocks.values()) and rest.get("titles") == ["Transcription", "Voix", "Compte rendu"], [rest.get("order"), rest.get("titles"), blocks])
         check("under each title, what the step does", [b.get("says") for b in blocks.values()]
               == ["Change le son en texte.", "Distingue les voix des autres.", "Écrit le compte rendu à partir de la transcription."], [b.get("says") for b in blocks.values()])
-        check("transcription and minutes: two cards on one line, « Sur cet ordinateur » and « Service en ligne ou votre serveur »",
-              all([c.get("name") for c in pair] == ["Sur cet ordinateur", "Service en ligne ou votre serveur"] and pair[0]["top"] == pair[1]["top"] for pair in two.values()), two)
-        check("« Sur cet ordinateur » checked, marked « Par défaut », « Rien ne quitte cet ordinateur. », in both",
+        check("in each block, two cards on one line, « Sur cet ordinateur » and « Service en ligne ou votre serveur »",
+              all([c.get("name") for c in pair] == ["Sur cet ordinateur", "Service en ligne ou votre serveur"] and pair[0]["top"] == pair[1]["top"] for pair in pairs.values()), pairs)
+        check("« Sur cet ordinateur » checked, marked « Par défaut », « Rien ne quitte cet ordinateur. », in each",
               all((pair[0].get("radio") or [None])[0] is True and pair[0].get("mark") == "Par défaut" and pair[0].get("where") == "Rien ne quitte cet ordinateur."
-                  for pair in two.values()), two)
-        check("what leaves with a service: the sound and its context to transcribe, the text and its context for the minutes",
-              [pair[1].get("where") for pair in two.values()] == ["Le son et le contexte de la réunion partent.", "Le texte et le contexte partent."], two)
+                  for pair in pairs.values()), pairs)
+        check("what leaves with a service: the sound and its context to transcribe, the call's sound alone for the voices, the text and its context for the minutes",
+              [pair[1].get("where") for pair in pairs.values()] == ["Le son et le contexte de la réunion partent.", "Seul le son de l’appel part, jamais celui de votre micro.", "Le texte et le contexte partent."], pairs)
         check("a service not set up: « À configurer », neutral, and « Configurer… », never « Clé manquante »",
-              all(pair[1].get("said") == "À configurer" and "neutral" in (pair[1].get("tone") or "") and pair[1].get("buttons") == ["Configurer…"] for pair in two.values()), two)
+              all(pair[1].get("said") == "À configurer" and "neutral" in (pair[1].get("tone") or "") and pair[1].get("buttons") == ["Configurer…"] for pair in pairs.values()), pairs)
         check("the model on its card: Whisper large v3 turbo and the minutes' own, here, « Prêt »; 3D-Speaker CAM++, not fetched, to download",
               [[pair[0].get("model"), pair[0].get("state")] for pair in pairs.values()]
               == [["Whisper large v3 turbo", "ready"], ["3D-Speaker CAM++", "download"], [model_said(browser, LLM_MODEL), "ready"]], pairs)
         check("no button within a card's label: nothing interactive nested in the radio's name",
               all(c.get("nested") == 0 for pair in pairs.values() for c in pair), pairs)
-        # No engine online tells the voices apart: one card, no choice — its download alone, the meeting's page's (#1795).
-        check("the voices have one card, « Sur cet ordinateur », « Rien ne quitte cet ordinateur. »: no radio, no mark, « Télécharger » alone; their question in the same block",
-              rest.get("asked") == 1 and [[c.get(key) for key in ("name", "where", "radio", "mark", "buttons")] for c in alone]
-              == [["Sur cet ordinateur", "Rien ne quitte cet ordinateur.", None, None, ["Télécharger"]]], [rest.get("asked"), alone])
+        check("the voices' files not here: « Télécharger » alone on this computer's card, the meeting's page's (#1795); their question in the same block",
+              rest.get("asked") == 1 and pairs["voices"][0].get("buttons") == ["Télécharger"], [rest.get("asked"), pairs["voices"]])
         check("no « Auto » and no « Actualiser la liste » in the tab; the minutes' engine in the minutes' block alone",
               drawn and [rest.get("auto"), rest.get("refresh"), rest.get("writer")] == [0, 0, [0, 0, 1]], [rest.get("auto"), rest.get("refresh"), rest.get("writer")])
         ids = {"ggml-small", "ggml-large", LLM_MODEL, LLM_MODEL.rsplit("-Q", 1)[0], "kitokey-llm", "large-v3", "whisper.cpp", "127.0.0.1"}

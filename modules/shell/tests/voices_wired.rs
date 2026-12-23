@@ -10,6 +10,7 @@ static MAIN: std::sync::LazyLock<String> = std::sync::LazyLock::new(shell_source
 fn body(name: &str) -> &'static str {
     let start = MAIN
         .find(&format!("\nfn {name}("))
+        .or_else(|| MAIN.find(&format!("\nasync fn {name}(")))
         .unwrap_or_else(|| panic!("no fn {name} in main.rs"));
     let end = MAIN[start..]
         .match_indices("\n}")
@@ -113,6 +114,22 @@ fn trying_again_is_a_gesture_and_telling_them_here_is_not() {
 }
 
 #[test]
-fn the_voices_left_waiting_are_told_once_their_files_come_and_at_a_start() {
-    assert_eq!(callers("voices_caught_up("), ["main", "voices_fetch_now"]);
+fn the_voices_left_waiting_are_told_once_their_files_come_at_a_start_and_this_computer_chosen_back() {
+    assert_eq!(callers("voices_caught_up("), ["main", "settings_saved", "voices_fetch_now"]);
+}
+
+/// D239: a service saved forgets the gestures made before it, and starts nothing; its trial saves nothing.
+#[test]
+fn a_service_saved_forgets_the_gestures_made_before_and_sends_nothing_of_a_meeting() {
+    let saved = body("voices_saved");
+    assert!(
+        saved.find("write_or_told(").unwrap() < saved.find("voices.chosen(").unwrap(),
+        "{saved}"
+    );
+    assert!(
+        !saved.contains("voices_caught_up(") && !saved.contains("voices_gesture("),
+        "{saved}"
+    );
+    let tried = body("voices_tried");
+    assert!(!tried.contains("write_or_told(") && !tried.contains("keys::keep("), "{tried}");
 }

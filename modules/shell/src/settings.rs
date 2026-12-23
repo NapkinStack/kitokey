@@ -189,6 +189,12 @@ impl Settings {
         self.transcription_model = None;
     }
 
+    /// The voices told on this computer again (D239), as `hear_here`.
+    pub fn tell_here(&mut self) {
+        self.voices_provider = None;
+        self.voices_model = None;
+    }
+
     /// The settings once the model at `deleted` left the disk (D222): the transcription model in use
     /// gives way to the default one, the list's « Recommended »; another model deleted changes nothing.
     pub fn model_deleted(self, deleted: &Path) -> Settings {
