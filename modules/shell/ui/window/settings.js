@@ -389,6 +389,8 @@ function showSettings(shown, minutes, words, engines = null) {
     const saved = await invoke("transcription_saved", {
       provider, model, key: key || null, agreed: box.checked,
     }).then((notKept) => {
+      // Another service hears, its key kept or not: the one withdrawn is said no more (#1802).
+      withdrawn.hidden = true;
       if (notKept !== null) return fill(words.key_not_kept, notKept);
       // Saved: the key no longer kept in the page (#964). A setting: it applies at once and says nothing (#1487).
       keyed.forget(keyId);
