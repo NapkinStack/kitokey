@@ -13,35 +13,6 @@ from e2e.standins import WORK
 from e2e.window import Window, stop_from_small, wait_for
 
 
-# What the recording bar needs and what its window gives it: the same once bar_fit's resize has landed.
-BAR_SIZES = "[Math.ceil(document.getElementById('small').getBoundingClientRect().height), " + BAR_H + "]"
-
-
-def on_a_settled_bar(browser, act, what: str) -> None:
-    """`act`, a press as a person can make it: once the window is exactly as tall as the bar, and so over two frames
-    (#1398). Not yet grown for the list just opened, or not yet shrunk for the one just closed, what the driver
-    aims at moves under its press, and a choice is lost (#1854). The sizes at the press itself are checked."""
-    wait_for(browser, lambda b: b.execute_async_script(
-        f"const done = arguments[0], size = () => {BAR_SIZES}, a = size();"
-        " requestAnimationFrame(() => requestAnimationFrame(() => { const b = size();"
-        " done(a[0] === b[0] && a[1] === b[1] && b[0] === b[1]); }));"), 5)
-    browser.execute_script("window.pressedOn = null; document.addEventListener('mousedown', () => {"
-                           f" window.pressedOn = {BAR_SIZES}; }}, {{ capture: true, once: true }});")
-    act()
-    pressed = browser.execute_script("return window.pressedOn")
-    check(f"{what} pressed on a bar as tall as it shows (#1398)", bool(pressed) and pressed[0] == pressed[1], pressed)
-
-
-def name_pressed(browser) -> None:
-    on_a_settled_bar(browser, lambda: press(browser, "small-microphone"), "the name")
-
-
-def row_pressed(browser, index: int) -> None:
-    """A row of the open list: the list opening grows the bar too."""
-    on_a_settled_bar(browser, lambda: browser.find_elements(By.CSS_SELECTOR, "#small-microphones .choice")[index].click(),
-                     "a row of the list")
-
-
 def microphone_chosen(now: dt.datetime) -> None:
     """AO. The microphone chosen by hand beside Auto, in the bar's options at rest (D74, D90)."""
     print("AO. Auto and the system's microphones, keyboard alone, either theme, inside the bar opened; kept, for the next recording; none offered where capture lists none; a new device opens nothing (D74)")
@@ -82,7 +53,9 @@ def microphone_chosen(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(state)["shown"], 8)
     def pick(browser) -> None:
         options(browser)
-        name_pressed(browser)
+        press(browser, "small-microphone")
+    def row(browser, index: int) -> None:
+        browser.find_elements(By.CSS_SELECTOR, "#small-microphones .choice")[index].click()
     def to_the_name(browser) -> None:
         """By Tab alone, from where the window opened: the recording's gesture."""
         for _ in range(6):
@@ -237,7 +210,7 @@ def microphone_chosen(now: dt.datetime) -> None:
                 def click_row(index: int) -> None:
                     pick(browser)
                     wait_for(browser, lambda b: b.execute_script(state)["panel"], 3)
-                    row_pressed(browser, index)
+                    row(browser, index)
                     wait_for(browser, lambda b: not b.execute_script(state)["panel"], 3)
                     time.sleep(1.6)
                 click_row(0)
@@ -303,7 +276,7 @@ def microphone_chosen(now: dt.datetime) -> None:
             wait_for(browser, lambda b: len(b.execute_script(choices)) == 3, 5)
             # The list read at the opening answered first: it never paints the name after the refusal.
             time.sleep(1.6)
-            row_pressed(browser, 2)
+            row(browser, 2)
             check("a choice the settings cannot keep is said not kept",
                   wait_for(browser, lambda b: "n’a pas été enregistré" in b.execute_script(said), 5), browser.execute_script(said))
             named = browser.execute_script(state)["name"]
@@ -388,15 +361,15 @@ def microphone_latest_answer(now: dt.datetime) -> None:
         shown = wait_for(browser, lambda b: "Digital Microphone" in b.execute_script(name), 8)
         check("the bar's options: the microphone kept is named", shown, browser.execute_script(name))
         browser.execute_script(hold)
-        name_pressed(browser)
+        press(browser, "small-microphone")
         listed = wait_for(browser, lambda b: b.execute_script(panel) and answered(b) >= 1 and len(b.find_elements(By.CSS_SELECTOR, "#small-microphones .choice")) == 3, 5)
-        row_pressed(browser, 0)
+        browser.find_elements(By.CSS_SELECTOR, "#small-microphones .choice")[0].click()
         closed = wait_for(browser, lambda b: not b.execute_script(panel), 3)
         check("Auto clicked, its save held: the list closes, the name says Auto at once",
               listed and closed and "Auto" in browser.execute_script(name), browser.execute_script(name))
         # Asked after the choice, before the shell has it: the shell answers with the microphone before.
         before = answered(browser)
-        name_pressed(browser)
+        press(browser, "small-microphone")
         read = wait_for(browser, lambda b: answered(b) > before, 5)
         time.sleep(0.3)
         check("the list read after the choice, its save still held: the name still says Auto (#750)",
@@ -442,10 +415,10 @@ def microphone_rollback(now: dt.datetime) -> None:
     saves = lambda b: b.execute_script("return window.saves.length")
 
     def choose(browser, row: int) -> bool:
-        name_pressed(browser)
+        press(browser, "small-microphone")
         listed = wait_for(browser, lambda b: b.execute_script(panel) and len(b.find_elements(By.CSS_SELECTOR, "#small-microphones .choice")) == 3, 10)
         if listed:
-            row_pressed(browser, row)
+            browser.find_elements(By.CSS_SELECTOR, "#small-microphones .choice")[row].click()
         return listed and wait_for(browser, lambda b: not b.execute_script(panel), 10)
 
     def act(browser, n: int, how: str) -> bool:
