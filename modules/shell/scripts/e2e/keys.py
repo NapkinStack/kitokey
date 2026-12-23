@@ -802,15 +802,22 @@ def menus_answer_keys(now: dt.datetime) -> None:
         tabs = browser.execute_script("return [...document.querySelectorAll('#settings [role=tab]')].map((t) => t.id)")
         shown = ("return [...document.querySelectorAll('#settings [role=tabpanel]')].filter((p) => !p.hidden).map((p) => p.id)"
                  ".concat([...document.querySelectorAll('#settings [role=tab][aria-selected=true]')].map((t) => t.id))")
+        # The way the list says it is laid out, and the way its first two tabs are drawn: the arrows follow it (D246).
+        way = ("const l = document.querySelector('#settings [role=tablist]'), [a, b] = [...l.querySelectorAll('[role=tab]')].map((t) => t.getBoundingClientRect());"
+               " return [l.getAttribute('aria-orientation'), b.top >= a.bottom ? 'vertical' : b.left >= a.right ? 'horizontal' : null]")
+        wait_for(browser, lambda b: len(set(b.execute_script(way))) == 1, 5)
+        said, drawn = browser.execute_script(way)
+        on, back = (Keys.ARROW_DOWN, Keys.ARROW_UP) if said == "vertical" else (Keys.ARROW_RIGHT, Keys.ARROW_LEFT)
         browser.execute_script("document.getElementById('settings-tab-recording').focus()")
         trail = []
-        for sent, at in ((Keys.ARROW_RIGHT, 1), (Keys.ARROW_LEFT, 0), (Keys.END, -1), (Keys.HOME, 0)):
+        for sent, at in ((on, 1), (back, 0), (Keys.END, -1), (Keys.HOME, 0)):
             want = tabs[at] if tabs else "?"
             got = key(browser, sent, want)
             trail.append([got, browser.execute_script(shown)])
         right = [[t, [t.replace("-tab-", "-panel-"), t]] for t in (tabs[1], tabs[0], tabs[-1], tabs[0])] if len(tabs) > 1 else None
-        check("D178 c2: Settings' tabs: → and ← give the next tab the focus and show its panel, End the last, Home the first (APG Tabs)",
-              trail == right, (tabs, trail))
+        check("D178 c2: Settings' tabs: the arrows of the way they are drawn, ↓ and ↑ in a column, → and ← in a row, give the next tab the focus and"
+              " show its panel, End the last, Home the first (APG Tabs)",
+              said == drawn and trail == right, (said, drawn, tabs, trail))
         left = key(browser, Keys.TAB, "settings-panel-recording")
         check("D178 c2: Tab leaves the tab list for the panel shown", left == "settings-panel-recording", left)
         found = axe_violations(browser)
