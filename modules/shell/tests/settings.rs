@@ -311,7 +311,9 @@ fn values_that_are_not_choices_are_refused_and_blanks_are_none() {
         "minutes_provider = \"{marker}\"\nminutes_model = \"a-model-named-before.gguf\"\n"
     ))
     .unwrap();
-    assert_eq!(own.minutes_model.as_deref(), Some(kitokey_shell::llm::model()));
+    let models = kitokey_shell::settings::models_folder();
+    let writes = kitokey_shell::llm::serving(&models).unwrap_or_else(|| kitokey_shell::llm::model().into());
+    assert_eq!(own.minutes_model, Some(writes));
     // One of the list named before, by v1.0.0's file or by the person, stays theirs whatever the memory (D224).
     for model in &kitokey_shell::registry::shipped().places[0].models {
         let kept = written(&format!("minutes_provider = \"{marker}\"\nminutes_model = \"{}\"\n", model.id)).unwrap();

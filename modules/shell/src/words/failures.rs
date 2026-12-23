@@ -304,9 +304,12 @@ fn js_space(c: char) -> bool {
 }
 
 /// What people say of a model: the page's `modelSaid`, character for character (`tests/model_said.rs`
-/// runs both) — the last part of its id, without what only machines read: a file's extension, a tag
+/// runs both) — the name the signed list gives it (D241), else the last part of its id, without what only machines read: a file's extension, a tag
 /// "latest", a date of release, a quantisation.
 pub fn model_said(model: &str) -> String {
+    if let Some(name) = crate::registry::list().names().remove(model) {
+        return name;
+    }
     let mut name = model.split('/').rfind(|part| !part.is_empty()).unwrap_or(model);
     // One extension, the last.
     if let Some((before, extension)) = name.rsplit_once('.')

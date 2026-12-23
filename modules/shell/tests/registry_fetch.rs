@@ -755,3 +755,72 @@ fn a_list_that_cannot_be_kept_rules_until_kitokey_quits() {
     assert_eq!(held.read_again(&served.address, Some(&key.public)), registry::ReadAgain::Taken);
     assert_eq!(held.list().signed_at, after_the_shipped());
 }
+
+/// What an earlier list named is known after it: read again, and at the next start (D241).
+#[test]
+fn a_model_that_leaves_the_list_keeps_what_its_entry_said() {
+    let (key, folder) = (test_key(), tempfile::tempdir().unwrap());
+    let file = folder.path().join("models.list");
+    let left = |held: &registry::Held| -> Vec<String> { held.list().left.minutes.iter().map(|model| model.id.clone()).collect() };
+    let shipped: Vec<String> = registry::shipped().places[0].models.iter().map(|model| model.id.clone()).collect();
+    let started = || registry::Held::kept(&file, Some(&key.public));
+    let held = started();
+    assert!(left(&held).is_empty());
+    let (list, at) = (with_all_others(), after_the_shipped());
+    let served = served_with(200, list.clone(), "", Some(key.signed_at(&list, at)));
+    assert_eq!(held.read_again(&served.address, Some(&key.public)), registry::ReadAgain::Taken);
+    assert_eq!(left(&held), shipped, "at once");
+    assert_eq!(left(&started()), shipped, "started again");
+    assert_eq!(started().list().left.voices, [], "the same two files: this list's own threshold");
+    // Listed again, they left nothing; those of the list between did.
+    let back = with_another();
+    assert_eq!(taken_into(&file, &key, &back, at + 1), registry::ReadAgain::Taken);
+    let others: Vec<String> = (0..shipped.len()).map(|at| format!("minutes-{at}.gguf")).collect();
+    assert_eq!(left(&started()), others);
+    // Listed still, but recommended no more: it serves as one that left.
+    let mut demoted: serde_json::Value = serde_json::from_str(&back).unwrap();
+    let models = demoted["llm"].as_array_mut().unwrap();
+    let recommended = |model: &serde_json::Value| model["good"] == "recommended";
+    let was = models.iter().position(recommended).unwrap();
+    models[was]["good"] = "faster".into();
+    let first = shipped[was].clone();
+    if !models.iter().any(recommended) {
+        models[(was + 1) % shipped.len()]["good"] = "recommended".into();
+    }
+    assert_eq!(taken_into(&file, &key, &demoted.to_string(), at + 2), registry::ReadAgain::Taken);
+    assert!(left(&started()).contains(&first), "{:?}", left(&started()));
+    // Unread or altered, it is known no more, and the list rules all the same.
+    for text in [
+        "",
+        "{",
+        "[]",
+        r#"{"llm": 1, "voices": [{}]}"#,
+        r#"{"llm": [{"address": "http://elsewhere/x.gguf"}]}"#,
+    ] {
+        std::fs::write(file.with_extension("known"), text).unwrap();
+        assert!(left(&started()).is_empty(), "{text}");
+        assert_eq!(started().list().signed_at, at + 2, "{text}");
+    }
+}
+
+/// However many lists come, what is remembered of them stays bounded.
+#[test]
+fn what_earlier_lists_said_is_bounded() {
+    let (key, folder) = (test_key(), tempfile::tempdir().unwrap());
+    let file = folder.path().join("models.list");
+    for round in 0..15u64 {
+        let list = with_all_others().replace("/minutes-", &format!("/round-{round}-"));
+        assert_eq!(
+            taken_into(&file, &key, &list, after_the_shipped() + round),
+            registry::ReadAgain::Taken
+        );
+    }
+    let left = registry::Held::kept(&file, Some(&key.public)).list().left.clone();
+    let ruling = registry::shipped().places[0].models.len();
+    assert_eq!(left.minutes.len(), 32 - ruling);
+    assert!(
+        left.minutes[0].id.starts_with("round-13-"),
+        "the latest first: {}",
+        left.minutes[0].id
+    );
+}

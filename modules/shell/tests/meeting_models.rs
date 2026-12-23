@@ -263,7 +263,7 @@ fn a_confidential_meeting_never_goes_to_a_service_whatever_the_file_names() {
         .minutes_provider
         .clone()
         .zip(applied.settings.minutes_model.clone());
-    let written = confidential::writer(named, true).unwrap();
+    let written = confidential::writer(named, Some(llm::model().into())).unwrap();
     assert_eq!(written, (llm::MARKER.to_string(), llm::model().to_string()));
     // A Whisper model the meeting chose is the one heard, confidential too.
     let small = Models {
@@ -457,7 +457,7 @@ fn what_stands_in_for_a_model_gone_says_its_name_and_where_it_runs() {
     let folder = tempfile::tempdir().unwrap();
     let online = settings(folder.path());
     let said = |settings: &Settings, step: Step, confidential: bool| {
-        let one = meeting_models::stand_in(settings, step, confidential, || true);
+        let one = meeting_models::stand_in(settings, step, confidential, llm::model(), || true);
         assert_eq!(one.step, step);
         (one.model, one.place)
     };
@@ -516,6 +516,6 @@ fn what_stands_in_for_a_model_gone_says_its_name_and_where_it_runs() {
         };
         assert_eq!(said(&not_agreed, Step::Transcription, false), (file.clone(), Place::Here));
     }
-    let not_ready = meeting_models::stand_in(&apple, Step::Transcription, false, || false);
+    let not_ready = meeting_models::stand_in(&apple, Step::Transcription, false, llm::model(), || false);
     assert_eq!((not_ready.model, not_ready.place), (file, Place::Here));
 }

@@ -170,13 +170,64 @@ pub(crate) fn llm_offer(file: &str) -> Option<LlmOffer> {
     })
 }
 
-/// The listed models of `kitokey-llm`'s that are on this computer, by their files.
+/// « Recommended » as offered where `writes`, the model in use, is not the newer one (D241).
+pub(crate) fn llm_newer(settings: &Settings, writes: &str) -> Option<LlmOffer> {
+    let named = settings.minutes_provider.as_deref().zip(settings.minutes_model.as_deref());
+    llm::newer(named, writes).and_then(llm_offer)
+}
+
+/// What left the list and is still on this computer: the file a deletion is asked by, its bytes, whether it is in use.
+#[derive(serde::Serialize)]
+pub(crate) struct LeftShown {
+    file: String,
+    bytes: u64,
+    used: bool,
+}
+
+/// `files`, one model's, as shown.
+fn left_shown(files: &[String], used: bool) -> LeftShown {
+    let size = |file: &String| std::fs::metadata(models_folder().join(file)).map_or(0, |data| data.len());
+    LeftShown {
+        file: files[0].clone(),
+        bytes: files.iter().map(size).sum(),
+        used,
+    }
+}
+
+/// The engine's models that left the list (D241), `writes` the one in use: none said so while a service is the `provider`, though a confidential meeting's minutes still need it.
+pub(crate) fn llm_left(writes: &str, provider: Option<&str>) -> Vec<LeftShown> {
+    let service = provider.is_some_and(|provider| !llm::is_marker(provider));
+    let files = llm::unlisted(&models_folder());
+    files
+        .iter()
+        .map(|file| left_shown(std::slice::from_ref(file), !service && file == writes))
+        .collect()
+}
+
+/// The files of each voices' entry that left the list.
+fn voices_gone_files() -> Vec<Vec<String>> {
+    let left = |listed: registry::Voices| telling::gone(&listed, &registry::list().left.voices, &models_folder());
+    voices_listed().map_or_else(Vec::new, left)
+}
+
+/// The voices' models that left the list: none in use while a `service` tells the voices (D239).
+pub(crate) fn voices_gone(service: bool) -> Vec<LeftShown> {
+    let used = voices_here()
+        .filter(|_| !service)
+        .map(|model| [model.segmentation, model.embedding]);
+    let used = |file: &String| used.as_ref().is_some_and(|used| used.contains(&models_folder().join(file)));
+    let files = voices_gone_files();
+    files.iter().map(|files| left_shown(files, files.iter().any(used))).collect()
+}
+
+/// The models of `kitokey-llm`'s that are on this computer, by their files: the listed ones, then those that left the list.
 pub(crate) fn llm_files() -> Vec<String> {
     let here = &registry::list().places[0];
     here.models
         .iter()
         .map(|model| model.id.clone())
         .filter(|file| models_folder().join(file).is_file())
+        .chain(llm::unlisted(&models_folder()))
         .collect()
 }
 
@@ -320,18 +371,23 @@ pub(crate) fn model_cancel(shell: State<'_, Shell>, all: bool) {
     }
 }
 
-/// A model of Settings' list on disk, deleted once the person confirmed (D222): the file leaves the
-/// disk; the transcription model in use gives way to « Recommended ».
+/// A model of Settings' list on disk, or one that left it (D241), deleted once the person confirmed (D222): its file
+/// leaves the disk, a voices' model's two; the transcription model in use gives way to « Recommended ».
 #[tauri::command]
 pub(crate) fn model_delete(shell: State<'_, Shell>, file: String) -> Result<(), Told> {
-    let listed = offered().iter().any(|listed| model::file(&listed.published) == file) || registry::list().named(&file).is_some();
-    if !listed || shell.fetched.lock().unwrap().as_ref().is_some_and(|(coming, ..)| *coming == file) {
-        return Err(shell.told(Failure::ModelAbsent, "no model of the list by that name is on disk"));
+    let listed = offered().iter().any(|listed| model::file(&listed.published) == file)
+        || registry::list().named(&file).is_some()
+        || llm::unlisted(&models_folder()).contains(&file);
+    let voices = voices_gone_files().into_iter().find(|files| files[0] == file);
+    if (!listed && voices.is_none()) || shell.fetched.lock().unwrap().as_ref().is_some_and(|(coming, ..)| *coming == file) {
+        return Err(shell.told(Failure::ModelAbsent, "no model Kitokey keeps is on disk by that name"));
     }
     let to = models_folder().join(&file);
     let _saving = shell.saving.lock().unwrap();
     let settings = shell.read_or_told()?;
-    model::delete(&to).map_err(|error| shell.told(model::undeleted(&error), error))?;
+    for file in voices.unwrap_or_else(|| vec![file]) {
+        model::delete(&models_folder().join(file)).map_err(|error| shell.told(model::undeleted(&error), error))?;
+    }
     let kept = settings.clone().model_deleted(&to);
     if kept != settings {
         shell.write_or_told(&kept)?;
@@ -540,12 +596,15 @@ fn voices_files() -> Vec<Published> {
 }
 
 /// The default models still to fetch, each file with its bytes (D221): the default transcription model when it
-/// is the one chosen, Kitokey's own minutes model, the voices' files when the step is on — none here.
+/// is the one chosen, Kitokey's own minutes model, the voices' files when the step is on — none here, and none for a
+/// step that one which left the list still serves (D241).
 pub(crate) fn first_models(shell: &Shell) -> Vec<(String, u64)> {
     let settings = shell.settings();
     let whisper = (settings.model == Settings::default().model).then(|| (model::file(&model::DEFAULT), published().bytes));
-    let llm = llm_published(llm::model()).map(|published| (llm::model(), published.bytes));
-    let voices = voices_files().into_iter().filter(|_| settings.voices);
+    let llm = llm_published(llm::model()).filter(|_| llm_serving().is_none());
+    let llm = llm.map(|published| (llm::model(), published.bytes));
+    let told = !settings.voices || voices_here().is_some();
+    let voices = voices_files().into_iter().filter(|_| !told);
     whisper
         .into_iter()
         .chain(llm)
@@ -667,16 +726,18 @@ fn asked_for(app: &AppHandle, files: Vec<String>) {
 }
 
 /// The settings written: where another model or a service was chosen for a step, that step's files stopped short are
-/// wanted no more, the one chosen aside — else the sidebar offers « Resume » for a model put aside (#1828).
+/// wanted no more, the one chosen aside, and the newer one offered beside it (D241) — else the sidebar offers « Resume » for a model put aside (#1828).
 pub(crate) fn replaced(before: &Settings, now: &Settings) {
     let folder = models_folder();
     let heard = (before.engine, &before.model) != (now.engine, &now.model);
     let written = (&before.minutes_provider, &before.minutes_model) != (&now.minutes_provider, &now.minutes_model);
     let here = now.minutes_provider.as_deref().is_none_or(llm::is_marker);
+    let writes = llm_chosen(now);
+    let newer = llm_newer(now, &writes).map(|offer| offer.file);
     for file in model::stopped_in(&folder) {
         let to = folder.join(&file);
         let gone = if llm_published(&file).is_some() {
-            written && !(here && llm_chosen(now) == file)
+            written && !(here && (writes == file || newer.as_ref() == Some(&file)))
         } else {
             heard
                 && offered().iter().any(|listed| model::file(&listed.published) == file)

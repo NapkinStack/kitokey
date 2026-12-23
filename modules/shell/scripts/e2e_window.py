@@ -37,6 +37,7 @@ from e2e.microphone import microphone_chosen, microphone_latest_answer, micropho
 from e2e.minutes import (after_offered_under_first_summary, minutes_beside_transcript, minutes_checked, minutes_copied,
                          summaries_to_a_folder)
 from e2e.models_catalogue import list_refreshed, model_offered, models_guided, models_listed, speech_offered, transcription_guided
+from e2e.models_left import models_left
 from e2e.palette import dates_mentioned, palette_used
 from e2e.player import cloud_chip_left, player_drawn, player_when_it_plays, ring_on_row, waveform_at_first_opening, waveform_drawn
 from e2e.pointer import press_on_the_page_left
@@ -184,6 +185,7 @@ def main() -> int:
     voices_number_asked(now)
     voices_on_the_lines(now)
     voices_files_asked(now)
+    models_left(now)
     voices_by_a_service(now)
     voices_service_chosen(now)
     waveform_drawn(now)

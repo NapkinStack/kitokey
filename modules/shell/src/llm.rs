@@ -49,14 +49,62 @@ pub const BUILD: u64 = 12_774;
 /// memory it reports (D226, D241).
 pub fn model() -> &'static str {
     let list = registry::list();
-    let memory = registry::this_computer_memory().unwrap_or(u64::MAX);
-    let local = list.recommended(memory).local.as_ref();
+    let local = list.recommended(memory()).local.as_ref();
     model::file(&local.expect("a model of this computer is read with its file").published)
+}
+
+fn memory() -> u64 {
+    registry::this_computer_memory().unwrap_or(u64::MAX)
+}
+
+/// The model the next minutes are written with on this computer when none is named, whole in `models`: « Recommended »,
+/// or, until it is here, the one that left the list — chosen as it was then (D241). None: there is one to download.
+pub fn serving(models: &Path) -> Option<String> {
+    let here = |file: &str| models.join(file).is_file();
+    if here(model()) {
+        return Some(model().into());
+    }
+    let list = registry::list();
+    let left: Vec<_> = list.left.minutes.iter().filter(|model| here(&model.id)).cloned().collect();
+    if left.is_empty() {
+        // Fetched by a Kitokey that kept no entry: the smallest, the surest to fit in this computer's memory.
+        return unlisted(models).into_iter().next();
+    }
+    let place = registry::Place {
+        place: list.places[0].place.clone(),
+        models: left,
+    };
+    Some(registry::recommended(&place, memory()).id.clone())
+}
+
+/// « Recommended », where `writes`, the model in use on this computer, left the list or is no more what it recommends
+/// (D241): none when the person chose it in the list, `named` the provider and the model of their settings.
+pub fn newer(named: Option<(&str, &str)>, writes: &str) -> Option<&'static str> {
+    let chosen = named.is_some_and(|(provider, model)| is_marker(provider) && model == writes);
+    (writes != model() && !(chosen && registry::list().named(writes).is_some())).then(model)
+}
+
+/// The engine's models in `models` that the list does not name, the smallest first (D241).
+pub fn unlisted(models: &Path) -> Vec<String> {
+    let list = registry::list();
+    let mut found: Vec<(u64, String)> = fs::read_dir(models)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.ok()?.path();
+            let engine = path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("gguf"));
+            let file = path.file_name()?.to_str()?.to_owned();
+            let data = fs::metadata(&path).ok().filter(fs::Metadata::is_file)?;
+            (engine && list.named(&file).is_none()).then_some((data.len(), file))
+        })
+        .collect();
+    found.sort();
+    found.into_iter().map(|(_, file)| file).collect()
 }
 
 /// The most tokens `model` is started for: what the list says of it, or `WHOLE_CONTEXT`.
 pub fn whole(model: &str) -> usize {
-    registry::list().named(model).map_or(WHOLE_CONTEXT, |local| local.context)
+    registry::list().known(model).map_or(WHOLE_CONTEXT, |local| local.context)
 }
 
 /// The file that names the engine started: its pid, then its program.
@@ -458,7 +506,7 @@ fn start(
         // released before the engine binds it can be taken meanwhile: the engine was lost, or
         // another server's answer taken for its own (#1481).
         .args(["--host", "127.0.0.1", "--port", "0"])
-        .args(registry::list().named(model).map_or_else(Vec::new, |local| local.options.clone()))
+        .args(registry::list().known(model).map_or_else(Vec::new, |local| local.options.clone()))
         .env("LLAMA_API_KEY", &key)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -762,16 +810,15 @@ pub fn is_marker(provider: &str) -> bool {
 }
 
 /// Who writes, as `(provider, model)`, named by what is started: `kitokey-llm` writes with the model chosen, one of the
-/// signed list's (D224); a name the list does not hold, kept from before, gives way to this computer's `model` (D226).
-/// Any other is left as named.
-pub fn written_by((provider, model): (String, String)) -> (String, String) {
-    let listed = || registry::list().named(&model).is_some();
-    let model = if is_marker(&provider) && !listed() {
-        self::model().into()
-    } else {
-        model
-    };
-    (provider, model)
+/// signed list's (D224); a name the list does not hold, kept from before, gives way to this computer's `model` (D226)
+/// once it is in `models`, and until then writes if it is there itself (D241). Any other is left as named.
+pub fn written_by((provider, model): (String, String), models: &Path) -> (String, String) {
+    if !is_marker(&provider) || registry::list().named(&model).is_some() {
+        return (provider, model);
+    }
+    let serving = serving(models).unwrap_or_else(|| self::model().into());
+    let stays = serving != self::model() && unlisted(models).contains(&model);
+    (provider, if stays { model } else { serving })
 }
 
 /// Where kitokey-llm wrote a meeting's minutes (D186): the minutes' own `made` and the place the engine
