@@ -284,12 +284,15 @@ pub(crate) fn model_offered_fetch(app: AppHandle, file: String) {
 /// With none, nothing is stopped.
 #[tauri::command]
 pub(crate) fn model_cancel(shell: State<'_, Shell>, all: bool) {
-    if all {
-        for (file, _) in QUEUE.lock().unwrap().iter().flatten() {
-            model::cancel(&models_folder().join(file));
-        }
-    }
-    if let Some((file, ..)) = shell.fetched.lock().unwrap().as_ref() {
+    // The one running first, as it was asked for: « Resume » takes them up in that order (#1811, #1828).
+    let queue = QUEUE.lock().unwrap();
+    let on = shell.fetched.lock().unwrap().as_ref().map(|(file, ..)| file.clone());
+    let waiting = queue
+        .iter()
+        .flatten()
+        .map(|(file, _)| file)
+        .filter(|file| all && on.as_ref() != Some(*file));
+    for file in on.iter().chain(waiting) {
         model::cancel(&models_folder().join(file));
     }
 }
