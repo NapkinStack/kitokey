@@ -429,6 +429,19 @@ def transcript_corrected(now: dt.datetime) -> None:
         shown = browser.find_element(By.CSS_SELECTOR, "#meeting .lines li").text
         check("the page shows it, marked « corrigé », the focus back on its pencil",
               "Bonjour à toutes" in shown and "corrigé" in shown and browser.execute_script("return document.activeElement.classList.contains('edit')"), shown)
+        # Corrected, the page not drawn again: what is copied and what « Refaire la transcription » warns of are the line as kept.
+        browser.execute_script("window.__copied = null; Object.defineProperty(navigator, 'clipboard',"
+                               " {configurable: true, value: {writeText: (text) => (window.__copied = text, Promise.resolve())}})")
+        press(browser, "copy-transcript")
+        wait_for(browser, lambda b: b.execute_script("return window.__copied") is not None, 3)
+        copied = browser.execute_script("const text = window.__copied; delete navigator.clipboard; return text")
+        check("a line corrected, the page not drawn again: « Copier la transcription » takes the line as corrected",
+              "Bonjour à toutes, on commence — Γιώργος 🙂" in (copied or ""), copied)
+        warned = redo_open(browser, "transcription") or {}
+        check("a line corrected, the page not drawn again: Refaire la transcription says its corrections will not be kept",
+              any("seront perdues" in note for note in warned.get("notes", [])), warned)
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
         # Left by the pointer — a click elsewhere —: what is typed is kept, as Enter keeps it.
         browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1].click()
         wait_for(browser, lambda b: focused(b) == "correcting", 2)
