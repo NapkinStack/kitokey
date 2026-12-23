@@ -24,7 +24,7 @@ sometimes in the middle of a call, sometimes worried: a recording that stops, an
 | V5 | **Kitokey or the thing is the subject.** Never the user's fault. | « Cette adresse ne fonctionne pas. Copiez-la depuis Slack. » | « Non enregistré : l’adresse doit commencer par https:// » | Mailchimp, *Voice and tone* |
 | V6 | **One word per concept** (Terminology). A new word costs a decision. | « moteur », « format », « canal » | « modèle », « destination », « webhook », « Mode connecté » | GNOME HIG; Apple HIG |
 | V7 | **Buttons: an infinitive and an object**, three words at most. | « Ajouter un canal », « Je choisirai plus tard » | « Plus tard, vos réunions attendront le modèle » | Material, *UX writing* |
-| V8 | **Privacy is said exactly**: what leaves, for where, what stays. | « Seul le texte part vers Mistral. Le son reste ici. » | the rule hidden in a paragraph | The product's promise: nothing crosses the network without an agreement |
+| V8 | **Privacy is said exactly**: what leaves, for where, what stays. | « Le texte et le contexte partent vers Mistral. Le son reste ici. » | the rule hidden in a paragraph | The product's promise: nothing crosses the network without an agreement |
 | V9 | **Name a third-party product only when the user must act on it**, once, in the help line. | « Ouvrez Ollama, puis réessayez. » | « Ollama · {} » on a summary's row | Granola, Otter: the engine is never named on a note |
 | V10 | **Warm and light in success, plain in errors**, never a joke in an error. | « C’est prêt. Lancez votre premier enregistrement. » | « C’est fait : tout est dans la corbeille. » | Mailchimp |
 
@@ -62,9 +62,9 @@ names*).
   "Move this meeting to the trash?" / "The audio, the transcript and the summary. You can restore
   it." [Cancel] [Move to trash]
 - **Privacy notice.** *What leaves, for whom. What stays here.* Then the agreement as a verb.
-  « Seul le texte de « Point hebdo » part vers Mistral. Le son reste ici. » [Envoyer et rédiger]
-  [Rédiger sur cet ordinateur] / "Only the text of “Weekly sync” goes to Mistral. The sound stays
-  here." [Send and write] [Write on this computer]
+  « Le texte et le contexte de « Point hebdo » partent vers Mistral. Le son reste ici. » [Envoyer et
+  rédiger] [Rédiger sur cet ordinateur] / "The text and the context of “Weekly sync” go to Mistral.
+  The sound stays here." [Send and write] [Write on this computer]
 - **A notification**: a title read alone, at most 50 characters, no full stop, then a body of one
   or two sentences. « Transcription prête » / "Transcript ready".
 - **A list's label** (a chip in a meeting's row): one or two words, at most 18 characters.
