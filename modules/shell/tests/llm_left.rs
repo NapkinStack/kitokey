@@ -69,6 +69,12 @@ fn what_left_the_list_serves_until_its_replacement_is_whole() {
     before["llm"][1]["context"] = 32_768.into();
     before["llm"][1]["reasoning"] = false.into();
     before["llm"][1]["sampling"] = json!({ "temperature": 0.7 });
+    // And one more, the largest it recommended, that needs a later engine: this Kitokey never writes with it.
+    let mut later = before["llm"][1].clone();
+    later["address"] = "https://huggingface.co/other/minutes/resolve/main/before-3.gguf".into();
+    later["memory"] = 4.into();
+    later["engine"] = (llm::BUILD + 1).into();
+    before["llm"].as_array_mut().unwrap().push(later);
     signer.kept(&file, &before, 1);
     assert!(
         registry::Held::kept(&file, Some(&signer.key())).list().left.minutes.is_empty(),
@@ -93,8 +99,8 @@ fn what_left_the_list_serves_until_its_replacement_is_whole() {
     on_disk("now-2.gguf");
     assert_eq!(llm::serving(&models), None);
 
-    // The three of the earlier list: the one it recommended for this computer serves, as this list's own is chosen.
-    for at in 0..3 {
+    // Those of the earlier list: the one it recommended for this computer serves, as this list's own is chosen.
+    for at in 0..4 {
         on_disk(&format!("before-{at}.gguf"));
     }
     assert_eq!(llm::serving(&models).as_deref(), Some("before-1.gguf"));
@@ -113,7 +119,8 @@ fn what_left_the_list_serves_until_its_replacement_is_whole() {
         ["--reasoning", "off", "--temp", "0.7"]
     );
     assert_eq!(llm::whole("before-0.gguf"), llm::WHOLE_CONTEXT);
-    assert_eq!(llm::unlisted(&models), ["before-0.gguf", "before-1.gguf", "before-2.gguf"]);
+    let unlisted = ["before-0.gguf", "before-1.gguf", "before-2.gguf", "before-3.gguf"];
+    assert_eq!(llm::unlisted(&models), unlisted);
 
     // A part of the new one is not it; whole, the next minutes are written with it, whichever was named before.
     fs::write(models.join(format!("{now}.part")), b"GG").unwrap();
