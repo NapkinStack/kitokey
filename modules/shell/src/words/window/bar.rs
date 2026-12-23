@@ -67,14 +67,16 @@ pub struct Window {
     /// Shows: the recording bar, as a status. When: no output device for now. At most: no limit.
     /// Placeholders: none.
     pub small_waiting_others: &'static str,
-    /// The reminder said where the user looks, the first seconds of a recording (D50).
-    /// Shows: the recording bar, as a help line. When: first seconds of recording: tell
+    /// The reminder said where the user looks, the first seconds of a recording (D50, #780).
+    /// Shows: the recording bar and the recorded meeting's page, as a help line. When: first seconds of recording: tell
     /// participants. At most: no limit. Placeholders: none.
     pub small_announce: &'static str,
-    /// Shows: the recording bar, as a button. When: copies a ready sentence for the call's chat.
+    /// Shows: the recording bar and the recorded meeting's page, as a button. When: copies a ready sentence for the
+    /// call's chat.
     /// At most: about 24 characters. Placeholders: none.
     pub copy_announcement: &'static str,
-    /// Shows: the recording bar, as an error. When: copy failed. At most: about 16 characters.
+    /// Shows: the recording bar and the recorded meeting's page, as an error. When: copy failed. At most: about 16
+    /// characters.
     /// Placeholders: none.
     pub announcement_not_copied: &'static str,
     /// Shows: the recording bar, as a name for a screen reader. When: icon button (tooltip): open

@@ -46,6 +46,41 @@ function drawLevel(track, shown, reading) {
   track.setAttribute("aria-valuenow", String(Math.round(Math.min(1, Math.max(0, reading)) * 100)));
 }
 
+// The reminder where the user looks, the recording's first seconds, its announcement one click away: under the bar's row
+// (D50) and on the page of the meeting being recorded (#780). `painted` with each reading of `recording_now`.
+const ANNOUNCED_FOR = 15;
+function announceLine(id) {
+  const line = element("div", "announce");
+  line.id = id;
+  // Not offered before the first reading gives its sentence: a click would copy nothing.
+  line.hidden = true;
+  const copy = element("button", "button ghost", words.copy_announcement);
+  copy.type = "button";
+  copy.id = `${id}-copy`;
+  const refused = element("span", "says");
+  refused.id = `${id}-copied`;
+  refused.setAttribute("role", "status");
+  line.append(element("span", "says", words.small_announce), copy, refused);
+  let announcement = null;
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(announcement);
+      refused.textContent = "";
+      say(words.minutes_copied);
+    } catch {
+      refused.textContent = words.announcement_not_copied;
+      setTimeout(() => (refused.textContent = ""), 2000);
+    }
+  });
+  line.painted = (now) => {
+    announcement = now.announcement;
+    line.hidden = announcement === null || !now.recording;
+    // Never gone under the keyboard's focus, which would be lost (WCAG 2.4.3).
+    line.classList.toggle("gone", now.seconds >= ANNOUNCED_FOR && !line.querySelector(":focus-visible"));
+  };
+  return line;
+}
+
 // The page of the meeting being recorded (#1076): both sides' levels as the bar's meters, and its time,
 // read from what the bar reads ten times a second (`recording_now`). Neither is a live region — a screen
 // reader would say them ten times a second —, a meter's value is read when it is reached, as the bar's.
@@ -66,8 +101,10 @@ function pageLevels(name, time, words) {
     row.append(column);
     return track;
   });
+  const announce = announceLine("page-announce");
   const paint = (now) => {
     time.textContent = elapsed(now.seconds);
+    announce.painted(now);
     for (const [index, track] of tracks.entries()) paintLevel(track, now.levels[index]);
     // Said confidential or no longer, by the page's switch or the bar's (#1204): its header's lock as the folder says.
     const holds = row.closest("#meeting")?.querySelector(".meeting-title .holds");
@@ -78,6 +115,7 @@ function pageLevels(name, time, words) {
   // Drawn again, its traces go on from the ones it replaces, never from empty (#1133).
   if (pageLast?.meeting === name) {
     time.textContent = elapsed(pageLast.seconds);
+    announce.painted(pageLast);
     for (const [index, track] of tracks.entries()) {
       const was = pageTracks[index] && levelsDrawn.get(pageTracks[index]);
       if (was) drawLevel(track, was, pageLast.levels[index]);
@@ -104,7 +142,7 @@ function pageLevels(name, time, words) {
     pageLast = now;
     paint(now);
   }, 100);
-  return row;
+  return [row, announce];
 }
 
 const clock = (seconds) => {

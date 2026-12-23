@@ -234,8 +234,6 @@ function cued(page, name) {
   if (player?.name === name) player.seek(start);
 }
 
-// How long the small window says the reminder, in seconds (D50).
-const ANNOUNCED_FOR = 15;
 // How long a side is silent before the bar says it, in seconds (D90).
 const SILENT_SAID = 120;
 
