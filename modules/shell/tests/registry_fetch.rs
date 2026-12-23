@@ -683,6 +683,24 @@ fn a_kept_list_missing_or_altered_leaves_the_shipped_one_ruling() {
     assert_eq!(ruling(Some(&key.public)), shipped, "not a text");
 }
 
+/// The largest list and the largest signature taken are read back at the next start.
+#[test]
+fn the_largest_list_taken_is_kept_and_rules() {
+    let (key, folder, at) = (test_key(), tempfile::tempdir().unwrap(), after_the_shipped());
+    let file = folder.path().join("models.list");
+    let list = with_all_others();
+    let list = format!("{list}{}", " ".repeat(registry::LIMIT - list.len()));
+    // Its first comment is covered by nothing: made as long as a signature's file may be, 4 KB.
+    let signature = key.signed_at(&list, at).trim_end().to_owned();
+    let (comment, rest) = signature.split_once('\n').unwrap();
+    let signature = format!("{comment:<0$}\n{rest}", 4 * 1024 - rest.len() - 1);
+    assert_eq!((list.len(), signature.len()), (registry::LIMIT, 4 * 1024));
+    let served = served_with(200, list, "", Some(signature));
+    let read = registry::Held::kept(&file, Some(&key.public)).read_again(&served.address, Some(&key.public));
+    assert_eq!(read, registry::ReadAgain::Taken);
+    assert_eq!(registry::Held::kept(&file, Some(&key.public)).list().signed_at, at);
+}
+
 #[test]
 fn the_list_shipped_rules_unless_the_kept_one_was_signed_after_it() {
     let key = test_key();

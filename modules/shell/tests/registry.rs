@@ -2,6 +2,8 @@
 //! shipped, and a list that does not read as one is refused whole — in a pull request by these
 //! tests, and in Kitokey by the same reading.
 
+mod shell_sources;
+
 use kitokey_shell::model;
 use kitokey_shell::registry::{self, Good};
 
@@ -642,11 +644,24 @@ fn no_source_names_a_minutes_model_s_file_nor_reads_the_list_shipped_past_the_on
                 .filter(|name| text.contains(**name))
                 .map(|name| format!("{}: {name}", file.display())),
         );
-        if file.starts_with(root.join("src")) && !file.ends_with("registry.rs") && text.contains("registry::SHIPPED") {
+        let shipped = text.contains("registry::SHIPPED") || text.contains("registry::shipped(");
+        if file.starts_with(root.join("src")) && !file.ends_with("registry.rs") && shipped {
             wrong.push(format!("{}: the list shipped", file.display()));
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// D241: the kept list is taken up at each start, once the earlier name's folders are carried over and before the
+/// settings, which name the model written with, are read; and a meeting is written within its model's own context.
+/// Read from the source: `main.rs` is the binary's, which no test reaches.
+#[test]
+fn the_kept_list_is_taken_up_at_the_start_and_a_meeting_written_within_its_model_s_context() {
+    let source = shell_sources::shell();
+    let at = |what: &str| source.find(what).unwrap_or_else(|| panic!("no {what} in the shell's sources"));
+    let begun = at("registry::begin(&kept_list(), registry::PUBLIC_KEY);");
+    assert!(at("migrate::carry_over(&places)") < begun && begun < at("autostart::at_start("));
+    at("shell.llm.address(&model, llm::context_for(&folder, llm::whole(&model)))");
 }
 
 /// D241: the size a screen says is its entry's: no sentence holds one of its own.

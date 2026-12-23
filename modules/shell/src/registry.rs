@@ -238,7 +238,7 @@ fn kept(file: &Path, key: Option<&str>, shipped: &List) -> Result<Option<List>, 
         opened => opened.map_err(|error| format!("the list kept could not be opened ({error})"))?,
     };
     let mut signed = String::new();
-    let most = SIGNATURE_LIMIT + LIMIT;
+    let most = SIGNATURE_LIMIT + "\n".len() + LIMIT;
     let read = opened.take(most as u64 + 1).read_to_string(&mut signed);
     if read.map_err(|error| format!("the list kept could not be read ({error})"))? > most {
         return Err("the list kept is larger than a list".into());

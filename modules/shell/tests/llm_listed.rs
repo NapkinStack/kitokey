@@ -33,11 +33,17 @@ fn stand_in() {
     }
 }
 
-/// The list shipped, its first minutes model said to reason with settings of its own, its second to need a later engine.
+/// The list shipped with three minutes models: the first said to reason with settings of its own, the third to need a
+/// later engine.
 fn list() -> String {
     let mut list: serde_json::Value = serde_json::from_str(registry::SHIPPED).unwrap();
     let models = list["llm"].as_array_mut().unwrap();
+    // Three, whatever the shipped list holds, and none with settings of its own: only those said below.
+    models.resize(3, models[0].clone());
     for (at, model) in models.iter_mut().enumerate() {
+        for own in ["context", "reasoning", "sampling", "engine"] {
+            model.as_object_mut().unwrap().remove(own);
+        }
         model["address"] = format!("https://huggingface.co/other/minutes/resolve/main/minutes-{at}.gguf").into();
         model["memory"] = (at as u64 + 1).into();
         model["good"] = "recommended".into();
