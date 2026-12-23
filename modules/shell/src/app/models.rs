@@ -204,16 +204,16 @@ pub(crate) fn llm_left(writes: &str) -> Vec<LeftShown> {
 }
 
 /// The files of each voices' entry that left the list.
-fn voices_left_files() -> Vec<Vec<String>> {
-    let left = |listed: registry::Voices| telling::left(&listed, &registry::list().left.voices, &models_folder());
+fn voices_gone_files() -> Vec<Vec<String>> {
+    let left = |listed: registry::Voices| telling::gone(&listed, &registry::list().left.voices, &models_folder());
     voices_listed().map_or_else(Vec::new, left)
 }
 
 /// The voices' models that left the list.
-pub(crate) fn voices_left() -> Vec<LeftShown> {
+pub(crate) fn voices_gone() -> Vec<LeftShown> {
     let used = voices_here().map(|model| [model.segmentation, model.embedding]);
     let used = |file: &String| used.as_ref().is_some_and(|used| used.contains(&models_folder().join(file)));
-    let files = voices_left_files();
+    let files = voices_gone_files();
     files.iter().map(|files| left_shown(files, files.iter().any(used))).collect()
 }
 
@@ -352,7 +352,7 @@ pub(crate) fn model_delete(shell: State<'_, Shell>, file: String) -> Result<(), 
     let listed = offered().iter().any(|listed| model::file(&listed.published) == file)
         || registry::list().named(&file).is_some()
         || llm::unlisted(&models_folder()).contains(&file);
-    let voices = voices_left_files().into_iter().find(|files| files[0] == file);
+    let voices = voices_gone_files().into_iter().find(|files| files[0] == file);
     if (!listed && voices.is_none()) || shell.fetched.lock().unwrap().as_ref().is_some_and(|(coming, ..)| *coming == file) {
         return Err(shell.told(Failure::ModelAbsent, "no model Kitokey keeps is on disk by that name"));
     }

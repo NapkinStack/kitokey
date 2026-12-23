@@ -74,7 +74,7 @@ pub fn serving(voices: &Voices, left: &[Voices], models: &Path) -> Option<Model>
 
 /// The files still in `models` of the entries that `left` the list, each entry's together, each file once; one the
 /// list's own entry names too has not left (D241).
-pub fn left(voices: &Voices, left: &[Voices], models: &Path) -> Vec<Vec<String>> {
+pub fn gone(voices: &Voices, left: &[Voices], models: &Path) -> Vec<Vec<String>> {
     let mut seen = vec![model::file(&voices.segmentation), model::file(&voices.embedding)];
     let mut found = Vec::new();
     for voices in left {

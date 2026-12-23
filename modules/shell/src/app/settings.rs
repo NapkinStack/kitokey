@@ -193,7 +193,7 @@ fn voices_model() -> VoicesModel {
     VoicesModel {
         name: "3D-Speaker CAM++",
         here: voices_here().is_some(),
-        left: voices_left(),
+        left: voices_gone(),
     }
 }
 

@@ -366,6 +366,17 @@ function leftRows(left, by, named) {
   });
 }
 
+// The voices' models that left it, in their block of Settings (D241), each said by the one name the step has.
+function voicesLeft(gone, name) {
+  const list = element("ul", "offered");
+  list.id = "voices-left";
+  list.setAttribute("aria-labelledby", "voices-title");
+  list.hidden = !gone.length;
+  list.append(...leftRows(gone, "voices", () => name));
+  paintOffered(list.children);
+  return list;
+}
+
 // Each model of Settings' lists, the transcription's, the voices' and the minutes': here, coming and how far, or offered — one
 // fetch at a time (D37).
 function paintOffered(rows = document.querySelectorAll("#offered > .row, #minutes-offered > .row, #voices-left > .row")) {

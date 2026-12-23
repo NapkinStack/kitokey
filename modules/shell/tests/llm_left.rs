@@ -179,6 +179,6 @@ fn a_file_two_entries_share_is_not_one_that_left() {
         fs::write(folder.path().join(file), b"G").unwrap();
     }
     let left = [entry("shared.onnx", "before.onnx"), entry("gone.onnx", "absent.onnx")];
-    assert_eq!(telling::left(&now, &left, folder.path()), [vec!["before.onnx".to_string()]]);
+    assert_eq!(telling::gone(&now, &left, folder.path()), [vec!["before.onnx".to_string()]]);
     assert_eq!(model::file(&now.segmentation), "shared.onnx");
 }
