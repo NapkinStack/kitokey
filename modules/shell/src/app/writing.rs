@@ -244,13 +244,10 @@ pub(crate) fn write_minutes_from(
         };
         let events = match started {
             Ok((making, events)) => {
-                // Said confidential as it started: ended at once.
-                if here() {
-                    making.end();
-                }
                 // Held by its token: cancelled meanwhile, it is stopped at once (D92).
                 cancel.hold(making.stopper());
-                *shell.minuting.lock().unwrap() = Some(making);
+                // Said confidential as it started: ended at once.
+                summarising::hold(&shell.minuting, making, here);
                 events
             }
             Err(_) if cancel.cancelled() => {
