@@ -137,22 +137,6 @@ fn what_left_the_list_serves_until_its_replacement_is_whole() {
     assert_eq!((model.threshold, model.segmentation), (0.5, models.join("now-seg.onnx")));
 }
 
-#[test]
-fn an_engine_model_of_a_kitokey_that_kept_no_entry_still_serves() {
-    // Fetched by a version before D241, then the list changed with an update: no entry of it was kept.
-    let folder = tempfile::tempdir().unwrap();
-    fs::write(folder.path().join("larger.gguf"), b"GGUF GGUF").unwrap();
-    fs::write(folder.path().join("smaller.GGUF"), b"GGUF").unwrap();
-    fs::write(folder.path().join("cut.gguf.part"), b"G").unwrap();
-    fs::write(folder.path().join("ggml-other.bin"), b"G").unwrap();
-    fs::create_dir(folder.path().join("folder.gguf")).unwrap();
-    // The smallest: the one sure to fit in this computer's memory.
-    assert_eq!(llm::unlisted(folder.path()), ["smaller.GGUF", "larger.gguf"]);
-    assert_eq!(llm::serving(folder.path()).as_deref(), Some("smaller.GGUF"));
-    assert_eq!(llm::whole("smaller.GGUF"), llm::WHOLE_CONTEXT);
-    assert_eq!(llm::unlisted(&folder.path().join("absent")), Vec::<String>::new());
-}
-
 fn published(name: &str) -> Published {
     Published {
         address: Box::leak(format!("https://huggingface.co/{name}").into_boxed_str()),

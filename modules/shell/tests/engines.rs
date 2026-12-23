@@ -80,3 +80,19 @@ fn auto_offers_the_default_whisper_model_to_download_with_its_size() {
     assert_eq!(auto.model, model::file(&model::DEFAULT));
     assert_eq!(auto.bytes, 874_188_075);
 }
+
+#[test]
+fn an_engine_model_of_a_kitokey_that_kept_no_entry_still_serves() {
+    // Fetched by a version before D241, then the list changed with an update: no entry of it was kept.
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::write(folder.path().join("larger.gguf"), b"GGUF GGUF").unwrap();
+    std::fs::write(folder.path().join("smaller.GGUF"), b"GGUF").unwrap();
+    std::fs::write(folder.path().join("cut.gguf.part"), b"G").unwrap();
+    std::fs::write(folder.path().join("ggml-other.bin"), b"G").unwrap();
+    std::fs::create_dir(folder.path().join("folder.gguf")).unwrap();
+    // The smallest: the one sure to fit in this computer's memory.
+    assert_eq!(llm::unlisted(folder.path()), ["smaller.GGUF", "larger.gguf"]);
+    assert_eq!(llm::serving(folder.path()).as_deref(), Some("smaller.GGUF"));
+    assert_eq!(llm::whole("smaller.GGUF"), llm::WHOLE_CONTEXT);
+    assert_eq!(llm::unlisted(&folder.path().join("absent")), Vec::<String>::new());
+}

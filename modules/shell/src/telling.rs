@@ -67,6 +67,31 @@ pub fn here(voices: &Voices, models: &Path) -> Option<Model> {
     })
 }
 
+/// The model the next voices are told with: the list's, or until both its files are here one that `left` the list (D241).
+pub fn serving(voices: &Voices, left: &[Voices], models: &Path) -> Option<Model> {
+    here(voices, models).or_else(|| left.iter().find_map(|voices| here(voices, models)))
+}
+
+/// The files still in `models` of the entries that `left` the list, each entry's together, each file once; one the
+/// list's own entry names too has not left (D241).
+pub fn left(voices: &Voices, left: &[Voices], models: &Path) -> Vec<Vec<String>> {
+    let mut seen = vec![model::file(&voices.segmentation), model::file(&voices.embedding)];
+    let mut found = Vec::new();
+    for voices in left {
+        let mut files = Vec::new();
+        for file in [&voices.segmentation, &voices.embedding].map(model::file) {
+            if !seen.contains(&file) && models.join(file).is_file() {
+                seen.push(file);
+                files.push(file.to_owned());
+            }
+        }
+        if !files.is_empty() {
+            found.push(files);
+        }
+    }
+    found
+}
+
 /// What a meeting's page offers while the step's two files are not both here (#1795).
 #[derive(Debug, PartialEq, serde::Serialize)]
 pub struct Offer {

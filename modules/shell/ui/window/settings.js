@@ -558,19 +558,25 @@ function showSettings(shown, minutes, words, engines = null) {
   hereBox.append(offeredToggle, ...offeredPanel, refreshed);
   paintOffered(offered.children);
   // The voices' two files, on the meeting's page's own control (#1795): its size beside it, never twice on the card.
-  const { name: voicesModel, here: voicesHere } = shown.voices_model;
+  const { name: voicesModel, here: voicesHere, left: voicesGone } = shown.voices_model;
   const voicesFetched = element("span", "voices-offer");
   const voicesFailed = element("p", "says");
   voicesFailed.id = "voices-fetch-said";
   voicesFailed.setAttribute("role", "status");
   const [voicesCard] = placeCards({ job: "voices", path: "voices", words, here: { state: voicesHere ? "ready" : "download", model: voicesModel, button: voicesFetched } });
   paintVoicesCard(voicesFetched, voicesFailed);
+  const voicesLeft = element("ul", "offered");
+  voicesLeft.id = "voices-left";
+  voicesLeft.setAttribute("aria-labelledby", "voices-title");
+  voicesLeft.hidden = !voicesGone.length;
+  voicesLeft.append(...leftRows(voicesGone, "voices", () => voicesModel));
+  paintOffered(voicesLeft.children);
   const minutesBlock = minutesRow(minutes, words, locked, () => save({ here: "write" }));
   minutesBlock.append(element("p", "says", words.models_note));
   // A block for each step (D223): who hears, who tells the voices apart — their question under their card —, who writes.
   const engineBlocks = [
     placeBlock("transcription", words.transcription, words.transcription_says, hearWay, state, hereBox, service, spokenToggle, spokenPanel),
-    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCard, voicesFailed, told),
+    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCard, voicesFailed, voicesLeft, told),
     minutesBlock,
   ];
 

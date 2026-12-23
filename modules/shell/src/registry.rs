@@ -3,7 +3,8 @@
 //! shell's tests, and in Kitokey by the same reading. Read again, it is taken only signed by
 //! the decider's key (D56): the signature is minisign's, its private key outside any repository.
 //! Taken, it is kept on disk with its signature and rules every step, this run and the next ones,
-//! until a list signed later comes, by this way or with an update (D241).
+//! until a list signed later comes, by this way or with an update (D241). What the lists before it said of their
+//! models is kept beside it, so that one still on disk serves until its replacement is here.
 
 use std::{
     collections::HashSet,
@@ -79,6 +80,41 @@ pub struct List {
     pub signed_at: u64,
     /// Its signature's four lines, then the list as it was signed: what is kept on disk.
     signed: String,
+    /// What the lists before this one named or recommended, and it does not (D241).
+    pub left: Left,
+    /// The entries of this list and of those before it, as they were written: what the next one's `left` is read from.
+    entries: serde_json::Value,
+}
+
+/// The models that left the list: one still on disk serves until what the list recommends is here (D241). Known from a
+/// file no key signs: how a model is run is read from it, never where one is fetched.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Left {
+    /// This computer's minutes models, the latest list's first: those the list names no more, or recommends no more.
+    pub minutes: Vec<Curated>,
+    /// The voices' entries of other files than the list's, the latest first.
+    pub voices: Vec<Voices>,
+}
+
+/// The parts of a list whose models are files that may stay on disk, Whisper's apart: its default is this build's.
+const KEPT_PARTS: [&str; 2] = ["llm", "voices"];
+
+/// The most entries kept of each: ten lists of three.
+const MOST_ENTRIES: usize = 32;
+
+/// The entries of `list`, then those of `before` that differ, the latest first.
+fn entries(list: &str, before: &serde_json::Value) -> serde_json::Value {
+    let list: serde_json::Value = serde_json::from_str(list).unwrap_or_default();
+    let parts = KEPT_PARTS.map(|part| {
+        let mut kept: Vec<serde_json::Value> = Vec::new();
+        for entry in [&list, before].into_iter().filter_map(|from| from[part].as_array()).flatten() {
+            if kept.len() < MOST_ENTRIES && !kept.contains(entry) {
+                kept.push(entry.clone());
+            }
+        }
+        (part.to_string(), kept.into())
+    });
+    serde_json::Value::Object(parts.into_iter().collect())
 }
 
 impl List {
@@ -96,13 +132,44 @@ impl List {
             voices: voices(text)?.swap_remove(0),
             signed_at: signed_at(&signature)?,
             signed: format!("{signature}\n{text}"),
+            left: Left::default(),
+            entries: entries(text, &serde_json::Value::Null),
         })
+    }
+
+    /// This list, ruling after those whose entries are `before`. An entry this build does not read is left aside.
+    fn after(mut self, before: &serde_json::Value) -> Self {
+        let of = |part: &str| before[part].as_array().cloned().unwrap_or_default();
+        let mut left = Left::default();
+        for model in of("llm").iter().filter_map(|entry| here(entry).ok().flatten()) {
+            let listed = self.places[0].models.iter().find(|listed| listed.id == model.id);
+            let gone = listed.is_none_or(|listed| model.recommended && !listed.recommended);
+            if gone && model.local.is_some() && !left.minutes.iter().any(|known| known.id == model.id) {
+                left.minutes.push(model);
+            }
+        }
+        let files = |voices: &Voices| [voices.segmentation, voices.embedding].map(|published| model::file(&published));
+        for voices in of("voices").iter().filter_map(|entry| voice(entry).ok()) {
+            if !left.voices.iter().chain([&self.voices]).any(|known| files(known) == files(&voices)) {
+                left.voices.push(voices);
+            }
+        }
+        self.left = left;
+        let (_, text) = parted(&self.signed).unwrap_or_default();
+        self.entries = entries(text, before);
+        self
     }
 
     /// This computer's minutes model whose file is `wanted`: the one chosen by the person, say (D224).
     pub fn named(&self, wanted: &str) -> Option<&Local> {
         let model = self.places[0].models.iter().find(|model| model.id == wanted)?;
         model.local.as_ref()
+    }
+
+    /// The same, or one that left the list: how a model on disk is run (D241).
+    pub fn known(&self, file: &str) -> Option<&Local> {
+        let left = || self.left.minutes.iter().find(|model| model.id == file)?.local.as_ref();
+        self.named(file).or_else(left)
     }
 
     /// « Recommended » for a computer reporting `memory`: what it fetches and writes the minutes with (D226, D221).
@@ -243,16 +310,30 @@ fn kept(file: &Path, key: Option<&str>, shipped: &List) -> Result<Option<List>, 
     if read.map_err(|error| format!("the list kept could not be read ({error})"))? > most {
         return Err("the list kept is larger than a list".into());
     }
-    let (list, _) = signed
-        .match_indices('\n')
-        .nth(SIGNATURE_LINES - 1)
-        .ok_or("the list kept has no signature")?;
-    let (signature, text) = (&signed[..list], &signed[list + 1..]);
+    let (signature, text) = parted(&signed).ok_or("the list kept has no signature")?;
     verify(text, signature, key.ok_or(WAITS)?)?;
     if signed_at(signature)? <= shipped.signed_at {
         return Ok(None);
     }
     List::read(text, signature).map(Some)
+}
+
+/// A list as it is kept: its signature's lines, then its text.
+fn parted(signed: &str) -> Option<(&str, &str)> {
+    let (at, _) = signed.match_indices('\n').nth(SIGNATURE_LINES - 1)?;
+    Some((&signed[..at], &signed[at + 1..]))
+}
+
+/// Where the entries of the lists that ruled are kept, beside the list.
+fn entries_file(file: &Path) -> PathBuf {
+    file.with_extension("known")
+}
+
+/// What `keep` could not write, for the logs: the list rules this run all the same.
+fn unkept(kept: io::Result<()>) {
+    if let Err(error) = kept {
+        tracing::warn!(kind = ?error.kind(), "shell.registry_unkept");
+    }
 }
 
 impl Held {
@@ -272,9 +353,17 @@ impl Held {
             tracing::warn!(detail = %why, "shell.registry_kept_refused");
             None
         });
+        let beside = entries_file(file);
+        let before = fs::read_to_string(&beside).ok().and_then(|text| serde_json::from_str(&text).ok());
+        let before: serde_json::Value = before.unwrap_or_default();
+        let list = list.unwrap_or(shipped).after(&before);
+        // No folder of Kitokey's yet, no model is on disk: none is made before an earlier name's is carried over (D86).
+        if list.entries != before && file.parent().is_some_and(Path::is_dir) {
+            unkept(keep(&beside, &list.entries.to_string()));
+        }
         Self {
             kept: Some(file.into()),
-            ..Self::new(list.unwrap_or(shipped))
+            ..Self::new(list)
         }
     }
 
@@ -292,9 +381,10 @@ impl Held {
                 if fetched.signed_at <= list.signed_at {
                     return ReadAgain::Kept;
                 }
-                // Not kept, it rules this run all the same, and is read again at the next.
-                if let Some(Err(error)) = self.kept.as_ref().map(|file| keep(file, &fetched.signed)) {
-                    tracing::warn!(kind = ?error.kind(), "shell.registry_unkept");
+                let fetched = fetched.after(&list.entries);
+                // The entries first: cut between the two, no model is forgotten. Not kept, the list is read again at the next start.
+                if let Some(file) = &self.kept {
+                    unkept(keep(&entries_file(file), &fetched.entries.to_string()).and_then(|()| keep(file, &fetched.signed)));
                 }
                 *list = Arc::new(fetched);
                 ReadAgain::Taken
@@ -582,31 +672,13 @@ pub fn minutes(text: &str) -> Result<Vec<Place>, String> {
         .get("llm")
         .and_then(serde_json::Value::as_array)
         .ok_or("the list curates no model on this computer")?;
-    let mut later = HashSet::new();
-    let here = llm
+    let models = llm
         .iter()
         .enumerate()
-        .map(|(index, entry)| {
-            let published = listed(entry).map_err(|why| format!("here, model {}: {why}", index + 1))?.published;
-            let memory = entry["memory"].as_u64().filter(|memory| *memory > 0);
-            let memory = memory.ok_or_else(|| format!("here, model {}: no memory it needs", index + 1))?;
-            let said = |why: String| format!("here, model {}: {why}", index + 1);
-            let model = curated(entry, model::file(&published).to_string(), Some(Size::Bytes(published.bytes))).map_err(said)?;
-            let local = if needs_later_engine(entry).map_err(said)? {
-                later.insert(model::file(&published));
-                None
-            } else {
-                Some(local(entry, published).map_err(said)?)
-            };
-            Ok(model.map(|model| Curated {
-                memory: Some(memory),
-                local,
-                ..model
-            }))
-        })
+        .map(|(index, entry)| here(entry).map_err(|why| format!("here, model {}: {why}", index + 1)))
         .collect::<Result<Vec<_>, String>>()?;
-    let mut here = place("here", here)?;
-    here.models.retain(|model| !later.contains(model.id.as_str()));
+    let mut here = place("here", models)?;
+    here.models.retain(|model| model.local.is_some());
     if here.models.is_empty() {
         return Err("here: every model needs a later engine".into());
     }
@@ -628,6 +700,23 @@ pub fn minutes(text: &str) -> Result<Vec<Place>, String> {
         places.push(place(service.name, models)?);
     }
     Ok(places)
+}
+
+/// A minutes model of this computer, its `local` none when it needs a later engine; `None` as `curated` says.
+fn here(entry: &serde_json::Value) -> Result<Option<Curated>, String> {
+    let published = listed(entry)?.published;
+    let memory = entry["memory"].as_u64().filter(|memory| *memory > 0).ok_or("no memory it needs")?;
+    let model = curated(entry, model::file(&published).to_string(), Some(Size::Bytes(published.bytes)))?;
+    let local = if needs_later_engine(entry)? {
+        None
+    } else {
+        Some(local(entry, published)?)
+    };
+    Ok(model.map(|model| Curated {
+        memory: Some(memory),
+        local,
+        ..model
+    }))
 }
 
 /// A curated model's keys: `None` when one names a word of a later build.
@@ -729,32 +818,36 @@ pub fn voices(text: &str) -> Result<Vec<Voices>, String> {
         .enumerate()
         .map(|(index, entry)| {
             let said = |why: String| format!("voices {}: {why}", index + 1);
-            let file = |name: &str| {
-                listed(&entry[name])
-                    .map(|listed| listed.published)
-                    .map_err(|why| said(format!("its {name}: {why}")))
-            };
-            let (segmentation, embedding) = (file("segmentation")?, file("embedding")?);
-            for published in [&segmentation, &embedding] {
+            let voices = voice(entry).map_err(said)?;
+            for published in [&voices.segmentation, &voices.embedding] {
                 if !files.insert(model::file(published)) {
                     return Err(said("a file is another's".into()));
                 }
             }
-            let threshold = entry["threshold"].as_f64().filter(|threshold| (0.0..=1.0).contains(threshold));
-            let threshold = threshold.ok_or_else(|| said("no threshold between 0 and 1".into()))?;
-            let hint = match entry["hint"].as_str() {
-                Some("exact") => Hint::Exact,
-                Some("none") => Hint::None,
-                _ => return Err(said("no hint this build knows".into())),
-            };
-            Ok(Voices {
-                segmentation,
-                embedding,
-                threshold,
-                hint,
-            })
+            Ok(voices)
         })
         .collect()
+}
+
+/// A model of the voices step.
+fn voice(entry: &serde_json::Value) -> Result<Voices, String> {
+    let file = |name: &str| {
+        let listed = listed(&entry[name]).map_err(|why| format!("its {name}: {why}"))?;
+        Ok::<_, String>(listed.published)
+    };
+    let (segmentation, embedding) = (file("segmentation")?, file("embedding")?);
+    let threshold = entry["threshold"].as_f64().filter(|threshold| (0.0..=1.0).contains(threshold));
+    let hint = match entry["hint"].as_str() {
+        Some("exact") => Hint::Exact,
+        Some("none") => Hint::None,
+        _ => return Err("no hint this build knows".into()),
+    };
+    Ok(Voices {
+        segmentation,
+        embedding,
+        threshold: threshold.ok_or("no threshold between 0 and 1")?,
+        hint,
+    })
 }
 
 fn listed(entry: &serde_json::Value) -> Result<Listed, String> {

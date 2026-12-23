@@ -519,25 +519,31 @@ function minutesRow(minutes, words, locked, hereChosen) {
   }
   away.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, onlineSave, toggle, advanced);
   // The model Kitokey's own engine writes the minutes with (D143, D219): offered while it is not here; one that is here
-  // is deleted from its card, in « Changer de modèle » (D222, D224).
+  // is deleted from its card, in « Changer de modèle » (D222, D224). The one in use left the signed list: the newer one,
+  // said and offered; then each that left it and is still here (D241).
   const here = element("ul", "offered");
   here.id = "minutes-offered";
   here.setAttribute("aria-labelledby", "minutes-title");
-  const row = element("li", "row");
-  row.id = `row-${minutes.llm_model}`;
-  Object.assign(row.dataset, { offered: minutes.llm_model, by: "engine", name: modelSaid(minutes.llm_model) });
-  if (minutes.llm_offer) row.dataset.bytes = minutes.llm_offer.bytes;
-  const said = element("div", "said");
-  said.append(element("span", "name", row.dataset.name), element("span", "says", words.offered_llm_good));
-  row.append(said, element("span", "state"));
-  here.append(row);
+  const { llm_newer: newer, llm_offer: offer } = minutes;
+  if (newer || !minutes.llm_here) {
+    const model = newer?.file ?? minutes.llm_model;
+    const row = element("li", "row");
+    row.id = `row-${model}`;
+    Object.assign(row.dataset, { offered: model, by: "engine", name: modelSaid(model) });
+    if (newer ?? offer) row.dataset.bytes = (newer ?? offer).bytes;
+    const said = element("div", "said");
+    said.append(element("span", "name", row.dataset.name), element("span", "says", newer ? words.model_newer : words.offered_llm_good));
+    row.append(said, element("span", "state"));
+    here.append(row);
+  }
+  here.append(...leftRows(minutes.llm_left, "engine", modelSaid));
   paintOffered(here.children);
   const draw = () => {
     // On the card checked, before it is saved too: the next stop of Tab after its radio (#1592). None on a service's
     // before one is set up.
     change.hidden = awayRadio.checked && !(savedWay === "online" && minutes.model);
     if (!change.hidden) way.querySelector(`[data-where=${hereRadio.checked ? "here" : "online"}] .model b`).after(change);
-    here.hidden = !hereRadio.checked || minutes.llm_here;
+    here.hidden = !hereRadio.checked || !here.children.length;
     away.hidden = !awayRadio.checked;
     setup.hidden = awayRadio.checked;
   };

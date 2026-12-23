@@ -61,16 +61,16 @@ pub fn hearer(settings: &Settings, language: &str, apple_ready: impl FnOnce() ->
 }
 
 /// Who writes a confidential meeting's minutes, as `(provider, model)`: the one `named` — the
-/// settings', or a Refaire…'s — when it is this computer's; else Kitokey's own engine when its model
-/// is `here` (D143, D219). None: the minutes wait for that model.
-pub fn writer(named: Option<(String, String)>, here: bool) -> Option<(String, String)> {
+/// settings', or a Refaire…'s — when it is this computer's; else Kitokey's own engine with the model `serving`
+/// (`llm::serving`; D143, D219). None: the minutes wait for its model.
+pub fn writer(named: Option<(String, String)>, serving: Option<String>) -> Option<(String, String)> {
     if let Some((provider, model)) = named
         && providers::local(&provider)
         && !model.trim().is_empty()
     {
         return Some((provider, model));
     }
-    here.then(|| (llm::MARKER.into(), llm::model().into()))
+    serving.map(|model| (llm::MARKER.into(), model))
 }
 
 /// What had left the computer.

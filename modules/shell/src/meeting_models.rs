@@ -231,8 +231,8 @@ pub fn applied(settings: &Settings, models: &Models, listed: &[PathBuf]) -> Appl
 
 /// What makes `step` for a meeting whose own choice is gone: who hears and who writes are asked where a making asks
 /// them, so that the page never names another. A `confidential` one is made on this computer alone (D60).
-/// `apple_ready` as `Hearer::of` asks it.
-pub fn stand_in(settings: &Settings, step: Step, confidential: bool, apple_ready: impl FnOnce() -> bool) -> StandIn {
+/// `own`: the model Kitokey's own engine writes with, or waits for. `apple_ready` as `Hearer::of` asks it.
+pub fn stand_in(settings: &Settings, step: Step, confidential: bool, own: &str, apple_ready: impl FnOnce() -> bool) -> StandIn {
     let place = |address: &str, name: Option<&str>| match name {
         _ if providers::local(address) => Place::Here,
         Some(name) => Place::Service(name.into()),
@@ -262,9 +262,9 @@ pub fn stand_in(settings: &Settings, step: Step, confidential: bool, apple_ready
         Step::Minutes => {
             let named = settings.minutes_provider.clone().zip(settings.minutes_model.clone());
             // Its model not here yet, Kitokey's own engine is still the one waited for.
-            let auto = engines::writing(true);
+            let auto = engines::writing(Some(own.into()));
             let writer = if confidential {
-                confidential::writer(named, true)
+                confidential::writer(named, Some(own.into()))
             } else {
                 engines::writer(named, &auto)
             };

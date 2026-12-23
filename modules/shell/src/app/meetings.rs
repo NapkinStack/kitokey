@@ -306,7 +306,7 @@ fn stand_ins(shell: &Shell, settings: &Settings, folder: &Path) -> Vec<meeting_m
     let confidential = confidential::marked(folder);
     gone_of(settings, folder)
         .into_iter()
-        .map(|step| meeting_models::stand_in(settings, step, confidential, || apple_ready(shell.system.code())))
+        .map(|step| meeting_models::stand_in(settings, step, confidential, &llm_own(), || apple_ready(shell.system.code())))
         .collect()
 }
 
@@ -407,7 +407,7 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
         None => (meeting_models::Models::default(), Vec::new(), false),
     };
     let file_name = |path: &Path| path.file_name().map(|name| name.to_string_lossy().into_owned());
-    let auto_writing = engines::writing(llm_here());
+    let auto_writing = engines::writing(llm_serving());
     // Said confidential: no service named anywhere (D60) — Settings' entry says who makes it here,
     // and a service the meeting chose is not shown chosen: it is said unused while it is confidential.
     let mut unused = Vec::new();
@@ -425,7 +425,7 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
             _ => Engine::Whisper,
         };
         let named = settings.minutes_provider.clone().zip(settings.minutes_model.clone());
-        let here = confidential::writer(named, llm_here());
+        let here = confidential::writer(named, llm_serving());
         (engine, None, here)
     } else {
         (

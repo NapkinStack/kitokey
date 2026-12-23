@@ -268,6 +268,7 @@ function downloadControl({ id, verb, bytes, coming = null, busy = false, task, f
 // downloaded when it is not here —, or, itself deleted, transcripts wait for it. Another, nothing.
 function afterDeletion(item) {
   if (item.dataset.by === "engine") return words.model_delete_writes;
+  if (item.dataset.by === "voices") return words.model_delete_tells;
   if (item.dataset.used !== "true") return "";
   if (item.dataset.recommended === "true") return words.model_delete_waits;
   const instead = document.querySelector('#offered [data-recommended="true"]');
@@ -302,7 +303,8 @@ function deleteButton(item, sizeSaid, caption, gone) {
   const remove = iconButton("trash-2", fill(words.model_delete_named, name), `delete-${item.dataset.offered}`);
   remove.classList.add("delete");
   remove.addEventListener("click", async () => {
-    const says = `${fill(words.model_delete_frees, sizeSaid)} ${afterDeletion(item)}`.trim();
+    const frees = item.dataset.left ? words.model_left_frees : words.model_delete_frees;
+    const says = `${fill(frees, sizeSaid)} ${afterDeletion(item)}`.trim();
     const yes = await ask({ title: fill(words.model_delete_ask, name), says, cancel: words.trash_cancel, confirm: words.model_delete_confirm, destructive: true });
     if (!yes) return;
     let refused = false;
@@ -349,15 +351,30 @@ function llmDrawn(shown, id, offer) {
   return [downloadControl({ id, verb: words.llm_offer, bytes: offer.bytes, coming, busy: shown.busy, task: words.fetching_writing, fetch })];
 }
 
-// Each model of Settings' two lists, the transcription's and the minutes': here, coming and how far, or offered — one
+// A row for each model that left the signed list and is still on this computer (D241): its size and its deletion, D222's.
+// `by`: what the one in use does; `named`: how a file is said.
+function leftRows(left, by, named) {
+  return left.map((model) => {
+    const row = element("li", "row");
+    row.id = `row-${model.file}`;
+    Object.assign(row.dataset, { offered: model.file, left: "true", here: "true", used: String(model.used), name: named(model.file), size: size(model.bytes, words) });
+    if (model.used) row.dataset.by = by;
+    const said = element("div", "said");
+    said.append(element("span", "name", row.dataset.name), element("span", "says", words.model_left));
+    row.append(said, element("span", "state"));
+    return row;
+  });
+}
+
+// Each model of Settings' lists, the transcription's, the voices' and the minutes': here, coming and how far, or offered — one
 // fetch at a time (D37).
-function paintOffered(rows = document.querySelectorAll("#offered > .row, #minutes-offered > .row")) {
+function paintOffered(rows = document.querySelectorAll("#offered > .row, #minutes-offered > .row, #voices-left > .row")) {
   if (makings === null) return;
   const coming = makings.model_fetching;
   for (const item of rows) {
     const far = coming?.file === item.dataset.offered ? shareOf(coming) : null;
     // Kitokey's own engine's model: here, or offered while it is not (D143) — never another engine's install (D219).
-    const engine = item.dataset.by === "engine";
+    const engine = item.dataset.by === "engine" && !item.dataset.left;
     const here = engine ? makings.llm_files.includes(item.dataset.offered) : item.dataset.here === "true";
     // Offered when drawn, and here now, its download seen to end by no reading: drawn again as here, once, its control
     // kept until then for the focus to be placed back.
