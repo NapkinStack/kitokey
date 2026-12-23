@@ -246,10 +246,10 @@ fn heard(folder: &Folder) -> Vec<String> {
 type Answer = std::sync::mpsc::Receiver<Result<(String, llm::Held), String>>;
 
 /// Asked beside the test, and not answered at once: it waits its turn before the test goes on.
-fn asked_and_waiting(engine: &std::sync::Arc<Engine>, model: &'static str, context: usize) -> Answer {
+fn asked_and_waiting(engine: &std::sync::Arc<Engine>, model: &'static str, context: usize, cancel: &Cancel) -> Answer {
     let (answered, answer) = std::sync::mpsc::channel();
-    let asking = engine.clone();
-    std::thread::spawn(move || answered.send(asking.address(model, context, &Cancel::default())));
+    let (asking, cancel) = (engine.clone(), cancel.clone());
+    std::thread::spawn(move || answered.send(asking.address(model, context, &cancel)));
     assert!(answer.recv_timeout(Duration::from_millis(500)).is_err(), "{model} waits");
     answer
 }
@@ -466,17 +466,19 @@ fn what_the_engine_writes_of_a_meeting_reaches_no_log_and_no_file() {
     }
 }
 
-/// Asked by a making cancelled two seconds later: refused, in how long, and its process ended.
-fn cancelled_while_it_loads(folder: &Folder, engine: &Engine) -> (String, Duration) {
+/// Asked by a making cancelled two seconds later: refused, in how long, and its process ended. A cancel that is not
+/// heard fails here, and holds no suite.
+fn cancelled_while_it_loads(folder: &Folder, engine: &std::sync::Arc<Engine>) -> (String, Duration) {
     let cancel = Cancel::default();
-    let cancelling = cancel.clone();
-    let cancelled = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(2));
-        cancelling.cancel();
-        Instant::now()
-    });
-    let refused = engine.address(llm::model(), ROOM, &cancel).expect_err("cancelled").to_string();
-    let within = cancelled.join().unwrap().elapsed();
+    let answer = asked_and_waiting(engine, llm::model(), ROOM, &cancel);
+    std::thread::sleep(Duration::from_millis(1500));
+    let cancelled = Instant::now();
+    cancel.cancel();
+    let refused = answer
+        .recv_timeout(Duration::from_secs(10))
+        .expect("answered once cancelled")
+        .expect_err("cancelled");
+    let within = cancelled.elapsed();
     let pid = engine.last_pid().expect("it was started");
     assert!(gone_within(pid, Duration::from_secs(5)), "ended, its model with it");
     assert!(!folder.0.join(llm::PID_FILE).exists(), "no pid file left");
@@ -490,7 +492,7 @@ fn an_engine_slow_to_load_is_waited_for_and_said_loading() {
     let folder = Folder::new("slow");
     let engine = std::sync::Arc::new(Engine::new(launch(&folder, "3000", Duration::from_secs(300))));
     assert_eq!(engine.loading_for(), None, "nothing asked yet");
-    let answer = asked_and_waiting(&engine, llm::model(), ROOM);
+    let answer = asked_and_waiting(&engine, llm::model(), ROOM, &Cancel::default());
     std::thread::sleep(Duration::from_millis(1500));
     let loading = engine.loading_for().expect("loading");
     assert!(
@@ -507,7 +509,7 @@ fn an_engine_slow_to_load_is_waited_for_and_said_loading() {
 #[test]
 fn a_making_cancelled_while_the_model_loads_ends_the_engine_and_the_next_one_starts_it_again() {
     let folder = Folder::new("cancelled");
-    let engine = Engine::new(launch(&folder, "never", Duration::from_secs(300)));
+    let engine = std::sync::Arc::new(Engine::new(launch(&folder, "never", Duration::from_secs(300))));
     let (refused, within) = cancelled_while_it_loads(&folder, &engine);
     assert!(refused.contains("stopped before it was ready"), "{refused}");
     assert!(within < Duration::from_secs(2), "{within:?}");
@@ -548,7 +550,7 @@ fn an_engine_still_starting_is_killed_once_a_bounded_stop_has_waited() {
 fn an_engine_that_never_says_its_port_is_ended_by_a_cancel() {
     // It binds and would answer, but never says where: no port is guessed (#1481).
     let folder = Folder::new("silent");
-    let engine = Engine::new(launch_saying(&folder, "nothing"));
+    let engine = std::sync::Arc::new(Engine::new(launch_saying(&folder, "nothing")));
     let (refused, within) = cancelled_while_it_loads(&folder, &engine);
     assert!(refused.contains("stopped before it was ready"), "{refused}");
     assert!(within < Duration::from_secs(2), "{within:?}");
@@ -974,8 +976,8 @@ fn two_waiting_for_two_models_are_each_given_their_own() {
     std::fs::write(folder.0.join("other.gguf"), b"GGUF").unwrap();
     let engine = std::sync::Arc::new(Engine::new(launch(&folder, "0", Duration::from_secs(300))));
     let (_, held) = engine.address(llm::model(), ROOM, &Cancel::default()).expect("the first model");
-    let other = asked_and_waiting(&engine, "other.gguf", ROOM);
-    let larger = asked_and_waiting(&engine, llm::model(), 40_960);
+    let other = asked_and_waiting(&engine, "other.gguf", ROOM, &Cancel::default());
+    let larger = asked_and_waiting(&engine, llm::model(), 40_960, &Cancel::default());
     drop(held);
     let (_, held) = other.recv_timeout(Duration::from_secs(20)).expect("answered").expect("its model");
     assert!(
@@ -1000,15 +1002,15 @@ fn a_stop_while_a_model_loads_starts_no_other() {
         let engine = std::sync::Arc::new(Engine::new(launch(&folder, "0", Duration::from_secs(300))));
         let held = before.then(|| engine.address(llm::model(), ROOM, &Cancel::default()).expect("the first model"));
         let started = heard(&folder).len();
-        let slow = asked_and_waiting(&engine, SLOW, ROOM);
-        let asked = before.then(|| asked_and_waiting(&engine, "other.gguf", ROOM));
+        let slow = asked_and_waiting(&engine, SLOW, ROOM, &Cancel::default());
+        let asked = before.then(|| asked_and_waiting(&engine, "other.gguf", ROOM, &Cancel::default()));
         drop(held);
         let until = Instant::now() + Duration::from_secs(10);
         while heard(&folder).len() == started {
             assert!(Instant::now() < until, "it was started");
             std::thread::sleep(Duration::from_millis(20));
         }
-        let other = asked.unwrap_or_else(|| asked_and_waiting(&engine, "other.gguf", ROOM));
+        let other = asked.unwrap_or_else(|| asked_and_waiting(&engine, "other.gguf", ROOM, &Cancel::default()));
         engine.stop_within(Duration::from_millis(200));
         for answer in [slow, other] {
             let refused = answer

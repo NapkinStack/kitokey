@@ -292,13 +292,12 @@ impl Engine {
         ))
     }
 
-    /// Ends the engine still starting, if one is, by its pid: its thread, busy starting it, reads no stop until then.
+    /// Gives up the engine still starting, if one is: `start` ends it once it reads that nothing is starting any more.
     fn give_up(&self) {
         let mut starting = self.starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some((pid, _)) = starting.take() {
             // What a start given up answers waits for (`run`): asked before anyone else can ask for an engine.
             let _ = self.asks.send(Ask::Stop(mpsc::channel().0));
-            end(pid);
             tracing::info!(pid, "shell.llm_killed");
         }
     }
