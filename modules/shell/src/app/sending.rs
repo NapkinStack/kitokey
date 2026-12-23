@@ -38,6 +38,7 @@ pub(crate) async fn destination_added(
         name: name.clone(),
         kind,
         shown: destinations::shown(&address),
+        set_up: chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, false),
     };
     // Under the settings' lock, the name looked at again before the keyring is written: two adds
     // of one name never write over each other's address (#1129).
@@ -106,7 +107,7 @@ pub(crate) fn sending_shown(shell: &Shell, folder: &Path) -> SendingShown {
         .map(|kept| DestinationOffered {
             name: kept.name.clone(),
             kind: kept.kind,
-            first: !sending::ever(&record, &kept.name),
+            first: !sending::ever(&record, kept),
         })
         .collect();
     let summary = matches!(read_minutes(folder, shell.language()), Read::Present(_));
@@ -170,7 +171,7 @@ pub(crate) async fn summary_sent(
         .cloned()
         .ok_or_else(|| shell.told(Failure::Unexpected, "no such destination"))?;
     let meeting = named::read(&folder).unwrap_or_else(|| name.clone());
-    let (kind, at) = (kept.kind.as_str(), folder.clone());
+    let (kind, at, set_up) = (kept.kind.as_str(), folder.clone(), kept.set_up.clone());
     tracing::info!(kind, "shell.summary_sending");
     let outcome = tauri::async_runtime::spawn_blocking(move || -> Result<sending::Outcome, String> {
         let address = destinations::address(&kept.name)?.ok_or_else(|| "the destination's address is not in the keyring".to_string())?;
@@ -189,6 +190,7 @@ pub(crate) async fn summary_sent(
         &meeting,
         sending::Sent {
             destination: destination.clone(),
+            set_up: Some(set_up),
             at,
             outcome: outcome.clone(),
         },

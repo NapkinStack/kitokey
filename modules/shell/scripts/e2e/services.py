@@ -562,6 +562,19 @@ def summary_sent(now: dt.datetime) -> None:
         browser.execute_script("return window.__TAURI__.core.invoke('title_saved', {name: arguments[0], title: 'Point budget'})", written.name)
         page(written)
         check("renamed, the meeting keeps its sends", len(browser.execute_script(listed)) == 2, browser.execute_script(listed))
+        # Removed, then set up again under its name with another address: what was agreed to was the first address (#1161).
+        browser.execute_script("window.__TAURI__.core.invoke('destination_forgotten', {name: '#équipe'})"
+                               ".then(() => window.__TAURI__.core.invoke('destination_added', {kind: 'discord', name: '#équipe', address: arguments[0]}))"
+                               ".then(() => { window.set_up_again = true; })", f"https://discord.example/api/webhooks/2/{secret}")
+        wait_for(browser, lambda b: b.execute_script("return window.set_up_again === true"), 10)
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: not b.find_elements(By.ID, "send-open"), 10)
+        page(written)
+        anew = send("#équipe")
+        check("a destination set up again under the same name with another address: its first send says what leaves and where, again (#1161)",
+              anew is not None and "#équipe" in anew, anew)
+        after = send("#équipe")
+        check("sent to once, the next goes at once (#1161)", after is None, after)
         # Marked confidential after: the switch says where the summary already went; no send offered.
         browser.find_element(By.ID, "confidential-switch").click()
         tip = "return document.getElementById('confidential-left-tip')?.textContent ?? ''"
