@@ -1,5 +1,6 @@
 """The window's e2e: window (moved from e2e_window.py, D234)."""
 from __future__ import annotations
+import base64
 import contextlib
 import datetime as dt
 import json
@@ -15,8 +16,10 @@ from selenium.common.exceptions import NoSuchElementException, NoSuchWindowExcep
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.options import ArgOptions
 from selenium.webdriver.remote.client_config import ClientConfig
+from selenium.webdriver.remote.command import Command
 from urllib3.exceptions import HTTPError, ReadTimeoutError
 from e2e import report
+from e2e.bar_finished import wait_finished
 from e2e.report import check
 from e2e.standins import BINARY, BROWSER, EXPORTER, HEARING, RECORDER, SENDER, SUMMARY, WORK, list_served
 
@@ -314,6 +317,17 @@ class Window:
             self.browser.find_element = find_in_its_tab
         if findings is not None:
             self.browser.find_elements = find_all_in_their_tab
+        # Every click, pointer move and capture waits here for the recording bar to have finished growing (#1398, #1854).
+        asked = getattr(self.browser, "execute", None)
+
+        def execute(command, params=None):
+            pointed = command == Command.W3C_ACTIONS and "pointerMove" in str(params)
+            if pointed or command in (Command.CLICK_ELEMENT, Command.SCREENSHOT):
+                wait_finished(self.browser, lambda: base64.b64decode(asked(Command.SCREENSHOT)["value"]))
+            return asked(command, params)
+
+        if asked is not None:
+            self.browser.execute = execute
         # Whichever window opened: the small one at rest, or the full one's sections named.
         wait_for(self.browser, lambda b: b.find_elements(By.ID, "small-record") or b.execute_script("return (document.getElementById('settings-link').getAttribute('aria-label') || '') !== ''"))
         return self.browser

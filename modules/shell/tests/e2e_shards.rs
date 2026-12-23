@@ -9,8 +9,8 @@ use std::{collections::HashMap, fs, process::Command};
 /// The most a shard is planned for, in seconds: `e2e.sh`'s 1200 s less a margin (#1413).
 const PLANNED_AT_MOST: f64 = 1000.0;
 
-/// The window's shards a full run plays, as `e2e_sharded.sh` and `headless.sh` default to (#1464).
-const SHARDS: usize = 4;
+/// The window's shards a full run plays, as `e2e_sharded.sh` and `headless.sh` default to (#1464, #1843).
+const SHARDS: usize = 5;
 
 #[test]
 fn a_full_run_plays_the_shards_planned_here() {
@@ -22,6 +22,51 @@ fn a_full_run_plays_the_shards_planned_here() {
             "scripts/{script} does not default to {SHARDS} shards"
         );
     }
+}
+
+/// Shards played on several machines are one run only when each played the commit judged.
+#[test]
+fn a_shard_played_at_another_commit_is_not_judged() {
+    let there = tempfile::tempdir().unwrap();
+    let scripts = there.path().join("scripts");
+    fs::create_dir(&scripts).unwrap();
+    for script in ["e2e_sharded.sh", "e2e_shards.py", "e2e_window.py", "e2e_times.txt"] {
+        fs::copy(format!("{}/scripts/{script}", env!("CARGO_MANIFEST_DIR")), scripts.join(script)).unwrap();
+    }
+    let git = |args: &[&str]| {
+        let done = Command::new("git").current_dir(there.path()).args(args).output().unwrap();
+        assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+        String::from_utf8(done.stdout).unwrap()
+    };
+    git(&["init", "-q"]);
+    git(&[
+        "-c",
+        "user.name=a",
+        "-c",
+        "user.email=a@b",
+        "commit",
+        "-q",
+        "--no-verify",
+        "--allow-empty",
+        "-m",
+        "one",
+    ]);
+    let shards = there.path().join(".evidence/shards");
+    for (number, commit) in [("0", git(&["rev-parse", "HEAD"])), ("3", "another\n".into())] {
+        fs::create_dir_all(shards.join(number)).unwrap();
+        fs::write(shards.join(number).join("commit"), commit).unwrap();
+    }
+    let judged = Command::new("bash")
+        .arg(scripts.join("e2e_sharded.sh"))
+        .arg("judge")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&judged.stdout);
+    assert_eq!(judged.status.code(), Some(1), "{said}");
+    assert!(
+        said.starts_with("e2e: FAILED — shard 3 was played at another, judged at "),
+        "{said}"
+    );
 }
 
 #[test]
