@@ -210,7 +210,8 @@ async function redoDialog(session, words, step, corrected = false) {
       const chosen = { ...own, [step]: modelValue(step, picks[way]) === modelValue(step, settings) ? null : picks[way] };
       if (JSON.stringify(chosen) !== JSON.stringify(own)) {
         await window.__TAURI__.core.invoke("meeting_models_chosen", { name, chosen });
-        pageOffered = null;
+        // The page's lists, still drawn, share this object: they keep this choice too, until the page is read anew.
+        if (pageOffered?.name === name) Object.assign(pageOffered, { own: chosen, asked: null });
       }
       await (writing
         ? window.__TAURI__.core.invoke("minutes_redo", { name, provider: null, model: null, format: formatChosen() })

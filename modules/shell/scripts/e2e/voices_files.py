@@ -14,7 +14,7 @@ from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, layout_audit, shot_themed
 from e2e.page import press
 from e2e.report import check
-from e2e.standins import WORK
+from e2e.standins import LLM_MODEL, WORK
 from e2e.window import Window, playable, session, wait_for
 
 
@@ -59,7 +59,7 @@ def voices_files_asked(now: dt.datetime) -> None:
     the files here, a meeting whose number is kept is told. Settings' voices card holds the same control (D223). Axe in French light and English dark, the layout audit (D157)."""
     print("EE. the voices' files downloaded on their button alone, then every meeting whose number is kept told (#1795)")
     bodies = {"seg.onnx": os.urandom(90_000), "emb.onnx": os.urandom(240_000)}
-    others = {"model.bin": os.urandom(1_000), "Qwen3-8B-Q4_K_M.gguf": os.urandom(120_000)}
+    others = {"model.bin": os.urandom(1_000), LLM_MODEL: os.urandom(120_000)}
     asked, serving = [], {"seconds": 0.0, "cut": False}
     # A file held after its first 30 kB until the scene lets it go: what the page says meanwhile is never a race.
     gates: dict[str, threading.Event] = {}
@@ -120,7 +120,7 @@ def voices_files_asked(now: dt.datetime) -> None:
         (models / "ggml-tiny-a.bin").write_bytes(b"\0" * 16)
         window = Window(meetings, language, f'reminder = false\nmodel = "{models / "ggml-tiny-a.bin"}"\n{more}')
         window.env.update(XDG_DATA_HOME=str(data), KITOKEY_SPEECH=str(WORK / "nowhere"), KITOKEY_VOICES=str(TELLER),
-                          KITOKEY_MODEL_PUBLISHED=named["model.bin"], KITOKEY_LLM_PUBLISHED=named["Qwen3-8B-Q4_K_M.gguf"],
+                          KITOKEY_MODEL_PUBLISHED=named["model.bin"], KITOKEY_LLM_PUBLISHED=named[LLM_MODEL],
                           KITOKEY_VOICES_PUBLISHED=f"{named['seg.onnx']};{named['emb.onnx']}")
         asked.clear()
         runs_kept.unlink(missing_ok=True)
@@ -325,7 +325,7 @@ def voices_files_asked(now: dt.datetime) -> None:
         (WORK / "call-hearing").unlink(missing_ok=True)
 
     # Another model asked for too: spared by the voices' « Annuler », then ahead of them.
-    llm = "Qwen3-8B-Q4_K_M.gguf"
+    llm = LLM_MODEL
     window, meetings, models = started("behind", {names[0]: 3})
     serving["seconds"] = 0.5
     every = "window.__TAURI__.core.invoke('first_fetch')"

@@ -277,7 +277,7 @@ pub struct Window {
     pub check_play: &'static str,
     /// « Vérifier le son »'s button that records (D168): a short verb, so that both its buttons hold one line at
     /// 420 px. Shows: « Vérifier le son », as its primary button. When: no recording runs. At most: about 16
-    /// characters; in French the empty window's `ready_record`. Placeholders: none.
+    /// characters; the window's `record_start`. Placeholders: none.
     pub check_record: &'static str,
     /// Shows: « Vérifier le son », as a status. When: test sound heard. At most: no limit.
     /// Placeholders: none.
@@ -540,7 +540,7 @@ pub fn window(language: Language) -> Window {
             check_unavailable: "Unavailable",
             check_bluetooth: "While this panel is open, your Bluetooth headset switches to call mode (lower sound quality). It goes back to normal when you close it.",
             check_play: "Play a test sound",
-            check_record: "Start recording",
+            check_record: "Record",
             check_heard: "Kitokey can hear this computer’s sound.",
             check_not_heard: "Kitokey didn’t hear the test sound. Make sure sound is playing from this computer, not another device, then try again.",
             check_call: "A call is using the microphone, so no test sound (the call would hear it). Have someone speak in the call and watch the meter.",

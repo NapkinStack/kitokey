@@ -32,7 +32,7 @@ def first_run_screens(now: dt.datetime) -> None:
     served, model = WORK / "served-first", os.urandom(1_200_000)
     served.mkdir()
     # The default models, 1.5 MB in all: the transcription's, the summary's and the voices' two files (D221).
-    others = {"Qwen3-8B-Q4_K_M.gguf": os.urandom(200_000), "seg.onnx": os.urandom(50_000), "emb.onnx": os.urandom(50_000)}
+    others = {LLM_MODEL: os.urandom(200_000), "seg.onnx": os.urandom(50_000), "emb.onnx": os.urandom(50_000)}
     for name, body in {"model.bin": model, **others}.items():
         (served / name).write_bytes(body)
     asked = []
@@ -80,7 +80,7 @@ def first_run_screens(now: dt.datetime) -> None:
         meetings.mkdir()
         window = Window(meetings, locale, small=True, welcomed=False, args=args)
         window.env.update(XDG_DATA_HOME=str(WORK / f"data-first-screens-{name}"), KITOKEY_SPEECH=str(WORK / "nowhere"),
-                          KITOKEY_MODEL_PUBLISHED=named["model.bin"], KITOKEY_LLM_PUBLISHED=named["Qwen3-8B-Q4_K_M.gguf"],
+                          KITOKEY_MODEL_PUBLISHED=named["model.bin"], KITOKEY_LLM_PUBLISHED=named[LLM_MODEL],
                           KITOKEY_VOICES_PUBLISHED=f"{named['seg.onnx']};{named['emb.onnx']}")
         return window
 

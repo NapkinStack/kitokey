@@ -1,5 +1,6 @@
 """The window's e2e: window (moved from e2e_window.py, D234)."""
 from __future__ import annotations
+import base64
 import contextlib
 import datetime as dt
 import json
@@ -15,10 +16,12 @@ from selenium.common.exceptions import NoSuchElementException, NoSuchWindowExcep
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.options import ArgOptions
 from selenium.webdriver.remote.client_config import ClientConfig
+from selenium.webdriver.remote.command import Command
 from urllib3.exceptions import HTTPError, ReadTimeoutError
 from e2e import report
+from e2e.bar_finished import wait_finished
 from e2e.report import check
-from e2e.standins import BINARY, BROWSER, EXPORTER, HEARING, RECORDER, SENDER, SUMMARY, WORK, list_served
+from e2e.standins import BINARY, BROWSER, EXPORTER, HEARING, MEMORY, RECORDER, SENDER, SUMMARY, WORK, list_served
 
 
 # A setting's tab chosen when it is not (D123): the tab of the panel that holds the element, clicked. Asked by its
@@ -254,6 +257,8 @@ class Window:
         self.env = dict(os.environ, HOME=str(WORK), XDG_CONFIG_HOME=str(config), XDG_DATA_HOME=str(WORK / "data"), XDG_STATE_HOME=str(WORK / "state"), LANGUAGE="")
         # A keyring of the scenario's, never the user's own.
         self.env.update(LANG=language, LC_ALL=language, KITOKEY_KEYRING="memory", KITOKEY_SUMMARY=str(SUMMARY), KITOKEY_EXPORT=str(EXPORTER), KITOKEY_TRANSCRIPTION=str(HEARING), KITOKEY_CAPTURE=str(RECORDER), KITOKEY_SEND=str(SENDER), KITOKEY_BROWSER=str(BROWSER))
+        # As much memory wherever it is played: it decides which model is recommended (D226).
+        self.env.update(KITOKEY_MEMORY=str(MEMORY))
         # The list of models Settings read again as they open: served here, never the published one (#1816).
         self.env.update(KITOKEY_REGISTRY=list_served().address)
         # The scenario's own, last: Kitokey's own engine stood in (`own_engine`), a stand-in's address.
@@ -314,8 +319,19 @@ class Window:
             self.browser.find_element = find_in_its_tab
         if findings is not None:
             self.browser.find_elements = find_all_in_their_tab
+        # Every click, pointer move and capture waits here for the recording bar to have finished growing (#1398, #1854).
+        asked = getattr(self.browser, "execute", None)
+
+        def execute(command, params=None):
+            pointed = command == Command.W3C_ACTIONS and "pointerMove" in str(params)
+            if pointed or command in (Command.CLICK_ELEMENT, Command.SCREENSHOT):
+                wait_finished(self.browser, lambda: base64.b64decode(asked(Command.SCREENSHOT)["value"]))
+            return asked(command, params)
+
+        if asked is not None:
+            self.browser.execute = execute
         # Whichever window opened: the small one at rest, or the full one's sections named.
-        wait_for(self.browser, lambda b: b.find_elements(By.ID, "small-record") or b.execute_script("return (document.getElementById('settings-link').getAttribute('aria-label') || '') !== ''"))
+        wait_for(self.browser, lambda b: b.find_elements(By.ID, "small-record") or b.execute_script("return document.getElementById('settings-link').textContent !== ''"))
         return self.browser
 
     def start_driver(self) -> int:

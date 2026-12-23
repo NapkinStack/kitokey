@@ -2,6 +2,8 @@
 //! shipped, and a list that does not read as one is refused whole — in a pull request by these
 //! tests, and in Kitokey by the same reading.
 
+mod shell_sources;
+
 use kitokey_shell::model;
 use kitokey_shell::registry::{self, Good};
 
@@ -19,7 +21,7 @@ fn entry(address: &str, bytes: &str, sha256: &str) -> String {
 #[test]
 fn the_file_in_the_repository_is_the_list_shipped_and_it_reads() {
     let shipped = registry::read(registry::SHIPPED).expect("the list in modules/shell/registry reads");
-    assert_eq!(shipped, registry::shipped());
+    assert_eq!(shipped, registry::shipped().listed);
     assert!(!shipped.is_empty());
     // The default model (ADR-0003) is offered first, said recommended.
     assert_eq!(shipped[0].published, model::DEFAULT);
@@ -134,24 +136,34 @@ fn a_list_larger_than_64_kb_is_refused_before_it_is_read() {
     assert!(registry::read(&text).is_err());
 }
 
-/// The model the local engine writes the minutes with (ADR-0020, D142): named by the list as a
-/// Whisper model is — its address, size and SHA-256, the sum the download is checked against.
+/// The models the local engine writes the minutes with (ADR-0020, D142): each named by the list as a Whisper model is
+/// — its address, size and SHA-256, the sum the download is checked against — and shown under its own file (D224).
 #[test]
-fn the_list_shipped_names_the_local_engine_s_model_with_its_size_and_sum() {
-    let engine = registry::engine(registry::SHIPPED).expect("the list in modules/shell/registry names the engine's model");
-    assert_eq!(model::file(&engine), kitokey_shell::llm::MODEL);
-    assert_eq!(engine.host, "huggingface.co");
-    assert_eq!(engine.bytes, 5_027_783_488);
-    assert_eq!(engine.sha256, "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785");
+fn the_list_shipped_names_each_local_minutes_model_with_its_host_size_and_sum() {
+    let list = registry::shipped();
+    for model in &list.places[0].models {
+        let published = list
+            .named(&model.id)
+            .expect("a model of this computer is read with its file")
+            .published;
+        assert_eq!(model::file(&published), model.id);
+        assert!(registry::HOSTS.contains(&published.host), "{}", published.address);
+        assert_eq!(model.size, registry::Size::Bytes(published.bytes));
+        assert_eq!(published.sha256.len(), 64, "{}", model.id);
+    }
+    for id in ["", "absent.gguf", "ggml-large-v3-turbo-q8_0.bin"] {
+        assert_eq!(list.named(id), None, "{id}");
+    }
 }
 
 #[test]
 fn a_list_naming_no_model_for_the_engine_says_so_and_still_reads_for_whisper() {
     let text = one(&entry("https://huggingface.co/a/b/resolve/main/ggml-x.bin", "1", FINGERPRINT));
-    assert_eq!(registry::engine(&text).unwrap_err(), "the list names no model for the engine");
+    assert_eq!(registry::minutes(&text).unwrap_err(), "the list curates no model on this computer");
     assert!(registry::read(&text).is_ok());
-    let no_size = r#"{"version": 1, "whisper": [], "llm": [{"address": "https://huggingface.co/q.gguf", "bytes": 0, "sha256": "49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f"}]}"#;
-    assert_eq!(registry::engine(no_size).unwrap_err(), "the engine's model: no size");
+    let (llm, services) = curated();
+    let no_size = minutes_list(&llm.replacen(r#""bytes": 5"#, r#""bytes": 0"#, 1), &services);
+    assert_eq!(registry::minutes(&no_size).unwrap_err(), "here, model 1: no size");
 }
 
 /// The voices step's models (ADR-0023, D200): the list's `voices`, each entry its segmentation file
@@ -182,7 +194,11 @@ fn the_list_shipped_names_the_voices_step_s_models_first_entry() {
     assert_eq!(first.threshold, 0.5);
     assert_eq!(first.hint, registry::Hint::Exact);
     // Its files are no Whisper model's, nor each other's.
-    let whisper: Vec<_> = registry::shipped().iter().map(|listed| model::file(&listed.published)).collect();
+    let whisper: Vec<_> = registry::shipped()
+        .listed
+        .iter()
+        .map(|listed| model::file(&listed.published))
+        .collect();
     for file in [model::file(&first.segmentation), model::file(&first.embedding)] {
         assert!(!whisper.contains(&file), "{file}");
     }
@@ -327,12 +343,6 @@ fn the_list_shipped_curates_three_to_five_minutes_models_for_each_place_one_reco
         unique.dedup();
         assert_eq!(unique.len(), ids.len(), "{}: a model twice", place.place);
     }
-    // On this computer, « Recommended » is the model the engine writes with (ADR-0020).
-    let here = places.iter().find(|place| place.place == "here").unwrap();
-    let engine = registry::engine(registry::SHIPPED).unwrap();
-    let recommended = here.models.iter().find(|model| model.recommended).unwrap();
-    assert_eq!(recommended.id, model::file(&engine));
-    assert_eq!(recommended.size, registry::Size::Bytes(engine.bytes));
 }
 
 #[test]
@@ -419,9 +429,8 @@ fn a_curated_model_without_its_speed_quality_or_size_or_a_place_without_one_reco
     for (what, llm, services) in refused {
         let text = minutes_list(&llm, &services);
         assert!(registry::minutes(&text).is_err(), "{what} should be refused: {text}");
-        // The list still reads for Whisper and for the engine's model.
+        // The list still reads for Whisper.
         assert!(registry::read(&text).is_ok(), "{what}");
-        assert!(registry::engine(&text).is_ok(), "{what}");
     }
 }
 
@@ -477,18 +486,6 @@ fn recommended_on_this_computer_is_the_largest_recommended_model_the_memory_hold
     );
 }
 
-/// The model chosen on this computer, fetched as itself (D224): never « Recommended » under another's name.
-#[test]
-fn each_of_this_computer_s_models_is_published_under_its_own_file_and_no_other_is() {
-    for id in ["Qwen3-4B-Q4_K_M.gguf", "Qwen3-8B-Q4_K_M.gguf", "Qwen3-14B-Q4_K_M.gguf"] {
-        let published = registry::engine_named(registry::SHIPPED, id).unwrap();
-        assert!(published.address.ends_with(id), "{id}: {}", published.address);
-    }
-    for id in ["", "absent.gguf", "ggml-large-v3-turbo-q8_0.bin"] {
-        registry::engine_named(registry::SHIPPED, id).expect_err(id);
-    }
-}
-
 #[test]
 fn with_one_model_recommended_it_is_recommended_whatever_the_memory() {
     let (llm, services) = curated();
@@ -508,41 +505,23 @@ fn the_list_shipped_says_the_memory_each_local_model_needs_and_the_first_start_f
         "{:?}",
         here.models
     );
-    // Three, from Qwen's official repositories (the decider, 2026-12-22). The memory each needs is calculated: its file,
-    // its whole context (40 960 tokens; ADR-0020 says the bytes a token) and 3 GB for the system and the engine, rounded up to 0.1 GB.
-    let needs = |bytes: u64, a_token: u64| (bytes + 40_960 * a_token + 3_000_000_000).div_ceil(100_000_000) * 100_000_000;
-    let listed: Vec<_> = here
-        .models
-        .iter()
-        .map(|model| (model.id.as_str(), model.memory.unwrap(), model.recommended, model.graphics))
-        .collect();
-    assert_eq!(
-        listed,
-        [
-            ("Qwen3-8B-Q4_K_M.gguf", needs(5_027_783_488, 147_456), true, None),
-            ("Qwen3-4B-Q4_K_M.gguf", needs(2_497_280_256, 147_456), true, None),
-            ("Qwen3-14B-Q4_K_M.gguf", needs(9_001_752_960, 163_840), false, Some(16)),
-        ]
-    );
-    // A computer sold with 16 GB, less what its graphics keep, is recommended Qwen3-8B; one with 8 GB, Qwen3-4B;
-    // Qwen3-14B is chosen by the person alone.
-    for (memory, id) in [
-        (64_000_000_000, "Qwen3-8B-Q4_K_M.gguf"),
-        (15_000_000_000, "Qwen3-8B-Q4_K_M.gguf"),
-        (8_000_000_000, "Qwen3-4B-Q4_K_M.gguf"),
-    ] {
-        assert_eq!(registry::recommended(here, memory).id, id, "{memory}");
+    let memory = |model: &registry::Curated| model.memory.unwrap();
+    // Its file at least, and 3 GB for the system and the engine (ADR-0020).
+    for model in &here.models {
+        let registry::Size::Bytes(bytes) = model.size else {
+            panic!("{model:?}")
+        };
+        assert!(memory(model) >= bytes + 3_000_000_000, "{model:?}");
     }
-    // A computer with memory enough fetches the engine's model of ADR-0020 (Qwen3-8B); any other, its own
-    // « Recommended », the memory stood in.
-    assert_eq!(
-        registry::engine_for(registry::SHIPPED, u64::MAX).unwrap(),
-        registry::engine(registry::SHIPPED).unwrap()
-    );
-    for memory in [1, 4_000_000_000, 8_000_000_000, 12_000_000_000, 16_000_000_000] {
-        let fetched = registry::engine_for(registry::SHIPPED, memory).unwrap();
-        assert_eq!(model::file(&fetched), registry::recommended(here, memory).id, "{memory}");
+    // Each recommended one is the machine's from the memory it needs up to what the next one does; the smallest, below.
+    let mut recommended: Vec<_> = here.models.iter().filter(|model| model.recommended).collect();
+    recommended.sort_by_key(|model| memory(model));
+    for (at, model) in recommended.iter().enumerate() {
+        let below = if at == 0 { model } else { recommended[at - 1] };
+        assert_eq!(registry::recommended(here, memory(model)).id, model.id);
+        assert_eq!(registry::recommended(here, memory(model) - 1).id, below.id);
     }
+    assert_eq!(registry::recommended(here, u64::MAX).id, recommended.last().unwrap().id);
 }
 
 #[test]
@@ -550,6 +529,163 @@ fn this_computer_says_its_memory() {
     let memory = registry::this_computer_memory().expect("the system reports the memory it has");
     assert!(memory > 1 << 30, "{memory} bytes");
     // The engine writes with, and the first start fetches, this computer's « Recommended ».
-    let fetched = registry::engine_for(registry::SHIPPED, memory).unwrap();
-    assert_eq!(kitokey_shell::llm::model(), model::file(&fetched));
+    assert_eq!(kitokey_shell::llm::model(), registry::shipped().recommended(memory).id);
+}
+
+/// D241: what an entry says of how its model is started, and the engine it needs.
+fn here_with(field: &str) -> Result<Vec<registry::Place>, String> {
+    let (llm, services) = curated();
+    let llm = llm.replacen(&here("b.gguf", KEYS), &here("b.gguf", &format!("{KEYS}, {field}")), 1);
+    registry::minutes(&minutes_list(&llm, &services))
+}
+
+#[test]
+fn a_local_model_says_its_context_its_sampling_and_whether_it_reasons_or_is_started_as_before() {
+    let local = |field: &str| here_with(field).unwrap()[0].models[1].local.clone().unwrap();
+    let bare = local(r#""a_later_field": 1"#);
+    assert_eq!((bare.context, bare.options.len()), (kitokey_shell::llm::WHOLE_CONTEXT, 0));
+    assert_eq!(local(r#""context": 8192"#).context, 8_192);
+    assert_eq!(local(r#""reasoning": true"#).options, ["--reasoning", "on"]);
+    assert_eq!(local(r#""reasoning": false"#).options, ["--reasoning", "off"]);
+    // Each bound held at its last value; a setting this build does not know is read past.
+    for (said, options) in [
+        (r#""temperature": 0"#, "--temp 0"),
+        (r#""temperature": 2"#, "--temp 2"),
+        (r#""top_p": 1.0"#, "--top-p 1.0"),
+        (r#""min_p": 1"#, "--min-p 1"),
+        (r#""top_k": 0"#, "--top-k 0"),
+        (r#""top_k": 1000"#, "--top-k 1000"),
+        (r#""presence_penalty": -2"#, "--presence-penalty -2"),
+        (r#""presence_penalty": 2.0"#, "--presence-penalty 2.0"),
+        (r#""a_later_one": "x", "top_k": 64"#, "--top-k 64"),
+    ] {
+        assert_eq!(local(&format!(r#""sampling": {{{said}}}"#)).options.join(" "), options);
+    }
+}
+
+#[test]
+fn a_setting_that_is_not_one_refuses_the_list() {
+    for field in [
+        r#""context": 8191"#,
+        r#""context": "40960""#,
+        r#""context": -1"#,
+        r#""reasoning": "off""#,
+        r#""reasoning": null"#,
+        r#""sampling": []"#,
+        r#""sampling": {"temperature": 2.1}"#,
+        r#""sampling": {"temperature": -0.1}"#,
+        r#""sampling": {"temperature": "1 --host 0.0.0.0"}"#,
+        r#""sampling": {"top_p": 1.1}"#,
+        r#""sampling": {"min_p": 1.1}"#,
+        r#""sampling": {"top_k": 1001}"#,
+        r#""sampling": {"top_k": 20.5}"#,
+        r#""sampling": {"presence_penalty": -2.1}"#,
+        r#""sampling": {"presence_penalty": 2.1}"#,
+        r#""engine": "b12774""#,
+        r#""engine": 12774.5"#,
+    ] {
+        assert!(here_with(field).is_err(), "{field}");
+    }
+}
+
+#[test]
+fn a_model_that_needs_a_later_engine_is_left_out_and_the_rest_of_the_list_kept() {
+    let build = kitokey_shell::llm::BUILD;
+    let ids = |field: &str| -> Vec<String> { here_with(field).unwrap()[0].models.iter().map(|model| model.id.clone()).collect() };
+    assert_eq!(ids(&format!(r#""engine": {build}"#)), ["a.gguf", "b.gguf", "c.gguf"]);
+    // Two are left of three: the list is no less a list. What a later engine is told is not this build's to judge.
+    assert_eq!(
+        ids(&format!(r#""engine": {}, "reasoning": "high""#, build + 1)),
+        ["a.gguf", "c.gguf"]
+    );
+    // The only one recommended needs it: the largest left the memory holds is.
+    let (_, services) = curated();
+    let later = format!(r#"{KEYS}, "good": "recommended", "engine": {}"#, build + 1);
+    let llm = [
+        here_needing("a.gguf", 9_000_000_000, &later),
+        here_needing("b.gguf", 7_000_000_000, KEYS),
+        here_needing("c.gguf", 5_000_000_000, KEYS),
+    ];
+    let places = registry::minutes(&minutes_list(&llm.join(", "), &services)).unwrap();
+    for (memory, id) in [(9_000_000_000, "b.gguf"), (6_000_000_000, "c.gguf"), (1, "c.gguf")] {
+        assert_eq!(registry::recommended(&places[0], memory).id, id, "{memory}");
+    }
+    // None is left: no list for this build.
+    let none = [1, 2, 3].map(|at| here_needing(&format!("{at}.gguf"), at, &later)).join(", ");
+    assert!(registry::minutes(&minutes_list(&none, &services)).is_err());
+}
+
+/// D241: a model is changed by the list alone, so nothing else names one of its files.
+#[test]
+fn no_source_names_a_minutes_model_s_file_nor_reads_the_list_shipped_past_the_one_held() {
+    fn files(folder: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(folder).unwrap().map(Result::unwrap) {
+            match entry.path() {
+                path if path.is_dir() => files(&path, found),
+                path => found.push(path),
+            }
+        }
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut found = Vec::new();
+    for folder in ["src", "ui", "tests", "scripts"] {
+        files(&root.join(folder), &mut found);
+    }
+    let places = registry::shipped().places;
+    let names: Vec<&str> = places[0].models.iter().map(|model| model.id.as_str()).collect();
+    assert!(names.len() >= 3 && found.len() > 100, "{names:?}, {} files", found.len());
+    let mut wrong = Vec::new();
+    for file in found {
+        // A picture or a compiled script holds no sentence of ours.
+        let Ok(text) = std::fs::read_to_string(&file) else { continue };
+        wrong.extend(
+            names
+                .iter()
+                .filter(|name| text.contains(**name))
+                .map(|name| format!("{}: {name}", file.display())),
+        );
+        let shipped = text.contains("registry::SHIPPED") || text.contains("registry::shipped(");
+        if file.starts_with(root.join("src")) && !file.ends_with("registry.rs") && shipped {
+            wrong.push(format!("{}: the list shipped", file.display()));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// D241: the kept list is taken up at each start, once the earlier name's folders are carried over and before the
+/// settings, which name the model written with, are read; and a meeting is written within its model's own context.
+/// Read from the source: `main.rs` is the binary's, which no test reaches.
+#[test]
+fn the_kept_list_is_taken_up_at_the_start_and_a_meeting_written_within_its_model_s_context() {
+    let source = shell_sources::shell();
+    let at = |what: &str| source.find(what).unwrap_or_else(|| panic!("no {what} in the shell's sources"));
+    let begun = at("registry::begin(&kept_list(), registry::PUBLIC_KEY);");
+    assert!(at("migrate::carry_over(&places)") < begun && begun < at("autostart::at_start("));
+    // Reading the settings asks the list which model writes: before it is begun, that would begin the shipped one.
+    let before = &source[at("\nfn main() {")..begun];
+    assert!(
+        !before.contains("settings::read("),
+        "the settings are read before the list is begun"
+    );
+    at("shell.llm.address(&model, llm::context_for(&folder, llm::whole(&model)))");
+}
+
+/// D241: the size a screen says is its entry's: no sentence holds one of its own.
+#[test]
+fn no_sentence_says_a_size_of_its_own() {
+    use kitokey_shell::words::{Language, window};
+    for language in [Language::English, Language::French] {
+        let said = serde_json::to_string(&window(language))
+            .unwrap()
+            .replace(['\u{a0}', '\u{202f}'], " ");
+        for unit in [" GB", " Go", " MB", " Mo"] {
+            for (at, _) in said.match_indices(unit) {
+                assert!(
+                    !said[..at].ends_with(|before: char| before.is_ascii_digit()),
+                    "{language:?}: …{}",
+                    &said[at.saturating_sub(20)..at + 3]
+                );
+            }
+        }
+    }
 }

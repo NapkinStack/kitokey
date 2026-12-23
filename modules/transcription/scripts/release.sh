@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# What this module ships: kitokey-transcription, into $NSTACK_DIST. Built for the system KITOKEY_TARGET
+# What this module ships: kitokey-transcription and kitokey-voices, into $NSTACK_DIST. Built for the system KITOKEY_TARGET
 # names — in a container of that system (containers/<target>.Containerfile), so that it links the
 # libraries that system has, never this machine's (D27); unset, for this machine.
 set -euo pipefail
@@ -14,6 +14,9 @@ exe=; [ "${OS:-}" = Windows_NT ] && exe=.exe
 [ -n "$exe" ] && export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-C:/kt}
 # What the program owes its crates' authors goes beside it, for the package to ship (D102).
 cp "$here/THIRD-PARTY-NOTICES.html" "$dist/"
+cp "$here/voices/THIRD-PARTY-NOTICES.html" "$dist/THIRD-PARTY-NOTICES-kitokey-voices.html"
+# Before any build: what is fetched already is only checked.
+bash "$here/scripts/fetch.sh"
 # The processors it is built for: .cargo/config.toml, read by every build of the module.
 # On the graphics card — a tenth of the meeting's length on the decider's laptop —, on the
 # processor where no card answers (ADR-0003): Vulkan on Linux and on Windows, where windows-app.yml
@@ -30,9 +33,12 @@ if [ -z "$target" ]; then
     (cd "$here" && cargo clean --release -p whisper-rs-sys && cargo build --locked --release ${features[@]+"${features[@]}"})
   fi
   cp "${CARGO_TARGET_DIR:-$here/target}/release/kitokey-transcription$exe" "$dist/"
-  # The voices program (D199), a crate of its own: built and its binding tried on this system, its
-  # sherpa-onnx archive checked against voices/sherpa-onnx.sha256. Not shipped until the shell starts it (D200).
-  (cd "$here/voices" && bash scripts/fetch-sherpa-onnx.sh && CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$here/voices/target}/voices" cargo test --locked --release) || exit 1
+  # The voices program (D199), a crate of its own; the one left is tried on this system (D244).
+  voices=${CARGO_TARGET_DIR:-$here/voices/target}/voices
+  (cd "$here/voices" && CARGO_TARGET_DIR=$voices cargo build --locked --release)
+  cp "$voices/release/kitokey-voices$exe" "$dist/"
+  (cd "$here/voices" && KITOKEY_VOICES_PROGRAM=$dist/kitokey-voices$exe CARGO_TARGET_DIR=$voices \
+    cargo test --locked --release --test binding)
   # On a Mac, Apple's SpeechAnalyzer through a Swift program of its own, beside it (D42, ADR-0012).
   if [ "$(uname -s)" = Darwin ]; then
     swift build -c release --package-path "$here/speech"
@@ -41,7 +47,7 @@ if [ -z "$target" ]; then
   exit 0
 fi
 recipe=$here/containers/$target.Containerfile
-[ -f "$recipe" ] || { echo "release: kitokey-transcription is not built for '$target' (containers/*.Containerfile)" >&2; exit 2; }
+[ -f "$recipe" ] || { echo "release: transcription is not built for '$target' (containers/*.Containerfile)" >&2; exit 2; }
 image=kitokey-build-transcription:$target
 podman build -q -t "$image" -f "$recipe" "$here/containers" >/dev/null
 # Kept between releases, outside the repository: the build — one per image, so that another
@@ -51,7 +57,7 @@ built=$cache/transcription-$(podman image inspect -f '{{.Id}}' "$image" | cut -c
 mkdir -p "$built" "$cache/registry"
 # No relabelling of what is mounted (`:Z` would relabel the files in place): labels left alone;
 # the source seen through a throwaway layer (`:O`): what a build writes there never reaches it.
-podman run --rm --security-opt label=disable -v "$here:/src:O" -v "$built:/target" \
-  -v "$cache/registry:/opt/cargo/registry" -e CARGO_TARGET_DIR=/target -w /src "$image" \
-  cargo build --locked --release -q "${features[@]}"
-cp "$built/release/kitokey-transcription" "$dist/"
+# In the container, this script again, for the machine it then is: one way to build, on every system.
+podman run --rm --security-opt label=disable -v "$here:/src:O" -v "$built:/target" -v "$dist:/dist" \
+  -v "$cache/registry:/opt/cargo/registry" -e CARGO_TARGET_DIR=/target -e NSTACK_DIST=/dist -e KITOKEY_VERSION \
+  -w /src "$image" bash scripts/release.sh

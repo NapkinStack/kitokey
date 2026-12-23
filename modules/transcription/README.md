@@ -147,7 +147,14 @@ crate the program links, with every feature, under its licence's text — and wh
 ggml's MIT notice under whisper-rs-sys, which builds them in. It is made with cargo-about from
 `about.toml`, whose `accepted` list refuses any other licence, GPL among them, and committed;
 `tests/notices.rs` is red once it no longer names the crates the program links, and `about.toml`'s
-header gives the two commands that make it again.
+header gives the two commands that make it again. The voices program's own page,
+`THIRD-PARTY-NOTICES-kitokey-voices.html` in `dist/`, adds the C and C++ libraries inside sherpa-onnx's
+archive, ONNX Runtime's third parties among them (D244): `voices/scripts/notices.py` makes it, from
+the texts copied in `voices/notices/`, and `voices/tests/notices.rs` is red once the archive changes.
+
+`release` leaves both programs, and ends by running the `kitokey-voices` it leaves on models that do
+not exist: sherpa-onnx's own refusal says that the library is inside. It needs no network once
+`scripts/fetch.sh` ran, given vendored crates: a source package runs that script before it is packed.
 
 The voices program, `kitokey-voices` (ADR-0023, D199), is a crate of its own in `voices/`, built
 on this crate's library without Whisper (`default-features = false`): whisper.cpp and sherpa-onnx
@@ -156,18 +163,63 @@ are never linked into one program. It binds sherpa-onnx through k2-fsa's own cra
 onnxruntime from k2-fsa's releases. That archive is taken from `voices/.archives/`, filled by
 `voices/scripts/fetch-sherpa-onnx.sh`, and `voices/build.rs` fails the build unless its SHA-256 is
 the one `voices/sherpa-onnx.sha256` records — as ADR-0003 pinned whisper.cpp. A new sherpa-onnx
-version changes the crate's version, the three sums and the archives' names together.
+version changes the crate's version, the three sums, the archives' names and the notices together.
 
-**The voices by a service** (D238, `voices/src/online.rs`): pyannoteAI instead of sherpa-onnx, the
-shell having asked the person to agree first. The call's track and the number of voices leave, over
-TLS unless the service is this computer. The service is asked to delete the sound and the result
-once they are read; what it refuses to delete, or a step killed midway, it deletes itself within 48
-and 24 hours. The `written` line says how many `voices` it told, which may not be the number asked;
-the `failed` line has the `code` of `transcript/v1`'s table when a person acts on the cause.
+### The voices by a service
+
+Instead of sherpa-onnx, any service that answers `<address>/audio/transcriptions` with its voices (D240,
+`voices/src/online.rs`), the shell having asked the person to agree first:
 
 ```bash
-kitokey-voices <session-folder> --provider https://api.pyannote.ai --model precision-3
+kitokey-voices <session-folder> --provider https://openrouter.ai/api/v1 --model <name>
+kitokey-voices --test --provider https://openrouter.ai/api/v1 --model <name>   # speech of its own, no meeting
 ```
+
+- **The key**, if the service wants one, is read from `KITOKEY_PROVIDER_KEY`, sent as a bearer token and written
+  nowhere. The address needs TLS unless it is this computer's, and holds no query, user nor key.
+- **What leaves**, in one request: the call's track, the model, and the fields that ask for voices. Never the
+  microphone's track, a name, a title, the context, the language nor the transcript. A number of 1 sends nothing.
+- **The sound is FLAC**, sample for sample, and WAV at Mistral's address, whose pages do not name FLAC. The number of
+  voices goes to Together's address alone, the only one read whose pages take it.
+- **The voices come back** on `words[]`, `speaker_segments[]` or `segments[]`, the first that names one. Pieces of one
+  voice up to 0.8 s apart are one turn. The service's own text of the call is kept, said and logged nowhere.
+- **Nothing is sent again by itself.** After a failure `voices.json` keeps the number given; run again, it tells.
+
+The output's lines are JSON. On a meeting, in this order:
+
+- `hearing`, with `model` and `engine`, the service's host with its port when the address gives one: the step begins.
+  Nothing has left yet, and nothing may.
+- `sending`, with the same `engine`: written once the sound is encoded and its size allowed, just before the request.
+  From it on, some of the call may be at the service: a service that refuses on the request's head has received none
+  of it. Never written when no request is made: for a number of 1, or a sound over the size.
+- `written`, whose `voices` says how many were told, which may not be the number given. `voices.json` then names the
+  same `engine`; before, it holds the number alone.
+
+Stopped by SIGTERM or killed, even while the sound is leaving, the program ends at once: the connection is closed,
+nothing more is said and `voices.json` is as it was.
+
+A call's sound beyond a mebibyte waits up to a second for the service to say it may come (`Expect: 100-continue`), so
+that a refusal on the request's head is read and nothing is sent. Refused later, by a connection closed while the sound
+leaves, it is `provider.unreachable`: the service's reason is lost with the connection.
+
+`--test` writes no file, and no line when a voice is told. When either fails, it ends with exit code 1, one sentence
+on the error stream, and as its last line:
+
+```json
+{"event": "failed", "code": "provider.no_voices"}
+```
+
+| `code` | When | Whose |
+|---|---|---|
+| `provider.no_voices` | The answer was read whole and tells no voice | This program's own |
+| `provider.too_long` | HTTP 413; HTTP 400 of type `invalid_request_prompt_too_long`; or a sound over the size the service documents (25 MB at OpenRouter, 80 MB at Together, 2 GB at Mistral), which is then not sent | This program's own |
+| `provider.refused_request` | Any other HTTP 400 or 422. No cause is named: the model may tell no voices, or the call may be too long. The service's own words are in the log alone | This program's own |
+| `provider.too_slow` | No answer in time: a minute beyond twice the track. HTTP 408, 504 and 524 too, **where `transcript/v1` says `provider.failed` or `provider.down`** | `transcript/v1`'s |
+| `provider.failed` | An answer that cannot be read. A voice without its times too, **where `transcript/v1` says `provider.no_times`**, which this program never says | `transcript/v1`'s |
+| `provider.unreachable`, `provider.refused_key`, `provider.no_credit`, `provider.too_many`, `provider.down`, `provider.unknown_model`, `provider.redirected`, `settings.invalid` | As [its table](../../contracts/transcript/v1/README.md) says | `transcript/v1`'s |
+
+A failure with no `code` has a cause no choice of a service changes: the folder is no session, its transcript is not
+complete, no number was given.
 
 ## Contracts
 

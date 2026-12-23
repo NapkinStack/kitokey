@@ -142,9 +142,9 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
     }).catch(() => {});
   }
   // The header's gesture, as the board has it: start or stop, with the shortcut beside.
-  // The sidebar's secondary actions: icons, each with its tooltip and its name; the header's one
-  // action stays the recording's (D69, D89).
-  for (const [id, glyph, name] of [["free-link", "hard-drive", words.free], ["small-link", "picture-in-picture-2", words.small], ["settings-link", "settings", words.settings]]) {
+  // The sidebar's secondary actions: icons, each with its tooltip and its name (D69, D89); Settings in words, and the
+  // recording's microphone at rest, its dot while it runs (D246, D218's board 1).
+  for (const [id, glyph, name] of [["free-link", "hard-drive", words.free], ["small-link", "picture-in-picture-2", words.small]]) {
     const button = document.getElementById(id);
     if (!button.firstChild) button.append(icon(glyph));
     button.title = name;
@@ -152,9 +152,14 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   }
   // D128: Settings' and the recording's own shortcuts, in the tooltip and to a screen reader.
   const settingsLink = document.getElementById("settings-link");
+  // Drawn once, its words alone changed after: a click that also brings the window back keeps what it pressed.
+  if (!settingsLink.firstChild) settingsLink.append(icon("sliders-vertical"), element("span"));
+  settingsLink.querySelector("span").textContent = words.settings;
   settingsLink.title = `${words.settings} (${keysHeld()[2]})`;
   settingsLink.setAttribute("aria-keyshortcuts", "Control+Comma");
-  document.getElementById("record").setAttribute("aria-keyshortcuts", "Control+R");
+  const record = document.getElementById("record");
+  if (!record.querySelector(".glyph")) record.prepend(icon("mic"));
+  record.setAttribute("aria-keyshortcuts", "Control+R");
   singleKeys = single_keys;
   document.getElementById("free-link").hidden = sessions.length === 0;
   // At rest too: the small window is the user's to choose (D35).
@@ -209,7 +214,7 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   if (!plain) emptyPictured?.remove();
   else if (!emptyPictured) document.getElementById("none").before(emptyPicture());
   // Its words the sidebar's; its style the view's one primary action, the sidebar's then secondary (paintLead, D206).
-  document.getElementById("empty-record").textContent = ready ? words.ready_record : words.record_start;
+  document.getElementById("empty-record").textContent = words.record_start;
   document.getElementById("empty-record").hidden = recording || unreadable;
   // The example a newcomer tries (D126); its voices' licence is in the package's notices. A leading glyph, Lucide's
   // sparkles as the first run's summary written, says it is an action (D171; Linear's and Notion's empty states).

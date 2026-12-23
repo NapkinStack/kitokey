@@ -84,6 +84,7 @@ settings_narrow_without_model 3.4
 appearance_chosen 9.0
 focus_kept 45.9
 settings_tabbed 7.9
+settings_menu_beside 16.9
 focus_swept_fr 508.6
 focus_swept_en 508.6
 meeting_actions_bar 8.9

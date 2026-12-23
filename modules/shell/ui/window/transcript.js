@@ -600,7 +600,10 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
             await window.__TAURI__.core.invoke("transcript_corrected", { name: nameOf(session), track: segment.track, start: segment.start, text: field.value });
             said_.textContent = "";
             if (!said.querySelector(".edited")) said.append(element("span", "edited", words.corrected));
-            leave(field.value.replace(/[\r\n]+/g, " ").trim());
+            // The line the page holds too: what a copy and a date take, what « Refaire » warns of, before any redraw.
+            segment.text = field.value.replace(/[\r\n]+/g, " ").trim();
+            segment.edited = new Date().toISOString();
+            leave(segment.text);
           } catch (why) {
             said_.textContent = fill(words.correction_failed, why);
             leave(null);

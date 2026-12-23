@@ -114,18 +114,18 @@ fn voices_here() -> Option<telling::Model> {
     telling::here(&listed?, &models_folder())
 }
 
-/// The voices step's model as the list ships it — or, for whoever tries Kitokey, its two files as
+/// The voices step's model as the list held names it — or, for whoever tries Kitokey, its two files as
 /// `KITOKEY_VOICES_PUBLISHED` names them, segmentation then embedding, separated by `;`.
 pub(crate) fn voices_listed() -> Option<registry::Voices> {
-    let shipped = registry::voices(registry::SHIPPED).ok()?.into_iter().next()?;
+    let listed = registry::list().voices.clone();
     let Ok(named) = std::env::var("KITOKEY_VOICES_PUBLISHED") else {
-        return Some(shipped);
+        return Some(listed);
     };
     let (segmentation, embedding) = named.split_once(';')?;
     Some(registry::Voices {
         segmentation: published_from(segmentation)?,
         embedding: published_from(embedding)?,
-        ..shipped
+        ..listed
     })
 }
 
