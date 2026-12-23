@@ -4,7 +4,7 @@
 //! The minutes exist whole or not at all: an answer that is not minutes is refused before a
 //! byte is written, and the file takes its name only once it is complete.
 
-use std::{fs, io, path::Path};
+use std::{collections::BTreeMap, fs, io, path::Path};
 
 pub mod log;
 pub mod provider;
@@ -21,6 +21,8 @@ pub struct Segment {
     pub start: f64,
     pub end: f64,
     pub text: String,
+    /// Its voice, told or given, as `speakers.json` keys it: `<track>/<voice>`; none, not known.
+    pub voice: Option<String>,
 }
 
 /// Why something a file or a provider gave was refused: one sentence, for the user — and,
@@ -93,11 +95,13 @@ pub fn read_transcript(text: &str) -> Result<Vec<Segment>, Refused> {
         // A segment is known by its speaker and its start: said twice, it is read once.
         // Adding zero makes the two zeros one: -0.0 and 0.0 are the same start.
         if known.insert((speaker == "me", (start + 0.0).to_bits())) {
+            let track = value["track"].as_str().unwrap_or(if speaker == "me" { "local" } else { "remote" });
             segments.push(Segment {
                 speaker: speaker.into(),
                 start,
                 end,
                 text: text.into(),
+                voice: value["voice"].as_str().map(|voice| format!("{track}/{voice}")),
             });
         }
     }
@@ -320,12 +324,22 @@ fn kept(word: &str) -> &'static str {
     Box::leak(word.to_owned().into_boxed_str())
 }
 
-/// The names a person gave the meeting's two sides (#1205), as `speakers.json` of `session-audio/v3` holds them;
-/// none, the side keeps the transcript's word alone. No producer tells voices apart yet: their names are not read.
+/// The names a person gave the meeting's two sides and its voices (#1205), as `speakers.json` of `session-audio/v3`
+/// holds them; none, the line keeps the transcript's word alone.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Names {
     pub me: Option<String>,
     pub others: Option<String>,
+    /// Keyed as [`Segment::voice`].
+    pub voices: BTreeMap<String, String>,
+}
+
+impl Names {
+    /// The name a line takes: its voice's, else its side's.
+    fn of(&self, segment: &Segment) -> Option<&String> {
+        let side = if segment.speaker == "me" { &self.me } else { &self.others };
+        segment.voice.as_ref().and_then(|voice| self.voices.get(voice)).or(side.as_ref())
+    }
 }
 
 /// The rule said with the names, after the one on the transcript's two words (#1205).
@@ -347,16 +361,18 @@ pub fn speakers(folder: &Path) -> Names {
     else {
         return Names::default();
     };
-    let name = |key: &str| {
-        object
-            .get(key)
-            .and_then(serde_json::Value::as_str)
-            .filter(|name| allowed(name))
-            .map(str::to_string)
-    };
+    let read = |value: &serde_json::Value| value.as_str().filter(|name| allowed(name)).map(str::to_string);
+    let name = |key: &str| object.get(key).and_then(read);
     Names {
         me: name("me"),
         others: name("others"),
+        voices: object
+            .get("voices")
+            .and_then(serde_json::Value::as_object)
+            .into_iter()
+            .flatten()
+            .filter_map(|(voice, name)| Some((voice.clone(), read(name)?)))
+            .collect(),
     }
 }
 
@@ -447,7 +463,7 @@ pub fn request_shaped(segments: &[Segment], context: Option<&str>, structure: Op
     asked
 }
 
-/// [`request_in`], each line saying its side's name beside the transcript's word, « me (Sarah) », and one rule saying
+/// [`request_in`], each line saying its voice's name, else its side's, beside the transcript's word, « me (Sarah) », and one rule saying
 /// what that name is (#1205). Without a name, the request is [`request_in`]'s, byte for byte.
 pub fn request_named(segments: &[Segment], context: Option<&str>, structure: Option<&Structure>, names: &Names) -> String {
     let mut asked = String::from(
@@ -531,7 +547,7 @@ pub fn request_named(segments: &[Segment], context: Option<&str>, structure: Opt
     if let Some(context) = context.map(str::trim).filter(|context| !context.is_empty()) {
         asked.push_str(&format!("Context given by the user:\n{context}\n\n"));
     }
-    if (names.me.is_some() || names.others.is_some())
+    if segments.iter().any(|segment| names.of(segment).is_some())
         && let Some(at) = asked.find(AFTER_SIDES)
     {
         asked.insert_str(at + AFTER_SIDES.len(), NAMED);
@@ -539,8 +555,7 @@ pub fn request_named(segments: &[Segment], context: Option<&str>, structure: Opt
     asked.push_str("Transcript:\n");
     for segment in segments {
         let seconds = segment.start as u64;
-        let name = if segment.speaker == "me" { &names.me } else { &names.others };
-        let who = match name {
+        let who = match names.of(segment) {
             Some(name) => format!("{} ({name})", segment.speaker),
             None => segment.speaker.clone(),
         };

@@ -69,8 +69,9 @@ which side — in the room or remote — and who is only talked about. Without i
 meeting talks about was written as the owner of an action.
 
 **Speakers named** — `speakers.json`, written by the shell when the user names a meeting's two sides
-(#1205): each line of the request says the name beside the transcript's word, `me (Sarah)`, and one
-rule says it is the name to write. Without the file, the request is the one sent before.
+or its voices (#1205): each line of the request says its voice's name, else its side's, beside the
+transcript's word, `others (Hugo)`, and one rule says it is the name to write. A meeting without a
+name on any line sends the request sent before.
 
 On the bench's meeting, four of the engine's transcripts, three answers each from the model of
 the example: told of the errors and given a context, the minutes give the support rota — said
