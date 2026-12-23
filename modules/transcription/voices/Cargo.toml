@@ -15,10 +15,14 @@ kitokey-transcription = { path = "..", default-features = false }
 sherpa-onnx = "=2.0.4"
 # As the transcription program writes its own: `made` (RFC 3339), the files, the log.
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+# The call's track sent to a service as FLAC, written by libFLAC as capture keeps it (ADR-0016); no Ogg.
+libflac-sys = { version = "0.3.4", default-features = false, features = ["build-flac"] }
 serde_json = "1.0.154"
 tracing = "0.1.44"
 
 [dev-dependencies]
+# Reads back the FLAC sent to a service, by another library than the one that wrote it (ADR-0016).
+symphonia = { version = "0.6.1", default-features = false, features = ["flac"] }
 tempfile = "3"
 
 [build-dependencies]
