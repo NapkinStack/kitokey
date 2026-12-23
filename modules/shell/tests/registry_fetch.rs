@@ -575,3 +575,151 @@ fn a_signature_whose_time_was_changed_after_it_was_signed_is_refused() {
     let why = registry::fetch(&served.address, Some(&key.public), 300).expect_err("the time is signed too");
     assert!(why.contains("signature"), "said: {why}");
 }
+
+/// The list shipped, its minutes', online and voices' models all others: what a newer signed list may bring (D241).
+fn with_all_others() -> String {
+    let mut list: serde_json::Value = serde_json::from_str(&with_another()).unwrap();
+    for (at, model) in list["llm"].as_array_mut().unwrap().iter_mut().enumerate() {
+        model["address"] = format!("https://huggingface.co/other/minutes/resolve/main/minutes-{at}.gguf").into();
+    }
+    for (name, models) in list["services"].as_object_mut().unwrap() {
+        for (at, model) in models.as_array_mut().unwrap().iter_mut().enumerate() {
+            model["id"] = format!("{name}-other-{at}").into();
+        }
+    }
+    list["voices"][0]["threshold"] = 0.7.into();
+    list.to_string()
+}
+
+/// `list` signed by `key` at `at`, read again into a Kitokey that keeps it in `file`.
+fn taken_into(file: &std::path::Path, key: &TestKey, list: &str, at: u64) -> registry::ReadAgain {
+    let served = served_with(200, list.to_owned(), "", Some(key.signed_at(list, at)));
+    registry::Held::kept(file, Some(&key.public)).read_again(&served.address, Some(&key.public))
+}
+
+fn after_the_shipped() -> u64 {
+    registry::shipped().signed_at + 100
+}
+
+#[test]
+fn a_newer_list_taken_rules_every_step_once_kitokey_starts_again_with_no_network() {
+    let (key, folder) = (test_key(), tempfile::tempdir().unwrap());
+    // A folder not made yet, as at a first start.
+    let file = folder.path().join("kitokey").join("models.list");
+    let at = after_the_shipped();
+    assert_eq!(taken_into(&file, &key, &with_all_others(), at), registry::ReadAgain::Taken);
+    // Started again: nothing is asked of anyone, the file alone is read.
+    let list = registry::Held::kept(&file, Some(&key.public)).list();
+    assert_eq!(list.signed_at, at);
+    assert_eq!(list.listed.len(), registry::shipped().listed.len() + 1, "Whisper's");
+    assert_eq!(list.voices.threshold, 0.7, "the voices'");
+    assert!(list.recommended(u64::MAX).id.starts_with("minutes-"), "this computer's");
+    for place in list.places.iter().filter(|place| place.place != "here") {
+        assert!(place.models.iter().all(|model| model.id.contains("-other-")), "{place:?}");
+    }
+    assert!(!file.with_extension("list.part").exists());
+    // An older one is refused against the list kept, not against the one shipped.
+    let refused = taken_into(&file, &key, &with_another(), at - 1);
+    assert!(
+        matches!(&refused, registry::ReadAgain::Refused(why) if why.contains("older than the one held")),
+        "{refused:?}"
+    );
+    assert_eq!(
+        registry::Held::kept(&file, Some(&key.public)).list().signed_at,
+        at,
+        "the refused one is not kept"
+    );
+}
+
+#[test]
+fn a_kept_list_missing_or_altered_leaves_the_shipped_one_ruling() {
+    let (key, folder) = (test_key(), tempfile::tempdir().unwrap());
+    let file = folder.path().join("models.list");
+    let ruling = |public: Option<&str>| registry::Held::kept(&file, public).list().signed_at;
+    let shipped = registry::shipped().signed_at;
+    assert_eq!(ruling(Some(&key.public)), shipped, "missing");
+    let at = after_the_shipped();
+    assert_eq!(taken_into(&file, &key, &with_all_others(), at), registry::ReadAgain::Taken);
+    let kept = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(ruling(Some(&key.public)), at, "untouched");
+    assert_eq!(ruling(Some(&test_key().public)), shipped, "another key's");
+    assert_eq!(ruling(None), shipped, "no key built in");
+    let altered = [
+        ("a model's name", kept.replace("minutes-0.gguf", "minutes-9.gguf")),
+        (
+            "the time signed",
+            kept.replace(&format!("timestamp:{at}"), &format!("timestamp:{}", at + 1)),
+        ),
+        ("cut short", kept[..kept.len() - 1].to_owned()),
+        ("a byte more", format!("{kept} ")),
+        ("the signature gone", kept.splitn(5, '\n').last().unwrap().to_owned()),
+        ("the list gone", kept.lines().take(4).collect::<Vec<_>>().join("\n")),
+        ("empty", String::new()),
+        ("larger than a list", format!("{kept}{}", " ".repeat(2 * registry::LIMIT))),
+    ];
+    for (what, text) in altered {
+        assert_ne!(text, kept, "{what}");
+        std::fs::write(&file, text).unwrap();
+        assert_eq!(ruling(Some(&key.public)), shipped, "{what}");
+    }
+    std::fs::write(&file, [0xff, 0xfe, 0x00]).unwrap();
+    assert_eq!(ruling(Some(&key.public)), shipped, "not a text");
+}
+
+#[test]
+fn the_list_shipped_rules_unless_the_kept_one_was_signed_after_it() {
+    let key = test_key();
+    let shipped = registry::shipped().signed_at;
+    let list = with_all_others();
+    for (at, rules) in [(shipped - 1, false), (shipped, false), (shipped + 1, true)] {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("models.list");
+        std::fs::write(&file, format!("{}\n{list}", key.signed_at(&list, at).trim_end())).unwrap();
+        let held = registry::Held::kept(&file, Some(&key.public)).list();
+        assert_eq!(
+            held.recommended(u64::MAX).id.starts_with("minutes-"),
+            rules,
+            "signed at {at}, the shipped one at {shipped}"
+        );
+    }
+}
+
+#[test]
+fn a_signed_list_that_does_not_read_for_a_step_it_rules_is_neither_taken_nor_kept() {
+    let (key, at) = (test_key(), after_the_shipped());
+    let without = |step: &str| {
+        let mut list: serde_json::Value = serde_json::from_str(registry::SHIPPED).unwrap();
+        list.as_object_mut().unwrap().remove(step);
+        list.to_string()
+    };
+    let another_default = registry::SHIPPED.replacen("ggml-large-v3-turbo-q8_0.bin", "ggml-other.bin", 1);
+    for (what, list) in [
+        ("no minutes model", without("llm")),
+        ("no online model", without("services")),
+        ("no voices", without("voices")),
+        ("another default", another_default),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("models.list");
+        let read = taken_into(&file, &key, &list, at);
+        assert!(matches!(read, registry::ReadAgain::Refused(_)), "{what}: {read:?}");
+        assert!(!file.exists(), "{what}");
+        // Kept by an earlier build that read it, it gives way as well.
+        std::fs::write(&file, format!("{}\n{list}", key.signed_at(&list, at).trim_end())).unwrap();
+        let held = registry::Held::kept(&file, Some(&key.public)).list();
+        assert_eq!(held.signed_at, registry::shipped().signed_at, "{what}");
+    }
+}
+
+#[test]
+fn a_list_that_cannot_be_kept_rules_until_kitokey_quits() {
+    let (key, folder) = (test_key(), tempfile::tempdir().unwrap());
+    // Its folder's name is a file's: nothing can be written there, on any system.
+    let taken = folder.path().join("taken");
+    std::fs::write(&taken, b"").unwrap();
+    let held = registry::Held::kept(&taken.join("models.list"), Some(&key.public));
+    let list = with_all_others();
+    let served = served_with(200, list.clone(), "", Some(key.signed_at(&list, after_the_shipped())));
+    assert_eq!(held.read_again(&served.address, Some(&key.public)), registry::ReadAgain::Taken);
+    assert_eq!(held.list().signed_at, after_the_shipped());
+}

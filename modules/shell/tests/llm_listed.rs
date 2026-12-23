@@ -1,0 +1,89 @@
+//! D241: `kitokey-llm` is started as the signed list says of its model, one request at a time — its context, its
+//! sampling, whether it reasons — and as before where the list says nothing. The list is a test's, kept on disk and
+//! signed with a test's key: alone in its program, since one list rules a run. The engine is stood in by this very
+//! program, run again with its test `stand_in` alone, as `tests/llm.rs` does.
+
+use std::{
+    io::{BufRead, BufReader, Write},
+    net::TcpListener,
+    path::Path,
+    time::Duration,
+};
+
+use kitokey_shell::{
+    llm::{self, Engine, Launch},
+    registry,
+};
+
+/// Not a test of its own: the engine, which writes its arguments beside its model and answers it is ready.
+#[test]
+fn stand_in() {
+    let args: Vec<String> = std::env::args().collect();
+    let Some(at) = args.iter().position(|arg| arg == "-m") else {
+        return;
+    };
+    std::fs::write(Path::new(&args[at + 1]).with_extension("args"), args[at + 2..].join(" ")).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    eprintln!("listening on http://{}", listener.local_addr().unwrap());
+    for stream in listener.incoming() {
+        let mut stream = stream.unwrap();
+        let asked = BufReader::new(stream.try_clone().unwrap());
+        let _ = asked.lines().map_while(Result::ok).take_while(|line| !line.is_empty()).count();
+        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    }
+}
+
+/// The list shipped, its first minutes model said to reason with settings of its own, its second to need a later engine.
+fn list() -> String {
+    let mut list: serde_json::Value = serde_json::from_str(registry::SHIPPED).unwrap();
+    let models = list["llm"].as_array_mut().unwrap();
+    for (at, model) in models.iter_mut().enumerate() {
+        model["address"] = format!("https://huggingface.co/other/minutes/resolve/main/minutes-{at}.gguf").into();
+        model["memory"] = (at as u64 + 1).into();
+        model["good"] = "recommended".into();
+    }
+    models[0]["context"] = 32_768.into();
+    models[0]["reasoning"] = false.into();
+    models[0]["sampling"] = serde_json::json!({ "temperature": 0.7, "top_p": 0.8, "top_k": 20, "min_p": 0.0, "presence_penalty": 1.5 });
+    models[2]["engine"] = (llm::BUILD + 1).into();
+    list.to_string()
+}
+
+#[test]
+fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
+    let folder = tempfile::tempdir().unwrap();
+    let (kept, list) = (folder.path().join("models.list"), list());
+    let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
+    let signature = minisign::sign(None, &pair.sk, list.as_bytes(), None, None).unwrap().to_string();
+    std::fs::write(&kept, format!("{}\n{list}", signature.trim_end())).unwrap();
+    registry::begin(&kept, Some(&pair.pk.to_base64()));
+
+    // The largest recommended needs a later engine: the next one is this computer's, and the one written with.
+    assert_eq!(llm::model(), "minutes-1.gguf");
+    let named = |model: &str| llm::written_by((llm::MARKER.into(), model.into())).1;
+    assert_eq!(named("minutes-0.gguf"), "minutes-0.gguf");
+    assert_eq!(named("minutes-2.gguf"), "minutes-1.gguf", "never the one a later engine runs");
+
+    assert_eq!(llm::whole("minutes-0.gguf"), 32_768);
+    assert_eq!(llm::whole("minutes-1.gguf"), llm::WHOLE_CONTEXT);
+    let engine = Engine::new(Launch {
+        program: std::env::current_exe().unwrap(),
+        before: ["--exact", "stand_in", "--nocapture", "--test-threads", "1", "--"]
+            .map(Into::into)
+            .to_vec(),
+        models: folder.path().into(),
+        pid_file: folder.path().join(llm::PID_FILE),
+        ready_within: Duration::from_secs(20),
+        idle_after: Duration::from_secs(300),
+    });
+    let started = |model: &str| {
+        std::fs::write(folder.path().join(model), b"GGUF").unwrap();
+        drop(engine.address(model, 8_192).unwrap());
+        std::fs::read_to_string(folder.path().join(model).with_extension("args")).unwrap()
+    };
+    let common = "-lv 4 --parallel 1 -c 8192 --host 127.0.0.1 --port 0";
+    let own = "--reasoning off --temp 0.7 --top-p 0.8 --top-k 20 --min-p 0.0 --presence-penalty 1.5";
+    assert_eq!(started("minutes-0.gguf"), format!("{common} {own}"));
+    assert_eq!(started("minutes-1.gguf"), common, "nothing said of it: as before");
+    engine.stop();
+}

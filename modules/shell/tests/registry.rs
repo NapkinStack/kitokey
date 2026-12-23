@@ -553,3 +553,142 @@ fn this_computer_says_its_memory() {
     let fetched = registry::engine_for(registry::SHIPPED, memory).unwrap();
     assert_eq!(kitokey_shell::llm::model(), model::file(&fetched));
 }
+
+/// D241: what an entry says of how its model is started, and the engine it needs.
+fn here_with(field: &str) -> Result<Vec<registry::Place>, String> {
+    let (llm, services) = curated();
+    let llm = llm.replacen(&here("b.gguf", KEYS), &here("b.gguf", &format!("{KEYS}, {field}")), 1);
+    registry::minutes(&minutes_list(&llm, &services))
+}
+
+#[test]
+fn a_local_model_says_its_context_its_sampling_and_whether_it_reasons_or_is_started_as_before() {
+    let local = |field: &str| here_with(field).unwrap()[0].models[1].local.clone().unwrap();
+    let bare = local(r#""a_later_field": 1"#);
+    assert_eq!((bare.context, bare.options.len()), (kitokey_shell::llm::WHOLE_CONTEXT, 0));
+    assert_eq!(local(r#""context": 8192"#).context, 8_192);
+    assert_eq!(local(r#""reasoning": true"#).options, ["--reasoning", "on"]);
+    assert_eq!(local(r#""reasoning": false"#).options, ["--reasoning", "off"]);
+    // Each bound held at its last value; a setting this build does not know is read past.
+    for (said, options) in [
+        (r#""temperature": 0"#, "--temp 0"),
+        (r#""temperature": 2"#, "--temp 2"),
+        (r#""top_p": 1.0"#, "--top-p 1.0"),
+        (r#""min_p": 1"#, "--min-p 1"),
+        (r#""top_k": 0"#, "--top-k 0"),
+        (r#""top_k": 1000"#, "--top-k 1000"),
+        (r#""presence_penalty": -2"#, "--presence-penalty -2"),
+        (r#""presence_penalty": 2.0"#, "--presence-penalty 2.0"),
+        (r#""a_later_one": "x", "top_k": 64"#, "--top-k 64"),
+    ] {
+        assert_eq!(local(&format!(r#""sampling": {{{said}}}"#)).options.join(" "), options);
+    }
+}
+
+#[test]
+fn a_setting_that_is_not_one_refuses_the_list() {
+    for field in [
+        r#""context": 8191"#,
+        r#""context": "40960""#,
+        r#""context": -1"#,
+        r#""reasoning": "off""#,
+        r#""reasoning": null"#,
+        r#""sampling": []"#,
+        r#""sampling": {"temperature": 2.1}"#,
+        r#""sampling": {"temperature": -0.1}"#,
+        r#""sampling": {"temperature": "1 --host 0.0.0.0"}"#,
+        r#""sampling": {"top_p": 1.1}"#,
+        r#""sampling": {"min_p": 1.1}"#,
+        r#""sampling": {"top_k": 1001}"#,
+        r#""sampling": {"top_k": 20.5}"#,
+        r#""sampling": {"presence_penalty": -2.1}"#,
+        r#""sampling": {"presence_penalty": 2.1}"#,
+        r#""engine": "b12774""#,
+        r#""engine": 12774.5"#,
+    ] {
+        assert!(here_with(field).is_err(), "{field}");
+    }
+}
+
+#[test]
+fn a_model_that_needs_a_later_engine_is_left_out_and_the_rest_of_the_list_kept() {
+    let build = kitokey_shell::llm::BUILD;
+    let ids = |field: &str| -> Vec<String> { here_with(field).unwrap()[0].models.iter().map(|model| model.id.clone()).collect() };
+    assert_eq!(ids(&format!(r#""engine": {build}"#)), ["a.gguf", "b.gguf", "c.gguf"]);
+    // Two are left of three: the list is no less a list. What a later engine is told is not this build's to judge.
+    assert_eq!(
+        ids(&format!(r#""engine": {}, "reasoning": "high""#, build + 1)),
+        ["a.gguf", "c.gguf"]
+    );
+    // The only one recommended needs it: the largest left the memory holds is.
+    let (_, services) = curated();
+    let later = format!(r#"{KEYS}, "good": "recommended", "engine": {}"#, build + 1);
+    let llm = [
+        here_needing("a.gguf", 9_000_000_000, &later),
+        here_needing("b.gguf", 7_000_000_000, KEYS),
+        here_needing("c.gguf", 5_000_000_000, KEYS),
+    ];
+    let places = registry::minutes(&minutes_list(&llm.join(", "), &services)).unwrap();
+    for (memory, id) in [(9_000_000_000, "b.gguf"), (6_000_000_000, "c.gguf"), (1, "c.gguf")] {
+        assert_eq!(registry::recommended(&places[0], memory).id, id, "{memory}");
+    }
+    // None is left: no list for this build.
+    let none = [1, 2, 3].map(|at| here_needing(&format!("{at}.gguf"), at, &later)).join(", ");
+    assert!(registry::minutes(&minutes_list(&none, &services)).is_err());
+}
+
+/// D241: a model is changed by the list alone, so nothing else names one of its files.
+#[test]
+fn no_source_names_a_minutes_model_s_file_nor_reads_the_list_shipped_past_the_one_held() {
+    fn files(folder: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(folder).unwrap().map(Result::unwrap) {
+            match entry.path() {
+                path if path.is_dir() => files(&path, found),
+                path => found.push(path),
+            }
+        }
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut found = Vec::new();
+    for folder in ["src", "ui", "tests", "scripts"] {
+        files(&root.join(folder), &mut found);
+    }
+    let places = registry::shipped().places;
+    let names: Vec<&str> = places[0].models.iter().map(|model| model.id.as_str()).collect();
+    assert!(names.len() >= 3 && found.len() > 100, "{names:?}, {} files", found.len());
+    let mut wrong = Vec::new();
+    for file in found {
+        // A picture or a compiled script holds no sentence of ours.
+        let Ok(text) = std::fs::read_to_string(&file) else { continue };
+        wrong.extend(
+            names
+                .iter()
+                .filter(|name| text.contains(**name))
+                .map(|name| format!("{}: {name}", file.display())),
+        );
+        if file.starts_with(root.join("src")) && !file.ends_with("registry.rs") && text.contains("registry::SHIPPED") {
+            wrong.push(format!("{}: the list shipped", file.display()));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// D241: the size a screen says is its entry's: no sentence holds one of its own.
+#[test]
+fn no_sentence_says_a_size_of_its_own() {
+    use kitokey_shell::words::{Language, window};
+    for language in [Language::English, Language::French] {
+        let said = serde_json::to_string(&window(language))
+            .unwrap()
+            .replace(['\u{a0}', '\u{202f}'], " ");
+        for unit in [" GB", " Go", " MB", " Mo"] {
+            for (at, _) in said.match_indices(unit) {
+                assert!(
+                    !said[..at].ends_with(|before: char| before.is_ascii_digit()),
+                    "{language:?}: …{}",
+                    &said[at.saturating_sub(20)..at + 3]
+                );
+            }
+        }
+    }
+}
