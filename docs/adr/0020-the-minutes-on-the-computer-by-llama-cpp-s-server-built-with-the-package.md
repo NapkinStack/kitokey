@@ -195,6 +195,20 @@ What published benchmarks say, on English texts: the share of summaries that inv
 | Qwen3-4B | 5.7 % | stays |
 | Gemma 4 12B | **absent** | enters, for its memory and its generation: no gain in fidelity is claimed |
 
+**The word the list gives each model's quality** (`good`, `very_good`, `best`) ranks these three between themselves, by a
+published test that holds all three: MMMLU, multiple-choice questions of general knowledge in 14 languages, French among
+them. Each publisher tested its own model, not quantised. GPQA Diamond, in English, gives the same order in the same sources.
+
+| Model | MMMLU | Word | Source, read 2026-12-23 |
+|---|---|---|---|
+| Qwen3-4B | 69.8 % thinking, 61.7 % without | `good` | [Qwen3's technical report](https://arxiv.org/abs/2505.09388), 2025-05-14, tables 17 and 18 |
+| Gemma 4 12B | 83.4 % | `very_good` | [Google's model card](https://huggingface.co/google/gemma-4-12B-it/blob/43c9d014b231474fa7212dbb48a762566c2b255d/README.md), revision of 2026-10-30 |
+| Gemma 4 26B-A4B | 86.3 % | `best` | the same table |
+
+**It does not measure minutes**, nor the quantised files. The two publishers did not test alike: Qwen took a tenth of the
+questions and left Yoruba out; Google does not say its languages, nor whether its models were thinking, and Kitokey runs
+them without. The order is read, not the distance between the figures. On summaries, Vectara's order above is the same for the two models it holds.
+
 Vectara asked the Qwen3 models through their maker's online service, not the quantised files Kitokey runs. No benchmark of
 minutes or summaries in French was found that holds any of these models.
 

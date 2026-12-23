@@ -63,7 +63,7 @@ and how: [`modules/install`](modules/install/#what-a-computer-needs)):
   | Memory | Minutes' model | Free disk for the models |
   |---|---|---|
   | 8 GB: long meetings are slow | Qwen3 4B | 3.4 GB |
-  | 16 or 24 GB | Gemma 4 12B | 7.9 GB |
+  | 12, 16 or 24 GB | Gemma 4 12B | 7.9 GB |
   | 32 GB or more | Gemma 4 26B-A4B | 15.3 GB |
 
   A graphics card with Vulkan, or a Mac's, makes it faster, a built-in one too; without one the processor does the work.

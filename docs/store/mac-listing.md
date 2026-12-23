@@ -85,7 +85,7 @@ C'est à vous de prévenir les autres participants que vous enregistrez : Kitoke
 vous le rappelle.
 
 Ce qu'il télécharge : au premier démarrage, Kitokey dit la taille de ses modèles — le modèle de parole
-(874 Mo), le modèle de rédaction (2,5, 7,0 ou 14,4 Go, celui de la mémoire de votre Mac) et celui des voix (34 Mo) — et les télécharge quand vous
+(874 Mo), le modèle de rédaction (2,5 Go, 7,0 Go ou 14,4 Go, celui de la mémoire de votre Mac) et celui des voix (34 Mo) — et les télécharge quand vous
 cliquez sur « Télécharger ». Choisissez plutôt un service, et ni le modèle de parole ni celui de rédaction
 n'est nécessaire.
 
