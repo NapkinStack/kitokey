@@ -74,6 +74,7 @@ def voices_service_chosen(now: dt.datetime) -> None:
     options = "return [...document.querySelectorAll(`#${arguments[0]} option`)].map((o) => o.textContent)"
     warning = ("const d = document.querySelector('dialog[open]'); return d && { title: d.querySelector('h2').textContent,"
                " says: [...d.querySelectorAll('p')].map((p) => p.textContent), within: d.contains(document.activeElement),"
+               " apart: [...d.querySelectorAll('p')].slice(1).map((p) => Math.round(p.getBoundingClientRect().top - p.previousElementSibling.getBoundingClientRect().bottom)),"
                " described: document.getElementById(d.getAttribute('aria-describedby'))?.textContent ?? null }")
     focused = "return document.activeElement?.id ?? null"
     kept, tried = "2026-12-04_10-00", lambda: [run for run in runs() if run[0] == "--test"]
@@ -159,6 +160,7 @@ def voices_service_chosen(now: dt.datetime) -> None:
                   " what Kitokey cannot promise, the focus in it",
                   HOST in got.get("title", "") and got.get("within") is True and len(got.get("says", [])) == 2
                   and all(part in (got.get("described") or "") for part in ("voix des autres participants", "nombre de voix", "micro", "conservation", "pays", "entraîner")), got)
+            check("the warning's paragraphs are apart, as a dialog's rows are", got.get("apart") == [16], got.get("apart"))
             violations = axe_violations(browser)
             check("axe: the warning, French light, WCAG 2.2 A and AA, no violation", violations == [], violations)
             shot_themed(browser, "d239-warning-fr-light", "light")
