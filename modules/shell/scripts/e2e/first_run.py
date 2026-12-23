@@ -514,6 +514,46 @@ def first_fetch_resumed(now: dt.datetime) -> None:
             gone = wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => document.getElementById('engines-arriving').hidden)"), 10)
             check(f"the {step}'s model cancelled, then another chosen for it: « Reprendre » until then, and its line goes with the choice (#1828)",
                   resume and before and saved == "saved" and gone, (resume, before, saved, gone))
+        # Neither of the two chosen, both stopped: a setting that is neither step's leaves them offered.
+        wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching === null)"), 10)
+        pace["seconds"] = 0.5
+        aside = ["model.bin", "Qwen3-8B-Q4_K_M.gguf"]
+        for command, name in (("model_offered_fetch", kept["model.bin"]), ("llm_fetch", aside[1])):
+            browser.execute_script("window.__TAURI__.core.invoke(arguments[0], {file: arguments[1]})", command, name)
+            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+            press(browser, "engines-cancel")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "engines-resume"), 10)
+        saved = browser.execute_async_script(
+            "const done = arguments[0]; window.__TAURI__.core.invoke('settings_saved', { change: { reminder: true } }).then(() => done('saved'), (why) => done(JSON.stringify(why)))")
+        stays = browser.execute_script("return readMakings().then(() => !!document.getElementById('engines-resume'))")
+        pace["seconds"] = 0
+        if stays:
+            press(browser, "engines-resume")
+        came = wait_for(browser, lambda _: whole(folder, aside), 10)
+        check("two models stopped, neither the one chosen, then another setting saved: « Reprendre » stays, and brings both (#1828)",
+              saved == "saved" and stays and came, (saved, stays, came))
+    # A service was chosen before: back on this computer, the model it needs is the one stopped, still offered.
+    window, folder = started("back-here", welcomed=True)
+    with window as browser:
+        for step, command, wanted, service, named, job in (
+                ("transcription", "model_offered_fetch", kept["model.bin"], "transcription_saved", {"agreed": True}, "transcribe"),
+                ("minutes", "llm_fetch", "Qwen3-8B-Q4_K_M.gguf", "minutes_saved", {}, "write")):
+            save = ("const done = arguments[2]; window.__TAURI__.core.invoke(arguments[0], arguments[1])"
+                    ".then(() => done('saved'), (why) => done(JSON.stringify(why)))")
+            away = browser.execute_async_script(save, service, {"provider": "http://127.0.0.1:9/v1", "model": "mistral", "key": None, **named})
+            pace["seconds"] = 0.5
+            browser.execute_script("window.__TAURI__.core.invoke(arguments[0], {file: arguments[1]})", command, wanted)
+            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+            press(browser, "engines-cancel")
+            resume = bool(wait_for(browser, lambda b: b.find_elements(By.ID, "engines-resume"), 10))
+            back = browser.execute_async_script(save, "settings_saved", {"change": {"here": job}})
+            stays = browser.execute_script("return readMakings().then(() => !!document.getElementById('engines-resume'))")
+            pace["seconds"] = 0
+            press(browser, "engines-resume")
+            came = wait_for(browser, lambda _: (folder / wanted).is_file(), 10)
+            wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching === null)"), 10)
+            check(f"the {step} by a service, its model here cancelled, then this computer chosen: « Reprendre » stays, and brings that model (#1828)",
+                  away == back == "saved" and resume and stays and came, (away, resume, back, stays, came))
     pace["seconds"] = 0.1
     window, folder = started("another", welcomed=True)
     with window as browser:
