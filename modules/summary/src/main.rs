@@ -142,7 +142,7 @@ fn options_of<'a>(options: &[&'a str]) -> Option<Options<'a>> {
     Some((provider?, model?, structure, format))
 }
 
-/// How long an answer is waited for, before what an engine is given more ([`Provider::waits`]).
+/// How long an online service has to answer, and how long an engine may say nothing ([`Provider::ask`]).
 const PATIENCE: Duration = Duration::from_secs(600);
 
 /// What `read` makes of the provider's answer. An answer that is not minutes is asked for once more — a model's form
