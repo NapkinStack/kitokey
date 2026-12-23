@@ -9,7 +9,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, rings_in, shot, shot_themed, tokens
-from e2e.page import choose, press, tab_for, technical
+from e2e.page import choose, model_said, press, tab_for, technical
 from e2e.report import check
 from e2e.standins import LLM_MARKER, LLM_MODEL, WORK, own_engine
 from e2e.window import Window, session, stop_from_small, wait_for
@@ -217,9 +217,9 @@ def settings_engine_cards(now: dt.datetime) -> None:
               [pair[1].get("where") for pair in two.values()] == ["Le son et le contexte de la réunion partent.", "Seul le texte part, jamais le son."], two)
         check("a service not set up: « À configurer », neutral, and « Configurer… », never « Clé manquante »",
               all(pair[1].get("said") == "À configurer" and "neutral" in (pair[1].get("tone") or "") and pair[1].get("buttons") == ["Configurer…"] for pair in two.values()), two)
-        check("the model on its card: Whisper large v3 turbo and Qwen3 8B, here, « Prêt »; 3D-Speaker CAM++, not fetched, to download",
+        check("the model on its card: Whisper large v3 turbo and the minutes' own, here, « Prêt »; 3D-Speaker CAM++, not fetched, to download",
               [[pair[0].get("model"), pair[0].get("state")] for pair in pairs.values()]
-              == [["Whisper large v3 turbo", "ready"], ["3D-Speaker CAM++", "download"], ["Qwen3 8B", "ready"]], pairs)
+              == [["Whisper large v3 turbo", "ready"], ["3D-Speaker CAM++", "download"], [model_said(browser, LLM_MODEL), "ready"]], pairs)
         check("no button within a card's label: nothing interactive nested in the radio's name",
               all(c.get("nested") == 0 for pair in pairs.values() for c in pair), pairs)
         # No engine online tells the voices apart: one card, no choice — its download alone, the meeting's page's (#1795).
@@ -228,7 +228,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
               == [["Sur cet ordinateur", "Rien ne quitte cet ordinateur.", None, None, ["Télécharger"]]], [rest.get("asked"), alone])
         check("no « Auto » and no « Actualiser la liste » in the tab; the minutes' engine in the minutes' block alone",
               drawn and [rest.get("auto"), rest.get("refresh"), rest.get("writer")] == [0, 0, [0, 0, 1]], [rest.get("auto"), rest.get("refresh"), rest.get("writer")])
-        ids = {"ggml-small", "ggml-large", LLM_MODEL, "Qwen3-8B", "kitokey-llm", "large-v3", "whisper.cpp", "127.0.0.1"}
+        ids = {"ggml-small", "ggml-large", LLM_MODEL, LLM_MODEL.rsplit("-Q", 1)[0], "kitokey-llm", "large-v3", "whisper.cpp", "127.0.0.1"}
         said = [one for text, model in browser.execute_script(LISTENING_AT_REST) or [] for one in rest_technical(text, ids, model)]
         check("at rest: no field, no list, no address, no path, no model's id, no « Avancé »; an engine's name on its card alone",
               drawn and rest.get("fields") == [] and said == [] and rest.get("advanced") == [], [rest.get("fields"), said, rest.get("advanced")])
@@ -413,7 +413,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
         wait_for(browser, lambda b: page(b).get("write"), 10)
         got = cards(browser, "write")
         check("the minutes' engine saved by its marker: « Sur cet ordinateur » checked, « Prêt », its model on the card",
-              checked(browser, "write") == [True, False] and [got[0].get("said"), got[0].get("model")] == ["Prêt", "Qwen3 8B"], got)
+              checked(browser, "write") == [True, False] and [got[0].get("said"), got[0].get("model")] == ["Prêt", model_said(browser, LLM_MODEL)], got)
 
 
 def bar_offers_no_engine_nor_language(now: dt.datetime) -> None:

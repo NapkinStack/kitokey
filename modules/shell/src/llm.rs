@@ -33,7 +33,7 @@ use std::{
 use crate::{
     context, meeting,
     model::{self, Failed, Published},
-    speakers,
+    registry, speakers,
     store::{self, Store},
 };
 
@@ -41,24 +41,28 @@ use crate::{
 /// asked (`providers::local`), and resolved by `Engine::address` just before the making starts.
 pub const MARKER: &str = "http://127.0.0.1/kitokey-llm";
 
-/// The model it writes with on a computer with memory enough, by its file's name in Kitokey's models folder
-/// (ADR-0010's list, D142).
-pub const MODEL: &str = "Qwen3-8B-Q4_K_M.gguf";
+/// The build of llama.cpp Kitokey ships (`modules/install/llm/PIN`): a model whose entry asks for a later one is not
+/// offered (D241). Raised with it.
+pub const BUILD: u64 = 12_774;
 
-/// The model this computer writes with and fetches at its first start: the signed list's « Recommended » for the
-/// memory it reports (D226); that memory unread, `MODEL`. Read once a run.
+/// The model this computer writes with and fetches at its first start: « Recommended » of the list held, for the
+/// memory it reports (D226, D241).
 pub fn model() -> &'static str {
-    static CHOSEN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    CHOSEN.get_or_init(|| {
-        let memory = crate::registry::this_computer_memory().unwrap_or(u64::MAX);
-        crate::registry::engine_for(crate::registry::SHIPPED, memory).map_or(MODEL.into(), |published| model::file(&published).into())
-    })
+    let list = registry::list();
+    let memory = registry::this_computer_memory().unwrap_or(u64::MAX);
+    let local = list.recommended(memory).local.as_ref();
+    model::file(&local.expect("a model of this computer is read with its file").published)
+}
+
+/// The most tokens `model` is started for: what the list says of it, or `WHOLE_CONTEXT`.
+pub fn whole(model: &str) -> usize {
+    registry::list().named(model).map_or(WHOLE_CONTEXT, |local| local.context)
 }
 
 /// The file that names the engine started: its pid, then its program.
 pub const PID_FILE: &str = "kitokey-llm.pid";
 
-/// How long it may take to be ready: a 5 GB model read from a slow disk.
+/// How long it may take to be ready: a model of some gigabytes read from a slow disk.
 pub const READY_WITHIN: Duration = Duration::from_secs(120);
 
 /// How long it stays idle before it is stopped: the local engines' usual `keep_alive` default.
@@ -77,8 +81,12 @@ pub struct Launch {
     pub idle_after: Duration,
 }
 
-/// The most the engine is started for, in tokens: Qwen3's whole context (`qwen3.context_length`, read from the model).
+/// The most the engine is started for, in tokens, where the list says nothing of its model: Qwen3's whole context
+/// (`qwen3.context_length`, read from the model).
 pub const WHOLE_CONTEXT: usize = 40_960;
+
+/// The least any meeting asks for: the request's rules and the answer, in a whole step.
+pub const LEAST_CONTEXT: usize = 8192;
 
 /// The engine's context is asked in steps of this many tokens: a meeting a little longer finds it large enough.
 const CONTEXT_STEP: usize = 4096;
@@ -94,11 +102,11 @@ const RULES: usize = 8192;
 /// digits and signs are a token each.
 const LINE: usize = 32;
 
-/// How many tokens the engine is started for to write this meeting's minutes (#1798): left to itself it takes the
+/// How many tokens the engine is started for to write this meeting's minutes, its model's `whole` at most (#1798): left to itself it takes the
 /// model's whole context, and its memory, for any meeting. Never less than the request and its answer need, up to the
 /// whole: a longer request is refused by the engine (HTTP 400), and the making says so. A folder with no transcript
 /// to read asks for the least.
-pub fn context_for(folder: &Path) -> usize {
+pub fn context_for(folder: &Path, whole: usize) -> usize {
     let segments = match meeting::transcript(folder) {
         meeting::Read::Present(transcript) => transcript.segments,
         meeting::Read::Absent | meeting::Read::Unreadable => Vec::new(),
@@ -114,7 +122,7 @@ pub fn context_for(folder: &Path) -> usize {
     let said: usize = segments.iter().map(|segment| weight(&segment.text) + LINE + name).sum();
     let context = context::read(folder).map_or(0, |text| weight(&text));
     let tokens = (RULES + context + said).div_ceil(2) + ANSWER;
-    (tokens.div_ceil(CONTEXT_STEP) * CONTEXT_STEP).min(WHOLE_CONTEXT)
+    (tokens.div_ceil(CONTEXT_STEP) * CONTEXT_STEP).min(whole)
 }
 
 /// A text's bytes, two to a token at the least, but for a digit and a space or sign before one, each a token of its own
@@ -160,6 +168,10 @@ const STOPPED: &str = "kitokey-llm was stopped before it was ready";
 /// How `start`'s refusal begins when the engine ended before it was ready: a graphics card that
 /// fails it does so, and the engine is then started once more on the processor (D184).
 const ENDED: &str = "kitokey-llm ended before it was ready";
+
+/// One request at a time: left to itself, the engine opens four, and a model whose context is a window keeps one for each
+/// (b12774, `tools/server/server.cpp`; D241).
+const ONE_REQUEST: [&str; 2] = ["--parallel", "1"];
 
 /// What keeps the engine off the graphics card: llama.cpp's switch for no offload (b12774,
 /// `kitokey-llm --help`).
@@ -254,7 +266,7 @@ impl Engine {
 
     /// Stops the engine, if one runs, and returns once it is gone or once `within` has passed. An
     /// engine still starting is killed then, by its pid, without waiting: macOS has nothing that
-    /// would end it with Kitokey, and its model, 5 GB, would stay loaded until the next start (#1493).
+    /// would end it with Kitokey, and its model, some gigabytes, would stay loaded until the next start (#1493).
     pub fn stop_within(&self, within: Duration) {
         let (reply, answer) = mpsc::channel();
         if self.asks.send(Ask::Stop(reply)).is_ok() && answer.recv_timeout(within).is_err() {
@@ -439,11 +451,13 @@ fn start(
         .arg(&file)
         .args(device)
         .args(SAYS_WHERE)
+        .args(ONE_REQUEST)
         .args(["-c", &context.to_string()])
         // Port 0: the engine binds a free port itself and says which. A port picked here and
         // released before the engine binds it can be taken meanwhile: the engine was lost, or
         // another server's answer taken for its own (#1481).
         .args(["--host", "127.0.0.1", "--port", "0"])
+        .args(registry::list().named(model).map_or_else(Vec::new, |local| local.options.clone()))
         .env("LLAMA_API_KEY", &key)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -750,7 +764,7 @@ pub fn is_marker(provider: &str) -> bool {
 /// signed list's (D224); a name the list does not hold, kept from before, gives way to this computer's `model` (D226).
 /// Any other is left as named.
 pub fn written_by((provider, model): (String, String)) -> (String, String) {
-    let listed = || crate::registry::engine_named(crate::registry::SHIPPED, &model).is_ok();
+    let listed = || registry::list().named(&model).is_some();
     let model = if is_marker(&provider) && !listed() {
         self::model().into()
     } else {

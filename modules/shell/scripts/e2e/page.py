@@ -510,3 +510,8 @@ def to_settings(browser):
     if old:
         WebDriverWait(browser, 5).until(staleness_of(old[0]))
     wait_for(browser, lambda b: b.find_elements(By.ID, "developer"))
+
+
+def model_said(browser, model: str) -> str:
+    """A model's name as the page says it, from its file's: a scenario takes the file from the signed list (D241)."""
+    return browser.execute_script("return modelSaid(arguments[0])", model)

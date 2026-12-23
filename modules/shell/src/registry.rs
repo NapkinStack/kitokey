@@ -2,13 +2,31 @@
 //! list shipped. A list that does not read as one is refused whole: in a pull request by the
 //! shell's tests, and in Kitokey by the same reading. Read again, it is taken only signed by
 //! the decider's key (D56): the signature is minisign's, its private key outside any repository.
+//! Taken, it is kept on disk with its signature and rules every step, this run and the next ones,
+//! until a list signed later comes, by this way or with an update (D241).
 
-use std::{collections::HashSet, io::Read, time::Duration};
+use std::{
+    collections::HashSet,
+    fs,
+    io::{self, Read},
+    path::{Path, PathBuf},
+    sync::{
+        Arc, OnceLock, RwLock,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 
-use crate::model::{self, Published};
+use crate::{
+    llm,
+    model::{self, Published},
+};
 
 /// The list in the repository, as this build was made with it.
 pub const SHIPPED: &str = include_str!("../registry/models.json");
+
+/// Its signature: the time it was signed at is the one a kept list is compared with.
+const SHIPPED_SIGNATURE: &str = include_str!("../registry/models.json.minisig");
 
 /// Where the list is read again from, on the user's gesture: the file on `main`.
 pub const ADDRESS: &str = "https://raw.githubusercontent.com/NapkinStack/wholeheard/main/modules/shell/registry/models.json";
@@ -27,8 +45,11 @@ pub const HOSTS: [&str; 1] = ["huggingface.co"];
 /// The most a list may weigh, read: a few models take a few hundred bytes each.
 pub const LIMIT: usize = 64 * 1024;
 
-/// The most a signature may weigh, read: minisign's four lines.
+/// The most a signature may weigh, read.
 const SIGNATURE_LIMIT: usize = 4 * 1024;
+
+/// minisign's signature file: a comment, the signature, the comment it covers, that one's signature.
+const SIGNATURE_LINES: usize = 4;
 
 /// What a model is good for, said by a sentence of `src/words/`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,9 +66,54 @@ pub struct Listed {
     pub good: Option<Good>,
 }
 
+/// A list this build takes: what it rules at each step, every part of it read (D241).
+#[derive(Debug, Clone, PartialEq)]
+pub struct List {
+    /// Whisper's models, the first this build's default.
+    pub listed: Vec<Listed>,
+    /// The minutes' models of each place, `here` the first.
+    pub places: Vec<Place>,
+    /// What the voices step runs with.
+    pub voices: Voices,
+    /// The time its signature says it was signed at.
+    pub signed_at: u64,
+    /// Its signature's four lines, then the list as it was signed: what is kept on disk.
+    signed: String,
+}
+
+impl List {
+    /// Reads `text`, whose `signature` is known to be good: refused when a step it rules could not read its part.
+    fn read(text: &str, signature: &str) -> Result<Self, String> {
+        let listed = read(text)?;
+        if listed[0].published != model::DEFAULT {
+            return Err("the list's first model is not this build's default".into());
+        }
+        let signature: Vec<&str> = signature.lines().take(SIGNATURE_LINES).collect();
+        let signature = signature.join("\n");
+        Ok(Self {
+            listed,
+            places: minutes(text)?,
+            voices: voices(text)?.swap_remove(0),
+            signed_at: signed_at(&signature)?,
+            signed: format!("{signature}\n{text}"),
+        })
+    }
+
+    /// This computer's minutes model whose file is `wanted`: the one chosen by the person, say (D224).
+    pub fn named(&self, wanted: &str) -> Option<&Local> {
+        let model = self.places[0].models.iter().find(|model| model.id == wanted)?;
+        model.local.as_ref()
+    }
+
+    /// « Recommended » for a computer reporting `memory`: what it fetches and writes the minutes with (D226, D221).
+    pub fn recommended(&self, memory: u64) -> &Curated {
+        recommended(&self.places[0], memory)
+    }
+}
+
 /// The list shipped. Its tests read the same file: a build cannot ship one that does not read.
-pub fn shipped() -> Vec<Listed> {
-    read(SHIPPED).expect("the list shipped reads: the shell's tests read it")
+pub fn shipped() -> List {
+    List::read(SHIPPED, SHIPPED_SIGNATURE).expect("the list shipped reads: the shell's tests read it")
 }
 
 /// The host an address names, as the user is shown it.
@@ -59,7 +125,7 @@ pub fn host(address: &str) -> &str {
 /// `key`, and as a list this build would ship: one that reads, its first model this build's
 /// default (ADR-0003), the model a transcript waits for and the tray fetches. With no key, nothing
 /// is asked of anyone.
-pub fn fetch(address: &str, key: Option<&str>, held: u64) -> Result<Fetched, Why> {
+pub fn fetch(address: &str, key: Option<&str>, held: u64) -> Result<List, Why> {
     let key = key.ok_or(WAITS)?;
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(10)))
@@ -81,11 +147,7 @@ pub fn fetch(address: &str, key: Option<&str>, held: u64) -> Result<Fetched, Why
     if signed_at < held {
         return Err(format!("the list was signed at {signed_at}, older than the one held ({held})").into());
     }
-    let listed = read(&text)?;
-    if listed[0].published != model::DEFAULT {
-        return Err("the list's first model is not this build's default".into());
-    }
-    Ok(Fetched { listed, signed_at })
+    Ok(List::read(&text, &signature)?)
 }
 
 /// Why a list was not taken: what came is refused, or nothing to judge came — no network, a server that fails.
@@ -126,18 +188,12 @@ impl std::fmt::Display for Why {
     }
 }
 
-/// A list read again and taken, with the time its signature says it was signed at.
-#[derive(Debug)]
-pub struct Fetched {
-    pub listed: Vec<Listed>,
-    pub signed_at: u64,
-}
-
-/// The list Settings offer, and the time its signature says: the one shipped at start, then the
-/// newest read again and taken, until Kitokey quits. A refusal is said once (D221, #826).
+/// The list that rules every step, and where it is kept: the one shipped or, signed later, the one kept on disk;
+/// then the newest read again and taken. A refusal is said once (D221, #826).
 pub struct Held {
-    held: std::sync::RwLock<(Vec<Listed>, u64)>,
-    said: std::sync::atomic::AtomicBool,
+    list: RwLock<Arc<List>>,
+    kept: Option<PathBuf>,
+    said: AtomicBool,
 }
 
 /// What reading the list again did to the list held.
@@ -155,47 +211,112 @@ pub enum ReadAgain {
     Again(String),
 }
 
+/// The one list of this run, as `begin` found it; the one shipped where nothing began, as in a test.
+static HELD: OnceLock<Held> = OnceLock::new();
+
+/// Begins with the list kept in `file`, under `key`: called once, before anything asks which model.
+pub fn begin(file: &Path, key: Option<&str>) {
+    if HELD.set(Held::kept(file, key)).is_err() {
+        tracing::error!("shell.registry_begun_late");
+    }
+}
+
+/// What holds the list that rules now.
+pub fn held() -> &'static Held {
+    HELD.get_or_init(|| Held::new(shipped()))
+}
+
+/// The list that rules now.
+pub fn list() -> Arc<List> {
+    held().list()
+}
+
+/// The list kept in `file`, verified before it is read; none when no file is there, or when `shipped` was signed later.
+fn kept(file: &Path, key: Option<&str>, shipped: &List) -> Result<Option<List>, String> {
+    let opened = match fs::File::open(file) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        opened => opened.map_err(|error| format!("the list kept could not be opened ({error})"))?,
+    };
+    let mut signed = String::new();
+    let most = SIGNATURE_LIMIT + LIMIT;
+    let read = opened.take(most as u64 + 1).read_to_string(&mut signed);
+    if read.map_err(|error| format!("the list kept could not be read ({error})"))? > most {
+        return Err("the list kept is larger than a list".into());
+    }
+    let (list, _) = signed
+        .match_indices('\n')
+        .nth(SIGNATURE_LINES - 1)
+        .ok_or("the list kept has no signature")?;
+    let (signature, text) = (&signed[..list], &signed[list + 1..]);
+    verify(text, signature, key.ok_or(WAITS)?)?;
+    if signed_at(signature)? <= shipped.signed_at {
+        return Ok(None);
+    }
+    List::read(text, signature).map(Some)
+}
+
 impl Held {
-    pub fn new(listed: Vec<Listed>, signed_at: u64) -> Self {
+    pub fn new(list: List) -> Self {
         Self {
-            held: std::sync::RwLock::new((listed, signed_at)),
-            said: std::sync::atomic::AtomicBool::new(false),
+            list: RwLock::new(Arc::new(list)),
+            kept: None,
+            said: AtomicBool::new(false),
         }
     }
 
-    /// The list shipped, at the time its signature says.
-    pub fn shipped() -> Self {
-        Self::new(shipped(), shipped_signed_at())
+    /// The list kept in `file` when `key` signed it after the one shipped, else the one shipped; what is taken
+    /// from now on is kept there.
+    pub fn kept(file: &Path, key: Option<&str>) -> Self {
+        let shipped = shipped();
+        let list = kept(file, key, &shipped).unwrap_or_else(|why| {
+            tracing::warn!(detail = %why, "shell.registry_kept_refused");
+            None
+        });
+        Self {
+            kept: Some(file.into()),
+            ..Self::new(list.unwrap_or(shipped))
+        }
     }
 
-    /// The list held, as Settings offer it.
-    pub fn listed(&self) -> Vec<Listed> {
-        self.held.read().unwrap().0.clone()
+    /// The list held, which rules every step.
+    pub fn list(&self) -> Arc<List> {
+        self.list.read().unwrap().clone()
     }
 
     /// Reads the list again from `address` under `key`, against the time of the one held.
     pub fn read_again(&self, address: &str, key: Option<&str>) -> ReadAgain {
-        let at = self.held.read().unwrap().1;
-        match fetch(address, key, at) {
+        match fetch(address, key, self.list().signed_at) {
             Ok(fetched) => {
                 // Against the one held now: another reading may have taken a newer one meanwhile.
-                let mut held = self.held.write().unwrap();
-                if fetched.signed_at <= held.1 {
+                let mut list = self.list.write().unwrap();
+                if fetched.signed_at <= list.signed_at {
                     return ReadAgain::Kept;
                 }
-                *held = (fetched.listed, fetched.signed_at);
+                // Not kept, it rules this run all the same, and is read again at the next.
+                if let Some(Err(error)) = self.kept.as_ref().map(|file| keep(file, &fetched.signed)) {
+                    tracing::warn!(kind = ?error.kind(), "shell.registry_unkept");
+                }
+                *list = Arc::new(fetched);
                 ReadAgain::Taken
             }
             Err(why) if why.unread => ReadAgain::Unread(why.said),
-            Err(why) if self.said.swap(true, std::sync::atomic::Ordering::Relaxed) => ReadAgain::Again(why.said),
+            Err(why) if self.said.swap(true, Ordering::Relaxed) => ReadAgain::Again(why.said),
             Err(why) => ReadAgain::Refused(why.said),
         }
     }
 }
 
-/// The time the shipped list's signature says it was signed at: the list held when Kitokey starts.
-pub fn shipped_signed_at() -> u64 {
-    signed_at(include_str!("../registry/models.json.minisig")).expect("the shipped signature says its time: the shell's tests read it")
+/// Written whole, beside then in place: a stop in between leaves the list kept before.
+fn keep(file: &Path, signed: &str) -> io::Result<()> {
+    if let Some(folder) = file.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let beside = file.with_extension("list.part");
+    fs::write(&beside, signed)
+        .and_then(|()| fs::rename(&beside, file))
+        .inspect_err(|_| {
+            let _ = fs::remove_file(&beside);
+        })
 }
 
 /// The time a signature's trusted comment says, `timestamp:<seconds>` as `minisign -S` writes it:
@@ -298,53 +419,17 @@ pub fn read(text: &str) -> Result<Vec<Listed>, String> {
         .collect()
 }
 
-/// The model the local engine writes the minutes with (ADR-0020): the list's `llm`, its first
-/// model, read as a Whisper model is. A list without it still reads for Whisper (`read`): a build
-/// before this one reads past the field.
-pub fn engine(text: &str) -> Result<Published, String> {
-    let list: serde_json::Value = serde_json::from_str(text).map_err(|error| format!("the list does not read ({error})"))?;
-    let first = list
-        .get("llm")
-        .and_then(serde_json::Value::as_array)
-        .and_then(|models| models.first());
-    let first = first.ok_or("the list names no model for the engine")?;
-    listed(first)
-        .map(|listed| listed.published)
-        .map_err(|why| format!("the engine's model: {why}"))
-}
-
 /// « Recommended » on this computer (D226, ADR-0025 decision 3): of the models the list recommends, the largest
-/// the memory a computer reports holds; below them all, the smallest. A service's place has one.
+/// the memory a computer reports holds; below them all, the smallest. A service's place has one. When those it
+/// recommends all need a later engine (D241), of the ones left.
 pub fn recommended(place: &Place, memory: u64) -> &Curated {
     let mut candidates: Vec<&Curated> = place.models.iter().filter(|model| model.recommended).collect();
+    if candidates.is_empty() {
+        candidates = place.models.iter().collect();
+    }
     candidates.sort_by_key(|model| model.memory.unwrap_or(0));
     let held = candidates.iter().rev().find(|model| model.memory.unwrap_or(0) <= memory);
-    held.or(candidates.first()).copied().unwrap_or(&place.models[0])
-}
-
-/// The engine's model a computer reporting `memory` fetches and writes with (D226, D221): its « Recommended ». A list
-/// that does not curate the minutes reads as its first model, as `engine`.
-pub fn engine_for(text: &str, memory: u64) -> Result<Published, String> {
-    let Ok(places) = minutes(text) else {
-        return engine(text);
-    };
-    let Some(here) = places.iter().find(|place| place.place == "here") else {
-        return engine(text);
-    };
-    engine_named(text, &recommended(here, memory).id)
-}
-
-/// The engine's model whose file is `wanted`, as the list publishes it: the one chosen on this computer (D224).
-pub fn engine_named(text: &str, wanted: &str) -> Result<Published, String> {
-    let list: serde_json::Value = serde_json::from_str(text).map_err(|error| format!("the list does not read ({error})"))?;
-    list["llm"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| listed(entry).ok())
-        .map(|listed| listed.published)
-        .find(|published| model::file(published) == wanted)
-        .ok_or_else(|| format!("the engine's model: {wanted} is not listed"))
+    held.unwrap_or(&candidates[0])
 }
 
 /// The memory this computer reports, in bytes: what « Recommended » is chosen for (D226) — or, for whoever tries
@@ -412,6 +497,70 @@ pub struct Curated {
     pub memory: Option<u64>,
     /// The graphics card's memory the model is made for, in GB, where its card says it (D226).
     pub graphics: Option<u64>,
+    /// Its file and how the engine is started with it, on this computer alone (D241).
+    pub local: Option<Local>,
+}
+
+/// A minutes model of this computer: its file as published, and what the list says of how it is started (D241).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Local {
+    pub published: Published,
+    /// The most tokens it is started for: `context`, else `llm::WHOLE_CONTEXT`.
+    pub context: usize,
+    /// Its `reasoning` and its `sampling`, as the engine's arguments; none, the file's own or the engine's defaults.
+    pub options: Vec<String>,
+}
+
+/// What `sampling` may say, each with the engine's argument and its bounds: those the models' cards give (Qwen3.5's and
+/// Gemma 4's, read 2026-12-23), as b12774 takes them (`common/arg.cpp`).
+const SAMPLING: [(&str, &str, f64, f64); 5] = [
+    ("temperature", "--temp", 0.0, 2.0),
+    ("top_p", "--top-p", 0.0, 1.0),
+    ("top_k", "--top-k", 0.0, 1000.0),
+    ("min_p", "--min-p", 0.0, 1.0),
+    ("presence_penalty", "--presence-penalty", -2.0, 2.0),
+];
+
+/// How the engine is started with a model, as its entry says. A sampling setting this build does not know is read past.
+fn local(entry: &serde_json::Value, published: Published) -> Result<Local, String> {
+    let context = match entry.get("context") {
+        None => llm::WHOLE_CONTEXT,
+        Some(tokens) => tokens
+            .as_u64()
+            .and_then(|tokens| usize::try_from(tokens).ok())
+            .filter(|tokens| *tokens >= llm::LEAST_CONTEXT)
+            .ok_or("its context is less than any meeting asks")?,
+    };
+    let mut options = Vec::new();
+    if let Some(reasoning) = entry.get("reasoning") {
+        let on = reasoning.as_bool().ok_or("its reasoning is neither true nor false")?;
+        options.extend(["--reasoning".to_string(), if on { "on" } else { "off" }.into()]);
+    }
+    if let Some(sampling) = entry.get("sampling") {
+        let sampling = sampling.as_object().ok_or("its sampling holds no settings")?;
+        for (name, argument, least, most) in SAMPLING {
+            let Some(value) = sampling.get(name) else { continue };
+            let whole = name != "top_k" || value.is_u64();
+            let bound = value.as_f64().is_some_and(|value| (least..=most).contains(&value));
+            if !whole || !bound {
+                return Err(format!("its {name} is not between {least} and {most}"));
+            }
+            options.extend([argument.to_string(), value.to_string()]);
+        }
+    }
+    Ok(Local {
+        published,
+        context,
+        options,
+    })
+}
+
+/// Whether an entry's `engine`, a build of llama.cpp, is later than the one installed (D241).
+fn needs_later_engine(entry: &serde_json::Value) -> Result<bool, String> {
+    match entry.get("engine") {
+        None => Ok(false),
+        Some(build) => Ok(build.as_u64().ok_or("its engine is no build's number")? > llm::BUILD),
+    }
 }
 
 /// The curated minutes models of a place: `here`, or a service Settings offer, by its name.
@@ -425,13 +574,15 @@ pub struct Place {
 /// its quality, its size its file's; for each service Settings offer, `services.<name>`, each with
 /// its size too. A place holds 3 to 5, one « Recommended » (`"good": "recommended"`), no id twice,
 /// none made for code. A model without a key is refused, the list whole; a speed or a quality this
-/// build has no sentence for leaves that model out, and a service not offered is read past.
+/// build has no sentence for leaves that model out, as does an engine later than this build's (D241), and a service
+/// not offered is read past.
 pub fn minutes(text: &str) -> Result<Vec<Place>, String> {
     let list: serde_json::Value = serde_json::from_str(text).map_err(|error| format!("the list does not read ({error})"))?;
     let llm = list
         .get("llm")
         .and_then(serde_json::Value::as_array)
         .ok_or("the list curates no model on this computer")?;
+    let mut later = HashSet::new();
     let here = llm
         .iter()
         .enumerate()
@@ -439,15 +590,27 @@ pub fn minutes(text: &str) -> Result<Vec<Place>, String> {
             let published = listed(entry).map_err(|why| format!("here, model {}: {why}", index + 1))?.published;
             let memory = entry["memory"].as_u64().filter(|memory| *memory > 0);
             let memory = memory.ok_or_else(|| format!("here, model {}: no memory it needs", index + 1))?;
-            let model = curated(entry, model::file(&published).to_string(), Some(Size::Bytes(published.bytes)));
-            let model = model.map_err(|why| format!("here, model {}: {why}", index + 1))?;
+            let said = |why: String| format!("here, model {}: {why}", index + 1);
+            let model = curated(entry, model::file(&published).to_string(), Some(Size::Bytes(published.bytes))).map_err(said)?;
+            let local = if needs_later_engine(entry).map_err(said)? {
+                later.insert(model::file(&published));
+                None
+            } else {
+                Some(local(entry, published).map_err(said)?)
+            };
             Ok(model.map(|model| Curated {
                 memory: Some(memory),
+                local,
                 ..model
             }))
         })
         .collect::<Result<Vec<_>, String>>()?;
-    let mut places = vec![place("here", here)?];
+    let mut here = place("here", here)?;
+    here.models.retain(|model| !later.contains(model.id.as_str()));
+    if here.models.is_empty() {
+        return Err("here: every model needs a later engine".into());
+    }
+    let mut places = vec![here];
     for service in crate::providers::ONLINE {
         let entries = list["services"][service.name]
             .as_array()
@@ -500,6 +663,7 @@ fn curated(entry: &serde_json::Value, id: String, size: Option<Size>) -> Result<
         recommended,
         memory: None,
         graphics: entry["graphics"].as_u64(),
+        local: None,
     }))
 }
 
@@ -619,7 +783,7 @@ fn listed(entry: &serde_json::Value) -> Result<Listed, String> {
         Some("faster") => Some(Good::Faster),
         _ => None,
     };
-    // Read once at the start, and again on the user's gesture: a few strings kept for the run.
+    // Read once at the start, and again when Settings open: a few strings kept for the run.
     let kept = |text: &str| -> &'static str { Box::leak(text.to_owned().into_boxed_str()) };
     let host = HOSTS.iter().find(|allowed| **allowed == host).copied().unwrap_or_default();
     Ok(Listed {

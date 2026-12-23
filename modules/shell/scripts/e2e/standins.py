@@ -2,6 +2,7 @@
 from __future__ import annotations
 import functools
 import http.server
+import json
 import re
 import sys
 import threading
@@ -333,8 +334,25 @@ FACE = ("const root = document.querySelector(arguments[0]); if (!root) return nu
         " return c.textContent.replace(/\\s+/g, ' ').trim(); }).filter(Boolean)")
 
 
-# Kitokey's own engine's model (D143), as `llm::MODEL` names it.
-LLM_MODEL = "Qwen3-8B-Q4_K_M.gguf"
+# The signed list, which alone names the minutes' models (D241): no scenario writes one's name or its size.
+REGISTRY = json.loads((Path(__file__).resolve().parents[2] / "registry" / "models.json").read_text())
+MINUTES_MODELS = {model["address"].rsplit("/", 1)[-1]: model for model in REGISTRY["llm"]}
+
+
+# What the computer the scenarios play on reports (`KITOKEY_MEMORY`): 16 GB, or 8 GB where one asks for less.
+MEMORY, LESS_MEMORY = 16_000_000_000, 8_000_000_000
+
+
+def recommended(memory: int) -> str:
+    """« Recommandé » on a computer reporting `memory`: the largest it holds, else the smallest (D226)."""
+    needs = {name: model["memory"] for name, model in MINUTES_MODELS.items() if model.get("good") == "recommended"}
+    held = [name for name in needs if needs[name] <= memory]
+    return max(held, key=needs.get) if held else min(needs, key=needs.get)
+
+
+# Kitokey's own engine's model (D143) on that computer, the one of a smaller computer, and another of the list.
+LLM_MODEL, SMALLER_MODEL = recommended(MEMORY), recommended(LESS_MEMORY)
+OTHER_MODEL = next(name for name in MINUTES_MODELS if name not in (LLM_MODEL, SMALLER_MODEL))
 
 
 def own_engine(data: Path, here: bool = True) -> dict[str, str]:

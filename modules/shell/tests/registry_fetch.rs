@@ -92,6 +92,13 @@ fn signed_by(key: &TestKey, list: String) -> Served {
     served_with(200, list, "", Some(signature))
 }
 
+/// Holds the list shipped as if it had been signed at `at`, kept nowhere.
+fn held_since(at: u64) -> registry::Held {
+    let mut list = registry::shipped();
+    list.signed_at = at;
+    registry::Held::new(list)
+}
+
 /// The list shipped, with one more model after it — a test's, never fetched.
 fn with_another() -> String {
     registry::SHIPPED.replacen(
@@ -108,8 +115,8 @@ fn a_list_signed_by_the_key_is_taken_whole() {
     let key = test_key();
     let served = signed_by(&key, with_another());
     let listed = registry::fetch(&served.address, Some(&key.public), 0).unwrap().listed;
-    assert_eq!(listed.len(), registry::shipped().len() + 1);
-    assert_eq!(listed[..listed.len() - 1], registry::shipped()[..]);
+    assert_eq!(listed.len(), registry::shipped().listed.len() + 1);
+    assert_eq!(listed[..listed.len() - 1], registry::shipped().listed[..]);
     assert_eq!(kitokey_shell::model::file(&listed.last().unwrap().published), "ggml-base-q8_0.bin");
     assert_eq!(*served.asked.lock().unwrap(), ["/models.json", "/models.json.minisig"]);
 }
@@ -281,7 +288,7 @@ fn under_the_key_built_in_a_list_signed_by_another_key_changed_after_it_was_sign
 fn under_the_key_built_in_the_list_the_decider_signed_is_taken() {
     let served = served_with(200, registry::SHIPPED.to_owned(), "", Some(deciders_signature()));
     let listed = registry::fetch(&served.address, registry::PUBLIC_KEY, 0).unwrap().listed;
-    assert_eq!(listed, registry::shipped());
+    assert_eq!(listed, registry::shipped().listed);
 }
 
 /// A key made for this test, outside it (openssl's Ed25519, the boxes as minisign writes them):
@@ -372,7 +379,7 @@ fn the_signature_cut_before_any_answer_is_asked_once_more_and_the_list_taken() {
     let key = test_key();
     let served = signature_cut(&key, with_another(), 1);
     let listed = registry::fetch(&served.address, Some(&key.public), 0).unwrap().listed;
-    assert_eq!(listed.len(), registry::shipped().len() + 1);
+    assert_eq!(listed.len(), registry::shipped().listed.len() + 1);
     assert_eq!(
         *served.asked.lock().unwrap(),
         ["/models.json", "/models.json.minisig", "/models.json.minisig"]
@@ -441,7 +448,7 @@ fn a_list_signed_before_the_one_held_is_refused_and_a_newer_one_taken() {
     assert_eq!(same.signed_at, 200);
     let taken = registry::fetch(&served.address, Some(&key.public), 100).expect("newer than the one held");
     assert_eq!(taken.signed_at, 200);
-    assert_eq!(taken.listed.len(), registry::shipped().len() + 1);
+    assert_eq!(taken.listed.len(), registry::shipped().listed.len() + 1);
 }
 
 #[test]
@@ -465,7 +472,7 @@ fn the_list_held_at_start_is_the_one_shipped_at_the_time_its_signature_says() {
         .and_then(|rest| rest.split('\t').next())
         .and_then(|at| at.parse::<u64>().ok())
         .expect("the shipped signature says its time");
-    assert_eq!(registry::shipped_signed_at(), said);
+    assert_eq!(registry::shipped().signed_at, said);
 }
 
 #[test]
@@ -473,7 +480,7 @@ fn read_again_when_settings_open_a_refusal_is_said_once_the_list_held_kept_and_a
     // D221 3 (#826): read at each opening of Settings, with no button — a refusal said at every
     // opening would be noise, so it is said once; the list held stays offered until a newer one.
     let key = test_key();
-    let held = registry::Held::new(registry::shipped(), 300);
+    let held = held_since(300);
     let list = with_another();
     let older = served_with(200, list.clone(), "", Some(key.signed_at(&list, 200)));
     match held.read_again(&older.address, Some(&key.public)) {
@@ -484,7 +491,7 @@ fn read_again_when_settings_open_a_refusal_is_said_once_the_list_held_kept_and_a
         matches!(held.read_again(&older.address, Some(&key.public)), registry::ReadAgain::Again(_)),
         "said once"
     );
-    assert_eq!(held.listed(), registry::shipped(), "the list held kept");
+    assert_eq!(held.list().listed, registry::shipped().listed, "the list held kept");
     let same = served_with(200, list.clone(), "", Some(key.signed_at(&list, 300)));
     assert_eq!(
         held.read_again(&same.address, Some(&key.public)),
@@ -493,7 +500,11 @@ fn read_again_when_settings_open_a_refusal_is_said_once_the_list_held_kept_and_a
     );
     let newer = served_with(200, list.clone(), "", Some(key.signed_at(&list, 400)));
     assert_eq!(held.read_again(&newer.address, Some(&key.public)), registry::ReadAgain::Taken);
-    assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list offered");
+    assert_eq!(
+        held.list().listed.len(),
+        registry::shipped().listed.len() + 1,
+        "the newer list offered"
+    );
     assert!(
         matches!(held.read_again(&older.address, Some(&key.public)), registry::ReadAgain::Again(_)),
         "still said once"
@@ -504,14 +515,18 @@ fn read_again_when_settings_open_a_refusal_is_said_once_the_list_held_kept_and_a
         registry::ReadAgain::Again(why) => assert!(why.contains("the one held (400)"), "said: {why}"),
         other => panic!("older than the one taken: {other:?}"),
     }
-    assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list kept");
+    assert_eq!(
+        held.list().listed.len(),
+        registry::shipped().listed.len() + 1,
+        "the newer list kept"
+    );
 }
 
 #[test]
 fn a_list_that_comes_once_a_newer_one_was_taken_meanwhile_is_left() {
     // Two readings at once, Settings opened twice: both newer than the one held as they ask, the older answers last.
     let key = test_key();
-    let held = Arc::new(registry::Held::new(registry::shipped(), 300));
+    let held = Arc::new(held_since(300));
     let older = served_with(200, registry::SHIPPED.into(), "", Some(key.signed_at(registry::SHIPPED, 400)));
     let list = with_another();
     let newer = served_with(200, list.clone(), "", Some(key.signed_at(&list, 500)));
@@ -532,27 +547,29 @@ fn a_list_that_comes_once_a_newer_one_was_taken_meanwhile_is_left() {
         }
     });
     assert_eq!(held.read_again(&address, Some(&key.public)), registry::ReadAgain::Kept);
-    assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list stays offered");
+    assert_eq!(
+        held.list().listed.len(),
+        registry::shipped().listed.len() + 1,
+        "the newer list stays offered"
+    );
 }
 
 #[test]
 fn the_list_held_at_start_is_the_one_shipped() {
-    let held = registry::Held::shipped();
-    assert_eq!(held.listed(), registry::shipped());
+    assert_eq!(*registry::list(), registry::shipped());
     let key = test_key();
     let list = with_another();
-    let older = served_with(200, list.clone(), "", Some(key.signed_at(&list, registry::shipped_signed_at() - 1)));
-    assert!(matches!(
-        held.read_again(&older.address, Some(&key.public)),
-        registry::ReadAgain::Refused(_)
-    ));
+    let shipped = registry::shipped().signed_at;
+    let older = served_with(200, list.clone(), "", Some(key.signed_at(&list, shipped - 1)));
+    let read = registry::held().read_again(&older.address, Some(&key.public));
+    assert!(matches!(read, registry::ReadAgain::Refused(_)), "{read:?}");
 }
 
 #[test]
 fn a_network_away_is_not_a_refusal_and_leaves_the_first_one_to_say() {
     // Read with no gesture: a person offline is told nothing, and a list refused after that is still said.
     let key = test_key();
-    let held = registry::Held::new(registry::shipped(), 300);
+    let held = held_since(300);
     let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
     let list = with_another();
     let failing = served_with(503, list.clone(), "", Some(key.signed_at(&list, 400)));

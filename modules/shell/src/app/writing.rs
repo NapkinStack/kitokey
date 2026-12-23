@@ -209,8 +209,8 @@ pub(crate) fn write_minutes_from(
         let here =
             || !providers::local(&provider) && (confidential::marked(&folder) || shell.written_here.lock().unwrap().contains(&folder));
         // Written by `kitokey-llm`: started and checked ready first, held while it writes (D143).
-        let engine =
-            (llm::is_marker(&provider) && !here() && !cancel.cancelled()).then(|| shell.llm.address(&model, llm::context_for(&folder)));
+        let engine = (llm::is_marker(&provider) && !here() && !cancel.cancelled())
+            .then(|| shell.llm.address(&model, llm::context_for(&folder, llm::whole(&model))));
         // Its own key for this start, in place of a service's (D220).
         let (address, key) = match &engine {
             Some(Ok((address, held))) => (address.clone(), Some(held.key.clone())),

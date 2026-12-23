@@ -530,6 +530,8 @@ fn main() {
                 }
                 _ => {}
             }
+            // The list of models kept, before the settings are read: they name the model written with (D241).
+            registry::begin(&kept_list(), registry::PUBLIC_KEY);
             // Wholeheard's entry, when there is one, is Kitokey's from now on (D86), on or off as it
             // was; then started with the user's session, written once by itself (D32). A settings
             // file that cannot be read writes nothing, and is said below.
