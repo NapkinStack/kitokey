@@ -99,6 +99,14 @@ def settings_menu_beside(now: dt.datetime) -> None:
             frame = browser.execute_script(FRAME)
             check(f"{short}: the sidebar says « {words[0]} » with a microphone, no dot at rest, « {words[1]} », and « {words[2]} » in words with its icon (D246)",
                   frame == {"record": words[0], "mic": True, "dot": False, "find": words[1], "settings": words[2], "glyph": True, "cut": []}, frame)
+            # The window back in front draws the list anew: seen at the search's words, emptied here and written again by it.
+            browser.execute_script("const s = document.getElementById('settings-link'); window.pressedParts = [...s.children];"
+                                   " document.getElementById('find').placeholder = ''; window.dispatchEvent(new Event('focus'))")
+            again = wait_for(browser, lambda b: b.execute_script("return document.getElementById('find').placeholder") == words[1], 5)
+            kept = browser.execute_script("const now = [...document.getElementById('settings-link').children];"
+                                          " return [now.length, now.length === pressedParts.length && now.every((e, i) => e === pressedParts[i])]")
+            check(f"{short}: the window back in front, « {words[2]} » keeps its icon and its words' elements: a press begun on them is a click (D246)",
+                  bool(again) and kept == [2, True], [bool(again), kept])
             browser.execute_script("document.querySelector('#settings [role=tab][data-key=after]').focus({focusVisible: true})")
             down, up = pressed(browser, Keys.ARROW_DOWN), pressed(browser, Keys.ARROW_UP)
             across = pressed(browser, Keys.ARROW_RIGHT)
