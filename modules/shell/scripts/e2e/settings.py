@@ -769,6 +769,24 @@ def open_kept(browser, window) -> None:
         unsaved = saved not in window.file.read_text()
         check(f"Settings: #{field} typed, not saved, the page drawn again: still open, its text, its caret and the focus kept, nothing saved (#1843)",
               unsaved and got[2] == [True, [field, text, True, caret]], [unsaved, got])
+        # Chromium (WebView2) sends `blur` to a focused field taken out of the page, WebKit none: sent here as it would be, the
+        # focus already gone. Then another window come forward: `blur` too, the field still the page's active element.
+        browser.execute_script(
+            "const real = Element.prototype.append; window.__blurs = 0;"
+            " Element.prototype.append = function (...added) { const at = document.activeElement;"
+            " const moved = at !== document.body && added.some((one) => one instanceof Node && one.isConnected && one.contains(at));"
+            " real.apply(this, added); if (moved) { window.__blurs += 1; at.dispatchEvent(new FocusEvent('blur')); } };"
+            " window.__blursEnd = () => { Element.prototype.append = real; };" + drawn.format("refresh().finally(window.__blursEnd)"))
+        came = wait_for(browser, lambda b: b.execute_script("return !window.__top.isConnected && !!document.querySelector('#settings .page-top')"), 5)
+        time.sleep(0.5)
+        removed = [came, browser.execute_script("return window.__blurs"), saved not in window.file.read_text(), browser.execute_script(state, field)]
+        check(f"Settings: #{field} typed, not saved, « blur » sent as the page is drawn again: nothing saved, still open (#1843)",
+              removed == [True, 1, True, [field, text, True, caret]], removed)
+        browser.execute_script("document.getElementById(arguments[0]).dispatchEvent(new FocusEvent('blur'))", field)
+        time.sleep(0.5)
+        behind = [saved not in window.file.read_text(), browser.execute_script(state, field)]
+        check(f"Settings: #{field} typed, not saved, another window come forward: nothing saved, still open (#1843)",
+              behind == [True, [field, text, True, caret]], behind)
         if got[2][1][0] == field:
             browser.find_element(By.ID, field).send_keys(Keys.ENTER)
         closed = wait_for(browser, lambda b: saved in window.file.read_text() and not b.execute_script(state, field)[2], 5)

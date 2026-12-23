@@ -65,7 +65,7 @@ redo_offers_the_services_models 11.0
 redo_adds_a_service 17.8
 redo_changes_the_model 8.7
 models_on_the_page 2.2
-unsaved_choice_kept 24.8
+unsaved_choice_kept 28.4
 key_kept_to_its_host 7.0
 settings_folded 1.2
 destinations_kept 7.4
