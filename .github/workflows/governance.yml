@@ -44,6 +44,22 @@ jobs:
       - name: Manifests, boundaries, skills, plan, hygiene
         run: nstack fitness --root .
 
+      # The shell offers a model by the build of llama.cpp it believes is shipped (D241); install pins the one that is.
+      # Neither module reads the other's sources, so they are compared here. A bump is install's first, then the
+      # shell's: between the two, a warning; the shell ahead would offer a model the engine cannot run.
+      - name: The engine's build, the shell's and the package's
+        run: |
+          shipped=$(sed -n 's/^tag=b//p' modules/install/llm/PIN)
+          believed=$(sed -nE 's/^pub const BUILD: u64 = ([0-9_]+);$/\1/p' modules/shell/src/llm.rs | tr -d _)
+          echo "shipped: ${shipped:-unread}, the shell's: ${believed:-unread}"
+          [[ $shipped =~ ^[0-9]+$ && $believed =~ ^[0-9]+$ ]] || { echo "::error::a build could not be read"; exit 1; }
+          if [ "$believed" -gt "$shipped" ]; then
+            echo "::error::the shell believes in b$believed, install ships b$shipped (modules/install/llm/PIN)"
+            exit 1
+          elif [ "$believed" -lt "$shipped" ]; then
+            echo "::warning::install ships b$shipped; raise BUILD, b$believed (shell/src/llm.rs)"
+          fi
+
   scope:
     name: PR scope and review budget
     if: github.event_name == 'pull_request'
