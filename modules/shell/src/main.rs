@@ -244,6 +244,8 @@ struct Shell {
     /// The meetings whose voices step is on its way — its run not started yet —: said « next » on
     /// the page, never « done » (D232, #1770 F1).
     voices_coming: Mutex<std::collections::HashSet<PathBuf>>,
+    /// The meetings the person said « On this computer » for after a service failed: theirs alone, until Kitokey quits (D239).
+    voices_told_here: Mutex<std::collections::HashSet<PathBuf>>,
 }
 
 impl Shell {
@@ -620,6 +622,7 @@ fn main() {
                 llm: llm::Engine::new(llm_launch()),
                 voices: telling::Steps::new(program(telling::PROGRAM, "KITOKEY_VOICES")),
                 voices_coming: Mutex::default(),
+                voices_told_here: Mutex::default(),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
                 corpus: search::Corpus::default(),

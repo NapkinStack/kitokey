@@ -123,6 +123,11 @@ pub struct Settings {
     pub transcription_provider: Option<String>,
     pub transcription_model: Option<String>,
     pub transcription_agreed: Option<String>,
+    /// Who tells the voices when a service does (D239), as the three above: its address, as `kitokey-voices --provider`
+    /// takes it, its model's name, and the host the user agreed to send the call's sound to. None: on this computer.
+    pub voices_provider: Option<String>,
+    pub voices_model: Option<String>,
+    pub voices_agreed: Option<String>,
     /// Who writes the minutes: a provider's address, as `kitokey-summary` takes it — Kitokey's own
     /// engine is `llm::MARKER` —, and the model's name as it knows it. None: not
     /// chosen yet.
@@ -215,6 +220,9 @@ impl Default for Settings {
             transcription_provider: None,
             transcription_model: None,
             transcription_agreed: None,
+            voices_provider: None,
+            voices_model: None,
+            voices_agreed: None,
             minutes_provider: None,
             minutes_model: None,
             meeting_language: None,
@@ -314,6 +322,9 @@ struct Written {
     transcription_provider: Option<String>,
     transcription_model: Option<String>,
     transcription_agreed: Option<String>,
+    voices_provider: Option<String>,
+    voices_model: Option<String>,
+    voices_agreed: Option<String>,
     minutes_provider: Option<String>,
     minutes_model: Option<String>,
     meeting_language: Option<String>,
@@ -370,7 +381,7 @@ impl std::fmt::Display for Unread {
 }
 
 /// The keys a settings file may hold: those a refusal names.
-const KEYS: [&str; 33] = [
+const KEYS: [&str; 36] = [
     "reminder",
     "sessions",
     "export",
@@ -381,6 +392,9 @@ const KEYS: [&str; 33] = [
     "transcription_provider",
     "transcription_model",
     "transcription_agreed",
+    "voices_provider",
+    "voices_model",
+    "voices_agreed",
     "minutes_provider",
     "minutes_model",
     "meeting_language",
@@ -499,6 +513,9 @@ pub fn read(path: &Path) -> Result<Settings, Unread> {
     settings.transcription_provider = written.transcription_provider.filter(|named| !named.trim().is_empty());
     settings.transcription_model = written.transcription_model.filter(|named| !named.trim().is_empty());
     settings.transcription_agreed = written.transcription_agreed.filter(|named| !named.trim().is_empty());
+    settings.voices_provider = written.voices_provider.filter(|named| !named.trim().is_empty());
+    settings.voices_model = written.voices_model.filter(|named| !named.trim().is_empty());
+    settings.voices_agreed = written.voices_agreed.filter(|named| !named.trim().is_empty());
     if let Some(keep) = written.keep_audio {
         let at = line(keep.span().start);
         settings.keep_audio = match keep.get_ref() {
@@ -672,6 +689,9 @@ pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
         ),
         ("transcription_model", &settings.transcription_model, &before.transcription_model),
         ("transcription_agreed", &settings.transcription_agreed, &before.transcription_agreed),
+        ("voices_provider", &settings.voices_provider, &before.voices_provider),
+        ("voices_model", &settings.voices_model, &before.voices_model),
+        ("voices_agreed", &settings.voices_agreed, &before.voices_agreed),
         ("microphone", &settings.microphone, &before.microphone),
         (
             "microphone_description",
@@ -788,6 +808,9 @@ mod tests {
             transcription_provider,
             transcription_model,
             transcription_agreed,
+            voices_provider,
+            voices_model,
+            voices_agreed,
             minutes_provider,
             minutes_model,
             meeting_language,

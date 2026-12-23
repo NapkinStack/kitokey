@@ -520,7 +520,7 @@ pub(crate) fn confidential_of(shell: &Shell, folder: &Path) -> ConfidentialShown
     let on = confidential::marked(folder);
     let mut left = shell.left.lock().unwrap().get(folder).cloned().unwrap_or_default();
     let read = confidential::left(&meeting::transcript(folder), &read_minutes(folder, shell.language()));
-    for said in read {
+    for said in read.into_iter().chain(voices_left(shell, folder)) {
         confidential::add(&mut left, said.what, &said.host);
     }
     // Its summary sent to a destination, by its name (D110, PDR-0007 §4).
@@ -550,6 +550,12 @@ pub(crate) fn confidential_set(app: AppHandle, shell: State<'_, Shell>, name: St
         return Ok(confidential_of(&shell, &folder));
     }
     let mut left = confidential::left(&meeting::transcript(&folder), &read_minutes(&folder, shell.language()));
+    left.extend(voices_left(&shell, &folder));
+    // The voices a service is telling: ended, told here instead — its files not here, its page offers them (D239).
+    if shell.voices.withdrawn(&folder) {
+        tracing::info!("shell.confidential_ended");
+        voices_after_written(&app, &folder);
+    }
     // The transcript a service is making: ended, made again here first in line.
     let running = shell.transcription.lock().unwrap();
     let hearing = shell.hearing.lock().unwrap().as_deref() == Some(folder.as_path());
@@ -737,6 +743,7 @@ pub(crate) fn context_redo(app: AppHandle, shell: State<'_, Shell>, name: String
     if let Some(closed) = context::closed(making(&shell, &folder), &meeting::transcript(&folder)) {
         return Err(shell.told(closed.failure(), format!("{name} cannot be made again now: {closed:?}")));
     }
+    voices_gesture(&shell, &folder);
     // One that cannot begin — no model, the program missing — says why on its page.
     retranscribe_or_say(&app, folder, Again::Settings, Cancel::default());
     Ok(())

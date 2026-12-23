@@ -434,6 +434,16 @@ pub fn cause(cause: Cause, language: Language) -> &'static str {
         }
         (Cause::NoTimes, English) => "This model doesn’t provide timestamps. Choose one that does in Settings.",
         (Cause::NoTimes, French) => "Ce modèle ne fournit pas d’horodatage. Choisissez-en un qui en fournit dans les Réglages.",
+        (Cause::NoVoices, English) => "This model doesn’t tell voices apart. Choose another one in Settings.",
+        (Cause::NoVoices, French) => "Ce modèle ne distingue pas les voix. Choisissez-en un autre dans les Réglages.",
+        (Cause::TooLong, English) => "The meeting is too long for this service. Tell its voices on this computer.",
+        (Cause::TooLong, French) => "La réunion est trop longue pour ce service. Distinguez ses voix sur cet ordinateur.",
+        (Cause::RefusedRequest, English) => {
+            "The service refused the request. The model may not tell voices apart, or the meeting may be too long. Tell its voices on this computer or choose another model in Settings."
+        }
+        (Cause::RefusedRequest, French) => {
+            "Le service a refusé la demande. Le modèle ne distingue peut-être pas les voix, ou la réunion est trop longue. Distinguez ses voix sur cet ordinateur ou choisissez un autre modèle dans les Réglages."
+        }
         (Cause::Redirected, English) => "The service redirects to another address. Check the address in Settings.",
         (Cause::Redirected, French) => "Le service redirige vers une autre adresse. Vérifiez l’adresse dans les Réglages.",
         (Cause::ProviderFailed, English) => "The service couldn’t respond. Try again later.",
