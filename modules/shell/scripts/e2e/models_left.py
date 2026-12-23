@@ -8,6 +8,7 @@ import os
 import re
 import threading
 import time
+from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -142,6 +143,9 @@ def models_left(now: dt.datetime) -> None:
               made and LEFT_MODEL in read(writing) and LEFT_MODEL in given and "--reasoning off --temp 0.6" in given, [made, read(writing), given])
         check("nothing fetched, and the sidebar and the meeting's page offer no download (D241 c4)",
               asked == [] and not browser.execute_script("return ['engines-arriving', 'llm-fetch', 'voices-fetch'].some((id) => document.getElementById(id)?.checkVisibility())"), asked)
+        counted = browser.execute_script("return window.__TAURI__.core.invoke('makings').then((read) => read.first_bytes)")
+        speech = json.loads((Path(__file__).resolve().parents[2] / "registry/models.json").read_text())["whisper"][0]["bytes"]
+        check("the first screen's download counts the speech model alone, neither the newer engine nor the newer voices' files (D241 c4)", counted == speech, [counted, speech])
 
         engines(browser)
         got = browser.execute_script(rows, "minutes-offered")
@@ -190,6 +194,8 @@ def models_left(now: dt.datetime) -> None:
               and browser.execute_script(rows, "minutes-offered") == [] and focus != "body", [said, held, focus])
 
     # A service tells the voices (D239), another writes: no newer engine said beside it, the earlier files here and in use by no one.
+    # The newer one aside: here, it would hide that the earlier is the one in use, and the download offered beside a service.
+    (models / LLM_MODEL).rename(models.parent / "aside")
     (models / LEFT_MODEL).write_bytes(b"\0" * 200_000)
     with started("en_US.UTF-8", 'voices_provider = "https://voices.example/v1"\nvoices_model = "m-diarize"\nvoices_agreed = "voices.example"\n'
                  'minutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "mistral"\n') as browser:
@@ -203,6 +209,7 @@ def models_left(now: dt.datetime) -> None:
         check("the minutes written by a service: the earlier engine shown alone, not in use, deleted, the focus on the page (D241 c5)",
               [(row["id"], row["chip"]) for row in got] == [(f"row-{LEFT_MODEL}", None)] and not (models / LEFT_MODEL).exists() and focus != "body", [got, focus])
 
+    (models.parent / "aside").rename(models / LLM_MODEL)
     # In English, the voices' own: the newer files downloaded, then the earlier two deleted as one.
     with started("en_US.UTF-8") as browser:
         browser.execute_script("location.hash = '#/settings/listening'")
