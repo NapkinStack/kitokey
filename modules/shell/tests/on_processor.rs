@@ -182,6 +182,21 @@ fn a_whisper_taken_up_that_ends_after_a_new_segment_is_not_started_again() {
 }
 
 #[test]
+fn a_segment_written_as_soon_as_whisper_starts_is_this_runs_never_an_earlier_ones() {
+    let _one = one_at_a_time();
+    // #1852: a transcript long enough that counting its segments outlasts the program's start. Counted
+    // once the program runs, the count takes in the segment that this run adds at the end.
+    let already = "{\"type\":\"header\"}\n".to_string() + &"{\"type\":\"segment\",\"text\":\"Avant.\"}\n".repeat(100_000);
+    let script = format!(
+        "echo '{{\"type\":\"segment\",\"text\":\"Après.\"}}' >> \"$1/transcript.jsonl\"\n{}\n{CARD_LOST}",
+        on("Vulkan0")
+    );
+    let run = Run::new("long-taken-up", Some(&already), &script);
+    assert!(matches!(run.end(), Made::Failed(_)));
+    assert_eq!(run.starts(), [CARD], "taken up as today, at the next run (D93)");
+}
+
+#[test]
 fn a_whisper_taken_up_that_ends_on_the_graphics_card_before_a_new_segment_is_started_once_more_on_the_processor() {
     let _one = one_at_a_time();
     // An earlier run's segments are no segment of this run: the card failed it before its own first.

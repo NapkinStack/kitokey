@@ -6,7 +6,9 @@ import subprocess
 import time
 from pathlib import Path
 from selenium.common.exceptions import ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.expected_conditions import staleness_of
 from selenium.webdriver.support.select import Select
 from selenium.webdriver.support.wait import WebDriverWait
@@ -192,6 +194,28 @@ def press(browser, element_id: str) -> None:
     except ElementClickInterceptedException:
         # WebKitGTK's driver names nothing (`Message: ;`): the page says what took the click.
         check(f"« {element_id} » pressed, not covered", False, browser.execute_script(COVERED, element_id))
+
+
+def dialog_rounded(browser, dialog: str, controls: list[str], what: str) -> None:
+    """An open modal dialog by Tab, then by Shift+Tab, from its first control: each of `controls` in turn, then the first
+    again, never the <dialog> itself nor the page under it (WAI-ARIA APG, Dialog (Modal); WCAG 2.4.3). A control is said
+    by its id, or its type and its rank among its own kind; a date's own fields are one control."""
+    at = ("const d = document.getElementById(arguments[0]), e = document.activeElement; if (e === d) return 'the dialog itself';"
+          " if (!d?.contains(e)) return `out of the dialog: ${e?.id || e?.tagName}`;"
+          " return e.id || `${e.type ?? e.tagName} ${[...d.querySelectorAll(e.tagName)].filter((o) => o.type === e.type).indexOf(e) + 1}`")
+    for back in (False, True):
+        browser.execute_script("document.getElementById(arguments[0]).querySelector(FOCUSABLE).focus()", dialog)
+        reached = [browser.execute_script(at, dialog)]
+        for _ in range(3 * len(controls) + 6):
+            keys = ActionChains(browser)
+            (keys.key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT) if back else keys.send_keys(Keys.TAB)).perform()
+            stop = browser.execute_script(at, dialog)
+            if stop != reached[-1]:
+                reached.append(stop)
+            if stop == controls[0]:
+                break
+        due = controls if len(controls) == 1 else [controls[0], *(reversed(controls[1:]) if back else controls[1:]), controls[0]]
+        check(f"{what}: {'Shift+Tab' if back else 'Tab'} goes round its controls, never on the dialog itself (APG, WCAG 2.4.3)", reached == due, reached)
 
 
 # Keys a keyboard sends, through the compositor (Mutter's RemoteDesktop, as headless.sh makes the session's

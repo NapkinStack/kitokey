@@ -213,8 +213,8 @@ def settings_engine_cards(now: dt.datetime) -> None:
         check("« Sur cet ordinateur » checked, marked « Par défaut », « Rien ne quitte cet ordinateur. », in both",
               all((pair[0].get("radio") or [None])[0] is True and pair[0].get("mark") == "Par défaut" and pair[0].get("where") == "Rien ne quitte cet ordinateur."
                   for pair in two.values()), two)
-        check("what leaves with a service: the sound and its context to transcribe, the text alone for the minutes",
-              [pair[1].get("where") for pair in two.values()] == ["Le son et le contexte de la réunion partent.", "Seul le texte part, jamais le son."], two)
+        check("what leaves with a service: the sound and its context to transcribe, the text and its context for the minutes",
+              [pair[1].get("where") for pair in two.values()] == ["Le son et le contexte de la réunion partent.", "Le texte et le contexte partent."], two)
         check("a service not set up: « À configurer », neutral, and « Configurer… », never « Clé manquante »",
               all(pair[1].get("said") == "À configurer" and "neutral" in (pair[1].get("tone") or "") and pair[1].get("buttons") == ["Configurer…"] for pair in two.values()), two)
         check("the model on its card: Whisper large v3 turbo and the minutes' own, here, « Prêt »; 3D-Speaker CAM++, not fetched, to download",
@@ -397,7 +397,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
     # The card's promise follows the host, never the card: a server of the person's own on this computer sends nothing
     # out; one whose name only starts as this computer's does (`providers::local`, #859).
     nothing = "Rien ne quitte cet ordinateur."
-    for address, promised in (("http://127.0.0.1:9/v1", [nothing, nothing]), ("https://localhost.example/v1", ["Le son et le contexte de la réunion partent.", "Seul le texte part, jamais le son."])):
+    for address, promised in (("http://127.0.0.1:9/v1", [nothing, nothing]), ("https://localhost.example/v1", ["Le son et le contexte de la réunion partent.", "Le texte et le contexte partent."])):
         own = (f'reminder = false\nengine = "service"\ntranscription_provider = "{address}"\ntranscription_model = "whisper-1"\n'
                f'transcription_agreed = "localhost.example"\nminutes_provider = "{address}"\nminutes_model = "m"\n')
         window = Window(meetings, "fr_FR.UTF-8", own, env=engine)

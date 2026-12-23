@@ -307,6 +307,7 @@ function datesPanel(mentioned, session, transcript, words, back) {
     end();
   });
   document.body.append(dialog);
+  roundTheDialog(dialog);
   dialog.showModal();
   draw(null);
 }
