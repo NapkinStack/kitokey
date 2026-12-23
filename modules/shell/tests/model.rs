@@ -252,13 +252,13 @@ fn only_a_file_asked_for_and_cut_is_taken_up_at_the_next_start() {
     model::ended(&at("full"), &Err(model::Failed::NoRoom { needed: 2, free: 1 }));
     assert_eq!(model::asked(folder.path()), ["cut"]);
     // D222 3: « Resume » is said of what stopped short alone, until it is asked for again.
-    let stopped = || files.iter().filter(|file| model::stopped(&at(file))).cloned().collect::<Vec<_>>();
+    let stopped = || model::stopped_in(folder.path());
     assert_eq!(stopped(), ["cut", "wrong", "full"]);
     model::ask(folder.path(), &files[..1]);
     assert_eq!(stopped(), ["wrong", "full"]);
     // Cancelled while it waits its turn: nothing runs yet, and it is not taken up.
     model::cancel(&at("cut"));
-    assert_eq!(stopped(), ["cut", "wrong", "full"]);
+    assert_eq!(stopped(), ["wrong", "full", "cut"]);
     assert!(model::asked(folder.path()).is_empty());
     assert!(!at("asked").exists(), "nothing asked for any more leaves no file beside the models");
 }
