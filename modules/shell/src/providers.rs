@@ -118,34 +118,75 @@ pub struct Hearing {
     pub address: String,
     /// It lists its transcription models itself (`models?output_modalities=transcription`).
     pub listed: bool,
-    /// It lists its models to anyone: its key is asked first at its own route, `GET /key` (D95).
-    pub key_checked: bool,
     pub models: &'static [&'static str],
 }
 
 /// The minutes' services that answer OpenAI's `audio/transcriptions` with segments and their
 /// times, as the step asks them (`verbose_json`). Mistral asks for a field of its own to give
-/// them: not offered. OpenRouter's address, for whoever tries Kitokey, as
+/// them: not offered, nor is OpenAI (`hearing_withdrawn`). OpenRouter's address, for whoever tries Kitokey, as
 /// `KITOKEY_HEARING` says.
 pub fn hearing() -> Vec<Hearing> {
     let openrouter = std::env::var("KITOKEY_HEARING").unwrap_or_else(|_| ONLINE[0].address.to_string());
+    vec![Hearing {
+        name: ONLINE[0].name,
+        address: openrouter,
+        listed: true,
+        models: &["openai/whisper-large-v3-turbo", "openai/whisper-large-v3"],
+    }]
+}
+
+/// The service at `address` when it transcribed once and no more: OpenAI, whose only model with segments and their
+/// times stops on 2027-02-26 (#1802). It still writes the minutes.
+pub fn hearing_withdrawn(address: &str) -> Option<&'static str> {
+    let openai = &ONLINE[1];
+    (host(address) == host(openai.address)).then_some(openai.name)
+}
+
+/// The services proposed to tell the voices (D239): OpenRouter, whose list says which models do, and Mistral, whose two
+/// are named here, its own list not saying it. `KITOKEY_TELLING` stands in for OpenRouter's address.
+pub fn telling() -> Vec<Hearing> {
+    let openrouter = std::env::var("KITOKEY_TELLING").unwrap_or_else(|_| ONLINE[0].address.to_string());
+    let mistral = ONLINE.iter().find(|service| service.name == "Mistral").expect("one of the three");
     vec![
         Hearing {
             name: ONLINE[0].name,
             address: openrouter,
             listed: true,
-            key_checked: ONLINE[0].key_checked,
-            models: &["openai/whisper-large-v3-turbo", "openai/whisper-large-v3"],
+            models: &[],
         },
         Hearing {
-            name: ONLINE[1].name,
-            address: ONLINE[1].address.to_string(),
+            name: mistral.name,
+            address: mistral.address.to_string(),
             listed: false,
-            key_checked: ONLINE[1].key_checked,
-            // `gpt-4o-transcribe` and its smaller one answer without segments.
-            models: &["whisper-1"],
+            models: &["voxtral-mini-transcribe-3", "voxtral-small-transcribe-3"],
         },
     ]
+}
+
+/// The models of a service that tell voices: those Kitokey names, or those the service's public list says take
+/// `diarize`, at one of their endpoints at least; no key is sent for it.
+pub fn telling_models(service: &Hearing) -> Result<Vec<String>, Cause> {
+    if !service.listed {
+        return Ok(service.models.iter().map(|model| model.to_string()).collect());
+    }
+    let listed: serde_json::Value =
+        serde_json::from_str(&keyed(&service.address, "audio/transcriptions/models", None)?).map_err(|_| Cause::ProviderFailed)?;
+    let every = |value: &serde_json::Value, field: &str| value[field].as_array().cloned().unwrap_or_default();
+    let tells = |model: &serde_json::Value| {
+        every(model, "endpoints")
+            .iter()
+            .flat_map(|endpoint| every(endpoint, "output_modalities"))
+            .any(|output| output["supported_parameters"].get("diarize").is_some())
+    };
+    Ok(listed["data"]
+        .as_array()
+        .ok_or(Cause::ProviderFailed)?
+        .iter()
+        .filter(|model| tells(model))
+        .filter_map(|model| model["id"].as_str().map(str::to_string))
+        // A name the step would refuse is not offered.
+        .filter(|name| !name.trim().is_empty() && !name.chars().any(char::is_control))
+        .collect())
 }
 
 /// The transcription models a service lists by what they do, by name — none when it does not
@@ -170,15 +211,12 @@ pub fn hearing_listed(address: &str) -> Option<Vec<String>> {
     (!names.is_empty()).then_some(names)
 }
 
-/// A hearing service's key tested at once (D95), as the summary's services' are: OpenRouter's at
-/// `GET /key`, OpenAI's at `GET /models`; taken, its transcription models — those it lists by what
-/// they do, else those it publishes. Refused, the cause as the Tester names it.
+/// A hearing service's key tested at once (D95), as the summary's services' are, at `GET /key`; taken, its
+/// transcription models — those it lists by what they do, else those it publishes. Refused, the cause as the
+/// Tester names it.
 pub fn hearing_models(service: &Hearing, key: Option<&str>) -> Result<Vec<String>, Cause> {
-    keyed(&service.address, if service.key_checked { "key" } else { "models" }, key)?;
+    keyed(&service.address, "key", key)?;
     let published = || service.models.iter().map(|model| model.to_string()).collect();
-    if !service.listed {
-        return Ok(published());
-    }
     Ok(hearing_listed(&service.address).unwrap_or_else(published))
 }
 

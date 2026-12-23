@@ -505,6 +505,8 @@ function paintMakings() {
   const fetching = makings?.model_fetching?.file ?? null;
   const ended = lastFetching !== null && fetching === null;
   lastFetching = fetching;
+  // The next one's speed is its own, the same file asked again included (D143).
+  if (ended) fetchSpeed = null;
   if (ended && document.getElementById("offered")) return refresh();
   paintArriving();
   paintModel();

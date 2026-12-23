@@ -10,6 +10,7 @@ static MAIN: std::sync::LazyLock<String> = std::sync::LazyLock::new(shell_source
 fn body(name: &str) -> &'static str {
     let start = MAIN
         .find(&format!("\nfn {name}("))
+        .or_else(|| MAIN.find(&format!("\nasync fn {name}(")))
         .unwrap_or_else(|| panic!("no fn {name} in main.rs"));
     let end = MAIN[start..]
         .match_indices("\n}")
@@ -37,8 +38,18 @@ fn callers(called: &str) -> Vec<&'static str> {
 
 #[test]
 fn a_transcript_written_starts_the_voices_step_after_a_stop_as_after_a_refaire() {
-    // The first transcript, after a stop (`transcribe`), and one made again (`retranscribe`) (lina, #1700).
-    assert_eq!(callers("voices_after_written("), ["retranscribe", "transcribe"]);
+    // The first transcript, after a stop (`transcribe`), and one made again (`retranscribed`) (lina, #1700); a meeting
+    // said confidential, and the two gestures of a meeting whose voices a service tells (D239).
+    assert_eq!(
+        callers("voices_after_written("),
+        [
+            "confidential_set",
+            "retranscribed",
+            "transcribe",
+            "voices_again",
+            "voices_on_this_computer"
+        ]
+    );
     let after = body("voices_after_written");
     assert!(after.contains("voices_run(") && after.contains(", None)"), "{after}");
     // In `transcribe`, on the transcript written, never on a failure.
@@ -61,7 +72,10 @@ fn a_number_given_starts_the_voices_step_and_quitting_ends_it() {
 /// taken up at a start.
 #[test]
 fn a_models_file_is_fetched_only_where_a_click_asked_for_it() {
-    assert_eq!(callers("store::fetch("), ["fetch_now", "voices_fetch_now"]);
+    assert_eq!(callers("store::fetch("), ["model_fetch_taken", "voices_fetch_now"]);
+    // Each by a press, or by the files asked for one after the other.
+    assert_eq!(callers("model_fetch_taken("), ["fetch", "fetch_now"]);
+    assert_eq!(callers("llm_fetch_taken("), ["llm_fetch", "llm_fetch_now"]);
     assert_eq!(callers("voices_fetch_now("), ["file_fetched"]);
     assert_eq!(callers("file_fetched("), ["queued"]);
     assert_eq!(callers("queued("), ["asked_for", "first_resumed"]);
@@ -82,7 +96,72 @@ fn a_cancel_stops_the_files_the_offer_says_asked_for() {
     assert_eq!(callers("voices_in_line("), ["voices_cancel", "voices_offer"]);
 }
 
+/// D239: « Try again » is a gesture for the service; « On this computer » is none, and leaves Settings as they are.
 #[test]
-fn the_voices_left_waiting_are_told_once_their_files_come_and_at_a_start() {
-    assert_eq!(callers("voices_caught_up("), ["main", "voices_fetch_now"]);
+fn trying_again_is_a_gesture_and_telling_them_here_is_not() {
+    let again = body("voices_again");
+    assert!(
+        again.find("voices_gesture(").unwrap() < again.find("voices_after_written(").unwrap(),
+        "{again}"
+    );
+    let here = body("voices_on_this_computer");
+    assert!(
+        here.contains("voices_told_here") && !here.contains("voices_gesture(") && !here.contains("settings"),
+        "{here}"
+    );
+    // Every gesture, and the one place that makes it: for the service agreed to, never one only named.
+    assert_eq!(
+        callers("voices_gesture("),
+        ["transcript_asked", "voices_again", "voices_as_settings", "voices_given"]
+    );
+    assert_eq!(callers("voices.gesture("), ["voices_gesture"]);
+    assert!(body("voices_gesture").contains("telling::agreed(&shell.settings())"));
+    // Forgotten when the transcript it was made for never comes: cancelled, failed, or not begun.
+    assert_eq!(callers("voices.forgotten("), ["heard", "making_cancelled", "retranscribe"]);
+    let ended = body("heard");
+    assert!(
+        ended.find("Made::Failed(_) = made").unwrap() < ended.find("voices.forgotten(").unwrap(),
+        "{ended}"
+    );
+    // A transcript made again follows Settings again.
+    assert_eq!(
+        callers("voices_as_settings("),
+        ["context_redo", "transcript_again", "transcript_redo", "transcript_redo_own"]
+    );
+}
+
+#[test]
+fn the_voices_left_waiting_are_told_once_their_files_come_at_a_start_and_this_computer_chosen_back() {
+    assert_eq!(callers("voices_caught_up("), ["main", "settings_saved", "voices_fetch_now"]);
+    // On this computer alone: a service is asked where a gesture is made, or as its transcript ends, never here (D239).
+    let caught_up = body("voices_caught_up");
+    assert_eq!(caught_up.matches("voices_teller(").count(), 2, "{caught_up}");
+    assert_eq!(caught_up.matches("Some(telling::Teller::Here(_))").count(), 1, "{caught_up}");
+    assert!(
+        caught_up.contains("Some(here @ telling::Teller::Here(_)) = voices_teller(")
+            && caught_up.contains("voices.written(&listed.folder, &here,")
+            && !caught_up.contains("told_by("),
+        "{caught_up}"
+    );
+}
+
+/// D239: a service saved forgets the gestures made before it, and starts nothing; its trial saves nothing.
+#[test]
+fn a_service_saved_forgets_the_gestures_made_before_and_sends_nothing_of_a_meeting() {
+    let saved = body("voices_saved");
+    assert!(
+        saved.find("write_or_told(").unwrap() < saved.find("voices.chosen(").unwrap(),
+        "{saved}"
+    );
+    assert!(
+        !saved.contains("voices_caught_up(") && !saved.contains("voices_gesture("),
+        "{saved}"
+    );
+    // The page's word is not enough: its host is agreed to by the warning accepted, or was before (ADR-0013).
+    assert!(
+        saved.contains("telling::service_named(&provider, &model, agreed || known)"),
+        "{saved}"
+    );
+    let tried = body("voices_tried");
+    assert!(!tried.contains("write_or_told(") && !tried.contains("keys::keep("), "{tried}");
 }

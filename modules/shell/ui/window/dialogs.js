@@ -126,7 +126,8 @@ function pageRefused(sentence) {
 
 // A question the platform asks (D120, PDR-0008): its own modal `<dialog>` — the rest of the window inert, Escape
 // answering no —, its title, what it says, its safe answer first and focused, the other destructive when the
-// action deletes. The focus back where it was. True if the user said yes.
+// action deletes. `says`: a sentence, or one a paragraph. The focus back where it was, on the same control when the page
+// was drawn again meanwhile. True if the user said yes.
 function ask({ title, says, cancel, confirm, destructive = false }) {
   const back = document.activeElement;
   const dialog = element("dialog", "dialog");
@@ -139,13 +140,17 @@ function ask({ title, says, cancel, confirm, destructive = false }) {
   no.dataset.role = "cancel";
   const actions = element("div", "actions");
   actions.append(no, yes);
-  dialog.append(heading, element("p", "", says), actions);
+  const read = element("div");
+  read.id = "ask-says";
+  read.append(...[says].flat().map((sentence) => element("p", "", sentence)));
+  dialog.setAttribute("aria-describedby", read.id);
+  dialog.append(heading, read, actions);
   document.body.append(dialog);
   return new Promise((answered) => {
     const close = (said) => {
       dialog.close();
       dialog.remove();
-      if (back instanceof HTMLElement && back.isConnected) back.focus();
+      (back?.isConnected ? back : document.getElementById(back?.id))?.focus();
       answered(said);
     };
     no.addEventListener("click", () => close(false));

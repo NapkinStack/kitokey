@@ -206,7 +206,7 @@ function galleryProgress(words) {
 }
 
 // The engine cards as `placeCards` draws them (D223), from invented models: ready beside a service to set up, a model to
-// download beside a service ready — a radio chosen in one group leaves the other's —, a step done here alone.
+// download beside a service ready — a radio chosen in one group leaves the other's.
 function galleryEngines(words) {
   const step = (name, title, here, online) => {
     const path = `gallery-${name}`;
@@ -218,7 +218,7 @@ function galleryEngines(words) {
   return [
     ...step("transcribe", words.transcription, { state: "ready", model: "Whisper small" }, { state: "setup" }),
     ...step("write", words.minutes_step, { state: "download", bytes: 5027783488, model: "Qwen3 8B" }, { state: "ready", model: "GPT 6.2 Sol" }),
-    ...step("voices", words.voices_step, { state: "ready", model: "3D-Speaker CAM++" }),
+    ...step("voices", words.voices_step, { state: "ready", model: "3D-Speaker CAM++" }, { state: "setup" }),
   ];
 }
 

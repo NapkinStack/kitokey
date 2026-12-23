@@ -244,6 +244,8 @@ struct Shell {
     /// The meetings whose voices step is on its way — its run not started yet —: said « next » on
     /// the page, never « done » (D232, #1770 F1).
     voices_coming: Mutex<std::collections::HashSet<PathBuf>>,
+    /// The meetings the person said « On this computer » for after a service failed: theirs alone, until Kitokey quits (D239).
+    voices_told_here: Mutex<std::collections::HashSet<PathBuf>>,
 }
 
 impl Shell {
@@ -409,6 +411,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             app::listing::listed,
             app::minutes::voices_given,
+            app::minutes::voices_again,
+            app::minutes::voices_on_this_computer,
             app::listing::searched,
             app::listing::search_warmed,
             app::sending::destination_added,
@@ -495,6 +499,9 @@ fn main() {
             app::settings::minutes_shown,
             app::settings::minutes_saved,
             app::services::minutes_models,
+            app::voices_service::voices_models,
+            app::voices_service::voices_tried,
+            app::voices_service::voices_saved,
             app::services::services_offered,
             app::services::minutes_tested,
             app::settings::agreement_shown,
@@ -623,6 +630,7 @@ fn main() {
                 llm: llm::Engine::new(llm_launch()),
                 voices: telling::Steps::new(program(telling::PROGRAM, "KITOKEY_VOICES")),
                 voices_coming: Mutex::default(),
+                voices_told_here: Mutex::default(),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
                 corpus: search::Corpus::default(),

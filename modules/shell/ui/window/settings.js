@@ -166,10 +166,6 @@ function showSettings(shown, minutes, words, engines = null) {
   const preset = shown.engine === "service" ? presetOf(shown.transcription_provider) : -1;
   const own = shown.engine === "service" && preset < 0;
   const hostOf = (text) => { try { return new URL(text).host; } catch { return ""; } };
-  // This computer's own host needs no agreement: nothing of the meeting leaves it.
-  // The whole host, its port aside: `localhost.example` or `127.example` is elsewhere. The shell
-  // judges again (`providers::local`); this only spares the agreement where none is needed.
-  const isHere = (host) => /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?$/i.test(host);
   // Two cards (D223), this computer's saved at once, the service's by its form's « Enregistrer ».
   const savedWay = shown.engine === "service" ? "online" : "here";
   const apple = shown.engine === "speechanalyzer";
@@ -189,6 +185,23 @@ function showSettings(shown, minutes, words, engines = null) {
       ? { state: "ready", model: modelSaid(shown.transcription_model), button: setup, leaves: !isHere(hostOf(shown.transcription_provider)) }
       : { state: "setup", button: setup },
   });
+  // The service chosen transcribes no more (#1802): what hears in its place, said until the person chooses or puts it away.
+  const withdrawn = element("div", "row");
+  withdrawn.id = "transcription-withdrawn";
+  withdrawn.hidden = !shown.transcription_withdrawn;
+  if (shown.transcription_withdrawn) {
+    const [says, seen] = words.transcription_withdrawn;
+    const withdrawnSaid = element("div", "said");
+    withdrawnSaid.append(element("span", "says", fill(says, shown.transcription_withdrawn, spoken(file))));
+    withdrawnSaid.setAttribute("role", "status");
+    const withdrawnSeen = guidedButton("transcription-withdrawn-seen", seen, locked);
+    withdrawnSeen.classList.add("small");
+    withdrawnSeen.addEventListener("click", () => {
+      hereRadio.focus();
+      save({ here: "transcribe" });
+    });
+    withdrawn.append(withdrawnSaid, withdrawnSeen);
+  }
   const row = element("div", "row");
   const label = element("label", "name", words.model_name);
   label.htmlFor = "model";
@@ -376,6 +389,8 @@ function showSettings(shown, minutes, words, engines = null) {
     const saved = await invoke("transcription_saved", {
       provider, model, key: key || null, agreed: box.checked,
     }).then((notKept) => {
+      // Another service hears, its key kept or not: the one withdrawn is said no more (#1802).
+      withdrawn.hidden = true;
       if (notKept !== null) return fill(words.key_not_kept, notKept);
       // Saved: the key no longer kept in the page (#964). A setting: it applies at once and says nothing (#1487).
       keyed.forget(keyId);
@@ -563,14 +578,14 @@ function showSettings(shown, minutes, words, engines = null) {
   const voicesFailed = element("p", "says");
   voicesFailed.id = "voices-fetch-said";
   voicesFailed.setAttribute("role", "status");
-  const [voicesCard] = placeCards({ job: "voices", path: "voices", words, here: { state: voicesHere ? "ready" : "download", model: voicesModel, button: voicesFetched } });
+  const [voicesCards, voicesForm] = voicesPlaces(shown, words, locked, save, { state: voicesHere ? "ready" : "download", model: voicesModel, button: voicesFetched });
   paintVoicesCard(voicesFetched, voicesFailed);
   const minutesBlock = minutesRow(minutes, words, locked, () => save({ here: "write" }));
   minutesBlock.append(element("p", "says", words.models_note));
   // A block for each step (D223): who hears, who tells the voices apart — their question under their card —, who writes.
   const engineBlocks = [
-    placeBlock("transcription", words.transcription, words.transcription_says, hearWay, state, hereBox, service, spokenToggle, spokenPanel),
-    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCard, voicesFailed, voicesLeft(voicesGone, voicesModel), told),
+    placeBlock("transcription", words.transcription, words.transcription_says, withdrawn, hearWay, state, hereBox, service, spokenToggle, spokenPanel),
+    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCards, voicesFailed, voicesForm, voicesLeft(voicesGone, voicesModel), told),
     minutesBlock,
   ];
 
