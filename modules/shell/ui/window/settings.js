@@ -317,6 +317,7 @@ function showSettings(shown, minutes, words, engines = null) {
   // « Avancé »: an address of one's own, OpenAI's way of asking, its model named by hand.
   const [addressWrap, address] = guidedField("transcription-provider", words.service_address, "url", own ? shown.transcription_provider : "", locked);
   const [modelWrap, serviceModel] = guidedField("transcription-model", words.service_model, "text", own ? shown.transcription_model : "", locked);
+  for (const input of [address, serviceModel]) typedKept("transcription", input);
   const [ownAgreeWrap, ownAgreeBox, ownAgreeHost] = agreement("transcription-own-agreed");
   // Its address left empty: the service chosen above, with a model it does not list — a new release,
   // an id of its own — named by hand; the field shows that address as it stands in.
@@ -368,6 +369,7 @@ function showSettings(shown, minutes, words, engines = null) {
       if (notKept !== null) return fill(words.key_not_kept, notKept);
       // Saved: the key no longer kept in the page (#964). A setting: it applies at once and says nothing (#1487).
       keyed.forget(keyId);
+      delete guided.transcription.chosen.typed;
       return "";
     }, (why) => fill(words.not_saved, why));
     // A Tester still asking stays: its answer comes after this, the button its own.
@@ -491,7 +493,10 @@ function showSettings(shown, minutes, words, engines = null) {
     guided.transcription.chosen.way = "online";
     drawWhere();
   });
-  const hereChanged = waySaved(hearWay, hereRadio, guided.transcription.chosen, () => savedWay === "online" && save({ here: "transcribe" }));
+  const hereChanged = waySaved(hearWay, hereRadio, guided.transcription.chosen, () => {
+    typedForgotten("transcription");
+    if (savedWay === "online") save({ here: "transcribe" });
+  });
   hereRadio.addEventListener("change", () => {
     drawWhere();
     hereChanged();
@@ -950,7 +955,9 @@ function showSettings(shown, minutes, words, engines = null) {
     },
   );
   parts.push(tabs.list, ...tabs.panels);
+  const caretBack = caretKept("#settings .fields input");
   page.replaceChildren(...parts);
+  caretBack();
   if (focusLanguage) {
     focusLanguage = false;
     tabs.choose("general");
