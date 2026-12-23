@@ -801,7 +801,7 @@ def bar_is_a_pill(now: dt.datetime) -> None:
             check(f"{theme}: at rest, one primary action, « Enregistrer », filled: a 32 px icon button, the microphone, named and titled",
                   got["primaries"] == 1 and got["record"]["primary"] and got["mic"] and got["record"]["size"] == [32, 32] and got["record"]["text"] == ""
                   and got["record"]["ground"] == got["accent"] and got["record"]["radius"] == got["wanted_button_radius"]
-                  and got["record"]["name"].startswith("Démarrer") and got["record"]["title"].startswith(got["record"]["name"]), got)
+                  and got["record"]["name"] == "Enregistrer" and got["record"]["title"].startswith(got["record"]["name"]), got)
             shot_themed(browser, f"cw-bar-rest-{theme}", theme)
             # Tab, then Shift+Tab back: the keyboard used, the focus ringed.
             ActionChains(browser).send_keys(Keys.TAB).perform()

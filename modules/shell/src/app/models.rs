@@ -139,23 +139,23 @@ pub(crate) fn model_fetch(app: AppHandle) {
     }
 }
 
-/// `file`, a model of `kitokey-llm`'s, as ADR-0010's list ships it — or, for whoever tries Kitokey, as
+/// `file`, a model of `kitokey-llm`'s, as the list held publishes it — or, for whoever tries Kitokey, as
 /// `KITOKEY_LLM_PUBLISHED` says: its address, its size in bytes and its SHA-256, separated by spaces, for the listed
 /// model its address names, else for this computer's own; several, `;` between them.
 pub(crate) fn llm_published(file: &str) -> Option<Published> {
     if std::env::var("KITOKEY_LLM_PUBLISHED").is_ok() {
         return llm_trial(file);
     }
-    registry::engine_named(registry::SHIPPED, file)
-        .ok()
-        .map(|listed| store::shown(listed, store::BUILT.as_ref()))
+    let list = registry::list();
+    let local = list.named(file)?;
+    Some(store::shown(local.published, store::BUILT.as_ref()))
 }
 
 fn llm_trial(file: &str) -> Option<Published> {
     let trials = std::env::var("KITOKEY_LLM_PUBLISHED").ok()?;
     trials.split(';').filter_map(published_from).find(|trial| {
         let named = model::file(trial);
-        registry::engine_named(registry::SHIPPED, named).map_or(llm::model(), |_| named) == file
+        registry::list().named(named).map_or(llm::model(), |_| named) == file
     })
 }
 
@@ -172,10 +172,10 @@ pub(crate) fn llm_offer(file: &str) -> Option<LlmOffer> {
 
 /// The listed models of `kitokey-llm`'s that are on this computer, by their files.
 pub(crate) fn llm_files() -> Vec<String> {
-    let places = registry::minutes(registry::SHIPPED).unwrap_or_default();
-    let here = places.into_iter().filter(|place| place.place == "here");
-    here.flat_map(|place| place.models)
-        .map(|model| model.id)
+    let here = &registry::list().places[0];
+    here.models
+        .iter()
+        .map(|model| model.id.clone())
         .filter(|file| models_folder().join(file).is_file())
         .collect()
 }
@@ -298,8 +298,7 @@ pub(crate) fn model_cancel(shell: State<'_, Shell>, all: bool) {
 /// disk; the transcription model in use gives way to « Recommended ».
 #[tauri::command]
 pub(crate) fn model_delete(shell: State<'_, Shell>, file: String) -> Result<(), Told> {
-    let listed =
-        offered().iter().any(|listed| model::file(&listed.published) == file) || registry::engine_named(registry::SHIPPED, &file).is_ok();
+    let listed = offered().iter().any(|listed| model::file(&listed.published) == file) || registry::list().named(&file).is_some();
     if !listed || shell.fetched.lock().unwrap().as_ref().is_some_and(|(coming, ..)| *coming == file) {
         return Err(shell.told(Failure::ModelAbsent, "no model of the list by that name is on disk"));
     }

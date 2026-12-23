@@ -227,8 +227,8 @@ def formats_managed(now: dt.datetime) -> None:
     settings_file = lambda window: window.file.read_text()
     wrong = "const w = document.getElementById('formats-wrong'); return w && !w.hidden ? w.textContent : null"
 
-    def listening(browser):
-        browser.execute_script("location.hash = '#/settings/listening'")
+    def shown(browser):
+        browser.execute_script("location.hash = '#/settings/after'")
         wait_for(browser, lambda b: b.execute_script(FORMAT_CARDS), 10)
 
     def saved(browser, then):
@@ -244,7 +244,7 @@ def formats_managed(now: dt.datetime) -> None:
     window = Window(meetings, "fr_FR.UTF-8", kept)
     with window as browser:
         browser.set_window_size(1100, 900)
-        listening(browser)
+        shown(browser)
         listed = cards(browser)
         standard = ["Points saillants", "Actions", "Points clés"]
         check("D130 c2: « Formats » lists the built-in ones in « Refaire… »'s order, interview hidden, Standard the default by its chip;"
@@ -281,7 +281,7 @@ def formats_managed(now: dt.datetime) -> None:
               menu == ["format-default-one_to_one", "format-duplicate-one_to_one", "format-hide-one_to_one"], menu)
         found = axe_violations(browser)
         check("D130 c5: « Formats » in French, light: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
-        # The section framed from its top: it comes after the models, under the window's first screen.
+        # The section framed from its top: it comes under « Après un enregistrement »'s choices, below the window's first screen.
         frame = "document.getElementById('formats').scrollIntoView({block: 'start'})"
         browser.execute_script(frame)
         shot_themed(browser, "dv-formats-fr-light", "light")
@@ -473,7 +473,7 @@ def formats_managed(now: dt.datetime) -> None:
                     'sections = [{ title = "Status", about = "Where each account stands" }, { title = "Next", about = "Who does what" }]\n')
     with window as browser:
         browser.set_window_size(1100, 900)
-        listening(browser)
+        shown(browser)
         listed = cards(browser)
         check("D130 c2: in English, the built-in ones by their English names, the copy among one's own",
               listed and [c[2] for c in listed] == ["Appel client (copie)", long, "One-to-one", "Stand-up", "Client call", "Interview", "Project review"], listed)

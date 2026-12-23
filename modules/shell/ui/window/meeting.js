@@ -504,11 +504,11 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
   const written = minutesCard({ ...minutes, ran_on: minutes_ran_on }, words, session, transcript, onPage, previous_minutes, minutes_other_version);
-  // Under the first summary alone (D227, PDR-0013 decision 2): Settings' tab at that section, under the engines (D223).
+  // Under the first summary alone (D227, PDR-0013 decision 2): Settings' tab of that name (D246).
   if (after_offered) {
     const offer = element("a", "button ghost", words.after_offer);
     offer.id = "after-offer";
-    offer.href = "#/settings/listening";
+    offer.href = "#/settings/after";
     offer.addEventListener("click", () => (afterAsked = true));
     written.append(offer);
   }
