@@ -5,12 +5,14 @@ FROM registry.fedoraproject.org/fedora:45
 # The session: GNOME, its tray extension, its portals, its settings; a sound server; the buses.
 # The page: WebKitGTK, its WebDriver (webkitgtk6.0), its players' codecs. The scenarios: ImageMagick, the
 # clipboard, cmp. The words drawn: the workstation's fonts and every language of the C library.
+# The tray's library is libappindicator, scripts/bootstrap.sh's for Fedora: Ayatana's, opened first where both
+# are, says on stderr at each start that it is deprecated, and the run wants nothing there.
 RUN dnf install -y -q --setopt=install_weak_deps=False \
       gnome-shell gnome-shell-extension-appindicator gnome-control-center \
       xdg-desktop-portal xdg-desktop-portal-gnome xdg-desktop-portal-gtk gsettings-desktop-schemas \
       pipewire pipewire-utils pipewire-pulseaudio pipewire-gstreamer wireplumber pulseaudio-utils \
       at-spi2-core dbus-daemon dbus-tools glib2 fuse3 systemd bubblewrap \
-      webkitgtk6.0 webkit2gtk4.1-devel gtk3-devel libayatana-appindicator-gtk3-devel librsvg2-devel \
+      webkitgtk6.0 webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel librsvg2-devel \
       gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugin-libav \
       ImageMagick wl-clipboard diffutils file findutils procps-ng util-linux which \
       python3 python3-gobject-base git gcc pkgconf-pkg-config tar uv \
