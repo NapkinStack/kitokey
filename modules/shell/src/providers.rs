@@ -148,6 +148,55 @@ pub fn hearing() -> Vec<Hearing> {
     ]
 }
 
+/// The services proposed to tell the voices (D239): OpenRouter, whose list says which models do, and Mistral, whose two
+/// are named here, its own list not saying it. `KITOKEY_TELLING` stands in for OpenRouter's address.
+pub fn telling() -> Vec<Hearing> {
+    let openrouter = std::env::var("KITOKEY_TELLING").unwrap_or_else(|_| ONLINE[0].address.to_string());
+    let mistral = ONLINE.iter().find(|service| service.name == "Mistral").expect("one of the three");
+    vec![
+        Hearing {
+            name: ONLINE[0].name,
+            address: openrouter,
+            listed: true,
+            key_checked: ONLINE[0].key_checked,
+            models: &[],
+        },
+        Hearing {
+            name: mistral.name,
+            address: mistral.address.to_string(),
+            listed: false,
+            key_checked: mistral.key_checked,
+            models: &["voxtral-mini-transcribe-3", "voxtral-small-transcribe-3"],
+        },
+    ]
+}
+
+/// The models of a service that tell voices: those Kitokey names, or those the service's public list says take
+/// `diarize`, at one of their endpoints at least; no key is sent for it.
+pub fn telling_models(service: &Hearing) -> Result<Vec<String>, Cause> {
+    if !service.listed {
+        return Ok(service.models.iter().map(|model| model.to_string()).collect());
+    }
+    let listed: serde_json::Value =
+        serde_json::from_str(&keyed(&service.address, "audio/transcriptions/models", None)?).map_err(|_| Cause::ProviderFailed)?;
+    let every = |value: &serde_json::Value, field: &str| value[field].as_array().cloned().unwrap_or_default();
+    let tells = |model: &serde_json::Value| {
+        every(model, "endpoints")
+            .iter()
+            .flat_map(|endpoint| every(endpoint, "output_modalities"))
+            .any(|output| output["supported_parameters"].get("diarize").is_some())
+    };
+    Ok(listed["data"]
+        .as_array()
+        .ok_or(Cause::ProviderFailed)?
+        .iter()
+        .filter(|model| tells(model))
+        .filter_map(|model| model["id"].as_str().map(str::to_string))
+        // A name the step would refuse is not offered.
+        .filter(|name| !name.trim().is_empty() && !name.chars().any(char::is_control))
+        .collect())
+}
+
 /// The transcription models a service lists by what they do, by name — none when it does not
 /// answer in time, or answers with no list: the ones it publishes are offered then.
 pub fn hearing_listed(address: &str) -> Option<Vec<String>> {

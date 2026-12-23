@@ -166,10 +166,6 @@ function showSettings(shown, minutes, words, engines = null) {
   const preset = shown.engine === "service" ? presetOf(shown.transcription_provider) : -1;
   const own = shown.engine === "service" && preset < 0;
   const hostOf = (text) => { try { return new URL(text).host; } catch { return ""; } };
-  // This computer's own host needs no agreement: nothing of the meeting leaves it.
-  // The whole host, its port aside: `localhost.example` or `127.example` is elsewhere. The shell
-  // judges again (`providers::local`); this only spares the agreement where none is needed.
-  const isHere = (host) => /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?$/i.test(host);
   // Two cards (D223), this computer's saved at once, the service's by its form's « Enregistrer ».
   const savedWay = shown.engine === "service" ? "online" : "here";
   const apple = shown.engine === "speechanalyzer";
@@ -563,14 +559,14 @@ function showSettings(shown, minutes, words, engines = null) {
   const voicesFailed = element("p", "says");
   voicesFailed.id = "voices-fetch-said";
   voicesFailed.setAttribute("role", "status");
-  const [voicesCard] = placeCards({ job: "voices", path: "voices", words, here: { state: voicesHere ? "ready" : "download", model: voicesModel, button: voicesFetched } });
+  const [voicesCards, voicesForm] = voicesPlaces(shown, words, locked, save, { state: voicesHere ? "ready" : "download", model: voicesModel, button: voicesFetched });
   paintVoicesCard(voicesFetched, voicesFailed);
   const minutesBlock = minutesRow(minutes, words, locked, () => save({ here: "write" }));
   minutesBlock.append(element("p", "says", words.models_note));
   // A block for each step (D223): who hears, who tells the voices apart — their question under their card —, who writes.
   const engineBlocks = [
     placeBlock("transcription", words.transcription, words.transcription_says, hearWay, state, hereBox, service, spokenToggle, spokenPanel),
-    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCard, voicesFailed, told),
+    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCards, voicesFailed, voicesForm, told),
     minutesBlock,
   ];
 
