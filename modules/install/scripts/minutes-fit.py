@@ -85,8 +85,9 @@ MEETINGS = {
     "one-word lines": [WORDS[at % len(WORDS)] for at in range(1380)],
     "lines of figures": [FIGURES[at % len(FIGURES)] for at in range(370)],
 }
-# How long a line lasts, in seconds. From 30 minutes on, kitokey-summary asks an engine a meeting in two halves (#1437), each
-# shorter than what the context is sized for: every meeting here is under that, so asked whole, the longest request there is.
+# How long a line lasts, in seconds. From 30 minutes on, kitokey-summary asks an engine a meeting in two halves (#1437), in its
+# own format or « general »: each is shorter than what the context is sized for. Every meeting here is under that, so asked
+# whole, the longest request there is. A person's own format is asked whole at any length.
 LASTS = 1.0
 
 
