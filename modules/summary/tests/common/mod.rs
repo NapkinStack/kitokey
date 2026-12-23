@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 use std::{
+    fs,
     io::{BufRead, BufReader, Read, Write},
     net::TcpListener,
     path::Path,
@@ -140,4 +141,14 @@ pub fn ran(output: Output) -> Output {
         "NOT RUN, so not passed: this system lets no user mount: {said}"
     );
     output
+}
+
+/// What one run left in its own log folder: one file, its lines read as JSON.
+pub fn logged(folder: &Path) -> Vec<serde_json::Value> {
+    let files: Vec<_> = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path()).collect();
+    assert_eq!(files.len(), 1, "{files:?}");
+    let name = files[0].file_name().unwrap().to_string_lossy().into_owned();
+    assert!(name.starts_with("summary.") && name.ends_with(".jsonl"), "{name}");
+    let text = fs::read_to_string(&files[0]).unwrap();
+    text.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
 }

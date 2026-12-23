@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use common::{answering, program, providing};
+use common::{answering, logged, program, providing};
 use serde_json::{Value, json};
 
 /// A meeting of four lines whose last one ends at `end`, in seconds.
@@ -177,6 +177,68 @@ fn a_shorter_meeting_and_another_structure_are_asked_once() {
         let asked = asked(&requests[0]);
         assert!(asked.contains("Hugo réserve") && asked.contains("On se revoit"), "{asked}");
     }
+}
+
+/// A half is judged by its own lines: a time of the other half, which the whole meeting holds, is taken out of either;
+/// those taken out are counted together.
+#[test]
+fn a_time_of_the_other_half_is_taken_out_of_each_and_both_are_counted() {
+    let folder = session(LONG, Some("fr"));
+    let one = minutes("La salle.", "- Réserver la salle — Hugo [29:40]", "- 40 euros [00:10]");
+    let two = minutes("L'assureur.", "- Appeler l'assureur — Léa [29:40]", "- On se revoit lundi [00:10]");
+    let (address, _received) = providing(whole(vec![one, two, joined()]));
+    let logs = tempfile::tempdir().unwrap();
+    let output = command(folder.path(), &address, &[])
+        .env("KITOKEY_LOG_DIR", logs.path())
+        .env_remove("KITOKEY_LOG")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
+    assert!(
+        written.ends_with(
+            "- Réserver la salle — Hugo\n- Appeler l'assureur — Léa [29:40]\n\n## Points clés\n\n- 40 euros [00:10]\n- On se revoit lundi\n"
+        ),
+        "{written}"
+    );
+    let removed: Vec<Value> = logged(logs.path()).into_iter().filter(|line| line["level"] == "WARN").collect();
+    assert_eq!(removed.len(), 1, "{removed:?}");
+    assert_eq!(removed[0]["message"], "summary.times_removed");
+    assert_eq!(removed[0]["removed"], 2);
+}
+
+/// A model that thinks aloud before the joining's answer: its thought is no part of it.
+#[test]
+fn a_thought_before_the_joining_s_answer_is_left_out() {
+    let folder = session(LONG, Some("fr"));
+    let thought = format!("<think>\nDeux résumés {{à joindre}}.\n</think>\n\n{}", joined());
+    let (address, received) = providing(whole(vec![first(), second(), thought]));
+    let output = run(folder.path(), &address, &[]);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(sent(&received).len(), 3);
+    let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
+    assert!(
+        written.contains("title: \"Salle et assureur\"\n") && !written.contains("joindre"),
+        "{written}"
+    );
+}
+
+/// A long meeting of one line has no second half: asked once.
+#[test]
+fn a_long_meeting_of_one_line_is_asked_once() {
+    let folder = session(LONG, Some("fr"));
+    let transcript = folder.path().join("transcript.jsonl");
+    let header = fs::read_to_string(&transcript).unwrap().lines().next().unwrap().to_string();
+    let line = json!({ "type": "segment", "speaker": "me", "start": 0.0, "end": LONG, "text": "Hugo réserve la salle." });
+    fs::write(&transcript, format!("{header}\n{line}\n")).unwrap();
+    let (address, received) = providing(whole(vec![minutes(
+        "La salle.",
+        "- Réserver la salle — Hugo [00:00]",
+        "- La salle [00:00]",
+    )]));
+    let output = run(folder.path(), &address, &[]);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(sent(&received).len(), 1);
 }
 
 #[test]
