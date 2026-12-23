@@ -72,7 +72,10 @@ fn a_number_given_starts_the_voices_step_and_quitting_ends_it() {
 /// taken up at a start.
 #[test]
 fn a_models_file_is_fetched_only_where_a_click_asked_for_it() {
-    assert_eq!(callers("store::fetch("), ["fetch_now", "voices_fetch_now"]);
+    assert_eq!(callers("store::fetch("), ["model_fetch_taken", "voices_fetch_now"]);
+    // Each by a press, or by the files asked for one after the other.
+    assert_eq!(callers("model_fetch_taken("), ["fetch", "fetch_now"]);
+    assert_eq!(callers("llm_fetch_taken("), ["llm_fetch", "llm_fetch_now"]);
     assert_eq!(callers("voices_fetch_now("), ["file_fetched"]);
     assert_eq!(callers("file_fetched("), ["queued"]);
     assert_eq!(callers("queued("), ["asked_for", "first_resumed"]);

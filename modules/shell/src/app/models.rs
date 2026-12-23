@@ -348,7 +348,7 @@ pub(crate) fn fetch(app: &AppHandle, index: usize) {
     // Taken before the page is answered: it reads how far the fetch came at once (D165).
     if taken(&app.state::<Shell>(), coming.0, coming.1.bytes) {
         let app = app.clone();
-        std::thread::spawn(move || fetch_taken(&app, index, coming, false));
+        std::thread::spawn(move || model_fetch_taken(&app, index, coming, false));
     }
 }
 
@@ -358,7 +358,7 @@ fn fetch_now(app: &AppHandle, index: usize, resumed: bool) -> bool {
     if !taken(&app.state::<Shell>(), coming.0, coming.1.bytes) {
         return false;
     }
-    fetch_taken(app, index, coming, resumed);
+    model_fetch_taken(app, index, coming, resumed);
     true
 }
 
@@ -375,7 +375,7 @@ fn wanted_at(index: usize) -> (&'static str, Published, Option<store::Store<'sta
 }
 
 /// The fetch of the model at `index`, already taken, to its end.
-fn fetch_taken(app: &AppHandle, index: usize, (file, wanted, shop): (&str, Published, Option<store::Store>), resumed: bool) {
+fn model_fetch_taken(app: &AppHandle, index: usize, (file, wanted, shop): (&str, Published, Option<store::Store>), resumed: bool) {
     let to = models_folder().join(file);
     // The tray's entry is the default model's: it says how far that one is, and waits while
     // another comes — one fetch at a time.
