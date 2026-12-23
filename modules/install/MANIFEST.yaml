@@ -54,6 +54,10 @@ consumes:
   - contract: transcript
     version: v1
     module: transcription
+  # And its voices asked for, to try kitokey-voices as laid (D245).
+  - contract: voices
+    version: v1
+    module: transcription
 #  - contract: identity-api
 #    version: v1
 #    module: identity

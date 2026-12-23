@@ -6,10 +6,12 @@ set -euo pipefail
 program=${1:?usage: voices-tried.sh <the program>}
 meeting=$(mktemp -d)
 trap 'rm -rf "$meeting"' EXIT
-echo '{"contract":"session-audio/v1","started":"2026-12-15T10:30:00+01:00","stopped":"2026-12-15T10:31:00+01:00"}' > "$meeting/session.json"
-# A WAV of no sound: 16 kHz, 16 bits, one channel, its sizes left open.
-printf 'RIFF\377\377\377\377WAVEfmt \020\0\0\0\001\0\001\0\200\076\0\0\0\175\0\0\002\0\020\0data\377\377\377\377\0\0\0\0' > "$meeting/me.wav"
-cp "$meeting/me.wav" "$meeting/others.wav"
+echo '{"contract":"session-audio/v2","started":"2026-12-15T10:30:00+01:00","stopped":"2026-12-15T10:31:00+01:00","tracks":{"local":{"device":"Mic"},"remote":{"device":"Speakers"}}}' \
+  > "$meeting/session.json"
+# A WAV of no sound: 48 kHz, 24 bits, two channels, its sizes left open; and a clock with no reading.
+printf 'RIFF\377\377\377\377WAVEfmt \020\0\0\0\001\0\002\0\200\273\0\0\0\145\004\0\006\0\030\0data\377\377\377\377\0\0\0\0\0\0' > "$meeting/local.wav"
+cp "$meeting/local.wav" "$meeting/remote.wav"
+: > "$meeting/clock.jsonl"
 echo '{"type":"complete","duration":0.0,"made":"2026-12-15T10:42:07+01:00"}' > "$meeting/transcript.jsonl"
 echo '{"contract":"voices/v1","hint":2}' > "$meeting/voices.json"
 code=0
