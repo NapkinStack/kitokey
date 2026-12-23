@@ -757,7 +757,7 @@ fn main() {
         match event {
             RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
             // No engine left behind (D143), and Kitokey never held by one still starting: bounded, the
-            // engine's 120 s to be ready would keep Kitokey alive after its window and its SIGTERM (#1493).
+            // engine's start, as long as its model takes to load, would keep Kitokey alive after its window and its SIGTERM (#1493).
             RunEvent::Exit => {
                 let shell = app.state::<Shell>();
                 shell.voices.end();

@@ -683,7 +683,7 @@ fn the_kept_list_is_taken_up_at_the_start_and_a_meeting_written_within_its_model
         !before.contains("settings::read("),
         "the settings are read before the list is begun"
     );
-    at("shell.llm.address(&model, llm::context_for(&folder, llm::whole(&model)))");
+    at("shell.llm.address(&model, llm::context_for(&folder, llm::whole(&model)), &cancel)");
 }
 
 /// D241: the size a screen says is its entry's: no sentence holds one of its own.

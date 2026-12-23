@@ -220,17 +220,6 @@ pub(crate) fn voices_gone(service: bool) -> Vec<LeftShown> {
     files.iter().map(|files| left_shown(files, files.iter().any(used))).collect()
 }
 
-/// The models of `kitokey-llm`'s that are on this computer, by their files: the listed ones, then those that left the list.
-pub(crate) fn llm_files() -> Vec<String> {
-    let here = &registry::list().places[0];
-    here.models
-        .iter()
-        .map(|model| model.id.clone())
-        .filter(|file| models_folder().join(file).is_file())
-        .chain(llm::unlisted(&models_folder()))
-        .collect()
-}
-
 /// The listed models to transcribe with that are on this computer, by their files.
 pub(crate) fn hearing_files() -> Vec<&'static str> {
     let listed = offered();
