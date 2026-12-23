@@ -10,7 +10,7 @@
 #     scripts/e2e_sharded.sh judge           the shards left there, wherever they were played, judged
 #
 # The last two are one run spread over several machines (.github/workflows/e2e.yml): the same shards,
-# the same text, the same verdict.
+# the same text, the same verdict. Each says the commit it played: shards of two commits are no run.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here/.."
@@ -20,6 +20,7 @@ evidence=${NSTACK_EVIDENCE:-$PWD/$out/e2e}
 mapfile -t lists < <(python3 -I scripts/e2e_shards.py lists "${KITOKEY_E2E_SHARDS:-4}" scripts/e2e_window.py scripts/e2e_times.txt)
 top=$((${#lists[@]} + 1))
 began=$SECONDS
+commit() { git -c safe.directory='*' rev-parse HEAD; }
 
 # One shard, its text, its evidence and its exit status in its own folder: 0 the tray's part, 1 main()'s
 # own scenarios, then the lists.
@@ -43,6 +44,7 @@ if [ "$what" = play ]; then
   shards=$PWD/$out/shards
   rm -rf "${shards:?}/$number"
   play "$number"
+  commit > "$shards/$number/commit"
   cat "$shards/$number/e2e.txt" || tail -n 40 "$shards/$number/output.txt"
   echo "    (shard $number: $((SECONDS - began)) s)"
   # Its checks are judged with the others': here, only whether it was played.
@@ -54,6 +56,10 @@ mkdir -p "$out" "$evidence"
 say() { echo "$*" | tee -a "$out/e2e.txt"; }
 if [ "$what" = judge ]; then
   shards=$PWD/$out/shards
+  for played in "$shards"/*/commit; do
+    [ ! -e "$played" ] || [ "$(cat "$played")" = "$(commit)" ] ||
+      { say "e2e: FAILED — shard $(basename "$(dirname "$played")") was played at $(cat "$played"), judged at $(commit)"; exit 1; }
+  done
 else
   # Built once, before the shards share it: each one's own build then finds it done.
   cargo build --locked 2>&1 | tail -1 >> "$out/e2e.txt"
