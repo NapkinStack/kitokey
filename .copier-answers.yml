@@ -17,5 +17,5 @@ lot_size: 4
 owner_team: NapkinStack/maintainers
 project_name: Kitokey
 review_budget_files: 15
-review_budget_lines: 800
+review_budget_lines: 1500
 upstream_feedback: auto
