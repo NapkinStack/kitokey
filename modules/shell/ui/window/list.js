@@ -114,8 +114,7 @@ function paintLead() {
   document.getElementById("buy").classList.toggle("primary", !led);
   document.getElementById("buy").classList.toggle("secondary", led);
 }
-// Read once a frame, when the frame lays out anyway: a layout forced at each change of the pane, as the page refreshes,
-// left Enter in the naming field unsubmitted under WebKitGTK (speakers_by_line, D113: a name never saved).
+// Read once a frame, when the frame lays out anyway: a layout forced at each change of the pane slows the page.
 let leadAsked = false;
 new MutationObserver(() => {
   if (leadAsked) return;

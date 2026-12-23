@@ -279,6 +279,20 @@ function whoPanel(card, read, segment, who, words, session, names) {
     event.preventDefault();
     close();
   });
+  // Enter saves what is typed, the names offered shown or not: WebKit gives Enter to its list while it holds one, even
+  // with none of them chosen, and the form is not submitted (#1779). One chosen by the arrows is taken first (APG).
+  let chosen = false;
+  input.addEventListener("input", () => { chosen = false; });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") chosen = true;
+    // 229: the Enter that ends a composition, which WebKit says once it is over (Japanese, Chinese).
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+    if (!chosen) {
+      event.preventDefault();
+      if (!save.disabled) panel.requestSubmit();
+    }
+    chosen = false;
+  });
   panel.addEventListener("submit", async (event) => {
     event.preventDefault();
     // Nothing but spaces: said under the field, what was typed kept, nothing asked of the shell.
