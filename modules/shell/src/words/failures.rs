@@ -48,6 +48,8 @@ pub enum Failure {
     ModelUnnamed,
     ModelAbsent,
     BadAddress,
+    /// OpenAI's address typed for the transcription, which it makes no more (#1802).
+    HearingWithdrawn,
     FolderUnnamed,
     FolderNotWhole,
     FolderUnmade,
@@ -115,6 +117,10 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::ModelAbsent, French) => "ce modèle n’est pas installé. Téléchargez-le dans les Réglages.",
         (Failure::BadAddress, English) => "invalid address. Enter the full address, starting with https://.",
         (Failure::BadAddress, French) => "adresse invalide. Saisissez l’adresse complète, commençant par https://.",
+        (Failure::HearingWithdrawn, English) => "OpenAI is no longer offered for transcription. Choose another service, or this computer.",
+        (Failure::HearingWithdrawn, French) => {
+            "OpenAI n’est plus proposé pour la transcription. Choisissez un autre service, ou cet ordinateur."
+        }
         (Failure::FolderUnnamed, English) => "choose a folder, then try again.",
         (Failure::FolderUnnamed, French) => "choisissez un dossier, puis réessayez.",
         (Failure::FolderNotWhole, English) => "enter the folder’s full path (starting with / or ~).",

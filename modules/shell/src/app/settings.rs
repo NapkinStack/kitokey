@@ -246,6 +246,8 @@ pub(crate) struct SettingsShown {
     transcription_provider: Option<String>,
     transcription_model: Option<String>,
     transcription_agreed: Option<String>,
+    /// The service that transcribes no more and was chosen, said until the person chooses again (#1802).
+    transcription_withdrawn: Option<&'static str>,
     models: Vec<Model>,
     /// The short list of models to download, each said by what it is good for (D37).
     offered: Vec<Offered>,
@@ -375,6 +377,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         transcription_provider: settings.transcription_provider.clone(),
         transcription_model: settings.transcription_model.clone(),
         transcription_agreed: settings.transcription_agreed.clone(),
+        transcription_withdrawn: settings.transcription_withdrawn,
         models,
         hearing: providers::hearing(),
         meeting_language: settings.meeting_language.clone(),
@@ -554,9 +557,11 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
         }
         settings.model = model;
         settings.engine = Engine::Whisper;
+        settings.transcription_withdrawn = None;
     }
     if let Some(engine) = change.engine {
         settings.engine = engine;
+        settings.transcription_withdrawn = None;
     }
     match change.here {
         Some(Job::Transcribe) => settings.hear_here(),

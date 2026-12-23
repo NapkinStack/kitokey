@@ -713,8 +713,8 @@ def transcription_guided(now: dt.datetime) -> None:
             check("on this computer: the models said by name — no file, no path, no service among them",
                   here and local != [] and not any("/" in o or ".bin" in o or "ggml" in o or o in ("OpenRouter", "OpenAI") for o in local), local)
             press(browser, "transcription-online")
-            named = wait_for(browser, lambda b: b.execute_script(options, "transcription-service") == ["OpenRouter", "OpenAI"], 5)
-            check("a service: OpenRouter, OpenAI, by name", named, browser.execute_script(options, "transcription-service"))
+            named = wait_for(browser, lambda b: b.execute_script(options, "transcription-service") == ["OpenRouter"], 5)
+            check("a service: OpenRouter, by name", named, browser.execute_script(options, "transcription-service"))
             check("a service, the common case: no address asked, « Avancé » folded (E5)",
                   browser.execute_script(addresses) == [] and browser.find_element(By.ID, "transcription-advanced").get_attribute("aria-expanded") == "false",
                   browser.execute_script(addresses))

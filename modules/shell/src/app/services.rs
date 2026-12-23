@@ -92,6 +92,7 @@ pub(crate) async fn transcription_saved(
         settings.transcription_provider = Some(provider.trim().to_string());
         settings.transcription_model = Some(model.trim().to_string());
         settings.transcription_agreed = agreed_to;
+        settings.transcription_withdrawn = None;
         shell.write_or_told(&settings)?;
         *shell.settings.lock().unwrap() = settings;
         tracing::info!(host = %host, "shell.transcription_service_saved");
@@ -105,6 +106,7 @@ pub(crate) fn service_refused(shell: &Shell, refused: transcription::Refused) ->
     match refused {
         transcription::Refused::Address => shell.told(Failure::BadAddress, "no service's address"),
         transcription::Refused::Model => shell.told(Failure::ModelUnnamed, "no model is named"),
+        transcription::Refused::Withdrawn(name) => shell.told(Failure::HearingWithdrawn, format!("{name} transcribes no more")),
         // The page asks for the word first.
         transcription::Refused::NotAgreed(host) => shell.told(Failure::Unexpected, format!("{host} is not agreed to")),
     }

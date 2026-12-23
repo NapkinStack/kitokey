@@ -185,6 +185,22 @@ function showSettings(shown, minutes, words, engines = null) {
       ? { state: "ready", model: modelSaid(shown.transcription_model), button: setup, leaves: !isHere(hostOf(shown.transcription_provider)) }
       : { state: "setup", button: setup },
   });
+  // The service chosen transcribes no more (#1802): what hears in its place, said until the person chooses or puts it away.
+  const withdrawn = element("div", "row");
+  withdrawn.id = "transcription-withdrawn";
+  withdrawn.hidden = !shown.transcription_withdrawn;
+  if (shown.transcription_withdrawn) {
+    const [says, seen] = words.transcription_withdrawn;
+    const withdrawnSaid = element("p", "note warn", fill(says, shown.transcription_withdrawn, spoken(file)));
+    withdrawnSaid.setAttribute("role", "status");
+    const withdrawnSeen = guidedButton("transcription-withdrawn-seen", seen, locked);
+    withdrawnSeen.classList.add("small");
+    withdrawnSeen.addEventListener("click", () => {
+      hereRadio.focus();
+      save({ here: "transcribe" });
+    });
+    withdrawn.append(withdrawnSaid, withdrawnSeen);
+  }
   const row = element("div", "row");
   const label = element("label", "name", words.model_name);
   label.htmlFor = "model";
@@ -565,7 +581,7 @@ function showSettings(shown, minutes, words, engines = null) {
   minutesBlock.append(element("p", "says", words.models_note));
   // A block for each step (D223): who hears, who tells the voices apart — their question under their card —, who writes.
   const engineBlocks = [
-    placeBlock("transcription", words.transcription, words.transcription_says, hearWay, state, hereBox, service, spokenToggle, spokenPanel),
+    placeBlock("transcription", words.transcription, words.transcription_says, withdrawn, hearWay, state, hereBox, service, spokenToggle, spokenPanel),
     placeBlock("voices", words.voices_step, words.voices_step_says, voicesCards, voicesFailed, voicesForm, told),
     minutesBlock,
   ];

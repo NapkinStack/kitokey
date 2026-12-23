@@ -38,7 +38,6 @@ fn listing(address: String) -> Hearing {
         name: "OpenRouter",
         address,
         listed: true,
-        key_checked: true,
         models: &[],
     }
 }

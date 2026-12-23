@@ -411,6 +411,43 @@ def settings_engine_cards(now: dt.datetime) -> None:
         check("the minutes' engine saved by its marker: « Sur cet ordinateur » checked, « Prêt », its model on the card",
               checked(browser, "write") == [True, False] and [got[0].get("said"), got[0].get("model")] == ["Prêt", model_said(browser, LLM_MODEL)], got)
 
+    # OpenAI chosen to transcribe before it was withdrawn (#1802): this computer hears, said above the cards until put away.
+    openai = "https://api.openai.com/v1"
+    heard = ('reminder = false\nengine = "service"\n' f'transcription_provider = "{openai}"\ntranscription_model = "whisper-1"\ntranscription_agreed = "api.openai.com"\n'
+             f'minutes_provider = "{openai}"\nminutes_model = "gpt-x"\nminutes_agreed = "api.openai.com"\n')
+    told = "const e = document.getElementById('transcription-withdrawn'); return e && e.checkVisibility() ? e.querySelector('[role=status]')?.textContent ?? '' : null"
+    for lang, dark, sentence in (("fr_FR.UTF-8", False, "OpenAI n’est plus proposé pour la transcription\u00a0: {} le remplace, sur cet ordinateur."),
+                                 ("en_US.UTF-8", True, "OpenAI is no longer offered for transcription. {} takes its place, on this computer.")):
+        window = Window(meetings, lang, heard + ('appearance = "dark"\n' if dark else ""), env=engine)
+        with window as browser:
+            browser.execute_script("location.hash = '#/settings/listening'")
+            wait_for(browser, lambda b: page(b).get("transcribe") and page(b).get("write"), 10)
+            said, model = browser.execute_script(told), cards(browser, "transcribe")[0].get("model")
+            check(f"{lang}: OpenAI withdrawn, what hears in its place is named, this computer's card checked", said == sentence.format(model) and checked(browser, "transcribe") == [True, False],
+                  [said, model, checked(browser, "transcribe")])
+            check(f"{lang}: OpenAI withdrawn, the minutes stay its own and the file is as it was", checked(browser, "write") == [False, True] and window.file.read_text().startswith(heard),
+                  [checked(browser, "write"), window.file.read_text()])
+            found = axe_violations(browser)
+            check(f"{lang}: the withdrawal said, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            shot(browser, f"i1802-withdrawn-{lang[:2]}-{'dark' if dark else 'light'}")
+            # Typed by hand: refused with why, nothing saved.
+            press(browser, "transcription-setup")
+            press(browser, "transcription-advanced")
+            wait_for(browser, lambda b: shown(b, "transcription-provider"), 3)
+            browser.find_element(By.ID, "transcription-provider").send_keys(openai)
+            browser.find_element(By.ID, "transcription-model").send_keys("whisper-1")
+            press(browser, "transcription-own-agreed")
+            press(browser, "transcription-own-save")
+            answer = "return document.getElementById('transcription-said')?.textContent ?? ''"
+            refused = wait_for(browser, lambda b: ("OpenAI n’est plus proposé" if lang.startswith("fr") else "OpenAI is no longer offered") in b.execute_script(answer), 5)
+            check(f"{lang}: OpenAI's address typed by hand to transcribe is refused with why, nothing saved", refused and window.file.read_text().startswith(heard),
+                  [browser.execute_script(answer), window.file.read_text()])
+            press(browser, "transcription-withdrawn-seen")
+            gone = wait_for(browser, lambda b: b.execute_script(told) is None and "whisper-1" not in window.file.read_text(), 5)
+            focus = browser.execute_script("return document.activeElement?.id")
+            check(f"{lang}: put away, it is said no more, OpenAI out of the transcription alone, the focus on this computer's card",
+                  gone and focus == "transcription-here" and 'minutes_model = "gpt-x"' in window.file.read_text(), [browser.execute_script(told), focus, window.file.read_text()])
+
 
 def bar_offers_no_engine_nor_language(now: dt.datetime) -> None:
     """CV. D125: the compact bar offers no engine and no language — at rest and while it records, its

@@ -291,6 +291,11 @@ fn a_service_is_saved_only_once_its_host_elsewhere_is_agreed_to() {
     }
     assert_eq!(service_named("api.groq.com/openai/v1", "whisper-1", true), Err(Refused::Address));
     assert_eq!(service_named("https://api.groq.com/openai/v1", " ", true), Err(Refused::Model));
+    // OpenAI's own address, typed by hand: it transcribes no more (#1802).
+    assert_eq!(
+        service_named("https://api.openai.com/v1", "whisper-1", true),
+        Err(Refused::Withdrawn("OpenAI"))
+    );
     // One host may write the minutes and hear with two keys: never one account.
     assert_ne!(key_account("api.groq.com"), "api.groq.com");
 }
