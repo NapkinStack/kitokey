@@ -200,25 +200,29 @@ fn a_long_meeting_in_the_general_structure_is_asked_in_halves_and_written_in_it(
     );
 }
 
-/// A half without a task says so: its sentence is left out beside the other half's tasks, kept when neither has one.
+/// Nothing a half says is left out: a decision in one line without a time stays, and so does the sentence that says a
+/// half has nothing, which no fixed words tell from it. Said the same by both, it is written once.
 #[test]
-fn a_half_with_nothing_to_say_does_not_deny_the_other_ones_tasks() {
-    let none = |points| minutes("Rien.", "Aucune tâche.", points);
+fn every_line_of_both_halves_is_kept_even_without_a_time() {
     let one = "- Réserver la salle — Hugo [00:00]";
+    let second_with = |actions| minutes("Suite.", actions, "- Lundi [29:50]");
     for (halves, expected) in [
-        ([first(), none("- Lundi [29:50]")], one),
-        ([none("- 40 euros [00:10]"), second()], "- Appeler l'assureur — Léa [29:40]"),
-        ([none("- 40 euros [00:10]"), none("- Lundi [29:50]")], "Aucune tâche."),
-        // Said as a bullet, it is no task either; two bullets without a time are.
-        ([first(), minutes("Suite.", "- Aucune.", "- Lundi [29:50]")], one),
         (
-            [first(), minutes("Suite.", "- Appeler\n- Écrire", "- Lundi [29:50]")],
-            "- Réserver la salle — Hugo [00:00]\n- Appeler\n- Écrire",
+            [first(), second_with("Léa appelle l'assureur.")],
+            format!("{one}\n\nLéa appelle l'assureur."),
         ),
-        // A task written as a sentence, its time beside it, is one.
         (
-            [first(), minutes("Suite.", "Léa appelle [29:40]", "- Lundi [29:50]")],
-            "- Réserver la salle — Hugo [00:00]\n\nLéa appelle [29:40]",
+            [first(), second_with("- Appeler l'assureur — Léa")],
+            format!("{one}\n- Appeler l'assureur — Léa"),
+        ),
+        (
+            [second_with("Hugo réserve la salle."), second()],
+            "Hugo réserve la salle.\n\n- Appeler l'assureur — Léa [29:40]".to_string(),
+        ),
+        ([first(), second_with("Aucune tâche.")], format!("{one}\n\nAucune tâche.")),
+        (
+            [second_with("Aucune tâche."), second_with("Aucune tâche.")],
+            "Aucune tâche.".to_string(),
         ),
     ] {
         let folder = session(LONG, Some("fr"));

@@ -127,7 +127,7 @@ service, reached with a key, is asked as before.
 **A long meeting is asked in two halves** (#1437), by an engine alone, whose answer is bounded: from 30 minutes,
 in v4's sections or `general`'s, each half of the lines is asked its minutes as any meeting is, then the two
 summaries are asked as one. The minutes keep that title and that summary, and in each other section what the first
-half holds, then the second. Asked at once, `qwen3:8b` left out some nine tasks in ten of a 37-min meeting, or was
+half holds, then the second, nothing left out: a half that says it has no task says so beside the other's. Asked at once, `qwen3:8b` left out some nine tasks in ten of a 37-min meeting, or was
 cut (2026-12-05). Each of the three requests is asked once more as one is, and a failure of any writes nothing.
 `sending` is said once, and counts the two halves' requests. Its wording was tried on Qwen3-8B alone. A shorter
 meeting, another structure, a person's format and an online service are asked once.

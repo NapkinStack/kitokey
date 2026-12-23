@@ -661,25 +661,15 @@ pub fn joined(first: &Half, second: &Half, answer: &str) -> Result<String, Refus
     Ok(written)
 }
 
-/// What two halves hold in one section, one after the other: a half's one line without a time says that it has nothing,
-/// and is left out beside what the other holds.
+/// What two halves hold in one section, one after the other, nothing left out: the sentence that says a half has
+/// nothing is the model's own, and nothing tells it from a decision. Said the same by both, once.
 fn both(one: &str, two: &str) -> String {
     use pulldown_cmark::{Event, Parser, Tag};
 
-    let nothing = |text: &str| {
-        let lines = |wanted: fn(&Tag) -> bool| {
-            Parser::new(text)
-                .filter(|event| matches!(event, Event::Start(tag) if wanted(tag)))
-                .count()
-        };
-        !holds_a_time(text) && lines(|tag| matches!(tag, Tag::Item)).max(lines(|tag| matches!(tag, Tag::Paragraph))) <= 1
-    };
     let listed = |text: &str| matches!(Parser::new(text).next(), Some(Event::Start(Tag::List(_))));
-    match (nothing(one), nothing(two)) {
-        (true, false) => two.into(),
-        (false, true) => one.into(),
-        _ if one == two => one.into(),
-        _ => format!("{one}{}{two}", if listed(one) && listed(two) { "\n" } else { "\n\n" }),
+    match one == two {
+        true => one.into(),
+        false => format!("{one}{}{two}", if listed(one) && listed(two) { "\n" } else { "\n\n" }),
     }
 }
 
