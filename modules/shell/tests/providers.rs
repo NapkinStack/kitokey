@@ -144,8 +144,7 @@ fn the_transcription_models_a_service_lists_are_offered_by_name_and_none_when_it
     );
     assert_eq!(hearing_listed(&listing).unwrap(), ["openai/whisper-large-v3", "vendor/scribe"]);
     // Not answering, not a list, an empty one: none — the models published are offered then.
-    let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-    assert_eq!(hearing_listed(&format!("http://{closed}")), None);
+    assert_eq!(hearing_listed("http://127.0.0.1:9"), None);
     assert_eq!(hearing_listed(&answering("not json", 1)), None);
     assert_eq!(hearing_listed(&answering(r#"{"data":[]}"#, 1)), None);
 }
@@ -233,11 +232,7 @@ fn a_service_s_models_are_listed_with_the_key_and_a_refusal_of_it_is_the_refused
     }
     let (not_a_list, _) = serving(&[("/api/v1/models", 200, "not json")], 1);
     assert_eq!(service_models(&not_a_list, false, Some("k")), Err(Cause::ProviderFailed));
-    let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-    assert_eq!(
-        service_models(&format!("http://{closed}/v1"), false, Some("k")),
-        Err(Cause::Unreachable)
-    );
+    assert_eq!(service_models("http://127.0.0.1:9/v1", false, Some("k")), Err(Cause::Unreachable));
 }
 
 #[test]
