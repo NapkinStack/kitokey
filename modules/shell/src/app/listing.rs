@@ -6,6 +6,8 @@ use crate::*;
 #[derive(serde::Serialize)]
 pub(crate) struct Listing {
     words: words::Window,
+    /// The names the signed list gives its models, by their ids: the page's `modelSaid` says them (D241).
+    model_names: std::collections::BTreeMap<String, String>,
     /// The folder as people write it, from their home (`~/…`): the window says it, never the machine's root (#1232).
     folder: String,
     sessions: Vec<Listed>,
@@ -136,6 +138,7 @@ pub(crate) async fn listed(app: AppHandle) -> Result<Listing, Told> {
         drop(kept);
         Listing {
             words: words::window(shell.language()),
+            model_names: registry::list().names(),
             folder: from_home_said(&shell.settings().sessions),
             sessions,
             shapes,

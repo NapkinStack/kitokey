@@ -74,7 +74,7 @@ def models_left(now: dt.datetime) -> None:
     sha = "0" * 64
     entry = lambda file, **more: {"address": f"https://huggingface.co/earlier/models/resolve/main/{file}", "bytes": 200_000, "sha256": sha, **more}
     (data / "kitokey" / "models.known").write_text(json.dumps({
-        "llm": [entry(LEFT_MODEL, memory=8_000_000_000, speed="fast", quality="good", good="recommended", reasoning=False, sampling={"temperature": 0.6})],
+        "llm": [entry(LEFT_MODEL, memory=8_000_000_000, speed="fast", quality="good", good="recommended", name="Le modèle d’avant", reasoning=False, sampling={"temperature": 0.6})],
         "voices": [{"segmentation": entry(LEFT_VOICES[0]), "embedding": entry(LEFT_VOICES[1]), "threshold": 0.7, "hint": "exact"}]}))
     # The two programs stood in, their arguments kept beside them.
     engine_args, teller_args = WORK / "models-left-engine-args", WORK / "models-left-teller-args"
@@ -149,8 +149,8 @@ def models_left(now: dt.datetime) -> None:
         check("the minutes' block says once that a newer engine is available, its size and its download beside it (D241 c5)",
               newer.get("says") == "Un moteur plus récent est disponible" and plain(newer["size"]) == "120 ko" and newer["buttons"] == ["offered-llm"]
               and sum(row["says"] == newer["says"] for row in got) == 1, got)
-        check("the model that left the list: its name, its size, in use, its deletion (D241 c5)",
-              left.get("id") == f"row-{LEFT_MODEL}" and left["says"] == "N’est plus proposé" and plain(left["size"]) == "200 ko"
+        check("the model that left the list: the name its entry gives, its size, in use, its deletion (D241 c5)",
+              left.get("id") == f"row-{LEFT_MODEL}" and left["name"] == "Le modèle d’avant" and left["says"] == "N’est plus proposé" and plain(left["size"]) == "200 ko"
               and left["chip"] == "Utilisé" and left["buttons"] == [f"delete-{LEFT_MODEL}"], got)
         got, gone = browser.execute_script(voices), browser.execute_script(rows, "voices-left")
         check("the voices' block: ready, a newer engine said once with its size and its download; the earlier files one row, both their sizes (D241 c5)",

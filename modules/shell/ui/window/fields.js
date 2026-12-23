@@ -615,7 +615,8 @@ function minutesRow(minutes, words, locked, hereChosen) {
 // A provider's model named as people say it: `anthropic/claude-sonnet` is Claude Sonnet; its
 // version and size stay as written (`mistral:7b` is Mistral 7b).
 function modelSaid(model) {
-  // What people say of a model: the last part of its id, without what only machines read — a
+  if (Object.hasOwn(modelNames, model)) return modelNames[model];
+  // What people say of a model the list gives no name: the last part of its id, without what only machines read — a
   // file's extension, a tag "latest", a date of release, a quantisation (q4_K_M, fp16, qat…).
   let name = model.split("/").filter(Boolean).pop() ?? model;
   name = name.replace(/\.(gguf|bin)$/i, "").replace(/[-:]latest$/i, "");

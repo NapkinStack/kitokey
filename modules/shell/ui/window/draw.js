@@ -1,5 +1,7 @@
 "use strict";
 let words = null;
+// The names the signed list gives its models, by their ids (D241): `modelSaid`'s.
+let modelNames = {};
 
 // What the last save on the settings' page could not do, for the page drawn after it.
 let notSaved = null;
@@ -263,6 +265,7 @@ async function draw(mine, again) {
   const listing = await window.__TAURI__.core.invoke("listed");
   if (mine !== drawing) return;
   words = listing.words;
+  modelNames = listing.model_names;
   takeAppearance(listing.appearance);
   show(listing);
   const wanted = location.hash.match(/^#\/meeting\/(.+)$/);

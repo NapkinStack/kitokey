@@ -7,7 +7,7 @@
 //! models is kept beside it, so that one still on disk serves until its replacement is here.
 
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashSet},
     fs,
     io::{self, Read},
     path::{Path, PathBuf},
@@ -170,6 +170,18 @@ impl List {
     pub fn known(&self, file: &str) -> Option<&Local> {
         let left = || self.left.minutes.iter().find(|model| model.id == file)?.local.as_ref();
         self.named(file).or_else(left)
+    }
+
+    /// The names this list gives its minutes models, by their ids, and those kept of the ones that left it (D241): what
+    /// `words::model_said` and the page's `modelSaid` both read.
+    pub fn names(&self) -> BTreeMap<String, String> {
+        let mut names = BTreeMap::new();
+        for model in self.places.iter().flat_map(|place| &place.models).chain(&self.left.minutes) {
+            // The list that rules goes first, its silence too.
+            names.entry(&model.id).or_insert(&model.name);
+        }
+        let named = names.into_iter().filter_map(|(id, name)| Some((id.clone(), name.clone()?)));
+        named.collect()
     }
 
     /// « Recommended » for a computer reporting `memory`: what it fetches and writes the minutes with (D226, D221).
@@ -579,6 +591,8 @@ pub enum Quality {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Curated {
     pub id: String,
+    /// The name it is said by, where the list gives one (D241); else `words::model_said`'s rule names it.
+    pub name: Option<String>,
     pub size: Size,
     pub speed: Speed,
     pub quality: Quality,
@@ -719,6 +733,16 @@ fn here(entry: &serde_json::Value) -> Result<Option<Curated>, String> {
     }))
 }
 
+/// The most characters a model's name holds: a card's title, on a line.
+const LONGEST_NAME: usize = 40;
+
+/// A model's name as an entry gives it: a text shown as it is, never read as HTML.
+fn named(name: &serde_json::Value) -> Option<String> {
+    let name = name.as_str()?;
+    let short = (1..=LONGEST_NAME).contains(&name.chars().count());
+    (short && name.trim() == name && !name.contains(char::is_control)).then(|| name.to_string())
+}
+
 /// A curated model's keys: `None` when one names a word of a later build.
 fn curated(entry: &serde_json::Value, id: String, size: Option<Size>) -> Result<Option<Curated>, String> {
     let key = |name: &str| entry[name].as_str().ok_or(format!("no {name}"));
@@ -744,8 +768,11 @@ fn curated(entry: &serde_json::Value, id: String, size: Option<Size>) -> Result<
         _ => None,
     };
     let recommended = entry["good"].as_str() == Some("recommended");
+    let name = entry.get("name").map(|name| named(name).ok_or("its name is no short text"));
+    let name = name.transpose()?;
     Ok(size.zip(speed).zip(quality).map(|((size, speed), quality)| Curated {
         id,
+        name,
         size,
         speed,
         quality,
