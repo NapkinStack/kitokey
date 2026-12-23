@@ -62,11 +62,17 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
     let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
     let signature = minisign::sign(None, &pair.sk, list.as_bytes(), None, None).unwrap().to_string();
     std::fs::write(&kept, format!("{}\n{list}", signature.trim_end())).unwrap();
-    // What an earlier list said of a model this one does not name (D241).
+    // What an earlier list said of a model this one does not name (D241), and of the third before it needed a later engine.
     let mut left = serde_json::from_str::<serde_json::Value>(&list).unwrap()["llm"][0].clone();
     left["address"] = "https://huggingface.co/other/minutes/resolve/main/left.gguf".into();
     left["sampling"] = serde_json::json!({ "temperature": 0.6 });
-    std::fs::write(kept.with_extension("known"), serde_json::json!({ "llm": [left] }).to_string()).unwrap();
+    let mut earlier = serde_json::from_str::<serde_json::Value>(&list).unwrap()["llm"][2].clone();
+    earlier.as_object_mut().unwrap().remove("engine");
+    std::fs::write(
+        kept.with_extension("known"),
+        serde_json::json!({ "llm": [left, earlier] }).to_string(),
+    )
+    .unwrap();
     // The logs' level is read before the list is begun, from settings that name the model written with.
     let settings = folder.path().join("settings.toml");
     let named = format!(
@@ -82,6 +88,12 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
     let named = |model: &str| llm::written_by((llm::MARKER.into(), model.into()), folder.path()).1;
     assert_eq!(named("minutes-0.gguf"), "minutes-0.gguf");
     assert_eq!(named("minutes-2.gguf"), "minutes-1.gguf", "never the one a later engine runs");
+    // Alone on disk, it is as if no model were there: the one to download is waited for. It can still be deleted.
+    std::fs::write(folder.path().join("minutes-2.gguf"), b"GGUF").unwrap();
+    assert_eq!(llm::serving(folder.path()), None);
+    assert_eq!(named("minutes-2.gguf"), "minutes-1.gguf");
+    assert!(llm::usable(folder.path()).is_empty());
+    assert_eq!(llm::unlisted(folder.path()), ["minutes-2.gguf"]);
 
     assert_eq!(llm::whole("minutes-0.gguf"), 32_768);
     assert_eq!(llm::whole("minutes-1.gguf"), llm::WHOLE_CONTEXT);
