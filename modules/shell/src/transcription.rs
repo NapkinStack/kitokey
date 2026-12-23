@@ -179,6 +179,9 @@ impl Transcription {
             trace,
         };
         info!(session = %named(folder), model = %model, "shell.transcript");
+        let transcript = folder.join("transcript.jsonl");
+        // Counted before the program starts: one it writes at once is this run's (#1852).
+        let before = segments(&transcript);
         let (child, mut heard) = started.spawn(&[])?;
         let program = Arc::new(Mutex::new(child));
         let stopped = Arc::new(AtomicBool::new(false));
@@ -186,8 +189,6 @@ impl Transcription {
         let (waited, folder, halted) = (Arc::clone(&program), folder.to_path_buf(), Arc::clone(&stopped));
         // Only a Whisper takes a graphics device, and only it is started again without one (D204).
         let mut again = matches!(hearer, Hearer::Model(_));
-        let transcript = folder.join("transcript.jsonl");
-        let before = segments(&transcript);
         let making = making.clone();
         thread::spawn(move || {
             let _making = making.enter();

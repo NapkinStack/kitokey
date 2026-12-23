@@ -9,8 +9,8 @@ use std::{collections::HashMap, fs, process::Command};
 /// The most a shard is planned for, in seconds: `e2e.sh`'s 1200 s less a margin (#1413).
 const PLANNED_AT_MOST: f64 = 1000.0;
 
-/// The window's shards a full run plays, as `e2e_sharded.sh` and `headless.sh` default to (#1464).
-const SHARDS: usize = 4;
+/// The window's shards a full run plays, as `e2e_sharded.sh` and `headless.sh` default to (#1464, #1843).
+const SHARDS: usize = 5;
 
 #[test]
 fn a_full_run_plays_the_shards_planned_here() {

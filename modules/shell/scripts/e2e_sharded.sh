@@ -17,7 +17,7 @@ cd "$here/.."
 what=${1:-all}
 out=.evidence
 evidence=${NSTACK_EVIDENCE:-$PWD/$out/e2e}
-mapfile -t lists < <(python3 -I scripts/e2e_shards.py lists "${KITOKEY_E2E_SHARDS:-4}" scripts/e2e_window.py scripts/e2e_times.txt)
+mapfile -t lists < <(python3 -I scripts/e2e_shards.py lists "${KITOKEY_E2E_SHARDS:-5}" scripts/e2e_window.py scripts/e2e_times.txt)
 top=$((${#lists[@]} + 1))
 began=$SECONDS
 commit() { git -c safe.directory='*' rev-parse HEAD; }

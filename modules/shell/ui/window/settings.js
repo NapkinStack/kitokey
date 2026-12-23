@@ -17,6 +17,16 @@ function settingsTab() {
   return SETTINGS_TABS.includes(asked) ? asked : SETTINGS_TABS[0];
 }
 
+// A field shown to be typed in — a folder's path, a number of days — saved as it is left, when it says something new: its
+// own `change` never comes once the page was drawn again under it (WebKit). Another window come forward is not leaving it,
+// nor is the page drawn again, its row moved: Chromium sends `blur` then (`redrawn`, as a line's correction, #1403).
+function savedAsLeft(field, save) {
+  field.addEventListener("blur", () => {
+    if ("redrawn" in field.dataset || document.activeElement === field) return;
+    if (field.value !== field.defaultValue || field.validity.badInput) save();
+  });
+}
+
 function showSettings(shown, minutes, words, engines = null) {
   const page = document.getElementById("settings");
   const locked = shown.unreadable !== null;
@@ -317,6 +327,7 @@ function showSettings(shown, minutes, words, engines = null) {
   // « Avancé »: an address of one's own, OpenAI's way of asking, its model named by hand.
   const [addressWrap, address] = guidedField("transcription-provider", words.service_address, "url", own ? shown.transcription_provider : "", locked);
   const [modelWrap, serviceModel] = guidedField("transcription-model", words.service_model, "text", own ? shown.transcription_model : "", locked);
+  for (const input of [address, serviceModel]) typedKept("transcription", input);
   const [ownAgreeWrap, ownAgreeBox, ownAgreeHost] = agreement("transcription-own-agreed");
   // Its address left empty: the service chosen above, with a model it does not list — a new release,
   // an id of its own — named by hand; the field shows that address as it stands in.
@@ -368,6 +379,7 @@ function showSettings(shown, minutes, words, engines = null) {
       if (notKept !== null) return fill(words.key_not_kept, notKept);
       // Saved: the key no longer kept in the page (#964). A setting: it applies at once and says nothing (#1487).
       keyed.forget(keyId);
+      delete guided.transcription.chosen.typed;
       return "";
     }, (why) => fill(words.not_saved, why));
     // A Tester still asking stays: its answer comes after this, the button its own.
@@ -491,7 +503,10 @@ function showSettings(shown, minutes, words, engines = null) {
     guided.transcription.chosen.way = "online";
     drawWhere();
   });
-  const hereChanged = waySaved(hearWay, hereRadio, guided.transcription.chosen, () => savedWay === "online" && save({ here: "transcribe" }));
+  const hereChanged = waySaved(hearWay, hereRadio, guided.transcription.chosen, () => {
+    typedForgotten("transcription");
+    if (savedWay === "online") save({ here: "transcribe" });
+  });
   hereRadio.addEventListener("change", () => {
     drawWhere();
     hereChanged();
@@ -647,7 +662,7 @@ function showSettings(shown, minutes, words, engines = null) {
   other.hidden = true;
   other.disabled = locked;
   other.setAttribute("aria-label", words.keep_other);
-  other.addEventListener("change", () => {
+  savedAsLeft(other, () => {
     const days = Number(other.value);
     if (other.value !== "" && Number.isInteger(days) && days >= 1 && days <= 36500) return save({ keep_audio: { days } });
     const said = document.getElementById("not-saved");
@@ -676,7 +691,7 @@ function showSettings(shown, minutes, words, engines = null) {
   const path = element("input");
   path.id = "sessions";
   path.type = "text";
-  path.value = shown.sessions_said;
+  path.defaultValue = shown.sessions_said;
   path.disabled = locked;
   path.spellcheck = false;
   path.hidden = true;
@@ -693,8 +708,8 @@ function showSettings(shown, minutes, words, engines = null) {
     path.focus();
     path.select();
   });
-  path.addEventListener("change", () => save({ sessions: path.value.trim() }));
-  // Enter says the folder is typed: the field lets go, which is its change.
+  savedAsLeft(path, () => save({ sessions: path.value.trim() }));
+  // Enter says the folder is typed: the field lets go, which saves it.
   path.addEventListener("keydown", (event) => {
     if (event.key === "Enter") path.blur();
   });
@@ -719,7 +734,7 @@ function showSettings(shown, minutes, words, engines = null) {
   const exportPath = element("input");
   exportPath.id = "export-folder";
   exportPath.type = "text";
-  exportPath.value = shown.export_said ?? "";
+  exportPath.defaultValue = shown.export_said ?? "";
   exportPath.disabled = locked;
   exportPath.spellcheck = false;
   exportPath.hidden = true;
@@ -736,7 +751,7 @@ function showSettings(shown, minutes, words, engines = null) {
     exportPath.focus();
     exportPath.select();
   });
-  exportPath.addEventListener("change", () => save({ export: exportPath.value.trim() }));
+  savedAsLeft(exportPath, () => save({ export: exportPath.value.trim() }));
   exportPath.addEventListener("keydown", (event) => {
     if (event.key === "Enter") exportPath.blur();
   });
@@ -921,6 +936,10 @@ function showSettings(shown, minutes, words, engines = null) {
   about.append(links, linkSaid);
   if (shown.updates) about.append(element("p", "says", words.about_updates[shown.updates === "store" ? 0 : 1]));
   more.append(toggle, advanced, about);
+  // A row whose field is open and being typed in — a folder's path, a number of days — stays the one it is (#1843).
+  const typedIn = document.activeElement?.matches("#sessions, #export-folder, #keep-other") ? document.activeElement : null;
+  if (typedIn) typedIn.dataset.redrawn = "";
+  const underTyping = (row) => typedIn && row.querySelector(`#${typedIn.id}`) ? typedIn.closest(".row") : row;
   // D123: five tabs (#1334's), each setting of today in its own (ux-ia §2). A tab its address, `#/settings/<tab>`,
   // followed by `replaceState`: no step in the history, and opening Settings rewrites nothing that is asked.
   const card = (title, ...rows) => {
@@ -935,8 +954,8 @@ function showSettings(shown, minutes, words, engines = null) {
     [
       ["recording", recordingName, card(recordingName, remind, check, offer, keys)],
       ["listening", listeningName, [...engineBlocks, after, formatsSection(words, locked)]],
-      ["sharing", sharingName, card(sharingName, sending, exporting)],
-      ["storage", storageName, card(words.storage_title, where, keep)],
+      ["sharing", sharingName, card(sharingName, sending, underTyping(exporting))],
+      ["storage", storageName, card(words.storage_title, underTyping(where), underTyping(keep))],
       ["general", generalName, more],
     ],
     settingsTab(),
@@ -950,7 +969,10 @@ function showSettings(shown, minutes, words, engines = null) {
     },
   );
   parts.push(tabs.list, ...tabs.panels);
+  const caretBack = caretKept("#settings .fields input");
   page.replaceChildren(...parts);
+  if (typedIn) delete typedIn.dataset.redrawn;
+  caretBack();
   if (focusLanguage) {
     focusLanguage = false;
     tabs.choose("general");
