@@ -4,12 +4,12 @@
 // offers, a list. A native radio group a step (WAI-ARIA APG); nothing is kept before « Utiliser ce modèle ».
 
 // One model's card: its name, its facts, and on this computer whether it is on the disk, with its deletion (D222) beside
-// the radio's label — nothing interactive nested in it —, or how much it downloads. `gone`: once deleted.
+// the radio's label — nothing interactive nested in it —, or how much it downloads. `gone`: once deleted; none, no deletion.
 function modelCard(words, model, checked, used, gone) {
   const card = element("div", "option-card model-card");
   const label = element("label");
   const radio = element("input");
-  Object.assign(radio, { type: "radio", name: "model-suggested", value: model.id, id: `model-suggested-${model.id}`, checked });
+  Object.assign(radio, { type: "radio", name: "model-suggested", value: model.id, id: `model-suggested-${model.id}`, checked, disabled: !!model.locked });
   const said = element("span", "said");
   const title = element("span", "title", modelSaid(model.id));
   if (model.recommended) title.append(" ", element("span", "chip accent", words.model_recommended));
@@ -26,7 +26,7 @@ function modelCard(words, model, checked, used, gone) {
   }
   label.append(radio, said);
   card.append(label);
-  if (model.here) {
+  if (model.here && gone) {
     Object.assign(card.dataset, { offered: model.id, name: modelSaid(model.id) });
     // What follows is said for the one in use alone: summaries wait for a model.
     if (used) card.dataset.by = "engine";
@@ -48,16 +48,16 @@ async function minutesOffered(shown, place, provider) {
 }
 
 // `cards`: the place's curated models; `others`: the ids of the rest; `used`: the id in use. No card, the list alone.
-// Answers the id chosen, or null: closed, or the one in use kept.
-function chooseModel(words, { cards, others, used }) {
+// `said`: how an id of the list is named; `deletes`: whether a card deletes its model (Settings alone). Answers the id chosen, or null: closed, or the one in use kept.
+function chooseModel(words, { cards, others, used, title = words.model_choice_title, said = modelSaid, deletes = false }) {
   const back = document.activeElement;
   let picked = used;
   // Two of the list read the same without their maker or their date: each then says its id under its name (WCAG 2.4.6).
-  const named = others.map(modelSaid);
-  const twice = (id) => named.filter((name) => name === modelSaid(id)).length > 1;
+  const named = others.map(said);
+  const twice = (id) => named.filter((name) => name === said(id)).length > 1;
   let step = cards.length && !others.includes(used) ? 0 : 1;
   const dialog = element("dialog", "dialog model-choice");
-  const heading = element("h2", "", words.model_choice_title);
+  const heading = element("h2", "", title);
   heading.id = "model-choice-title";
   dialog.setAttribute("aria-labelledby", heading.id);
   const steps = element("p", "steps");
@@ -87,19 +87,19 @@ function chooseModel(words, { cards, others, used }) {
     steps.hidden = !cards.length || !others.length;
     body.className = step === 0 ? "models option-cards two" : "models list";
     body.setAttribute("aria-label", words.model_choice_steps[step]);
-    body.replaceChildren(...(step === 0 ? cards.map((model) => modelCard(words, model, model.id === picked, model.id === used, async () => {
+    body.replaceChildren(...(step === 0 ? cards.map((model) => modelCard(words, model, model.id === picked, model.id === used, deletes && (async () => {
       model.here = false;
       draw(0);
       document.getElementById(`model-suggested-${model.id}`)?.focus();
       // The page behind says so too: this model to download again.
       await readMakings();
       await refresh();
-    }))
-      : others.map((id) => choice("model-other", id, [modelSaid(id), twice(id) ? id : ""], id === picked, false))));
+    })))
+      : others.map((id) => choice("model-other", id, [said(id), twice(id) ? id : ""], id === picked, false))));
     toOthers.hidden = step === 1 || !others.length;
     toCards.hidden = step === 0 || !cards.length;
     use.disabled = !body.querySelector("input:checked");
-    (body.querySelector("input:checked") ?? body.querySelector("input") ?? cancel).focus();
+    (body.querySelector("input:checked") ?? body.querySelector("input:enabled") ?? cancel).focus();
   };
   body.addEventListener("change", (event) => {
     picked = event.target.value;

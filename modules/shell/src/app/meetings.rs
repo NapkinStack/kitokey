@@ -359,6 +359,10 @@ pub(crate) struct ModelsOffered {
     transcription_model: Option<String>,
     minutes_provider: Option<String>,
     minutes_model: Option<String>,
+    /// Whether that provider is this machine: nothing leaves then (D225).
+    minutes_local: bool,
+    /// This computer's models for the minutes, as « Changer de modèle » offers them (D225).
+    minutes_here: Vec<CardShown>,
     whisper: Vec<String>,
     apple: bool,
     service: Option<(String, String)>,
@@ -446,6 +450,8 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
         service: hearing,
         transcription_provider,
         transcription_model,
+        minutes_here: minutes_cards().remove("here").unwrap_or_default(),
+        minutes_local: minutes_provider.as_deref().is_some_and(providers::local),
         minutes_provider,
         minutes_model,
         confidential,

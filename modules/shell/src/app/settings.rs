@@ -657,7 +657,7 @@ pub(crate) struct CardShown {
 }
 
 /// The curated minutes models of each place: `here`, then each service by its name.
-fn minutes_cards() -> std::collections::BTreeMap<String, Vec<CardShown>> {
+pub(crate) fn minutes_cards() -> std::collections::BTreeMap<String, Vec<CardShown>> {
     let memory = registry::this_computer_memory().unwrap_or(u64::MAX);
     let places = registry::minutes(registry::SHIPPED).unwrap_or_else(|why| {
         tracing::error!(detail = %why, "shell.minutes_uncurated");

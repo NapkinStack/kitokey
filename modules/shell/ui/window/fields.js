@@ -203,8 +203,12 @@ function waySaved(group, radio, chosen, commit) {
   group.addEventListener("pointerdown", () => {
     arrowed = false;
     pointed = true;
-    // The click comes after the release, in the same task: judged in the next one.
-    document.addEventListener("pointerup", () => setTimeout(released), { once: true });
+    // The click comes after the release, in the same task: judged in the next one. A press the system takes back, for a
+    // scroll by touch, chooses nothing: it only ends.
+    const over = new AbortController();
+    const ended = (then) => () => (over.abort(), then());
+    document.addEventListener("pointerup", ended(() => setTimeout(released)), { signal: over.signal });
+    document.addEventListener("pointercancel", ended(() => (pointed = false)), { signal: over.signal });
   });
   group.addEventListener("keydown", (event) => {
     arrowed = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key);
@@ -374,7 +378,7 @@ function minutesRow(minutes, words, locked, hereChosen) {
     if (!offered || !change.isConnected) return;
     const { cards, others } = offered;
     changeSaid.textContent = "";
-    const chosen = await chooseModel(words, { cards, others, used: place === "here" ? minutes.llm_model : minutes.model });
+    const chosen = await chooseModel(words, { cards, others, deletes: place === "here", used: place === "here" ? minutes.llm_model : minutes.model });
     if (chosen === null) return;
     if (place === "here" && cards.find((model) => model.id === chosen)?.recommended) return hereChosen();
     save(place === "here" ? minutes.llm_provider : minutes.provider, chosen, null);
@@ -409,6 +413,7 @@ function minutesRow(minutes, words, locked, hereChosen) {
     if (failed === null && keyId) keyed.forget(keyId);
     notSaved = failed;
     await refresh();
+    if (failed === null && provider !== minutes.llm_provider) redoBack("minutes");
   };
   // A service: named, its key tested at once — its models asked with it —, then one of them (D95).
   const [serviceWrap, servicePick] = listed("minutes-service", words.service_name);
@@ -481,6 +486,13 @@ function minutesRow(minutes, words, locked, hereChosen) {
   });
   const away = element("div", "fields");
   away.id = "minutes-away";
+  // Come from one meeting's « Refaire… »: saved, the service is every meeting's, said before the form (D225).
+  if (redoAwaits?.step === "minutes") {
+    const forAll = element("p", "says", words.place_for_all);
+    forAll.id = "minutes-for-all";
+    servicePick.setAttribute("aria-describedby", forAll.id);
+    away.append(forAll);
+  }
   away.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, onlineSave, toggle, advanced);
   // The model Kitokey's own engine writes the minutes with (D143, D219): offered while it is not here; one that is here
   // is deleted from its card, in « Changer de modèle » (D222, D224).

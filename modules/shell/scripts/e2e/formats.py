@@ -59,7 +59,7 @@ def formats_redone(now: dt.datetime) -> None:
         # D173 1: « Format » above its select, as « Moteur de rédaction » above its cards: the same gap, the same style.
         row = browser.execute_script(
             "const p = document.getElementById('redo-format'), n = p?.closest('label')?.querySelector('.name');"
-            " const l = document.querySelector('.redo-dialog fieldset.engine-cards > legend'), c = l?.parentElement.querySelector('.engine-card');"
+            " const l = document.getElementById('redo-engine-title'), c = l?.parentElement.querySelector('.engine-card');"
             " if (!p || !n || !l || !c) return null; const box = (e) => e.getBoundingClientRect(); const look = (e) => { const s = getComputedStyle(e);"
             " return [s.fontSize, s.fontWeight, s.color, s.fontFamily] };"
             " return {above: box(n).bottom <= box(p).top + 0.5, left: Math.round(box(p).left - box(n).left), gap: Math.round(box(p).top - box(n).bottom),"
