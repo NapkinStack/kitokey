@@ -699,6 +699,12 @@ def typed_kept(browser, window: Window, path: str, address: str, what: str) -> N
     # A save refused, then the page drawn again: nothing typed is lost with it.
     got = drawn(f"document.getElementById('{path}-own-save').click(); setTimeout(refresh, 500)", [texts[0], "not an address", texts[2]], address)
     check(f"Settings, {what}: an address that is none, its save refused: drawn again, the three kept to be corrected (#1843)", got[:3] == [True, whole, whole], got)
+    # Two keys typed, each for its own host: the service's with « Avancé » folded, the address's back once unfolded.
+    press(browser, f"{path}-advanced")
+    browser.find_element(By.ID, fields[0]).send_keys("sk-service")
+    two = [browser.execute_script(holds, fields[:1], ["sk-service"])]
+    press(browser, f"{path}-advanced")
+    two.append(browser.execute_script(holds, fields[:1], texts[:1]))
     # The form closed for this computer, then opened again; drawn again too: nothing of it is left.
     empty = []
     press(browser, f"{path}-here")
@@ -707,7 +713,8 @@ def typed_kept(browser, window: Window, path: str, address: str, what: str) -> N
         empty.append(browser.execute_script(holds, fields, [""] * 3))
         browser.execute_script("window.__old = document.getElementById(arguments[0]); refresh()", address)
         wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById(arguments[0])", address), 5)
-    check(f"Settings, {what}: the three typed, « Sur cet ordinateur » chosen: forgotten, the form opened again empty (#1843)", empty == [whole, whole], empty)
+    check(f"Settings, {what}: the three typed and a key for the service too, « Sur cet ordinateur » chosen: forgotten, the form opened again empty (#1843)",
+          two == [[True], [True]] and empty == [whole, whole], [two, empty])
     # A model named by hand for the service above, saved: said in that service's list from then on, no longer in its field.
     browser.find_element(By.ID, fields[2]).send_keys("vendor/typed-kept")
     press(browser, f"{path}-own-save")
