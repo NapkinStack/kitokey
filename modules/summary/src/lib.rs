@@ -575,15 +575,22 @@ pub fn request_named(segments: &[Segment], context: Option<&str>, structure: Opt
     asked
 }
 
-/// From how long a meeting, in seconds, an engine is asked its minutes in two halves (#1437): it wrote those of a
-/// 30-min meeting uncut (2026-11-26); of a 37-min one, it was cut or left out some nine tasks in ten (2026-12-05).
+/// From how long a meeting, or a part of one, in seconds, an engine is asked its minutes in two halves (#1437): it
+/// wrote those of a 30-min meeting uncut (2026-11-26); of a 37-min one, it was cut or left out some nine tasks in ten
+/// (2026-12-05).
 const LONG: f64 = 30.0 * 60.0;
 
-/// The two halves a long meeting's minutes are asked in, by its lines; none, asked once. Only v4's sections and
-/// `general`'s: another structure's have no one summary to join.
-pub fn halves<'a>(segments: &'a [Segment], structure: Option<&Structure>) -> Option<(&'a [Segment], &'a [Segment])> {
-    let long = segments.len() > 1 && segments.last().is_some_and(|last| last.end >= LONG);
-    (long && structure.is_none_or(|structure| structure.name == STRUCTURES[0].name)).then(|| segments.split_at(segments.len() / 2))
+/// The parts a meeting's minutes are asked in, by its lines, in order: a long one's two halves, and theirs, until none
+/// is long; one, asked once. Only v4's sections and `general`'s: another structure's have no one summary to join.
+pub fn parts<'a>(segments: &'a [Segment], structure: Option<&Structure>) -> Vec<&'a [Segment]> {
+    let joins = structure.is_none_or(|structure| structure.name == STRUCTURES[0].name);
+    match segments {
+        [first, .., last] if joins && last.end - first.start >= LONG => {
+            let (one, two) = segments.split_at(segments.len() / 2);
+            [parts(one, structure), parts(two, structure)].concat()
+        }
+        _ => vec![segments],
+    }
 }
 
 /// The minutes of one half, accepted: each section's title as it is written, and its content.

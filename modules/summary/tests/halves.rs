@@ -156,6 +156,98 @@ fn a_long_meeting_is_asked_in_two_halves_then_one_summary_and_keeps_the_tasks_of
     assert_eq!(events[1]["event"], "written");
 }
 
+/// Halves are not enough from an hour on: each is again as long as a meeting that was cut or left tasks out. No request
+/// holds 30 minutes, whatever the meeting's length, and every part's tasks are written, in the meeting's order.
+#[test]
+fn a_two_hour_meeting_is_asked_in_parts_none_as_long_as_a_long_meeting_and_keeps_every_task() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut text = format!(
+        "{}\n",
+        json!({ "type": "header", "contract": "transcript/v1", "engine": "e", "model": "m", "language": "fr", "context": null })
+    );
+    // A line each five minutes, two hours: 24 lines, eight parts of three.
+    for n in 0..24 {
+        let start = f64::from(n) * 300.0;
+        let line = json!({ "type": "segment", "speaker": "me", "start": start, "end": start + 300.0, "text": format!("Tâche {n}.") });
+        text.push_str(&format!("{line}\n"));
+    }
+    fs::write(folder.path().join("transcript.jsonl"), text).unwrap();
+    let part = |n: usize| {
+        minutes(
+            &format!("Partie {n}."),
+            &format!("- Tâche {} [{:02}:00]", n * 3, n * 15),
+            &format!("- Point {n} [{:02}:00]", n * 15),
+        )
+    };
+    let join = |name: &str| json!({ "title": name, "summary": format!("Résumé {name}.") }).to_string();
+    let mut answers: Vec<String> = (0..8).map(part).collect();
+    answers.extend(["a", "b", "c", "d", "e", "f", "La réunion"].map(join));
+    let (address, received) = providing(whole(answers));
+    let output = run(folder.path(), &address, &[]);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let requests = sent(&received);
+    let parts: Vec<&str> = requests.iter().map(asked).filter(|asked| asked.contains("Transcript:")).collect();
+    let mut heard = Vec::new();
+    for part in &parts {
+        let lines: Vec<usize> = (0..24).filter(|n| part.contains(&format!("me: Tâche {n}.\n"))).collect();
+        assert!(lines.len() * 5 < 30, "a request holds {} minutes", lines.len() * 5);
+        heard.extend(lines);
+    }
+    assert_eq!(heard, (0..24).collect::<Vec<_>>(), "each line is asked once, in order");
+    assert_eq!(requests.len(), parts.len() * 2 - 1, "one joining for each two summaries");
+    // Joined two by two, neighbours alone, the last joining's words written.
+    let last = asked(requests.last().unwrap());
+    assert!(last.contains("First summary:\nRésumé e.\n\nSecond summary:\nRésumé f."), "{last}");
+    let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
+    assert!(
+        written.contains("title: \"La réunion\"\n") && written.contains("\n\nRésumé La réunion.\n\n"),
+        "{written}"
+    );
+    let at: Vec<_> = (0..8)
+        .map(|n| written.find(&format!("- Tâche {} [", n * 3)).expect("a task is lost"))
+        .collect();
+    assert!(at.is_sorted(), "{written}");
+    assert!((0..8).all(|n| written.contains(&format!("- Point {n} ["))), "{written}");
+}
+
+/// Lines are not spread evenly: a half still long is cut again, the other is not. The part left alone is joined last,
+/// and a time a joining made up, where the structure checks its summary's, is taken out and counted each time.
+#[test]
+fn an_uneven_meeting_is_asked_in_three_parts_and_a_made_up_time_of_any_joining_is_counted() {
+    let folder = session(LONG, Some("fr"));
+    let path = folder.path().join("transcript.jsonl");
+    let mut text = fs::read_to_string(&path).unwrap();
+    for (start, end) in [(1810.0, 1814.0), (1820.0, 1824.0), (1830.0, 1834.0), (1840.0, 1844.0)] {
+        let line = json!({ "type": "segment", "speaker": "me", "start": start, "end": end, "text": "Et après." });
+        text.push_str(&format!("{line}\n"));
+    }
+    fs::write(&path, text).unwrap();
+    let third = minutes("La fin.", "- Écrire la suite [30:10]", "- Fini [30:40]");
+    let join = |name: &str| json!({ "title": name, "summary": format!("- Résumé {name} [55:55]") }).to_string();
+    let (address, received) = providing(whole(vec![first(), second(), third, join("un"), join("deux")]));
+    let logs = tempfile::tempdir().unwrap();
+    let output = command(folder.path(), &address, &["--structure", "general"])
+        .env("KITOKEY_LOG_DIR", logs.path())
+        .env_remove("KITOKEY_LOG")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let requests = sent(&received);
+    assert_eq!(requests.len(), 5);
+    assert!(
+        asked(&requests[4]).contains("First summary:\n- Résumé un\n\nSecond summary:\nLa fin.\n"),
+        "{}",
+        asked(&requests[4])
+    );
+    let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
+    let at: Vec<_> = ["Réserver la salle", "Appeler l'assureur", "Écrire la suite"]
+        .map(|task| written.find(task).unwrap())
+        .into();
+    assert!(at.is_sorted() && !written.contains("55:55"), "{written}");
+    let removed: Vec<Value> = logged(logs.path()).into_iter().filter(|line| line["level"] == "WARN").collect();
+    assert!(removed.len() == 1 && removed[0]["removed"] == 2, "{removed:?}");
+}
+
 #[test]
 fn a_shorter_meeting_and_another_structure_are_asked_once() {
     let one_to_one = json!({
