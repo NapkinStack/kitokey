@@ -227,6 +227,15 @@ def minutes_model_cards(now: dt.datetime) -> None:
                   got.get("ids") == rest and got["checked"] == [] and not got["use"] and got["buttons"] == ["Retour", "Annuler", "Utiliser ce modèle"], got)
             check("the list: its group and its step named, and it scrolls inside the dialog",
                   got.get("named") == ["Modèle du compte rendu", "Autres modèles", "2 · Autres modèles"] and got["scrolls"], [got.get("named"), got.get("scrolls")])
+
+            # The list's radios are one stop of Tab: the checked one, or the first when none is (WAI-ARIA APG).
+            def tabbed(back: bool) -> str:
+                keys = ActionChains(browser)
+                (keys.key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT) if back else keys.send_keys(Keys.TAB)).perform()
+                return browser.execute_script("const e = document.activeElement; return e.type === 'radio' ? e.value : e.id || e.tagName")
+            went = [browser.execute_script("return document.activeElement.value"), tabbed(True), tabbed(False)]
+            check("the list, none chosen: Shift+Tab from its first model to the last button, Tab back to it, never on the dialog itself (APG, WCAG 2.4.3)",
+                  went == [rest[0], "model-choice-cancel", rest[0]], went)
             labels = browser.execute_script("return [...document.querySelectorAll('dialog.model-choice .models label')].map((l) => l.innerText.replace(/\\s+/g, ' ').trim())")
             check("two models that read the same without their date: told apart by their id, each line its own (WCAG 2.4.6)",
                   len(set(labels)) == 14 and "openai/gpt-4o-2024-08-06" in labels[-1] and "/" not in labels[0], labels)
@@ -243,6 +252,9 @@ def minutes_model_cards(now: dt.datetime) -> None:
             got = opened(browser)
             check("a model of the list in use: the dialog opens on the list, that one checked and focused",
                   got.get("ids") == rest and got["checked"] == [rest[1]] and got["focus"] == rest[1], got)
+            went = [tabbed(True), tabbed(False)]
+            check("the list, its second model chosen: Shift+Tab from it to the last button, Tab back to it, never on the dialog itself (APG, WCAG 2.4.3)",
+                  went == ["model-choice-use", rest[1]], went)
             press(browser, "model-choice-cancel")
             closed(browser)
             # The service refuses its list: why, in place; then lists again, one curated model gone from it.
