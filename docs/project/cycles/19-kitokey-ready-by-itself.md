@@ -679,6 +679,10 @@ one rule in the page (`modelSaid`) and in the shell (`model_said`): the two new 
 « Gemma 4 26B Q4 0 It ». A rule made longer for them would ask for a release at each new model, so the entry gives the
 name. The list of D242 is signed only once a release carries D241: an app of before does not read that name.
 
+**What 8 GB does not hold.** Qwen3-4B keeps 147,456 bytes a token. The engine is started for the meeting's length, not for
+the whole context: a 37-minute meeting asks for 32,768 tokens, so 4.8 GB, and 10.3 GB with its file and the 3 GB
+(calculated). A computer with 8 GB then writes to its disk, and is slow. It is so today, since D226.
+
 **If the 26B does not run to its end** on the team's workstation, 23 GiB of memory in all: it is said « not run », and the
 list is signed without it. Qwen3-8B keeps the third place, not « Recommended », since a list holds three models at least
 (`registry::place`); a computer with 32 GB is given the 12B; the decider is told *(framer, to confirm)*.
