@@ -139,6 +139,8 @@ impl List {
 
     /// This list, ruling after those whose entries are `before`. An entry this build does not read is left aside.
     fn after(mut self, before: &serde_json::Value) -> Self {
+        let (_, text) = parted(&self.signed).unwrap_or_default();
+        self.entries = entries(text, before);
         let of = |part: &str| before[part].as_array().cloned().unwrap_or_default();
         let mut left = Left::default();
         for model in of("llm").iter().filter_map(|entry| here(entry).ok().flatten()) {
@@ -155,8 +157,6 @@ impl List {
             }
         }
         self.left = left;
-        let (_, text) = parted(&self.signed).unwrap_or_default();
-        self.entries = entries(text, before);
         self
     }
 
@@ -170,6 +170,18 @@ impl List {
     pub fn known(&self, file: &str) -> Option<&Local> {
         let left = || self.left.minutes.iter().find(|model| model.id == file)?.local.as_ref();
         self.named(file).or_else(left)
+    }
+
+    /// Whether the minutes model `file` needs a later engine than this build's, as the latest entry that names it says
+    /// (D246): it is never written with, on disk or not. One of no list is not known to.
+    pub fn needs_later_engine(&self, file: &str) -> bool {
+        let named = |entry: &&serde_json::Value| {
+            entry["address"]
+                .as_str()
+                .is_some_and(|address| address.rsplit('/').next() == Some(file))
+        };
+        let entry = self.entries["llm"].as_array().and_then(|entries| entries.iter().find(named));
+        entry.is_some_and(|entry| needs_later_engine(entry) != Ok(false))
     }
 
     /// The names this list gives its minutes models, by their ids, and those kept of the ones that left it (D241): what

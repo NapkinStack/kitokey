@@ -5,7 +5,7 @@ mod common;
 
 use std::{fs, path::Path, process::Output};
 
-use common::{MINUTES, answering, answering_natively_having_read, ollama, program, provider, providing};
+use common::{MINUTES, answering, answering_natively_having_read, logged, ollama, program, provider, providing};
 
 const TRANSCRIPT: &str = concat!(
     r#"{"type": "header", "contract": "transcript/v1", "engine": "an-engine", "model": "a-model", "language": "fr", "context": null}"#,
@@ -406,16 +406,6 @@ fn a_test_that_fails_says_why_in_one_sentence() {
     }
     let output = tested("http://127.0.0.1:9/v1", None);
     assert!(!output.status.success() && said(&output).1.trim().lines().count() == 1);
-}
-
-/// What one run left in its own log folder: one file, its lines read as JSON.
-fn logged(folder: &Path) -> Vec<serde_json::Value> {
-    let files: Vec<_> = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path()).collect();
-    assert_eq!(files.len(), 1, "{files:?}");
-    let name = files[0].file_name().unwrap().to_string_lossy().into_owned();
-    assert!(name.starts_with("summary.") && name.ends_with(".jsonl"), "{name}");
-    let text = fs::read_to_string(&files[0]).unwrap();
-    text.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
 }
 
 fn steps(lines: &[serde_json::Value]) -> Vec<&str> {

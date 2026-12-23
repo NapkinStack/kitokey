@@ -95,6 +95,13 @@ fn what_left_the_list_serves_until_its_replacement_is_whole() {
     assert_eq!(confidential::writer(None, llm::serving(&models)), None);
     assert_eq!(named("before-1.gguf"), now);
 
+    // One an earlier list said to need a later engine, alone on disk: as if nothing were (D246).
+    on_disk("before-3.gguf");
+    assert_eq!(llm::serving(&models), None);
+    assert_eq!(engines::writer(None, &engines::writing(llm::serving(&models))), None);
+    assert_eq!(confidential::writer(None, llm::serving(&models)), None);
+    assert_eq!(named("before-3.gguf"), now);
+
     // One of this list's that it does not recommend, on disk by a choice: not taken for the recommended one.
     on_disk("now-2.gguf");
     assert_eq!(llm::serving(&models), None);
@@ -110,6 +117,7 @@ fn what_left_the_list_serves_until_its_replacement_is_whole() {
     // The one the person had chosen among them stays theirs; one of no list, not on disk, does not.
     assert_eq!(named("before-2.gguf"), "before-2.gguf");
     assert_eq!(named("never.gguf"), "before-1.gguf");
+    assert_eq!(named("before-3.gguf"), "before-1.gguf", "chosen once, it needs a later engine");
     assert_eq!(named("../models/before-2.gguf"), "before-1.gguf", "a file of the folder alone");
     // Its settings are kept with it.
     assert_eq!(llm::whole("before-1.gguf"), 32_768);

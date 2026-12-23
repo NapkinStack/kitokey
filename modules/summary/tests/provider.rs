@@ -9,10 +9,7 @@ use std::{
 };
 
 use common::{MINUTES, answering, answering_natively, answering_natively_having_read, ollama, played, provider};
-use kitokey_summary::{
-    Refused,
-    provider::{Provider, patience},
-};
+use kitokey_summary::{Refused, provider::Provider};
 
 fn asking(address: &str, key: Option<&str>) -> Result<String, Refused> {
     Provider::new(address, "a-model", key, Duration::from_secs(5))?
@@ -300,14 +297,8 @@ fn an_address_not_ending_in_v1_is_never_asked_what_it_is() {
     assert!(received.recv().unwrap().0.starts_with("POST /v1/other/chat/completions "));
 }
 
-#[test]
-fn ollama_is_waited_for_according_to_what_it_has_to_read() {
-    assert_eq!(patience(Duration::from_secs(600), ""), Duration::from_secs(600));
-    assert_eq!(patience(Duration::from_secs(600), &"a".repeat(20_000)), Duration::from_secs(1600));
-}
-
-/// Answers the version question with this status, then whatever it is asked, this much later, as Ollama would.
-fn ollama_by_hand(version: &'static str, after: Duration) -> String {
+/// Answers the version question with this status, then whatever it is asked, as Ollama would.
+fn ollama_by_hand(version: &'static str) -> String {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}/v1", listener.local_addr().unwrap());
     std::thread::spawn(move || {
@@ -330,7 +321,6 @@ fn ollama_by_hand(version: &'static str, after: Duration) -> String {
                 let (status, body) = if first.starts_with("GET /api/version ") {
                     (version, r#"{"version":"0.12.0"}"#.to_string())
                 } else {
-                    std::thread::sleep(after);
                     let body = if first.starts_with("POST /api/chat ") {
                         answering_natively("from its own route", "stop")
                     } else {
@@ -350,23 +340,8 @@ fn ollama_by_hand(version: &'static str, after: Duration) -> String {
 }
 
 #[test]
-fn ollama_is_waited_for_beyond_the_patience_given_as_long_as_it_has_to_read() {
-    // One second given, five more for these 100 bytes: an answer after two comes.
-    let address = ollama_by_hand("200 OK", Duration::from_secs(2));
-    let provider = Provider::new(&address, "m", None, Duration::from_secs(1)).unwrap();
-    assert_eq!(provider.ask(&"a".repeat(100)).unwrap().text, "from its own route");
-
-    // And what is said is what was waited: one given, one for these 20 bytes.
-    let address = ollama_by_hand("200 OK", Duration::from_secs(4));
-    let provider = Provider::new(&address, "m", None, Duration::from_secs(1)).unwrap();
-    let refused = provider.ask(&"a".repeat(20)).unwrap_err();
-    assert_eq!(refused.1, Some("provider.too_slow"));
-    assert!(refused.0.contains("within 2 s"), "{}", refused.0);
-}
-
-#[test]
 fn a_failure_with_a_version_in_it_is_not_ollama() {
-    let address = ollama_by_hand("500 Internal Server Error", Duration::ZERO);
+    let address = ollama_by_hand("500 Internal Server Error");
     assert_eq!(asking(&address, None).unwrap(), "from the openai route");
 }
 
@@ -397,46 +372,6 @@ fn an_answer_hands_back_its_usage_the_number_as_it_was_written() {
     assert!(answer.usage.is_null());
 }
 
-/// A 68-minute meeting's request: #1083 reckons 55 to 60 kB of request an hour; the lower bound.
-const A_68_MINUTE_MEETING: usize = 55_000 * 68 / 60;
-
-#[test]
-fn an_engine_asked_with_no_key_waits_for_a_long_meeting_as_long_as_it_has_to_read() {
-    // kitokey-llm on a processor (D181): no key, not Ollama, the rule Ollama's route has.
-    let request = "a".repeat(A_68_MINUTE_MEETING);
-    let given = Duration::from_secs(600);
-    let engine = Provider::new("http://127.0.0.1:1/v1", "m", None, given).unwrap();
-    assert_eq!(engine.waits(&request, false), patience(given, &request));
-    assert!(engine.waits(&request, false) > given, "{:?}", engine.waits(&request, false));
-    // An online service keeps the wait it was given, however much it has to read.
-    let online = Provider::new("https://api.example.com/v1", "m", Some("a-key"), given).unwrap();
-    assert_eq!(online.waits(&request, false), given);
-    assert_eq!(online.waits(&"a".repeat(1_000_000), false), given);
-}
-
-#[test]
-fn an_engine_asked_with_no_key_is_waited_for_beyond_the_patience_given() {
-    // Not Ollama (no version), one second given, five more for these 100 bytes: an answer after two comes.
-    let address = ollama_by_hand("404 Not Found", Duration::from_secs(2));
-    let engine = Provider::new(&address, "m", None, Duration::from_secs(1)).unwrap();
-    assert_eq!(engine.ask(&"a".repeat(100)).unwrap().text, "from the openai route");
-}
-
-/// The same engine, started by Kitokey with a key (D220): its address says it is on this computer (#1801).
-#[test]
-fn an_engine_on_this_computer_asked_with_a_key_waits_for_a_long_meeting_too() {
-    let request = "a".repeat(A_68_MINUTE_MEETING);
-    let given = Duration::from_secs(600);
-    for here in ["http://127.0.0.1:1/v1", "http://localhost:1/v1", "http://[::1]:1/v1"] {
-        let engine = Provider::new(here, "m", Some("a-key"), given).unwrap();
-        assert_eq!(engine.waits(&request, false), patience(given, &request), "{here}");
-    }
-    // One second given, five more for these 100 bytes: an answer after two comes.
-    let address = ollama_by_hand("404 Not Found", Duration::from_secs(2));
-    let engine = Provider::new(&address, "m", Some("a-key"), Duration::from_secs(1)).unwrap();
-    assert_eq!(engine.ask(&"a".repeat(100)).unwrap().text, "from the openai route");
-}
-
 /// Where it is decides, never the key: this computer's addresses, as the minutes name them `local` (summarising/v1).
 #[test]
 fn an_engine_is_one_on_this_computer_or_one_asked_with_no_key() {
@@ -448,4 +383,158 @@ fn an_engine_is_one_on_this_computer_or_one_asked_with_no_key() {
         assert!(!is_engine(elsewhere, Some("a-key")), "{elsewhere}: an online service");
         assert!(is_engine(elsewhere, None), "{elsewhere}: an engine of the person's network");
     }
+}
+
+/// An engine that answers a request piece by piece, each this long after the one before, and then keeps the
+/// connection when `held`. Asked anything else — what it is, whether it is there —, it answers when `alive`.
+fn engine_by_hand(version: Option<&'static str>, alive: bool, pieces: Vec<(u64, String)>, held: bool) -> String {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/v1", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        while let Ok((stream, _)) = listener.accept() {
+            let pieces = pieces.clone();
+            std::thread::spawn(move || {
+                let mut reader = BufReader::new(stream);
+                let (mut first, mut length) = (String::new(), 0);
+                reader.read_line(&mut first).unwrap();
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                        break;
+                    }
+                    if let Some(value) = line.to_lowercase().strip_prefix("content-length:") {
+                        length = value.trim().parse().unwrap_or(0);
+                    }
+                }
+                reader.read_exact(&mut vec![0; length]).unwrap();
+                let out = reader.get_mut();
+                if first.starts_with("GET ") {
+                    let (status, body) = match version.filter(|_| first.starts_with("GET /api/version ")) {
+                        Some(version) => ("200 OK", version),
+                        None => ("404 Not Found", "{}"),
+                    };
+                    // Mute, it still says what it is: only later is it asked whether it is there.
+                    if alive || first.starts_with("GET /api/version ") {
+                        let length = body.len();
+                        let _ = out.write_all(
+                            format!("HTTP/1.1 {status}\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}").as_bytes(),
+                        );
+                    } else {
+                        std::thread::sleep(Duration::from_secs(30));
+                    }
+                    return;
+                }
+                let mut head = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n";
+                for (after, piece) in pieces {
+                    std::thread::sleep(Duration::from_millis(after));
+                    let _ = out.write_all(format!("{head}{piece}").as_bytes());
+                    head = "";
+                }
+                if held {
+                    std::thread::sleep(Duration::from_secs(30));
+                }
+            });
+        }
+    });
+    address
+}
+
+/// A piece of an answer on OpenAI's form, and the event that ends it.
+fn piece(text: &str) -> String {
+    format!(
+        "data: {}\n\n",
+        serde_json::json!({ "choices": [{ "delta": { "content": text }, "finish_reason": null }] })
+    )
+}
+
+fn end(finish: &str) -> String {
+    let last = serde_json::json!({ "choices": [{ "delta": {}, "finish_reason": finish }] });
+    format!("data: {last}\n\ndata: [DONE]\n\n")
+}
+
+/// Asked for minutes, given a second of silence.
+fn followed(address: &str) -> Result<String, Refused> {
+    Provider::new(address, "a-model", None, Duration::from_secs(1))?
+        .shaped(r#"{"type":"object"}"#.into())
+        .ask("the request")
+        .map(|answer| answer.text)
+}
+
+#[test]
+fn an_engine_slow_and_working_is_waited_for_to_its_end() {
+    // Five times half its patience: what it writes, then what llama.cpp's server sends while it reads, a comment.
+    let slow = vec![
+        (600, ":\n\n".into()),
+        (600, ":\n\n".into()),
+        (600, piece("slow, ")),
+        (600, piece("and whole")),
+        (600, end("stop")),
+    ];
+    assert_eq!(followed(&engine_by_hand(None, false, slow, false)).unwrap(), "slow, and whole");
+}
+
+#[test]
+fn an_engine_that_says_nothing_while_it_reads_is_waited_for_as_long_as_it_is_there() {
+    let events = vec![(2500, piece("read, ")), (0, piece("then said")), (0, end("stop"))];
+    assert_eq!(followed(&engine_by_hand(None, true, events, false)).unwrap(), "read, then said");
+    // Ollama, on its own route: a line of JSON for each piece.
+    let line = |text: &str, done: bool| {
+        let reason = done.then_some("stop");
+        format!(
+            "{}\n",
+            serde_json::json!({ "message": { "content": text }, "done": done, "done_reason": reason, "prompt_eval_count": 50 })
+        )
+    };
+    let lines = vec![(2500, line("read, ", false)), (0, line("then said", false)), (0, line("", true))];
+    let address = engine_by_hand(Some(r#"{"version":"0.12.0"}"#), true, lines, false);
+    assert_eq!(followed(&address).unwrap(), "read, then said");
+}
+
+#[test]
+fn an_engine_gone_silent_is_given_up() {
+    for said in [vec![], vec![(0, piece("half of"))]] {
+        let asked = std::time::Instant::now();
+        let refused = followed(&engine_by_hand(None, false, said, true)).unwrap_err();
+        assert_eq!(refused.1, Some("provider.too_slow"), "{}", refused.0);
+        assert!(refused.0.contains("said nothing for 1 s"), "{}", refused.0);
+        assert!(asked.elapsed() < Duration::from_secs(10), "{:?}", asked.elapsed());
+    }
+}
+
+#[test]
+fn an_answer_in_pieces_is_whole_only_when_it_says_so() {
+    let half = || piece("half of it");
+    let error = r#"data: {"error":{"message":"out of memory"}}"#;
+    for (pieces, code) in [
+        (vec![half()], "provider.failed"),
+        (vec![half(), format!("{error}\n\n")], "provider.failed"),
+        (vec![half(), r#"data: {"choices": [{"del"#.into()], "provider.failed"),
+        (vec![half(), end("length")], "answer.cut_short"),
+    ] {
+        let pieces = pieces.into_iter().map(|piece| (0, piece)).collect();
+        assert_eq!(followed(&engine_by_hand(None, true, pieces, false)).unwrap_err().1, Some(code));
+    }
+    // Ollama's first line alone is a whole JSON, and not a whole answer.
+    let line = r#"{"message":{"content":"half of it"},"done":false,"prompt_eval_count":50}"#;
+    let address = engine_by_hand(Some(r#"{"version":"0.12.0"}"#), true, vec![(0, line.into())], false);
+    assert_eq!(followed(&address).unwrap_err().1, Some("provider.failed"));
+}
+
+/// The other fields the format of events allows (WHATWG, server-sent events): a person's own server may send them.
+#[test]
+fn an_answer_in_pieces_is_read_whatever_else_its_events_say() {
+    let named = |piece: String| (0, format!("event: message\nid: 1\nretry: 3000\n{piece}"));
+    let events = vec![named(piece("named, ")), named(piece("and whole")), named(end("stop"))];
+    assert_eq!(followed(&engine_by_hand(None, true, events, false)).unwrap(), "named, and whole");
+}
+
+/// Only an engine writing minutes is followed so: the test in Settings, which nothing cancels, ends in its time.
+#[test]
+fn what_is_not_minutes_asked_to_an_engine_ends_within_the_patience_given() {
+    let address = engine_by_hand(None, true, vec![(5000, answering("late", "stop"))], false);
+    let refused = Provider::new(&address, "m", None, Duration::from_secs(1))
+        .unwrap()
+        .ask("the request")
+        .unwrap_err();
+    assert_eq!(refused.1, Some("provider.too_slow"), "{}", refused.0);
 }
