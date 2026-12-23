@@ -660,6 +660,140 @@ def appearance_chosen(now: dt.datetime) -> None:
             shot(browser, f"d98-bar-{other}")
 
 
+def typed_kept(browser, window: Window, path: str, address: str, what: str) -> None:
+    """#1843: a key, an address and a model typed in Settings' form of `path`, not saved, through each drawing that comes
+    by itself — 1.2 s after « Record », a model's download ended, another setting saved — and through a save refused; then
+    forgotten once saved, and once the form is closed. Its key is never printed: only whether each field holds what was typed."""
+    fields = [f"{path}-key", address, f"{path}-model"]
+    if browser.execute_script("return document.getElementById(arguments[0]).getAttribute('aria-expanded')", f"{path}-advanced") != "true":
+        press(browser, f"{path}-online")
+        press(browser, f"{path}-advanced")
+    wait_for(browser, lambda b: b.find_element(By.ID, address).is_displayed(), 5)
+    download_ends = ("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
+                     " ? real.invoke(asked, ...rest).then((m) => ({ ...m, model_fetching: { file: 'typed-kept.gguf', held: 1, bytes: 2 } })) : real.invoke(asked, ...rest) };"
+                     " readMakings().then(() => { window.__TAURI__.core = real; return readMakings(); });")
+    holds = "return arguments[0].map((id, i) => document.getElementById(id)?.value === arguments[1][i])"
+    at = "const e = document.activeElement; return [e?.id, e?.selectionStart, e?.selectionEnd]"
+
+    def written(texts: list[str]) -> None:
+        for one, text in ((address, texts[1]), (fields[0], texts[0]), (fields[2], texts[2])):  # the key is kept for its address
+            browser.find_element(By.ID, one).clear()
+            browser.find_element(By.ID, one).send_keys(text)
+
+    def drawn(act: str, texts: list[str], caret: str) -> list:
+        written(texts)
+        browser.execute_script("const f = document.getElementById(arguments[0]); f.focus(); f.setSelectionRange(3, 3); f.dataset.typed = 'yes'", caret)
+        before = browser.execute_script(holds, fields, texts)
+        browser.execute_script(act)
+        came = wait_for(browser, lambda b: b.execute_script("const f = document.getElementById(arguments[0]); return !!f && !f.dataset.typed", caret), 10)
+        time.sleep(0.3)
+        return [came, before, browser.execute_script(holds, fields, texts), browser.execute_script(at)]
+
+    texts, whole = ["sk-essai", "https://moi.example/v1", "mon-modele"], [True] * 3
+    # Pressed by script: the focus stays in the field.
+    for cause, act in (("« Record » pressed", "document.getElementById('record').click()"), ("a model's download ended", download_ends)):
+        for caret in fields[:2]:
+            got = drawn(act, texts, caret)
+            check(f"Settings, {what}: a key, an address and a model typed, not saved, the caret in #{caret}, then {cause}: drawn again, the three, the caret and the focus kept (#1843)",
+                  got == [True, whole, whole, [caret, 3, 3]], got)
+    reminder = re.search(r"reminder = \w+", window.file.read_text())[0]
+    got = drawn("document.getElementById('reminder').click()", texts, address)
+    check(f"Settings, {what}: the three typed, not saved, then another setting saved: drawn again, the three kept (#1843)",
+          reminder not in window.file.read_text() and got[:3] == [True, whole, whole], got)
+    # A save refused, then the page drawn again: nothing typed is lost with it.
+    # Its refusal said first — on the page drawn after it, for the minutes' —, then another drawing asked and waited for:
+    # none is left to come under the next gesture.
+    refused = [texts[0], "not an address", texts[2]]
+    written(refused)
+    before = browser.execute_script(holds, fields, refused)
+    press(browser, f"{path}-own-save")
+    said = wait_for(browser, lambda b: b.execute_script("return !document.getElementById('not-saved').hidden || !!document.getElementById('transcription-said')?.textContent"), 5)
+    browser.execute_script("window.__old = document.getElementById(arguments[0]); refresh()", address)
+    again = wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById(arguments[0])", address), 5)
+    got = [said and again, before, browser.execute_script(holds, fields, refused)]
+    check(f"Settings, {what}: an address that is none, its save refused: drawn again, the three kept to be corrected (#1843)", got == [True, whole, whole], got)
+    # Two keys typed, each for its own host: the service's with « Avancé » folded, the address's back once unfolded.
+    press(browser, f"{path}-advanced")
+    browser.find_element(By.ID, fields[0]).send_keys("sk-service")
+    two = [browser.execute_script(holds, fields[:1], ["sk-service"])]
+    press(browser, f"{path}-advanced")
+    two.append(browser.execute_script(holds, fields[:1], texts[:1]))
+    # The form closed for this computer, then opened again; drawn again too: nothing of it is left.
+    empty = []
+    press(browser, f"{path}-here")
+    for _ in range(2):
+        press(browser, f"{path}-online")
+        empty.append(browser.execute_script(holds, fields, [""] * 3))
+        browser.execute_script("window.__old = document.getElementById(arguments[0]); refresh()", address)
+        wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById(arguments[0])", address), 5)
+    check(f"Settings, {what}: the three typed and a key for the service too, « Sur cet ordinateur » chosen: forgotten, the form opened again empty (#1843)",
+          two == [[True], [True]] and empty == [whole, whole], [two, empty])
+    # A model named by hand for the service above, saved: said in that service's list from then on, no longer in its field.
+    browser.find_element(By.ID, fields[2]).send_keys("vendor/typed-kept")
+    press(browser, f"{path}-own-save")
+    saved = wait_for(browser, lambda b: f'{path}_model = "vendor/typed-kept"' in window.file.read_text(), 5)
+    browser.execute_script("window.__old = document.getElementById(arguments[0]); refresh()", address)
+    wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById(arguments[0])", address), 5)
+    got = browser.execute_script(holds, fields, [""] * 3)
+    check(f"Settings, {what}: a model typed, then saved: forgotten, its field empty at the next drawing (#1843)", saved and got == whole, [saved, got])
+
+
+def open_kept(browser, window) -> None:
+    """A folder's path or a number of days opened to be typed, then the page drawn again under it — the window come back to
+    the front, a download ended —: still open, its text, its caret and the focus kept, nothing saved before « Enter »."""
+    state = ("const e = document.activeElement, one = document.getElementById(arguments[0]);"
+             " return [e?.id, one.value, one.getClientRects().length > 0, one.selectionStart]")
+    drawn = "window.__top = document.querySelector('#settings .page-top'); {}"
+    typed_folder, typed_export = WORK / "typed-open", WORK / "typed-export"
+    for opener, field, text, saved in (
+        ("sessions-shown", "sessions", str(typed_folder), f'sessions = "{typed_folder}"'),
+        ("export-shown", "export-folder", str(typed_export), f'export = "{typed_export}"'),
+        ("keep", "keep-other", "45", "keep_audio = 45"),
+    ):
+        if opener == "keep":
+            choose(browser, "keep", "other")
+        else:
+            press(browser, opener)
+        got = [browser.execute_script(state, field)]
+        for act in ("window.dispatchEvent(new Event('focus'))", "refresh()"):
+            browser.execute_script(drawn.format(act))
+            came = wait_for(browser, lambda b: b.execute_script("return !window.__top.isConnected && !!document.querySelector('#settings .page-top')"), 5)
+            time.sleep(0.3)
+            got.append([came, browser.execute_script(state, field)])
+            if act != "refresh()" and got[1][1] == got[0]:
+                browser.execute_script("document.getElementById(arguments[0]).select()", field)
+                browser.find_element(By.ID, field).send_keys(text)
+                browser.execute_script("const f = document.getElementById(arguments[0]); if (f.type === 'text') f.setSelectionRange(3, 3)", field)
+        caret = None if opener == "keep" else 3
+        check(f"Settings: #{field} opened to be typed, the window come back to the front: drawn again, still open, the focus in it (#1843)",
+              got[1] == [True, got[0]] and got[0][0] == field and got[0][2], got)
+        unsaved = saved not in window.file.read_text()
+        check(f"Settings: #{field} typed, not saved, the page drawn again: still open, its text, its caret and the focus kept, nothing saved (#1843)",
+              unsaved and got[2] == [True, [field, text, True, caret]], [unsaved, got])
+        # Chromium (WebView2) sends `blur` to a focused field taken out of the page, WebKit none: sent here as it would be, the
+        # focus already gone. Then another window come forward: `blur` too, the field still the page's active element.
+        browser.execute_script(
+            "const real = Element.prototype.append; window.__blurs = 0;"
+            " Element.prototype.append = function (...added) { const at = document.activeElement;"
+            " const moved = at !== document.body && added.some((one) => one instanceof Node && one.isConnected && one.contains(at));"
+            " real.apply(this, added); if (moved) { window.__blurs += 1; at.dispatchEvent(new FocusEvent('blur')); } };"
+            " window.__blursEnd = () => { Element.prototype.append = real; };" + drawn.format("refresh().finally(window.__blursEnd)"))
+        came = wait_for(browser, lambda b: b.execute_script("return !window.__top.isConnected && !!document.querySelector('#settings .page-top')"), 5)
+        time.sleep(0.5)
+        removed = [came, browser.execute_script("return window.__blurs"), saved not in window.file.read_text(), browser.execute_script(state, field)]
+        check(f"Settings: #{field} typed, not saved, « blur » sent as the page is drawn again: nothing saved, still open (#1843)",
+              removed == [True, 1, True, [field, text, True, caret]], removed)
+        browser.execute_script("document.getElementById(arguments[0]).dispatchEvent(new FocusEvent('blur'))", field)
+        time.sleep(0.5)
+        behind = [saved not in window.file.read_text(), browser.execute_script(state, field)]
+        check(f"Settings: #{field} typed, not saved, another window come forward: nothing saved, still open (#1843)",
+              behind == [True, [field, text, True, caret]], behind)
+        if got[2][1][0] == field:
+            browser.find_element(By.ID, field).send_keys(Keys.ENTER)
+        closed = wait_for(browser, lambda b: saved in window.file.read_text() and not b.execute_script(state, field)[2], 5)
+        check(f"Settings: #{field} drawn again as it was typed, then « Enter »: saved, and closed (#1843)", closed, window.file.read_text())
+
+
 def unsaved_choice_kept(now: dt.datetime) -> None:
     """CA. #948: a way chosen in Settings for the minutes and not yet saved — « Service en ligne ou votre serveur » waits
     for its form's « Enregistrer » — stays chosen, nothing saved, when another control is saved and the page drawn anew."""
@@ -669,7 +803,7 @@ def unsaved_choice_kept(now: dt.datetime) -> None:
     meetings = WORK / "unsaved-choice"
     meetings.mkdir(exist_ok=True)
     window = Window(meetings, "fr_FR.UTF-8", f'reminder = false\nminutes_provider = "{own}/v1"\nminutes_model = "qwen3:14b"\n',
-                    env=own_engine(WORK / "data-unsaved-choice"))
+                    env={**own_engine(WORK / "data-unsaved-choice"), "KITOKEY_HEARING": f"{own}/api/v1"})
     ways = "return ['minutes-here', 'minutes-online'].map((id) => document.getElementById(id)?.checked ?? null)"
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
@@ -692,6 +826,9 @@ def unsaved_choice_kept(now: dt.datetime) -> None:
         got = browser.execute_script(ways)
         check("Settings: a service chosen and not yet saved, another control saved meanwhile: still chosen, nothing saved (#948, D223)",
               saved and redrawn and got == [False, True] and "minutes_provider" not in window.file.read_text(), [saved, redrawn, got, window.file.read_text()])
+        typed_kept(browser, window, "minutes", "minutes-address", "the minutes")
+        typed_kept(browser, window, "transcription", "transcription-provider", "the transcription")
+        open_kept(browser, window)
 
 
 # Whatever of a page reaches past the window's sides: each shown element's box, its left and right in the window's width.

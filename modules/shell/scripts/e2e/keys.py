@@ -11,7 +11,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, rings_in, shot, shot_themed
-from e2e.page import PAGE_SETTLED, REDO_DIALOG, press, redo_closed, redo_open
+from e2e.page import PAGE_SETTLED, REDO_DIALOG, dialog_rounded, press, redo_closed, redo_open
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, session, wait_for
@@ -449,16 +449,7 @@ def keys_taught(now: dt.datetime) -> None:
         # A table of data has its headers (WCAG 2.2 SC 1.3.1; lina's reading of #1317): « Touche » and « Action ».
         heads = browser.execute_script("return [...document.querySelectorAll('#keys-sheet thead th[scope=col]')].map((t) => t.textContent)")
         check("the sheet's table: its two columns headed « Touche » and « Action »", heads == ["Touche", "Action"], heads)
-        # WAI-ARIA APG's modal dialog: Tab and Shift+Tab stay on its controls, never on the <dialog> itself (#1312's roundTheDialog).
-        inside = ("const e = document.activeElement, d = document.getElementById('keys-sheet');"
-                  " return [e.tagName, !!d && d.contains(e) && e !== d]")
-        went = []
-        for back in (False,) * 3 + (True,) * 3:
-            keys = ActionChains(browser)
-            (keys.key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT) if back else keys.send_keys(Keys.TAB)).perform()
-            went.append(browser.execute_script(inside))
-        check("the sheet: Tab and Shift+Tab stay on its button, never on the dialog itself (APG)",
-              all(tag == "BUTTON" and held for tag, held in went), went)
+        dialog_rounded(browser, "keys-sheet", ["button 1"], "the sheet")
         for theme in ("light", "dark"):
             shot_themed(browser, f"cx-sheet-fr-{theme}", theme)
         rings = rings_in(browser, "#keys-sheet")

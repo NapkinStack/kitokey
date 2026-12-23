@@ -17,6 +17,9 @@
     "active": false,
     "icon": [
       "icons/icon.png"
-    ]
+    ],
+    "macOS": {
+      "minimumSystemVersion": null
+    }
   }
 }

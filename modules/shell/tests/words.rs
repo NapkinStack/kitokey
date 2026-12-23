@@ -2163,7 +2163,7 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
         (french.list.undated, "Sans date"),
         (french.minutes.chip_awaiting, "Accord requis"),
         (french.minutes.minutes_waiting, "En attente · {} avant"),
-        (french.settings.place_text_leaves, "Seul le texte part, jamais le son."),
+        (french.settings.place_text_leaves, "Le texte et le contexte partent."),
         (
             french.settings.test_sends,
             "Le test envoie une courte phrase à {}, rien de vos réunions.",
@@ -3110,24 +3110,18 @@ fn a_summary_too_long_for_a_channel_offers_its_copy_never_an_export_the_page_lac
     }
 }
 
-/// #1355, D223: a writer gets the text alone; a transcriber the sound and its context (`docs/privacy.md`): said, each (V8).
+/// #1355, D223: a writer gets the text and the context, a transcriber the sound and the context (`docs/privacy.md`): said, each (V8).
 #[test]
 fn the_online_card_says_what_leaves_for_its_job_in_both_languages() {
-    for (language, text, never, sound, context) in [
-        (Language::French, "Seul le texte part", "jamais le son", "Le son", "le contexte"),
-        (Language::English, "Only the text leaves", "never the sound", "sound", "context"),
+    for (language, text, sound, context) in [
+        (Language::French, "Le texte", "Le son", "le contexte"),
+        (Language::English, "text and", "sound", "context"),
     ] {
         let said = words::window(language).settings;
-        let (writing, hearing) = (said.place_text_leaves, said.place_sound_leaves);
-        assert!(writing.contains(text) && writing.contains(never), "{language:?} write: {writing:?}");
-        assert!(
-            hearing.contains(sound) && hearing.contains(context),
-            "{language:?} transcribe: {hearing:?}"
-        );
-        assert!(
-            !hearing.contains(never) && !hearing.contains(text),
-            "{language:?} transcribe: {hearing:?}"
-        );
+        for (card, leaves, stays) in [(said.place_text_leaves, text, sound), (said.place_sound_leaves, sound, text)] {
+            assert!(card.contains(leaves) && card.contains(context), "{language:?}: {card:?}");
+            assert!(!card.contains(stays), "{language:?}: {card:?}");
+        }
     }
 }
 

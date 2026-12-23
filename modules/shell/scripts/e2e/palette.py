@@ -7,7 +7,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, shot, shot_themed
-from e2e.page import TOAST_WATCH, press, toast_said
+from e2e.page import TOAST_WATCH, dialog_rounded, press, toast_said
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, session, wait_for
@@ -356,6 +356,7 @@ def dates_mentioned(now: dt.datetime) -> None:
             check(f"{language}: the day changed to Friday the 27th, read again: « jeudi » the next Thursday", moved, browser.execute_script(panel))
             check(f"{language}: nothing handed to the browser before a tick and a destination", not browsed.exists(), browsed.exists())
             browser.execute_script("document.querySelector('#dates .dates-item input').click()")
+            dialog_rounded(browser, "dates", ["dates-close", "dates-day", "checkbox 1", "checkbox 2", "dates-ics", "dates-google"], f"{language}: « {opens} », a date ticked")
             press(browser, "dates-google")
             handed = wait_for(browser, lambda b: browsed.exists() and browsed.read_text().strip() != "", 5)
             address = browsed.read_text().strip() if browsed.exists() else ""
