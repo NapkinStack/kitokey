@@ -85,6 +85,7 @@ def models_left(now: dt.datetime) -> None:
               " offered: f?.tagName ?? null, size: document.getElementById('voices-fetch-from')?.textContent ?? '',"
               " state: document.querySelector('#engine-cards-voices .engine-card')?.dataset.state}")
     at = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || a.dataset.role || a.tagName.toLowerCase()"
+    dialog = "return document.getElementById('ask-title')?.closest('dialog')?.querySelector('p').textContent ?? ''"
     plain = lambda text: re.sub(r"\s", " ", text)
 
     def started(language: str) -> Window:
@@ -114,8 +115,8 @@ def models_left(now: dt.datetime) -> None:
     def deleted(browser, file: str) -> tuple[str, str, str]:
         """Its deletion asked and confirmed from the keyboard: the dialog's words, where its focus was, then the page's."""
         entered(browser, f"delete-{file}")
-        dialog = "return document.getElementById('ask-title')?.closest('dialog')?.querySelector('p').textContent ?? ''"
-        said = wait_for(browser, lambda b: b.execute_script(dialog), 5) or ""
+        wait_for(browser, lambda b: b.execute_script(dialog), 5)
+        said = browser.execute_script(dialog)
         held = browser.execute_script(at)
         ActionChains(browser).send_keys(Keys.TAB).send_keys(Keys.ENTER).perform()
         wait_for(browser, lambda b: not (models / file).exists() and not b.execute_script("return document.getElementById(arguments[0])", f"row-{file}"), 10)
@@ -154,8 +155,8 @@ def models_left(now: dt.datetime) -> None:
 
         # The model in use: its deletion says what needs it and that it does not come back; « Annuler » keeps it.
         entered(browser, f"delete-{LEFT_MODEL}")
-        dialog = "return document.getElementById('ask-title')?.closest('dialog')?.querySelector('p').textContent ?? ''"
-        said = plain(wait_for(browser, lambda b: b.execute_script(dialog), 5) or "")
+        wait_for(browser, lambda b: b.execute_script(dialog), 5)
+        said = plain(browser.execute_script(dialog))
         ActionChains(browser).send_keys(Keys.ENTER).perform()
         wait_for(browser, lambda b: not b.execute_script(dialog), 5)
         check("its deletion asked: it does not come back, summaries need it; « Annuler » first, the file kept, the focus back (D222, D241 c5)",
