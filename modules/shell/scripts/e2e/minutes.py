@@ -841,7 +841,7 @@ def minutes_beside_transcript(now) -> None:
 def after_offered_under_first_summary(now: dt.datetime) -> None:
     """DY. D227, criterion 4 (PDR-0013 decision 2): « Change what happens after a recording » is offered once, under the
     first summary — the oldest meeting that has one —, never on a later summary's page nor on a meeting without one; it
-    opens Settings at « After a recording », under the engines in its tab (D223). French light, English dark; axe on the page."""
+    opens Settings at « After a recording », a tab of its own (D246). French light, English dark; axe on the page."""
     print("DY. Under the first summary, once: « Change what happens after a recording », to Settings at that section (D227)")
     meetings = WORK / "after-offered"
     first = meetings / "2026-11-20_10-00"
