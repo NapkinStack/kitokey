@@ -41,7 +41,7 @@ use crate::{
 /// asked (`providers::local`), and resolved by `Engine::address` just before the making starts.
 pub const MARKER: &str = "http://127.0.0.1/kitokey-llm";
 
-/// The build of llama.cpp Kitokey ships (`modules/install/llm/PIN`): a model whose entry asks for a later one is not
+/// The build of llama.cpp Kitokey ships (the `install` module pins it): a model whose entry asks for a later one is not
 /// offered (D241). Raised with it.
 pub const BUILD: u64 = 12_774;
 
