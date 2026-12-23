@@ -213,7 +213,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
         check("« Sur cet ordinateur » checked, marked « Par défaut », « Rien ne quitte cet ordinateur. », in both",
               all((pair[0].get("radio") or [None])[0] is True and pair[0].get("mark") == "Par défaut" and pair[0].get("where") == "Rien ne quitte cet ordinateur."
                   for pair in two.values()), two)
-        check("what leaves with a service: the sound and its context to transcribe, the text alone for the minutes",
+        check("what leaves with a service: the sound and its context to transcribe, the text and its context for the minutes",
               [pair[1].get("where") for pair in two.values()] == ["Le son et le contexte de la réunion partent.", "Le texte et le contexte de la réunion partent."], two)
         check("a service not set up: « À configurer », neutral, and « Configurer… », never « Clé manquante »",
               all(pair[1].get("said") == "À configurer" and "neutral" in (pair[1].get("tone") or "") and pair[1].get("buttons") == ["Configurer…"] for pair in two.values()), two)
