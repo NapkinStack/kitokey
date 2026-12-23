@@ -674,10 +674,13 @@ def typed_kept(browser, window: Window, path: str, address: str, what: str) -> N
     holds = "return arguments[0].map((id, i) => document.getElementById(id)?.value === arguments[1][i])"
     at = "const e = document.activeElement; return [e?.id, e?.selectionStart, e?.selectionEnd]"
 
-    def drawn(act: str, texts: list[str], caret: str) -> list:
+    def written(texts: list[str]) -> None:
         for one, text in ((address, texts[1]), (fields[0], texts[0]), (fields[2], texts[2])):  # the key is kept for its address
             browser.find_element(By.ID, one).clear()
             browser.find_element(By.ID, one).send_keys(text)
+
+    def drawn(act: str, texts: list[str], caret: str) -> list:
+        written(texts)
         browser.execute_script("const f = document.getElementById(arguments[0]); f.focus(); f.setSelectionRange(3, 3); f.dataset.typed = 'yes'", caret)
         before = browser.execute_script(holds, fields, texts)
         browser.execute_script(act)
@@ -697,8 +700,17 @@ def typed_kept(browser, window: Window, path: str, address: str, what: str) -> N
     check(f"Settings, {what}: the three typed, not saved, then another setting saved: drawn again, the three kept (#1843)",
           reminder not in window.file.read_text() and got[:3] == [True, whole, whole], got)
     # A save refused, then the page drawn again: nothing typed is lost with it.
-    got = drawn(f"document.getElementById('{path}-own-save').click(); setTimeout(refresh, 500)", [texts[0], "not an address", texts[2]], address)
-    check(f"Settings, {what}: an address that is none, its save refused: drawn again, the three kept to be corrected (#1843)", got[:3] == [True, whole, whole], got)
+    # Its refusal said first — on the page drawn after it, for the minutes' —, then another drawing asked and waited for:
+    # none is left to come under the next gesture.
+    refused = [texts[0], "not an address", texts[2]]
+    written(refused)
+    before = browser.execute_script(holds, fields, refused)
+    press(browser, f"{path}-own-save")
+    said = wait_for(browser, lambda b: b.execute_script("return !document.getElementById('not-saved').hidden || !!document.getElementById('transcription-said')?.textContent"), 5)
+    browser.execute_script("window.__old = document.getElementById(arguments[0]); refresh()", address)
+    again = wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById(arguments[0])", address), 5)
+    got = [said and again, before, browser.execute_script(holds, fields, refused)]
+    check(f"Settings, {what}: an address that is none, its save refused: drawn again, the three kept to be corrected (#1843)", got == [True, whole, whole], got)
     # Two keys typed, each for its own host: the service's with « Avancé » folded, the address's back once unfolded.
     press(browser, f"{path}-advanced")
     browser.find_element(By.ID, fields[0]).send_keys("sk-service")
@@ -723,6 +735,44 @@ def typed_kept(browser, window: Window, path: str, address: str, what: str) -> N
     wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById(arguments[0])", address), 5)
     got = browser.execute_script(holds, fields, [""] * 3)
     check(f"Settings, {what}: a model typed, then saved: forgotten, its field empty at the next drawing (#1843)", saved and got == whole, [saved, got])
+
+
+def open_kept(browser, window) -> None:
+    """A folder's path or a number of days opened to be typed, then the page drawn again under it — the window come back to
+    the front, a download ended —: still open, its text, its caret and the focus kept, nothing saved before « Enter »."""
+    state = ("const e = document.activeElement, one = document.getElementById(arguments[0]);"
+             " return [e?.id, one.value, one.getClientRects().length > 0, one.selectionStart]")
+    drawn = "window.__top = document.querySelector('#settings .page-top'); {}"
+    typed_folder, typed_export = WORK / "typed-open", WORK / "typed-export"
+    for opener, field, text, saved in (
+        ("sessions-shown", "sessions", str(typed_folder), f'sessions = "{typed_folder}"'),
+        ("export-shown", "export-folder", str(typed_export), f'export = "{typed_export}"'),
+        ("keep", "keep-other", "45", "keep_audio = 45"),
+    ):
+        if opener == "keep":
+            choose(browser, "keep", "other")
+        else:
+            press(browser, opener)
+        got = [browser.execute_script(state, field)]
+        for act in ("window.dispatchEvent(new Event('focus'))", "refresh()"):
+            browser.execute_script(drawn.format(act))
+            came = wait_for(browser, lambda b: b.execute_script("return !window.__top.isConnected && !!document.querySelector('#settings .page-top')"), 5)
+            time.sleep(0.3)
+            got.append([came, browser.execute_script(state, field)])
+            if act != "refresh()" and got[1][1] == got[0]:
+                browser.execute_script("document.getElementById(arguments[0]).select()", field)
+                browser.find_element(By.ID, field).send_keys(text)
+                browser.execute_script("const f = document.getElementById(arguments[0]); if (f.type === 'text') f.setSelectionRange(3, 3)", field)
+        caret = None if opener == "keep" else 3
+        check(f"Settings: #{field} opened to be typed, the window come back to the front: drawn again, still open, the focus in it (#1843)",
+              got[1] == [True, got[0]] and got[0][0] == field and got[0][2], got)
+        unsaved = saved not in window.file.read_text()
+        check(f"Settings: #{field} typed, not saved, the page drawn again: still open, its text, its caret and the focus kept, nothing saved (#1843)",
+              unsaved and got[2] == [True, [field, text, True, caret]], [unsaved, got])
+        if got[2][1][0] == field:
+            browser.find_element(By.ID, field).send_keys(Keys.ENTER)
+        closed = wait_for(browser, lambda b: saved in window.file.read_text() and not b.execute_script(state, field)[2], 5)
+        check(f"Settings: #{field} drawn again as it was typed, then « Enter »: saved, and closed (#1843)", closed, window.file.read_text())
 
 
 def unsaved_choice_kept(now: dt.datetime) -> None:
@@ -759,6 +809,7 @@ def unsaved_choice_kept(now: dt.datetime) -> None:
               saved and redrawn and got == [False, True] and "minutes_provider" not in window.file.read_text(), [saved, redrawn, got, window.file.read_text()])
         typed_kept(browser, window, "minutes", "minutes-address", "the minutes")
         typed_kept(browser, window, "transcription", "transcription-provider", "the transcription")
+        open_kept(browser, window)
 
 
 # Whatever of a page reaches past the window's sides: each shown element's box, its left and right in the window's width.
