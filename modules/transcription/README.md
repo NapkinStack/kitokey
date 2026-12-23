@@ -196,8 +196,13 @@ The output's lines are JSON. On a meeting, in this order:
 
 Stopped by SIGTERM or killed, even while the sound is leaving, the program ends at once: the connection is closed,
 nothing more is said and `voices.json` is as it was.
- `--test` writes no file, and no line when a voice
-is told. When either fails, it ends with exit code 1, one sentence on the error stream, and as its last line:
+
+A call's sound beyond a mebibyte waits up to a second for the service to say it may come (`Expect: 100-continue`), so
+that a refusal on the request's head is read and nothing is sent. Refused later, by a connection closed while the sound
+leaves, it is `provider.unreachable`: the service's reason is lost with the connection.
+
+`--test` writes no file, and no line when a voice is told. When either fails, it ends with exit code 1, one sentence
+on the error stream, and as its last line:
 
 ```json
 {"event": "failed", "code": "provider.no_voices"}

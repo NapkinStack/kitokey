@@ -17,6 +17,7 @@ use std::{
 use common::{MADE, meeting, voices};
 use kitokey_transcription::online::Refused;
 use kitokey_voices::{
+    Diarizer,
     online::{Asks, Online, asks},
     tell,
 };
@@ -791,6 +792,56 @@ fn each_failure_has_its_reason_is_asked_once_keeps_the_number_and_run_again_tell
     drop(gone);
     let (code, _) = refused(meeting(Some(2)).path(), Online::new(&address, MODEL, None).unwrap());
     assert_eq!(code, Some("provider.unreachable"));
+}
+
+/// Some proxies and services refuse on the request's head, and close without reading the sound.
+#[test]
+fn a_large_sound_refused_on_its_head_has_the_same_reason_and_is_not_sent() {
+    for (status, code) in [(413, "provider.too_long"), (401, "provider.refused_key")] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}/v1", listener.local_addr().unwrap());
+        let service = thread::spawn(move || {
+            let mut stream = listener.accept().unwrap().0;
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            while reader.read_line(&mut line).unwrap() > 2 {
+                line.clear();
+            }
+            let answer = format!("HTTP/1.1 {status} Status\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}");
+            stream.write_all(answer.as_bytes()).unwrap();
+            reader.buffer().len()
+        });
+        let mut engine = Online::new(&address, MODEL, Some(KEY)).unwrap();
+        // As WAV, ten minutes are 19 MB: more than the connection holds by itself.
+        engine.asks = asks("api.mistral.ai");
+        let error = engine.voices(&vec![0.1; 600 * 16_000], None).unwrap_err();
+        let refused = error.get_ref().and_then(|inner| inner.downcast_ref::<Refused>()).unwrap();
+        assert_eq!(refused.code, Some(code), "{status}: {}", refused.why);
+        assert_eq!(service.join().unwrap(), 0, "{status}: some of the sound left");
+    }
+}
+
+/// A service that reads all before it answers, and never says it may be sent the sound, is sent it all the same.
+#[test]
+fn a_large_sound_is_sent_whole_to_a_service_that_never_says_to_go_on() {
+    let service = answers(200, said(Shape::Words));
+    let mut engine = service.as_at("api.mistral.ai");
+    engine.voices(&vec![0.1; 600 * 16_000], None).unwrap();
+    let form = service.form();
+    let sound = form.iter().find(|part| part.file.is_some()).unwrap();
+    assert_eq!(sound.content.len(), 44 + 2 * 600 * 16_000);
+
+    // A small one waits for nothing.
+    let service = answers(200, said(Shape::Words));
+    service.engine().voices(&vec![0.1; 16_000], None).unwrap();
+    assert!(!service.asked()[0].head.to_ascii_lowercase().contains("expect:"));
+}
+
+#[test]
+fn a_service_has_a_minute_beyond_twice_the_track_to_answer() {
+    let engine = Online::new("http://localhost/v1", MODEL, None).unwrap();
+    assert_eq!(engine.waits(600 * 16_000), Duration::from_secs(60 + 2 * 600));
+    assert_eq!(engine.patient(Duration::from_secs(5)).waits(600 * 16_000), Duration::from_secs(5));
 }
 
 /// The text the service wrote of the call is looked for everywhere the program leaves something.

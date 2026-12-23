@@ -18,6 +18,9 @@ use crate::{
 /// How long reaching the service may take, whatever the span.
 const CONNECT: Duration = Duration::from_secs(15);
 
+/// A body beyond this waits for the service's word before it leaves: curl's own measure, a mebibyte.
+const LARGE: usize = 1 << 20;
+
 /// What failed, in one sentence for the log, and the cause a person acts on (`transcript/v1`).
 #[derive(Debug)]
 pub struct Refused {
@@ -111,6 +114,11 @@ pub fn asked(
     let mut request = Request::post(uri).header("Content-Type", form);
     if let Some(key) = key {
         request = request.header("Authorization", format!("Bearer {key}"));
+    }
+    // Refused on its head, a large body is not sent and the answer is read: sent at once, the connection closed on it
+    // would hide why. A service that says nothing of it is sent the body after a second.
+    if body.len() > LARGE {
+        request = request.header("Expect", "100-continue");
     }
     let sent = request.body(body).map_err(ureq::Error::from).and_then(|request| agent.run(request));
     match sent {

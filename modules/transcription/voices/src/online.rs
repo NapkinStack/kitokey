@@ -105,7 +105,14 @@ impl Online {
         })
     }
 
-    /// How long the service may take: out of the box, a minute beyond twice the track.
+    /// How long the service may take over a track of so many samples: a minute beyond twice its length, as a span's,
+    /// a service hearing faster than the meeting lasted.
+    pub fn waits(&self, samples: usize) -> Duration {
+        self.patience
+            .unwrap_or_else(|| Duration::from_secs(60) + Duration::from_secs_f64(2.0 * samples as f64 / RATE as f64))
+    }
+
+    /// Another time to answer than [`Online::waits`]'s own.
     pub fn patient(mut self, patience: Duration) -> Self {
         self.patience = Some(patience);
         self
@@ -149,10 +156,7 @@ impl Online {
         }
         let (form, body) = form(&fields, name, kind, &sound);
         drop(sound);
-        // As a span's: a service hears faster than the meeting lasted.
-        let patience = self
-            .patience
-            .unwrap_or_else(|| Duration::from_secs(60) + Duration::from_secs_f64(2.0 * samples.len() as f64 / RATE as f64));
+        let patience = self.waits(samples.len());
         if let Some(leaving) = &self.leaving {
             leaving(host);
         }
