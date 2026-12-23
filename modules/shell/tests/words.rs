@@ -2199,7 +2199,7 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
         assert_eq!(said, wanted);
     }
     let menu = words::menu(Language::French);
-    assert_eq!(menu.start, french.bar.record_start);
+    assert_eq!(menu.start, "Démarrer un enregistrement");
     assert_eq!(menu.minutes, "Rédiger le compte rendu du dernier enregistrement");
     assert_eq!(
         words::minutes(&words::Minutes::Unchosen, Language::French).title,
@@ -3195,12 +3195,12 @@ fn no_button_label_holds_a_size() {
 }
 
 #[test]
-fn the_sound_checks_button_that_records_says_the_empty_windows_short_verb() {
-    // D168: a short verb, so that « Vérifier le son »'s two buttons hold one line at 420 px; in French the
-    // empty window's own, never a second word for the same gesture.
-    let french = words::window(Language::French);
-    assert_eq!(french.settings.check_record, french.list.ready_record);
-    assert_eq!(words::window(Language::English).settings.check_record, "Start recording");
+fn the_buttons_that_record_say_one_short_verb() {
+    // D168: « Vérifier le son »'s two buttons hold one line at 420 px; never a second word for one gesture (D246).
+    for language in [Language::French, Language::English] {
+        let window = words::window(language);
+        assert_eq!(window.settings.check_record, window.bar.record_start);
+    }
 }
 
 /// D124, the decider's rule of 2026-11-25 for the product's copy: plain sentences, no typographic

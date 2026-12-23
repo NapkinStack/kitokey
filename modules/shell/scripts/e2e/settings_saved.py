@@ -29,7 +29,7 @@ def settings_saved_at_once(now) -> None:
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
         wait_for(browser, lambda b: b.find_element(By.ID, "settings").is_displayed() and b.find_elements(By.ID, "model"))
-        check("the settings open from the sidebar's foot, an icon named Réglages", browser.find_element(By.ID, "settings-link").get_attribute("aria-label") == "Réglages")
+        check("the settings open from the sidebar's foot, named Réglages", browser.find_element(By.ID, "settings-link").text == "Réglages")
         shot(browser, "4-settings")
         browser.execute_script("window.scrollTo(0, document.body.scrollHeight)")
         shot(browser, "4-settings-end")

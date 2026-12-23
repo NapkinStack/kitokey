@@ -139,23 +139,23 @@ pub(crate) fn model_fetch(app: AppHandle) {
     }
 }
 
-/// `file`, a model of `kitokey-llm`'s, as ADR-0010's list ships it — or, for whoever tries Kitokey, as
+/// `file`, a model of `kitokey-llm`'s, as the list held publishes it — or, for whoever tries Kitokey, as
 /// `KITOKEY_LLM_PUBLISHED` says: its address, its size in bytes and its SHA-256, separated by spaces, for the listed
 /// model its address names, else for this computer's own; several, `;` between them.
 pub(crate) fn llm_published(file: &str) -> Option<Published> {
     if std::env::var("KITOKEY_LLM_PUBLISHED").is_ok() {
         return llm_trial(file);
     }
-    registry::engine_named(registry::SHIPPED, file)
-        .ok()
-        .map(|listed| store::shown(listed, store::BUILT.as_ref()))
+    let list = registry::list();
+    let local = list.named(file)?;
+    Some(store::shown(local.published, store::BUILT.as_ref()))
 }
 
 fn llm_trial(file: &str) -> Option<Published> {
     let trials = std::env::var("KITOKEY_LLM_PUBLISHED").ok()?;
     trials.split(';').filter_map(published_from).find(|trial| {
         let named = model::file(trial);
-        registry::engine_named(registry::SHIPPED, named).map_or(llm::model(), |_| named) == file
+        registry::list().named(named).map_or(llm::model(), |_| named) == file
     })
 }
 
@@ -172,10 +172,10 @@ pub(crate) fn llm_offer(file: &str) -> Option<LlmOffer> {
 
 /// The listed models of `kitokey-llm`'s that are on this computer, by their files.
 pub(crate) fn llm_files() -> Vec<String> {
-    let places = registry::minutes(registry::SHIPPED).unwrap_or_default();
-    let here = places.into_iter().filter(|place| place.place == "here");
-    here.flat_map(|place| place.models)
-        .map(|model| model.id)
+    let here = &registry::list().places[0];
+    here.models
+        .iter()
+        .map(|model| model.id.clone())
         .filter(|file| models_folder().join(file).is_file())
         .collect()
 }
@@ -284,12 +284,15 @@ pub(crate) fn model_offered_fetch(app: AppHandle, file: String) {
 /// With none, nothing is stopped.
 #[tauri::command]
 pub(crate) fn model_cancel(shell: State<'_, Shell>, all: bool) {
-    if all {
-        for (file, _) in QUEUE.lock().unwrap().iter().flatten() {
-            model::cancel(&models_folder().join(file));
-        }
-    }
-    if let Some((file, ..)) = shell.fetched.lock().unwrap().as_ref() {
+    // The one running first, as it was asked for: « Resume » takes them up in that order (#1811, #1828).
+    let queue = QUEUE.lock().unwrap();
+    let on = shell.fetched.lock().unwrap().as_ref().map(|(file, ..)| file.clone());
+    let waiting = queue
+        .iter()
+        .flatten()
+        .map(|(file, _)| file)
+        .filter(|file| all && on.as_ref() != Some(*file));
+    for file in on.iter().chain(waiting) {
         model::cancel(&models_folder().join(file));
     }
 }
@@ -298,8 +301,7 @@ pub(crate) fn model_cancel(shell: State<'_, Shell>, all: bool) {
 /// disk; the transcription model in use gives way to « Recommended ».
 #[tauri::command]
 pub(crate) fn model_delete(shell: State<'_, Shell>, file: String) -> Result<(), Told> {
-    let listed =
-        offered().iter().any(|listed| model::file(&listed.published) == file) || registry::engine_named(registry::SHIPPED, &file).is_ok();
+    let listed = offered().iter().any(|listed| model::file(&listed.published) == file) || registry::list().named(&file).is_some();
     if !listed || shell.fetched.lock().unwrap().as_ref().is_some_and(|(coming, ..)| *coming == file) {
         return Err(shell.told(Failure::ModelAbsent, "no model of the list by that name is on disk"));
     }
@@ -626,6 +628,28 @@ fn asked_for(app: &AppHandle, files: Vec<String>) {
     app.state::<Shell>().voices_failed.lock().unwrap().take();
     model::ask(&models_folder(), &files);
     queued(app, files, false);
+}
+
+/// The settings written: where another model or a service was chosen for a step, that step's files stopped short are
+/// wanted no more, the one chosen aside — else the sidebar offers « Resume » for a model put aside (#1828).
+pub(crate) fn replaced(before: &Settings, now: &Settings) {
+    let folder = models_folder();
+    let heard = (before.engine, &before.model) != (now.engine, &now.model);
+    let written = (&before.minutes_provider, &before.minutes_model) != (&now.minutes_provider, &now.minutes_model);
+    let here = now.minutes_provider.as_deref().is_none_or(llm::is_marker);
+    for file in model::stopped_in(&folder) {
+        let to = folder.join(&file);
+        let gone = if llm_published(&file).is_some() {
+            written && !(here && llm_chosen(now) == file)
+        } else {
+            heard
+                && offered().iter().any(|listed| model::file(&listed.published) == file)
+                && !(now.engine == Engine::Whisper && now.model == to)
+        };
+        if gone {
+            model::unstopped(&to);
+        }
+    }
 }
 
 /// The sidebar's « Resume » (#1811): every file asked for that stopped short, in its order, and no other.

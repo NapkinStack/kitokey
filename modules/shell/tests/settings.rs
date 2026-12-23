@@ -313,11 +313,10 @@ fn values_that_are_not_choices_are_refused_and_blanks_are_none() {
     .unwrap();
     assert_eq!(own.minutes_model.as_deref(), Some(kitokey_shell::llm::model()));
     // One of the list named before, by v1.0.0's file or by the person, stays theirs whatever the memory (D224).
-    let kept = written(&format!(
-        "minutes_provider = \"{marker}\"\nminutes_model = \"Qwen3-8B-Q4_K_M.gguf\"\n"
-    ))
-    .unwrap();
-    assert_eq!(kept.minutes_model.as_deref(), Some("Qwen3-8B-Q4_K_M.gguf"));
+    for model in &kitokey_shell::registry::shipped().places[0].models {
+        let kept = written(&format!("minutes_provider = \"{marker}\"\nminutes_model = \"{}\"\n", model.id)).unwrap();
+        assert_eq!(kept.minutes_model.as_ref(), Some(&model.id));
+    }
     // Only `false` was "nothing follows".
     assert_eq!(written("transcript = true\n").unwrap().after, After::Transcript);
 }
@@ -336,7 +335,10 @@ fn another_choice_saved_names_no_model_of_kitokey_s_own_engine() {
         settings.reminder = !settings.reminder;
         write(&path, &settings).unwrap();
         let after = fs::read_to_string(&path).unwrap();
-        assert!(after.contains("reminder") && !after.contains("Qwen"), "{after}");
+        assert!(
+            after.contains("reminder") && !after.contains(kitokey_shell::llm::model()),
+            "{after}"
+        );
         assert!(after.starts_with(&before), "{after}");
     }
 }

@@ -162,17 +162,21 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .option-card:hover { border-color: var(--color-edge); }
 .option-card:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
 .option-card input { margin: var(--sp-1) 0 0; accent-color: var(--color-accent); }
-/* A card's radio, drawn here rather than by the platform: WebKitGTK rings an unchecked one at 1.57:1 (#1310); the edge
-   role holds 3:1 on the surface (WCAG 1.4.11). Checked, the accent's ring and its dot. */
-.engine-card input, .option-card input {
+/* A row to choose among a few: a radio, its words, chosen on the tint as a card is (D246). */
+.choice { display: flex; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--color-edge); cursor: pointer; }
+.choice:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
+.choice input { margin: 2px 0 0; }
+/* A card's radio, and a row's, drawn here rather than by the platform: WebKitGTK rings an unchecked one at 1.57:1 (#1310),
+   1.59:1 in a row; the edge role holds 3:1 on the surface (WCAG 1.4.11). Checked, the accent's ring and its dot. */
+.engine-card input, .option-card input, .choice input {
   appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--color-edge);
   border-radius: var(--r-pill); background: var(--color-surface); cursor: pointer;
 }
 /* One ring per focus (D157, the design audit's S4): the card rings its radio, which draws none of its own. */
-.engine-card input:focus, .option-card input:focus { outline: none; }
-.engine-card input:disabled { opacity: .45; }
+.engine-card input:focus, .option-card input:focus, .choice input:focus { outline: none; }
+.engine-card input:disabled, .choice input:disabled { opacity: .45; }
 .engine-card label:has(input:disabled) { cursor: not-allowed; }
-.engine-card input:checked, .option-card input:checked {
+.engine-card input:checked, .option-card input:checked, .choice input:checked {
   border-color: var(--color-accent); background: radial-gradient(circle closest-side, var(--color-accent) 55%, transparent 62%), var(--color-surface);
 }
 .option-card .tile {
@@ -302,6 +306,19 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .tab[aria-selected="true"] { border-bottom-color: var(--color-accent); color: var(--color-text); }
 .tab-panel { padding-top: var(--sp-4); }
 .tab-panel[hidden] { display: none; }
+/* Beside their panels (D246, D218's board 1), where the pane holds both, a panel's two engine cards still side by side: 800 px,
+   the window's first size (1,100 px) and a scrollbar included; narrower, the row above. The chosen one on the tint, as
+   the board draws it, its accent line kept, turned with the list: the tint alone is under 3:1 (WCAG 1.4.11). */
+@container pane (min-width: 800px) {
+  .tabs-beside { display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: var(--sp-6); align-items: start; }
+  /* In sight while a long panel scrolls, as GNOME's and the Mac's settings keep theirs. */
+  .tabs-beside > .tabs { flex-flow: column nowrap; display: flex; position: sticky; top: var(--sp-6); gap: 2px; border-bottom: 0; }
+  .tabs-beside > .tabs > .tab { height: auto; margin: 0; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-sm); line-height: 1.45; text-align: start; white-space: normal; }
+  .tabs-beside > .tabs > .tab[aria-selected="true"] { background: var(--color-tint); box-shadow: inset 2px 0 0 var(--color-accent); }
+  .tabs-beside > .tab-panel { padding-top: 0; }
+  /* One above the other, the card chosen grew and pushed the second down under the pointer (#944). */
+  .tabs-beside .engine-cards.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+}
 /* A tab's panel stays in the Tab order (WAI-ARIA APG's tabs pattern): its ring 2 px in, with no tint — a whole panel
    never tinted, the one exception to the inside family (D162, the e2e's RING_PANEL). */
 [role=tabpanel]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
@@ -324,6 +341,9 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 @media (forced-colors: active) { .button, .tab, input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select, textarea { border: 1px solid ButtonBorder; } }
 @media (forced-colors: active) { .tab { border-bottom-width: 2px; } }
 @media (forced-colors: active) { .tab[aria-selected="true"] { border-bottom-color: Highlight; } }
+/* In a column (D246) the tint and the line are dropped with the backgrounds: each tab edged, the chosen one in Highlight. */
+@media (forced-colors: active) { .tabs-beside > .tabs > .tab { border: 1px solid ButtonBorder; } }
+@media (forced-colors: active) { .tabs-beside > .tabs > .tab[aria-selected="true"] { border: 2px solid Highlight; } }
 @media (forced-colors: active) { input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, select:focus, textarea:focus { outline: 2px solid Highlight; } }
 /* Subdued: words that say less than those beside them — a line of the call no told voice covers (D201's drawing, 3) —
    in the soft text and italic, never a colour of their own. */

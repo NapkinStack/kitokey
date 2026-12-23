@@ -114,18 +114,18 @@ fn voices_here() -> Option<telling::Model> {
     telling::here(&listed?, &models_folder())
 }
 
-/// The voices step's model as the list ships it — or, for whoever tries Kitokey, its two files as
+/// The voices step's model as the list held names it — or, for whoever tries Kitokey, its two files as
 /// `KITOKEY_VOICES_PUBLISHED` names them, segmentation then embedding, separated by `;`.
 pub(crate) fn voices_listed() -> Option<registry::Voices> {
-    let shipped = registry::voices(registry::SHIPPED).ok()?.into_iter().next()?;
+    let listed = registry::list().voices.clone();
     let Ok(named) = std::env::var("KITOKEY_VOICES_PUBLISHED") else {
-        return Some(shipped);
+        return Some(listed);
     };
     let (segmentation, embedding) = named.split_once(';')?;
     Some(registry::Voices {
         segmentation: published_from(segmentation)?,
         embedding: published_from(embedding)?,
-        ..shipped
+        ..listed
     })
 }
 
@@ -470,11 +470,10 @@ pub(crate) struct Makings {
     /// The line waits for the default Whisper model, offered in the menu, or coming.
     model_needed: bool,
     model_coming: bool,
-    /// It was asked for and stopped short: the sidebar's « Resume » (D222).
-    model_stopped: bool,
     /// The bytes of the files coming, those that wait their turn too: the sidebar's total (D222).
     coming_bytes: u64,
-    /// The bytes of the files asked for that stopped short: they leave that total, they did not come (D222).
+    /// The bytes of the files asked for that stopped short: they leave that total, they did not come (D222), and the
+    /// sidebar offers « Resume » while there are any, whichever they are (#1828).
     short_bytes: u64,
     /// The window's offer of it: its size, said as the window says sizes (D36).
     model_offer_bytes: u64,
@@ -634,7 +633,6 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
         voices_offer,
         transcripts_waiting,
         model_needed,
-        model_stopped: model_needed && model::stopped(&Settings::default().model),
         coming_bytes,
         short_bytes,
         first_bytes,

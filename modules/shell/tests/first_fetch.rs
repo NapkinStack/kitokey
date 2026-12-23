@@ -19,9 +19,11 @@ fn a_computer_short_of_memory_fetches_the_smaller_model() {
     // SAFETY: the only test of this program, before anything reads the environment.
     unsafe { std::env::set_var("KITOKEY_MEMORY", "8000000000") };
     assert_eq!(registry::this_computer_memory(), Some(8_000_000_000));
-    assert_eq!(llm::model(), "Qwen3-4B-Q4_K_M.gguf");
-    let fetched = registry::engine_named(registry::SHIPPED, llm::model()).unwrap();
-    assert_eq!((model::file(&fetched), fetched.bytes), (llm::model(), 2_497_280_256));
+    let list = registry::shipped();
+    assert_eq!(llm::model(), list.recommended(8_000_000_000).id);
+    // The largest recommended is not this computer's: the list has one for less memory.
+    assert_ne!(llm::model(), list.recommended(u64::MAX).id);
+    assert_eq!(model::file(&list.named(llm::model()).unwrap().published), llm::model());
 
     // Fetched, it is kept under the name the engine is started with, by either way in.
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();

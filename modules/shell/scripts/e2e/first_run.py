@@ -15,7 +15,7 @@ from selenium.webdriver.common.keys import Keys
 from e2e.look import LESS_MOTION, TOKEN_COLOUR, axe_themed, empty_led, rings_in, shot, shot_themed
 from e2e.page import press
 from e2e.report import check
-from e2e.standins import WORK, own_engine
+from e2e.standins import LLM_MODEL, WORK, own_engine
 from e2e.window import Window, asking_less_motion, wait_for
 
 
@@ -174,7 +174,7 @@ def first_run_ready(now: dt.datetime) -> None:
                 drawn = wait_for(browser, lambda b: b.execute_script(pane) is not None, 10)
                 said = browser.execute_script(pane)
                 check(f"{short}: started again, welcomed: the empty pane is the ordinary one, « Record » not said ready",
-                      drawn and said[0] != texts[0] and said[2] != texts[2], said)
+                      drawn and said[0] != texts[0] and said[1] != texts[1] and said[2] == texts[2], said)
 
 
 def first_fetch_resumed(now: dt.datetime) -> None:
@@ -182,7 +182,7 @@ def first_fetch_resumed(now: dt.datetime) -> None:
     one, the next start takes them all up with nothing pressed, the one cut from where it stopped. And only what was
     asked for: one model fetched from Settings and cut so brings that one back, no other."""
     print("ED. the downloads asked for, cut by quitting, taken up at the next start, and no other (D221)")
-    bodies = {"model.bin": os.urandom(1_200_000), "Qwen3-8B-Q4_K_M.gguf": os.urandom(200_000),
+    bodies = {"model.bin": os.urandom(1_200_000), LLM_MODEL: os.urandom(200_000),
               "seg.onnx": os.urandom(50_000), "emb.onnx": os.urandom(50_000)}
     asked, pace = [], {"seconds": 0.8, "away": False}
 
@@ -222,7 +222,7 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         window = Window(meetings, "fr_FR.UTF-8", more, welcomed=welcomed)
         data = WORK / f"data-resumed-{name}"
         window.env.update(XDG_DATA_HOME=str(data), KITOKEY_SPEECH=str(WORK / "nowhere"),
-                          KITOKEY_MODEL_PUBLISHED=named["model.bin"], KITOKEY_LLM_PUBLISHED=named["Qwen3-8B-Q4_K_M.gguf"],
+                          KITOKEY_MODEL_PUBLISHED=named["model.bin"], KITOKEY_LLM_PUBLISHED=named[LLM_MODEL],
                           KITOKEY_VOICES_PUBLISHED=f"{named['seg.onnx']};{named['emb.onnx']}")
         return window, data / "kitokey" / "models"
 
@@ -324,10 +324,10 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-promise #first-next"), 10)
         size = browser.execute_script("return document.getElementById('first-next').textContent.replace(/\\s/g, ' ')")
         press(browser, "first-next")
-        came = wait_for(browser, lambda _: whole(folder, ["Qwen3-8B-Q4_K_M.gguf"]), 10)
+        came = wait_for(browser, lambda _: whole(folder, [LLM_MODEL]), 10)
         time.sleep(1)
         check("a model here already and the voices' step off: neither in the size said, neither asked for (D221 1)",
-              came and size == "Télécharger (200 ko)" and asked == [("Qwen3-8B-Q4_K_M.gguf", None)], (size, asked))
+              came and size == "Télécharger (200 ko)" and asked == [(LLM_MODEL, None)], (size, asked))
     asked.clear()
     pace["seconds"] = 0.3
     told = WORK / "notified-cancelled"
@@ -395,7 +395,6 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-here"), 10)
         press(browser, "transcription-here")
         press(browser, "offered-toggle")
-        qwen = "Qwen3-8B-Q4_K_M.gguf"
         needs = "Les comptes rendus écrits sur cet ordinateur en ont besoin."
         waits = "attendront son téléchargement"
 
@@ -414,14 +413,14 @@ def first_fetch_resumed(now: dt.datetime) -> None:
 
         # The minutes' model, on its card in « Changer de modèle » (D224): the focus stays in the dialog, on that model.
         press(browser, "minutes-change")
-        deleted(qwen, f"model-suggested-{qwen}", needs, "in the models' dialog")
+        deleted(LLM_MODEL, f"model-suggested-{LLM_MODEL}", needs, "in the models' dialog")
         press(browser, "model-choice-cancel")
         deleted(kept["model.bin"], f"fetch-{kept['model.bin']}", waits, "nothing else coming")
         # Another model coming, the row's download waits: the focus on the row itself, never on another's deletion.
         (folder / kept["model.bin"]).write_bytes(bodies["model.bin"])
         pace["seconds"] = 2
         browser.execute_script("refresh()")
-        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch', {file: arguments[0]})", qwen)
+        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch', {file: arguments[0]})", LLM_MODEL)
         busy = wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching !== null)"), 10)
         deleted(kept["model.bin"], f"row-{kept['model.bin']}", waits, "another model coming")
         # The row is no stop of Tab, so RINGS does not reach it: its ring read here, the outside family's (D162).
@@ -437,7 +436,7 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(line), 10)
         browser.execute_script("window.__TAURI__.core.invoke('model_cancel', {all: false})")
         following = wait_for(browser, lambda b: b.execute_script(
-            "return readMakings().then(() => makings.model_fetching?.file)") == "Qwen3-8B-Q4_K_M.gguf", 10)
+            "return readMakings().then(() => makings.model_fetching?.file)") == LLM_MODEL, 10)
         first = browser.execute_script(line)
         shares = [share for _, share in lines(browser, lambda: whole(folder, list(bodies)[1:]))]
         # The others come, the one cancelled is offered again: « Reprendre » (D222 1).
@@ -446,7 +445,7 @@ def first_fetch_resumed(now: dt.datetime) -> None:
               following and first and first[1] < 50 and shares == sorted(shares) and max(shares) > 80 and resume, (first, shares, bool(resume)))
     asked.clear()
     pace["seconds"] = 0.3
-    two = ["model.bin", "Qwen3-8B-Q4_K_M.gguf"]
+    two = ["model.bin", LLM_MODEL]
     window, folder = started("both-back", welcomed=False, more="voices = false\n")
     with window as browser:
         asked_and_past(browser, folder)
@@ -489,16 +488,114 @@ def first_fetch_resumed(now: dt.datetime) -> None:
               "and no default model never asked for (#1811)",
               all(over) and begun == chosen and resume and came and asked == [(name, None) for name in chosen],
               (over, begun, bool(resume), came, asked, sorted(p.name for p in folder.iterdir())))
+    # Another chosen for the step whose model was cancelled: that one is wanted no more (#1828).
+    window, folder = started("replaced", welcomed=True)
+    window.env["KITOKEY_MODEL_PUBLISHED"] += (f";http://127.0.0.1:{server.server_address[1]}/small.bin {len(bodies['small.bin'])}"
+                                              f" {hashlib.sha256(bodies['small.bin']).hexdigest()}")
+    with window as browser:
+        for step, command, wanted, choice, chosen_as in (
+                ("transcription", "model_offered_fetch", kept["model.bin"], "settings_saved", {"change": {"model": str(folder / kept["small.bin"])}}),
+                ("minutes", "llm_fetch", LLM_MODEL, "minutes_saved", {"provider": "http://127.0.0.1:9/v1", "model": "mistral", "key": None})):
+            pace["seconds"] = 0.5
+            browser.execute_script("window.__TAURI__.core.invoke(arguments[0], {file: arguments[1]})", command, wanted)
+            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+            press(browser, "engines-cancel")
+            resume = bool(wait_for(browser, lambda b: b.find_elements(By.ID, "engines-resume"), 10))
+            pace["seconds"] = 0
+            if step == "transcription":
+                browser.execute_script("window.__TAURI__.core.invoke('model_offered_fetch', {file: arguments[0]})", kept["small.bin"])
+                wait_for(browser, lambda _: whole(folder, ["small.bin"]), 10)
+                wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching === null)"), 10)
+            before = browser.execute_script("return readMakings().then(() => makings.short_bytes > 0)")
+            saved = browser.execute_async_script(
+                "const done = arguments[2]; window.__TAURI__.core.invoke(arguments[0], arguments[1]).then(() => done('saved'), (why) => done(JSON.stringify(why)))",
+                choice, chosen_as)
+            gone = wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => document.getElementById('engines-arriving').hidden)"), 10)
+            check(f"the {step}'s model cancelled, then another chosen for it: « Reprendre » until then, and its line goes with the choice (#1828)",
+                  resume and before and saved == "saved" and gone, (resume, before, saved, gone))
+        # Neither of the two chosen, both stopped: a setting that is neither step's leaves them offered.
+        wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching === null)"), 10)
+        pace["seconds"] = 0.5
+        aside = ["model.bin", LLM_MODEL]
+        for command, name in (("model_offered_fetch", kept["model.bin"]), ("llm_fetch", LLM_MODEL)):
+            browser.execute_script("window.__TAURI__.core.invoke(arguments[0], {file: arguments[1]})", command, name)
+            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+            press(browser, "engines-cancel")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "engines-resume"), 10)
+        saved = browser.execute_async_script(
+            "const done = arguments[0]; window.__TAURI__.core.invoke('settings_saved', { change: { reminder: true } }).then(() => done('saved'), (why) => done(JSON.stringify(why)))")
+        stays = browser.execute_script("return readMakings().then(() => !!document.getElementById('engines-resume'))")
+        pace["seconds"] = 0
+        if stays:
+            press(browser, "engines-resume")
+        came = wait_for(browser, lambda _: whole(folder, aside), 10)
+        check("two models stopped, neither the one chosen, then another setting saved: « Reprendre » stays, and brings both (#1828)",
+              saved == "saved" and stays and came, (saved, stays, came))
+    # A service was chosen before: back on this computer, the model it needs is the one stopped, still offered.
+    window, folder = started("back-here", welcomed=True)
+    with window as browser:
+        for step, command, wanted, service, agreed, job in (
+                ("transcription", "model_offered_fetch", kept["model.bin"], "transcription_saved", {"agreed": True}, "transcribe"),
+                ("minutes", "llm_fetch", LLM_MODEL, "minutes_saved", {}, "write")):
+            save = ("const done = arguments[2]; window.__TAURI__.core.invoke(arguments[0], arguments[1])"
+                    ".then(() => done('saved'), (why) => done(JSON.stringify(why)))")
+            away = browser.execute_async_script(save, service, {"provider": "http://127.0.0.1:9/v1", "model": "mistral", "key": None, **agreed})
+            pace["seconds"] = 0.5
+            browser.execute_script("window.__TAURI__.core.invoke(arguments[0], {file: arguments[1]})", command, wanted)
+            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+            press(browser, "engines-cancel")
+            resume = bool(wait_for(browser, lambda b: b.find_elements(By.ID, "engines-resume"), 10))
+            back = browser.execute_async_script(save, "settings_saved", {"change": {"here": job}})
+            stays = browser.execute_script("return readMakings().then(() => !!document.getElementById('engines-resume'))")
+            pace["seconds"] = 0
+            if stays:
+                press(browser, "engines-resume")
+            came = wait_for(browser, lambda _: (folder / wanted).is_file(), 10)
+            wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching === null)"), 10)
+            check(f"the {step} by a service, its model here cancelled, then this computer chosen: « Reprendre » stays, and brings that model (#1828)",
+                  away == back == "saved" and resume and stays and came, (away, resume, back, stays, came))
     pace["seconds"] = 0.1
     window, folder = started("another", welcomed=True)
     with window as browser:
-        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch', {file: 'Qwen3-8B-Q4_K_M.gguf'})")
+        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch', {file: arguments[0]})", LLM_MODEL)
         coming = wait_for(browser, lambda b: b.execute_script(line), 10)
-        came = wait_for(browser, lambda _: whole(folder, ["Qwen3-8B-Q4_K_M.gguf"]), 20)
+        came = wait_for(browser, lambda _: whole(folder, [LLM_MODEL]), 20)
         # Time for its fetch to be over for the shell too.
         time.sleep(1)
         after = browser.execute_script(line)
         needed = browser.execute_script("return window.__TAURI__.core.invoke('makings').then(m => m.model_needed)")
         check("the minutes' model alone asked for and come, the transcription's never asked for: the sidebar's line goes, nothing said stopped (D222 3)",
               coming and came and needed and after is None, (coming, came, needed, after))
+    # The transcription's model here already: whichever file stops, the sidebar says so and takes it up (#1828).
+    minutes, voices = LLM_MODEL, ["seg.onnx", "emb.onnx"]
+    for case, also, all_of_them in (("the minutes' model and the voices' files stopped by the sidebar's « Annuler »", voices, True),
+                                    ("the minutes' model alone cancelled by its own « Annuler »", [], False)):
+        others = [minutes, *also]
+        pace["seconds"] = 0.3
+        window, folder = started(f"others-{len(others)}", welcomed=True)
+        folder.mkdir(parents=True)
+        (folder / kept["model.bin"]).write_bytes(bodies["model.bin"])
+        with window as browser:
+            browser.execute_script("window.__TAURI__.core.invoke('llm_fetch', {file: arguments[0]})", minutes)
+            coming = wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching !== null)"), 10)
+            if also:
+                browser.execute_script("window.__TAURI__.core.invoke('voices_fetch')")
+            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+            if all_of_them:
+                press(browser, "engines-cancel")
+            else:
+                browser.execute_script("window.__TAURI__.core.invoke('model_cancel', {all: false})")
+            resume = wait_for(browser, lambda b: b.find_elements(By.ID, "engines-resume"), 10)
+            said = browser.execute_script(line)
+            none = not any((folder / name).exists() for name in others)
+            asked.clear()
+            pace["seconds"] = 0
+            if resume:
+                press(browser, "engines-resume")
+            came = wait_for(browser, lambda _: whole(folder, others), 10)
+            gone = wait_for(browser, lambda b: b.execute_script(line) is None, 10)
+            check(f"the transcription's model here, {case}: the sidebar says it stopped and offers « Reprendre », which brings them whole, "
+                  "then its line goes (#1828)",
+                  coming and resume and none and said and "Téléchargement arrêté" in said[0] and came and gone
+                  and asked == [(name, None) for name in others], (coming, bool(resume), none, said, came, gone, asked))
     server.shutdown()

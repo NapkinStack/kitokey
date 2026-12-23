@@ -9,9 +9,9 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_themed, shot_themed
-from e2e.page import PAGE_SETTLED, REDO_DIALOG, choose, chosen, face_plain, model_used, press, redo_choose, redo_closed, redo_open, typed
+from e2e.page import PAGE_SETTLED, REDO_DIALOG, choose, chosen, face_plain, model_said, model_used, press, redo_choose, redo_closed, redo_open, typed
 from e2e.report import check, page_said
-from e2e.standins import LLM_MARKER, LLM_MODEL, WORK, own_engine
+from e2e.standins import LLM_MARKER, LLM_MODEL, OTHER_MODEL, SMALLER_MODEL, WORK, own_engine
 from e2e.window import Window, session, wait_for
 
 
@@ -593,7 +593,7 @@ def redo_adds_a_service(now: dt.datetime) -> None:
     own = json.dumps({"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}})
     (meetings / name / "models.json").write_text(own)
     window = Window(meetings, "fr_FR.UTF-8", env=own_engine(WORK / "data-redo-adds"))
-    other = "Qwen3-4B-Q4_K_M.gguf"
+    other = SMALLER_MODEL
     (WORK / "data-redo-adds" / "kitokey" / "models" / other).write_bytes(b"GGUF")
     window.env.update(KITOKEY_ONLINE=f"http://127.0.0.1:{server.server_address[1]}/api/v1")
     settings = lambda: window.file.read_text() if window.file.exists() else ""
@@ -758,7 +758,7 @@ def redo_changes_the_model(now: dt.datetime) -> None:
     data = WORK / "data-redo-changes"
     engine = own_engine(data)
     models = data / "kitokey" / "models"
-    other, absent = "Qwen3-4B-Q4_K_M.gguf", "Qwen3-14B-Q4_K_M.gguf"
+    other, absent = SMALLER_MODEL, OTHER_MODEL
     (models / other).write_bytes(b"GGUF")
     small, tiny = models / "ggml-small.bin", models / "ggml-tiny-a.bin"
     for model in (small, tiny):
@@ -802,7 +802,7 @@ def redo_changes_the_model(now: dt.datetime) -> None:
         got = browser.execute_script(REDO_DIALOG) or {}
         focus = browser.execute_script("return document.activeElement?.id")
         check("a model used on the card not checked: that card checked, the model on it",
-              first.get("checked") == "online" and got.get("checked") == "here" and got["models"]["here"] == "Qwen3 4B", [first, got])
+              first.get("checked") == "online" and got.get("checked") == "here" and got["models"]["here"] == model_said(browser, other), [first, got])
         check("a model used: the focus back on that card's « Changer de modèle » (WCAG 2.4.3)", focus == "redo-here-change", focus)
         press(browser, "redo-online-change")
         wrong = "const w = document.getElementById('redo-dialog-wrong'); return w?.checkVisibility() ? w.textContent.trim() : ''"
@@ -827,7 +827,7 @@ def redo_changes_the_model(now: dt.datetime) -> None:
         got = redo_open(browser, "minutes") or {}
         chip = browser.execute_script("return document.querySelector('dialog.redo-dialog[open] [data-where=here] .state')?.textContent ?? ''")
         check("Settings' model not on this computer: its card says « À télécharger », never « Prêt »",
-              got.get("checked") == "here" and got["models"]["here"] == "Qwen3 14B" and got["states"]["here"] == "download" and chip.startswith("À télécharger"), [got, chip])
+              got.get("checked") == "here" and got["models"]["here"] == model_said(browser, absent) and got["states"]["here"] == "download" and chip.startswith("À télécharger"), [got, chip])
         cancelled(browser)
         window.file.write_text(before)
         # A meeting whose minutes are not written: their model is a list on the page, read before the transcription is redone.
@@ -848,3 +848,19 @@ def redo_changes_the_model(now: dt.datetime) -> None:
         wait_for(browser, lambda b: (kept().get("minutes") or {}).get("model") == LLM_MODEL, 5)
         check("the transcription redone by another model, then the minutes' changed on the page: both kept for the meeting",
               redone and (kept().get("minutes") or {}).get("model") == LLM_MODEL and (kept().get("transcription") or {}).get("model") == tiny.name, [redone, value, kept()])
+        # « Refaire » back to Settings' model, then the minutes' changed as the dialog goes, before the page is drawn again:
+        # its lists still those drawn before, they keep what the dialog chose.
+        wait_for(browser, lambda b: b.execute_async_script(PAGE_SETTLED), 15)
+        wait_for(browser, lambda b: b.execute_script("return document.getElementById('page-minutes-model')?.value.includes(arguments[0])", LLM_MODEL), 10)
+        redo_open(browser, "transcription")
+        redo_choose(browser, "here", small.name)
+        next_minutes = browser.execute_script(own, "qwen3:14b")
+        browser.execute_script(
+            "const list = document.getElementById('page-minutes-model'), value = arguments[0]; new MutationObserver((_, seen) => {"
+            " if (document.querySelector('dialog.redo-dialog')) return; seen.disconnect(); window.changedAsDrawn = list.isConnected;"
+            " list.value = value; list.dispatchEvent(new Event('change')); }).observe(document.body, { childList: true });", next_minutes)
+        press(browser, "redo-dialog-do")
+        wait_for(browser, lambda b: (kept().get("minutes") or {}).get("model") == "qwen3:14b", 10)
+        as_drawn = browser.execute_script("return window.changedAsDrawn ?? null")
+        check("the transcription given back to Settings by Refaire, then the minutes' changed before the page is drawn again: both kept",
+              as_drawn is True and (kept().get("minutes") or {}).get("model") == "qwen3:14b" and kept().get("transcription") is None, [as_drawn, next_minutes, kept()])

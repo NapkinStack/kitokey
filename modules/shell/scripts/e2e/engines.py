@@ -17,10 +17,10 @@ from pathlib import Path
 from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.by import By
 from e2e.look import axe_violations, buttons_fit, fetch_measured, measured_where_asked
-from e2e.page import away, press, redo_choose, redo_closed, redo_open, show_tab
+from e2e.page import away, model_said, press, redo_choose, redo_closed, redo_open, show_tab
 from e2e.report import check
 from e2e.settings_models import DIALOG
-from e2e.standins import BY_OWN_ENGINE, LLM_MARKER, LLM_MODEL, WORK, own_engine
+from e2e.standins import BY_OWN_ENGINE, LESS_MEMORY, LLM_MARKER, LLM_MODEL, MINUTES_MODELS, OTHER_MODEL, SMALLER_MODEL, WORK, own_engine
 from e2e.window import Window, instances, session, tray_click, wait_for
 
 
@@ -54,7 +54,7 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     data = WORK / "data-kitokey-llm"
     models = data / "kitokey" / "models"
     models.mkdir(parents=True)
-    (models / "Qwen3-8B-Q4_K_M.gguf").write_bytes(b"GGUF")
+    (models / LLM_MODEL).write_bytes(b"GGUF")
     # The engine stood in: it says its arguments, its pid and its port, and answers /health as llama.cpp's server does.
     engine, said, pid_file, bound = WORK / "kitokey-llm-engine", WORK / "llm-args", WORK / "llm-pid", WORK / "llm-port"
     # The key it was given, as llama.cpp's server reads it (`LLAMA_API_KEY`, D220).
@@ -118,7 +118,7 @@ def kitokey_llm_written(now: dt.datetime) -> None:
             args = read(said).split()
             port = read(bound).strip() or None
             check("no Ollama, its model here: kitokey-llm started on 127.0.0.1 with the model in Kitokey's models folder (D143)",
-                  args[:2] == ["-m", str(models / "Qwen3-8B-Q4_K_M.gguf")] and "--host" in args and args[args.index("--host") + 1] == "127.0.0.1",
+                  args[:2] == ["-m", str(models / LLM_MODEL)] and "--host" in args and args[args.index("--host") + 1] == "127.0.0.1",
                   args)
             check("kitokey-llm binds its port itself (port 0), none picked and released before (#1481)",
                   "--port" in args and args[args.index("--port") + 1] == "0", args)
@@ -284,7 +284,7 @@ def engines_ran_on(now: dt.datetime) -> None:
     data = WORK / "data-ran-on"
     models = data / "kitokey" / "models"
     models.mkdir(parents=True)
-    (models / "Qwen3-8B-Q4_K_M.gguf").write_bytes(b"GGUF")
+    (models / LLM_MODEL).write_bytes(b"GGUF")
     # The engine stood in: as it loads, it says the device its layers work on as llama.cpp b12774 does — at `-lv 4` alone (#1797) —,
     # then listens.
     engine = WORK / "kitokey-llm-ran-on"
@@ -425,7 +425,7 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Published)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    address = f"http://127.0.0.1:{server.server_address[1]}/Qwen3-8B-Q4_K_M.gguf"
+    address = f"http://127.0.0.1:{server.server_address[1]}/{LLM_MODEL}"
     # The engine stood in, as DQ's: it answers /health as llama.cpp's server does.
     engine = WORK / "kitokey-llm-fetched-engine"
     engine.write_text(
@@ -469,19 +469,20 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         return wait_for(browser, lambda b: b.find_elements(By.ID, "llm-fetch"), 10)
 
     # A computer reporting 8 GB, no model named for the trial: the signed list's own is offered, nothing fetched.
-    with started(None, KITOKEY_MEMORY="8000000000") as browser:
+    with started(None, KITOKEY_MEMORY=str(LESS_MEMORY)) as browser:
         offered(browser)
         size = browser.execute_script("return document.getElementById('llm-fetch-from')?.textContent ?? ''")
-        check("a computer of 8 GB, its model not here: the summary card offers Qwen3-4B's 2.5 GB, never Qwen3-8B's 5 GB (D226)",
-              re.fullmatch(r"2,5\s*Go", size) and not (models.exists() and any(models.iterdir())), size)
+        gigabytes = f"{MINUTES_MODELS[SMALLER_MODEL]['bytes'] / 1e9:.1f}".removesuffix(".0").replace(".", ",")
+        check("a computer of 8 GB, its model not here: the summary card offers its recommended model at the size the list gives, never a larger computer's (D226, D241)",
+              re.sub(r"\s", " ", size) == f"{gigabytes} Go" and not (models.exists() and any(models.iterdir())), size)
         browser.execute_script("location.hash = '#/settings/listening'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-change"), 10)
         press(browser, "minutes-change")
         wait_for(browser, lambda b: (b.execute_script(DIALOG) or {}).get("ids"), 10)
         got = browser.execute_script(DIALOG) or {}
         advised = [model for model, chips in zip(got.get("ids", []), got.get("chips", [])) if "Recommandé" in chips]
-        check("a computer of 8 GB, « Changer de modèle »: « Recommandé » on Qwen3-4B's card alone, the one in use (D224, D226)",
-              advised == ["Qwen3-4B-Q4_K_M.gguf"] == got.get("checked"), got)
+        check("a computer of 8 GB, « Changer de modèle »: « Recommandé » on its own model's card alone, the one in use (D224, D226)",
+              advised == [SMALLER_MODEL] == got.get("checked"), got)
 
     # No room: said before anything is fetched, with what it needs; Settings' list offers the engine.
     with started(f"{address} {10 ** 16} {sha}") as browser:
@@ -540,10 +541,10 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         check("while it comes: « X sur Y · environ Z » beside it, from its speed (D143, D165)",
               any(re.fullmatch(r"\d[\d,]* \S+ sur \d[\d,]* \S+ · environ \d+ (s|min)", said) for _, said in beside), beside)
         cut = wait_for(browser, lambda b: "reprend là où il s’est arrêté" in b.execute_script(state), 20)
-        part = models / "Qwen3-8B-Q4_K_M.gguf.part"
+        part = models / f"{LLM_MODEL}.part"
         check("cut: said in place, Try again, what came kept and never the model (D143)",
               cut and button(browser, "llm-fetch") == "Réessayer" and part.exists() and part.stat().st_size == 1_200_000
-              and not (models / "Qwen3-8B-Q4_K_M.gguf").exists(), [browser.execute_script(state), part.exists() and part.stat().st_size])
+              and not (models / LLM_MODEL).exists(), [browser.execute_script(state), part.exists() and part.stat().st_size])
         browser.execute_script("document.getElementById('llm-fetch').focus()")
         # The rest sent slowly: at once, the minutes could be written before its progress was ever drawn (#1800).
         cuts.append(len(body) - 1_200_000)
@@ -555,10 +556,10 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
               gone and after_again == ["llm-fetch", "progressbar"], [gone, after_again])
         written = wait_for(browser, lambda b: (meeting / "minutes.md").is_file(), 30)
         check("Try again: taken up where it stopped, its sum checked, the minutes that waited written by kitokey-llm (D143)",
-              written and asked[-1] == "bytes=1200000-" and (models / "Qwen3-8B-Q4_K_M.gguf").read_bytes() == body,
+              written and asked[-1] == "bytes=1200000-" and (models / LLM_MODEL).read_bytes() == body,
               [asked, written])
     # A wrong sum: said, nothing of it kept.
-    (models / "Qwen3-8B-Q4_K_M.gguf").unlink()
+    (models / LLM_MODEL).unlink()
     (meeting / "minutes.md").unlink()
     with started(f"{address} {len(body)} {'0' * 64}") as browser:
         offered(browser)
@@ -579,25 +580,25 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
               [browser.execute_script(state), sorted(p.name for p in models.iterdir())])
     # On a computer of 8 GB, no model named, cut then taken up: what comes is kept as the model « Recommandé » is there,
     # and named by the minutes.
-    larger, smaller = "Qwen3-8B-Q4_K_M.gguf", "Qwen3-4B-Q4_K_M.gguf"
-    with started(f"{address.replace(larger, smaller)} {len(body)} {sha}", KITOKEY_MEMORY="8000000000") as browser:
+    larger, smaller = LLM_MODEL, SMALLER_MODEL
+    with started(f"{address.replace(larger, smaller)} {len(body)} {sha}", KITOKEY_MEMORY=str(LESS_MEMORY)) as browser:
         offered(browser)
         cuts.append(1_200_000)
         press(browser, "llm-fetch")
         cut = wait_for(browser, lambda b: "reprend là où il s’est arrêté" in b.execute_script(state), 20)
         short = browser.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => m.short_bytes)")
-        check("a computer of 8 GB, its download cut: Qwen3-4B's size is counted among what stopped short (D222 3, D226)", short == len(body), short)
+        check("a computer of 8 GB, its download cut: its model's size is counted among what stopped short (D222 3, D226)", short == len(body), short)
         press(browser, "llm-fetch")
         said = lambda: next(iter(re.findall(r"^model: (.*)$", (meeting / "minutes.md").read_text(), re.M)), "") if (meeting / "minutes.md").is_file() else ""
         wait_for(browser, lambda b: said(), 30)
         kept = sorted(p.name for p in models.iterdir())
-        check("a computer of 8 GB, no model named: the model fetched is kept as Qwen3-4B, and the minutes that waited name it (D226)",
+        check("a computer of 8 GB, no model named: the model fetched is kept under its recommended one's name, and the minutes that waited name it (D226)",
               cut and kept == [said()] == [smaller], [cut, said(), kept])
         wait_for(browser, lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => m.minutes === null)"), 10)
-        refused = browser.execute_script("return window.__TAURI__.core.invoke('model_delete', {file: 'Qwen3-4B-Q4_K_M.gguf'}).then(() => null, (why) => String(why))")
-        check("a computer of 8 GB: Qwen3-4B deleted leaves the disk (D222 2, D226)", refused is None and not any(models.iterdir()), [refused, sorted(p.name for p in models.iterdir())])
-    # On a computer of 8 GB, Qwen3-8B named, by the meeting or by Settings, and not here: it is the one waited for and the
-    # one that writes, though Qwen3-4B, « Recommandé » there, is here (D224).
+        refused = browser.execute_script("return window.__TAURI__.core.invoke('model_delete', {file: arguments[0]}).then(() => null, (why) => String(why))", smaller)
+        check("a computer of 8 GB: its model deleted leaves the disk (D222 2, D226)", refused is None and not any(models.iterdir()), [refused, sorted(p.name for p in models.iterdir())])
+    # On a computer of 8 GB, a larger model named, by the meeting or by Settings, and not here: it is the one waited for and the
+    # one that writes, though the smaller, « Recommandé » there, is here (D224).
     (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": larger}}))
     invoke = "return window.__TAURI__.core.invoke(arguments[0], arguments[1]).then(() => null, (why) => String(why))"
     toml = lambda provider: f'minutes_provider = "{provider}"\nminutes_model = "{larger}"\n'
@@ -610,7 +611,7 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         for file in (meeting / "minutes.md", ran, *models.iterdir()):
             file.unlink(missing_ok=True)
         (models / smaller).write_bytes(b"GGUF")
-        with started(f"{address} {len(body)} {sha}", named, KITOKEY_MEMORY="8000000000") as browser:
+        with started(f"{address} {len(body)} {sha}", named, KITOKEY_MEMORY=str(LESS_MEMORY)) as browser:
             if who.startswith("Refaire"):
                 # Its summary failed by Settings' writer first: a wait that follows takes that failure away.
                 (WORK / "fail-minutes").touch()
@@ -638,7 +639,7 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
                 check("the writer chosen again in Settings: the summary waits for the engine no longer, it is offered anew (D226)",
                       freed and shown, [freed, shown, browser.execute_script(state)])
             shown and (press(browser, "llm-fetch"), wait_for(browser, lambda b: said(), 30))
-            check(f"a computer of 8 GB, Qwen3-8B named by {who}, not here: its download offered, then the minutes written with it, never with Qwen3-4B (D224)",
+            check(f"a computer of 8 GB, a larger model named by {who}, not here: its download offered, then the minutes written with it, never with the smaller (D224)",
                   shown and said() == larger == ran_with() and (models / smaller).read_bytes() == b"GGUF", [bool(shown), said(), ran_with(), browser.execute_script(state)])
             check(f"named by {who}: once written, the summary waits for the engine no longer, so no later download writes it again (#1824)",
                   bool(said()) and held(browser)[0] is False, [said(), held(browser)])
@@ -651,9 +652,9 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         (models / smaller).write_bytes(b"GGUF")
         if confidential:
             (meeting / "confidential").touch()
-        largest = "Qwen3-14B-Q4_K_M.gguf"
+        largest = OTHER_MODEL
         both = ";".join(f"{address.replace(larger, model)} {len(body)} {sha}" for model in (larger, largest))
-        with started(both, toml(LLM_MARKER), KITOKEY_MEMORY="8000000000") as browser:
+        with started(both, toml(LLM_MARKER), KITOKEY_MEMORY=str(LESS_MEMORY)) as browser:
             waited = offered(browser) and held(browser)[0]
             if confidential:
                 # Another model not here chosen: a confidential meeting, which this computer alone writes, waits for that one now.
@@ -665,7 +666,7 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
             freed = wait_for(browser, lambda b: held(b)[0] is False, 5)
             browser.execute_script(invoke, "minutes_asked", {"name": meeting.name})
             wait_for(browser, lambda b: said(), 30)
-            check(f"Qwen3-8B waited for, then « Recommandé » taken{', the meeting confidential' if confidential else ''}: it waits no longer, and is written with Qwen3-4B, here (D224, D226)",
+            check(f"A larger model waited for, then « Recommandé » taken{', the meeting confidential' if confidential else ''}: it waits no longer, and is written with the smaller, here (D224, D226)",
                   waited and refused is None and freed and said() == smaller, [waited, refused, held(browser), said()])
     (meeting / "confidential").unlink(missing_ok=True)
     server.shutdown()
@@ -779,12 +780,12 @@ def models_advanced(now: dt.datetime) -> None:
             failed = wait_for(browser, lambda b: "Le dernier Refaire a échoué" in b.execute_script(failure), 15)
             told = browser.execute_script(failure)
             check("the meeting's own minutes model fails: the page names it, and « Refaire › Refaire le compte rendu » to choose another",
-                  failed and browser.execute_script("return modelSaid(arguments[0])", LLM_MODEL) in told and "Refaire\u00a0› Refaire le compte rendu" in told and "réglages" not in told and "Avancé" not in told, told)
+                  failed and model_said(browser, LLM_MODEL) in told and "Refaire\u00a0› Refaire le compte rendu" in told and "réglages" not in told and "Avancé" not in told, told)
             heard_own = wait_for(None, lambda b: "pas pu être refait" in notified.read_text(), 10)
             since = len(notified.read_text())
             said_own = notified.read_text()
             check("and its notification says the same: the model named, « Refaire › Refaire le compte rendu », never Settings",
-                  heard_own and browser.execute_script("return modelSaid(arguments[0])", LLM_MODEL) + ", choisi pour cette réunion" in said_own and "Refaire\u00a0› Refaire le compte rendu" in said_own
+                  heard_own and model_said(browser, LLM_MODEL) + ", choisi pour cette réunion" in said_own and "Refaire\u00a0› Refaire le compte rendu" in said_own
                   and "réglages" not in said_own, said_own[-500:])
             # Settings' model fails: Settings' wording, as before.
             (meeting / "models.json").unlink()

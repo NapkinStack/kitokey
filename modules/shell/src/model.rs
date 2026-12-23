@@ -68,16 +68,12 @@ pub fn cancel(to: &Path) {
 /// The files asked for since the start that stopped short — cancelled, even waiting their turn, cut or refused.
 static STOPPED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
 
-/// Whether `to` was asked for and stopped short, and not asked for again since (D222): « Resume » is for it alone.
-pub fn stopped(to: &Path) -> bool {
-    STOPPED.lock().unwrap().iter().any(|stopped| stopped == to)
-}
-
 /// The files of `folder` asked for and stopped short, each once, in the order they stopped — the queue's, for all
-/// cancelled at once: they are no longer coming (D222), and « Resume » takes them up so (#1811).
+/// cancelled at once: they are no longer coming (D222), and « Resume » takes them up so (#1811). One on disk came
+/// whole before its cancel was read: nothing of it is left to take up (#1828).
 pub fn stopped_in(folder: &Path) -> Vec<String> {
     let stopped = STOPPED.lock().unwrap();
-    let inside = stopped.iter().filter(|to| to.parent() == Some(folder));
+    let inside = stopped.iter().filter(|to| to.parent() == Some(folder) && !to.is_file());
     let mut names: Vec<String> = Vec::new();
     for name in inside.filter_map(|to| to.file_name()?.to_str()) {
         if !names.iter().any(|told| told == name) {
@@ -85,6 +81,11 @@ pub fn stopped_in(folder: &Path) -> Vec<String> {
         }
     }
     names
+}
+
+/// `to` is not said stopped short any more: deleted, or another took its place (#1828).
+pub fn unstopped(to: &Path) {
+    STOPPED.lock().unwrap().retain(|stopped| stopped != to);
 }
 
 /// Whether the fetch to `to` was cancelled, and has not ended since.
@@ -203,7 +204,7 @@ impl Drop for Writing {
 
 /// Deletes the model at `to` on the person's word (D222): the file leaves the disk, and first a part a cut
 /// fetch left beside it, never taken up after — refused, the model is still whole. One that also waits its turn is
-/// asked for no more, or the queue would bring it back. The bytes freed are the file's, as the confirmation said them; a model not on disk — one
+/// asked for no more, or the queue would bring it back; cancelled as it came whole, it is not said stopped short (#1828). The bytes freed are the file's, as the confirmation said them; a model not on disk — one
 /// that only waits its turn too — is an error, nothing being deleted.
 pub fn delete(to: &Path) -> io::Result<u64> {
     let bytes = fs::metadata(to)?.len();
@@ -213,6 +214,7 @@ pub fn delete(to: &Path) -> io::Result<u64> {
     }
     fs::remove_file(to)?;
     forget(to);
+    unstopped(to);
     Ok(bytes)
 }
 
