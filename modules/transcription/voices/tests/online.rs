@@ -258,7 +258,8 @@ fn refused(folder: &Path, mut engine: Online) -> (Option<&'static str>, String) 
     (refused.code, why)
 }
 
-/// The program run with these arguments before the service's, its log in `logs`.
+/// The program run with these arguments before the service's, its log in `logs`. Its environment names a proxy that
+/// nobody answers for: the call's sound never goes through one.
 fn program(before: &Path, address: &str, logs: &Path) -> Output {
     Command::new(env!("CARGO_BIN_EXE_kitokey-voices"))
         .arg(before)
@@ -266,6 +267,9 @@ fn program(before: &Path, address: &str, logs: &Path) -> Output {
         .env("KITOKEY_PROVIDER_KEY", KEY)
         .env("KITOKEY_LOG_DIR", logs)
         .env("KITOKEY_LOG", "trace")
+        .env("ALL_PROXY", "http://127.0.0.1:1")
+        .env_remove("NO_PROXY")
+        .env_remove("no_proxy")
         .output()
         .unwrap()
 }
@@ -713,6 +717,8 @@ fn each_failure_has_its_reason_is_asked_once_keeps_the_number_and_run_again_tell
         ("too large", 413, "<html>".into(), "provider.too_long"),
         ("too many tokens", 400, mistral(true), "provider.too_long"),
         ("too many tokens, inside", 400, mistral(false), "provider.too_long"),
+        // The type is Mistral's, at HTTP 400 alone (README).
+        ("that type elsewhere", 422, mistral(true), "provider.refused_request"),
         (
             "another type",
             400,
@@ -865,10 +871,29 @@ fn no_word_the_service_wrote_of_the_call_is_kept_or_said_nor_is_the_key() {
         ("cut", CUT, said(Shape::Both), false),
         ("down", 500, json!({"error": {"message": HEARD}}).to_string(), false),
         ("the key refused", 401, json!({"error": {"message": KEY}}).to_string(), false),
+        // Wherever a refusal's words are read from for the log.
         (
             "the key said again",
             400,
             json!({"error": {"message": format!("no {KEY}")}}).to_string(),
+            false,
+        ),
+        (
+            "the key said again, beside",
+            400,
+            json!({"message": format!("no {KEY}")}).to_string(),
+            false,
+        ),
+        (
+            "the key said again, in detail",
+            400,
+            json!({"detail": format!("no {KEY}")}).to_string(),
+            false,
+        ),
+        (
+            "the key said again, in a list",
+            422,
+            json!({"detail": [{"msg": format!("no {KEY}")}]}).to_string(),
             false,
         ),
     ] {

@@ -126,6 +126,7 @@ async function checkSound(words, back, lost) {
     play.disabled = testing || held || listened.ended;
     if (held) heard.hidden = missed.hidden = true;
   };
+  roundTheDialog(dialog);
   dialog.showModal();
   const { opened } = await window.__TAURI__.core.invoke("sound_check_open").catch(() => ({ opened: false }));
   // Closed while it opened — a close sent before the shell counted this opening finds nothing to

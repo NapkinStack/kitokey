@@ -33,7 +33,7 @@ if [ "${1:-}" != --inside ]; then
   # A full run is cut in shards side by side, each a session of its own like this one (#862): the
   # tray's part, and the window's scenarios balanced by their measured times. KITOKEY_E2E_SHARDS=1
   # runs it whole, in this one session, as before.
-  if [ -z "${KITOKEY_E2E_PART:-}" ] && [ -z "$asked" ] && [ "${KITOKEY_E2E_SHARDS:-4}" -gt 1 ]; then
+  if [ -z "${KITOKEY_E2E_PART:-}" ] && [ -z "$asked" ] && [ "${KITOKEY_E2E_SHARDS:-5}" -gt 1 ]; then
     exec bash "$here/e2e_sharded.sh"
   fi
   root=${XDG_CACHE_HOME:-$HOME/.cache}/kitokey-headless/run-$$
@@ -108,6 +108,14 @@ export default class Headless extends Extension {
     }
 }
 EOF
+# Kitokey's entry among the session's applications, as a package installs it, for the program the run
+# builds: without one the desktop refuses its shortcut, and a workstation where Kitokey is installed
+# lent its own without a word.
+applications=$XDG_DATA_HOME/applications
+mkdir -p "$applications"
+sed "s|^Exec=kitokey|Exec=${CARGO_TARGET_DIR:-$(cd "$here/.." && pwd)/target}/debug/kitokey|" \
+  "$here/../linux/com.napkinstack.Kitokey.desktop" > "$applications/com.napkinstack.Kitokey.desktop"
+
 # Its settings, in its own dconf: the extensions on, no lock, and the shortcut granted as the
 # user's desktop grants it once asked — never asked here: the portal's dialogs would take the focus.
 gsettings set org.gnome.shell disable-user-extensions false

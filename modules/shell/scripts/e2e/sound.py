@@ -12,7 +12,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import LESS_MOTION, MOVING, WATCH_MOTION, check_buttons_whole, played_to, shot, shot_themed
-from e2e.page import BAR_H, BAR_W, press
+from e2e.page import BAR_H, BAR_W, dialog_rounded, press
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, asking_less_motion, descendants, stop_from_small, tray_click, wait_for
@@ -234,6 +234,8 @@ def sound_checked(now: dt.datetime) -> None:
             check("a Bluetooth headset's microphone: the panel says it, in one sentence",
                   said.get("check-bluetooth") == "Tant que ce panneau est ouvert, votre casque Bluetooth passe en mode appel (son de moindre qualité). Il revient à la normale à la fermeture.", said)
             check("the focus is inside the panel, a modal one", browser.execute_script(panel)["active"])
+            wait_for(browser, lambda b: not b.execute_script(panel)["play"], 5)  # offered once the shell says no call holds a microphone
+            dialog_rounded(browser, "check-sound", ["check-sound-close", "check-play", "check-record"], "« Vérifier le son »")
             for width, theme in ((1920, "light"), (1920, "dark"), (1100, "light"), (420, "light"), (420, "dark")):
                 browser.set_window_size(width, 760)
                 time.sleep(0.3)

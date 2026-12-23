@@ -158,6 +158,15 @@ function placeBack(place) {
   if (Math.round(scrollY) !== Math.round(place.y)) window.scrollTo(0, place.y);
 }
 
+// The caret and the selection of the field typed in, one of `fields`, read just before the page is replaced: what gives
+// them to the same field drawn again, its text put back with it (#1842, #1843).
+function caretKept(fields) {
+  const at = document.activeElement;
+  if (!at?.matches(fields) || at.selectionStart === null) return () => {};
+  const { id, selectionStart, selectionEnd } = at;
+  return () => document.getElementById(id)?.setSelectionRange(selectionStart, selectionEnd);
+}
+
 // What is being chosen or typed on the page and not saved yet, which nothing drawn anew by itself may take away.
 function choosing() {
   // The assistant: its answers are not drawn over.

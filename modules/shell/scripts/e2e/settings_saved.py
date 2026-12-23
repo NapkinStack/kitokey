@@ -165,23 +165,23 @@ def settings_saved_at_once(now) -> None:
             browser.find_element(By.ID, "sessions-shown").click()
             return browser.find_element(By.ID, "sessions")
 
-        typed = lambda field, text: (browser.execute_script("arguments[0].select()", field), field.send_keys(text, Keys.ENTER))  # noqa: E731
+        typed = lambda text: (browser.execute_script("document.getElementById('sessions').select()"), browser.find_element(By.ID, "sessions").send_keys(text, Keys.ENTER))  # noqa: E731
         folder = folder_field()
         # The path to type said from the home, « ~ » then the folder, as the shell reads it back (`settings::from_home`, #1232, #1304).
         check("a click makes it the path, to type, from the home", folder.get_attribute("value") == "~" + "/" + chosen.relative_to(WORK).as_posix(), folder.get_attribute("value"))
-        changed(lambda: typed(folder, str(elsewhere)))
+        changed(lambda: typed(str(elsewhere)))
         text = window.file.read_text()
         check("a folder typed is made, and in the settings file", elsewhere.is_dir() and f'sessions = "{elsewhere}"' in text, text)
-        folder = folder_field()
-        changed(lambda: typed(folder, "Kitokey"))
+        folder_field()
+        changed(lambda: typed("Kitokey"))
         said = not_saved()
         check("a folder that is not a whole path is said, and nothing changes", said.startswith("Non enregistré") and window.file.read_text() == text, said)
         # One that is there and lets nobody write (#1758: what the Mac's sandbox does of a path typed).
         closed = WORK / "closed"
         closed.mkdir(exist_ok=True)
         closed.chmod(0o555)
-        folder = folder_field()
-        changed(lambda: typed(folder, str(closed)))
+        folder_field()
+        changed(lambda: typed(str(closed)))
         said = not_saved()
         check("a folder Kitokey cannot write in is said, and nothing changes",
               said == "Non enregistré : impossible d’écrire dans ce dossier. Vérifiez que vous avez le droit d’y écrire."
