@@ -13,7 +13,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import LESS_MOTION, TOKEN_COLOUR, axe_violations, composed, contrast, shot, shot_themed
-from e2e.page import press, redo_closed, redo_open, show_tab
+from e2e.page import REDO_DIALOG, press, redo_closed, redo_open, show_tab
 from e2e.report import check
 from e2e.standins import BY_OWN_ENGINE, LLM_MODEL, WORK, own_engine
 from e2e.window import Window, asking_less_motion, session, wait_for
@@ -491,9 +491,10 @@ def transcript_corrected(now: dt.datetime) -> None:
         check("nothing is made again without that click", (heard / "minutes.md").read_text() == minutes)
         # « Refaire la transcription » of a corrected transcript says its corrections will not be kept (D121: its dialog).
         redo_open(browser, "transcription")
-        warned = wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-loses-corrections"), 5)
+        # Its text awaited, not only its element: the dialog fades in, and a read at its first frame found none (#1854).
+        warned = wait_for(browser, lambda b: "seront perdues" in b.find_element(By.ID, "redo-dialog-loses-corrections").text, 5)
         check("Refaire la transcription of a corrected transcript says, before it starts, that its corrections will not be kept",
-              warned and "seront perdues" in browser.find_element(By.ID, "redo-dialog-loses-corrections").text)
+              warned, browser.execute_script(REDO_DIALOG))
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
         browser.execute_script("location.hash = '#/'")
