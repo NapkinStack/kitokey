@@ -203,7 +203,7 @@ pub struct Engine {
     starting: Starting,
 }
 
-/// The pid of an engine being started, not yet ready, and since when: a stop that cannot wait for it ends it by
+/// The pid of an engine being started, not yet ready, and since when it is waited for: a stop that cannot wait for it ends it by
 /// that pid. Held while the engine's thread asks whether it has ended, so that a pid is never
 /// ended once the system may have given it to another process.
 type Starting = Arc<Mutex<Option<(u32, Instant)>>>;
@@ -469,11 +469,13 @@ fn give(running: &mut Option<Running>, waiting: &mut Waiting, launch: &Launch, l
 
 /// The engine started with `model`: on the graphics card, else once more on the processor.
 fn started(launch: &Launch, model: &str, context: usize, last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
-    let mut started = start(launch, model, context, &[], last_pid, starting);
+    // One wait for who asked, both starts counted: « preparing », once said, is not taken back.
+    let since = Instant::now();
+    let mut started = start(launch, model, context, &[], last_pid, starting, since);
     if started.as_ref().is_err_and(|why| why.starts_with(ENDED)) {
         // Once, never a third start: what ends on the processor too is said.
         tracing::warn!(pid = *last_pid, "shell.llm_on_processor");
-        started = start(launch, model, context, &ON_PROCESSOR, last_pid, starting);
+        started = start(launch, model, context, &ON_PROCESSOR, last_pid, starting, since);
     }
     if let Err(why) = &started
         && why != STOPPED
@@ -508,6 +510,7 @@ fn start(
     device: &[&str],
     last_pid: &mut Option<u32>,
     starting: &Starting,
+    since: Instant,
 ) -> Result<Running, String> {
     let file = model_file(launch, model)?;
     stale(&launch.pid_file);
@@ -554,7 +557,7 @@ fn start(
         .spawn()
         .map_err(|error| format!("kitokey-llm could not be started ({error})"))?;
     *last_pid = Some(child.id());
-    *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((child.id(), Instant::now()));
+    *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((child.id(), since));
     let (said, place) = listening(child.stderr.take());
     #[cfg(windows)]
     let job = job::bind(&child);

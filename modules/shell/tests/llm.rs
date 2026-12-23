@@ -69,9 +69,14 @@ fn stand_in() {
     writeln!(contexts, "{context}").unwrap();
     drop(contexts);
     // When it ends, an argument of its own: « unless-processor » before it is ready unless told
-    // `--device none`, as an engine whose graphics card fails it does; « always » before it is
+    // `--device none`, as an engine whose graphics card fails it does; « late-unless-processor » the same,
+    // a second and a half later; « always » before it is
     // ready whatever it is told; « after-ready » once it has answered ready once.
     let ends = args.iter().find_map(|arg| arg.strip_prefix("ends=")).unwrap_or("never");
+    if ends == "late-unless-processor" && device != "none" {
+        std::thread::sleep(Duration::from_millis(1500));
+        std::process::exit(1);
+    }
     if ends == "always" || (ends == "unless-processor" && device != "none") {
         std::process::exit(1);
     }
@@ -604,6 +609,24 @@ fn an_engine_that_ends_before_it_is_ready_is_started_once_more_on_the_processor(
         "its fallback to the processor logged, under the pid that ended"
     );
     engine.stop();
+}
+
+/// Said preparing after ten seconds, then writing, then preparing again: one wait is counted, from the first start.
+#[test]
+fn an_engine_started_again_on_the_processor_has_been_loading_since_its_first_start() {
+    let folder = Folder::new("fallback-loading");
+    let mut slow = launch(&folder, "3000", Duration::from_secs(300));
+    slow.before.push("ends=late-unless-processor".into());
+    let engine = std::sync::Arc::new(Engine::new(slow));
+    let answer = asked_and_waiting(&engine, llm::model(), ROOM, &Cancel::default());
+    let until = Instant::now() + Duration::from_secs(10);
+    while starts(&folder).len() < 2 {
+        assert!(Instant::now() < until, "started again");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let loading = engine.loading_for().expect("loading");
+    assert!(loading >= Duration::from_millis(1500), "{loading:?}");
+    answer.recv_timeout(Duration::from_secs(20)).expect("answered").expect("ready");
 }
 
 #[test]
