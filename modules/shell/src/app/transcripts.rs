@@ -153,6 +153,12 @@ pub(crate) fn retranscribe_or_say(app: &AppHandle, folder: PathBuf, again: Again
 /// program goes on from a transcript it finds —, then goes to the system's trash; a run that
 /// fails, or that Kitokey ends as it quits, puts it back.
 pub(crate) fn retranscribe(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) -> Result<(), (Failure, String)> {
+    // Not begun, its voices have nothing to follow: another gesture asks for them (D239).
+    retranscribed(app, folder.clone(), again, cancel).inspect_err(|_| app.state::<Shell>().voices.forgotten(&folder))
+}
+
+/// `retranscribe`, once its gesture is kept.
+fn retranscribed(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) -> Result<(), (Failure, String)> {
     let shell = app.state::<Shell>();
     let mut running = shell.transcription.lock().unwrap();
     // Cancelled before it began: nothing begins (D92).

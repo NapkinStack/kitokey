@@ -60,7 +60,8 @@ pub(crate) fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, o
 }
 
 /// The voices of every meeting whose number is kept and whose voices are not made, newest first and one at a time:
-/// their files came (#1795), or Kitokey starts, a quit having left some.
+/// their files came (#1795), or Kitokey starts, a quit having left some. On this computer alone: no gesture is made
+/// here, so a service is sent nothing and its page offers it (D239).
 pub(crate) fn voices_caught_up(app: &AppHandle) {
     static ONE: Mutex<()> = Mutex::new(());
     let app = app.clone();
@@ -71,8 +72,7 @@ pub(crate) fn voices_caught_up(app: &AppHandle) {
             if !telling::waits(&listed.folder, shell.settings().voices) {
                 continue;
             }
-            // A service's, no gesture made since it was chosen: its page offers it, nothing leaves (D239).
-            if !voices_teller(&shell, &listed.folder).is_some_and(|teller| shell.voices.may(&listed.folder, &teller)) {
+            if !matches!(voices_teller(&shell, &listed.folder), Some(telling::Teller::Here(_))) {
                 continue;
             }
             // Free twice in a row: between a recording's end and its transcript's start, nothing says it runs.
@@ -81,9 +81,11 @@ pub(crate) fn voices_caught_up(app: &AppHandle) {
                 std::thread::sleep(Duration::from_millis(500));
                 free = if voices_held(&shell) { 0 } else { free + 1 };
             }
-            // Read again: said confidential, or another service chosen, while it waited.
-            let teller = || voices_teller(&shell, &listed.folder);
-            match shell.voices.told_by(&listed.folder, None, teller, shell.settings().voices) {
+            // Read again: a service chosen while it waited.
+            let Some(here @ telling::Teller::Here(_)) = voices_teller(&shell, &listed.folder) else {
+                continue;
+            };
+            match shell.voices.written(&listed.folder, &here, shell.settings().voices) {
                 Ok(Some(told)) => drop(told.recv()),
                 Ok(None) => {}
                 Err(error) => tracing::error!(detail = %error, "shell.voices_not_started"),
@@ -107,9 +109,9 @@ fn voices_held(shell: &Shell) -> bool {
         || !shell.voices.running().is_empty()
 }
 
-/// A gesture made on the meeting, for the service chosen now (D239): its voices may be told by it, once.
+/// A gesture made on the meeting, for the service chosen now and agreed to (D239): its voices may be told by it, once.
 pub(crate) fn voices_gesture(shell: &Shell, folder: &Path) {
-    shell.voices.gesture(folder, shell.settings().voices_provider.as_deref());
+    shell.voices.gesture(folder, telling::agreed(&shell.settings()));
 }
 
 /// The same for a transcript made again: its voices are told as Settings say again, even once said here (D239).
@@ -378,6 +380,8 @@ pub(crate) fn making_cancelled(shell: State<'_, Shell>, name: String) -> Result<
             token.cancel();
         }
     }
+    // The transcript its voices were to follow does not come: another gesture asks for them (D239).
+    shell.voices.forgotten(&folder);
     tracing::info!(session = %name, "shell.making_cancelled");
     Ok(())
 }

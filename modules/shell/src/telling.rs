@@ -90,14 +90,19 @@ pub fn service_named(provider: &str, model: &str, agreed: bool) -> Result<(Strin
     transcription::service_named(provider, model, agreed)
 }
 
-/// The service that tells this meeting's voices, its key still to be read: the settings', once its host is agreed to or
-/// is this computer's (ADR-0013) — none for a meeting said confidential, whatever they chose (D60).
-pub fn service(settings: &crate::settings::Settings, folder: &Path) -> Option<Service> {
-    let (provider, model) = settings.voices_provider.as_ref().zip(settings.voices_model.as_ref())?;
+/// The address of the settings' service, once its host is agreed to or is this computer's (ADR-0013).
+pub fn agreed(settings: &crate::settings::Settings) -> Option<&str> {
+    let provider = settings.voices_provider.as_deref()?;
     let host = providers::host(provider)?;
-    let agreed = providers::local(provider) || settings.voices_agreed.as_ref() == Some(&host);
-    (agreed && !confidential::marked(folder)).then(|| Service {
-        provider: provider.clone(),
+    (providers::local(provider) || settings.voices_agreed.as_ref() == Some(&host)).then_some(provider)
+}
+
+/// The service that tells this meeting's voices, its key still to be read: the settings', agreed to — none for a
+/// meeting said confidential, whatever they chose (D60).
+pub fn service(settings: &crate::settings::Settings, folder: &Path) -> Option<Service> {
+    let (provider, model) = agreed(settings).zip(settings.voices_model.as_ref())?;
+    (!confidential::marked(folder)).then(|| Service {
+        provider: provider.into(),
         model: model.clone(),
         key: None,
     })
@@ -396,11 +401,21 @@ impl Steps {
     }
 
     /// A gesture made on the meeting while `service` is chosen: a number given, its transcript made again, « try again ».
-    /// It counts for one run; the failure before it is no longer said.
+    /// It counts for one run; the failure before it is no longer said. Made while the meeting is confidential, it is for
+    /// this computer alone: it counts for no service once the meeting no longer is.
     pub fn gesture(&self, folder: &Path, service: Option<&str>) {
         self.chosen(service);
         self.failed.lock().unwrap().remove(folder);
-        self.gestures.lock().unwrap().1.insert(folder.to_path_buf());
+        // Read under the lock `withdrawn` removes it under: said confidential right after, it goes there.
+        let mut gestures = self.gestures.lock().unwrap();
+        if !confidential::marked(folder) {
+            gestures.1.insert(folder.to_path_buf());
+        }
+    }
+
+    /// The making a gesture was for never came, cancelled or failed: it no longer counts, a run begun goes on.
+    pub fn forgotten(&self, folder: &Path) {
+        self.gestures.lock().unwrap().1.remove(folder);
     }
 
     /// Whether a gesture still counts for the meeting, with this service: read alone, the one chosen since is kept.
@@ -424,7 +439,7 @@ impl Steps {
     /// registered yet is refused there.
     pub fn withdrawn(&self, folder: &Path) -> bool {
         let mut running = self.running.lock().unwrap();
-        self.gestures.lock().unwrap().1.remove(folder);
+        self.forgotten(folder);
         if !running.get(folder).is_some_and(|run| run.service.is_some()) {
             return false;
         }

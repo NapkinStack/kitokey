@@ -231,6 +231,11 @@ fn a_service_is_used_only_once_agreed_to_and_one_of_this_computer_needs_no_agree
     assert_eq!(who(&chosen(ADDRESS, Some(HOST))).as_deref(), Some(ADDRESS));
     let own = "http://localhost:8080/v1";
     assert_eq!(who(&chosen(own, None)).as_deref(), Some(own));
+    // A gesture made while it is not agreed to is none for it: the voices are told here.
+    assert_eq!(telling::agreed(&Settings::default()), None);
+    assert_eq!(telling::agreed(&chosen(ADDRESS, None)), None);
+    assert_eq!(telling::agreed(&chosen(ADDRESS, Some(HOST))), Some(ADDRESS));
+    assert_eq!(telling::agreed(&chosen(own, None)), Some(own));
 }
 
 #[test]
@@ -328,18 +333,42 @@ fn said_confidential(steps: &Steps, folder: &Path) {
 fn said_confidential_between_the_service_read_and_its_start_nothing_is_sent() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path());
+    fs::write(folder.join("session.json"), "{}").unwrap();
     let _one = one_at_a_time();
     let steps = program(root.path(), &format!("{SENDS}\n{WRITES}"));
     steps.gesture(&folder, Some(ADDRESS));
     let teller = service();
-    said_confidential(&steps, &folder);
-    assert!(steps.given(&folder, 3, Some(&teller), true).unwrap().is_none(), "a number given");
-    assert!(steps.written(&folder, &teller, true).unwrap().is_none(), "a transcript written");
-    // The file written, the step not told yet: refused all the same.
-    steps.gesture(&folder, Some(ADDRESS));
-    assert!(steps.given(&folder, 3, Some(&teller), true).unwrap().is_none(), "a number given");
-    assert!(steps.written(&folder, &teller, true).unwrap().is_none(), "a transcript written");
+    // The file written, the step not told yet, then told.
+    confidential::mark(&folder, true).unwrap();
+    for told in [false, true] {
+        if told {
+            assert!(!steps.withdrawn(&folder), "no service was telling them yet");
+        }
+        assert_eq!(steps.may(&folder, &teller), !told);
+        assert!(steps.given(&folder, 3, Some(&teller), true).unwrap().is_none(), "a number given");
+        assert!(steps.written(&folder, &teller, true).unwrap().is_none(), "a transcript written");
+    }
     assert!(runs(root.path()).is_empty());
+}
+
+#[test]
+fn a_number_given_while_confidential_sends_nothing_once_the_meeting_no_longer_is() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    let _one = one_at_a_time();
+    let steps = program(root.path(), "exit 1");
+    said_confidential(&steps, &folder);
+    // The voices' files not here: the number is kept, nothing starts.
+    steps.gesture(&folder, Some(ADDRESS));
+    assert!(steps.told_by(&folder, Some(4), || None, true).unwrap().is_none());
+    confidential::mark(&folder, false).unwrap();
+    // The files come for another meeting: its page offers the service, nothing leaves by itself.
+    assert!(!steps.may(&folder, &service()));
+    assert!(steps.told_by(&folder, None, || Some(service()), true).unwrap().is_none());
+    assert_eq!(telling::hint(&folder), Some(4));
+    // A gesture made now counts.
+    end(&given(&steps, &folder, 4).expect("asked since"));
+    assert_eq!(runs(root.path()).len(), 1);
 }
 
 #[test]
@@ -402,6 +431,24 @@ fn a_gesture_withdrawn_does_not_count_once_the_meeting_is_no_longer_confidential
     assert!(!steps.may(&folder, &service()));
     assert!(steps.written(&folder, &service(), true).unwrap().is_none());
     assert!(runs(root.path()).is_empty());
+}
+
+#[test]
+fn a_gesture_whose_making_never_came_is_forgotten_and_a_run_begun_goes_on() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    let _one = one_at_a_time();
+    let steps = program(root.path(), "exec sleep 30");
+    // A transcript asked again, then cancelled or failed: its page offers the service, nothing leaves by itself.
+    steps.gesture(&folder, Some(ADDRESS));
+    steps.forgotten(&folder);
+    assert!(!steps.may(&folder, &service()));
+    assert!(steps.written(&folder, &service(), true).unwrap().is_none());
+    let told = given(&steps, &folder, 3).unwrap();
+    steps.forgotten(&folder);
+    assert_eq!(steps.running(), std::slice::from_ref(&folder));
+    assert!(steps.withdrawn(&folder));
+    assert_eq!(end(&told), Told::Stopped);
 }
 
 #[test]

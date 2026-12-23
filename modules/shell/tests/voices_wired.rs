@@ -38,13 +38,13 @@ fn callers(called: &str) -> Vec<&'static str> {
 
 #[test]
 fn a_transcript_written_starts_the_voices_step_after_a_stop_as_after_a_refaire() {
-    // The first transcript, after a stop (`transcribe`), and one made again (`retranscribe`) (lina, #1700); a meeting
+    // The first transcript, after a stop (`transcribe`), and one made again (`retranscribed`) (lina, #1700); a meeting
     // said confidential, and the two gestures of a meeting whose voices a service tells (D239).
     assert_eq!(
         callers("voices_after_written("),
         [
             "confidential_set",
-            "retranscribe",
+            "retranscribed",
             "transcribe",
             "voices_again",
             "voices_on_this_computer"
@@ -106,6 +106,20 @@ fn trying_again_is_a_gesture_and_telling_them_here_is_not() {
         here.contains("voices_told_here") && !here.contains("voices_gesture(") && !here.contains("settings"),
         "{here}"
     );
+    // Every gesture, and the one place that makes it: for the service agreed to, never one only named.
+    assert_eq!(
+        callers("voices_gesture("),
+        ["transcript_asked", "voices_again", "voices_as_settings", "voices_given"]
+    );
+    assert_eq!(callers("voices.gesture("), ["voices_gesture"]);
+    assert!(body("voices_gesture").contains("telling::agreed(&shell.settings())"));
+    // Forgotten when the transcript it was made for never comes: cancelled, failed, or not begun.
+    assert_eq!(callers("voices.forgotten("), ["heard", "making_cancelled", "retranscribe"]);
+    let ended = body("heard");
+    assert!(
+        ended.find("Made::Failed(_) = made").unwrap() < ended.find("voices.forgotten(").unwrap(),
+        "{ended}"
+    );
     // A transcript made again follows Settings again.
     assert_eq!(
         callers("voices_as_settings("),
@@ -116,6 +130,16 @@ fn trying_again_is_a_gesture_and_telling_them_here_is_not() {
 #[test]
 fn the_voices_left_waiting_are_told_once_their_files_come_at_a_start_and_this_computer_chosen_back() {
     assert_eq!(callers("voices_caught_up("), ["main", "settings_saved", "voices_fetch_now"]);
+    // On this computer alone: a service is asked where a gesture is made, or as its transcript ends, never here (D239).
+    let caught_up = body("voices_caught_up");
+    assert_eq!(caught_up.matches("voices_teller(").count(), 2, "{caught_up}");
+    assert_eq!(caught_up.matches("Some(telling::Teller::Here(_))").count(), 1, "{caught_up}");
+    assert!(
+        caught_up.contains("Some(here @ telling::Teller::Here(_)) = voices_teller(")
+            && caught_up.contains("voices.written(&listed.folder, &here,")
+            && !caught_up.contains("told_by("),
+        "{caught_up}"
+    );
 }
 
 /// D239: a service saved forgets the gestures made before it, and starts nothing; its trial saves nothing.
