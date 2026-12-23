@@ -57,6 +57,19 @@ fn a_weekday_is_the_next_one_strictly_after_the_day() {
 }
 
 #[test]
+fn a_weekday_said_next_is_the_first_one_strictly_after_the_day() {
+    // The decision of 2026-12-23 (#1860): never a choice between two dates.
+    let wednesday = day(2026, 12, 23);
+    assert_eq!(resolve("mardi prochain", wednesday), Some(day(2026, 12, 29)));
+    assert_eq!(resolve("next Tuesday", wednesday), Some(day(2026, 12, 29)));
+    assert_eq!(resolve("vendredi prochain", wednesday), Some(day(2026, 12, 25)));
+    assert_eq!(resolve("by next Friday", wednesday), Some(day(2026, 12, 25)));
+    // Said on that very weekday, « prochain » says which: a week later.
+    assert_eq!(resolve("mardi prochain", tuesday()), Some(day(2026, 12, 1)));
+    assert_eq!(resolve("Next Tuesday", tuesday()), Some(day(2026, 12, 1)));
+}
+
+#[test]
 fn tomorrow_and_in_n_days_or_weeks() {
     assert_eq!(resolve("demain", tuesday()), Some(day(2026, 11, 25)));
     assert_eq!(resolve("Tomorrow", tuesday()), Some(day(2026, 11, 25)));
@@ -147,8 +160,14 @@ fn a_past_a_negation_a_range_or_a_rule_is_not_said() {
         "lundi ou mardi",
         "Monday or Tuesday",
         "demain ou jeudi",
-        "vendredi prochain",
-        "next Friday",
+        "vendredi de la semaine prochaine",
+        "jeudi ou vendredi prochain",
+        "Friday next week",
+        "le premier vendredi du mois prochain",
+        "lundi, mardi prochain",
+        "demain, mardi prochain",
+        "next Monday and Tuesday",
+        "pas mardi prochain",
         "dans 1 semaine et 2 jours",
         "2 jours",
         "dans les 2 jours",

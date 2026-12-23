@@ -1,8 +1,8 @@
 //! The dates a summary's actions mention (D115): an action's *by when* read against the meeting's day.
 //!
-//! An absolute date only for what names one without a guess — an explicit date, a weekday, « demain »,
-//! « dans N jours|semaines » and their English forms —; anything else is « not said » (`None`): a month's
-//! end, a season, « bientôt », « la semaine prochaine », a weekday said on that very weekday, a numeric date
+//! An absolute date only for what names one without a guess — an explicit date, a weekday, « mardi prochain »
+//! (#1860), « demain », « dans N jours|semaines » and their English forms —; anything else is « not said »
+//! (`None`): a month's end, a season, « bientôt », « la semaine prochaine », a weekday said on that very weekday, a numeric date
 //! that reads two ways. No procedural rule moves a date (no weekend, no holiday): the user ticks what they
 //! keep. Days are calendar days, so a change of daylight saving time moves nothing.
 
@@ -90,8 +90,8 @@ const NUMBERS: [(&str, i64); 34] = [
 ];
 
 /// Words that make a date a guess, a past, a range or a rule of its own — « pas demain », « jeudi dernier »,
-/// « vendredi prochain » (this week's or the next?), « lundi ou mardi », « après demain », « jours ouvrés »
-/// (a working-day rule): with one of them, nothing is said.
+/// « la semaine prochaine » (« vendredi prochain » is read before: `said_next`), « lundi ou mardi »,
+/// « après demain », « jours ouvrés » (a working-day rule): with one of them, nothing is said.
 const GUESSES: [&str; 26] = [
     "pas",
     "not",
@@ -136,14 +136,15 @@ pub fn reference_day(folder: &str) -> Option<NaiveDate> {
 }
 
 /// The date an action's *by when* names against `day`, or `None` when it names none without a guess: exactly
-/// one date said — an explicit one, a weekday, « demain », a count of days or weeks —, or an explicit date and
-/// the weekday it falls on; never a word of `GUESSES`.
+/// one date said — an explicit one, a weekday, « mardi prochain », « demain », a count of days or weeks —, or an
+/// explicit date and the weekday it falls on; never a word of `GUESSES`.
 pub fn resolve(when: &str, day: NaiveDate) -> Option<NaiveDate> {
     let text = plain(when);
     let words: Vec<&str> = text
         .split(|c: char| !c.is_alphanumeric() && c != '/' && c != '-')
         .filter(|w| !w.is_empty())
         .collect();
+    let (nexts, words) = said_next(&words, day);
     let guessed = |w: &&str| w.split('-').any(|part| GUESSES.contains(&part));
     if words.iter().any(guessed) {
         return None;
@@ -158,16 +159,15 @@ pub fn resolve(when: &str, day: NaiveDate) -> Option<NaiveDate> {
         .map(|_| day.succ_opt())
         .collect();
     relative.extend(within(&words, day));
-    let mut weekdays: Vec<u32> = words
-        .iter()
-        .filter_map(|w| DAYS.iter().find(|(name, _)| name == w).map(|(_, d)| *d))
-        .collect();
+    relative.extend(nexts);
+    let mut weekdays: Vec<u32> = words.iter().filter_map(|w| weekday(w)).collect();
     weekdays.dedup();
     match (explicit.as_slice(), relative.as_slice(), weekdays.as_slice()) {
         ([date], [], []) | ([], [date], []) => *date,
         // A date and its weekday: said twice, the same day; two days that differ, which one is not said.
         ([Some(date)], [], [weekday]) => (date.weekday().num_days_from_monday() == *weekday).then_some(*date),
-        ([], [], [weekday]) => next_weekday(*weekday, day),
+        // Said on that very weekday: this one or the next, not said.
+        ([], [], [weekday]) if day.weekday().num_days_from_monday() != *weekday => next_weekday(*weekday, day),
         _ => None,
     }
 }
@@ -200,6 +200,10 @@ fn ordinal(word: &str) -> Option<u32> {
 
 fn month(word: &str) -> Option<u32> {
     MONTHS.iter().find(|(name, _)| *name == word).map(|(_, m)| *m)
+}
+
+fn weekday(word: &str) -> Option<u32> {
+    DAYS.iter().find(|(name, _)| *name == word).map(|(_, d)| *d)
 }
 
 fn year(word: Option<&&str>) -> Option<i32> {
@@ -306,13 +310,31 @@ fn within(words: &[&str], day: NaiveDate) -> Vec<Option<NaiveDate>> {
     found
 }
 
-/// A weekday: the next one strictly after `day`; said on that very weekday, not said.
+/// The first such weekday strictly after `day`: a week later when `day` is one.
 fn next_weekday(target: u32, day: NaiveDate) -> Option<NaiveDate> {
-    let ahead = (7 + target - day.weekday().num_days_from_monday()) % 7;
-    if ahead == 0 {
-        return None;
-    }
+    let ahead = 7 - (7 + day.weekday().num_days_from_monday() - target) % 7;
     day.checked_add_days(Days::new(u64::from(ahead)))
+}
+
+/// « mardi prochain », « next Tuesday » (#1860): each one's date, and the words left once they are read. « prochain »
+/// or « next » beside any other word is left, for `GUESSES`.
+fn said_next<'a>(words: &[&'a str], day: NaiveDate) -> (Vec<Option<NaiveDate>>, Vec<&'a str>) {
+    let (mut found, mut left) = (Vec::new(), Vec::new());
+    let mut at = 0;
+    while at < words.len() {
+        let named = match words[at..] {
+            ["next", name, ..] | [name, "prochain", ..] => weekday(name),
+            _ => None,
+        };
+        if let Some(target) = named {
+            found.push(next_weekday(target, day));
+            at += 2;
+        } else {
+            left.push(words[at]);
+            at += 1;
+        }
+    }
+    (found, left)
 }
 
 /// One ticked item, as a calendar shows it: its day, all day long; its title the action's what, then « — who »

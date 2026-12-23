@@ -25,8 +25,9 @@ pub struct Input<'a> {
     pub dates: Option<&'a [Dated]>,
 }
 
-/// One ticked date as `exporting/v1` takes it: `id` the action's place in the minutes (`a1`, `a2`…), stable for
-/// the meeting, which the `.ics` makes its UID of; `what` and `who` on one line, as the contract wants them.
+/// One ticked date as `exporting/v1` takes it: `id` the action's place in the minutes and when they were made
+/// (`a1-1795560900000`), stable for that summary, which the `.ics` makes its UID of; `what` and `who` on one line,
+/// as the contract wants them.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Dated {
     pub id: String,
