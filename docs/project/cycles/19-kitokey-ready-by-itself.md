@@ -485,7 +485,8 @@ that a smaller model pass the minutes' bench on one laptop before it is listed. 
 computers Kitokey is sold for, so a time measured on it no longer removes a model. A known defect of quality, seen in
 a run or reported, that does not depend on the computer still does: gemma-3-4b stays out (it repeats itself and gives
 no valid time). No run of the bench is asked for each model: the market has tried them. Not measured:
-Qwen3-14B has never been run by the project. The files in the bucket and the list's signature are the decider's
+Qwen3-14B has never been run by the project; the decider tried it, convinced in French and in English, and nothing was
+measured (2026-12-23). The files in the bucket and the list's signature are the decider's
 gestures (*What needs a person*).
 
 ### D227
