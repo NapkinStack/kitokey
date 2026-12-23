@@ -130,6 +130,11 @@ fn a_service_saved_forgets_the_gestures_made_before_and_sends_nothing_of_a_meeti
         !saved.contains("voices_caught_up(") && !saved.contains("voices_gesture("),
         "{saved}"
     );
+    // The page's word is not enough: its host is agreed to by the warning accepted, or was before (ADR-0013).
+    assert!(
+        saved.contains("telling::service_named(&provider, &model, agreed || known)"),
+        "{saved}"
+    );
     let tried = body("voices_tried");
     assert!(!tried.contains("write_or_told(") && !tried.contains("keys::keep("), "{tried}");
 }
