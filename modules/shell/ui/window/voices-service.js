@@ -60,7 +60,12 @@ function voicesPlaces(shown, words, locked, save, here) {
     if (!awayRadio.checked || locked || answers.has(asked)) return;
     answers.set(asked, { said: words.voices_listing, models: null });
     listed();
-    const answer = await invoke("voices_models", { index: Number(asked) }).then((names) => ({ said: "", models: names }), (why) => ({ said: why, models: null }));
+    let answer;
+    try {
+      answer = { said: "", models: await invoke("voices_models", { index: Number(asked) }) };
+    } catch (why) {
+      answer = { said: why, models: null };
+    }
     answers.set(asked, answer);
     // Said on the page as it is now, drawn again meanwhile or not.
     document.getElementById("voices-service")?.dispatchEvent(new Event("listed"));

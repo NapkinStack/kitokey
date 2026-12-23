@@ -79,7 +79,7 @@ voices_number_asked 45.1
 voices_on_the_lines 36.5
 voices_files_asked 107.1
 voices_by_a_service 50.9
-voices_service_chosen 60.0
+voices_service_chosen 12.9
 waveform_drawn 14.8
 waveform_at_first_opening 7.0
 settings_version 1.3
