@@ -557,6 +557,9 @@ fn the_call_s_track_the_model_and_the_fields_that_ask_for_voices_leave_and_nothi
         if host == "api.mistral.ai" {
             assert_eq!((sound.file.as_deref(), &sound.content[..4]), (Some("call.wav"), &b"RIFF"[..]));
             assert!(samples(&sound.content) == kept, "the call's track, sample for sample");
+            // The two sizes a WAV's head says: a service stops where they end.
+            let size = |at: usize| u32::from_le_bytes(sound.content[at..at + 4].try_into().unwrap()) as usize;
+            assert_eq!((8 + size(4), 44 + size(40)), (sound.content.len(), sound.content.len()));
         } else {
             assert_eq!(sound.file.as_deref(), Some("call.flac"), "{host}");
             let (form, sent) = decoded(&sound.content);
