@@ -187,9 +187,14 @@ impl Settings {
     /// Meetings heard on this computer again (D223), by the model its card names: the service is no longer named, what was
     /// agreed to is kept.
     pub fn hear_here(&mut self) {
-        self.engine = Engine::Whisper;
+        self.hear_with(Engine::Whisper);
         self.transcription_provider = None;
         self.transcription_model = None;
+    }
+
+    /// Who hears, chosen by the person: a service withdrawn is said no more (#1802).
+    pub fn hear_with(&mut self, engine: Engine) {
+        self.engine = engine;
         self.transcription_withdrawn = None;
     }
 

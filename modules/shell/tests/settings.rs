@@ -612,6 +612,21 @@ fn what_was_withdrawn_is_said_until_the_person_chooses_and_the_file_is_left_as_i
     let text = fs::read_to_string(&path).unwrap();
     assert!(text.starts_with(OPENAI_HEARD) && text.contains("developer = true"), "{text}");
     assert_eq!(read(&path).unwrap(), settings);
+    // Another service chosen, or a model of this computer: kept, and said no more.
+    for (engine, service) in [
+        (Engine::Service, Some("https://openrouter.ai/api/v1".to_string())),
+        (Engine::Whisper, None),
+    ] {
+        let other = folder.path().join("other.toml");
+        fs::write(&other, OPENAI_HEARD).unwrap();
+        let mut chosen = read(&other).unwrap();
+        chosen.hear_with(engine);
+        chosen.transcription_provider = service;
+        chosen.transcription_model = chosen.transcription_provider.as_ref().map(|_| "a-model".into());
+        write(&other, &chosen).unwrap();
+        assert_eq!(chosen.transcription_withdrawn, None);
+        assert_eq!(read(&other).unwrap(), chosen);
+    }
     // This computer chosen: said no more, OpenAI out of the file, the minutes' lines kept.
     settings.hear_here();
     write(&path, &settings).unwrap();

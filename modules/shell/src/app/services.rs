@@ -88,11 +88,10 @@ pub(crate) async fn transcription_saved(
         let (host, agreed_to) =
             transcription::service_named(&provider, &model, agreed).map_err(|refused| service_refused(&shell, refused))?;
         let key = key_to_keep(&shell, key)?;
-        settings.engine = Engine::Service;
+        settings.hear_with(Engine::Service);
         settings.transcription_provider = Some(provider.trim().to_string());
         settings.transcription_model = Some(model.trim().to_string());
         settings.transcription_agreed = agreed_to;
-        settings.transcription_withdrawn = None;
         shell.write_or_told(&settings)?;
         *shell.settings.lock().unwrap() = settings;
         tracing::info!(host = %host, "shell.transcription_service_saved");

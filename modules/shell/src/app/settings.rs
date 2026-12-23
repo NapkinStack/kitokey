@@ -556,12 +556,10 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
             return Err(shell.told(Failure::ModelAbsent, "no model on this computer"));
         }
         settings.model = model;
-        settings.engine = Engine::Whisper;
-        settings.transcription_withdrawn = None;
+        settings.hear_with(Engine::Whisper);
     }
     if let Some(engine) = change.engine {
-        settings.engine = engine;
-        settings.transcription_withdrawn = None;
+        settings.hear_with(engine);
     }
     match change.here {
         Some(Job::Transcribe) => settings.hear_here(),
