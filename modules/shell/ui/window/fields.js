@@ -525,17 +525,16 @@ function minutesRow(minutes, words, locked, hereChosen) {
   here.id = "minutes-offered";
   here.setAttribute("aria-labelledby", "minutes-title");
   const { llm_newer: newer, llm_offer: offer } = minutes;
-  if (newer || !minutes.llm_here) {
-    const model = newer?.file ?? minutes.llm_model;
-    const row = element("li", "row");
-    row.id = `row-${model}`;
-    Object.assign(row.dataset, { offered: model, by: "engine", name: modelSaid(model) });
-    if (newer ?? offer) row.dataset.bytes = (newer ?? offer).bytes;
-    const said = element("div", "said");
-    said.append(element("span", "name", row.dataset.name), element("span", "says", newer ? words.model_newer : words.offered_llm_good));
-    row.append(said, element("span", "state"));
-    here.append(row);
-  }
+  const writer = newer?.file ?? minutes.llm_model;
+  const row = element("li", "row");
+  row.id = `row-${writer}`;
+  row.hidden = minutes.llm_here && !newer;
+  Object.assign(row.dataset, { offered: writer, by: "engine", name: modelSaid(writer) });
+  if (newer ?? offer) row.dataset.bytes = (newer ?? offer).bytes;
+  const said = element("div", "said");
+  said.append(element("span", "name", row.dataset.name), element("span", "says", newer ? words.model_newer : words.offered_llm_good));
+  row.append(said, element("span", "state"));
+  here.append(row);
   here.append(...leftRows(minutes.llm_left, "engine", modelSaid));
   paintOffered(here.children);
   const draw = () => {
@@ -543,7 +542,7 @@ function minutesRow(minutes, words, locked, hereChosen) {
     // before one is set up.
     change.hidden = awayRadio.checked && !(savedWay === "online" && minutes.model);
     if (!change.hidden) way.querySelector(`[data-where=${hereRadio.checked ? "here" : "online"}] .model b`).after(change);
-    here.hidden = !hereRadio.checked || !here.children.length;
+    here.hidden = !hereRadio.checked || (row.hidden && !minutes.llm_left.length);
     away.hidden = !awayRadio.checked;
     setup.hidden = awayRadio.checked;
   };
