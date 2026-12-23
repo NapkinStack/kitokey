@@ -150,7 +150,9 @@ def models_left(now: dt.datetime) -> None:
               and [(row["id"], plain(row["size"]), row["chip"]) for row in gone] == [(f"row-{LEFT_VOICES[0]}", "100 ko", "Utilisé")], [got, gone])
         found = axe_violations(browser)
         check("axe: newer engines and those that left, French light, WCAG 2.2 A and AA, no violation (D241 c5)", found == [], found)
-        browser.execute_script("document.getElementById('voices-left').scrollIntoView({block: 'start'})")
+        # The toast of the minutes just written gone, and the page at rest: the minutes' block is what is looked at.
+        wait_for(browser, lambda b: not b.execute_script("return !!document.getElementById('toast')?.checkVisibility()"), 15)
+        browser.execute_script("document.getElementById('minutes-offered').scrollIntoView({block: 'center'})")
         shot_themed(browser, "ej-left-fr-light", "light")
 
         # The model in use: its deletion says what needs it and that it does not come back; « Annuler » keeps it.
