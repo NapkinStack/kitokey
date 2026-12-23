@@ -578,6 +578,14 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         check("a wrong sum: said in place, Try again, nothing of it kept (D143)",
               wrong and button(browser, "llm-fetch") == "Réessayer" and sorted(p.name for p in models.iterdir()) == [],
               [browser.execute_script(state), sorted(p.name for p in models.iterdir())])
+        cuts.append(1_200_000)
+        press(browser, "llm-fetch")
+        came = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#llm-fetch-cancel:not(:disabled)") and part.exists() and part.stat().st_size, 10)
+        press(browser, "llm-fetch-cancel")
+        back = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "button#llm-fetch:not(:disabled)"), 10)
+        check("a download that failed, asked for again then « Annuler »: offered as at first, why the one before failed said no more (D143, D222 1)",
+              came and back and button(browser, "llm-fetch") == "Télécharger le moteur" and "attendu" not in browser.execute_script(state),
+              [came, back, button(browser, "llm-fetch"), browser.execute_script(state)])
     # On a computer of 8 GB, no model named, cut then taken up: what comes is kept as the model « Recommandé » is there,
     # and named by the minutes.
     larger, smaller = LLM_MODEL, SMALLER_MODEL
