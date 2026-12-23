@@ -226,8 +226,8 @@ pub struct Window {
     /// What leaves with a service that transcribes: the context you wrote too (D223). Shows: an engine card, under its
     /// name. When: always. At most: about 45 characters. Placeholders: none.
     pub place_sound_leaves: &'static str,
-    /// What leaves with a service that writes the minutes (D223). Shows: an engine card, under its name. When: always.
-    /// At most: about 40 characters. Placeholders: none.
+    /// What leaves with a service that writes the minutes: the context you wrote too. Shows: an engine card, under its
+    /// name. When: always. At most: about 45 characters. Placeholders: none.
     pub place_text_leaves: &'static str,
     /// A service not set up yet, on its card (D223). Shows: an engine card, its button. When: a service or the person's own
     /// server not chosen. At most: about 20 characters. Placeholders: none.
@@ -525,7 +525,7 @@ pub fn window(language: Language) -> Window {
             place_online: "Online service or your server",
             place_nothing_leaves: "Nothing leaves this computer.",
             place_sound_leaves: "The meeting’s sound and its context leave.",
-            place_text_leaves: "Only the text leaves, never the sound.",
+            place_text_leaves: "The meeting’s text and its context leave.",
             place_set_up: "Set up…",
             place_add_service: "Add a service…",
             place_for_all: "This service will write the summaries of all your meetings, not just this one.",
@@ -704,7 +704,7 @@ pub fn window(language: Language) -> Window {
             place_online: "Service en ligne ou votre serveur",
             place_nothing_leaves: "Rien ne quitte cet ordinateur.",
             place_sound_leaves: "Le son et le contexte de la réunion partent.",
-            place_text_leaves: "Seul le texte part, jamais le son.",
+            place_text_leaves: "Le texte et le contexte de la réunion partent.",
             place_set_up: "Configurer…",
             place_add_service: "Ajouter un service…",
             place_for_all: "Ce service rédigera les comptes rendus de toutes vos réunions, pas seulement de celle-ci.",
