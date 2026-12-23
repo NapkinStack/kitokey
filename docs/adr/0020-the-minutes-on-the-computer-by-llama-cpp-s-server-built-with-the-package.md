@@ -215,8 +215,9 @@ The share of summaries of English texts that invent something, from
 | Gemma 4 12B | **absent** | enters: no gain in fidelity is claimed |
 
 Vectara asked the Qwen3 models through their maker's online service, not the quantised files Kitokey runs. No published
-figure was found of what these models invent in French, nor on minutes of meetings. The project has never run Qwen3-14B;
-the decider tried it, and it convinced them in French and in English, nothing being measured.
+figure was found of what these models invent in French, nor on minutes of meetings: EuroEval's *Hallucination Rate* is given
+for other models, and is « ? » for these five in both languages. The project has never run Qwen3-14B; the decider tried it,
+and it convinced them in French and in English, nothing being measured.
 
 Both Gemma are compatible with `kitokey-llm`, read in llama.cpp's sources at b12774 and in the files' headers: Google
 publishes them for llama.cpp; the engine knows their architecture and tokenizer, `gemma4`; its loader expects each of their
