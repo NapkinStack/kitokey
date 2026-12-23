@@ -29,6 +29,12 @@ FRAME = ("const seen = (e) => !!e && e.getClientRects().length > 0; const r = do
          " settings: seen(words) ? words.textContent : null, glyph: seen(s.querySelector('svg')), cut: [r, s].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.id)}")
 
 
+# The pane's width, and the tops of the two cards of each step that has a choice.
+PAIRS = ("const top = (e) => Math.round(e.getBoundingClientRect().top);"
+         " return [document.querySelector('.pane').clientWidth, [...document.querySelectorAll('#settings [role=tabpanel]:not([hidden]) .engine-cards.two')]"
+         ".map((g) => [...g.querySelectorAll('.engine-card')].map(top)).filter((t) => t.length === 2)]")
+
+
 def pixels(png: bytes) -> list[list[tuple[int, int, int]]]:
     """An element's own screenshot, 8 bits a channel, as its rows of colours: what is drawn, whatever the styles say."""
     at, data, head = 8, b"", None
@@ -114,6 +120,20 @@ def settings_menu_beside(now: dt.datetime) -> None:
                 print(f"        {short}, {theme}: the unchecked radio's ring {ratios['radio']}:1, the chosen tab's line {ratios['tab']}:1")
                 check(f"{short}, {theme}: a row's unchecked radio and the chosen tab's line at 3:1 at least on the drawn pixels (WCAG 2.2 SC 1.4.11)",
                       all(ratio >= 3 for ratio in ratios.values()), ratios)
+            # Each side of the width the column starts at, the pane 800 px: 1100 px is the window's first size.
+            to(browser, "listening")
+            sides = {}
+            for width, way in ((1100, "vertical"), (1080, "vertical"), (1070, "horizontal")):
+                browser.set_window_size(width, 800)
+                wait_for(browser, lambda b: (b.execute_script(MENU) or {}).get("said") == way, 5)
+                sides[width] = [browser.execute_script(MENU)["said"], *browser.execute_script(PAIRS)]
+                if width == 1100:
+                    shot_themed(browser, f"eh-menu-1100-{short}-light", "light")
+            check(f"{short}: the menu a column from a pane of 800 px, the window's first size included, a row under it; the two cards of a step side"
+                  " by side in each (D246, #944)",
+                  [sides[width][0] for width in sides] == ["vertical", "vertical", "horizontal"] and sides[1080][1] >= 800 > sides[1070][1]
+                  and all(pairs and all(top == other for top, other in pairs) for _, _, pairs in sides.values()), sides)
+            to(browser, "after")
             browser.set_window_size(420, 700)
             wait_for(browser, lambda b: (b.execute_script(MENU) or {}).get("said") == "horizontal", 5)
             narrow = browser.execute_script(MENU)

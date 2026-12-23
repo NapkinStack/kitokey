@@ -191,7 +191,7 @@ button.who:hover { text-decoration: underline; }
    anywhere: a folder's path, a model's id, a host; never a label's words (#782). */
 #settings { max-width: 720px; width: 100%; margin-inline: auto; }
 /* Its tabs in a column (components.css, `.tabs-beside`): its cards keep their 720 px beside them. */
-@container pane (min-width: 720px) { #settings { max-width: calc(180px + var(--sp-6) + 720px); } }
+@container pane (min-width: 800px) { #settings { max-width: calc(180px + var(--sp-6) + 720px); } }
 #settings code, .offered .name { overflow-wrap: anywhere; }
 /* A list's choice longer than its room — « … pas encore sur cet ordinateur » at 420 px — cut inside the list:
    WebKitGTK lays a menulist's whole text out past its box, and the page scrolled sideways; paint containment
@@ -219,6 +219,9 @@ button.who:hover { text-decoration: underline; }
 .said .name, .row > .name { font-weight: 600; }
 .says { color: var(--soft); font-size: 14px; margin: 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+/* Kitokey's language changes its own row's words: the list beside them and at their top, so that neither language moves it (#944). */
+.row:has(> #app-language) { align-items: flex-start; }
+.row:has(> #app-language) > .said { flex-basis: 240px; }
 /* A row that holds a model's download (D222): the control's own width kept, the words beside it giving way. */
 .row:has(.fetch) > .said { flex-basis: 160px; }
 .row > .state:has(.fetch) { flex: 0 1 26rem; margin-inline-start: auto; }
