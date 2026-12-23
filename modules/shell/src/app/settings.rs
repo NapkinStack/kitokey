@@ -196,11 +196,11 @@ pub(crate) struct VoicesNamed {
 }
 
 /// Here once its two files are, or those of an entry that left the list (D241).
-fn voices_model() -> VoicesModel {
+fn voices_model(service: bool) -> VoicesModel {
     VoicesModel {
         name: "3D-Speaker CAM++",
         here: voices_here().is_some(),
-        left: voices_gone(),
+        left: voices_gone(service),
     }
 }
 
@@ -358,7 +358,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         reminder: settings.reminder,
         single_keys: settings.single_keys,
         voices: settings.voices,
-        voices_model: voices_model(),
+        voices_model: voices_model(settings.voices_provider.is_some()),
         voices_service: settings
             .voices_provider
             .clone()

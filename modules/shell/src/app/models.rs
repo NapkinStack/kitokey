@@ -209,9 +209,11 @@ fn voices_gone_files() -> Vec<Vec<String>> {
     voices_listed().map_or_else(Vec::new, left)
 }
 
-/// The voices' models that left the list.
-pub(crate) fn voices_gone() -> Vec<LeftShown> {
-    let used = voices_here().map(|model| [model.segmentation, model.embedding]);
+/// The voices' models that left the list: none in use while a `service` tells the voices (D239).
+pub(crate) fn voices_gone(service: bool) -> Vec<LeftShown> {
+    let used = voices_here()
+        .filter(|_| !service)
+        .map(|model| [model.segmentation, model.embedding]);
     let used = |file: &String| used.as_ref().is_some_and(|used| used.contains(&models_folder().join(file)));
     let files = voices_gone_files();
     files.iter().map(|files| left_shown(files, files.iter().any(used))).collect()

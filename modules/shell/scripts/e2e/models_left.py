@@ -96,8 +96,8 @@ def models_left(now: dt.datetime) -> None:
     dialog = "return document.getElementById('ask-title')?.closest('dialog')?.querySelector('p').textContent ?? ''"
     plain = lambda text: re.sub(r"\s", " ", text)
 
-    def started(language: str) -> Window:
-        window = Window(meetings, language, 'reminder = false\nafter = "nothing"\n')
+    def started(language: str, more: str = "") -> Window:
+        window = Window(meetings, language, 'reminder = false\nafter = "nothing"\n' + more)
         window.env.update(env, KITOKEY_LLM=str(engine), KITOKEY_VOICES=str(teller), KITOKEY_LLM_PUBLISHED=named[LLM_MODEL],
                           KITOKEY_VOICES_PUBLISHED=f"{named['newer-seg.onnx']};{named['newer-emb.onnx']}")
         return window
@@ -188,6 +188,14 @@ def models_left(now: dt.datetime) -> None:
         check("the earlier one deleted from the keyboard: what it frees, « Annuler » focused first, its file and its row gone, the focus on the page (D222, D241 c5)",
               said == "Cela libère 200 ko. Vous ne pourrez plus le télécharger." and held == "cancel" and not (models / LEFT_MODEL).exists()
               and browser.execute_script(rows, "minutes-offered") == [] and focus != "body", [said, held, focus])
+
+    # A service tells the voices (D239): no newer engine said beside it, the earlier files here and in use by no one.
+    with started("en_US.UTF-8", 'voices_provider = "https://voices.example/v1"\nvoices_model = "m-diarize"\nvoices_agreed = "voices.example"\n') as browser:
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.execute_script(rows, "voices-left"), 10)
+        got, gone = browser.execute_script(voices), browser.execute_script(rows, "voices-left")
+        check("the voices told by a service: no newer engine said, the earlier files shown, not in use, still deletable (D241 c5, D239)",
+              got["says"] == "" and got["offered"] is None and [(row["says"], row["chip"], len(row["buttons"])) for row in gone] == [("No longer offered", None, 1)], [got, gone])
 
     # In English, the voices' own: the newer files downloaded, then the earlier two deleted as one.
     with started("en_US.UTF-8") as browser:

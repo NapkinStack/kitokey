@@ -705,7 +705,8 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
         .collect();
     let settings = shell.settings();
     let (voices_newer, voices_offer) = if voices_here().is_some() {
-        (voices_offer(&shell), None)
+        // A service tells the voices: no newer model is offered beside it (D239).
+        (voices_offer(&shell).filter(|_| settings.voices_provider.is_none()), None)
     } else {
         (None, voices_offer(&shell))
     };
