@@ -359,13 +359,12 @@ sleep 60"#,
     let answered = pressed.elapsed();
     assert!(matches!(ended, Made::Failed(_)), "{ended:?}");
     assert!(answered <= Duration::from_secs(2), "{answered:?}");
-    // The KILL sent, the child is gone once the kernel has delivered it and the process is reaped:
-    // a moment after the answer on a loaded machine (#845). Waited for as a state, within half a second.
-    let killed = std::time::Instant::now();
-    while !gone(&child) && killed.elapsed() < Duration::from_millis(500) {
+    // The child is gone by the KILL that ends the grace, which the answer does not wait for, and once the kernel has
+    // reaped it (#845): waited for as a state, within the two seconds « Annuler » promises, counted from the press (D92).
+    while !gone(&child) && pressed.elapsed() < Duration::from_secs(2) {
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert!(gone(&child), "its child, deaf to TERM, still runs half a second after the answer");
+    assert!(gone(&child), "its child, deaf to TERM, still runs two seconds after the press");
 }
 
 #[test]

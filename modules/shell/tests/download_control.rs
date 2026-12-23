@@ -169,7 +169,8 @@ fn a_fetch_asked_is_taken_before_the_page_is_answered() {
 fn the_time_left_is_measured_on_this_fetch_never_on_the_one_before() {
     // D143: refused, then asked again: its speed counted from the refused one's start said « environ 23 s » for three.
     let script = r#"
-const src = require("fs").readFileSync(process.argv[1], "utf8");
+// A Windows checkout ends its lines in CRLF.
+const src = require("fs").readFileSync(process.argv[1], "utf8").replace(/\r\n/g, "\n");
 const cut = (from, to = "\n}\n") => { const at = src.indexOf(from), end = src.indexOf(to, at); if (at < 0 || end < 0) throw new Error("no " + from); return src.slice(at, end) + "\n}\n"; };
 const page = new Function("clock", `
   let makings = null, paintLast = null, lastFetching = null, fetchSpeed = null;
