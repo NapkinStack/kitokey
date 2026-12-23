@@ -255,13 +255,13 @@ deliverables:
       - "Given a minutes model or the voices' files on disk, when the list no longer recommends them and what it recommends is not whole on disk, then the step still runs with the ones on disk, the settings their entry gave kept with them, nothing waits and nothing is fetched without a gesture; once the new one is whole, the next meeting is made with it; held by the shell's tests and the e2e, red on main today"
       - "Given that a newer model is recommended and not here, when Settings' engines are drawn, then the step's block says once that a newer model is available, with its size and D222's download control, and a model file that left the list is shown with its size and can be deleted as D222 says, in both languages and by keyboard, axe-core finding no violation; held by the e2e and `tests/words.rs`, red on main today"
   - id: D242
-    title: "The minutes on this computer are written by models of the 2026 generation: Qwen3.5-4B, Gemma 4 12B or Gemma 4 26B-A4B, by the computer's memory"
+    title: "The minutes on this computer are written by Qwen3-4B, Gemma 4 12B or Gemma 4 26B-A4B, by the computer's memory"
     module: shell
-    state: ready          # entered 2026-12-22, decided by the decider: models of the latest generation, chosen for the users' computers; by the list alone, after D241
+    state: ready          # entered 2026-12-22, decided by the decider: models of the latest generation, chosen for the users' computers; by the list alone, after D241; amended 2026-12-23, decided by the decider: quality is read in published benchmarks, 8 GB keeps Qwen3-4B
     acceptance:
-      - "Given the signed list, when it is read, then its minutes models on this computer are Qwen3.5-4B, Gemma 4 12B QAT and Gemma 4 26B-A4B QAT, no Qwen3 among them, each with the bytes and the SHA-256 of its table row in this cycle, an address that names its revision and never `main`, and the memory it needs; the pull request changes no file of `src/` nor `ui/`; held by the registry's tests, which refuse a minutes model whose address names no revision, red on main today, and the sheet reading the diff"
-      - "Given a computer that reports 8, 16, 24 or 32 GB, when « Recommended » is read, then it is Qwen3.5-4B at 8 GB, Gemma 4 12B at 16 and 24 GB, and Gemma 4 26B-A4B at 32 GB; given a model file the store signs but does not hold (HTTP 404), then it comes from Hugging Face and no screen says so; held by the shell's tests, the memory and the hosts stood in"
-      - "Given the repository's three invented meetings (`modules/platform/bench/meeting.txt`, and the French and English examples of `modules/shell/scripts/example.py`) as transcripts, when `kitokey-summary` and `kitokey-llm` write each one's minutes with the three new models and with Qwen3-8B, on any machine, a rented one included, then a table in the pull request gives for each the facts wrong or invented (a name, a number, a date, a decision, an owner), the decisions and tasks missing, and the words in another language; a model that fails to write one, or invents more than Qwen3-8B over the three, does not enter the list and the decider is told; the time taken is not judged; held by the sheet, read before the list is signed"
+      - "Given the signed list, when it is read, then its minutes models on this computer are Qwen3-4B, Gemma 4 12B QAT and Gemma 4 26B-A4B QAT, neither Qwen3-8B nor Qwen3-14B among them, each with the bytes and the SHA-256 of its table row in this cycle, an address that names its revision and never `main`, and its row's `memory`; the pull request changes no file of `src/` nor `ui/`; held by the registry's tests, which refuse a minutes model whose address names no revision, red on main today, and the sheet reading the diff"
+      - "Given a computer that reports 8, 16, 24 or 32 GB, when « Recommended » is read, then it is Qwen3-4B at 8 GB, Gemma 4 12B at 16 and 24 GB, and Gemma 4 26B-A4B at 32 GB; given a model file the store signs but does not hold (HTTP 404), then it comes from Hugging Face and no screen says so; held by the shell's tests, the memory and the hosts stood in"
+      - "Given the pull request, when it is read, then a table gives, for each model of the list and each it replaces, what published benchmarks say of its summaries, each figure with its source and date, and names each model a benchmark does not hold; given the invented meeting `modules/platform/bench/meeting.txt` as a transcript, when `kitokey-llm` is started with each model new to the list, Gemma 4 12B and Gemma 4 26B-A4B, on any machine that holds it, and `kitokey-summary` asks it once, then complete minutes in the form of `minutes/v1` are written; neither their quality nor the time taken is judged; a model not run is said « not run », never passed, and does not enter the list; held by the sheet, read before the list is signed"
       - "Given the merge, when the documents that name the minutes' model are read, then ADR-0020 carries the amendment said in this cycle's notes, the stores' listings, `docs/support.md` and `modules/install/README.md` say the new models and sizes, and the licences « À propos » opens name the two models' licence, Apache-2.0; held by the sheet's scenario that reads them"
   - id: D243
     title: "Qwen3's own settings are sent to Qwen3 alone, so that a later Qwen takes those the list gives"
@@ -400,7 +400,7 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 | M1 | D243 | summary | Qwen3's settings for Qwen3 alone | 40 lines |
 | M2 | D241a | shell | the kept list, its fields, the tests by rule | 750 lines, about 20 files |
 | M3 | D241b | shell | the model that leaves: it serves, the newer one is said, the old one deleted | 500 lines, about 15 files |
-| M4 | D242 | shell | the three models, the minutes read before signing, the documents | 350 lines, most of them documents |
+| M4 | D242 | shell | the three models, the published benchmarks, one run of each new model, the documents | 350 lines, most of them documents |
 | F | D246 | shell | Settings' menu in a column, the sidebar's words, the stores' last shots | 400 lines, about 15 files, the shots apart |
 
 Order: D202, D208 and D130, carried from cycle 18 with their pull requests open, merge first, before R1 or R splits a
@@ -644,11 +644,15 @@ file, and the old one can no longer be deleted from Settings.
 - **D243 is apart because a deliverable has one module.** `modules/summary/src/provider.rs` sends Qwen3's sampling to
   every name that holds « qwen3 », Qwen3.5's too, and a request's values win over the engine's. About 40 lines.
 
-**The three models of D242**, read at the source on 2026-12-22, no model downloaded:
+**D242 amended on 2026-12-23**, decided by the decider: the quality of a model is read in published benchmarks, and the
+project measures none; a new model is only shown to work. 8 GB keeps Qwen3-4B, and Qwen3.5-4B does not enter: its family
+invents more in the one benchmark found (below).
+
+**The three models of D242**, read at the source on 2026-12-22, Qwen3-4B on 2026-12-23:
 
 | Model | File, at its revision | Bytes | SHA-256 | Licence |
 |---|---|---|---|---|
-| Qwen3.5-4B [2] | `unsloth/Qwen3.5-4B-GGUF`, `e87f176479d0855a907a41277aca2f8ee7a09523`, `Qwen3.5-4B-Q4_K_M.gguf` | 2,740,937,888 | `00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4` | Apache-2.0 [5] |
+| Qwen3-4B [2], in the list already | `Qwen/Qwen3-4B-GGUF`, `bc640142c66e1fdd12af0bd68f40445458f3869b`, `Qwen3-4B-Q4_K_M.gguf` | 2,497,280,256 | `7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5` | Apache-2.0 [5] |
 | Gemma 4 12B QAT [3] | `google/gemma-4-12B-it-qat-q4_0-gguf`, `29d097773436b69ff9feafd636ab4cf873786537`, `gemma-4-12b-it-qat-q4_0.gguf` | 6,975,879,296 | `93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b` | Apache-2.0 [6] |
 | Gemma 4 26B-A4B QAT [4] | `google/gemma-4-26B-A4B-it-qat-q4_0-gguf`, `d1c082be9cf3c8a514acf63b8761f4b41935842e`, `gemma-4-26B_q4_0-it.gguf` | 14,439,363,584 | `3eca3b8f6d7baf218a7dd6bba5fb59a56ee25fe2d567b6f5f589b4f697eca51d` | Apache-2.0 [6] |
 
@@ -658,26 +662,45 @@ the whole meeting, and a window of 1,536 places for the others.
 
 | Model | File | Context (bytes a token, then the window) | With 3 GB more | `memory` in the list | « Recommended » | First download [7] | Comes from |
 |---|---|---|---|---|---|---|---|
-| Qwen3.5-4B | 2.74 GB | 1.34 GB (32,768), and 0.05 GB of fixed state | 7.2 GB | 7.2 GB | 8 GB | 3.6 GB | Hugging Face |
-| Gemma 4 12B | 6.98 GB | 0.67 GB (16,384), 0.50 GB | 11.2 GB | 11.2 GB | 16 and 24 GB | 7.9 GB | R2 |
+| Qwen3-4B | 2.50 GB | 6.04 GB (147,456) | 11.6 GB | 11.6 GB | 8 GB | 3.4 GB | Hugging Face |
+| Gemma 4 12B | 6.98 GB | 0.67 GB (16,384), 0.50 GB | 11.2 GB | 12.0 GB | 16 and 24 GB | 7.9 GB | R2 |
 | Gemma 4 26B-A4B | 14.44 GB | 0.84 GB (20,480), 0.31 GB | 18.6 GB | 26.0 GB | 32 GB and more | 15.3 GB | Hugging Face, decided |
+
+**The 12B's `memory` is above its calculation on purpose** *(framer, to confirm)*. « Recommended » is the largest model whose
+`memory` the computer holds and, below them all, the one with the smallest `memory` (`registry::recommended`). At 11.2 GB
+the 12B would be that smallest one, under Qwen3-4B's 11.6, and a computer with 8 GB would be given the 12B. At 12.0 it is
+Qwen3-4B, whose entry keeps its context and its `memory`.
+
+**What 8 GB does not hold.** Qwen3-4B keeps 147,456 bytes a token, 4.5 times Qwen3.5-4B's. The engine is started for
+the meeting's length, not for the whole context: a 37-minute meeting asks for 32,768 tokens, so 4.8 GB, and 10.3 GB with
+its file and the 3 GB (calculated). A computer with 8 GB then writes to its disk, and is slow. It is so today, since D226.
 
 The 26B's `memory` is above its calculation on purpose *(framer, to confirm)*: a computer sold with 24 GB reports up to
 25.8, and keeps the 12B, so that the person's other programs keep their room. The 26B stays theirs to choose there.
 
-- **No engine update is needed.** Checked in llama.cpp's own sources at b12774, the build Kitokey ships: it knows both
-  architectures, `gemma4` and `qwen35` [8], and its Gemma 4 loader asks for each of the 658 tensors the 26B's exact file
+- **No engine update is needed.** Checked in llama.cpp's own sources at b12774, the build Kitokey ships: it knows
+  `gemma4` [8], Qwen3 is what it runs today, and its Gemma 4 loader asks for each of the 658 tensors the 26B's exact file
   names in its header, experts and their scales included, at the same shapes. Checked by reading: nothing was run, and the
-  minutes read before signing are its first run.
+  third criterion's run is its first.
 - **R2 holds 8.15 GB**: Gemma 4 12B, the two Whisper files (874,188,075 and 264,464,607 bytes) and the voices' two
-  (34,274,078): 8,148,806,056 bytes. With Qwen3.5-4B it would be 10.89 GB, over the 10 allowed.
-- **No public measure of how faithful minutes are in French was found.** In English, the share of summaries that
-  invent something, on [Vectara's leaderboard](https://github.com/vectara/hallucination-leaderboard) of 2026-11-30, is 4.8 %
-  for Qwen3-8B, 5.7 % for Qwen3-4B, 5.2 % for Gemma 4 26B-A4B and 10.5 to 12.1 % for the larger Qwen3.5; the 12B and
-  Qwen3.5-4B are not in it. So the gain is in memory, context and generation; no gain in fidelity is claimed, and
-  Qwen3.5-4B is the one to read most closely. Hence the third criterion, the smallest gate that is still useful: twelve
-  minutes, read once. If Qwen3.5-4B fails it, 8 GB keeps Qwen3-4B until another is found *(framer, to confirm)*.
-- **Qwen publishes no GGUF of Qwen3.5-4B**; the file is Unsloth's conversion *(framer, to confirm)*. Google's two are its own.
+  (34,274,078): 8,148,806,056 bytes. With Qwen3-4B it would be 10.65 GB, over the 10 allowed:
+  Hugging Face serves it, as today.
+- **What published benchmarks say.** [Vectara's leaderboard](https://github.com/vectara/hallucination-leaderboard) of
+  2026-11-30, read again on 2026-12-23: the share of summaries, of English texts, that invent something.
+
+  | Model | Share | Its place in D242 |
+  |---|---|---|
+  | Qwen3-8B | 4.8 % | leaves the list |
+  | Gemma 4 26B-A4B | 5.2 % | 32 GB and more |
+  | Qwen3-14B | 5.4 % | leaves the list |
+  | Qwen3-4B | 5.7 % | 8 GB |
+  | Gemma 4 31B | 7.4 % | not offered; the 12B's nearest larger relative |
+  | Qwen3.5, from 27B to 122B, and its two online models | 10.5 to 12.1 % | not offered |
+  | **Gemma 4 12B, Qwen3.5-4B** | **absent** | 16 and 24 GB; not offered |
+
+  So no gain in fidelity is claimed: the 12B takes Qwen3-8B's place without a figure of its own, for its memory and its
+  generation. No benchmark of minutes or summaries in French was found that holds any of these models.
+- **Publishers**: the two Gemma files are Google's own, Qwen3-4B's is Qwen's.
 - **ADR-0020's amendment** is written in D242's pull request, since #1821 changes that record now: the list's three
   models, their publishers, the memory table above and the one request at a time replace its three Qwen3 of 2026-12-22.
   D226's criteria stay as they are delivered: the choice by memory is theirs, the names were of that day.
@@ -689,17 +712,17 @@ The 26B's `memory` is above its calculation on purpose *(framer, to confirm)*: a
   coordinator's proposal)*: an engine at b12969 or later, the first with
   [its support](https://github.com/ggml-org/llama.cpp/pull/33626), checked on the three systems; and its
   [reported defect in French](https://github.com/ggml-org/llama.cpp/issues/34491) (wrong agreements, a missing verb, words
-  of other languages; open, not confirmed by the maintainers) closed, or not found in the same minutes read before signing.
+  of other languages; open, not confirmed by the maintainers) closed.
 - **Voxtral 3 for online transcription**, before OpenAI's `whisper-1` stops on 2027-02-26: #1802, next to D240 in the
   same module. It is code, so it needs a deliverable: the next framing's, after D240 and before that date.
 
 Sources: [1] [`arg.cpp`](https://github.com/ggml-org/llama.cpp/blob/b12774/common/arg.cpp),
 [`server.cpp`](https://github.com/ggml-org/llama.cpp/blob/b12774/tools/server/server.cpp) and
 [`common.cpp`](https://github.com/ggml-org/llama.cpp/blob/b12774/common/common.cpp) at b12774 ·
-[2] [file](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/tree/e87f176479d0855a907a41277aca2f8ee7a09523) ·
+[2] [file](https://huggingface.co/Qwen/Qwen3-4B-GGUF/tree/bc640142c66e1fdd12af0bd68f40445458f3869b) ·
 [3] [file](https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/tree/29d097773436b69ff9feafd636ab4cf873786537) ·
 [4] [file](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf/tree/d1c082be9cf3c8a514acf63b8761f4b41935842e) ·
-[5] [Qwen's page](https://huggingface.co/Qwen/Qwen3.5-4B) · [6] [Google's licence page](https://gemma.ai/resources/apache-2/) ·
+[5] [Qwen's page](https://huggingface.co/Qwen/Qwen3-4B) · [6] [Google's licence page](https://gemma.ai/resources/apache-2/) ·
 [7] with the default Whisper model and the voices' files ·
 [8] [`llama-arch.cpp`](https://github.com/ggml-org/llama.cpp/blob/b12774/src/llama-arch.cpp) and
 [`gemma4.cpp`](https://github.com/ggml-org/llama.cpp/blob/b12774/src/models/gemma4.cpp) at b12774.
@@ -789,9 +812,9 @@ raised to the 3:1 that the cards already keep (#1310). The row's own border, at 
 | this cycle | the decider | approve, on the forge, the pull request that closes cycle 18 and starts this one (#1727); PDR-0012, PDR-0013, ADR-0025, the four records they amend and security rule 1 were approved with #1710 |
 | D202 | the decider | later, on your word: record a real call of three or more people, give the number, and say in #129 whether the voices read right |
 | D218 | the decider | read the mock-up the coordinator sends and answer in its pull request: accepted, or what to change; nothing that draws a screen is built before |
-| D221, D224, D226 | the decider | once the author pushes a changed `modules/shell/registry/models.json`, sign it in your own terminal with the command the author gives in the pull request, as for D200's list; put each new model file in the bucket with the upload script the coordinator hands you, but not D226's Qwen3-4B and Qwen3-14B: with them the bucket passes 10 GB, and Hugging Face serves them until D242 |
+| D221, D224, D226 | the decider | once the author pushes a changed `modules/shell/registry/models.json`, sign it in your own terminal with the command the author gives in the pull request, as for D200's list; put each new model file in the bucket with the upload script the coordinator hands you, but not D226's Qwen3-4B and Qwen3-14B: with them the bucket passes 10 GB, and Hugging Face serves them |
 | D239 | the decider | before the release that carries it, on that release's test build: *Settings* → *Engines* → *Voices* → « Online service or your server », choose OpenRouter or Mistral, paste your key, choose a model, read the warning and accept it; record a call of about ten minutes with two people or more who agreed, give their number, and say in #129 which service and model it was and whether the voices read right |
-| D242 | the decider | once its pull request shows the minutes read, in this order: (1) in the signing worker, take the `Qwen3-` files off its list of files; (2) in Cloudflare, *R2* → `kitokey-models`, delete those files, before anything is added; (3) upload `gemma-4-12b-it-qat-q4_0.gguf` alone, with the upload script the coordinator hands you; (4) add that name to the worker's list; (5) in your own terminal, at the pull request's head: `minisign -Sm modules/shell/registry/models.json -s ~/.minisign/kitokey-models.key`, and give the coordinator the `.minisig` file. Between (1) and (4), Hugging Face serves what is asked |
+| D242 | the decider | once its pull request shows the benchmarks' table and each new model's run, in this order: (1) in the signing worker, take the `Qwen3-` files off its list of files, Qwen3-4B's too: Hugging Face serves it; (2) in Cloudflare, *R2* → `kitokey-models`, delete those files, before anything is added; (3) upload `gemma-4-12b-it-qat-q4_0.gguf` alone, with the upload script the coordinator hands you; (4) add that name to the worker's list; (5) in your own terminal, at the pull request's head: `minisign -Sm modules/shell/registry/models.json -s ~/.minisign/kitokey-models.key`, and give the coordinator the `.minisig` file. Between (1) and (4), Hugging Face serves what is asked |
 | D229 | the decider | in [Partner Center](https://partner.microsoft.com/dashboard), Kitokey → *Start your submission* → *Packages*: upload the MSIX attached to the release; *Pricing and availability* → *Visibility* → *Private audience* → *Create a new group* with each tester's personal Microsoft account address; submit; once published, send testers the link of *App identity* → *URL if your app is only visible to certain people* |
 | D140 | the decider | say to the coordinator whether Apple validated the developer account; once it is: in App Store Connect, *Users and Access* → *Integrations* → *App Store Connect API* → generate a key (role App Manager), and give the key, the distribution certificate and the provisioning profile as the repository secrets D134 names; then *TestFlight* → a group of internal testers |
 | D229, D140, D231 | the testers | install from the private link or TestFlight, record a real call, check the minutes come with nothing installed, and answer in #482 (Windows) or #426 (Mac) |
