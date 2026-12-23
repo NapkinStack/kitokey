@@ -72,6 +72,7 @@ fn the_settings_file_keeps_each_destination_by_name_and_kind_and_never_its_addre
         name: "#équipe".into(),
         kind: Kind::Slack,
         shown: destinations::shown("https://hooks.example/services/made-up-secret-7f3a"),
+        set_up: "2026-11-20T08:00:00.000+01:00".into(),
     });
     settings::write(&file, &chosen).unwrap();
     let text = std::fs::read_to_string(&file).unwrap();
@@ -106,6 +107,7 @@ fn a_name_already_kept_is_refused_its_address_untouched_and_one_removed_leaves_t
         name: name.into(),
         kind: Kind::Discord,
         shown: "hooks.example/…7f3a".into(),
+        set_up: String::new(),
     };
     let mut kept = Vec::new();
     destinations::add(&mut kept, one("#kept"), "https://hooks.example/first").unwrap();

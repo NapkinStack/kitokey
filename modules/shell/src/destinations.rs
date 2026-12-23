@@ -45,6 +45,10 @@ pub struct Destination {
     pub kind: Kind,
     /// Its address as it is shown: `shown`'s.
     pub shown: String,
+    /// When it was set up, to the millisecond: tells it from one removed that had its name (#1161). Empty, set up before
+    /// this was kept.
+    #[serde(default)]
+    pub set_up: String,
 }
 
 /// A destination's name as the user typed it: one line, trimmed, 1 to 40 characters.

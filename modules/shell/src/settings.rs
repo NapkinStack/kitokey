@@ -772,6 +772,7 @@ pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
                 table["name"] = toml_edit::value(destination.name.as_str());
                 table["kind"] = toml_edit::value(destination.kind.as_str());
                 table["shown"] = toml_edit::value(destination.shown.as_str());
+                table["set_up"] = toml_edit::value(destination.set_up.as_str());
                 tables.push(table);
             }
             document["destinations"] = Item::ArrayOfTables(tables);
