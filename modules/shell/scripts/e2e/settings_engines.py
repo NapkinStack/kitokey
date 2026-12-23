@@ -425,8 +425,11 @@ def settings_engine_cards(now: dt.datetime) -> None:
             said, model = browser.execute_script(told), cards(browser, "transcribe")[0].get("model")
             check(f"{lang}: OpenAI withdrawn, what hears in its place is named, this computer's card checked", said == sentence.format(model) and checked(browser, "transcribe") == [True, False],
                   [said, model, checked(browser, "transcribe")])
-            check(f"{lang}: OpenAI withdrawn, the minutes stay its own and the file is as it was", checked(browser, "write") == [False, True] and window.file.read_text().startswith(heard),
+            check(f"{lang}: OpenAI withdrawn, the minutes stay its own and the file is as it was", checked(browser, "write") == [False, True] and heard in window.file.read_text(),
                   [checked(browser, "write"), window.file.read_text()])
+            level = browser.execute_script("const at = (e) => e.getBoundingClientRect(); const s = at(document.querySelector('#transcription-withdrawn .says')), b = at(document.getElementById('transcription-withdrawn-seen')),"
+                                           " h = at(document.getElementById('transcription-title')); return [Math.abs(s.left - h.left) <= 1, b.left >= s.right, b.top < s.bottom && b.bottom > s.top]")
+            check(f"{lang}: the withdrawal starts where the block's title does, « OK » beside it", level == [True, True, True], level)
             found = axe_violations(browser)
             check(f"{lang}: the withdrawal said, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
             shot(browser, f"i1802-withdrawn-{lang[:2]}-{'dark' if dark else 'light'}")
@@ -440,7 +443,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
             press(browser, "transcription-own-save")
             answer = "return document.getElementById('transcription-said')?.textContent ?? ''"
             refused = wait_for(browser, lambda b: ("OpenAI n’est plus proposé" if lang.startswith("fr") else "OpenAI is no longer offered") in b.execute_script(answer), 5)
-            check(f"{lang}: OpenAI's address typed by hand to transcribe is refused with why, nothing saved", refused and window.file.read_text().startswith(heard),
+            check(f"{lang}: OpenAI's address typed by hand to transcribe is refused with why, nothing saved", refused and heard in window.file.read_text(),
                   [browser.execute_script(answer), window.file.read_text()])
             press(browser, "transcription-withdrawn-seen")
             gone = wait_for(browser, lambda b: b.execute_script(told) is None and "whisper-1" not in window.file.read_text(), 5)

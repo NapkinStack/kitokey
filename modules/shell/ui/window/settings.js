@@ -191,7 +191,8 @@ function showSettings(shown, minutes, words, engines = null) {
   withdrawn.hidden = !shown.transcription_withdrawn;
   if (shown.transcription_withdrawn) {
     const [says, seen] = words.transcription_withdrawn;
-    const withdrawnSaid = element("p", "note warn", fill(says, shown.transcription_withdrawn, spoken(file)));
+    const withdrawnSaid = element("div", "said");
+    withdrawnSaid.append(element("span", "says", fill(says, shown.transcription_withdrawn, spoken(file))));
     withdrawnSaid.setAttribute("role", "status");
     const withdrawnSeen = guidedButton("transcription-withdrawn-seen", seen, locked);
     withdrawnSeen.classList.add("small");
