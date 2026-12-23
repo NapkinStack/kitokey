@@ -17,6 +17,8 @@ pub(crate) fn minutes_asked(app: AppHandle, shell: State<'_, Shell>, name: Strin
 pub(crate) fn voices_given(app: AppHandle, shell: State<'_, Shell>, name: String, hint: u32) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
     let on = shell.settings().voices;
+    // Said while its transcript is made too: a gesture (D239).
+    voices_gesture(&shell, &folder);
     // Kept before the page is answered, the run on another number stopped: the page drawn again says it at once.
     shell
         .voices
@@ -51,13 +53,13 @@ pub(crate) fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option
     }
 }
 
-/// The voices step's run started, its model here — registered among those running before it is no longer said on its
+/// The voices step's run started, a service chosen or its model here — registered among those running before it is no longer said on its
 /// way.
 pub(crate) fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, on: bool) -> std::io::Result<()> {
-    let model = voices_here();
-    match (given, &model) {
-        (Some(hint), _) => shell.voices.given(folder, hint, model.as_ref(), on).map(drop),
-        (None, Some(model)) => shell.voices.written(folder, model, on).map(drop),
+    let teller = voices_teller(shell, folder);
+    match (given, &teller) {
+        (Some(hint), _) => shell.voices.given(folder, hint, teller.as_ref(), on).map(drop),
+        (None, Some(teller)) => shell.voices.written(folder, teller, on).map(drop),
         (None, None) => Ok(()),
     }
 }
@@ -69,10 +71,13 @@ pub(crate) fn voices_caught_up(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         let _one = ONE.lock().unwrap();
-        let Some(model) = voices_here() else { return };
         let shell = app.state::<Shell>();
         for listed in sessions::list(&shell.settings().sessions, None) {
             if !telling::waits(&listed.folder, shell.settings().voices) {
+                continue;
+            }
+            // A service's, no gesture made since it was chosen: its page offers it, nothing leaves (D239).
+            if !voices_teller(&shell, &listed.folder).is_some_and(|teller| shell.voices.may(&listed.folder, &teller)) {
                 continue;
             }
             // Free twice in a row: between a recording's end and its transcript's start, nothing says it runs.
@@ -81,7 +86,11 @@ pub(crate) fn voices_caught_up(app: &AppHandle) {
                 std::thread::sleep(Duration::from_millis(500));
                 free = if voices_held(&shell) { 0 } else { free + 1 };
             }
-            match shell.voices.written(&listed.folder, &model, shell.settings().voices) {
+            // Read again: said confidential, or another service chosen, while it waited.
+            let Some(teller) = voices_teller(&shell, &listed.folder) else {
+                continue;
+            };
+            match shell.voices.written(&listed.folder, &teller, shell.settings().voices) {
                 Ok(Some(told)) => drop(told.recv()),
                 Ok(None) => {}
                 Err(error) => tracing::error!(detail = %error, "shell.voices_not_started"),
@@ -103,6 +112,34 @@ fn voices_held(shell: &Shell) -> bool {
             .iter()
             .any(|(folder, again, _)| may_begin(&settings, folder, again.as_ref()))
         || !shell.voices.running().is_empty()
+}
+
+/// A gesture made on the meeting, for the service chosen now (D239): its voices may be told by it, once.
+pub(crate) fn voices_gesture(shell: &Shell, folder: &Path) {
+    shell.voices.gesture(folder, shell.settings().voices_provider.as_deref());
+}
+
+/// The hosts a meeting's sound left to for its voices: the one that told them, and the one it began to leave to since
+/// Kitokey started — none of them this computer.
+pub(crate) fn voices_left(shell: &Shell, folder: &Path) -> Vec<confidential::Left> {
+    let began = shell
+        .voices
+        .sent(folder)
+        .filter(|host| !providers::local(&format!("http://{host}")))
+        .map(|host| confidential::Left { what: What::Sound, host });
+    telling::left(folder).into_iter().chain(began).collect()
+}
+
+/// Who tells a meeting's voices now: the service the settings chose, with its key, unless the meeting is confidential or
+/// said to be told here; else the model on this computer, none while its files are not here.
+pub(crate) fn voices_teller(shell: &Shell, folder: &Path) -> Option<telling::Teller> {
+    if !shell.voices_told_here.lock().unwrap().contains(folder)
+        && let Some(service) = telling::service(&shell.settings(), folder)
+    {
+        let key = providers::host(&service.provider).and_then(|host| keys::key(&telling::key_account(&host)).ok().flatten());
+        return Some(telling::Teller::Service(telling::Service { key, ..service }));
+    }
+    voices_here().map(telling::Teller::Here)
 }
 
 /// The voices step's model, both its files here.
