@@ -129,7 +129,7 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   const mentioned = actionRows(body, words, read.actions);
   lineTimes(body, session, transcript, words);
   card.append(body);
-  datesOffer(card, mentioned, session, transcript, words);
+  datesOffer(card, mentioned, read.made, session, transcript, words);
   return card;
 }
 
@@ -139,7 +139,7 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
 // Granola, Otter and Fireflies list actions and leave their dates as words; Gmail and Apple Mail detect a date
 // in a message and offer to make an event of it, one at a time: here the same, the date said in full, its passage
 // beside it, the user choosing.
-function datesOffer(card, mentioned, session, transcript, words) {
+function datesOffer(card, mentioned, made, session, transcript, words) {
   if (mentioned.length === 0) return;
   // In the meeting's bar of actions (D121), « Agenda » and its count, before « Plus »: its words and a calendar.
   const button = actionButton("calendar", words.meeting_dates, "dates-open");
@@ -163,7 +163,7 @@ function datesOffer(card, mentioned, session, transcript, words) {
       button.append(" ", element("span", "count", String(count)));
     })
     .catch(() => {});
-  button.addEventListener("click", () => datesPanel(mentioned, session, transcript, words, button));
+  button.addEventListener("click", () => datesPanel(mentioned, made, session, transcript, words, button));
 }
 
 // What was said where an action was set: the segments from its second, two at most.
@@ -173,7 +173,7 @@ function passageAt(transcript, second) {
   return said.length ? said.join("\n") : null;
 }
 
-function datesPanel(mentioned, session, transcript, words, back) {
+function datesPanel(mentioned, made, session, transcript, words, back) {
   const name = nameOf(session);
   const dialog = element("dialog", "check-sound dates");
   dialog.id = "dates";
@@ -240,7 +240,10 @@ function datesPanel(mentioned, session, transcript, words, back) {
     said.hidden = true;
     const to = await window.__TAURI__.core.invoke("dates_file_chosen", { name }).catch(() => null);
     if (!to) return;
-    const dates = ticked().map(({ date, action, passage }) => ({ id: `a${action.place}`, date, what: action.what, who: action.who, passage }));
+    // The action's row and when its summary was made (#1860): saved twice, the same event; the summary made again, its
+    // rows are other actions, and none takes the event of one before.
+    const making = Date.parse(made ?? "") || 0;
+    const dates = ticked().map(({ date, action, passage }) => ({ id: `a${action.place}-${making}`, date, what: action.what, who: action.who, passage }));
     try {
       await window.__TAURI__.core.invoke("dates_ics", { name, to, dates });
       // A file written elsewhere (#1472's rule): the dialog closed, its work done, then said by the toast — a modal's

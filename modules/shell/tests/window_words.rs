@@ -189,6 +189,45 @@ fn the_former_engine_cards_are_gone() {
     }
 }
 
+/// D239: what leaves for the voices is the call's sound, never the microphone's; the warning read before it says whose
+/// voices it is, that a name never goes, who gets it behind OpenRouter, and what Kitokey cannot promise.
+#[test]
+fn the_voices_warning_says_what_leaves_and_what_kitokey_cannot_promise_in_both_languages() {
+    for (language, card, sound, terms) in [
+        (
+            Language::French,
+            ["son de l’appel", "jamais", "micro"],
+            ["voix des autres participants", "nombre de voix", "micro", "nom"],
+            [
+                "conservation",
+                "pays",
+                "entraîner",
+                "conditions du service",
+                "ne peut rien promettre",
+            ],
+        ),
+        (
+            Language::English,
+            ["call’s sound", "never", "microphone"],
+            ["other participants’ voices", "number of voices", "microphone", "name"],
+            ["kept", "country", "train", "service’s own terms", "can’t promise"],
+        ),
+    ] {
+        let said = words::window(language).settings;
+        for (sentence, parts) in [
+            (said.place_call_leaves, &card[..]),
+            (said.voices_warn_sound, &sound),
+            (said.voices_warn_terms, &terms),
+        ] {
+            for part in parts {
+                assert!(sentence.contains(part), "{language:?}: {part:?} in {sentence:?}");
+            }
+        }
+        assert!(said.voices_warn_title.contains("{}"), "{language:?}: the host named");
+        assert!(said.voices_warn_openrouter.starts_with("OpenRouter"), "{language:?}");
+    }
+}
+
 /// D246: the window's frame in the words of D218's board 1 — the sidebar's button and search, Settings' tabs in order.
 #[test]
 fn the_windows_frame_says_the_boards_words() {

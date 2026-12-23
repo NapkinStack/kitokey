@@ -51,6 +51,9 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the heading of the folded list of models to download (D37),
     /// and its name for a screen reader. When: always. At most: one line. Placeholders: none.
     pub offered_title: &'static str,
+    /// Shows: Settings, « Transcription », above its cards, as a status, then the button that puts it away. When: the
+    /// service chosen transcribes no more (#1802). At most: two lines. Placeholders: {} the service, {} the model.
+    pub transcription_withdrawn: [&'static str; 2],
     /// Shows: Settings, « Modèles », the transcription's step, the Whisper model chosen, in the
     /// list. When: it is not on this computer yet (D37). At most: one line. Placeholders: {} the
     /// model, as people say it.
@@ -229,6 +232,26 @@ pub struct Window {
     /// What leaves with a service that writes the minutes: the context you wrote too. Shows: an engine card, under its
     /// name. When: always. At most: about 45 characters. Placeholders: none.
     pub place_text_leaves: &'static str,
+    /// Shows: Settings, « Moteurs », « Voix », the online card, under its name (D239). When: the service is not this
+    /// computer's. At most: two lines. Placeholders: none.
+    pub place_call_leaves: &'static str,
+    /// Shows: Settings, « Moteurs », « Voix », the service's form, the button that tries the service then saves it. When:
+    /// always. At most: one line. Placeholders: none.
+    pub voices_check: &'static str,
+    /// Shows: the same form, under its service. When: the models that tell voices are being read. At most: one line.
+    /// Placeholders: none.
+    pub voices_listing: &'static str,
+    /// Shows: the warning's title, before a service first gets a call's sound (D239, ADR-0013). When: the service's trial
+    /// passed, its host elsewhere and not agreed to. At most: two lines. Placeholders: {} the host.
+    pub voices_warn_title: &'static str,
+    /// Shows: that warning, its first paragraph. When: the same. At most: no limit. Placeholders: none.
+    pub voices_warn_sound: &'static str,
+    /// Shows: that warning, its second paragraph. When: the service is OpenRouter. At most: no limit. Placeholders: none.
+    pub voices_warn_openrouter: &'static str,
+    /// Shows: that warning, its last paragraph. When: always. At most: no limit. Placeholders: none.
+    pub voices_warn_terms: &'static str,
+    /// Shows: that warning, the button that accepts and saves. When: always. At most: one line. Placeholders: none.
+    pub voices_warn_accept: &'static str,
     /// A service not set up yet, on its card (D223). Shows: an engine card, its button. When: a service or the person's own
     /// server not chosen. At most: about 20 characters. Placeholders: none.
     pub place_set_up: &'static str,
@@ -455,6 +478,10 @@ pub fn window(language: Language) -> Window {
             ),
             model_state: "Transcription model",
             offered_title: "Models to download",
+            transcription_withdrawn: [
+                "{} is no longer offered for transcription. {} takes its place, on this computer.",
+                "OK",
+            ],
             model_chosen_missing: "{} (not downloaded yet)",
             offered_llm_good: "For summaries, on this computer",
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
@@ -526,6 +553,14 @@ pub fn window(language: Language) -> Window {
             place_nothing_leaves: "Nothing leaves this computer.",
             place_sound_leaves: "The meeting’s sound and its context leave.",
             place_text_leaves: "The meeting’s text and its context leave.",
+            place_call_leaves: "Only the call’s sound leaves, never your microphone’s.",
+            voices_check: "Check and save",
+            voices_listing: "Kitokey is reading the service’s list.",
+            voices_warn_title: "Send the call’s sound to {}?",
+            voices_warn_sound: "This sound is the other participants’ voices. It’s sent with the number of voices if the service takes it, but never your microphone’s sound or anyone’s name.",
+            voices_warn_openrouter: "OpenRouter passes the sound on to the company that tells the voices apart for it.",
+            voices_warn_terms: "How long the sound is kept, in which country, and whether it’s used to train the service’s AI depend on the service’s own terms. Kitokey can’t promise anything about them.",
+            voices_warn_accept: "Accept and save",
             place_set_up: "Set up…",
             place_add_service: "Add a service…",
             place_for_all: "This service will write the summaries of all your meetings, not just this one.",
@@ -631,6 +666,10 @@ pub fn window(language: Language) -> Window {
             ),
             model_state: "Modèle de transcription",
             offered_title: "Modèles à télécharger",
+            transcription_withdrawn: [
+                "{} n’est plus proposé pour la transcription\u{a0}: {} le remplace, sur cet ordinateur.",
+                "OK",
+            ],
             model_chosen_missing: "{} (pas encore téléchargé)",
             offered_llm_good: "Pour le compte rendu, sur cet ordinateur",
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",
@@ -705,6 +744,14 @@ pub fn window(language: Language) -> Window {
             place_nothing_leaves: "Rien ne quitte cet ordinateur.",
             place_sound_leaves: "Le son et le contexte de la réunion partent.",
             place_text_leaves: "Le texte et le contexte partent.",
+            place_call_leaves: "Seul le son de l’appel part, jamais celui de votre micro.",
+            voices_check: "Vérifier et enregistrer",
+            voices_listing: "Kitokey lit la liste du service.",
+            voices_warn_title: "Envoyer le son de l’appel à {}\u{202f}?",
+            voices_warn_sound: "Ce son, ce sont les voix des autres participants. Il est envoyé avec le nombre de voix si le service le prend, mais jamais avec le son de votre micro ni un nom.",
+            voices_warn_openrouter: "OpenRouter transmet le son à l’entreprise qui distingue les voix pour lui.",
+            voices_warn_terms: "La durée de conservation du son, le pays où il est gardé et son usage pour entraîner l’IA du service dépendent des conditions du service. Kitokey ne peut rien promettre à ce sujet.",
+            voices_warn_accept: "Accepter et enregistrer",
             place_set_up: "Configurer…",
             place_add_service: "Ajouter un service…",
             place_for_all: "Ce service rédigera les comptes rendus de toutes vos réunions, pas seulement de celle-ci.",

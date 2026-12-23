@@ -107,7 +107,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
    state, its model — as a subgrid, a part it lacks leaving its row empty; « Par défaut »'s chip pushes
    no card's lines down. */
 .engine-card {
-  display: grid; grid-row: span 4; grid-template-rows: subgrid; gap: var(--sp-1); padding: var(--sp-4); border: 1.5px solid var(--color-divider); border-radius: var(--r-lg);
+  display: grid; grid-row: span 4; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; gap: var(--sp-1); padding: var(--sp-4); border: 1.5px solid var(--color-divider); border-radius: var(--r-lg);
   background: var(--color-surface); color: var(--color-text); font: var(--fs-body) var(--font-text);
 }
 .engine-card:hover { border-color: var(--color-edge); }
@@ -126,14 +126,12 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 /* Its state a chip under its name; « Par défaut » a chip at the name's end. */
 .engine-card .state { grid-row: 3; grid-column: 2 / -1; place-self: start; }
 /* Where a step runs (D223, `placeCards()`, D218's screen 1): two cards, side by side while each has room; the model and
-   its button on the last row, outside the label, under the name. A step's only card has no radio. */
+   its button on the last row, outside the label, under the name. */
 .engine-cards.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .engine-card .model { grid-row: 4; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-left: calc(20px + var(--sp-2)); }
-.engine-card.sole .model { padding-left: 0; }
 /* The button on a line of its own whatever the model's name: beside a short one and under a long one, the card grew with
    the choice and pushed the list being used down (#944). */
-.engine-card:not(.sole) .model { flex-direction: column; align-items: flex-start; }
-.engine-card.sole:hover { border-color: var(--color-divider); }
+.engine-card .model { flex-direction: column; align-items: flex-start; }
 
 /* A chip: a short fact on an item, in one of five tones — neutral; accent, « Par défaut »; success, ready or sent;
    private, « Confidentielle »; warning, what is missing. Always with its tone: the window's older chips (`.chip.live`,
@@ -378,6 +376,10 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .fetch > :not(.fetch-size) { flex: none; }
 .fetch > .fetch-size { color: var(--color-text-soft); font-size: var(--fs-small); font-variant-numeric: tabular-nums; min-width: 0; text-align: end; }
 .fetch > .fetch-slot { width: 32px; flex: none; }
+/* In an engine card, as narrow as 260 px: the size on a line of its own over its button, or the row widened the card's column
+   and pushed « Par défaut » past its edge. */
+.engine-card .fetch { flex-wrap: wrap; justify-content: flex-start; }
+.engine-card .fetch > .fetch-size { flex-basis: 100%; text-align: start; }
 .engines-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); font-size: var(--fs-small); }
 .engines-line > svg { color: var(--color-accent); }
 .engines-line[data-kind="stopped"] > svg { color: var(--color-warning); }

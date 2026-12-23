@@ -31,6 +31,7 @@ use std::{
 };
 
 use crate::{
+    cancel::Cancel,
     context, meeting,
     model::{self, Failed, Published},
     registry, speakers,
@@ -49,21 +50,83 @@ pub const BUILD: u64 = 12_774;
 /// memory it reports (D226, D241).
 pub fn model() -> &'static str {
     let list = registry::list();
-    let memory = registry::this_computer_memory().unwrap_or(u64::MAX);
-    let local = list.recommended(memory).local.as_ref();
+    let local = list.recommended(memory()).local.as_ref();
     model::file(&local.expect("a model of this computer is read with its file").published)
+}
+
+fn memory() -> u64 {
+    registry::this_computer_memory().unwrap_or(u64::MAX)
+}
+
+/// The model the next minutes are written with on this computer when none is named, whole in `models`: « Recommended »,
+/// or, until it is here, the one that left the list — chosen as it was then (D241). None: there is one to download.
+pub fn serving(models: &Path) -> Option<String> {
+    let here = |file: &str| models.join(file).is_file();
+    if here(model()) {
+        return Some(model().into());
+    }
+    let list = registry::list();
+    let runs = |file: &str| here(file) && !list.needs_later_engine(file);
+    let left: Vec<_> = list.left.minutes.iter().filter(|model| runs(&model.id)).cloned().collect();
+    if left.is_empty() {
+        // Fetched by a Kitokey that kept no entry: the smallest, the surest to fit in this computer's memory.
+        return usable(models).into_iter().next();
+    }
+    let place = registry::Place {
+        place: list.places[0].place.clone(),
+        models: left,
+    };
+    Some(registry::recommended(&place, memory()).id.clone())
+}
+
+/// « Recommended », where `writes`, the model in use on this computer, left the list or is no more what it recommends
+/// (D241): none when the person chose it in the list, `named` the provider and the model of their settings.
+pub fn newer(named: Option<(&str, &str)>, writes: &str) -> Option<&'static str> {
+    let chosen = named.is_some_and(|(provider, model)| is_marker(provider) && model == writes);
+    (writes != model() && !(chosen && registry::list().named(writes).is_some())).then(model)
+}
+
+/// The engine's models in `models` that the list does not name, the smallest first (D241).
+pub fn unlisted(models: &Path) -> Vec<String> {
+    let list = registry::list();
+    let mut found: Vec<(u64, String)> = fs::read_dir(models)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.ok()?.path();
+            let engine = path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("gguf"));
+            let file = path.file_name()?.to_str()?.to_owned();
+            let data = fs::metadata(&path).ok().filter(fs::Metadata::is_file)?;
+            (engine && list.named(&file).is_none()).then_some((data.len(), file))
+        })
+        .collect();
+    found.sort();
+    found.into_iter().map(|(_, file)| file).collect()
+}
+
+/// Those this build's engine runs: one whose entry asks for a later engine stays on disk, to be deleted, never taken (D246).
+pub fn usable(models: &Path) -> Vec<String> {
+    let list = registry::list();
+    let mut files = unlisted(models);
+    files.retain(|file| !list.needs_later_engine(file));
+    files
+}
+
+/// The models this computer can write with, whole in `models`: the listed ones, then those that left the list.
+pub fn files(models: &Path) -> Vec<String> {
+    let list = registry::list();
+    let listed = list.places[0].models.iter().map(|model| model.id.clone());
+    let here = listed.filter(|file| models.join(file).is_file());
+    here.chain(usable(models)).collect()
 }
 
 /// The most tokens `model` is started for: what the list says of it, or `WHOLE_CONTEXT`.
 pub fn whole(model: &str) -> usize {
-    registry::list().named(model).map_or(WHOLE_CONTEXT, |local| local.context)
+    registry::list().known(model).map_or(WHOLE_CONTEXT, |local| local.context)
 }
 
 /// The file that names the engine started: its pid, then its program.
 pub const PID_FILE: &str = "kitokey-llm.pid";
-
-/// How long it may take to be ready: a model of some gigabytes read from a slow disk.
-pub const READY_WITHIN: Duration = Duration::from_secs(120);
 
 /// How long it stays idle before it is stopped: the local engines' usual `keep_alive` default.
 pub const IDLE_AFTER: Duration = Duration::from_secs(5 * 60);
@@ -77,7 +140,6 @@ pub struct Launch {
     /// The folder its models are in: which one, `Engine::address` is told.
     pub models: PathBuf,
     pub pid_file: PathBuf,
-    pub ready_within: Duration,
     pub idle_after: Duration,
 }
 
@@ -158,10 +220,10 @@ pub struct Engine {
     starting: Starting,
 }
 
-/// The pid of an engine being started, not yet ready: a stop that cannot wait for it ends it by
+/// The pid of an engine being started, not yet ready, and since when it is waited for: a stop that cannot wait for it ends it by
 /// that pid. Held while the engine's thread asks whether it has ended, so that a pid is never
 /// ended once the system may have given it to another process.
-type Starting = Arc<Mutex<Option<u32>>>;
+type Starting = Arc<Mutex<Option<(u32, Instant)>>>;
 
 /// Why `start` gave up when a stop took the engine still starting: said by `shell.llm_killed`.
 const STOPPED: &str = "kitokey-llm was stopped before it was ready";
@@ -220,15 +282,23 @@ impl Engine {
     /// The engine's address for `kitokey-summary`, the engine writing with `model`, a file's name in the models folder
     /// (D224), started for `context` tokens and ready first when it is not; refused, why, said. One running with another
     /// model, or for fewer tokens, is started again, once nobody holds it (#1798). The engine is held until `Held` is
-    /// dropped.
-    pub fn address(&self, model: &str, context: usize) -> Result<(String, Held), String> {
+    /// dropped. A model takes the time this computer needs to load it: waited for as long as the engine lives, or until
+    /// `cancel` is.
+    pub fn address(&self, model: &str, context: usize, cancel: &Cancel) -> Result<(String, Held), String> {
         let (reply, answer) = mpsc::channel();
         let needs = Needs {
             model: model.into(),
             context,
         };
         self.asks.send(Ask::Address(needs, reply)).map_err(|_| gone())?;
-        let (address, ran_on, key) = answer.recv().map_err(|_| gone())??;
+        let (address, ran_on, key) = loop {
+            match answer.recv_timeout(Duration::from_millis(100)) {
+                Ok(answered) => break answered?,
+                Err(RecvTimeoutError::Disconnected) => return Err(gone()),
+                Err(RecvTimeoutError::Timeout) if cancel.cancelled() => self.give_up(),
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+        };
         Ok((
             address,
             Held {
@@ -237,6 +307,22 @@ impl Engine {
                 key,
             },
         ))
+    }
+
+    /// Gives up the engine still starting, if one is: `start` ends it once it reads that nothing is starting any more.
+    fn give_up(&self) {
+        let mut starting = self.starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some((pid, _)) = starting.take() {
+            // What a start given up answers waits for (`run`): asked before anyone else can ask for an engine.
+            let _ = self.asks.send(Ask::Stop(mpsc::channel().0));
+            tracing::info!(pid, "shell.llm_killed");
+        }
+    }
+
+    /// For how long an engine has been starting, its model not loaded yet; none is, nothing.
+    pub fn loading_for(&self) -> Option<Duration> {
+        let starting = self.starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        starting.map(|(_, since)| since.elapsed())
     }
 
     fn pids(&self) -> (Option<u32>, Option<u32>) {
@@ -272,7 +358,7 @@ impl Engine {
         let (reply, answer) = mpsc::channel();
         if self.asks.send(Ask::Stop(reply)).is_ok() && answer.recv_timeout(within).is_err() {
             let mut starting = self.starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-            if let Some(pid) = starting.take() {
+            if let Some((pid, _)) = starting.take() {
                 end(pid);
                 tracing::info!(pid, "shell.llm_killed");
             }
@@ -400,11 +486,13 @@ fn give(running: &mut Option<Running>, waiting: &mut Waiting, launch: &Launch, l
 
 /// The engine started with `model`: on the graphics card, else once more on the processor.
 fn started(launch: &Launch, model: &str, context: usize, last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
-    let mut started = start(launch, model, context, &[], last_pid, starting);
+    // One wait for who asked, both starts counted: « preparing », once said, is not taken back.
+    let since = Instant::now();
+    let mut started = start(launch, model, context, &[], last_pid, starting, since);
     if started.as_ref().is_err_and(|why| why.starts_with(ENDED)) {
         // Once, never a third start: what ends on the processor too is said.
         tracing::warn!(pid = *last_pid, "shell.llm_on_processor");
-        started = start(launch, model, context, &ON_PROCESSOR, last_pid, starting);
+        started = start(launch, model, context, &ON_PROCESSOR, last_pid, starting, since);
     }
     if let Err(why) = &started
         && why != STOPPED
@@ -439,6 +527,7 @@ fn start(
     device: &[&str],
     last_pid: &mut Option<u32>,
     starting: &Starting,
+    since: Instant,
 ) -> Result<Running, String> {
     let file = model_file(launch, model)?;
     stale(&launch.pid_file);
@@ -458,7 +547,7 @@ fn start(
         // released before the engine binds it can be taken meanwhile: the engine was lost, or
         // another server's answer taken for its own (#1481).
         .args(["--host", "127.0.0.1", "--port", "0"])
-        .args(registry::list().named(model).map_or_else(Vec::new, |local| local.options.clone()))
+        .args(registry::list().known(model).map_or_else(Vec::new, |local| local.options.clone()))
         .env("LLAMA_API_KEY", &key)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -485,7 +574,7 @@ fn start(
         .spawn()
         .map_err(|error| format!("kitokey-llm could not be started ({error})"))?;
     *last_pid = Some(child.id());
-    *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(child.id());
+    *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((child.id(), since));
     let (said, place) = listening(child.stderr.take());
     #[cfg(windows)]
     let job = job::bind(&child);
@@ -497,7 +586,6 @@ fn start(
         .tls_config(crate::tls::config())
         .build()
         .into();
-    let until = Instant::now() + launch.ready_within;
     let mut port = None;
     let refused = loop {
         {
@@ -540,13 +628,6 @@ fn start(
                 #[cfg(windows)]
                 _job: job,
             });
-        }
-        if Instant::now() >= until {
-            *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
-            break format!(
-                "kitokey-llm was not ready within {} s, and is stopped",
-                launch.ready_within.as_secs_f64()
-            );
         }
         thread::sleep(Duration::from_millis(250));
     };
@@ -762,16 +843,15 @@ pub fn is_marker(provider: &str) -> bool {
 }
 
 /// Who writes, as `(provider, model)`, named by what is started: `kitokey-llm` writes with the model chosen, one of the
-/// signed list's (D224); a name the list does not hold, kept from before, gives way to this computer's `model` (D226).
-/// Any other is left as named.
-pub fn written_by((provider, model): (String, String)) -> (String, String) {
-    let listed = || registry::list().named(&model).is_some();
-    let model = if is_marker(&provider) && !listed() {
-        self::model().into()
-    } else {
-        model
-    };
-    (provider, model)
+/// signed list's (D224); a name the list does not hold, kept from before, gives way to this computer's `model` (D226)
+/// once it is in `models`, and until then writes if it is there itself (D241). Any other is left as named.
+pub fn written_by((provider, model): (String, String), models: &Path) -> (String, String) {
+    if !is_marker(&provider) || registry::list().named(&model).is_some() {
+        return (provider, model);
+    }
+    let serving = serving(models).unwrap_or_else(|| self::model().into());
+    let stays = serving != self::model() && usable(models).contains(&model);
+    (provider, if stays { model } else { serving })
 }
 
 /// Where kitokey-llm wrote a meeting's minutes (D186): the minutes' own `made` and the place the engine

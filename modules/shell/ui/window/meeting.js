@@ -113,10 +113,16 @@ function trashedFocused() {
 // it into « 3 personnes vous parlaient. Modifier »; « 5+ » asks the exact number in the same place, 5 to 20. Through a
 // redraw of the same meeting, the same node, and what the person opened kept (`voicesOpen`).
 let voicesOpen = null;
-function voicesQuestion(session, given, words, same) {
+// The region drawn again for another service, or none: its meeting said confidential, or no longer (D239).
+let voicesServed = null;
+// D239: `by`, the service that tells them and where it stands, and the number it told when it is not the one given. Not
+// told yet, or failed, the live line says so and two buttons follow: ask the service, or tell them on this computer.
+function voicesQuestion(session, given, words, same, by = { service: null, other: null }) {
   const name = nameOf(session);
+  voicesServed = (of, service) => of === name && document.getElementById("voices-asked")
+    && voicesQuestion(session, given, words, true, { ...by, service });
   const open = voicesOpen?.name === name ? voicesOpen.mode : given === null ? "ask" : "said";
-  const key = JSON.stringify([given, open]);
+  const key = JSON.stringify([given, open, by]);
   const kept = same && document.getElementById("voices-asked");
   const region = kept || element("section", "voices-asked");
   // The voices made since this page was drawn: it is drawn again to show them (`readMakings`).
@@ -143,16 +149,28 @@ function voicesQuestion(session, given, words, same) {
       return pageRefused(sentenceOf(String(why)));
     }
     voicesOpen = { name, mode: "said" };
-    voicesQuestion(session, hint, words, true);
+    voicesQuestion(session, hint, words, true, asked(by.service));
+    document.getElementById("voices-change")?.focus();
+  };
+  // Asked of the service, or of none: nothing it said before holds.
+  const asked = (service) => ({ service: service && { ...service, state: "chosen", said: null }, other: null });
+  const told = async (command, service) => {
+    try {
+      await window.__TAURI__.core.invoke(command, { name });
+    } catch (why) {
+      return pageRefused(sentenceOf(String(why)));
+    }
+    voicesQuestion(session, given, words, true, asked(service));
     document.getElementById("voices-change")?.focus();
   };
   const reopen = (mode, focus) => {
     voicesOpen = { name, mode };
-    voicesQuestion(session, given, words, true);
+    voicesQuestion(session, given, words, true, by);
     document.getElementById(focus)?.focus();
   };
   if (open === "said") {
-    const answered = element("span", "", given === 1 ? words.voices_given_one : fill(words.voices_given, given));
+    const answered = element("span", "", given === 1 ? words.voices_given_one
+      : by.other !== null ? fill(words.voices_told_other, given, by.other) : fill(words.voices_given, given));
     answered.id = "voices-said";
     const said = element("span");
     said.append(answered);
@@ -164,6 +182,26 @@ function voicesQuestion(session, given, words, same) {
     change.addEventListener("click", () => reopen("ask", given > 4 ? "voices-more" : given ? `voices-${given}` : "voices-1"));
     // One voice is told from none: nothing is offered for it (#1795).
     if (given === 1) return show(true, change);
+    if (by.service) {
+      const { host, state, said: why } = by.service;
+      if (state === "chosen") return show(true, change);
+      const failed = state === "failed";
+      const need = fill(failed ? words.voices_service_failed : words.voices_service_offer, host);
+      said.append(" ", element("span", "need", why ? `${need} ${why}` : need));
+      const again = element("button", "button secondary", failed ? words.try_again : words.voices_service_do);
+      again.id = "voices-again";
+      again.addEventListener("click", () => told("voices_again", by.service));
+      const here = element("button", "button secondary", words.engine_here);
+      here.id = "voices-here";
+      here.addEventListener("click", () => told("voices_on_this_computer", null));
+      const does = element("div", "voices-does");
+      for (const button of [again, here]) {
+        button.type = "button";
+        button.setAttribute("aria-describedby", "voices-line");
+        does.append(button);
+      }
+      return show(true, change, does);
+    }
     show(true, change, element("div", "voices-offer"));
     paintVoicesOffer(region);
     return region;
@@ -211,6 +249,8 @@ function voicesQuestion(session, given, words, same) {
   }
   const hint = element("p", "hint", words.voices_asked_hint);
   hint.id = "voices-hint";
+  // The service counts them itself, whether it takes the number or not (D239).
+  if (by.service) hint.append(element("br"), fill(words.voices_service_number, by.service.host));
   set.setAttribute("aria-describedby", "voices-hint");
   const group = element("div", "seg");
   let arrowed = false;
@@ -276,7 +316,14 @@ function paintVoicesOffer(region = document.getElementById("voices-asked")) {
 // The same on the voices' card in Settings (D223), why it failed said under the card.
 function paintVoicesCard(holder = document.querySelector("#settings .voices-offer"), failed = document.getElementById("voices-fetch-said")) {
   if (!holder || makings === null) return;
-  const shown = makings.voices_offer;
+  const newer = makings.voices_newer;
+  const shown = makings.voices_offer ?? newer;
+  // The newer ones came: the page drawn again with what is now in use, once (D241).
+  if (!shown && holder.dataset.newer) {
+    delete holder.dataset.newer;
+    return void refresh();
+  }
+  if (newer) holder.dataset.newer = "true";
   // Come between two readings, their download never seen to end: drawn again for its « Ready », once, before its
   // control goes — the focus on it is then placed back as after any drawing.
   if (!shown && holder.closest(".engine-card")?.dataset.state === "download" && holder.dataset.key !== "null") {
@@ -285,7 +332,7 @@ function paintVoicesCard(holder = document.querySelector("#settings .voices-offe
   }
   const focused = holder.contains(document.activeElement);
   if (!voicesDrawn(holder, shown)) return;
-  failed.textContent = shown?.state === "failed" ? `${words.voices_not_fetched} ${shown.said}` : "";
+  failed.textContent = shown?.state === "failed" ? `${words.voices_not_fetched} ${shown.said}` : newer ? words.model_newer : "";
   if (focused) document.getElementById("voices-fetch")?.focus();
 }
 // The voices' files' control in `holder`, drawn when what it says changed; else its progress alone, and false.
@@ -313,7 +360,7 @@ function voicesFetch(shown, coming) {
     coming, task: words.fetching_voices, fetch: () => invoke("voices_fetch"), stop: () => invoke("voices_cancel") })];
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_given, minutes_ran_on, after_offered }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_given, voices_told_other, minutes_ran_on, after_offered }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -609,7 +656,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   }
   // The question after a call (D202), under the making; the focus it held given back once the page is drawn again.
   const voicesHeld = document.activeElement?.closest?.("#voices-asked") ? document.activeElement.id : null;
-  const asking = voices_asked ? [voicesQuestion(session, voices_given ?? null, words, same)] : [];
+  const asking = voices_asked ? [voicesQuestion(session, voices_given ?? null, words, same, { service: confidential.voices_service, other: voices_told_other })] : [];
   page.replaceChildren(head, making, ...asking, details, sound, banner, columns);
   if (voicesHeld && document.activeElement?.id !== voicesHeld) document.getElementById(voicesHeld)?.focus();
   paintBar();

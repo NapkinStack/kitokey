@@ -297,10 +297,16 @@ def dates_mentioned(now: dt.datetime) -> None:
         '{"type":"segment","speaker":"others","track":"remote","start":7.0,"end":9.0,"text":"Oui, jeudi."}\n'
         '{"type":"segment","speaker":"me","track":"local","start":10.0,"end":13.0,"text":"Marc rappelle Jiří le 12 décembre."}\n'
         '{"type":"complete","duration":20.0}\n')
-    (folder / "minutes.md").write_text(
+    written_first = (
         "---\ncontract: minutes/v3\nmade: 2026-11-24T23:55:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
         "## 1.\n\nLe devis part.\n\n## 2.\n\n- Envoyer le devis — Inès — jeudi [00:04]\n- Réserver la salle — non précisé — fin du mois\n"
         "- Rappeler Jiří — Marc — 12 décembre [00:10]\n\n## 3.\n\n- Rien\n")
+    # The same meeting's summary made again a week later (#1860): another action takes the first one's row.
+    made_again = (
+        "---\ncontract: minutes/v3\nmade: 2026-12-01T09:00:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
+        "## 1.\n\nLe devis part.\n\n## 2.\n\n- Relire le contrat — Marc — mardi prochain\n- Envoyer le devis — Inès — jeudi [00:04]\n\n## 3.\n\n- Rien\n")
+    said_in = (folder / "transcript.jsonl").read_text()
+    (folder / "minutes.md").write_text(written_first)
     none = meetings / "2026-11-23_10-00"
     session(none, now - dt.timedelta(days=2), 10, {"local.wav": 1000})
     (none / "transcript.jsonl").write_text((folder / "transcript.jsonl").read_text())
@@ -322,6 +328,7 @@ def dates_mentioned(now: dt.datetime) -> None:
     ):
         browsed.unlink(missing_ok=True)
         (folder / "confidential").unlink(missing_ok=True)
+        (folder / "minutes.md").write_text(written_first)
         with Window(meetings, language, "reminder = false\n") as browser:
             browser.set_window_size(1100, 800)
             browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
@@ -396,15 +403,46 @@ def dates_mentioned(now: dt.datetime) -> None:
                 shot(browser, "i1487-dates-saved-light")
             given = json.loads((WORK / "export-input").read_text()) if (WORK / "export-input").is_file() else {}
             args = (WORK / "export-args").read_text().split() if (WORK / "export-args").is_file() else []
-            check(f"{language}: saved as an .ics: kitokey-export asked for ics, the ticked date alone on its input, its id the action's row; the dialog closed, « {done} » said by the toast and seen, nothing in place, the focus back on « Agenda » (#1487)",
+            check(f"{language}: saved as an .ics: kitokey-export asked for ics, the ticked date alone on its input, its id the action's row and its summary's making; the dialog closed, « {done} » said by the toast and seen, nothing in place, the focus back on « Agenda » (#1487)",
                   written and args[1:5] == ["--format", "ics", "--lang", language[:2]]
-                  and given.get("dates") == [{"id": "a1", "date": "2026-12-03", "what": "Envoyer le devis", "who": "Inès",
+                  and given.get("dates") == [{"id": "a1-1795560900000", "date": "2026-12-03", "what": "Envoyer le devis", "who": "Inès",
                                               "passage": "Inès, tu envoies le devis jeudi ?\nOui, jeudi."}]
                   and in_place == "" and seen,
                   [written, seen, after, args, given.get("dates"), toast_said(browser), in_place])
             if browser.find_elements(By.ID, "dates-close"):
                 press(browser, "dates-close")
             wait_for(browser, lambda b: b.execute_script("return !document.getElementById('dates')"), 5)
+            # Saved again, the same summary's event is the same one, which a calendar updates; its summary made again a week
+            # later, its transcript too and its audio gone, another action's event is never that one, and each date is
+            # still read against the recording's day (#1860).
+            def saved_whole(first: str) -> tuple[dict, list]:
+                """The meeting's page opened again, every date ticked and saved: the panel read, the dates the program was given."""
+                browser.execute_script("location.hash = '#/'")
+                wait_for(browser, lambda b: not b.find_elements(By.ID, "dates-open"), 5)
+                browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
+                wait_for(browser, lambda b: b.execute_script(offered), 10)
+                press(browser, "dates-open")
+                wait_for(browser, lambda b: ((b.execute_script(panel) or {}).get("items") or [[None, ""]])[0][1].startswith(first), 5)
+                read = browser.execute_script(panel) or {}
+                (WORK / "export-input").unlink(missing_ok=True)
+                browser.execute_script("for (const box of document.querySelectorAll('#dates .dates-item input')) box.click()")
+                press(browser, "dates-ics")
+                wait_for(browser, lambda b: b.execute_script("return !document.getElementById('dates')"), 10)
+                return read, json.loads((WORK / "export-input").read_text())["dates"] if (WORK / "export-input").is_file() else []
+            _, same = saved_whole("Envoyer le devis")
+            (folder / "minutes.md").write_text(made_again)
+            (folder / "transcript.jsonl").write_text(said_in)
+            audio = (folder / "local.wav").read_bytes()
+            (folder / "local.wav").unlink()
+            read, again = saved_whole("Relire le contrat")
+            (folder / "local.wav").write_bytes(audio)
+            check(f"{language}: the same summary saved twice, the same events; made again a week later, no event takes another action's identity (#1860)",
+                  given.get("dates") and [d["id"] for d in same[:1]] == [given["dates"][0]["id"]] and [d["what"] for d in same] == ["Envoyer le devis", "Rappeler Jiří"]
+                  and [d["what"] for d in again] == ["Relire le contrat", "Envoyer le devis"]
+                  and not {d["id"] for d in same} & {d["id"] for d in again}, [given.get("dates"), same, again])
+            check(f"{language}: the summary and the transcript made again a week later, the audio gone: the dates still read against the recording's day, "
+                  "« mardi prochain » said on a Tuesday the next one (#1860)",
+                  read.get("day") == "2026-11-24" and [d["date"] for d in again] == ["2026-12-01", "2026-11-26"], [read, again])
             # A meeting whose actions name no date: nothing offered.
             browser.execute_script(f"location.hash = '#/meeting/{none.name}'")
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .minutes table.actions"), 10)

@@ -11,7 +11,7 @@ from e2e.look import SETTINGS_OVERFLOW, TOKEN_COLOUR, empty_led, shot_themed, ta
 from e2e.page import advanced_unfolded, press, real_keys
 from e2e.report import check, lines_seen, page_said
 from e2e.standins import WORK
-from e2e.window import Window, session, wait_for
+from e2e.window import Window, playable, session, wait_for
 
 
 # Settings' column and the room its parent gives it, inside its padding and scroll bar.
@@ -688,6 +688,22 @@ def meeting_details(now: dt.datetime) -> None:
         browser.set_window_size(1920, 900)
         time.sleep(0.3)
         cased("1920 px", True)
+        # The control focused gone with its card — the player's, its sound deleted —: the focus on the control before it that
+        # can take it, « Détails »'s summary, never on one folded in it, whose focus() does nothing (WCAG 2.2 SC 2.4.3).
+        browser.set_window_size(1100, 800)
+        playable(meetings / names[1])
+        browser.execute_script(f"location.hash = '#/meeting/{names[1]}'")
+        ready = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == names[1]
+                         and b.execute_script("return !!document.getElementById('play')?.checkVisibility()"), 10)
+        browser.execute_script("document.getElementById('play')?.focus()")
+        held = browser.execute_script("return document.activeElement.id")
+        (meetings / names[1] / "local.wav").unlink()
+        browser.execute_script("refresh()")
+        gone = wait_for(browser, lambda b: b.execute_script("return !document.getElementById('play') && !!document.getElementById('meeting-details')"), 10)
+        wait_for(browser, lambda b: b.execute_script("return document.activeElement !== document.body"), 2)
+        got = browser.execute_script("return [document.activeElement.id || document.activeElement.tagName, document.getElementById('meeting-details').open]")
+        check("the player gone under the focus, « Détails » folded: the focus on its summary, never lost on what it folds",
+              ready and held == "play" and gone and got == ["meeting-details-summary", False], (ready, held, gone, got))
     with Window(meetings, "en_US.UTF-8") as browser:
         browser.set_window_size(1100, 800)
         browser.execute_script(f"location.hash = '#/meeting/{names[0]}'")

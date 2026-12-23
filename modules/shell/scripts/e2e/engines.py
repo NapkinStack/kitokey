@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.by import By
-from e2e.look import axe_violations, buttons_fit, fetch_measured, measured_where_asked
+from e2e.look import axe_violations, buttons_fit, fetch_measured, measured_where_asked, shot_themed
 from e2e.page import away, model_said, press, redo_choose, redo_closed, redo_open, show_tab
 from e2e.report import check
 from e2e.settings_models import DIALOG
@@ -199,7 +199,7 @@ def kitokey_llm_written(now: dt.datetime) -> None:
               [failed, failed_said()[-300:], read(writing)])
     # SIGTERM while the engine is still starting (never ready: it never says its port): the engine's stop is bounded,
     # then it is killed by its pid, said by « shell.llm_killed » — macOS has nothing that would end it with Kitokey —
-    # and Kitokey leaves within 1.5 s, never held for the engine's 120 s to be ready (#1493).
+    # and Kitokey leaves within 1.5 s, never held until the engine is ready (#1493).
     starting = meetings / "2026-10-20_12-00"
     session(starting, now - dt.timedelta(minutes=20), 10, {"local.wav": 1000})
     (starting / "transcript.jsonl").write_text((meeting / "transcript.jsonl").read_text())
@@ -211,6 +211,27 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     heard, gone, kills, signalled = None, None, 0, []
     try:
         with window as browser:
+            # Its model still loading after 10 s: said on the meeting's page, and « Annuler » ends the engine at once —
+            # it is waited for as long as it lives, whatever the disk.
+            browser.execute_script("location.hash = '#/meeting/' + arguments[0]", starting.name)
+            step = lambda b: b.execute_script("const s = document.getElementById('making-step'); return s?.getClientRects().length ? s.textContent : null")
+            browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", starting.name)
+            began = wait_for(None, lambda _: read(deaf_pid).strip().isdigit(), 10) and wait_for(browser, step, 5)
+            first = step(browser)
+            loading = began and wait_for(browser, lambda b: step(b) == "Préparation du moteur de rédaction", 20)
+            check("kitokey-llm slow to load: the summary said being written, then, past 10 s, its engine said being prepared",
+                  first == "Rédaction du compte rendu" and loading, [first, step(browser)])
+            shot_themed(browser, "llm-loading-fr-light", "light")
+            violations = axe_violations(browser)
+            check("axe: a meeting whose summary's model loads, French light, WCAG 2.2 A and AA, no violation", violations == [], violations)
+            slow = int(read(deaf_pid) or 0)
+            press(browser, "making-cancel")
+            stopped = wait_for(browser, lambda b: not living(slow) and step(b) is None, 5)
+            check("« Annuler » while the model loads: the engine ended, nothing written, no failure said",
+                  slow > 0 and stopped and not (starting / "minutes.md").exists()
+                  and starting.name not in browser.execute_script("return window.__TAURI__.core.invoke('makings').then(m => Object.keys(m.failed))"),
+                  [slow, living(slow), step(browser)])
+            deaf_pid.unlink(missing_ok=True)
             browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", starting.name)
             wait_for(None, lambda _: read(deaf_pid).strip().isdigit(), 10)
             count, kills = logged("shell.terminated"), logged("shell.llm_killed")
@@ -237,7 +258,7 @@ def kitokey_llm_written(now: dt.datetime) -> None:
         with contextlib.suppress(ProcessLookupError):
             os.kill(pid, signal.SIGKILL)
     # The tray's « Quitter » while the engine is still starting: no SIGTERM handler there, `RunEvent::Exit` alone stops
-    # the engine, bounded too, never held for its 120 s (#1493).
+    # the engine, bounded too, never held until it is ready (#1493).
     quitting = meetings / "2026-10-20_13-00"
     session(quitting, now - dt.timedelta(minutes=20), 10, {"local.wav": 1000})
     (quitting / "transcript.jsonl").write_text((meeting / "transcript.jsonl").read_text())

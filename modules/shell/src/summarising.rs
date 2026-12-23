@@ -47,6 +47,10 @@ pub enum Cause {
     TooMany,
     Down,
     NoTimes,
+    /// The voices step's own three (D240): no voice told, a sound too long, a request refused without a known cause.
+    NoVoices,
+    TooLong,
+    RefusedRequest,
     Redirected,
     ProviderFailed,
     CutShort,
@@ -71,6 +75,9 @@ impl Cause {
             "provider.too_many" => Cause::TooMany,
             "provider.down" => Cause::Down,
             "provider.no_times" => Cause::NoTimes,
+            "provider.no_voices" => Cause::NoVoices,
+            "provider.too_long" => Cause::TooLong,
+            "provider.refused_request" => Cause::RefusedRequest,
             "provider.failed" => Cause::ProviderFailed,
             "answer.not_minutes" => Cause::NotMinutes,
             "transcript.unusable" => Cause::TranscriptUnusable,
@@ -85,6 +92,18 @@ impl Cause {
 /// Minutes in the making. Ended, the program is stopped; the minutes that were there stay.
 pub struct Summarising {
     program: Arc<Mutex<Child>>,
+}
+
+/// `making` held where whoever ends it looks for it, then ended if `unwanted`. In that order: its meeting said
+/// confidential before the reading, the reading says so; after it, `confidential_set` finds the making and ends it. No
+/// lock is kept while `unwanted` reads.
+pub fn hold(held: &Mutex<Option<Summarising>>, making: Summarising, unwanted: impl FnOnce() -> bool) {
+    *held.lock().unwrap() = Some(making);
+    if unwanted()
+        && let Some(making) = held.lock().unwrap().as_ref()
+    {
+        making.end();
+    }
 }
 
 impl Summarising {

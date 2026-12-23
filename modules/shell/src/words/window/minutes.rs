@@ -88,6 +88,18 @@ pub struct Window {
     /// Shows: that dialog, after what it says (D222). When: the model is the one Kitokey writes summaries with. At
     /// most: one line. Placeholders: none.
     pub model_delete_writes: &'static str,
+    /// Shows: that dialog, after what it says (D241). When: the model is the one that tells the voices apart. At most: one
+    /// line. Placeholders: none.
+    pub model_delete_tells: &'static str,
+    /// Shows: that dialog, what it says (D241). When: the model left the signed list. At most: two lines.
+    /// Placeholders: {} its size.
+    pub model_left_frees: &'static str,
+    /// Shows: Settings › Engines, under a model's name on its row (D241). When: it left the signed list and is still on
+    /// this computer. At most: one line. Placeholders: none.
+    pub model_left: &'static str,
+    /// Shows: Settings › Engines, a step's block, beside the download of the recommended model (D241). When: the one in
+    /// use left the signed list. At most: one line. Placeholders: none.
+    pub model_newer: &'static str,
     /// Shows: the row of a model, in place of its size (D222). When: its deletion was refused. At most: two lines.
     /// Placeholders: {} why.
     pub model_delete_refused: &'static str,
@@ -183,6 +195,9 @@ pub struct Window {
     /// Shows: a meeting's page, as a status. When: minutes being written (followed by model and
     /// elapsed time). At most: no limit. Placeholders: none.
     pub minutes_making: &'static str,
+    /// Shows: in its place. When: the model that writes has been loading for 10 s or more, on a slow disk. At most: one
+    /// line. Placeholders: none.
+    pub minutes_loading: &'static str,
     /// Shows: a meeting's page, as a status. When: queued. At most: no limit. Placeholders: {}
     /// number before it.
     pub minutes_waiting: &'static str,
@@ -314,6 +329,10 @@ pub fn window(language: Language) -> Window {
             model_delete_waits: "Transcripts that use it will wait until you download it again.",
             model_delete_later: "“Recommended” takes its place once downloaded.",
             model_delete_writes: "Summaries written on this computer need it.",
+            model_delete_tells: "Telling the voices apart needs it.",
+            model_left_frees: "It frees {}. You won’t be able to download it again.",
+            model_left: "No longer offered",
+            model_newer: "A newer engine is available",
             model_delete_refused: "Couldn’t delete: {}",
             model_delete_confirm: "Delete",
             fetch_share: "{}%",
@@ -344,6 +363,7 @@ pub fn window(language: Language) -> Window {
             make_minutes_with: "Write summary with {}",
             section_empty: "Nothing noted",
             minutes_making: "Writing summary",
+            minutes_loading: "Preparing the summary engine",
             minutes_waiting: "Queued · {} ahead",
             minutes_awaiting: "Waiting for your OK to send to {}",
             agree_open: "Review",
@@ -405,6 +425,10 @@ pub fn window(language: Language) -> Window {
             model_delete_waits: "Les transcriptions qui l’utilisent attendront son téléchargement.",
             model_delete_later: "«\u{a0}Recommandé\u{a0}» prendra sa place une fois téléchargé.",
             model_delete_writes: "Les comptes rendus écrits sur cet ordinateur en ont besoin.",
+            model_delete_tells: "Distinguer les voix en a besoin.",
+            model_left_frees: "Cela libère {}. Vous ne pourrez plus le télécharger.",
+            model_left: "N’est plus proposé",
+            model_newer: "Un moteur plus récent est disponible",
             model_delete_refused: "Impossible de supprimer\u{a0}: {}",
             model_delete_confirm: "Supprimer",
             fetch_share: "{}\u{202f}%",
@@ -435,6 +459,7 @@ pub fn window(language: Language) -> Window {
             make_minutes_with: "Rédiger le compte rendu avec {}",
             section_empty: "Rien de noté",
             minutes_making: "Rédaction du compte rendu",
+            minutes_loading: "Préparation du moteur de rédaction",
             minutes_waiting: "En attente · {} avant",
             minutes_awaiting: "En attente de votre accord pour l’envoi à {}",
             agree_open: "Voir et accepter",
