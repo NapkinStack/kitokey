@@ -149,7 +149,7 @@ it shows — each side's device and an 8 px meter; the microphone's stream activ
 headset switches to its call profile, said in one sentence when capture says `headset`. « Jouer un son
 de test » plays two short notes on the system's output, drawn by the page — no file, no library —, and
 says whether the meeting's side rose above silence; never while an application holds a microphone (the
-graph D30 already reads): a call would hear it. « Démarrer un enregistrement » closes it, capture having
+graph D30 already reads): a call would hear it. « Enregistrer » closes it, capture having
 stopped listening first; ×, Escape, its window hidden or a recording started from anywhere end it too. A
 panel that stops asking — it asks ten times a second — is taken for gone within about two seconds.
 

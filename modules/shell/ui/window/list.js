@@ -153,7 +153,9 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   }
   // D128: Settings' and the recording's own shortcuts, in the tooltip and to a screen reader.
   const settingsLink = document.getElementById("settings-link");
-  settingsLink.replaceChildren(icon("sliders-vertical"), element("span", "", words.settings));
+  // Drawn once, its words alone changed after: a click that also brings the window back keeps what it pressed.
+  if (!settingsLink.firstChild) settingsLink.append(icon("sliders-vertical"), element("span"));
+  settingsLink.querySelector("span").textContent = words.settings;
   settingsLink.title = `${words.settings} (${keysHeld()[2]})`;
   settingsLink.setAttribute("aria-keyshortcuts", "Control+Comma");
   const record = document.getElementById("record");
