@@ -58,6 +58,7 @@ from e2e.transcript import agreement_kept_drawn_again, corrections_gated, lines_
 from e2e.trial import trial_left, trial_over
 from e2e.voices import speakers_by_line, speakers_named, voices_number_asked, voices_on_the_lines
 from e2e.voices_files import voices_files_asked
+from e2e.voices_service import voices_by_a_service
 
 
 def main() -> int:
@@ -182,6 +183,7 @@ def main() -> int:
     voices_number_asked(now)
     voices_on_the_lines(now)
     voices_files_asked(now)
+    voices_by_a_service(now)
     waveform_drawn(now)
     waveform_at_first_opening(now)
     settings_version(now)

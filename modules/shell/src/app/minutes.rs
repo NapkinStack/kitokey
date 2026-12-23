@@ -119,6 +119,84 @@ pub(crate) fn voices_gesture(shell: &Shell, folder: &Path) {
     shell.voices.gesture(folder, shell.settings().voices_provider.as_deref());
 }
 
+/// The same for a transcript made again: its voices are told as Settings say again, even once said here (D239).
+pub(crate) fn voices_as_settings(shell: &Shell, folder: &Path) {
+    shell.voices_told_here.lock().unwrap().remove(folder);
+    voices_gesture(shell, folder);
+}
+
+/// What a meeting's page says of the service that tells its voices (D239).
+#[derive(serde::Serialize)]
+pub(crate) struct VoicesService {
+    host: String,
+    state: VoicesState,
+    /// Why it did not, and what to do, when the program named a cause.
+    said: Option<&'static str>,
+}
+
+/// Nothing left to ask, a gesture waited for, or a failure.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+enum VoicesState {
+    Chosen,
+    Offer,
+    Failed,
+}
+
+/// The service that tells a meeting's voices, none when they are told on this computer.
+pub(crate) fn voices_service(shell: &Shell, folder: &Path) -> Option<VoicesService> {
+    let service = voices_online(shell, folder)?;
+    let host = providers::host(&service.provider)?;
+    // Another service's failure is not this one's.
+    let failed = shell.voices.failed(folder).filter(|failed| failed.host.as_ref() == Some(&host));
+    let waits = telling::waits(folder, shell.settings().voices)
+        && !shell.voices.running().iter().any(|running| running == folder)
+        && !shell.voices.may(folder, &telling::Teller::Service(service));
+    let state = match (&failed, waits) {
+        (Some(_), _) => VoicesState::Failed,
+        (None, true) => VoicesState::Offer,
+        (None, false) => VoicesState::Chosen,
+    };
+    let said = failed
+        .and_then(|failed| failed.cause)
+        .map(|cause| words::cause(cause, shell.language()));
+    Some(VoicesService { host, state, said })
+}
+
+/// The service that tells a meeting's voices, its key not read: none once said to be told here.
+fn voices_online(shell: &Shell, folder: &Path) -> Option<telling::Service> {
+    let here = shell.voices_told_here.lock().unwrap().contains(folder);
+    (!here).then(|| telling::service(&shell.settings(), folder)).flatten()
+}
+
+/// Whether a voices step can follow the transcript being made: a gesture made for a service, or the files here (#1795).
+fn voices_may_follow(shell: &Shell, folder: &Path, files_here: bool) -> bool {
+    match voices_online(shell, folder) {
+        Some(service) => shell.voices.may(folder, &telling::Teller::Service(service)),
+        None => files_here,
+    }
+}
+
+/// « Tell the voices apart » or « Try again », on a meeting whose voices a service tells: a gesture, then its step (D239).
+#[tauri::command]
+pub(crate) fn voices_again(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
+    let folder = session_folder(&shell, &name)?;
+    voices_gesture(&shell, &folder);
+    voices_after_written(&app, &folder);
+    Ok(())
+}
+
+/// « On this computer », in place of the service: for this meeting alone, Settings unchanged. The voices' files not
+/// here, its page offers them and the step runs once they came (D239, #1795).
+#[tauri::command]
+pub(crate) fn voices_on_this_computer(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
+    let folder = session_folder(&shell, &name)?;
+    shell.voices_told_here.lock().unwrap().insert(folder.clone());
+    shell.voices.withdrawn(&folder);
+    voices_after_written(&app, &folder);
+    Ok(())
+}
+
 /// The hosts a meeting's sound left to for its voices: the one that told them, and the one it began to leave to since
 /// Kitokey started — none of them this computer.
 pub(crate) fn voices_left(shell: &Shell, folder: &Path) -> Vec<confidential::Left> {
@@ -133,9 +211,7 @@ pub(crate) fn voices_left(shell: &Shell, folder: &Path) -> Vec<confidential::Lef
 /// Who tells a meeting's voices now: the service the settings chose, with its key, unless the meeting is confidential or
 /// said to be told here; else the model on this computer, none while its files are not here.
 pub(crate) fn voices_teller(shell: &Shell, folder: &Path) -> Option<telling::Teller> {
-    if !shell.voices_told_here.lock().unwrap().contains(folder)
-        && let Some(service) = telling::service(&shell.settings(), folder)
-    {
+    if let Some(service) = voices_online(shell, folder) {
         let key = providers::host(&service.provider).and_then(|host| keys::key(&telling::key_account(&host)).ok().flatten());
         return Some(telling::Teller::Service(telling::Service { key, ..service }));
     }
@@ -499,7 +575,8 @@ pub(crate) struct Makings {
     /// Among the meetings whose summary is written or waits for it, those whose voices step made its voices on this
     /// very transcript: only they say it « done » (#1770 F1).
     voices_told: Vec<String>,
-    /// How many times each meeting's voices were made since the start, by its name: its page drawn before shows them.
+    /// How many times each meeting's voices were made since the start, or a service failed to tell them, by its name:
+    /// its page drawn before shows it.
     voices_made: HashMap<String, u64>,
     /// The voices' files, offered on a meeting's page while they are not here (#1795).
     voices_offer: Option<telling::Offer>,
@@ -659,8 +736,10 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .lock()
             .unwrap()
             .as_deref()
-            // Its files not here, no step will follow: none is promised (#1795).
-            .filter(|folder| settings.voices && voices_offer.is_none() && telling::hint(folder).is_some())
+            // Nothing to tell them with, no step will follow: none is promised (#1795, D239).
+            .filter(|folder| {
+                settings.voices && voices_may_follow(&shell, folder, voices_offer.is_none()) && telling::hint(folder).is_some()
+            })
             .map(named)
             .into_iter()
             .chain(shell.voices_coming.lock().unwrap().iter().map(|folder| named(folder)))

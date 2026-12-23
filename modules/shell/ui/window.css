@@ -545,10 +545,10 @@ body.small-window .check-sound::backdrop { background: transparent; }
 #voices-asked.is-said { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
 #voices-asked.is-said #voices-line { display: flex; align-items: center; gap: var(--sp-3); margin: 0; font-weight: 400; }
 /* #1795: the voices engine offered under the answer: « Modifier » at the row's end, D222's control on a line of its own,
-   at that same end. */
-#voices-asked:has(.voices-offer:not([hidden])) #voices-line { flex: 1 1 0; min-width: 0; }
+   at that same end; a service's two buttons there too (D239). */
+#voices-asked:has(.voices-offer:not([hidden]), .voices-does) #voices-line { flex: 1 1 0; min-width: 0; }
 #voices-line .need { display: block; margin-top: var(--sp-1); color: var(--color-text-soft); }
-#voices-asked .voices-offer { flex-basis: 100%; display: flex; justify-content: flex-end; }
+#voices-asked :is(.voices-offer, .voices-does) { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
 #voices-asked .voices-offer[hidden] { display: none; }
 #voices-asked .voices-offer > .says { color: var(--color-text-soft); font-size: var(--fs-small); }
 #voices-line > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--color-text-soft); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }

@@ -40,6 +40,9 @@ pub const FILE: &str = "voices.json";
 /// The step's program, beside Kitokey's.
 pub const PROGRAM: &str = "kitokey-voices";
 
+/// This computer's engine, as `voices.json` names it; any other name there is a service's host.
+const HERE: &str = "sherpa-onnx";
+
 /// What the step is started with: the model's two files where they are kept, and its threshold.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Model {
@@ -94,7 +97,7 @@ pub fn left(folder: &Path) -> Option<confidential::Left> {
     let kept = kept_file(folder)?;
     let host = kept["engine"]
         .as_str()
-        .filter(|engine| !engine.trim().is_empty() && *engine != "sherpa-onnx")?;
+        .filter(|engine| !engine.trim().is_empty() && *engine != HERE)?;
     (!providers::local(&format!("http://{host}"))).then(|| confidential::Left {
         what: confidential::What::Sound,
         host: host.into(),
@@ -228,6 +231,17 @@ pub fn waits(folder: &Path, on: bool) -> bool {
     asked(folder, on) && hint(folder).is_some() && !told(folder)
 }
 
+/// The number of voices a service told on this transcript, when it is not the number given (D239).
+pub fn told_other(folder: &Path) -> Option<usize> {
+    let kept = kept_file(folder).filter(|kept| kept["engine"].as_str().is_some_and(|engine| engine != HERE))?;
+    let voices: HashSet<&str> = kept["told"]
+        .as_array()?
+        .iter()
+        .filter_map(|entry| entry["voice"].as_str())
+        .collect();
+    (told(folder) && !voices.is_empty() && kept["hint"].as_u64() != Some(voices.len() as u64)).then_some(voices.len())
+}
+
 /// Keeps the number of voices given, alone: the voices made before, on another number, are no
 /// longer this meeting's. Written beside then renamed.
 pub fn keep(folder: &Path, hint: u32) -> io::Result<()> {
@@ -334,7 +348,8 @@ fn sending(line: &str) -> Option<String> {
 pub struct Steps {
     program: PathBuf,
     running: Mutex<HashMap<PathBuf, Run>>,
-    /// How many times each meeting's voices were made since the start: its page, drawn before, is drawn again.
+    /// How many times each meeting's voices were made since the start, or a service failed to tell them: its page,
+    /// drawn before, is drawn again.
     made: Arc<Mutex<HashMap<PathBuf, u64>>>,
     /// The hosts each meeting's sound began to leave to since the start, as the program's `sending` says them.
     sent: Arc<Mutex<HashMap<PathBuf, String>>>,
@@ -370,9 +385,10 @@ impl Steps {
     }
 
     /// A gesture made on the meeting while `service` is chosen: a number given, its transcript made again, « try again ».
-    /// It counts for one run.
+    /// It counts for one run; the failure before it is no longer said.
     pub fn gesture(&self, folder: &Path, service: Option<&str>) {
         self.chosen(service);
+        self.failed.lock().unwrap().remove(folder);
         self.gestures.lock().unwrap().1.insert(folder.to_path_buf());
     }
 
@@ -462,7 +478,7 @@ impl Steps {
         folders
     }
 
-    /// How many times each meeting's voices were made since the start.
+    /// How many times each meeting's voices were made since the start, or a service failed to tell them.
     pub fn made(&self) -> HashMap<PathBuf, u64> {
         self.made.lock().unwrap().clone()
     }
@@ -571,7 +587,11 @@ impl Steps {
                 let why = last.lock().map(|said| said.clone()).unwrap_or_default();
                 error!(detail = %crate::log::without(&why, folder.parent()), status = ?status, "shell.voices_failed");
                 let cause = *cause.lock().unwrap();
+                let by_service = host.is_some();
                 failures.lock().unwrap().insert(folder.clone(), Failed { host, cause });
+                if by_service {
+                    *times.lock().unwrap().entry(folder.clone()).or_default() += 1;
+                }
                 Told::Failed(why)
             };
             let _ = tell.send(ended);

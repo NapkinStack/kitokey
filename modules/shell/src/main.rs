@@ -411,6 +411,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             app::listing::listed,
             app::minutes::voices_given,
+            app::minutes::voices_again,
+            app::minutes::voices_on_this_computer,
             app::listing::searched,
             app::listing::search_warmed,
             app::sending::destination_added,

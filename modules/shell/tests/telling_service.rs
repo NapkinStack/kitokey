@@ -161,6 +161,8 @@ fn a_failure_says_its_cause_and_its_host_until_the_step_starts_again() {
         assert_eq!(end(&told), Told::Failed("it failed".into()));
         let failed = steps.failed(&folder).expect("the failure is kept for the page");
         assert_eq!((failed.host.as_deref(), failed.cause), (Some(HOST), cause), "{code}");
+        // Its page, drawn while it ran, is drawn again to say it.
+        assert_eq!(steps.made().get(&folder), Some(&1), "{code}");
         let _again = steps.given(&folder, 3, Some(&here()), true).unwrap().unwrap();
         assert!(steps.failed(&folder).is_none(), "said still failed while it runs again");
         steps.end();
@@ -270,4 +272,41 @@ fn the_sound_a_service_told_the_voices_of_is_said_to_have_left() {
             host: HOST.into()
         })
     );
+}
+
+#[test]
+fn a_gesture_after_a_failure_says_it_no_more_and_a_failure_here_draws_no_page_again() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    let _one = one_at_a_time();
+    let steps = program(root.path(), "exit 1");
+    end(&steps.given(&folder, 3, Some(&service()), true).unwrap().unwrap());
+    assert!(steps.failed(&folder).is_some());
+    steps.gesture(&folder, Some(ADDRESS));
+    assert!(steps.failed(&folder).is_none());
+    end(&steps.given(&folder, 3, Some(&here()), true).unwrap().unwrap());
+    assert_eq!(steps.made().get(&folder), Some(&1));
+}
+
+#[test]
+fn another_number_told_by_a_service_is_said_on_this_transcript_alone() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    let other = |engine: &str, aligned_on: &str, voices: &[&str]| {
+        let told: Vec<_> = (0..)
+            .zip(voices)
+            .map(|(at, voice)| serde_json::json!({"track": "remote", "start": at, "voice": voice}))
+            .collect();
+        let kept = serde_json::json!({"contract": "voices/v1", "hint": 3, "engine": engine, "model": "m", "aligned_on": aligned_on,
+                                      "made": "2026-12-15T10:43:51+01:00", "told": told});
+        fs::write(folder.join(telling::FILE), kept.to_string()).unwrap();
+        telling::told_other(&folder)
+    };
+    let made = "2026-12-15T10:42:07+01:00";
+    assert_eq!(other(HOST, made, &["1", "2", "1"]), Some(2));
+    assert_eq!(other(HOST, made, &["1", "2", "3", "1"]), None);
+    assert_eq!(other(HOST, "2026-12-14T10:42:07+01:00", &["1", "2"]), None);
+    assert_eq!(other("sherpa-onnx", made, &["1", "2"]), None);
+    telling::keep(&folder, 3).unwrap();
+    assert_eq!(telling::told_other(&folder), None);
 }
