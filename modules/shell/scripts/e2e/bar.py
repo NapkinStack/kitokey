@@ -174,10 +174,25 @@ def announced_on_page() -> None:
                 wait_for(browser, late, 25)
                 held = [browser.execute_script(line) is not None, browser.execute_script("return document.activeElement.id")]
                 check("past fifteen seconds, never gone under the keyboard's focus (#780, WCAG 2.4.3)", late(browser) and held == [True, "page-announce-copy"], held)
+                # The window come back to, as from the call where the announcement was pasted: its page is drawn again.
+                browser.execute_script("document.getElementById('page-announce').dataset.before = ''; window.dispatchEvent(new Event('focus'))")
+                anew = wait_for(browser, lambda b: b.execute_script("const a = document.getElementById('page-announce'); return !!a && !('before' in a.dataset)"), 5)
+                time.sleep(0.5)  # Five readings of the recording: what they paint holds too.
+                held = [browser.execute_script(line) is not None, browser.execute_script("return document.activeElement.id")]
+                check("the page drawn again past fifteen seconds, the line and the focus on its button are kept (#780, WCAG 2.4.3)",
+                      bool(anew) and held == [True, "page-announce-copy"], [anew, held])
                 browser.execute_script("document.activeElement.blur()")
                 gone = wait_for(browser, lambda b: b.execute_script(line) is None, 3)
                 check("the focus elsewhere, it is gone, and nothing under it moved (#780)", gone and browser.execute_script(place) == before,
                       [browser.execute_script(line), before, browser.execute_script(place)])
+                # A control right after the gone line, which the next drawing does not have: the focus goes to one before it.
+                browser.execute_script("const b = document.createElement('button'); b.id = 'not-drawn-again';"
+                                       " document.getElementById('page-announce').after(b); b.focus(); window.dispatchEvent(new Event('focus'))")
+                anew = wait_for(browser, lambda b: b.execute_script("return !document.getElementById('not-drawn-again')"), 5)
+                time.sleep(0.5)
+                taken = browser.execute_script("const a = document.activeElement; return [a.id || a.tagName, a !== document.body && a.checkVisibility({visibilityProperty: true})]")
+                check("a control gone with a drawing beside the gone line: the focus goes to one that shows, never to the line's hidden button (#780)",
+                      bool(anew) and taken[1], [anew, taken])
             press(browser, "record")
             wait_for(browser, lambda b: "stopped" in (folder / "session.json").read_text(), 10)
 

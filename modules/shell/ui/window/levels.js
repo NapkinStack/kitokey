@@ -75,8 +75,10 @@ function announceLine(id) {
   line.painted = (now) => {
     announcement = now.announcement;
     line.hidden = announcement === null || !now.recording;
-    // Never gone under the keyboard's focus, which would be lost (WCAG 2.4.3).
-    line.classList.toggle("gone", now.seconds >= ANNOUNCED_FOR && !line.querySelector(":focus-visible"));
+    // Never gone under the keyboard's focus, which would be lost (WCAG 2.4.3): looked for by the id, as a line drawn
+    // again is painted while the one it replaces still has it; by `data-keys`, which a window left for another keeps.
+    const held = document.documentElement.hasAttribute("data-keys") && document.activeElement?.closest(`#${id}`);
+    line.classList.toggle("gone", now.seconds >= ANNOUNCED_FOR && !held);
   };
   return line;
 }
