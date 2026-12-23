@@ -501,4 +501,36 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         needed = browser.execute_script("return window.__TAURI__.core.invoke('makings').then(m => m.model_needed)")
         check("the minutes' model alone asked for and come, the transcription's never asked for: the sidebar's line goes, nothing said stopped (D222 3)",
               coming and came and needed and after is None, (coming, came, needed, after))
+    # The transcription's model here already: whichever file stops, the sidebar says so and takes it up (#1828).
+    minutes, voices = "Qwen3-8B-Q4_K_M.gguf", ["seg.onnx", "emb.onnx"]
+    for case, also, all_of_them in (("the minutes' model and the voices' files stopped by the sidebar's « Annuler »", voices, True),
+                                    ("the minutes' model alone cancelled by its own « Annuler »", [], False)):
+        others = [minutes, *also]
+        pace["seconds"] = 0.3
+        window, folder = started(f"others-{len(others)}", welcomed=True)
+        folder.mkdir(parents=True)
+        (folder / kept["model.bin"]).write_bytes(bodies["model.bin"])
+        with window as browser:
+            browser.execute_script("window.__TAURI__.core.invoke('llm_fetch', {file: arguments[0]})", minutes)
+            coming = wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching !== null)"), 10)
+            if also:
+                browser.execute_script("window.__TAURI__.core.invoke('voices_fetch')")
+            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+            if all_of_them:
+                press(browser, "engines-cancel")
+            else:
+                browser.execute_script("window.__TAURI__.core.invoke('model_cancel', {all: false})")
+            resume = wait_for(browser, lambda b: b.find_elements(By.ID, "engines-resume"), 10)
+            said = browser.execute_script(line)
+            none = not any((folder / name).exists() for name in others)
+            asked.clear()
+            pace["seconds"] = 0
+            if resume:
+                press(browser, "engines-resume")
+            came = wait_for(browser, lambda _: whole(folder, others), 10)
+            gone = wait_for(browser, lambda b: b.execute_script(line) is None, 10)
+            check(f"the transcription's model here, {case}: the sidebar says it stopped and offers « Reprendre », which brings them whole, "
+                  "then its line goes (#1828)",
+                  coming and resume and none and said and "Téléchargement arrêté" in said[0] and came and gone
+                  and asked == [(name, None) for name in others], (coming, bool(resume), none, said, came, gone, asked))
     server.shutdown()

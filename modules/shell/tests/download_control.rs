@@ -58,6 +58,17 @@ fn the_files_stopped_short_are_told_once_each_until_asked_for_again() {
 }
 
 #[test]
+fn a_file_cancelled_as_it_came_whole_is_not_said_stopped() {
+    // #1828: the sidebar offers « Resume » for each file stopped short; one on disk has nothing left to come.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("ggml-came.bin");
+    model::cancel(&to);
+    fs::write(&to, b"whole").unwrap();
+    model::ended(&to, &Ok(()));
+    assert!(model::stopped_in(folder.path()).is_empty());
+}
+
+#[test]
 fn the_files_stopped_are_told_in_the_order_they_were_asked_for() {
     // #1811: « Resume » takes them up in that order, never by name.
     let folder = tempfile::tempdir().unwrap();
