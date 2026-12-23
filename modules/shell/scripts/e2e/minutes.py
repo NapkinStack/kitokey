@@ -641,8 +641,8 @@ def minutes_beside_transcript(now) -> None:
             order.append(stop)
         # The list is one stop however many meetings it holds (D147 K4, roving tabindex): ↑ ↓ J K move inside it.
         meetings_listed = len(browser.find_elements(By.CSS_SELECTOR, "#groups .session"))
-        check("Tab through the sidebar: fold, record, find, the list once (of several meetings), freeing space, the recording bar, Réglages — exactly",
-              meetings_listed > 1 and order == ["fold", "record", "find", "meeting", "free-link", "small-link", "settings-link"], (meetings_listed, order))
+        check("Tab through the sidebar: fold, record, find, the list once (of several meetings), Réglages, freeing space, the recording bar — exactly",
+              meetings_listed > 1 and order == ["fold", "record", "find", "meeting", "settings-link", "free-link", "small-link"], (meetings_listed, order))
         drawn = browser.execute_script("return [...document.querySelectorAll('#groups .session')].map(s => [...s.querySelectorAll('.mark')].map(m => m.getAttribute('aria-label')))")
         check("a meeting with its minutes and transcript marks both, at its row's end (D89)", ["Compte rendu", "Transcription"] in drawn, drawn)
         shot(browser, "1-sessions-drawn")
@@ -871,7 +871,7 @@ def after_offered_under_first_summary(now: dt.datetime) -> None:
                 time.sleep(0.6)
                 seen[folder.name] = browser.execute_script(offers)
             check(f"{short}: « {said} » under the first summary alone, once; none under a later summary nor on a meeting without one",
-                  seen == {later.name: [], bare.name: [], first.name: [[said, "#/settings/listening", True]]}, seen)
+                  seen == {later.name: [], bare.name: [], first.name: [[said, "#/settings/after", True]]}, seen)
             found = axe_violations(browser)
             check(f"{short}, {theme}: the first summary's page with its offer, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
             if not seen[first.name]:
@@ -879,7 +879,7 @@ def after_offered_under_first_summary(now: dt.datetime) -> None:
             press(browser, "after-offer")
             opened = wait_for(browser, lambda b: b.execute_script(
                 "const h = document.getElementById('after-title'), r = h?.getBoundingClientRect();"
-                " return location.hash === '#/settings/listening' && !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight"
+                " return location.hash === '#/settings/after' && !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight"
                 " && document.activeElement?.closest('[aria-labelledby=after-title]') !== null"), 5)
             check(f"{short}: « {said} » opens Settings at « After a recording », its heading in view, the focus on its choice",
                   opened, browser.execute_script("const h = document.getElementById('after-title'); return [location.hash, h ? h.getBoundingClientRect().top : null, innerHeight]"))

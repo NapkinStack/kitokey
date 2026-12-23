@@ -58,10 +58,10 @@ def meetings_by_week(now) -> None:
         shot(browser, "1-sessions")
         granted = browser.find_element(By.ID, "record").get_attribute("title")
         check("the shortcut is said as a person reads it, in the recording's tooltip, never in GTK's notation (#312, D89)",
-              granted.startswith("Démarrer un enregistrement (") and "<" not in granted and "Press" not in granted, granted)
+              granted.startswith("Enregistrer (") and "<" not in granted and "Press" not in granted, granted)
         # The header's gesture, as the board has it — never pressed here: no recorder is played.
         said = browser.find_element(By.ID, "record").text
-        check("the header offers to start a recording", said == "Démarrer un enregistrement", said)
+        check("the header offers to start a recording", said == "Enregistrer", said)
         # Compact rows (D89, boards 2 and 4): no relief; what each holds an icon, its word its name and tooltip.
         drawn = browser.execute_script(
             "return [document.querySelectorAll('#groups .relief').length, [...document.querySelectorAll('#groups .mark')].map(m =>"

@@ -44,12 +44,12 @@ def disclosures_alike(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "engine-cards-transcribe"), 10)
         in_settings = browser.execute_script(summaries)
         gaps = []
-        for key in ["recording", "listening", "sharing", "storage", "general"]:
+        for key in ["recording", "listening", "after", "sharing", "storage", "general"]:
             browser.execute_script("document.querySelector(`#settings [role=tab][data-key=${arguments[0]}]`)?.click()", key)
             wait_for(browser, lambda b: (b.execute_script(apart) or [""])[0] == f"settings-panel-{key}", 3)
             gaps.append(browser.execute_script(apart))
         check("Settings: each tab's sections 16 px apart, one from the next (D156, v5's p-settings)",
-              len(gaps) == 5 and all(g is not None for g in gaps) and any(g[1] for g in gaps)
+              len(gaps) == 6 and all(g is not None for g in gaps) and any(g[1] for g in gaps)
               and all(space == 16 for g in gaps for space in g[1]), gaps)
         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-details"), 10)
@@ -110,7 +110,7 @@ def fields_ringed(now: dt.datetime) -> None:
         for theme in ("light", "dark"):
             forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
             shown, off = set(), {}
-            for tab in ("recording", "listening", "sharing", "storage", "general"):
+            for tab in ("recording", "listening", "after", "sharing", "storage", "general"):
                 browser.execute_script("document.getElementById(arguments[0])?.click()", f"settings-tab-{tab}")
                 time.sleep(0.4)
                 browser.execute_script(unfold)

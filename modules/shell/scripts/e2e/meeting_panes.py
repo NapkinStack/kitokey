@@ -279,7 +279,7 @@ def two_panes(now: dt.datetime) -> None:
         places = [place for place, _, _ in stops]
         # The pane's stops in one run: none of the sidebar's between them — past the last, the page starts again.
         last = len(places) - 1 - places[::-1].index("pane") if "pane" in places else 0
-        check("in English, the keyboard reaches the sidebar first, then the pane's stops in one run", english == ["Start recording", ["Hide sidebar", "Hide sidebar (Ctrl+B)"], ["Show sidebar", "Show sidebar (Ctrl+B)"],
+        check("in English, the keyboard reaches the sidebar first, then the pane's stops in one run", english == ["Record", ["Hide sidebar", "Hide sidebar (Ctrl+B)"], ["Show sidebar", "Show sidebar (Ctrl+B)"],
                                                                                                          ["Free up space", "Free up space"], ["Recording bar", "Recording bar"], ["Settings", "Settings (Ctrl+,)"]]
               and places[0] == "side" and "pane" in places and set(places[places.index("pane"):last + 1]) == {"pane"} and "other" not in places,
               (english, places))
@@ -298,12 +298,12 @@ def two_panes(now: dt.datetime) -> None:
         said = wait_for(browser, lambda b: b.find_element(By.ID, "none").is_displayed(), 10)
         check("no meeting yet: the pane says what to do, and offers the recording", said and browser.execute_script(
             "return document.getElementById('pane').contains(document.getElementById('none'))")
-              and browser.find_element(By.ID, "none-do").text == "To begin, click Start recording, press the keyboard shortcut, or use the Kitokey icon."
-              and browser.find_element(By.ID, "empty-record").text == "Start recording", browser.find_element(By.ID, "none").text)
+              and browser.find_element(By.ID, "none-do").text == "To begin, click Record, press the keyboard shortcut, or use the Kitokey icon."
+              and browser.find_element(By.ID, "empty-record").text == "Record", browser.find_element(By.ID, "none").text)
         # D89: the shortcut, gone from under the sidebar's button, is said here, where nothing was recorded yet.
         keys = browser.execute_script("const k = document.getElementById('empty-keys'); return [!!k && k.offsetParent !== null, k && k.textContent, document.getElementById('record').title]")
         # The window's own Ctrl+R first (D128), then the desktop's, which works from anywhere.
-        check("no meeting: the shortcut said beside what to do, and in the button's tooltip (D89, D128)", keys[0] and keys[1] and keys[2] == f"Start recording (Ctrl+R · {keys[1]})", keys)
+        check("no meeting: the shortcut said beside what to do, and in the button's tooltip (D89, D128)", keys[0] and keys[1] and keys[2] == f"Record (Ctrl+R · {keys[1]})", keys)
         # One primary action in the view (D206, #1236, superseding #775's one a region): the pane's start (the UX audit's
         # M5, D150), the sidebar's « Démarrer » then secondary; the folder a discreet line under it.
         regions = ("return Object.fromEntries(['sidebar', 'pane'].map((r) => [r, [...document.querySelectorAll(`#${r} button.primary`)]"

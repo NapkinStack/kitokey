@@ -97,7 +97,7 @@ def palette_used(now: dt.datetime) -> None:
               got.get("modal") and got.get("named") == "Rechercher une action ou une réunion" and got.get("focused") and got.get("tag") == "INPUT"
               and got.get("label") == got.get("named") and got.get("expanded") == "true" and got.get("auto") == "list" and got.get("list") == "listbox", got)
         check("nothing typed: the actions and the meetings, each in its group",
-              "Démarrer un enregistrement" in options(got, "Actions") and options(got, "Réunions") == list(titled.values()), got.get("groups"))
+              "Enregistrer" in options(got, "Actions") and options(got, "Réunions") == list(titled.values()), got.get("groups"))
         # A word: the meetings whose title holds it, accents and case aside; the first option active, and the only one selected.
         got = typed(browser, "REVUE")
         check("« REVUE »: the meeting « Revue produit de la semaine » alone, active and selected",
@@ -106,13 +106,13 @@ def palette_used(now: dt.datetime) -> None:
         got = typed(browser, "reglages")
         sections = options(got, "Actions")
         check("« reglages », accents aside: each tab of Settings, « Réglages » then its name",
-              all(f"Réglages {name}" in sections for name in ("Enregistrement", "Moteurs", "Partage", "Confidentialité", "Général"))
+              all(f"Réglages {name}" in sections for name in ("Enregistrement", "Moteurs", "Après un enregistrement", "Partage", "Confidentialité", "Général"))
               and not options(got, "Réunions"), got.get("groups"))
         # A path's chevron is hidden from a screen reader: the option is named with its parts apart, as a path is read.
         named = browser.execute_script(
             "return [...document.querySelectorAll('#palette [role=option]')].map((o) => o.getAttribute('aria-label'))")
         check("each tab's option named « Réglages, » then its name, not « Réglages Général » run together",
-              all(f"Réglages, {name}" in named for name in ("Enregistrement", "Moteurs", "Partage", "Confidentialité", "Général")),
+              all(f"Réglages, {name}" in named for name in ("Enregistrement", "Moteurs", "Après un enregistrement", "Partage", "Confidentialité", "Général")),
               named)
         # The arrows move the active option, the focus staying in the field (APG); Entrée acts on it.
         got = typed(browser, "e")

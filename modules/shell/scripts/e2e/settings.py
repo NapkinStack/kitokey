@@ -303,7 +303,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
             browser.switch_to.window([h for h in browser.window_handles if h != main][0])
             wait_for(browser, lambda b: b.find_elements(By.ID, "small-record"), 5)
             small = [browser.find_element(By.ID, "small-record").get_attribute("aria-label"), browser.execute_script("return document.documentElement.lang")]
-            check("the bar speaks it", small == ["Start recording", "en"], small)
+            check("the bar speaks it", small == ["Record", "en"], small)
             try:
                 browser.find_element(By.ID, "small-full").click()
             except NoSuchWindowException:

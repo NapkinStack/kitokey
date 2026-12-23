@@ -195,7 +195,7 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                                 # Settings in tabs (D123): each tab its surface, its address, its panel shown.
                                 *((f"Settings, {key}", f"#/settings/{key}", lambda b, key=key: b.execute_script(
                                     "const p = document.getElementById(arguments[0]); return !!p && !p.hidden", f"settings-panel-{key}"))
-                                  for key in ("recording", "listening", "sharing", "storage", "general")))
+                                  for key in ("recording", "listening", "after", "sharing", "storage", "general")))
                 for what, address, drawn in surfaces:
                     if address:
                         browser.execute_script("location.hash = arguments[0]", address)
@@ -330,7 +330,7 @@ def keys_taught(now: dt.datetime) -> None:
         said = browser.execute_script(
             "const r = document.getElementById('record'), s = document.getElementById('settings-link');"
             " return [r.title, r.getAttribute('aria-keyshortcuts'), s.title, s.getAttribute('aria-keyshortcuts')]")
-        check("« Démarrer un enregistrement » and « Réglages » say their shortcut in their tooltip and to a screen reader",
+        check("« Enregistrer » and « Réglages » say their shortcut in their tooltip and to a screen reader",
               "Ctrl+R" in said[0] and said[1] == "Control+R" and "Ctrl+," in said[2] and said[3] == "Control+Comma", said)
         rows = browser.execute_script("return [...document.querySelectorAll('#groups .session')].map((r) => r.getAttribute('href'))")
         browser.execute_script("location.hash = arguments[0]", rows[0])
@@ -698,7 +698,7 @@ def gestures_answer(now: dt.datetime) -> None:
         # A press that does nothing, as a start that failed: the button comes back as soon as it is answered.
         browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'record' ? Promise.resolve() : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
         browser.execute_script("document.getElementById('record').click()")
-        check("a start that did nothing: the button comes back", wait_for(browser, lambda b: said(b) == "Démarrer un enregistrement", 1), said(browser))
+        check("a start that did nothing: the button comes back", wait_for(browser, lambda b: said(b) == "Enregistrer", 1), said(browser))
         browser.execute_script("window.restore()")
         # Its command two seconds long: the header answers first.
         browser.execute_script(slow)
@@ -711,7 +711,7 @@ def gestures_answer(now: dt.datetime) -> None:
         check("Arrêter: the same, the button waiting", said(browser) == "Arrêt…" and not browser.find_element(By.ID, "record").is_enabled()
               and browser.execute_script("return window.__asked") == 2, said(browser))
         check("the recording did stop, once", wait_for(browser, lambda b: not running(b), 15))
-        check("ended, Démarrer again", wait_for(browser, lambda b: said(b) == "Démarrer un enregistrement" and b.find_element(By.ID, "record").is_enabled(), 5), said(browser))
+        check("ended, Démarrer again", wait_for(browser, lambda b: said(b) == "Enregistrer" and b.find_element(By.ID, "record").is_enabled(), 5), said(browser))
     with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n', small=True) as browser:
         browser.execute_script(slow)
         browser.execute_script("const r = document.getElementById('small-record'); r.click(); r.click();")
@@ -724,12 +724,12 @@ def gestures_answer(now: dt.datetime) -> None:
         stop = browser.find_element(By.ID, "small-stop")
         check("its ■: the same", stop.get_attribute("aria-label") == "Arrêt…" and not stop.is_enabled() and browser.execute_script("return window.__asked") == 2, (stop.get_attribute("aria-label"), stop.is_enabled(), browser.execute_script("return window.__asked")))
         back = wait_for(browser, lambda b: b.find_element(By.ID, "small-record").is_displayed() and b.find_element(By.ID, "small-record").is_enabled(), 15)
-        check("at rest again, its ● back", back and browser.find_element(By.ID, "small-record").get_attribute("aria-label") == "Démarrer un enregistrement")
+        check("at rest again, its ● back", back and browser.find_element(By.ID, "small-record").get_attribute("aria-label") == "Enregistrer")
     with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n', small=True) as browser:
         # A start the shell lets go later: true when first read, false after, no recording seen.
         browser.execute_script("const real = window.__TAURI__.core; let read = 0; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'record' ? Promise.resolve() : asked === 'header' ? Promise.resolve({ recording: read++ === 0, stopping: false, shortcut: null }) : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
         browser.execute_script("document.getElementById('small-record').click()")
-        late = wait_for(browser, lambda b: b.find_element(By.ID, "small-record").is_enabled() and b.find_element(By.ID, "small-record").get_attribute("aria-label") == "Démarrer un enregistrement", 3)
+        late = wait_for(browser, lambda b: b.find_element(By.ID, "small-record").is_enabled() and b.find_element(By.ID, "small-record").get_attribute("aria-label") == "Enregistrer", 3)
         check("a start refused late: its ● comes back", late, browser.find_element(By.ID, "small-record").get_attribute("aria-label"))
         browser.execute_script("window.restore()")
         time.sleep(0.6)

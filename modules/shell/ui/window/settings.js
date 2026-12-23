@@ -11,7 +11,7 @@ function afterFocused() {
   document.querySelector("#settings [aria-labelledby=after-title] input:checked")?.focus({ preventScroll: true });
 }
 // The tab `#/settings/<tab>` asks for, the first otherwise (D123).
-const SETTINGS_TABS = ["recording", "listening", "sharing", "storage", "general"];
+const SETTINGS_TABS = ["recording", "listening", "after", "sharing", "storage", "general"];
 function settingsTab() {
   const asked = location.hash.match(/^#\/settings\/([a-z]+)$/)?.[1];
   return SETTINGS_TABS.includes(asked) ? asked : SETTINGS_TABS[0];
@@ -921,20 +921,21 @@ function showSettings(shown, minutes, words, engines = null) {
   about.append(links, linkSaid);
   if (shown.updates) about.append(element("p", "says", words.about_updates[shown.updates === "store" ? 0 : 1]));
   more.append(toggle, advanced, about);
-  // D123: five tabs (#1334's), each setting of today in its own (ux-ia §2). A tab its address, `#/settings/<tab>`,
+  // D123: a tab per subject, each setting of today in its own (ux-ia §2); « After a recording » its own (D246, D218's board 1). A tab its address, `#/settings/<tab>`,
   // followed by `replaceState`: no step in the history, and opening Settings rewrites nothing that is asked.
   const card = (title, ...rows) => {
     const made = element("section", "card group");
     made.append(element("h2", "", title), ...rows);
     return made;
   };
-  const [recordingName, listeningName, sharingName, storageName, generalName] = words.settings_tabs;
+  const [recordingName, listeningName, afterName, sharingName, storageName, generalName] = words.settings_tabs;
   const tabs = tabsOf(
     "settings",
     words.settings,
     [
       ["recording", recordingName, card(recordingName, remind, check, offer, keys)],
-      ["listening", listeningName, [...engineBlocks, after, formatsSection(words, locked)]],
+      ["listening", listeningName, [...engineBlocks, formatsSection(words, locked)]],
+      ["after", afterName, after],
       ["sharing", sharingName, card(sharingName, sending, exporting)],
       ["storage", storageName, card(words.storage_title, where, keep)],
       ["general", generalName, more],
@@ -949,7 +950,9 @@ function showSettings(shown, minutes, words, engines = null) {
       history.replaceState(null, "", asked);
     },
   );
-  parts.push(tabs.list, ...tabs.panels);
+  const beside = element("div", "tabs-beside");
+  beside.append(tabs.list, ...tabs.panels);
+  parts.push(beside);
   page.replaceChildren(...parts);
   if (focusLanguage) {
     focusLanguage = false;

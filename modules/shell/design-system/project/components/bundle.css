@@ -162,17 +162,17 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .option-card:hover { border-color: var(--color-edge); }
 .option-card:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
 .option-card input { margin: var(--sp-1) 0 0; accent-color: var(--color-accent); }
-/* A card's radio, drawn here rather than by the platform: WebKitGTK rings an unchecked one at 1.57:1 (#1310); the edge
+/* A card's radio, and a row's (`.choice`, D246), drawn here rather than by the platform: WebKitGTK rings an unchecked one at 1.57:1 (#1310); the edge
    role holds 3:1 on the surface (WCAG 1.4.11). Checked, the accent's ring and its dot. */
-.engine-card input, .option-card input {
+.engine-card input, .option-card input, .choice input {
   appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--color-edge);
   border-radius: var(--r-pill); background: var(--color-surface); cursor: pointer;
 }
 /* One ring per focus (D157, the design audit's S4): the card rings its radio, which draws none of its own. */
-.engine-card input:focus, .option-card input:focus { outline: none; }
+.engine-card input:focus, .option-card input:focus, .choice input:focus { outline: none; }
 .engine-card input:disabled { opacity: .45; }
 .engine-card label:has(input:disabled) { cursor: not-allowed; }
-.engine-card input:checked, .option-card input:checked {
+.engine-card input:checked, .option-card input:checked, .choice input:checked {
   border-color: var(--color-accent); background: radial-gradient(circle closest-side, var(--color-accent) 55%, transparent 62%), var(--color-surface);
 }
 .option-card .tile {
@@ -302,6 +302,15 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .tab[aria-selected="true"] { border-bottom-color: var(--color-accent); color: var(--color-text); }
 .tab-panel { padding-top: var(--sp-4); }
 .tab-panel[hidden] { display: none; }
+/* Beside their panels (D246, D218's board 1), where the pane holds both; narrower, the row above. The chosen one on the
+   tint, as the board draws it, its accent line kept, turned with the list: the tint alone is under 3:1 (WCAG 1.4.11). */
+@container pane (min-width: 720px) {
+  .tabs-beside { display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: var(--sp-6); align-items: start; }
+  .tabs-beside > .tabs { flex-flow: column nowrap; display: flex; gap: 2px; border-bottom: 0; }
+  .tabs-beside > .tabs > .tab { height: auto; margin: 0; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-sm); line-height: 1.45; text-align: start; white-space: normal; }
+  .tabs-beside > .tabs > .tab[aria-selected="true"] { background: var(--color-tint); box-shadow: inset 3px 0 0 var(--color-accent); }
+  .tabs-beside > .tab-panel { padding-top: 0; }
+}
 /* A tab's panel stays in the Tab order (WAI-ARIA APG's tabs pattern): its ring 2 px in, with no tint — a whole panel
    never tinted, the one exception to the inside family (D162, the e2e's RING_PANEL). */
 [role=tabpanel]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }

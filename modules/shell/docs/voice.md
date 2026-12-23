@@ -100,7 +100,7 @@ names*).
 - **« Vous ».** Software for work in French says *vous* (Apple, Google, Microsoft, Zoom, Notion);
   *tu* belongs to leisure apps. Kitokey is about work meetings, sometimes with clients, and the
   user pastes its announcement into the call's chat.
-- **The infinitive on buttons and menu entries** (« Démarrer un enregistrement »), **the imperative
+- **The infinitive on buttons and menu entries** (« Enregistrer »), **the imperative
   in an instruction** (« Vérifiez », « Réessayez »).
 - **Typography (Imprimerie nationale)**: U+00A0 before « : » and inside « » ; U+202F before « ; ? ! »
   and before « % ». The typographic apostrophe ’. One character for « … ». « » to cite a menu entry.

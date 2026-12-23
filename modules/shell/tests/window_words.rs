@@ -188,3 +188,39 @@ fn the_former_engine_cards_are_gone() {
         assert!(!cards.contains(gone) && !window.contains(gone), "{gone} is still in the page");
     }
 }
+
+/// D246: the window's frame in the words of D218's board 1 — the sidebar's button and search, Settings' tabs in order.
+#[test]
+fn the_windows_frame_says_the_boards_words() {
+    for (language, record, search, tabs) in [
+        (
+            Language::French,
+            "Enregistrer",
+            "Chercher une réunion",
+            [
+                "Enregistrement",
+                "Moteurs",
+                "Après un enregistrement",
+                "Partage",
+                "Confidentialité",
+                "Général",
+            ],
+        ),
+        (
+            Language::English,
+            "Record",
+            "Search meetings",
+            ["Recording", "Engines", "After a recording", "Sharing", "Privacy", "General"],
+        ),
+    ] {
+        let window = words::window(language);
+        assert_eq!(window.bar.record_start, record);
+        assert_eq!(window.list.find_meetings, search);
+        assert_eq!(window.list.settings_tabs.to_vec(), tabs);
+        assert!(
+            window.list.none_do.contains(record),
+            "the empty window cites the button: {}",
+            window.list.none_do
+        );
+    }
+}
