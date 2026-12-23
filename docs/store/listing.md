@@ -165,7 +165,7 @@ declarations](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/
 
 **Notes for certification**:
 
-> Kitokey records a meeting from its window or its bar: « Start recording », then « Stop ». No account is needed.
+> Kitokey records a meeting from its window or its bar: « Record », then « Stop recording ». No account is needed.
 > The transcript needs a speech model, offered at first start and downloaded only on a click (874 MB,
 > Kitokey's own storage or huggingface.co). The minutes need a summary model, downloaded only on a click too (2.5 GB, 7.0 GB or
 > 14.4 GB, the one recommended for the computer's memory; 9.0 GB for one more the user may choose) and run on the computer by Kitokey's own engine. Until one of them is here, the transcript is made and the window says the

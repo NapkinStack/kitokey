@@ -102,8 +102,8 @@ Fonctionnalités :
 
 ## Notes for App Review
 
-Kitokey records a meeting from its window or its menu bar item: « Start recording », then « Stop ». No account
-and no sign-in: there is no demo account to give.
+Kitokey records a meeting from its window (« Record ») or its menu bar item (« Start recording »), then « Stop
+recording ». No account and no sign-in: there is no demo account to give.
 
 Models downloaded after installation (2.4.5 (iv), 4.2.3 (ii)). Kitokey transcribes and writes minutes with
 machine-learning models run on the Mac. They are data files read by the code you review — the speech model
