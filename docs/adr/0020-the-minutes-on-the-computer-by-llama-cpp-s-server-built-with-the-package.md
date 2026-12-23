@@ -9,7 +9,7 @@
   on the decider's word of 2026-12-18: Ollama is no longer « offered » nor « detected »; `kitokey-llm` is the only
   writer on this computer, its model fetched at first start, and Ollama a server the person may name by its address.
   Plan step 4's « Ollama still detected » and the diagram's dashed « still offered » no longer hold.
-- **Amended, 2026-12-23**: the three models of the list, under *Success criterion*; `Qwen3-8B` below, in the diagram
+- **Amended, 2026-12-23**: the four models of the list, under *Success criterion*; `Qwen3-8B` below, in the diagram
   and the decision, is the model of 2026-11-26.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Scope**: modules `install`, `shell`; ADR-0010's list; no contract
@@ -159,12 +159,12 @@ system and the engine's buffers, rounded up to 0.1 GB. The project has never run
 | Qwen3-8B | 5.0 GB | 6.0 GB (147,456) | 14.1 GB |
 | Qwen3-14B | 9.0 GB | 6.7 GB (163,840) | 18.8 GB |
 
-**Amended, 2026-12-23** (the decider; D242): the list's three models are Qwen3-4B, Gemma 4 12B and Gemma 4 26B-A4B, each
-from its own publisher, at a revision the list names, in place of the three of 2026-12-22. The Gemma files are `Q4_0`, made
-by Google with quantisation-aware training; Qwen3-4B stays `Q4_K_M`. Quality is read in published benchmarks, and a model
-enters because the engine shipped runs it, never because it fits a computer of the team's
-([`rules/always.md`](../project/rules/always.md), 4). The engine serves **one request at a time**: Gemma adds a window for
-each further one.
+**Amended, 2026-12-23** (the decider; D242): the list recommends Qwen3-4B, Gemma 4 12B or Gemma 4 26B-A4B by the computer's
+memory, and keeps Qwen3-14B as the person's own choice, never recommended; Qwen3-8B leaves it. Each comes from its own
+publisher, at a revision the list names. The Gemma files are `Q4_0`, made by Google with quantisation-aware training; the two
+Qwen3 stay `Q4_K_M`. Quality is read in published benchmarks, French and English both counting, and a model enters because
+the engine shipped runs it, never because it fits a computer of the team's ([`rules/always.md`](../project/rules/always.md), 4).
+The engine serves **one request at a time**: Gemma adds a window for each further one.
 
 The memory is **calculated, not measured**, as on 2026-12-22. Gemma's context has two parts: the layers that see the whole
 meeting, then a window of 1,536 places for the others.
@@ -174,6 +174,7 @@ meeting, then a window of 1,536 places for the others.
 | Qwen3-4B | 2.50 GB | 6.04 GB (147,456) | 11.6 GB | 11.6 GB | 8 GB |
 | Gemma 4 12B | 6.98 GB | 0.67 GB (16,384), 0.50 GB | 11.2 GB | 12.0 GB | 12, 16 and 24 GB |
 | Gemma 4 26B-A4B | 14.44 GB | 0.84 GB (20,480), 0.31 GB | 18.6 GB | 26.0 GB | 32 GB and more |
+| Qwen3-14B | 9.00 GB | 6.71 GB (163,840) | 18.8 GB | 18.8 GB | never |
 
 Two `memory` are above their calculation on purpose: the 12B's, so that a computer with less than any model asks for is
 given Qwen3-4B; the 26B's, so that one sold with 24 GB keeps the 12B, and room for its other programs.
@@ -184,33 +185,38 @@ included, in French and English: Gemma makes at most 1.09 times Qwen3's tokens (
 context asked counts 1.35 times Gemma's tokens (figures in English), and the check 1.08 times (one-word lines). Both Gemma files hold
 the same vocabulary. Other languages are not measured.
 
-What published benchmarks say, on English texts: the share of summaries that invent something, from
-[Vectara's leaderboard](https://github.com/vectara/hallucination-leaderboard) of 2026-11-30, read 2026-12-23.
+**What published benchmarks say, in French and in English**: [EuroEval](https://euroeval.com/leaderboards/Monolingual/french/),
+its *Generative* leaderboards updated 2026-12-11, read 2026-12-23. One tester, every model below. The *rank score* sums up every
+task of a language: the lower, the better. The summaries' score (`orange_sum`, `cnn_dailymail`) says how much the words
+resemble a reference summary's, never whether something is invented: the higher, the better.
+
+| Model | French: rank score | French: summaries | English: rank score | English: summaries | Word in the list |
+|---|---|---|---|---|---|
+| Gemma 4 26B-A4B | 1.61 ± 0.23 | 38.92 ± 1.58 | 1.46 ± 0.12 | 42.17 ± 1.07 | `best` |
+| Gemma 4 12B | 1.68 ± 0.17 | 38.67 ± 1.33 | 1.51 ± 0.11 | 41.83 ± 0.89 | `very_good` |
+| Qwen3-14B | 1.94 ± 0.24 | 37.86 ± 0.44 | 1.68 ± 0.06 | 43.31 ± 0.45 | `very_good` |
+| Qwen3-8B | 2.12 ± 0.22 | 37.51 ± 0.99 | 1.76 ± 0.06 | 42.71 ± 0.32 | leaves |
+| Qwen3-4B | 2.24 ± 0.19 | 37.38 ± 0.73 | 1.89 ± 0.07 | 43.20 ± 0.53 | `good` |
+
+**The word the list gives each model's quality** follows the rank score, whose order is the same in both languages. Qwen3-14B
+has the 12B's word: their margins meet in both languages, and it is clear of Qwen3-4B's in English. The 26B's margins meet
+the 12B's too: its word says the order, not a gap that was proven. The models tested are not quantised, and Qwen3 ran without
+thinking. Gemma was scored on the smaller validation set, Qwen3 on the test one: close figures do not rank the two families.
+
+The share of summaries of English texts that invent something, from
+[Vectara's leaderboard](https://github.com/vectara/hallucination-leaderboard) of 2026-11-30, read 2026-12-23:
 
 | Model | Share | In the list |
 |---|---|---|
 | Qwen3-8B | 4.8 % | leaves |
 | Gemma 4 26B-A4B | 5.2 % | enters |
-| Qwen3-14B | 5.4 % | leaves |
+| Qwen3-14B | 5.4 % | stays, the person's choice |
 | Qwen3-4B | 5.7 % | stays |
-| Gemma 4 12B | **absent** | enters, for its memory and its generation: no gain in fidelity is claimed |
+| Gemma 4 12B | **absent** | enters: no gain in fidelity is claimed |
 
-**The word the list gives each model's quality** (`good`, `very_good`, `best`) ranks these three between themselves, by a
-published test that holds all three: MMMLU, multiple-choice questions of general knowledge in 14 languages, French among
-them. Each publisher tested its own model, not quantised. GPQA Diamond, in English, gives the same order in the same sources.
-
-| Model | MMMLU | Word | Source, read 2026-12-23 |
-|---|---|---|---|
-| Qwen3-4B | 69.8 % thinking, 61.7 % without | `good` | [Qwen3's technical report](https://arxiv.org/abs/2505.09388), 2025-05-14, tables 17 and 18 |
-| Gemma 4 12B | 83.4 % | `very_good` | [Google's model card](https://huggingface.co/google/gemma-4-12B-it/blob/43c9d014b231474fa7212dbb48a762566c2b255d/README.md), revision of 2026-10-30 |
-| Gemma 4 26B-A4B | 86.3 % | `best` | the same table |
-
-**It does not measure minutes**, nor the quantised files. The two publishers did not test alike: Qwen took a tenth of the
-questions and left Yoruba out; Google does not say its languages, nor whether its models were thinking — its table marks
-« no think » on Gemma 3 alone, so the Gemma 4 probably were —, and Kitokey runs them without. The order is read, not the distance between the figures. On summaries, Vectara's order above is the same for the two models it holds.
-
-Vectara asked the Qwen3 models through their maker's online service, not the quantised files Kitokey runs. No benchmark of
-minutes or summaries in French was found that holds any of these models.
+Vectara asked the Qwen3 models through their maker's online service, not the quantised files Kitokey runs. No published
+figure was found of what these models invent in French, nor on minutes of meetings. The project has never run Qwen3-14B;
+the decider tried it, and it convinced them in French and in English, nothing being measured.
 
 Both Gemma are compatible with `kitokey-llm`, read in llama.cpp's sources at b12774 and in the files' headers: Google
 publishes them for llama.cpp; the engine knows their architecture and tokenizer, `gemma4`; its loader expects each of their

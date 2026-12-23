@@ -525,13 +525,15 @@ fn the_list_shipped_says_the_memory_each_local_model_needs_and_the_first_start_f
 }
 
 /// D242: the computers sold with 8, 16, 24 and 32 GB, as makers count them and as a system reports them, in powers of
-/// two: the smallest model, the middle one twice, the largest. By their rank: no test names a model of the list (D241).
+/// two: the smallest model recommended, the middle one twice, the largest; one more is the person's own choice, never
+/// recommended. By their rank: no test names a model of the list (D241).
 #[test]
 fn the_list_shipped_recommends_by_the_memory_of_the_computers_sold() {
     let places = registry::minutes(registry::SHIPPED).unwrap();
     let here = places.iter().find(|place| place.place == "here").unwrap();
-    let mut ranked: Vec<_> = here.models.iter().collect();
+    let (mut ranked, chosen): (Vec<_>, Vec<_>) = here.models.iter().partition(|model| model.recommended);
     ranked.sort_by_key(|model| model.memory);
+    assert_eq!(chosen.len(), 1, "{chosen:?}");
     assert_eq!(ranked.len(), 3, "{ranked:?}");
     for (sold, rank) in [(8, 0), (16, 1), (24, 1), (32, 2)] {
         for memory in [sold * 1_000_000_000, sold << 30] {

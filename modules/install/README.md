@@ -68,6 +68,7 @@ disk from the files' sizes and the format recorded.
   | 8 GB | Qwen3 4B | 2.5 GB | 11.6 GB | 3.4 GB |
   | 12, 16 or 24 GB | Gemma 4 12B | 7.0 GB | 11.2 GB | 7.9 GB |
   | 32 GB or more | Gemma 4 26B-A4B | 14.4 GB | 18.6 GB | 15.3 GB |
+  | — (the person's choice, at any memory) | Qwen3 14B | 9.0 GB | 18.8 GB | 9.9 GB |
 
   « At most » is the file, the room for the longest meeting (40,960 tokens at 16 bits, one request at a time) and 3 GB
   for the system and the engine's buffers: ADR-0020 gives each term. A shorter meeting asks for less: with Qwen3 4B, one

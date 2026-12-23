@@ -46,6 +46,16 @@
       "speed": "medium",
       "quality": "best",
       "good": "recommended"
+    },
+    {
+      "name": "Qwen3 14B",
+      "address": "https://huggingface.co/Qwen/Qwen3-14B-GGUF/resolve/530227a7d994db8eca5ab5ced2fb692b614357fd/Qwen3-14B-Q4_K_M.gguf",
+      "bytes": 9001752960,
+      "memory": 18800000000,
+      "graphics": 16,
+      "sha256": "500a8806e85ee9c83f3ae08420295592451379b4f8cf2d0f41c15dffeb6b81f0",
+      "speed": "slow",
+      "quality": "very_good"
     }
   ],
   "voices": [
