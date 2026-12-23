@@ -106,6 +106,21 @@ fn the_context_a_person_wrote_and_the_names_they_gave_are_counted() {
     }
 }
 
+/// #1205: `kitokey-summary` writes a voice's name on its lines, before the side's.
+#[test]
+fn the_name_given_to_a_voice_alone_is_counted() {
+    let said = ["Oui."; 200];
+    let bare = Meeting::new("no-voice", &said).context();
+    let voices = |name: &str, voices: &str| {
+        Meeting::new(name, &said)
+            .holding("speakers.json", &format!(r#"{{"voices":{voices}}}"#))
+            .context()
+    };
+    let named = voices("voice", &format!(r#"{{"remote/1":"Zoé","remote/2":"{}"}}"#, "N".repeat(60)));
+    assert!(named >= bare + 4_096, "{named} from {bare}");
+    assert_eq!(voices("none-named", "{}"), bare);
+}
+
 #[test]
 fn a_meeting_that_cannot_be_read_asks_for_the_least() {
     // kitokey-summary refuses it: nothing is written, and no memory is taken for it.

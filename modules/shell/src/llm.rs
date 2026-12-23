@@ -112,11 +112,12 @@ pub fn context_for(folder: &Path, whole: usize) -> usize {
         meeting::Read::Absent | meeting::Read::Unreadable => Vec::new(),
     };
     let names = speakers::read(folder);
-    // « me (Sarah) »: the longer name, for every line.
+    // « me (Sarah) »: the longest name, a side's or a voice's (#1205), for every line.
     let name = [names.me, names.others]
-        .iter()
+        .into_iter()
         .flatten()
-        .map(|name| weight(name) + 3)
+        .chain(speakers::voices(folder).into_values())
+        .map(|name| weight(&name) + 3)
         .max()
         .unwrap_or(0);
     let said: usize = segments.iter().map(|segment| weight(&segment.text) + LINE + name).sum();
