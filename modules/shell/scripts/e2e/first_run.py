@@ -535,12 +535,12 @@ def first_fetch_resumed(now: dt.datetime) -> None:
     # A service was chosen before: back on this computer, the model it needs is the one stopped, still offered.
     window, folder = started("back-here", welcomed=True)
     with window as browser:
-        for step, command, wanted, service, named, job in (
+        for step, command, wanted, service, agreed, job in (
                 ("transcription", "model_offered_fetch", kept["model.bin"], "transcription_saved", {"agreed": True}, "transcribe"),
                 ("minutes", "llm_fetch", "Qwen3-8B-Q4_K_M.gguf", "minutes_saved", {}, "write")):
             save = ("const done = arguments[2]; window.__TAURI__.core.invoke(arguments[0], arguments[1])"
                     ".then(() => done('saved'), (why) => done(JSON.stringify(why)))")
-            away = browser.execute_async_script(save, service, {"provider": "http://127.0.0.1:9/v1", "model": "mistral", "key": None, **named})
+            away = browser.execute_async_script(save, service, {"provider": "http://127.0.0.1:9/v1", "model": "mistral", "key": None, **agreed})
             pace["seconds"] = 0.5
             browser.execute_script("window.__TAURI__.core.invoke(arguments[0], {file: arguments[1]})", command, wanted)
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
@@ -549,7 +549,8 @@ def first_fetch_resumed(now: dt.datetime) -> None:
             back = browser.execute_async_script(save, "settings_saved", {"change": {"here": job}})
             stays = browser.execute_script("return readMakings().then(() => !!document.getElementById('engines-resume'))")
             pace["seconds"] = 0
-            press(browser, "engines-resume")
+            if stays:
+                press(browser, "engines-resume")
             came = wait_for(browser, lambda _: (folder / wanted).is_file(), 10)
             wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching === null)"), 10)
             check(f"the {step} by a service, its model here cancelled, then this computer chosen: « Reprendre » stays, and brings that model (#1828)",
