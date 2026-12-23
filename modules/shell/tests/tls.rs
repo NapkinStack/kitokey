@@ -47,8 +47,15 @@ fn on_linux_and_windows_the_program_keeps_rustls() {
     }
 }
 
-/// What is wrong with the agents `source` makes: one built without the module's TLS, or made past the builder.
+/// What is wrong with the agents `source` makes: one built without the module's TLS, one given a second TLS, or made
+/// any other way than `Agent::config_builder()`: refused, never read.
 fn agents_without_the_tls(source: &str) -> Vec<String> {
+    // A whole name: `TlsConfig::default(` is not ureq's `Config::default(`.
+    let written = |name: &str| {
+        source
+            .match_indices(name)
+            .any(|(at, _)| !source[..at].ends_with(|before: char| before.is_alphanumeric() || before == '_'))
+    };
     let mut wrong: Vec<String> = source
         .split("config_builder()")
         .skip(1)
@@ -56,7 +63,17 @@ fn agents_without_the_tls(source: &str) -> Vec<String> {
         .filter(|chain| !chain.contains(".tls_config(crate::tls::config())"))
         .map(|chain| format!("an agent built without .tls_config(crate::tls::config()): {}", chain.trim()))
         .collect();
+    let (agents, given) = (source.matches("config_builder()").count(), source.matches(".tls_config(").count());
+    if given > agents {
+        wrong.push(format!(
+            "{given} .tls_config(…) for {agents} agents: the last one given is the one used"
+        ));
+    }
     for ready_made in [
+        "Config::builder(",
+        "Config::default(",
+        "new_agent(",
+        "Agent::from(",
         "Agent::new_with_defaults(",
         "Agent::new_with_config(",
         "ureq::agent(",
@@ -67,10 +84,12 @@ fn agents_without_the_tls(source: &str) -> Vec<String> {
         "ureq::head(",
         "ureq::patch(",
         "ureq::options(",
+        "ureq::connect(",
+        "ureq::trace(",
         "ureq::run(",
     ] {
-        if source.contains(ready_made) {
-            wrong.push(format!("{ready_made}…): ureq's own agent, without the module's TLS"));
+        if written(ready_made) {
+            wrong.push(format!("{ready_made}…): an agent made past Agent::config_builder()"));
         }
     }
     wrong
@@ -105,7 +124,20 @@ fn every_agent_is_given_the_tls_that_takes_the_systems_on_macos() {
     assert!(agents_without_the_tls(right).is_empty());
     let without = "ureq::Agent::config_builder().build(); other().tls_config(crate::tls::config())";
     assert_eq!(agents_without_the_tls(without).len(), 1);
-    assert_eq!(agents_without_the_tls("ureq::get(address).call()").len(), 1);
+    assert!(agents_without_the_tls("TlsConfig::default(); OtherConfig::builder()").is_empty());
+    let twice = "ureq::Agent::config_builder().tls_config(crate::tls::config()).tls_config(TlsConfig::default()).build()";
+    assert_eq!(agents_without_the_tls(twice).len(), 1);
+    for past in [
+        "ureq::get(address).call()",
+        "ureq::connect(address).call()",
+        "ureq::trace(address).call()",
+        "ureq::Agent::from(config)",
+        "let config = Config::default();",
+        "let config = Config::builder();",
+        "config.new_agent()",
+    ] {
+        assert_eq!(agents_without_the_tls(past).len(), 1, "{past}");
+    }
 }
 
 #[test]
