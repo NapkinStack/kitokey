@@ -92,6 +92,13 @@ fn signed_by(key: &TestKey, list: String) -> Served {
     served_with(200, list, "", Some(signature))
 }
 
+/// Holds the list shipped as if it had been signed at `at`, kept nowhere.
+fn held_since(at: u64) -> registry::Held {
+    let mut list = registry::shipped();
+    list.signed_at = at;
+    registry::Held::new(list)
+}
+
 /// The list shipped, with one more model after it — a test's, never fetched.
 fn with_another() -> String {
     registry::SHIPPED.replacen(
@@ -108,8 +115,8 @@ fn a_list_signed_by_the_key_is_taken_whole() {
     let key = test_key();
     let served = signed_by(&key, with_another());
     let listed = registry::fetch(&served.address, Some(&key.public), 0).unwrap().listed;
-    assert_eq!(listed.len(), registry::shipped().len() + 1);
-    assert_eq!(listed[..listed.len() - 1], registry::shipped()[..]);
+    assert_eq!(listed.len(), registry::shipped().listed.len() + 1);
+    assert_eq!(listed[..listed.len() - 1], registry::shipped().listed[..]);
     assert_eq!(kitokey_shell::model::file(&listed.last().unwrap().published), "ggml-base-q8_0.bin");
     assert_eq!(*served.asked.lock().unwrap(), ["/models.json", "/models.json.minisig"]);
 }
@@ -281,7 +288,7 @@ fn under_the_key_built_in_a_list_signed_by_another_key_changed_after_it_was_sign
 fn under_the_key_built_in_the_list_the_decider_signed_is_taken() {
     let served = served_with(200, registry::SHIPPED.to_owned(), "", Some(deciders_signature()));
     let listed = registry::fetch(&served.address, registry::PUBLIC_KEY, 0).unwrap().listed;
-    assert_eq!(listed, registry::shipped());
+    assert_eq!(listed, registry::shipped().listed);
 }
 
 /// A key made for this test, outside it (openssl's Ed25519, the boxes as minisign writes them):
@@ -372,7 +379,7 @@ fn the_signature_cut_before_any_answer_is_asked_once_more_and_the_list_taken() {
     let key = test_key();
     let served = signature_cut(&key, with_another(), 1);
     let listed = registry::fetch(&served.address, Some(&key.public), 0).unwrap().listed;
-    assert_eq!(listed.len(), registry::shipped().len() + 1);
+    assert_eq!(listed.len(), registry::shipped().listed.len() + 1);
     assert_eq!(
         *served.asked.lock().unwrap(),
         ["/models.json", "/models.json.minisig", "/models.json.minisig"]
@@ -441,7 +448,7 @@ fn a_list_signed_before_the_one_held_is_refused_and_a_newer_one_taken() {
     assert_eq!(same.signed_at, 200);
     let taken = registry::fetch(&served.address, Some(&key.public), 100).expect("newer than the one held");
     assert_eq!(taken.signed_at, 200);
-    assert_eq!(taken.listed.len(), registry::shipped().len() + 1);
+    assert_eq!(taken.listed.len(), registry::shipped().listed.len() + 1);
 }
 
 #[test]
@@ -465,7 +472,7 @@ fn the_list_held_at_start_is_the_one_shipped_at_the_time_its_signature_says() {
         .and_then(|rest| rest.split('\t').next())
         .and_then(|at| at.parse::<u64>().ok())
         .expect("the shipped signature says its time");
-    assert_eq!(registry::shipped_signed_at(), said);
+    assert_eq!(registry::shipped().signed_at, said);
 }
 
 #[test]
@@ -473,7 +480,7 @@ fn read_again_when_settings_open_a_refusal_is_said_once_the_list_held_kept_and_a
     // D221 3 (#826): read at each opening of Settings, with no button — a refusal said at every
     // opening would be noise, so it is said once; the list held stays offered until a newer one.
     let key = test_key();
-    let held = registry::Held::new(registry::shipped(), 300);
+    let held = held_since(300);
     let list = with_another();
     let older = served_with(200, list.clone(), "", Some(key.signed_at(&list, 200)));
     match held.read_again(&older.address, Some(&key.public)) {
@@ -484,7 +491,7 @@ fn read_again_when_settings_open_a_refusal_is_said_once_the_list_held_kept_and_a
         matches!(held.read_again(&older.address, Some(&key.public)), registry::ReadAgain::Again(_)),
         "said once"
     );
-    assert_eq!(held.listed(), registry::shipped(), "the list held kept");
+    assert_eq!(held.list().listed, registry::shipped().listed, "the list held kept");
     let same = served_with(200, list.clone(), "", Some(key.signed_at(&list, 300)));
     assert_eq!(
         held.read_again(&same.address, Some(&key.public)),
@@ -493,7 +500,11 @@ fn read_again_when_settings_open_a_refusal_is_said_once_the_list_held_kept_and_a
     );
     let newer = served_with(200, list.clone(), "", Some(key.signed_at(&list, 400)));
     assert_eq!(held.read_again(&newer.address, Some(&key.public)), registry::ReadAgain::Taken);
-    assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list offered");
+    assert_eq!(
+        held.list().listed.len(),
+        registry::shipped().listed.len() + 1,
+        "the newer list offered"
+    );
     assert!(
         matches!(held.read_again(&older.address, Some(&key.public)), registry::ReadAgain::Again(_)),
         "still said once"
@@ -504,14 +515,18 @@ fn read_again_when_settings_open_a_refusal_is_said_once_the_list_held_kept_and_a
         registry::ReadAgain::Again(why) => assert!(why.contains("the one held (400)"), "said: {why}"),
         other => panic!("older than the one taken: {other:?}"),
     }
-    assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list kept");
+    assert_eq!(
+        held.list().listed.len(),
+        registry::shipped().listed.len() + 1,
+        "the newer list kept"
+    );
 }
 
 #[test]
 fn a_list_that_comes_once_a_newer_one_was_taken_meanwhile_is_left() {
     // Two readings at once, Settings opened twice: both newer than the one held as they ask, the older answers last.
     let key = test_key();
-    let held = Arc::new(registry::Held::new(registry::shipped(), 300));
+    let held = Arc::new(held_since(300));
     let older = served_with(200, registry::SHIPPED.into(), "", Some(key.signed_at(registry::SHIPPED, 400)));
     let list = with_another();
     let newer = served_with(200, list.clone(), "", Some(key.signed_at(&list, 500)));
@@ -532,27 +547,29 @@ fn a_list_that_comes_once_a_newer_one_was_taken_meanwhile_is_left() {
         }
     });
     assert_eq!(held.read_again(&address, Some(&key.public)), registry::ReadAgain::Kept);
-    assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list stays offered");
+    assert_eq!(
+        held.list().listed.len(),
+        registry::shipped().listed.len() + 1,
+        "the newer list stays offered"
+    );
 }
 
 #[test]
 fn the_list_held_at_start_is_the_one_shipped() {
-    let held = registry::Held::shipped();
-    assert_eq!(held.listed(), registry::shipped());
+    assert_eq!(*registry::list(), registry::shipped());
     let key = test_key();
     let list = with_another();
-    let older = served_with(200, list.clone(), "", Some(key.signed_at(&list, registry::shipped_signed_at() - 1)));
-    assert!(matches!(
-        held.read_again(&older.address, Some(&key.public)),
-        registry::ReadAgain::Refused(_)
-    ));
+    let shipped = registry::shipped().signed_at;
+    let older = served_with(200, list.clone(), "", Some(key.signed_at(&list, shipped - 1)));
+    let read = registry::held().read_again(&older.address, Some(&key.public));
+    assert!(matches!(read, registry::ReadAgain::Refused(_)), "{read:?}");
 }
 
 #[test]
 fn a_network_away_is_not_a_refusal_and_leaves_the_first_one_to_say() {
     // Read with no gesture: a person offline is told nothing, and a list refused after that is still said.
     let key = test_key();
-    let held = registry::Held::new(registry::shipped(), 300);
+    let held = held_since(300);
     let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
     let list = with_another();
     let failing = served_with(503, list.clone(), "", Some(key.signed_at(&list, 400)));
@@ -574,4 +591,170 @@ fn a_signature_whose_time_was_changed_after_it_was_signed_is_refused() {
     let served = served_with(200, list, "", Some(signature));
     let why = registry::fetch(&served.address, Some(&key.public), 300).expect_err("the time is signed too");
     assert!(why.contains("signature"), "said: {why}");
+}
+
+/// The list shipped, its minutes', online and voices' models all others: what a newer signed list may bring (D241).
+fn with_all_others() -> String {
+    let mut list: serde_json::Value = serde_json::from_str(&with_another()).unwrap();
+    for (at, model) in list["llm"].as_array_mut().unwrap().iter_mut().enumerate() {
+        model["address"] = format!("https://huggingface.co/other/minutes/resolve/main/minutes-{at}.gguf").into();
+    }
+    for (name, models) in list["services"].as_object_mut().unwrap() {
+        for (at, model) in models.as_array_mut().unwrap().iter_mut().enumerate() {
+            model["id"] = format!("{name}-other-{at}").into();
+        }
+    }
+    list["voices"][0]["threshold"] = 0.7.into();
+    list.to_string()
+}
+
+/// `list` signed by `key` at `at`, read again into a Kitokey that keeps it in `file`.
+fn taken_into(file: &std::path::Path, key: &TestKey, list: &str, at: u64) -> registry::ReadAgain {
+    let served = served_with(200, list.to_owned(), "", Some(key.signed_at(list, at)));
+    registry::Held::kept(file, Some(&key.public)).read_again(&served.address, Some(&key.public))
+}
+
+fn after_the_shipped() -> u64 {
+    registry::shipped().signed_at + 100
+}
+
+#[test]
+fn a_newer_list_taken_rules_every_step_once_kitokey_starts_again_with_no_network() {
+    let (key, folder) = (test_key(), tempfile::tempdir().unwrap());
+    // A folder not made yet, as at a first start.
+    let file = folder.path().join("kitokey").join("models.list");
+    let at = after_the_shipped();
+    assert_eq!(taken_into(&file, &key, &with_all_others(), at), registry::ReadAgain::Taken);
+    // Started again: nothing is asked of anyone, the file alone is read.
+    let list = registry::Held::kept(&file, Some(&key.public)).list();
+    assert_eq!(list.signed_at, at);
+    assert_eq!(list.listed.len(), registry::shipped().listed.len() + 1, "Whisper's");
+    assert_eq!(list.voices.threshold, 0.7, "the voices'");
+    assert!(list.recommended(u64::MAX).id.starts_with("minutes-"), "this computer's");
+    for place in list.places.iter().filter(|place| place.place != "here") {
+        assert!(place.models.iter().all(|model| model.id.contains("-other-")), "{place:?}");
+    }
+    assert!(!file.with_extension("list.part").exists());
+    // An older one is refused against the list kept, not against the one shipped.
+    let refused = taken_into(&file, &key, &with_another(), at - 1);
+    assert!(
+        matches!(&refused, registry::ReadAgain::Refused(why) if why.contains("older than the one held")),
+        "{refused:?}"
+    );
+    assert_eq!(
+        registry::Held::kept(&file, Some(&key.public)).list().signed_at,
+        at,
+        "the refused one is not kept"
+    );
+}
+
+#[test]
+fn a_kept_list_missing_or_altered_leaves_the_shipped_one_ruling() {
+    let (key, folder) = (test_key(), tempfile::tempdir().unwrap());
+    let file = folder.path().join("models.list");
+    let ruling = |public: Option<&str>| registry::Held::kept(&file, public).list().signed_at;
+    let shipped = registry::shipped().signed_at;
+    assert_eq!(ruling(Some(&key.public)), shipped, "missing");
+    let at = after_the_shipped();
+    assert_eq!(taken_into(&file, &key, &with_all_others(), at), registry::ReadAgain::Taken);
+    let kept = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(ruling(Some(&key.public)), at, "untouched");
+    assert_eq!(ruling(Some(&test_key().public)), shipped, "another key's");
+    assert_eq!(ruling(None), shipped, "no key built in");
+    let altered = [
+        ("a model's name", kept.replace("minutes-0.gguf", "minutes-9.gguf")),
+        (
+            "the time signed",
+            kept.replace(&format!("timestamp:{at}"), &format!("timestamp:{}", at + 1)),
+        ),
+        ("cut short", kept[..kept.len() - 1].to_owned()),
+        ("a byte more", format!("{kept} ")),
+        ("the signature gone", kept.splitn(5, '\n').last().unwrap().to_owned()),
+        ("the list gone", kept.lines().take(4).collect::<Vec<_>>().join("\n")),
+        ("empty", String::new()),
+        ("larger than a list", format!("{kept}{}", " ".repeat(2 * registry::LIMIT))),
+    ];
+    for (what, text) in altered {
+        assert_ne!(text, kept, "{what}");
+        std::fs::write(&file, text).unwrap();
+        assert_eq!(ruling(Some(&key.public)), shipped, "{what}");
+    }
+    std::fs::write(&file, [0xff, 0xfe, 0x00]).unwrap();
+    assert_eq!(ruling(Some(&key.public)), shipped, "not a text");
+}
+
+/// The largest list and the largest signature taken are read back at the next start.
+#[test]
+fn the_largest_list_taken_is_kept_and_rules() {
+    let (key, folder, at) = (test_key(), tempfile::tempdir().unwrap(), after_the_shipped());
+    let file = folder.path().join("models.list");
+    let list = with_all_others();
+    let list = format!("{list}{}", " ".repeat(registry::LIMIT - list.len()));
+    // Its first comment is covered by nothing: made as long as a signature's file may be, 4 KB.
+    let signature = key.signed_at(&list, at).trim_end().to_owned();
+    let (comment, rest) = signature.split_once('\n').unwrap();
+    let signature = format!("{comment:<0$}\n{rest}", 4 * 1024 - rest.len() - 1);
+    assert_eq!((list.len(), signature.len()), (registry::LIMIT, 4 * 1024));
+    let served = served_with(200, list, "", Some(signature));
+    let read = registry::Held::kept(&file, Some(&key.public)).read_again(&served.address, Some(&key.public));
+    assert_eq!(read, registry::ReadAgain::Taken);
+    assert_eq!(registry::Held::kept(&file, Some(&key.public)).list().signed_at, at);
+}
+
+#[test]
+fn the_list_shipped_rules_unless_the_kept_one_was_signed_after_it() {
+    let key = test_key();
+    let shipped = registry::shipped().signed_at;
+    let list = with_all_others();
+    for (at, rules) in [(shipped - 1, false), (shipped, false), (shipped + 1, true)] {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("models.list");
+        std::fs::write(&file, format!("{}\n{list}", key.signed_at(&list, at).trim_end())).unwrap();
+        let held = registry::Held::kept(&file, Some(&key.public)).list();
+        assert_eq!(
+            held.recommended(u64::MAX).id.starts_with("minutes-"),
+            rules,
+            "signed at {at}, the shipped one at {shipped}"
+        );
+    }
+}
+
+#[test]
+fn a_signed_list_that_does_not_read_for_a_step_it_rules_is_neither_taken_nor_kept() {
+    let (key, at) = (test_key(), after_the_shipped());
+    let without = |step: &str| {
+        let mut list: serde_json::Value = serde_json::from_str(registry::SHIPPED).unwrap();
+        list.as_object_mut().unwrap().remove(step);
+        list.to_string()
+    };
+    let another_default = registry::SHIPPED.replacen("ggml-large-v3-turbo-q8_0.bin", "ggml-other.bin", 1);
+    for (what, list) in [
+        ("no minutes model", without("llm")),
+        ("no online model", without("services")),
+        ("no voices", without("voices")),
+        ("another default", another_default),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("models.list");
+        let read = taken_into(&file, &key, &list, at);
+        assert!(matches!(read, registry::ReadAgain::Refused(_)), "{what}: {read:?}");
+        assert!(!file.exists(), "{what}");
+        // Kept by an earlier build that read it, it gives way as well.
+        std::fs::write(&file, format!("{}\n{list}", key.signed_at(&list, at).trim_end())).unwrap();
+        let held = registry::Held::kept(&file, Some(&key.public)).list();
+        assert_eq!(held.signed_at, registry::shipped().signed_at, "{what}");
+    }
+}
+
+#[test]
+fn a_list_that_cannot_be_kept_rules_until_kitokey_quits() {
+    let (key, folder) = (test_key(), tempfile::tempdir().unwrap());
+    // Its folder's name is a file's: nothing can be written there, on any system.
+    let taken = folder.path().join("taken");
+    std::fs::write(&taken, b"").unwrap();
+    let held = registry::Held::kept(&taken.join("models.list"), Some(&key.public));
+    let list = with_all_others();
+    let served = served_with(200, list.clone(), "", Some(key.signed_at(&list, after_the_shipped())));
+    assert_eq!(held.read_again(&served.address, Some(&key.public)), registry::ReadAgain::Taken);
+    assert_eq!(held.list().signed_at, after_the_shipped());
 }

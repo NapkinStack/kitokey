@@ -61,7 +61,7 @@ function formatPick(words) {
 // D93, criterion 5: what a meeting's page offers to make it by — models_offered's answer, read once a
 // page's opening by the first line that offers a choice, never at each drawing; shared by its two
 // lines, which keep the meeting's own choice whole between them. Dropped once another meeting is
-// shown, once it is said confidential or no longer (`at`), and once Refaire… keeps another choice.
+// shown and once it is said confidential or no longer (`at`); told by Refaire… of the choice it keeps.
 // Said so while the page is open, its lines are not drawn again (D101): `again` reads it anew for them.
 let pageOffered = null;
 

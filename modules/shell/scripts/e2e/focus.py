@@ -523,7 +523,7 @@ def focus_swept(now: dt.datetime, *languages: str) -> None:
                 done: set[str] = set()
                 swept = 0
                 # Settings in tabs (D123): each tab chosen in turn, its folds opened, its controls swept.
-                for tab in ("recording", "listening", "sharing", "storage", "general"):
+                for tab in ("recording", "listening", "after", "sharing", "storage", "general"):
                     browser.execute_script("document.getElementById(arguments[0])?.click()", f"settings-tab-{tab}")
                     time.sleep(0.4)
                     # Listening on this computer at each sweep's start, its model's list shown (D149: Auto's way

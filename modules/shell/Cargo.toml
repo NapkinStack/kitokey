@@ -100,3 +100,7 @@ oxc_ast_visit = "0.156"
 oxc_parser = "0.156"
 oxc_span = "0.156"
 tempfile = "3"
+
+# File and line in a backtrace, no variable in a debugger: less than half the disk, and a rebuild in about half the time.
+[profile.dev]
+debug = "line-tables-only"

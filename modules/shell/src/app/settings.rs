@@ -121,15 +121,14 @@ pub(crate) struct Offered {
     recommended: bool,
 }
 
-/// The models Settings offer: the list shipped, or the one read again on the user's gesture
-/// until Kitokey quits (D40, ADR-0010).
+/// The models Settings offer to transcribe with: the list held's (D40, ADR-0010).
 pub(crate) fn offered() -> Vec<registry::Listed> {
-    held_list().listed()
+    registry::list().listed.clone()
 }
 
-fn held_list() -> &'static registry::Held {
-    static HELD: std::sync::OnceLock<registry::Held> = std::sync::OnceLock::new();
-    HELD.get_or_init(registry::Held::shipped)
+/// Where the list read again is kept, beside the models' folder (D241).
+pub(crate) fn kept_list() -> PathBuf {
+    models_folder().with_file_name("models.list")
 }
 
 /// Where the list is read again from — or, for whoever tries Kitokey, `KITOKEY_REGISTRY`.
@@ -138,14 +137,14 @@ pub(crate) fn registry_address() -> String {
 }
 
 /// Reads the list again when Settings open, with no gesture (D221): taken only signed by the key
-/// built in and newer than the one held, it is offered until Kitokey quits — `true`, the page is
+/// built in and newer than the one held, it rules from now on, kept on disk (D241) — `true`, the page is
 /// drawn again with it. Refused, the list held stays; the page says it once, an error the first
 /// time and `false` after (#826). Nothing read, the network away, is said to the log alone. With no key built in nothing is asked (D56).
 #[tauri::command]
 pub(crate) async fn registry_refresh() -> Result<bool, ()> {
     let address = registry_address();
     let host = registry::host(&address).to_owned();
-    let read = tauri::async_runtime::spawn_blocking(move || held_list().read_again(&address, registry::PUBLIC_KEY)).await;
+    let read = tauri::async_runtime::spawn_blocking(move || registry::held().read_again(&address, registry::PUBLIC_KEY)).await;
     match read.unwrap_or_else(|error| registry::ReadAgain::Refused(error.to_string())) {
         registry::ReadAgain::Taken => {
             tracing::info!(host = %host, models = offered().len(), "shell.registry_read");
@@ -659,12 +658,8 @@ pub(crate) struct CardShown {
 /// The curated minutes models of each place: `here`, then each service by its name.
 pub(crate) fn minutes_cards() -> std::collections::BTreeMap<String, Vec<CardShown>> {
     let memory = registry::this_computer_memory().unwrap_or(u64::MAX);
-    let places = registry::minutes(registry::SHIPPED).unwrap_or_else(|why| {
-        tracing::error!(detail = %why, "shell.minutes_uncurated");
-        Vec::new()
-    });
-    let shown = |place: registry::Place| {
-        let recommended = registry::recommended(&place, memory).id.clone();
+    let shown = |place: &registry::Place| {
+        let recommended = &registry::recommended(place, memory).id;
         let cards = place.models.iter().map(|model| {
             let (bytes, size) = match model.size {
                 registry::Size::Bytes(bytes) => (Some(bytes), None),
@@ -678,14 +673,14 @@ pub(crate) fn minutes_cards() -> std::collections::BTreeMap<String, Vec<CardShow
                 size,
                 speed: model.speed as usize,
                 quality: model.quality as usize,
-                recommended: model.id == recommended,
+                recommended: model.id == *recommended,
                 graphics: model.graphics,
                 here: bytes.is_some() && models_folder().join(&model.id).is_file(),
             }
         });
         (place.place.clone(), cards.collect())
     };
-    places.into_iter().map(shown).collect()
+    registry::list().places.iter().map(shown).collect()
 }
 
 /// Who can write the minutes, and who does: the page never receives a key, only whether one is

@@ -406,6 +406,12 @@ const KEYS: [&str; 33] = [
     "format_default",
 ];
 
+/// The logs' level the file names, and nothing else of it: asked as the program starts, before the list of models is
+/// begun, which `read` asks for the model written with (D241).
+pub fn log_level(path: &Path) -> Option<Log> {
+    toml::from_str::<Written>(&fs::read_to_string(path).ok()?).ok()?.log
+}
+
 /// Reads the settings. No file is no choice made: the defaults. A file that cannot be read as
 /// settings is said in one sentence — which file, which line, and what in it — and nothing of
 /// it is used.
