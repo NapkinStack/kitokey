@@ -848,3 +848,19 @@ def redo_changes_the_model(now: dt.datetime) -> None:
         wait_for(browser, lambda b: (kept().get("minutes") or {}).get("model") == LLM_MODEL, 5)
         check("the transcription redone by another model, then the minutes' changed on the page: both kept for the meeting",
               redone and (kept().get("minutes") or {}).get("model") == LLM_MODEL and (kept().get("transcription") or {}).get("model") == tiny.name, [redone, value, kept()])
+        # « Refaire » back to Settings' model, then the minutes' changed as the dialog goes, before the page is drawn again:
+        # its lists still those drawn before, they keep what the dialog chose.
+        wait_for(browser, lambda b: b.execute_async_script(PAGE_SETTLED), 15)
+        wait_for(browser, lambda b: b.execute_script("return document.getElementById('page-minutes-model')?.value.includes(arguments[0])", LLM_MODEL), 10)
+        redo_open(browser, "transcription")
+        redo_choose(browser, "here", small.name)
+        next_minutes = browser.execute_script(own, "qwen3:14b")
+        browser.execute_script(
+            "const list = document.getElementById('page-minutes-model'), value = arguments[0]; new MutationObserver((_, seen) => {"
+            " if (document.querySelector('dialog.redo-dialog')) return; seen.disconnect(); window.changedAsDrawn = list.isConnected;"
+            " list.value = value; list.dispatchEvent(new Event('change')); }).observe(document.body, { childList: true });", next_minutes)
+        press(browser, "redo-dialog-do")
+        wait_for(browser, lambda b: (kept().get("minutes") or {}).get("model") == "qwen3:14b", 10)
+        as_drawn = browser.execute_script("return window.changedAsDrawn ?? null")
+        check("the transcription given back to Settings by Refaire, then the minutes' changed before the page is drawn again: both kept",
+              as_drawn is True and (kept().get("minutes") or {}).get("model") == "qwen3:14b" and kept().get("transcription") is None, [as_drawn, next_minutes, kept()])
