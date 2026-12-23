@@ -20,6 +20,9 @@ const TRANSCRIPT: &str = concat!(
 );
 
 const RULE: &str = "A name in brackets after \"me\" or \"others\" is the one the user gave that side: write it for them.";
+/// The same where a line takes a voice's name.
+const VOICE_RULE: &str =
+    "A name in brackets after \"me\" or \"others\" is the one the user gave whoever says that line: write it for them.";
 
 fn named(me: Option<&str>, others: Option<&str>) -> Names {
     Names {
@@ -148,7 +151,10 @@ fn each_line_says_its_voices_name() {
     let folder = tempfile::tempdir().unwrap();
     fs::write(folder.path().join("transcript.jsonl"), VOICES).unwrap();
     let before = sent(folder.path());
-    assert!(!before.contains(RULE) && before.contains("[00:03] others: Je prends"), "{before}");
+    assert!(
+        !before.contains(VOICE_RULE) && !before.contains(RULE) && before.contains("[00:03] others: Je prends"),
+        "{before}"
+    );
     let names = folder.path().join("speakers.json");
     fs::write(&names, r##"{"voices":{"remote/#1":"Hugo","remote/#2":"Maya"}}"##).unwrap();
     let asked = sent(folder.path());
@@ -163,7 +169,8 @@ fn each_line_says_its_voices_name() {
     ] {
         assert!(asked.contains(line), "{line}\n{asked}");
     }
-    assert_eq!(asked.matches(RULE).count(), 1, "{asked}");
+    assert_eq!(asked.matches(VOICE_RULE).count(), 1, "{asked}");
+    assert!(!asked.contains(RULE), "{asked}");
     // A voice's name comes before its side's; a line whose voice has none takes the side's.
     fs::write(
         &names,
@@ -179,6 +186,10 @@ fn each_line_says_its_voices_name() {
     ] {
         assert!(asked.contains(line), "{line}\n{asked}");
     }
+    // A voice named that no line has: the sides' rule stays.
+    fs::write(&names, r##"{"me":"Sarah","voices":{"remote/#9":"Hugo"}}"##).unwrap();
+    let asked = sent(folder.path());
+    assert!(asked.contains(RULE) && !asked.contains(VOICE_RULE), "{asked}");
     // Names no line takes — a voice of an earlier transcript, a name the contract refuses —: the request sent before.
     for held in [
         r##"{"voices":{"remote/1":"Hugo"}}"##.to_string(),

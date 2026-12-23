@@ -9,7 +9,7 @@ Writes the minutes of a transcript.
 ```mermaid
 flowchart LR
     T["transcript.jsonl<br/>context.txt<br/>speakers.json"]:::file --> P["kitokey-summary<br/>a program, no window"]:::mod
-    P -->|"one request"| V["The provider the user configured:<br/>a model on the machine, or online"]:::ext
+    P -->|"one request, three for a long meeting on an engine"| V["The provider the user configured:<br/>a model on the machine, or online"]:::ext
     V --> P
     P -->|"minutes/v4, whole or not at all"| M["minutes.md"]:::file
     P -.->|"sending · written"| W["Whoever started it"]:::user
@@ -70,7 +70,8 @@ meeting talks about was written as the owner of an action.
 
 **Speakers named** — `speakers.json`, written by the shell when the user names a meeting's two sides
 or its voices (#1205): each line of the request says its voice's name, else its side's, beside the
-transcript's word, `others (Hugo)`, and one rule says it is the name to write. A meeting without a
+transcript's word, `others (Hugo)`, and one rule says it is the name to write: that side's, or, where a line
+takes a voice's, that of whoever says the line. A meeting without a
 name on any line sends the request sent before.
 
 On the bench's meeting, four of the engine's transcripts, three answers each from the model of
@@ -123,6 +124,13 @@ each content in Markdown, one action a line, the transcript never copied — as 
 2026-09-21). Without it, 2 answers of 12 copied the transcript into the actions until cut (S5 at
 36f8f4a2, 2026-12-05); the decider agreed to this change of the request (2026-12-05). An online
 service, reached with a key, is asked as before.
+**A long meeting is asked in two halves** (#1437), by an engine alone, whose answer is bounded: from 30 minutes,
+in v4's sections or `general`'s, each half of the lines is asked its minutes as any meeting is, then the two
+summaries are asked as one. The minutes keep that title and that summary, and in each other section what the first
+half holds, then the second. Asked at once, `qwen3:8b` left out some nine tasks in ten of a 37-min meeting, or was
+cut (2026-12-05). Each of the three requests is asked once more as one is, and a failure of any writes nothing.
+`sending` is said once, and counts the two halves' requests. Its wording was tried on Qwen3-8B alone. A shorter
+meeting, another structure, a person's format and an online service are asked once.
 `scripts/repro_minutes.py` replays #1221's meeting against an Ollama, outside a sandbox. It fails on an
 answer refused (`answer.not_minutes`) or a run without minutes, and counts an answer cut and asked
 again apart (`answer.cut_retried`); `--recount <log>` gives that verdict again from a replay's log.
