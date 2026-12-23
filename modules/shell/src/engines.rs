@@ -31,13 +31,13 @@ pub struct Hearing {
     pub bytes: u64,
 }
 
-/// « Auto » to write: Kitokey's own engine (D143, D219), ready once its model is `here`, else its
-/// model to download. No other engine of this computer is looked for.
-pub fn writing(here: bool) -> Writing {
+/// « Auto » to write: Kitokey's own engine (D143, D219), ready once a model of its is here, `serving` (`llm::serving`),
+/// else its model to download. No other engine of this computer is looked for.
+pub fn writing(serving: Option<String>) -> Writing {
     Writing {
         provider: llm::MARKER.into(),
-        model: llm::model().into(),
-        state: if here { State::Ready } else { State::Download },
+        state: if serving.is_some() { State::Ready } else { State::Download },
+        model: serving.unwrap_or_else(|| llm::model().into()),
     }
 }
 

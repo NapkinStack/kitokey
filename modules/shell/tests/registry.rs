@@ -583,6 +583,13 @@ fn a_setting_that_is_not_one_refuses_the_list() {
         r#""sampling": {"presence_penalty": 2.1}"#,
         r#""engine": "b12774""#,
         r#""engine": 12774.5"#,
+        r#""name": null"#,
+        r#""name": 4"#,
+        r#""name": """#,
+        r#""name": " Its name""#,
+        r#""name": "Its name\u00a0""#,
+        r#""name": "Its\nname""#,
+        &format!(r#""name": "{}""#, "é".repeat(41)),
     ] {
         assert!(here_with(field).is_err(), "{field}");
     }
@@ -613,6 +620,15 @@ fn a_model_that_needs_a_later_engine_is_left_out_and_the_rest_of_the_list_kept()
     // None is left: no list for this build.
     let none = [1, 2, 3].map(|at| here_needing(&format!("{at}.gguf"), at, &later)).join(", ");
     assert!(registry::minutes(&minutes_list(&none, &services)).is_err());
+}
+
+/// D241: the name a model is said by, a text of at most 40 characters; none, the one its file's name gives.
+#[test]
+fn a_model_says_its_name_or_none() {
+    let name = |field: &str| here_with(field).unwrap()[0].models[1].name.clone();
+    assert_eq!(name(r#""a_later_field": 1"#), None);
+    let longest = "é".repeat(40);
+    assert_eq!(name(&format!(r#""name": "{longest}""#)), Some(longest));
 }
 
 /// D241: a model is changed by the list alone, so nothing else names one of its files.

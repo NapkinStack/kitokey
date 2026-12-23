@@ -136,6 +136,11 @@ fn a_confidential_meeting_is_heard_by_whisper_with_the_settings_model_or_by_spee
     ));
 }
 
+/// Kitokey's own engine's model, on this computer.
+fn here() -> Option<String> {
+    Some(llm::model().into())
+}
+
 fn named(provider: &str, model: &str) -> Option<(String, String)> {
     Some((provider.to_string(), model.to_string()))
 }
@@ -143,7 +148,7 @@ fn named(provider: &str, model: &str) -> Option<(String, String)> {
 #[test]
 fn a_confidential_meeting_s_minutes_are_written_by_the_server_of_this_computer_the_settings_name() {
     // A server of this computer the person named: nothing leaves it, it is kept.
-    for here in [true, false] {
+    for here in [here(), None] {
         assert_eq!(
             confidential::writer(named("http://127.0.0.1:8080/v1", "llama"), here),
             Some(("http://127.0.0.1:8080/v1".to_string(), "llama".to_string()))
@@ -156,19 +161,19 @@ fn a_service_named_gives_way_to_kitokey_s_own_engine() {
     // D219: Kitokey's own engine, never another one of this computer looked for.
     let own = Some((llm::MARKER.to_string(), llm::model().to_string()));
     let service = named("https://openrouter.ai/api/v1", "mistralai/mistral-small");
-    assert_eq!(confidential::writer(service, true), own);
-    assert_eq!(confidential::writer(None, true), own);
+    assert_eq!(confidential::writer(service, here()), own);
+    assert_eq!(confidential::writer(None, here()), own);
     // A server of this computer named with no model: no model is none.
-    assert_eq!(confidential::writer(named("http://127.0.0.1:8080/v1", "  "), true), own);
+    assert_eq!(confidential::writer(named("http://127.0.0.1:8080/v1", "  "), here()), own);
 }
 
 #[test]
 fn its_model_not_here_the_minutes_wait_and_nothing_is_sent() {
     let service = named("https://openrouter.ai/api/v1", "mistralai/mistral-small");
-    assert_eq!(confidential::writer(service, false), None);
-    assert_eq!(confidential::writer(None, false), None);
+    assert_eq!(confidential::writer(service, None), None);
+    assert_eq!(confidential::writer(None, None), None);
     // An address that is none is never taken for this computer's.
-    assert_eq!(confidential::writer(named("localhost:8080", "llama"), false), None);
+    assert_eq!(confidential::writer(named("localhost:8080", "llama"), None), None);
 }
 
 fn transcript_by(folder: &Path, engine: &str) {

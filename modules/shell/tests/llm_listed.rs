@@ -62,6 +62,11 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
     let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
     let signature = minisign::sign(None, &pair.sk, list.as_bytes(), None, None).unwrap().to_string();
     std::fs::write(&kept, format!("{}\n{list}", signature.trim_end())).unwrap();
+    // What an earlier list said of a model this one does not name (D241).
+    let mut left = serde_json::from_str::<serde_json::Value>(&list).unwrap()["llm"][0].clone();
+    left["address"] = "https://huggingface.co/other/minutes/resolve/main/left.gguf".into();
+    left["sampling"] = serde_json::json!({ "temperature": 0.6 });
+    std::fs::write(kept.with_extension("known"), serde_json::json!({ "llm": [left] }).to_string()).unwrap();
     // The logs' level is read before the list is begun, from settings that name the model written with.
     let settings = folder.path().join("settings.toml");
     let named = format!(
@@ -74,7 +79,7 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
 
     // The largest recommended needs a later engine: the next one is this computer's, and the one written with.
     assert_eq!(llm::model(), "minutes-1.gguf");
-    let named = |model: &str| llm::written_by((llm::MARKER.into(), model.into())).1;
+    let named = |model: &str| llm::written_by((llm::MARKER.into(), model.into()), folder.path()).1;
     assert_eq!(named("minutes-0.gguf"), "minutes-0.gguf");
     assert_eq!(named("minutes-2.gguf"), "minutes-1.gguf", "never the one a later engine runs");
 
@@ -99,5 +104,7 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
     let own = "--reasoning off --temp 0.7 --top-p 0.8 --top-k 20 --min-p 0.0 --presence-penalty 1.5";
     assert_eq!(started("minutes-0.gguf"), format!("{common} {own}"));
     assert_eq!(started("minutes-1.gguf"), common, "nothing said of it: as before");
+    let left = "--reasoning off --temp 0.6";
+    assert_eq!(started("left.gguf"), format!("{common} {left}"), "as its own entry said");
     engine.stop();
 }

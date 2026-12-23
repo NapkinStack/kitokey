@@ -529,25 +529,30 @@ function minutesRow(minutes, words, locked, hereChosen) {
   }
   away.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, onlineSave, toggle, advanced);
   // The model Kitokey's own engine writes the minutes with (D143, D219): offered while it is not here; one that is here
-  // is deleted from its card, in « Changer de modèle » (D222, D224).
+  // is deleted from its card, in « Changer de modèle » (D222, D224). The one in use left the signed list: the newer one,
+  // said and offered; then each that left it and is still here (D241).
   const here = element("ul", "offered");
   here.id = "minutes-offered";
   here.setAttribute("aria-labelledby", "minutes-title");
+  const { llm_newer: newer, llm_offer: offer } = minutes;
+  const writer = newer?.file ?? minutes.llm_model;
   const row = element("li", "row");
-  row.id = `row-${minutes.llm_model}`;
-  Object.assign(row.dataset, { offered: minutes.llm_model, by: "engine", name: modelSaid(minutes.llm_model) });
-  if (minutes.llm_offer) row.dataset.bytes = minutes.llm_offer.bytes;
+  row.id = `row-${writer}`;
+  Object.assign(row.dataset, { offered: writer, by: "engine", name: modelSaid(writer) });
+  if (newer ?? offer) row.dataset.bytes = (newer ?? offer).bytes;
   const said = element("div", "said");
-  said.append(element("span", "name", row.dataset.name), element("span", "says", words.offered_llm_good));
+  said.append(element("span", "name", row.dataset.name), element("span", "says", newer ? words.model_newer : words.offered_llm_good));
   row.append(said, element("span", "state"));
   here.append(row);
+  here.append(...leftRows(minutes.llm_left, "engine", modelSaid));
   paintOffered(here.children);
   const draw = () => {
     // On the card checked, before it is saved too: the next stop of Tab after its radio (#1592). None on a service's
     // before one is set up.
     change.hidden = awayRadio.checked && !(savedWay === "online" && minutes.model);
     if (!change.hidden) way.querySelector(`[data-where=${hereRadio.checked ? "here" : "online"}] .model b`).after(change);
-    here.hidden = !hereRadio.checked || minutes.llm_here;
+    row.hidden = !hereRadio.checked || (minutes.llm_here && !newer);
+    here.hidden = row.hidden && !minutes.llm_left.length;
     away.hidden = !awayRadio.checked;
     setup.hidden = awayRadio.checked;
   };
@@ -620,7 +625,8 @@ function minutesRow(minutes, words, locked, hereChosen) {
 // A provider's model named as people say it: `anthropic/claude-sonnet` is Claude Sonnet; its
 // version and size stay as written (`mistral:7b` is Mistral 7b).
 function modelSaid(model) {
-  // What people say of a model: the last part of its id, without what only machines read — a
+  if (Object.hasOwn(modelNames, model)) return modelNames[model];
+  // What people say of a model the list gives no name: the last part of its id, without what only machines read — a
   // file's extension, a tag "latest", a date of release, a quantisation (q4_K_M, fp16, qat…).
   let name = model.split("/").filter(Boolean).pop() ?? model;
   name = name.replace(/\.(gguf|bin)$/i, "").replace(/[-:]latest$/i, "");

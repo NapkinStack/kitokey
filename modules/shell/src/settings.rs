@@ -265,6 +265,11 @@ impl Default for Settings {
     }
 }
 
+/// The folder Kitokey keeps its models in: the default model's.
+pub fn models_folder() -> PathBuf {
+    Settings::default().model.parent().map(PathBuf::from).unwrap_or_default()
+}
+
 /// The Whisper models on this computer: the `.bin` files in `folder` — Kitokey's, where the
 /// default model goes — and the one the settings name wherever it is. Each file once, however it
 /// is reached — by a link, by another path —, the folder's entry kept; the recommended one first (PDR-0012), then by
@@ -528,7 +533,7 @@ fn as_written(path: &Path) -> Result<Settings, Unread> {
     settings.minutes_provider = written.minutes_provider.filter(|named| !named.trim().is_empty());
     settings.minutes_model = written.minutes_model.filter(|named| !named.trim().is_empty());
     if let Some(writer) = settings.minutes_provider.clone().zip(settings.minutes_model.clone()) {
-        settings.minutes_model = Some(crate::llm::written_by(writer).1);
+        settings.minutes_model = Some(crate::llm::written_by(writer, &models_folder()).1);
     }
     settings.meeting_language = written.meeting_language.as_deref().and_then(crate::spoken::code);
     settings.microphone = written.microphone.filter(|named| !named.trim().is_empty());

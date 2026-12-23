@@ -1,5 +1,7 @@
 "use strict";
 let words = null;
+// The names the signed list gives its models, by their ids (D241): `modelSaid`'s.
+let modelNames = {};
 
 // What the last save on the settings' page could not do, for the page drawn after it.
 let notSaved = null;
@@ -128,7 +130,7 @@ function placeOf() {
   // The controls with an id before it in the page, nearest first: where the focus goes when it is gone and no
   // box of its own is found (WAI-ARIA APG: content removed, the focus to its logical predecessor; #944).
   const page = control.closest("#meeting, #settings");
-  const controls = page ? [...page.querySelectorAll(FOCUSABLE)].filter((one) => one.id) : [];
+  const controls = page ? [...page.querySelectorAll(FOCUSABLE)].filter((one) => one.id && one.getClientRects().length) : [];
   // By the page's order, not the list's: a control focusable by script alone — a fetch's progress (D165) — is in no list.
   place.before = controls.filter((one) => one !== control && one.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING)
     .slice(-3).reverse().map((one) => one.id);
@@ -263,6 +265,7 @@ async function draw(mine, again) {
   const listing = await window.__TAURI__.core.invoke("listed");
   if (mine !== drawing) return;
   words = listing.words;
+  modelNames = listing.model_names;
   takeAppearance(listing.appearance);
   show(listing);
   const wanted = location.hash.match(/^#\/meeting\/(.+)$/);
