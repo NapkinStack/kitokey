@@ -174,7 +174,7 @@ def first_run_ready(now: dt.datetime) -> None:
                 drawn = wait_for(browser, lambda b: b.execute_script(pane) is not None, 10)
                 said = browser.execute_script(pane)
                 check(f"{short}: started again, welcomed: the empty pane is the ordinary one, « Record » not said ready",
-                      drawn and said[0] != texts[0] and said[2] != texts[2], said)
+                      drawn and said[0] != texts[0] and said[1] != texts[1] and said[2] == texts[2], said)
 
 
 def first_fetch_resumed(now: dt.datetime) -> None:

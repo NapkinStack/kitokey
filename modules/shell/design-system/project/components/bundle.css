@@ -306,14 +306,17 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .tab[aria-selected="true"] { border-bottom-color: var(--color-accent); color: var(--color-text); }
 .tab-panel { padding-top: var(--sp-4); }
 .tab-panel[hidden] { display: none; }
-/* Beside their panels (D246, D218's board 1), where the pane holds both; narrower, the row above. The chosen one on the
-   tint, as the board draws it, its accent line kept, turned with the list: the tint alone is under 3:1 (WCAG 1.4.11). */
-@container pane (min-width: 720px) {
+/* Beside their panels (D246, D218's board 1), where the pane holds both, a panel's two engine cards still side by side: 800 px,
+   the window's first size (1,100 px) and a scrollbar included; narrower, the row above. The chosen one on the tint, as
+   the board draws it, its accent line kept, turned with the list: the tint alone is under 3:1 (WCAG 1.4.11). */
+@container pane (min-width: 800px) {
   .tabs-beside { display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: var(--sp-6); align-items: start; }
   .tabs-beside > .tabs { flex-flow: column nowrap; display: flex; gap: 2px; border-bottom: 0; }
   .tabs-beside > .tabs > .tab { height: auto; margin: 0; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-sm); line-height: 1.45; text-align: start; white-space: normal; }
   .tabs-beside > .tabs > .tab[aria-selected="true"] { background: var(--color-tint); box-shadow: inset 2px 0 0 var(--color-accent); }
   .tabs-beside > .tab-panel { padding-top: 0; }
+  /* One above the other, the card chosen grew and pushed the second down under the pointer (#944). */
+  .tabs-beside .engine-cards.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 }
 /* A tab's panel stays in the Tab order (WAI-ARIA APG's tabs pattern): its ring 2 px in, with no tint — a whole panel
    never tinted, the one exception to the inside family (D162, the e2e's RING_PANEL). */
