@@ -489,6 +489,31 @@ def first_fetch_resumed(now: dt.datetime) -> None:
               "and no default model never asked for (#1811)",
               all(over) and begun == chosen and resume and came and asked == [(name, None) for name in chosen],
               (over, begun, bool(resume), came, asked, sorted(p.name for p in folder.iterdir())))
+    # Another chosen for the step whose model was cancelled: that one is wanted no more (#1828).
+    window, folder = started("replaced", welcomed=True)
+    window.env["KITOKEY_MODEL_PUBLISHED"] += (f";http://127.0.0.1:{server.server_address[1]}/small.bin {len(bodies['small.bin'])}"
+                                              f" {hashlib.sha256(bodies['small.bin']).hexdigest()}")
+    with window as browser:
+        for step, command, wanted, choice, chosen_as in (
+                ("transcription", "model_offered_fetch", kept["model.bin"], "settings_saved", {"change": {"model": str(folder / kept["small.bin"])}}),
+                ("minutes", "llm_fetch", "Qwen3-8B-Q4_K_M.gguf", "minutes_saved", {"provider": "http://127.0.0.1:9/v1", "model": "mistral", "key": None})):
+            pace["seconds"] = 0.5
+            browser.execute_script("window.__TAURI__.core.invoke(arguments[0], {file: arguments[1]})", command, wanted)
+            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+            press(browser, "engines-cancel")
+            resume = bool(wait_for(browser, lambda b: b.find_elements(By.ID, "engines-resume"), 10))
+            pace["seconds"] = 0
+            if step == "transcription":
+                browser.execute_script("window.__TAURI__.core.invoke('model_offered_fetch', {file: arguments[0]})", kept["small.bin"])
+                wait_for(browser, lambda _: whole(folder, ["small.bin"]), 10)
+                wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching === null)"), 10)
+            before = browser.execute_script("return readMakings().then(() => makings.short_bytes > 0)")
+            saved = browser.execute_async_script(
+                "const done = arguments[2]; window.__TAURI__.core.invoke(arguments[0], arguments[1]).then(() => done('saved'), (why) => done(JSON.stringify(why)))",
+                choice, chosen_as)
+            gone = wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => document.getElementById('engines-arriving').hidden)"), 10)
+            check(f"the {step}'s model cancelled, then another chosen for it: « Reprendre » until then, and its line goes with the choice (#1828)",
+                  resume and before and saved == "saved" and gone, (resume, before, saved, gone))
     pace["seconds"] = 0.1
     window, folder = started("another", welcomed=True)
     with window as browser:

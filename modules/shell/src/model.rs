@@ -83,6 +83,11 @@ pub fn stopped_in(folder: &Path) -> Vec<String> {
     names
 }
 
+/// `to` is not said stopped short any more: deleted, or another took its place (#1828).
+pub fn unstopped(to: &Path) {
+    STOPPED.lock().unwrap().retain(|stopped| stopped != to);
+}
+
 /// Whether the fetch to `to` was cancelled, and has not ended since.
 pub fn cancelled(to: &Path) -> bool {
     CANCELLED.lock().unwrap().iter().any(|cancelled| cancelled == to)
@@ -209,7 +214,7 @@ pub fn delete(to: &Path) -> io::Result<u64> {
     }
     fs::remove_file(to)?;
     forget(to);
-    STOPPED.lock().unwrap().retain(|stopped| stopped != to);
+    unstopped(to);
     Ok(bytes)
 }
 

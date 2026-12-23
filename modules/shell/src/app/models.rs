@@ -631,6 +631,28 @@ fn asked_for(app: &AppHandle, files: Vec<String>) {
     queued(app, files, false);
 }
 
+/// The settings written: where another model or a service was chosen for a step, that step's files stopped short are
+/// wanted no more, the one chosen aside — else the sidebar offers « Resume » for a model put aside (#1828).
+pub(crate) fn replaced(before: &Settings, now: &Settings) {
+    let folder = models_folder();
+    let heard = (before.engine, &before.model) != (now.engine, &now.model);
+    let written = (&before.minutes_provider, &before.minutes_model) != (&now.minutes_provider, &now.minutes_model);
+    let here = now.minutes_provider.as_deref().is_none_or(llm::is_marker);
+    for file in model::stopped_in(&folder) {
+        let to = folder.join(&file);
+        let gone = if llm_published(&file).is_some() {
+            written && !(here && llm_chosen(now) == file)
+        } else {
+            heard
+                && offered().iter().any(|listed| model::file(&listed.published) == file)
+                && !(now.engine == Engine::Whisper && now.model == to)
+        };
+        if gone {
+            model::unstopped(&to);
+        }
+    }
+}
+
 /// The sidebar's « Resume » (#1811): every file asked for that stopped short, in its order, and no other.
 #[tauri::command]
 pub(crate) fn models_resume(app: AppHandle) {
