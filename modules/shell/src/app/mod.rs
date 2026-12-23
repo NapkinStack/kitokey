@@ -12,6 +12,7 @@ pub(crate) mod services;
 pub(crate) mod settings;
 pub(crate) mod transcripts;
 pub(crate) mod tray;
+pub(crate) mod voices_service;
 pub(crate) mod windows;
 pub(crate) mod writing;
 

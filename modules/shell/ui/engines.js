@@ -6,8 +6,7 @@
 // D223 (PDR-0012): where a step runs — this computer, or an online service or the person's own server —, the same cards
 // for every step, in a fieldset named by the step's title. `here` and `online`: { state, bytes, model, button }, their
 // button outside the label (nothing interactive nested in a radio's name); `online.locked`: no choice, its button alone
-// can be used, `online.says` in place of what leaves. No `online` (the voices, until D239): one card, no radio and no
-// « Par défaut » where nothing is chosen. `usual`: the card marked « Par défaut ». Returns the group and its two radios.
+// can be used, `online.says` in place of what leaves. `usual`: the card marked « Par défaut ». Returns the group and its two radios.
 function placeCards({ job, path, words, here, online, way, locked, usual = "here" }) {
   const box = element("fieldset", "engine-cards two");
   box.id = `engine-cards-${job}`;
@@ -19,23 +18,20 @@ function placeCards({ job, path, words, here, online, way, locked, usual = "here
     setup: () => words.engine_to_set_up,
   };
   const card = (at, name, where, { state = "none", bytes, model, button, locked: off = locked }) => {
-    const made = element("div", online ? "engine-card" : "engine-card sole");
+    const made = element("div", "engine-card");
     Object.assign(made.dataset, { job, state, where: at });
-    const label = online ? element("label") : made;
-    const radio = online ? element("input") : null;
-    if (radio) {
-      Object.assign(radio, { type: "radio", name: `${path}-where`, value: at, id: `${path}-${at}`, checked: way === at, disabled: off });
-      label.append(radio);
-    }
-    label.append(element("span", "name", name));
-    if (radio && at === usual) label.append(element("span", "default chip accent", words.engine_default));
+    const label = element("label");
+    const radio = element("input");
+    Object.assign(radio, { type: "radio", name: `${path}-where`, value: at, id: `${path}-${at}`, checked: way === at, disabled: off });
+    label.append(radio, element("span", "name", name));
+    if (at === usual) label.append(element("span", "default chip accent", words.engine_default));
     label.append(element("span", "where", where));
     if (chips[state]) {
       const chip = element("span", `state chip ${state === "ready" ? "success" : "neutral"}`, chips[state](bytes));
       if (state === "ready") chip.prepend(icon("check"));
       label.append(chip);
     }
-    if (radio) made.append(label);
+    made.append(label);
     if (model || button) {
       const line = element("div", "model");
       if (model) line.append(element("b", "", model));
@@ -46,9 +42,8 @@ function placeCards({ job, path, words, here, online, way, locked, usual = "here
   };
   const [hereCard, hereRadio] = card("here", words.engine_here, words.place_nothing_leaves, here);
   box.append(hereCard);
-  if (!online) return [box, null, null];
   // A server of the person's own on this computer: nothing leaves, whatever the card's kind.
-  const leaves = online.says ? online.says : online.leaves === false ? words.place_nothing_leaves : job === "write" ? words.place_text_leaves : words.place_sound_leaves;
+  const leaves = online.says ? online.says : online.leaves === false ? words.place_nothing_leaves : job.endsWith("write") ? words.place_text_leaves : job.endsWith("voices") ? words.place_call_leaves : words.place_sound_leaves;
   const [onlineCard, onlineRadio] = card("online", words.place_online, leaves, online);
   box.append(onlineCard);
   return [box, hereRadio, onlineRadio];

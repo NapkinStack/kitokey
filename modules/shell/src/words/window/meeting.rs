@@ -79,6 +79,19 @@ pub struct Window {
     /// Shows: in the place of that download's button. When: it is asked for and another model comes first. At most: one
     /// line. Placeholders: none.
     pub voices_fetch_waiting: &'static str,
+    /// Shows: after the answer, 2 or more, in its line, before why and what to do (D239). When: the service that tells the
+    /// voices failed. At most: one line. Placeholders: {} the service's host.
+    pub voices_service_failed: &'static str,
+    /// Shows: in the same place, its two buttons under it. When: a service is chosen and nothing was asked of it for this
+    /// meeting since. At most: two lines. Placeholders: {} the service's host.
+    pub voices_service_offer: &'static str,
+    /// Shows: the first of those buttons. When: with that offer. At most: 24 characters. Placeholders: none.
+    pub voices_service_do: &'static str,
+    /// Shows: after the question's hint. When: a service tells the voices. At most: one line. Placeholders: {} its host.
+    pub voices_service_number: &'static str,
+    /// Shows: in the place of `voices_given`. When: the service told another number. At most: two lines.
+    /// Placeholders: {} the number given, {} the service's.
+    pub voices_told_other: &'static str,
     /// Shows: the name of that download's progress, for a screen reader. When: it is on its way. At most: one line.
     /// Placeholders: none.
     pub fetching_voices: &'static str,
@@ -294,6 +307,11 @@ pub fn window(language: Language) -> Window {
             voices_needed: "Their voices are told apart on this computer. Download the voices engine once.",
             voices_not_fetched: "The voices engine was not downloaded.",
             voices_fetch_waiting: "Waiting for another download.",
+            voices_service_failed: "{} did not tell their voices apart.",
+            voices_service_offer: "Their voices are not told apart yet. The call’s sound will be sent to {}.",
+            voices_service_do: "Tell the voices apart",
+            voices_service_number: "{} may find another number of voices.",
+            voices_told_other: "You said {} people were talking to you, and the number of voices found is {}.",
             fetching_voices: "Downloading the voices engine",
             voices_change: "Change",
             who_spoke_later: "Who spoke when appears once it is transcribed.",
@@ -391,6 +409,11 @@ pub fn window(language: Language) -> Window {
             voices_needed: "Leurs voix se distinguent sur cet ordinateur. Téléchargez le moteur des voix une seule fois.",
             voices_not_fetched: "Le moteur des voix n’a pas été téléchargé.",
             voices_fetch_waiting: "En attente d’un autre téléchargement.",
+            voices_service_failed: "{} n’a pas distingué leurs voix.",
+            voices_service_offer: "Leurs voix ne sont pas encore distinguées. Le son de l’appel sera envoyé à {}.",
+            voices_service_do: "Distinguer les voix",
+            voices_service_number: "{} peut trouver un autre nombre de voix.",
+            voices_told_other: "Vous avez indiqué {} personnes, et le nombre de voix trouvées est {}.",
             fetching_voices: "Téléchargement du moteur des voix",
             voices_change: "Modifier",
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",

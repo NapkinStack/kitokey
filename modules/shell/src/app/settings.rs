@@ -182,6 +182,13 @@ pub(crate) struct VoicesModel {
     here: bool,
 }
 
+/// The service chosen for the voices, as Settings show it (D239).
+#[derive(serde::Serialize)]
+pub(crate) struct VoicesNamed {
+    address: String,
+    model: String,
+}
+
 /// Here once its two files are.
 fn voices_model() -> VoicesModel {
     let files = voices_listed().map(|listed| [listed.segmentation, listed.embedding]);
@@ -212,6 +219,9 @@ pub(crate) struct SettingsShown {
     /// The voices step after a transcript, and its question (D202).
     voices: bool,
     voices_model: VoicesModel,
+    /// The service that tells the voices (D239), its key never; and those proposed.
+    voices_service: Option<VoicesNamed>,
+    telling: Vec<providers::Hearing>,
     /// A call another application starts is offered to be recorded (D30).
     offer: bool,
     /// Kitokey starts with the user's session (D32): its entry, as the desktop reads it; on
@@ -236,6 +246,8 @@ pub(crate) struct SettingsShown {
     transcription_provider: Option<String>,
     transcription_model: Option<String>,
     transcription_agreed: Option<String>,
+    /// The service that transcribes no more and was chosen, said until the person chooses again (#1802).
+    transcription_withdrawn: Option<&'static str>,
     models: Vec<Model>,
     /// The short list of models to download, each said by what it is good for (D37).
     offered: Vec<Offered>,
@@ -340,6 +352,12 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         single_keys: settings.single_keys,
         voices: settings.voices,
         voices_model: voices_model(),
+        voices_service: settings
+            .voices_provider
+            .clone()
+            .zip(settings.voices_model.clone())
+            .map(|(address, model)| VoicesNamed { address, model }),
+        telling: providers::telling(),
         offer: settings.offer,
         autostart,
         autostart_offered,
@@ -359,6 +377,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         transcription_provider: settings.transcription_provider.clone(),
         transcription_model: settings.transcription_model.clone(),
         transcription_agreed: settings.transcription_agreed.clone(),
+        transcription_withdrawn: settings.transcription_withdrawn,
         models,
         hearing: providers::hearing(),
         meeting_language: settings.meeting_language.clone(),
@@ -427,11 +446,12 @@ pub(crate) struct Change {
     here: Option<Job>,
 }
 
-/// What an engine is chosen for: to hear a meeting, or to write its minutes.
+/// What an engine is chosen for: to hear a meeting, to tell its voices, or to write its minutes.
 #[derive(serde::Deserialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Job {
     Transcribe,
+    Voices,
     Write,
 }
 
@@ -536,13 +556,14 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
             return Err(shell.told(Failure::ModelAbsent, "no model on this computer"));
         }
         settings.model = model;
-        settings.engine = Engine::Whisper;
+        settings.hear_with(Engine::Whisper);
     }
     if let Some(engine) = change.engine {
-        settings.engine = engine;
+        settings.hear_with(engine);
     }
     match change.here {
         Some(Job::Transcribe) => settings.hear_here(),
+        Some(Job::Voices) => settings.tell_here(),
         // Named by nothing, the minutes are written on this computer (D122).
         Some(Job::Write) => {
             settings.minutes_provider = None;
@@ -565,11 +586,17 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
     if matches!(change.here, Some(Job::Write)) {
         writer_chosen(&shell, &settings);
     }
+    let voices_here = matches!(change.here, Some(Job::Voices));
     let relabelled = settings.language != spoken;
     *shell.settings.lock().unwrap() = settings;
     // Another language, spoken at once: the tray's menu; the window draws itself again (D64).
     if relabelled {
         relabel(&app);
+    }
+    // What the service had not told, no gesture made, is told here as after a start (D239).
+    if voices_here {
+        shell.voices.chosen(None);
+        voices_caught_up(&app);
     }
     // Meetings that waited for the default Whisper model are heard now by SpeechAnalyzer (D42).
     if apple {

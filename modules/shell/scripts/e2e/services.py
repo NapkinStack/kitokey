@@ -195,32 +195,11 @@ def service_named(now: dt.datetime) -> None:
         # Offered by name, as the minutes' services are (D63).
         offered = lambda b, id_: b.execute_script("return [...document.querySelectorAll(arguments[0])].map(o => [o.value, o.textContent])", f"#{id_} option")
         names = [said_ for _, said_ in offered(browser, "transcription-service")]
-        check("the services that hear are offered by name, as the minutes' are: OpenRouter, OpenAI", names == ["OpenRouter", "OpenAI"], names)
-        # The service chosen shows its mark beside the list (#1238): OpenRouter's glyph as given — Ink on light —; OpenAI's not
-        # cleared for an app (« Use the logo … with permission »), an icon of the page's.
-        mark = "const f = document.getElementById('transcription-service')?.parentElement; return f ? (f.querySelector('.service-mark img')?.getAttribute('src') ?? (f.querySelector('.service-mark svg') ? 'icon' : null)) : null"
-        chose_router = browser.execute_script(mark)
-        # Another choice: what was said of the last goes at once, on the same page.
-        browser.execute_script("document.getElementById('transcription-test').click()")
-        wait_for(browser, lambda b: b.execute_script(said).startswith(hears), 10)
-        choose(browser, "transcription-service", "1")
-        check("another service chosen: the last answer goes at once", browser.execute_script(said) == "", browser.execute_script(said))
-        check("the service chosen shows its mark beside its list: OpenRouter's glyph, OpenAI an icon of the page's (#1238)",
-              chose_router == "brands/openrouter-glyph-ink.svg" and browser.execute_script(mark) == "icon", [chose_router, browser.execute_script(mark)])
-        choose(browser, "transcription-service", "0")
-        # Another service chosen while Tester asks: its button at once, the old answer never said, even drawn anew.
-        browser.execute_script("window.answer = null; window.answered = 0; window.__TAURI__.core = window.held; document.getElementById('transcription-test').click()")
-        wait_for(browser, lambda b: b.execute_script("return window.answer !== null"), 5)
-        choose(browser, "transcription-service", "1")
-        check("another service chosen while Tester asks: its button given back at once", not browser.execute_script(testing))
-        browser.execute_script("window.answer()")
-        wait_for(browser, lambda b: b.execute_script("return window.answered") >= 1, 10)
-        check("the answer for the service left is not said", browser.execute_script(said) == "", browser.execute_script(said))
-        browser.execute_script("window.restore(); window.__old = document.getElementById('transcription-said'); refresh()")
-        wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && document.getElementById('transcription-said') !== null"), 5)
-        check("drawn anew after: nor then", browser.execute_script(said) == "", browser.execute_script(said))
+        check("the service that hears is offered by name, as the minutes' are: OpenRouter, never OpenAI (#1802)", names == ["OpenRouter"], names)
+        # The service chosen shows its mark beside the list (#1238): OpenRouter's glyph as given — Ink on light.
+        mark = browser.execute_script("return document.getElementById('transcription-service')?.parentElement.querySelector('.service-mark img')?.getAttribute('src') ?? null")
+        check("the service chosen shows its mark beside its list: OpenRouter's glyph (#1238)", mark == "brands/openrouter-glyph-ink.svg", mark)
         listed.clear()
-        choose(browser, "transcription-service", "0")
         press(browser, "transcription-advanced")
         wait_for(browser, lambda b: not b.find_element(By.ID, "transcription-provider").is_displayed(), 3)
         browser.find_element(By.ID, "transcription-key").send_keys("sk-stand-in-not-a-key")
@@ -316,10 +295,6 @@ def service_named(now: dt.datetime) -> None:
                           and b.find_element(By.ID, "transcription-service").get_attribute("value") == "0"
                           and [s for _, s in offered(b, "transcription-models")] == ["New Scribe"], 5)
         check("read again: that service, the model typed said as people say it", reread, offered(browser, "transcription-models"))
-        # OpenAI's key is tested at its own address, never a stand-in's: its models are held by providers' tests.
-        choose(browser, "transcription-service", "1")
-        check("OpenAI chosen: no model offered before its key, nothing asked of it",
-              not browser.find_element(By.ID, "transcription-models").is_displayed() and len(listed) == 2, listed)
         # In developer mode, the sentence and the program's last line, its name off.
         code.write_text(TEST_CAUSES[-1][0])
         try:
@@ -836,17 +811,10 @@ def key_kept_to_its_host(now: dt.datetime) -> None:
             forgotten = browser.execute_script(value, "minutes-key", "")
             check("the summary, saved with its key: drawn anew, the key no longer in its field (#963)",
                   listed and forgotten and browser.execute_script(sent, "minutes_saved", zero)[-1:] == [True], [listed, forgotten])
-            # (2) The transcription: typed for service 0, service 1 chosen (OpenAI's own host: nothing asked of it here).
+            # (2) The transcription: a key typed for its service.
             press(browser, "transcription-online")
             wait_for(browser, lambda b_: b_.find_element(By.ID, "transcription-key").is_displayed(), 5)
-            choose(browser, "transcription-service", "0")
             browser.find_element(By.ID, "transcription-key").send_keys(hears)
-            choose(browser, "transcription-service", "1")
-            empty = browser.execute_script(value, "transcription-key", "")
-            choose(browser, "transcription-service", "0")
-            back = browser.execute_script(value, "transcription-key", hears)
-            check("the transcription: a key typed for one service, another chosen: its field empty; back to the first, its key back (#964)",
-                  empty and back, [empty, back])
             # Saved for the service with its key, then drawn anew: no longer kept in the page (#963, ines' S7).
             press(browser, "transcription-key-test")
             wait_for(browser, lambda b_: b_.find_element(By.ID, "transcription-models").is_displayed(), 10)

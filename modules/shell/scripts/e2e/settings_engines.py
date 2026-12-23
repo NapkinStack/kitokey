@@ -143,10 +143,10 @@ def fields_ringed(now: dt.datetime) -> None:
 
 def settings_engine_cards(now: dt.datetime) -> None:
     """EC. D223, Settings › Engines as D218 drew it (screens 1 and 10): three blocks, each its title and what it does;
-    transcription and minutes two cards, « Sur cet ordinateur » and « Service en ligne ou votre serveur », native radios in a
+    two cards, « Sur cet ordinateur » and « Service en ligne ou votre serveur », native radios in a
     named group, the model said once on its card, every button outside the card's label. No « Auto », no minutes' model in
-    the transcription's block; an address or a model's id under « Avancé » alone. The voices have one card, « Sur cet
-    ordinateur », no choice: « Prêt » only with both its files here. This computer chosen back clears a service only on a
+    the transcription's block; an address or a model's id under « Avancé » alone. The voices' « Sur cet
+    ordinateur » is « Prêt » only with both its files here. This computer chosen back clears a service only on a
     deliberate gesture, never as an arrow passes (#1592). The meetings' language its own disclosure."""
     print("EC. Settings › Moteurs (D223): three blocks and their cards, the model said once, a service set up in place, no « Auto »")
 
@@ -200,32 +200,28 @@ def settings_engine_cards(now: dt.datetime) -> None:
         rest = page(browser)
         blocks = {job: rest.get(job) or {} for job in ("transcribe", "voices", "write")}
         pairs = {job: block.get("cards") or [{}, {}] for job, block in blocks.items()}
-        two = {job: pairs[job] for job in ("transcribe", "write")}
-        alone = pairs["voices"]
         check("three blocks, in order — Transcription, Voix, Compte rendu —, each its title, a group named by it; alone in the tab (D246)",
               drawn and rest.get("order") == ["engine-cards-transcribe", "engine-cards-voices", "engine-cards-write"]
               and [b.get("title") for b in blocks.values()] == [b.get("named") for b in blocks.values()] == ["Transcription", "Voix", "Compte rendu"]
               and all(b.get("tag") == "FIELDSET" for b in blocks.values()) and rest.get("titles") == ["Transcription", "Voix", "Compte rendu"], [rest.get("order"), rest.get("titles"), blocks])
         check("under each title, what the step does", [b.get("says") for b in blocks.values()]
               == ["Change le son en texte.", "Distingue les voix des autres.", "Écrit le compte rendu à partir de la transcription."], [b.get("says") for b in blocks.values()])
-        check("transcription and minutes: two cards on one line, « Sur cet ordinateur » and « Service en ligne ou votre serveur »",
-              all([c.get("name") for c in pair] == ["Sur cet ordinateur", "Service en ligne ou votre serveur"] and pair[0]["top"] == pair[1]["top"] for pair in two.values()), two)
-        check("« Sur cet ordinateur » checked, marked « Par défaut », « Rien ne quitte cet ordinateur. », in both",
+        check("in each block, two cards on one line, « Sur cet ordinateur » and « Service en ligne ou votre serveur »",
+              all([c.get("name") for c in pair] == ["Sur cet ordinateur", "Service en ligne ou votre serveur"] and pair[0]["top"] == pair[1]["top"] for pair in pairs.values()), pairs)
+        check("« Sur cet ordinateur » checked, marked « Par défaut », « Rien ne quitte cet ordinateur. », in each",
               all((pair[0].get("radio") or [None])[0] is True and pair[0].get("mark") == "Par défaut" and pair[0].get("where") == "Rien ne quitte cet ordinateur."
-                  for pair in two.values()), two)
-        check("what leaves with a service: the sound and its context to transcribe, the text and its context for the minutes",
-              [pair[1].get("where") for pair in two.values()] == ["Le son et le contexte de la réunion partent.", "Le texte et le contexte partent."], two)
+                  for pair in pairs.values()), pairs)
+        check("what leaves with a service: the sound and its context to transcribe, the call's sound alone for the voices, the text and its context for the minutes",
+              [pair[1].get("where") for pair in pairs.values()] == ["Le son et le contexte de la réunion partent.", "Seul le son de l’appel part, jamais celui de votre micro.", "Le texte et le contexte partent."], pairs)
         check("a service not set up: « À configurer », neutral, and « Configurer… », never « Clé manquante »",
-              all(pair[1].get("said") == "À configurer" and "neutral" in (pair[1].get("tone") or "") and pair[1].get("buttons") == ["Configurer…"] for pair in two.values()), two)
+              all(pair[1].get("said") == "À configurer" and "neutral" in (pair[1].get("tone") or "") and pair[1].get("buttons") == ["Configurer…"] for pair in pairs.values()), pairs)
         check("the model on its card: Whisper large v3 turbo and the minutes' own, here, « Prêt »; 3D-Speaker CAM++, not fetched, to download",
               [[pair[0].get("model"), pair[0].get("state")] for pair in pairs.values()]
               == [["Whisper large v3 turbo", "ready"], ["3D-Speaker CAM++", "download"], [model_said(browser, LLM_MODEL), "ready"]], pairs)
         check("no button within a card's label: nothing interactive nested in the radio's name",
               all(c.get("nested") == 0 for pair in pairs.values() for c in pair), pairs)
-        # No engine online tells the voices apart: one card, no choice — its download alone, the meeting's page's (#1795).
-        check("the voices have one card, « Sur cet ordinateur », « Rien ne quitte cet ordinateur. »: no radio, no mark, « Télécharger » alone; their question in the same block",
-              rest.get("asked") == 1 and [[c.get(key) for key in ("name", "where", "radio", "mark", "buttons")] for c in alone]
-              == [["Sur cet ordinateur", "Rien ne quitte cet ordinateur.", None, None, ["Télécharger"]]], [rest.get("asked"), alone])
+        check("the voices' files not here: « Télécharger » alone on this computer's card, the meeting's page's (#1795); their question in the same block",
+              rest.get("asked") == 1 and pairs["voices"][0].get("buttons") == ["Télécharger"], [rest.get("asked"), pairs["voices"]])
         check("no « Auto » and no « Actualiser la liste » in the tab; the minutes' engine in the minutes' block alone",
               drawn and [rest.get("auto"), rest.get("refresh"), rest.get("writer")] == [0, 0, [0, 0, 1]], [rest.get("auto"), rest.get("refresh"), rest.get("writer")])
         ids = {"ggml-small", "ggml-large", LLM_MODEL, LLM_MODEL.rsplit("-Q", 1)[0], "kitokey-llm", "large-v3", "whisper.cpp", "127.0.0.1"}
@@ -414,6 +410,81 @@ def settings_engine_cards(now: dt.datetime) -> None:
         got = cards(browser, "write")
         check("the minutes' engine saved by its marker: « Sur cet ordinateur » checked, « Prêt », its model on the card",
               checked(browser, "write") == [True, False] and [got[0].get("said"), got[0].get("model")] == ["Prêt", model_said(browser, LLM_MODEL)], got)
+
+    # OpenAI chosen to transcribe before it was withdrawn (#1802): this computer hears, said above the cards until put away.
+    openai = "https://api.openai.com/v1"
+    heard = ('reminder = false\nengine = "service"\n' f'transcription_provider = "{openai}"\ntranscription_model = "whisper-1"\ntranscription_agreed = "api.openai.com"\n'
+             f'minutes_provider = "{openai}"\nminutes_model = "gpt-x"\nminutes_agreed = "api.openai.com"\n')
+    told = "const e = document.getElementById('transcription-withdrawn'); return e && e.checkVisibility() ? e.querySelector('[role=status]')?.textContent ?? '' : null"
+    for lang, dark, sentence in (("fr_FR.UTF-8", False, "OpenAI n’est plus proposé pour la transcription\u00a0: {} le remplace, sur cet ordinateur."),
+                                 ("en_US.UTF-8", True, "OpenAI is no longer offered for transcription. {} takes its place, on this computer.")):
+        window = Window(meetings, lang, heard + ('appearance = "dark"\n' if dark else ""), env=engine)
+        with window as browser:
+            browser.execute_script("location.hash = '#/settings/listening'")
+            wait_for(browser, lambda b: page(b).get("transcribe") and page(b).get("write"), 10)
+            said, model = browser.execute_script(told), cards(browser, "transcribe")[0].get("model")
+            check(f"{lang}: OpenAI withdrawn, what hears in its place is named, this computer's card checked", said == sentence.format(model) and checked(browser, "transcribe") == [True, False],
+                  [said, model, checked(browser, "transcribe")])
+            check(f"{lang}: OpenAI withdrawn, the minutes stay its own and the file is as it was", checked(browser, "write") == [False, True] and heard in window.file.read_text(),
+                  [checked(browser, "write"), window.file.read_text()])
+            level = browser.execute_script("const at = (e) => e.getBoundingClientRect(); const s = at(document.querySelector('#transcription-withdrawn .says')), b = at(document.getElementById('transcription-withdrawn-seen')),"
+                                           " h = at(document.getElementById('transcription-title')); return [Math.abs(s.left - h.left) <= 1, b.left >= s.right, b.top < s.bottom && b.bottom > s.top]")
+            check(f"{lang}: the withdrawal starts where the block's title does, « OK » beside it", level == [True, True, True], level)
+            found = axe_violations(browser)
+            check(f"{lang}: the withdrawal said, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            shot(browser, f"i1802-withdrawn-{lang[:2]}-{'dark' if dark else 'light'}")
+            # Typed by hand: refused with why, nothing saved.
+            press(browser, "transcription-setup")
+            press(browser, "transcription-advanced")
+            wait_for(browser, lambda b: shown(b, "transcription-provider"), 3)
+            browser.find_element(By.ID, "transcription-provider").send_keys(openai)
+            browser.find_element(By.ID, "transcription-model").send_keys("whisper-1")
+            press(browser, "transcription-own-agreed")
+            press(browser, "transcription-own-save")
+            answer = "return document.getElementById('transcription-said')?.textContent ?? ''"
+            refused = wait_for(browser, lambda b: ("OpenAI n’est plus proposé" if lang.startswith("fr") else "OpenAI is no longer offered") in b.execute_script(answer), 5)
+            check(f"{lang}: OpenAI's address typed by hand to transcribe is refused with why, nothing saved", refused and heard in window.file.read_text(),
+                  [browser.execute_script(answer), window.file.read_text()])
+            press(browser, "transcription-withdrawn-seen")
+            gone = wait_for(browser, lambda b: b.execute_script(told) is None and "whisper-1" not in window.file.read_text(), 5)
+            focus = browser.execute_script("return document.activeElement?.id")
+            check(f"{lang}: put away, it is said no more, OpenAI out of the transcription alone, the focus on this computer's card",
+                  gone and focus == "transcription-here" and 'minutes_model = "gpt-x"' in window.file.read_text(), [browser.execute_script(told), focus, window.file.read_text()])
+    # Chosen otherwise while it is said: a server of one's own, then in another window a model of this computer. Kept in the
+    # file, and OpenAI never written back over it.
+    asked_to_transcribe = 'transcription_provider = "https://api.openai.com/v1"'
+    for way in ("a service", "a model"):
+        window = Window(meetings, "fr_FR.UTF-8", heard, env=engine)
+        with window as browser:
+            browser.execute_script("location.hash = '#/settings/listening'")
+            before = wait_for(browser, lambda b: page(b).get("transcribe") and b.execute_script(told) is not None, 10)
+            if way == "a service":
+                press(browser, "transcription-setup")
+                press(browser, "transcription-advanced")
+                wait_for(browser, lambda b: shown(b, "transcription-provider"), 3)
+                browser.find_element(By.ID, "transcription-provider").send_keys("http://127.0.0.1:9/v1")
+                browser.find_element(By.ID, "transcription-model").send_keys("whisper-own")
+                press(browser, "transcription-own-save")
+                kept = ['engine = "service"', 'transcription_provider = "http://127.0.0.1:9/v1"', 'transcription_model = "whisper-own"']
+            else:
+                press(browser, "transcription-change")
+                wait_for(browser, lambda b: shown(b, "model"), 3)
+                choose(browser, "model", str(models / "ggml-small.bin"))
+                kept = ['engine = "whisper"', "ggml-small.bin"]
+            written_ = wait_for(browser, lambda b: all(line in window.file.read_text() for line in kept) and asked_to_transcribe not in window.file.read_text(), 5)
+            gone = wait_for(browser, lambda b: page(b).get("transcribe") and b.execute_script(told) is None, 5)
+            check(f"OpenAI withdrawn, {way} chosen while it is said: kept in the file, said no more", before and written_ and gone, [browser.execute_script(told), window.file.read_text()])
+    # Its model not here, as for most who had a service transcribe: named all the same, and offered to download.
+    bare_data = WORK / "data-openai-no-model"
+    for lang, appearance in (("fr_FR.UTF-8", "light"), ("en_US.UTF-8", "dark")):
+        window = Window(meetings, lang, heard + f'appearance = "{appearance}"\n', env=own_engine(bare_data))
+        with window as browser:
+            browser.execute_script("location.hash = '#/settings/listening'")
+            offer = wait_for(browser, lambda b: page(b).get("transcribe") and b.execute_script("const e = document.querySelector('#model-state #model-fetch'); return !!e && e.checkVisibility()"), 10)
+            card, said = cards(browser, "transcribe")[0], browser.execute_script(told)
+            check(f"{lang}: OpenAI withdrawn, this computer's model not here: named as what takes its place, its card to download, the download offered",
+                  offer and card.get("state") == "download" and bool(card.get("model")) and card["model"] in (said or ""), [offer, card, said])
+            shot(browser, f"i1802-withdrawn-no-model-{lang[:2]}-{appearance}")
 
 
 def bar_offers_no_engine_nor_language(now: dt.datetime) -> None:

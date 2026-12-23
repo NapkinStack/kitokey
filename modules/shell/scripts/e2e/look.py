@@ -126,10 +126,11 @@ def buttons_fit(browser, root: str, name: str) -> None:
           got == [], got)
 
 
-def fetch_measured(browser, at: str, seconds: float = 6) -> dict:
+def fetch_measured(browser, at: str, seconds: float = 6, risen=lambda: None) -> dict:
     """D165 criterion 2: the button `at` (a CSS selector) read at rest, reached and pressed, then read each 0.1 s while its
     fetch comes — its role, name, value, box, the words beside it and whether it holds the focus — until it is gone or
-    `seconds` have passed."""
+    `seconds` have passed. `risen`: called once two values were read, or at the end — what a server that keeps the
+    file's last bytes until then waits for, the page reading each second and a half whatever the server's pace."""
     read = ("const e = document.querySelector(arguments[0]); if (!e) return null; const r = e.getBoundingClientRect();"
             " const says = document.getElementById(e.getAttribute('aria-describedby') || '');"
             " return {tag: e.tagName.toLowerCase(), role: e.getAttribute('role'), label: e.getAttribute('aria-label'),"
@@ -144,7 +145,10 @@ def fetch_measured(browser, at: str, seconds: float = 6) -> dict:
             break
         if got["role"] == "progressbar":
             seen.append(dict(got, t=round(time.monotonic() - start, 2)))
+            if len({s["now"] for s in seen}) >= 2:
+                risen()
         time.sleep(0.1)
+    risen()
     return {"rest": rest, "seen": seen}
 
 
