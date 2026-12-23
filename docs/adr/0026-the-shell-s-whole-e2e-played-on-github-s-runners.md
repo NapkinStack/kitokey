@@ -1,0 +1,164 @@
+# ADR-0026 — The shell's whole e2e played on GitHub's runners, the workstation its second place
+
+> The framework's words: `.nstack/handbook/glossary.md`.
+
+- **Status**: Proposed — a draft until the ten runs of its criterion are read
+- **Date**: 2026-12-23
+- **Decision makers**: the decider, `@napkinstack-admin`; proposed by an agent (sam, session 2816e982-f49e-49db-afd7-da524c3a2757), at the coordinator's request
+- **Scope**: project — `.github/workflows/e2e.yml` and `modules/shell/scripts/`
+- **Reversibility**: easy — both places run the same scripts; going back is no longer putting a label
+
+---
+
+```mermaid
+flowchart LR
+    PR["a pull request's head"]:::head --> L{"label<br/>e2e-github?"}:::ask
+    L -- yes --> G["GitHub: seven runners,<br/>a shard each"]:::hosted
+    L -- "no, or GitHub is away" --> W["the workstation:<br/>seven shards side by side"]:::local
+    G --> J["e2e_sharded.sh judge:<br/>one text, one verdict"]:::same
+    W --> J
+    classDef head fill:#374151,color:#fff
+    classDef ask fill:#581c87,color:#fff
+    classDef hosted fill:#1e3a8a,color:#fff
+    classDef local fill:#92400e,color:#fff
+    classDef same fill:#065f46,color:#fff
+```
+
+Legend: grey, what is played; purple, the choice; blue, GitHub's machines; amber, the workstation; green, what is
+the same in both places.
+
+## Context
+
+The shell's whole e2e is owed before each of its merges. It is played on the decider's workstation, which they work on.
+
+| Measured on 2026-12-23 | Workstation | GitHub |
+|---|---|---|
+| Runs read | the last 60 kept, since 2026-12-18 | 6, all of #1854 |
+| Length of a whole run | median 1012 s, from 743 to 1260 s | 18 to 25 min |
+| Red runs | 16 of 60, causes not sorted | 4 of 6, while #1854 was being mended: no rate |
+| Runs at once | one, under a lock | two: 7 jobs each, 20 at once for the account [R1] |
+| Checks at 333489ad | 5,638 | 5,638, the same ones (run 51271980846) |
+
+#1854 gave the means: the same shards, the same scripts, one container that lists the system's packages. #1856 gives
+the trigger, a label.
+
+## Problem
+
+Where is the whole e2e that a merge of the shell owes played?
+
+## Constraints
+
+- What a merge requires is a record made by `nstack attest`, which runs the checks on the machine it is called on.
+- The agents' Apps may not start a workflow by hand; they may put a label.
+- A pull request's code runs before it is reviewed: a read-only token, no secret, never `pull_request_target`.
+- The decider said yes on 2026-12-23 to a few pull requests played on both sides, then to this record. Nothing leaves
+  the workstation before it is accepted.
+
+---
+
+## Prior art
+
+**Dominant convention of the field:** end-to-end tests run in the forge's CI, cut in shards of a job each, their
+reports merged by a last job.
+
+**References examined:**
+
+| Reference | What it does | Applicable here? |
+|---|---|---|
+| Playwright, *Sharding* [R2] | One shard a CI job; `merge-reports` puts their reports together in a job of its own | Yes: this is the workflow's shape. Its tool, no: the scenarios drive WebKitGTK by WebDriver |
+| Tauri, *WebDriver, Continuous Integration* [R3] | The application driven on GitHub Actions, on Linux with a fake display | Yes: the same kind of application on the same runners |
+| GitHub, hosted runners [R1][R4][R5] | Standard Linux machines, 4 processors and 16 GB, free for a public repository | Yes: this repository is public |
+
+**Why the convention is not enough:** it is followed. The workstation stays as a second place, because the same
+scripts give it at no cost of writing.
+
+---
+
+## Options considered
+
+### Option 1 — GitHub for the whole run, the workstation for the rest (proposed)
+
+- Advantages: the workstation is free during a merge; two pull requests are played at once; a machine is new each time.
+- Drawbacks: about 5 minutes longer; two systems to keep alike; GitHub away, the run waits or goes back to the workstation.
+- Cost of getting out: none, the label is no longer put.
+
+### Option 2 — Both places, every time
+
+- Advantages: a red of one place alone is seen at once.
+- Drawbacks: the workstation is held as today, which is the problem.
+
+### Option 3 — The internal Mac mini, or a machine of our own
+
+- Drawbacks: ADR-0024 keeps pull requests off that machine, and it is no Linux desktop; another machine is one to buy and keep.
+
+### Option 4 — Do nothing
+
+- Advantages: no change to what a merge requires.
+- Drawbacks: a median of 17 minutes of the decider's machine for each whole run, one at a time.
+
+---
+
+## Decision
+
+**Proposed, to be settled once the ten runs are read:** option 1. The whole e2e a merge owes is played on GitHub, at
+the head that will merge, by the label. The workstation plays it when GitHub cannot.
+
+What stays on the workstation:
+
+- the other checks `nstack attest` runs;
+- the partial runs, a few scenarios while a change is written;
+- a red played again;
+- what needs real sound, or a model that writes: the bench of `capture`, and the runs with Ollama.
+
+**Not settled here:** how the record takes GitHub's result in place of a run made on the workstation. `nstack attest`
+runs the checks where it is called. Until that has an answer, a run on GitHub is evidence beside the record, never in
+its place.
+
+## Success criterion
+
+> We will consider this was the right call if, over ten whole runs on GitHub, each on the head of a pull request of
+> the shell also played on the workstation, before **2027-01-15**: `e2e_same_checks.py` finds the same checks each
+> time; at most one run is red on GitHub by a check that is green on the workstation at the same commit; and their
+> median is under 30 minutes.
+
+What we do if it is not: the e2e stays on the workstation, and this record is abandoned with the figures.
+
+A run is counted once, by its first result: a label put on again to replay a red is written down, never counted.
+
+| # | Pull request, commit | Run | GitHub | Workstation | Same checks | Length |
+|---|---|---|---|---|---|---|
+
+---
+
+## Consequences
+
+**Positive:** the workstation is given back during a merge; an outside contributor's change can be played as ours are.
+
+**Negative and accepted debt:** `fedora:45` and rustup's installer are not pinned, so a change of theirs can turn a run
+red with nothing changed here; the workflow names its seven shards by hand; a run's text is kept 14 days by GitHub.
+
+**Impacts on other modules or contracts:** none.
+
+**Context files this changes:** none before it is accepted.
+
+**Rule to automate:** none yet: `judge` already refuses shards of two commits, or one that does not say its own.
+
+---
+
+## Rejected alternatives
+
+- A run at each push: seven machines each time, for heads that will not merge.
+- `workflow_dispatch`: a person's gesture for each run.
+- `pull_request_target`: it would give unreviewed code the base's rights.
+
+---
+
+## References
+
+All read 2026-12-23.
+
+- [R1] GitHub Docs, *Actions limits*: https://docs.github.com/en/actions/reference/limits
+- [R2] Playwright, *Sharding*: https://playwright.dev/docs/test-sharding
+- [R3] Tauri, *WebDriver, Continuous Integration*: https://v2.tauri.app/develop/tests/webdriver/ci/
+- [R4] GitHub Docs, *GitHub-hosted runners reference*: https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+- [R5] GitHub Docs, *GitHub Actions billing*: https://docs.github.com/en/billing/concepts/product-billing/github-actions
