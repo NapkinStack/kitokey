@@ -118,7 +118,8 @@ impl Online {
         self
     }
 
-    /// `leaving` is told the service's host just before a call's sound leaves, and only then.
+    /// `leaving` is told the service's host just before the request that holds a call's sound, and never without one:
+    /// from then on, some of the sound may be there.
     pub fn telling(mut self, leaving: impl Fn(&str) + 'static) -> Self {
         self.leaving = Some(Box::new(leaving));
         self

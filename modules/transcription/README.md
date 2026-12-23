@@ -190,7 +190,8 @@ The output's lines are JSON. On a meeting, in this order:
 - `hearing`, with `model` and `engine`, the service's host with its port when the address gives one: the step begins.
   Nothing has left yet, and nothing may.
 - `sending`, with the same `engine`: written once the sound is encoded and its size allowed, just before the request.
-  Never written when nothing leaves. From it on, some of the call may be at the service.
+  From it on, some of the call may be at the service: a service that refuses on the request's head has received none
+  of it. Never written when no request is made: for a number of 1, or a sound over the size.
 - `written`, whose `voices` says how many were told, which may not be the number given. `voices.json` then names the
   same `engine`; before, it holds the number alone.
 

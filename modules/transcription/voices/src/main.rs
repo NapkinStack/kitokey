@@ -3,9 +3,9 @@
 //! a service (D240), its key in `KITOKEY_PROVIDER_KEY`; `--test` in the folder's place tries that service
 //! on a few seconds of the program's own speech, nothing of a meeting read or written. The number of voices
 //! is read from the folder's `voices.json`, where the shell wrote it. Exit 0: `voices.json` written. The output's
-//! lines are JSON: `hearing` once the meeting is judged, `sending` as its sound leaves for a service, `written` with
-//! the voices the engine told and where it ran, or `failed`, with the `code` of its cause when a person acts on it
-//! (README, *The voices by a service*).
+//! lines are JSON: `hearing` once the meeting is judged, `sending` just before its sound is sent to a service, `written`
+//! with the voices the engine told and where it ran, or `failed`, with the `code` of its cause when a person acts on
+//! it (README, *The voices by a service*).
 
 use std::{io::Write, path::Path, process::ExitCode, time::Instant};
 

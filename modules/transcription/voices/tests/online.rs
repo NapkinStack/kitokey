@@ -963,9 +963,9 @@ fn the_program_says_the_service_the_voices_and_a_failure_s_cause_on_its_last_lin
     }
 }
 
-/// `sending` is the moment the sound leaves: never said when nothing does.
+/// `sending` is said just before the request that holds the sound: never when none is made.
 #[test]
-fn the_sound_is_said_to_leave_only_when_it_does() {
+fn sending_is_said_before_the_request_and_never_without_one() {
     let said_leaving = |engine: Online, folder: &Path| {
         let said = Arc::new(Mutex::new(0));
         let count = said.clone();
