@@ -206,8 +206,8 @@ them. Each publisher tested its own model, not quantised. GPQA Diamond, in Engli
 | Gemma 4 26B-A4B | 86.3 % | `best` | the same table |
 
 **It does not measure minutes**, nor the quantised files. The two publishers did not test alike: Qwen took a tenth of the
-questions and left Yoruba out; Google does not say its languages, nor whether its models were thinking, and Kitokey runs
-them without. The order is read, not the distance between the figures. On summaries, Vectara's order above is the same for the two models it holds.
+questions and left Yoruba out; Google does not say its languages, nor whether its models were thinking — its table marks
+« no think » on Gemma 3 alone, so the Gemma 4 probably were —, and Kitokey runs them without. The order is read, not the distance between the figures. On summaries, Vectara's order above is the same for the two models it holds.
 
 Vectara asked the Qwen3 models through their maker's online service, not the quantised files Kitokey runs. No benchmark of
 minutes or summaries in French was found that holds any of these models.
