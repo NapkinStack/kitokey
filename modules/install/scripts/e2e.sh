@@ -98,6 +98,7 @@ esac
 given=(); [ -z "$package" ] || given=(-v "$package:$file:ro")
 podman run --rm --security-opt label=disable ${given[@]+"${given[@]}"} -v "$here/scripts/judge-installed.sh:/judge.sh:ro" -v "$here/scripts/voices-tried.sh:/voices-tried.sh:ro" \
   -v "$here/scripts/removal.sh:/removal.sh:ro" -v "$here/scripts/as-user.sh:/as-user.sh:ro" -v "$here/scripts/start-as-user.py:/start-as-user.py:ro" \
+  -v "$here/scripts/minutes-fit.sh:/minutes-fit.sh:ro" -v "$here/scripts/minutes-fit.py:/minutes-fit.py:ro" \
   -e minimised="${minimised:-}" -e add="$add" -e remove="$remove" -e listed="$listed" -e scripts="$scripts" -e expected="$expected" -e optional="$optional" -e old="$old" -e gone="$gone" \
   -e llm_tag="$(sed -n 's/^tag=//p' "$here/llm/PIN")" -e real="$real" -e copr="$copr" -e version="$version" -e kept="$kept" -e kept_fr="$kept_fr" -e tools="$tools" -e driver="$driver" "$image" bash -euo pipefail -c '
 failed=0
@@ -132,6 +133,8 @@ check "the menu sees Kitokey, under its id" "grep -q ^Exec=kitokey /usr/share/ap
 if [ -n "$real" ]; then
   # Kitokey started as its user, removed, installed again (D80).
   bash /removal.sh || failed=1
+  # Then the context it starts kitokey-llm for, against what kitokey-summary sends (#1805).
+  bash /minutes-fit.sh || failed=1
 else
   check "removed" "eval \"\$remove\" >/dev/null 2>&1 && ! command -v kitokey >/dev/null"
   check "the meetings and the settings stay" "test -f $HOME/.config/kitokey/settings.toml && test -f $HOME/Kitokey/2026-10-18_10-00/session.json"

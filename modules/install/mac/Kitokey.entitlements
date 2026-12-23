@@ -24,5 +24,9 @@
 	     and written there alone. -->
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
+	<!-- That folder kept across starts: the dialog opens it to one run alone; with this key the shell may keep its
+	     security-scoped bookmark and open it again at each start, which comes with #1758. -->
+	<key>com.apple.security.files.bookmarks.app-scope</key>
+	<true/>
 </dict>
 </plist>

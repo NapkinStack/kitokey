@@ -36,6 +36,8 @@ jobs:
   app:
     name: macOS — the app
     runs-on: macos-latest
+    # Apple's secrets are the environment's, which main alone may ask for (#1784); elsewhere, no environment.
+    environment: ${{ github.ref == 'refs/heads/main' && 'app-store' || '' }}
     timeout-minutes: 60
     outputs:
       uploaded: ${{ steps.store.outputs.uploaded }}
@@ -446,6 +448,7 @@ jobs:
     needs: app
     if: needs.app.outputs.uploaded == 'true'
     runs-on: ubuntu-latest
+    environment: app-store
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

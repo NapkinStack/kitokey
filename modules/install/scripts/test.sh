@@ -9,7 +9,7 @@ bash "$here/scripts/release-tag-test.sh"
 # D140: the Mac App Store's step says its own cause, and never a secret's value.
 bash "$here/scripts/store-says-test.sh"
 python3 - "$here/kitokey.spec" "$here/deb/build.sh" "$here/deb/control.in" "$here/mac" <<'PY'
-import gzip, json, os, plistlib, re, struct, subprocess, sys, tempfile, zipfile
+import gzip, json, os, plistlib, re, runpy, struct, subprocess, sys, tempfile, zipfile
 spec = open(sys.argv[1], encoding="utf-8").read()
 macros = {"%{_bindir}": "/usr/bin", "%{_datadir}": "/usr/share", "%{buildroot}": ""}
 def expand(path):
@@ -295,9 +295,10 @@ def entitled(name):
     return held, unsaid
 SANDBOX = "com.apple.security.app-sandbox"
 app_held, app_unsaid = entitled("Kitokey.entitlements")
-check("the app is sandboxed with the microphone, the network as a client, and each key's reason beside it (D134 c1)",
+check("the app is sandboxed with the microphone, the network as a client, the folders chosen and their bookmarks, and each key's reason beside it (D134 c1)",
       app_held == {SANDBOX: True, "com.apple.security.device.audio-input": True, "com.apple.security.network.client": True,
-                   "com.apple.security.network.server": True, "com.apple.security.files.user-selected.read-write": True}
+                   "com.apple.security.network.server": True, "com.apple.security.files.user-selected.read-write": True,
+                   "com.apple.security.files.bookmarks.app-scope": True}
       and not app_unsaid, [app_held, app_unsaid])
 helpers_held, helpers_unsaid = entitled("helpers.entitlements")
 check("its helper programs inherit the app's sandbox and ask for nothing more, with their reasons (D134 c1)",
@@ -855,6 +856,12 @@ for recipe in ("ppa/source.sh", "copr/srpm.sh"):
           and "modules/install/scripts/programs.py" in said, said[-1500:])
 ppa_scripts = [f for f in os.listdir(os.path.join(ppa, "debian")) if f in ("preinst", "postinst", "prerm", "postrm", "triggers")] if os.path.isdir(os.path.join(ppa, "debian")) else ["no ppa/debian"]
 check("no maintainer script in the PPA's package either", not ppa_scripts, ppa_scripts)
+# What the e2e judges a request's length by (#1805): never under Qwen3's own count, nor so far over that a request
+# that fits is refused. The counts are its vocabulary's (llama.cpp b12774's ggml-vocab-qwen2, 2026-12-22).
+fit = runpy.run_path(os.path.join(os.path.dirname(sys.argv[1]), "scripts", "minutes-fit.py"), run_name="minutes_fit")
+counted = {name: fit["tokens_at_most"]("\n".join(fit[name])) for name in ("SAID", "FIGURES")}
+check("a request's tokens are counted at Qwen3's own count or up to 1.5 times it, words and figures (#1805)",
+      150 <= counted["SAID"] <= 225 and 124 <= counted["FIGURES"] <= 186, counted)
 print("test: passed" if not failed else "test: FAILED")
 sys.exit(failed)
 PY

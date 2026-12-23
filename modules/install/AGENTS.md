@@ -48,13 +48,13 @@
   vendored, llama.cpp's tarball in it, `ppa/debian` as its recipe, the version `<v>-1~noble1` —;
   `build.sh` builds it offline from Ubuntu's archive alone, as Launchpad does, and installs the
   result (`ppa.yml` on a pull request changing the recipe); `upload.sh` signs it with
-  `LAUNCHPAD_GPG_KEY`, the organisation's secret (a key without passphrase), and sends it to
+  `LAUNCHPAD_GPG_KEY`, a secret of the environment `linux-packages` (a key without passphrase), and sends it to
   `napkinstack/kitokey`, the PPA of the Launchpad team ~napkinstack, written in `ppa.yml`; `wait.sh` asks Launchpad's API until it is published;
   `check.sh` holds the acceptance against the PPA (install, then upgrade with the settings kept).
   Rust is Ubuntu's own versioned `rustc-1.NN`, the same in `debian/control`, `debian/rules` and
   `source.sh` (`scripts/test.sh`): a crate needing a newer Rust than noble ships breaks the PPA.
 - `scripts/as-user.sh`: a user's first start, chosen folder and meeting, and how a later start is
-  read, sourced in the container by `removal.sh` (D80) and `copr/upgrade-inside.sh` (D78).
+  read, sourced in the container by `removal.sh` (D80), `minutes-fit.sh` (#1805) and `copr/upgrade-inside.sh` (D78).
 
 ## Business invariants
 
@@ -90,3 +90,6 @@
   `KITOKEY_TARGET=fedora-44 bash scripts/e2e.sh dist/install/kitokey-<version>-1.fc44.x86_64.rpm`,
   then `KITOKEY_TARGET=ubuntu-24.04 bash scripts/e2e.sh <the .deb>`. What may stay in the home is read
   from `docs/privacy.md`'s Linux paths: a folder Kitokey starts writing is named there first.
+- Given a package, it then holds that the context the window starts `kitokey-llm` for fits what `kitokey-summary` sends
+  (#1805, `scripts/minutes-fit.sh`): both real, the engine alone stood in, no model. Red, it is the allowance in the shell's
+  `src/llm.rs` or the request in `summary` that moved, never this module; `ubuntu-app.yml` runs it on main for those two.
