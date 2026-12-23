@@ -108,6 +108,14 @@ export default class Headless extends Extension {
     }
 }
 EOF
+# Kitokey's entry among the session's applications, as a package installs it, for the program the run
+# builds: without one the desktop refuses its shortcut, and a workstation where Kitokey is installed
+# lent its own without a word.
+applications=$XDG_DATA_HOME/applications
+mkdir -p "$applications"
+sed "s|^Exec=kitokey|Exec=${CARGO_TARGET_DIR:-$(cd "$here/.." && pwd)/target}/debug/kitokey|" \
+  "$here/../linux/com.napkinstack.Kitokey.desktop" > "$applications/com.napkinstack.Kitokey.desktop"
+
 # Its settings, in its own dconf: the extensions on, no lock, and the shortcut granted as the
 # user's desktop grants it once asked — never asked here: the portal's dialogs would take the focus.
 gsettings set org.gnome.shell disable-user-extensions false
