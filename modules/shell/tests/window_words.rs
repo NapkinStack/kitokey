@@ -1,6 +1,8 @@
 //! A screen's words in both languages, the French typeset as French: a space before ? ! ; is a narrow one, before :
 //! a no-break one, never a plain space, and no straight apostrophe. Moved from `tests/words.rs` (D237).
 
+mod page;
+
 use kitokey_shell::words::{self, Language};
 
 #[test]
@@ -11,7 +13,6 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
         french.first_run.first_lead,
         french.first_run.first_silent,
         french.first_run.first_call,
-        french.settings.engine_not_here,
         french.settings.welcome_again[1],
     ];
     for sentence in said {
@@ -25,11 +26,6 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
         french.first_run.first_silent.contains("entendu\u{a0}:"),
         "{}",
         french.first_run.first_silent
-    );
-    assert!(
-        french.settings.engine_not_here.contains("téléchargé\u{a0}:"),
-        "{}",
-        french.settings.engine_not_here
     );
     // D218's screen 5, its promise, in both languages.
     assert_eq!(french.first_run.first_title, "Tout reste sur cet ordinateur.");
@@ -169,5 +165,26 @@ fn the_window_s_words_are_one_object_each_screen_s_keys_its_own() {
         let each: usize = screens.into_iter().map(keys).sum();
         // `locale` and `units`, every screen's, are the window's own.
         assert_eq!(keys(serde_json::to_value(&said).unwrap()), each + 2, "{language:?}");
+    }
+}
+
+/// D223, D225: « Auto » is offered as an engine nowhere: Settings, the first run and a meeting's « Refaire… » draw the same
+/// two cards. The former cards, their three-card choice, its scopes and its sentences are gone from the page's code.
+#[test]
+fn the_former_engine_cards_are_gone() {
+    let cards = include_str!("../ui/engines.js");
+    let window = page::script();
+    for gone in [
+        "engineCards(",
+        "words.engine_auto",
+        "words.engine_details",
+        "words.engine_yours",
+        "scope: \"first\"",
+        "scope: \"settings\"",
+        "engine_here_says",
+        "engine_online_says",
+        "engine_online_hears_says",
+    ] {
+        assert!(!cards.contains(gone) && !window.contains(gone), "{gone} is still in the page");
     }
 }

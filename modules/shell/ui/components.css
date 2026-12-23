@@ -100,31 +100,40 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .dialog[open] > h2 { margin: 0; }
 .dialog[open] > .actions { margin-top: var(--sp-2); }
 
-/* The engine card (D122's markup, sam's `engineCards()`): a group per job, each card a native radio in its
-   label — name, where it runs, its state, a sentence —, its details folded under it. */
+/* The engine card (`placeCards()`, D223): a group per step, each card a native radio in its label — name, where it runs,
+   its state —, its model and its button under it. */
 .engine-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); margin: 0; padding: 0; border: 0; }
-.engine-cards > legend { margin-bottom: var(--sp-2); padding: 0; font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
-/* Each part on a row the cards of one line share (D157, S3): a card spans five rows — its name, where it runs, its
-   state, its sentence, « Détails » — as a subgrid, a part it lacks leaving its row empty; « Par défaut »'s chip pushes
+/* Each part on a row the cards of one line share (D157, S3): a card spans four rows — its name, where it runs, its
+   state, its model — as a subgrid, a part it lacks leaving its row empty; « Par défaut »'s chip pushes
    no card's lines down. */
 .engine-card {
-  display: grid; grid-row: span 5; grid-template-rows: subgrid; gap: var(--sp-1); padding: var(--sp-4); border: 1.5px solid var(--color-divider); border-radius: var(--r-lg);
+  display: grid; grid-row: span 4; grid-template-rows: subgrid; gap: var(--sp-1); padding: var(--sp-4); border: 1.5px solid var(--color-divider); border-radius: var(--r-lg);
   background: var(--color-surface); color: var(--color-text); font: var(--fs-body) var(--font-text);
 }
 .engine-card:hover { border-color: var(--color-edge); }
+.option-card:has(input:disabled) { opacity: .45; cursor: not-allowed; }
 .engine-card:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
-.engine-card label { display: grid; grid-row: 1 / span 4; grid-template-columns: auto 1fr auto; grid-template-rows: subgrid; gap: var(--sp-1) var(--sp-2); align-items: baseline; cursor: pointer; }
+.engine-card label { display: grid; grid-row: 1 / span 3; grid-template-columns: auto 1fr auto; grid-template-rows: subgrid; gap: var(--sp-1) var(--sp-2); align-items: baseline; cursor: pointer; }
 .engine-card label > * { grid-row: 1; }
-.engine-card input { margin: 0; align-self: center; accent-color: var(--color-accent); }
-.engine-card .name { font-weight: 600; }
+.engine-card input { margin: 0; align-self: start; accent-color: var(--color-accent); }
+/* The radio, the name and the state from their row's top, not on a baseline: on one, WebKitGTK drew sibling cards 2 and 3 px
+   apart — a state with a glyph beside one without (D157). */
+.engine-card .name { align-self: start; font-weight: 600; }
+/* No « Par défaut » after it, the name takes the chip's column and its gap too: « Service en ligne ou votre serveur » on one line. */
+.engine-card label > .name:not(:has(+ .default)) { grid-column: 2 / -1; }
 .engine-card .where { grid-row: 2; }
-.engine-card .facts { grid-row: 4; }
-.engine-card .where, .engine-card .facts { grid-column: 2 / -1; color: var(--color-text-soft); font-size: var(--fs-small); }
+.engine-card .where { grid-column: 2 / -1; color: var(--color-text-soft); font-size: var(--fs-small); }
 /* Its state a chip under its name; « Par défaut » a chip at the name's end. */
-.engine-card .state { grid-row: 3; grid-column: 2 / -1; justify-self: start; }
-.engine-card details { grid-row: 5; margin-top: var(--sp-1); font-size: var(--fs-small); color: var(--color-text-soft); }
-.engine-card details summary { cursor: pointer; }
-.engine-card .detail { margin: var(--sp-1) 0 0; color: var(--color-text-soft); }
+.engine-card .state { grid-row: 3; grid-column: 2 / -1; place-self: start; }
+/* Where a step runs (D223, `placeCards()`, D218's screen 1): two cards, side by side while each has room; the model and
+   its button on the last row, outside the label, under the name. A step's only card has no radio. */
+.engine-cards.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.engine-card .model { grid-row: 4; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-left: calc(20px + var(--sp-2)); }
+.engine-card.sole .model { padding-left: 0; }
+/* The button on a line of its own whatever the model's name: beside a short one and under a long one, the card grew with
+   the choice and pushed the list being used down (#944). */
+.engine-card:not(.sole) .model { flex-direction: column; align-items: flex-start; }
+.engine-card.sole:hover { border-color: var(--color-divider); }
 
 /* A chip: a short fact on an item, in one of five tones — neutral; accent, « Par défaut »; success, ready or sent;
    private, « Confidentielle »; warning, what is missing. Always with its tone: the window's older chips (`.chip.live`,
@@ -161,6 +170,8 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 }
 /* One ring per focus (D157, the design audit's S4): the card rings its radio, which draws none of its own. */
 .engine-card input:focus, .option-card input:focus { outline: none; }
+.engine-card input:disabled { opacity: .45; }
+.engine-card label:has(input:disabled) { cursor: not-allowed; }
 .engine-card input:checked, .option-card input:checked {
   border-color: var(--color-accent); background: radial-gradient(circle closest-side, var(--color-accent) 55%, transparent 62%), var(--color-surface);
 }
@@ -171,6 +182,22 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .option-card .tile > svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .option-card .title { display: block; font-weight: 600; }
 .option-card .says { display: block; margin: 0; color: var(--color-text-soft); font-size: var(--fs-small); }
+/* The minutes' models (D224, D218's screens 2 and 3): two cards a line while each has room, their facts under the name;
+   every other model a list that scrolls in the dialog, its way there at the actions' start. « Refaire… » as wide, its two cards on a line (D225, screen 4). */
+.dialog:is(.model-choice, .redo-dialog) { width: min(720px, calc(100vw - 32px)); }
+.option-cards.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.option-card .facts { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); margin: var(--sp-1) 0; }
+.option-card:has(input:checked) .chip.neutral { outline: 1px solid var(--color-edge); outline-offset: -1px; }
+/* A model's card holds its deletion beside its label, which covers the card: the whole card chooses. */
+.model-card { position: relative; }
+.model-card > label { display: flex; flex: 1; align-items: flex-start; gap: var(--sp-3); min-width: 0; cursor: pointer; }
+.model-card > label::after { content: ""; position: absolute; inset: 0; }
+.model-card > .delete { position: relative; }
+.model-card > label .chip { align-self: flex-start; }
+.model-choice .steps { display: flex; gap: var(--sp-4); font-size: var(--fs-small); }
+.model-choice .steps > b { color: var(--color-text); }
+.model-choice .models { max-height: 50vh; overflow-y: auto; padding: var(--sp-1); }
+.model-choice .actions > .first { margin-right: auto; }
 
 /* A segmented control (D149, D154: `.seg` for a value among a few; Apple's segmented control, GNOME's linked toggle
    buttons): native radios in their labels on a sunken track, the chosen one raised on the surface and marked by a

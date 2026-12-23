@@ -1,9 +1,11 @@
 //! The voices step's program (ADR-0023, D199): `kitokey-voices <meeting-folder> --segmentation <file>
 //! --embedding <file> --threshold <x>`, on this computer, or `--provider <address> --model <name>`, by
-//! a service (D238), its key in `KITOKEY_PROVIDER_KEY`. The number of voices is read from the folder's
-//! `voices.json`, where the shell wrote it. Exit 0: `voices.json` written. The output's lines are
-//! JSON: `hearing` once the meeting is judged, `written` with the voices the engine told and where
-//! it ran, or `failed`, with the `code` of its cause when a person acts on it (`transcript/v1`'s table).
+//! a service (D240), its key in `KITOKEY_PROVIDER_KEY`; `--test` in the folder's place tries that service
+//! on a few seconds of the program's own speech, nothing of a meeting read or written. The number of voices
+//! is read from the folder's `voices.json`, where the shell wrote it. Exit 0: `voices.json` written. The output's
+//! lines are JSON: `hearing` once the meeting is judged, `sending` just before its sound is sent to a service, `written`
+//! with the voices the engine told and where it ran, or `failed`, with the `code` of its cause when a person acts on
+//! it (README, *The voices by a service*).
 
 use std::{io::Write, path::Path, process::ExitCode, time::Instant};
 
@@ -60,16 +62,17 @@ fn main() -> ExitCode {
             _ => Err(plain("the threshold is a number from 0 to 1")),
         },
         // Sent nowhere before the shell asked the person to agree to the host, as for the transcript.
-        [folder, "--provider", provider, "--model", model] => match Online::new(provider, model, key().as_deref()) {
-            Ok(mut service) => run(Path::new(folder), &mut service),
-            Err(why) => Err(Refused {
-                code: Some("settings.invalid"),
-                why,
-            }),
-        },
+        ["--test", "--provider", provider, "--model", model] => service(provider, model).and_then(|service| service.tested()),
+        [folder, "--provider", provider, "--model", model] => {
+            // From this line on, some of the call's sound may be at the service, whatever comes next.
+            let leaving = |host: &str| {
+                let _ = writeln!(std::io::stdout(), "{}", json!({ "event": "sending", "engine": host }));
+            };
+            service(provider, model).and_then(|service| run(Path::new(folder), &mut service.telling(leaving)))
+        }
         _ => Err(plain(
             "usage: kitokey-voices <meeting-folder> --segmentation <file> --embedding <file> --threshold <0..1> \
-             | --provider <address> --model <name>",
+             | --provider <address> --model <name> | --test --provider <address> --model <name>",
         )),
     };
     match outcome {
@@ -85,6 +88,13 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn service(provider: &str, model: &str) -> Result<Online, Refused> {
+    Online::new(provider, model, key().as_deref()).map_err(|why| Refused {
+        code: Some("settings.invalid"),
+        why,
+    })
 }
 
 fn run(folder: &Path, engine: &mut dyn Diarizer) -> Result<(), Refused> {

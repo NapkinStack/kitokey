@@ -263,20 +263,43 @@ function paintVoicesOffer(region = document.getElementById("voices-asked")) {
   const holder = region?.querySelector(".voices-offer");
   if (!holder || makings === null) return;
   const shown = makings.voices_offer;
-  const coming = shown?.state === "coming" ? { file: "voices", held: shown.held, bytes: shown.bytes } : null;
-  const key = JSON.stringify(shown && [shown.state, shown.said, coming ? null : shown.missing]);
-  if (holder.dataset.key === key) return measuredAgain(holder, coming);
-  holder.dataset.key = key;
   const focused = holder.contains(document.activeElement);
-  holder.hidden = !shown;
+  if (!voicesDrawn(holder, shown)) return;
   const said = region.querySelector("#voices-said").parentElement;
   const need = shown && (shown.state === "failed" ? `${words.voices_not_fetched} ${shown.said}` : words.voices_needed);
   // The same words kept as they are: a status whose text is written again is said again (ines, #1722).
   if (!shown) while (said.childNodes.length > 1) said.lastChild.remove();
   else if (said.childElementCount === 1) said.append(" ", element("span", "need", need));
   else if (said.lastElementChild.textContent !== need) said.lastElementChild.textContent = need;
-  holder.replaceChildren(...(shown ? voicesFetch(shown, coming) : []));
   if (focused) (document.getElementById("voices-fetch") ?? document.getElementById("voices-change"))?.focus();
+}
+// The same on the voices' card in Settings (D223), why it failed said under the card.
+function paintVoicesCard(holder = document.querySelector("#settings .voices-offer"), failed = document.getElementById("voices-fetch-said")) {
+  if (!holder || makings === null) return;
+  const shown = makings.voices_offer;
+  // Come between two readings, their download never seen to end: drawn again for its « Ready », once, before its
+  // control goes — the focus on it is then placed back as after any drawing.
+  if (!shown && holder.closest(".engine-card")?.dataset.state === "download" && holder.dataset.key !== "null") {
+    holder.dataset.key = "null";
+    return void refresh();
+  }
+  const focused = holder.contains(document.activeElement);
+  if (!voicesDrawn(holder, shown)) return;
+  failed.textContent = shown?.state === "failed" ? `${words.voices_not_fetched} ${shown.said}` : "";
+  if (focused) document.getElementById("voices-fetch")?.focus();
+}
+// The voices' files' control in `holder`, drawn when what it says changed; else its progress alone, and false.
+function voicesDrawn(holder, shown) {
+  const coming = shown?.state === "coming" ? { file: "voices", held: shown.held, bytes: shown.bytes } : null;
+  const key = JSON.stringify(shown && [shown.state, shown.said, coming ? null : shown.missing]);
+  if (holder.dataset.key === key) {
+    measuredAgain(holder, coming);
+    return false;
+  }
+  holder.dataset.key = key;
+  holder.hidden = !shown;
+  holder.replaceChildren(...(shown ? voicesFetch(shown, coming) : []));
+  return true;
 }
 function voicesFetch(shown, coming) {
   if (shown.state === "waiting") {
@@ -481,11 +504,12 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
   const written = minutesCard({ ...minutes, ran_on: minutes_ran_on }, words, session, transcript, onPage, previous_minutes, minutes_other_version);
-  // Under the first summary alone (D227, PDR-0013 decision 2): Settings' tab whose first section it is, as the banner's link.
+  // Under the first summary alone (D227, PDR-0013 decision 2): Settings' tab at that section, under the engines (D223).
   if (after_offered) {
     const offer = element("a", "button ghost", words.after_offer);
     offer.id = "after-offer";
     offer.href = "#/settings/listening";
+    offer.addEventListener("click", () => (afterAsked = true));
     written.append(offer);
   }
   meetingTabs(columns, nameOf(session), words,
@@ -507,6 +531,9 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     ? { pencil: correcting.closest("li").querySelector(".edit").id, value: correcting.value, caret: correcting.selectionStart, end: correcting.selectionEnd }
     : null;
   if (correction) correcting.dataset.redrawn = "";
+  // And the caret of a field the page always has — the context, the search —, its text put back with it (#1842).
+  const at = same ? document.activeElement : null;
+  const caret = at?.matches("#context-text, #search") ? { id: at.id, start: at.selectionStart, end: at.selectionEnd } : null;
   page.dataset.name = nameOf(session);
   const [secret, left, secretDescribed] = confidentialCard(session, confidential, words);
   const [spoken, spokenSaid] = languageRow(
@@ -609,6 +636,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     search.value = searching;
     search.dispatchEvent(new Event("input"));
   }
+  if (caret) document.getElementById(caret.id)?.setSelectionRange(caret.start, caret.end);
   if (typing) {
     const button = document.getElementById("rename");
     // Typed in, it takes the focus back; the user gone elsewhere, they are not brought back.

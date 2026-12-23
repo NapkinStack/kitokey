@@ -12,9 +12,9 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import shot, shot_themed
-from e2e.page import TOAST_WATCH, open_details, press, toast_said
+from e2e.page import TOAST_WATCH, open_details, press, readings_held, readings_released, toast_said
 from e2e.report import check
-from e2e.standins import LLM_MARKER, WORK, own_engine
+from e2e.standins import WORK, own_engine
 from e2e.window import REVEAL, Window, session, wait_for
 
 
@@ -217,20 +217,14 @@ def focus_kept(now: dt.datetime) -> None:
         # gives it back, once it ends, to the control the user went to, never to the one left. `listed`,
         # the drawing's first ask, is held in the page until released: the race made certain.
         browser.execute_script(
-            "if (!window.__held) { const t = window.__TAURI__, core = t.core, real = core.invoke.bind(core);"
-            " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, {invoke: (c, a, o) =>"
-            " c === 'listed' && window.__hold ? window.__hold.then(() => real(c, a, o)) : real(c, a, o)});"
-            " const top = Object.assign({}, t, {core: held}); try { window.__TAURI__ = top; } catch (x) {}"
-            " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', {configurable: true, writable: true, value: top});"
-            " window.__held = true; }"
-            " const r = document.getElementById('reminder'); r.scrollIntoView({block: 'center'}); r.focus();")
+            "const r = document.getElementById('reminder'); r.scrollIntoView({block: 'center'}); r.focus();")
         time.sleep(0.4)
-        browser.execute_script("window.__hold = new Promise((r) => { window.__release = r; }); window.__drawnAgain = false;"
-                               " refresh().then(() => { window.__drawnAgain = true; })")
+        readings_held(browser, "listed")
+        browser.execute_script("window.__drawnAgain = false; refresh().then(() => { window.__drawnAgain = true; })")
         time.sleep(0.3)
         keys(browser, Keys.TAB)
         moved = browser.execute_script(where)
-        browser.execute_script("window.__release(); window.__hold = null")
+        readings_released(browser)
         ended = wait_for(browser, lambda b: b.execute_script("return window.__drawnAgain"), 5)
         time.sleep(0.5)
         after = browser.execute_script(where)
@@ -242,12 +236,12 @@ def focus_kept(now: dt.datetime) -> None:
         # user put it, never taken back to Settings (ines's P5 on #951, D101).
         browser.execute_script("const r = document.getElementById('reminder'); r.scrollIntoView({block: 'center'}); r.focus();")
         time.sleep(0.4)
-        browser.execute_script("window.__hold = new Promise((r) => { window.__release = r; }); window.__drawnAgain = false;"
-                               " refresh().then(() => { window.__drawnAgain = true; })")
+        readings_held(browser, "listed")
+        browser.execute_script("window.__drawnAgain = false; refresh().then(() => { window.__drawnAgain = true; })")
         time.sleep(0.3)
         browser.execute_script("document.getElementById('find').focus()")
         moved = browser.execute_script("const a = document.activeElement; return a ? a.id : null")
-        browser.execute_script("window.__release(); window.__hold = null")
+        readings_released(browser)
         ended = wait_for(browser, lambda b: b.execute_script("return window.__drawnAgain"), 5)
         time.sleep(0.5)
         after = browser.execute_script(where)
@@ -266,23 +260,23 @@ def focus_kept(now: dt.datetime) -> None:
         kept(browser, "Settings, Kitokey's language chosen by the arrows", "app-language",
              lambda b: keys(b, Keys.ARROW_DOWN), lambda: re.search(r"^language = ", settings(), re.M) is not None)
         # The model changed (the decider: « dans les réglages durant le changement de modèle »): the
-        # transcription's, saved at once; the minutes' on this computer, saved by its « Enregistrer ».
+        # transcription's, saved at once; the minutes' on this computer, saved at once too (D223).
         kept(browser, "Settings, the transcription's model chosen by the arrows", "model",
              lambda b: keys(b, Keys.ARROW_UP if b.execute_script("return document.getElementById('model').selectedIndex") > 0 else Keys.ARROW_DOWN),
              lambda: "ggml-large-v3-turbo-q8_0" in settings())
         if wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-here"), 5):
-            press(browser, "minutes-here")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-save") and b.find_element(By.ID, "minutes-save").is_displayed(), 5)
-            browser.execute_script("const t = document.getElementById('minutes-save'); t.scrollIntoView({block: 'center'}); t.focus();")
+            browser.execute_script("const t = document.getElementById('minutes-online'); t.scrollIntoView({block: 'center'}); t.focus();")
             time.sleep(0.4)
-            # Where the user is as they press « Enregistrer ».
             before = browser.execute_script(where)
-            keys(browser, Keys.ENTER)
-            done = wait_for(None, lambda _: f'minutes_provider = "{LLM_MARKER}"' in settings(), 5)
+            named = "minutes_provider" in settings()
+            # The arrow checks this computer and saves nothing; Space, on it, saves it (#1592).
+            keys(browser, Keys.ARROW_LEFT)
+            keys(browser, Keys.SPACE)
+            done = named and wait_for(None, lambda _: "minutes_provider" not in settings(), 5)
             time.sleep(1)
             after = browser.execute_script(where)
-            check("Settings, the minutes on this computer chosen and saved by Enter: the focus on its choice or its « Enregistrer », the page where it was (D101, D219)",
-                  done and after[0] in ("minutes-here", "minutes-save")
+            check("Settings, the minutes on this computer chosen by the arrow and Space: saved, the focus on its card, the page where it was (D101, D223)",
+                  done and after[0] == "minutes-here"
                   # Saved here, « Tester » below it leaves (D143: Kitokey's own engine is checked at each start): the page
                   # shorter, its scroll held where it was, or pulled up by its new end alone.
                   and (abs(after[1] - before[1]) <= 1 or (after[1] == after[2] < before[1])), {"saved": done, "before": before, "after": after})
@@ -611,9 +605,9 @@ def focus_swept(now: dt.datetime, *languages: str) -> None:
             away = "window.dispatchEvent(new FocusEvent('blur'))"
             back = "window.dispatchEvent(new FocusEvent('focus'))"
             settle(browser)
-            # Nothing being chosen, as a return to the window draws anew only then (D149): the sweeps leave the minutes'
-            # way on a service not saved; Auto writes, and listening on this computer shows the model and the downloads.
-            for way in ("minutes-auto", "transcription-here"):
+            # Nothing being chosen, as a return to the window draws anew only then (D149): the sweeps leave the steps
+            # on a service not saved; on this computer, their models and the downloads are shown.
+            for way in ("minutes-here", "transcription-here"):
                 browser.execute_script(REVEAL, way)
                 browser.execute_script(SET_WAY, way)
                 settle(browser)
@@ -634,7 +628,7 @@ def focus_swept(now: dt.datetime, *languages: str) -> None:
             # a real return — drawn anew.
             time.sleep(1.2)
             # Another control of the list's own tab (D123), and no list, as « Rappel » was: a list's focus is a menu's
-            # look (#944) — « Modèles à télécharger », in « Écoute et rédaction » beside it.
+            # look (#944) — « Modèles à télécharger », in « Moteurs » beside it.
             browser.execute_script(marked, "offered-toggle")
             browser.execute_script("document.getElementById('meetings-language').focus(); document.getElementById('offered-toggle').focus(); "
                                    + away + "; " + back)
@@ -677,7 +671,7 @@ def focus_swept(now: dt.datetime, *languages: str) -> None:
                 check(f"{short}: « Garder … jours » shown and focused once « Autre » is chosen (#944, P3)", False, browser.execute_script(where))
 
 
-# What a person reads of « Écoute et rédaction » at rest (D149, from D123's oracle on #1397): the visible text of the
+# What a person reads of « Moteurs » at rest (D149, from D123's oracle on #1397): the visible text of the
 # tab shown — a list's chosen option alone, a field's value —, each element drawn and not under a closed fold
 # (checkVisibility: WebKitGTK gives a closed <details>' content boxes).
 # A way chosen as its radio's click does, if not chosen yet (D149): its segment or its card.

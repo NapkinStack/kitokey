@@ -333,14 +333,19 @@ def store_lasted(row: str) -> int:
     return 60 * int(hours[1] if hours else 0) + int(minutes[1] if minutes else 0)
 
 
-def store_shots(now: dt.datetime) -> None:
-    """CH. The stores' screenshots: the Microsoft Store's (D103), then the Mac App Store's (D140) — the same scenes at
-    2880 × 1800, one of the four 16:10 sizes App Store Connect takes for the Mac, drawn as a Retina Mac draws them: a
-    window of 1440 × 900 points on a screen of scale 2, its pixels twice as many each way, never a page zoomed (the
-    coordinator, 2026-12-19). The session's screen is set to scale 2 through Mutter's own settings for that pass alone,
-    and set back after it."""
+def store_shots_microsoft(now: dt.datetime) -> None:
+    """CH, the Microsoft Store's screenshots (D103): a scenario of its own, so the shards place it apart from the Mac
+    App Store's (#1791)."""
     print("CH. the Store's screenshots: four a language, French and English, 1920 × 1080, from meetings invented for them (D103)")
     store_pass(now, "store", (1920, 1080), "")
+
+
+def store_shots_mac(now: dt.datetime) -> None:
+    """CH, the Mac App Store's screenshots (D140): the Microsoft Store's scenes at 2880 × 1800, one of the four 16:10
+    sizes App Store Connect takes for the Mac, drawn as a Retina Mac draws them: a window of 1440 × 900 points on a
+    screen of scale 2, its pixels twice as many each way, never a page zoomed (the coordinator, 2026-12-19). The
+    session's screen is set to scale 2 through Mutter's own settings for this scenario alone, and set back after it;
+    a scenario of its own, so the shards place it apart from the Microsoft Store's (#1791)."""
     print("CH. the Mac App Store's screenshots: the same four a language at 2880 × 1800, a 1440 × 900 window on a screen of scale 2 (D140)")
     monitor_scale(2.0)
     try:
@@ -415,19 +420,19 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
         " rows: [new Set(shown('#found a.found').map(a => a.getAttribute('href'))).size, document.querySelectorAll('#groups li').length],"
         " fetch: shown('#model-fetch').length, said: shown('#groups li').map(e => e.innerText),"
         " groups: shown('#found .found-group > h2.found-head').map(h => h.textContent),"
-        " hint: shown('#settings .engine-card[data-engine=auto] .facts').map(f => { const r = [...f.getClientRects()], b = r.at(-1);"
+        " hint: shown('#engine-cards-transcribe [data-where=here] .where').map(f => { const r = [...f.getClientRects()], b = r.at(-1);"
         " return {text: f.textContent, top: Math.round(r[0].top), bottom: b ? Math.round(b.bottom * 10) / 10 : null, gap: b ? Math.round((innerHeight - b.bottom) * 10) / 10 : null}; }),"
         " framed: (() => { const top = e => e ? Math.round(e.getBoundingClientRect().top) : null, h = shown('#settings h2');"
         " return {tabs: shown('#settings [role=tab]').map(t => [top(t), Math.round(t.getBoundingClientRect().bottom)]),"
         " after: top(h.find(e => ['Après un enregistrement', 'After a recording'].includes(e.textContent))),"
-        " models: top(h.find(e => ['Moteurs', 'Engines'].includes(e.textContent)))}; })(),"
+        " models: top(h.find(e => ['Transcription'].includes(e.textContent)))}; })(),"
         " cut: [...document.querySelectorAll('#groups li *')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),"
         " here: document.getElementById('minutes-here')?.checked ?? null,"
         " confidential: ((b) => b ? b.getAttribute('aria-pressed') === 'true' : null)(document.getElementById('confidential-switch')),"
         " crossing: (() => { " + STORE_BOXES + " return boxes.filter(r => (r.top < innerHeight && r.bottom > innerHeight) || (r.top < 0 && r.bottom > 0))"
         ".map(r => `${r.top < 0 ? 'top' : 'bottom'}: ${r.what}`); })(),"
         " above: {cards: shown('#settings section.card').filter(s => s.getBoundingClientRect().top < 0 && s.getBoundingClientRect().bottom > 0"
-        " && ![...s.querySelectorAll('h2')].some(h => ['Moteurs', 'Engines'].includes(h.textContent))).map(s => s.querySelector('h2')?.textContent ?? 'SECTION'),"
+        " && ![...s.querySelectorAll('h2')].some(h => ['Transcription'].includes(h.textContent))).map(s => s.querySelector('h2')?.textContent ?? 'SECTION'),"
         " leaves: [...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select'))"
         " && e.getBoundingClientRect().top < 0 && e.getBoundingClientRect().bottom > 0).map(e => e.textContent.trim() || e.tagName)},"
         " fit: window.storeFit ?? null,"
@@ -538,10 +543,10 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
                 seen(browser, f"{short}/{shot_name}.png")
                 if shot_name == "3-list":
                     browser.execute_script("const f = document.getElementById('find'); f.value = ''; f.dispatchEvent(new Event('input'))")
-            # Settings' shot at « Écoute et rédaction », the tab that holds the models (D123).
+            # Settings' shot at « Moteurs », the tab that holds the models (D123).
             browser.execute_script("location.hash = '#/settings/listening'")
             wait_for(browser, lambda b: b.find_element(By.ID, "settings").is_displayed(), 10)
-            # From its top (D123, the coordinator, 2026-11-28): the tabs, « Après un enregistrement », then the models —
+            # From its top (D123, the coordinator, 2026-11-28): the tabs, then the models —
             # on this computer, nothing sent —; the card under them going on past the image's edge between two rows;
             # the page's scrollbar, an artefact of the shot's height, hidden for it alone.
             # The scroll is chosen from the page as drawn, never tuned: the least from 0 to the tabs' top — the tabs whole
@@ -700,18 +705,18 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
     grouped = {shot: page["groups"] for shot, page in shown.items() if shot.endswith("3-list.png")}
     check("D176: the list shot shows the search's results grouped, two groups at least, each under its heading (D127a)",
           len(grouped) == 2 and all(len(heads) >= 2 for heads in grouped.values()), grouped)
-    # D176: Settings' Auto hint whole, its last line 8 px at least above the frame's bottom edge (the backlog: 3 px).
+    # D176, D223: « Rien ne quitte cet ordinateur. » on the transcription's card whole, its last line 8 px at least above the frame's bottom edge (the backlog: 3 px).
     hinted = {shot: page["hint"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     # On the Mac (D140, the coordinator, 2026-12-19): 900 points high at a whole scale keep D123's tabs whole and leave the
     # hint under the frame; it may lie wholly below the bottom edge there, never across it. 1.5 would make 3840 × 2400 under
     # GTK 3, whose scale is whole.
     below = label == "Mac: "
-    check("D176: Settings' shot shows the Auto hint whole, its last line at least 8 px above the frame's bottom edge"
+    check("D176, D223: Settings' shot shows the transcription's « Rien ne quitte cet ordinateur. » whole, its last line at least 8 px above the frame's bottom edge"
           + ("; or wholly below that edge, never cut by it" if below else ""),
           len(hinted) == 2 and all(said and all((h["top"] >= 0 and h["gap"] is not None and h["gap"] >= 8) or (below and h["top"] >= height)
                                                 for h in said) for said in hinted.values()),
           hinted)
-    # What D176's criterion is held by, said green too: each recording shot's time, trace heights and seed, each Auto hint's gap.
+    # What D176's criterion is held by, said green too: each recording shot's time, trace heights and seed, each hint's gap.
     print(f"        D176 measured: {minute} {({shot: [h['gap'] for h in said] for shot, said in hinted.items()})}")
     # The word sought marked where it is found, in each line or row kept (#1078): accents and case aside, as the search.
     fold = lambda text: "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c)).lower()
@@ -771,15 +776,15 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
           {shot: found for shot, found in clocks.items() if found})
     zero = {shot: page["zero"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     check("Settings' shot says the model's size as it is, never « 0 o » (D103)", len(zero) == 2 and not any(zero.values()), zero)
-    # « Écoute et rédaction » from its top (D123, the coordinator, 2026-11-28): the tabs, then « Après un
-    # enregistrement », then the models, their heading in Microsoft's « top two-thirds » for what matters. D103's
+    # « Moteurs » from its top (D123, the coordinator, 2026-11-28): the tabs, then the models (« Après un
+    # enregistrement » under them, D223), their heading in Microsoft's « top two-thirds » for what matters. D103's
     # « models at the top » was a scroll of one long page; the tab is that page now.
     framed = {shot: page["framed"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     # On the Mac (D140, the coordinator, 2026-12-21): when no scroll keeps them whole, the five tabs wholly out of the image.
     check("Settings' shot from its tab's top: the five tabs whole in the image"
-          + ("; or wholly above it, « Après un enregistrement » begun above too" if below else "") + ", then « Après un enregistrement », then the models,"
+          + ("; or wholly above it" if below else "") + ", then the models, « Après un enregistrement » under them,"
           " their heading in the image's top two-thirds (D123, D103)",
           len(framed) == 2 and all(len(f["tabs"]) == 5 and (all(0 <= t < b <= height / 3 for t, b in f["tabs"])
                                                             or (below and all(b <= 0 for _, b in f["tabs"])))
                                    and f["after"] is not None and f["models"] is not None
-                                   and max(b for _, b in f["tabs"]) <= f["after"] < f["models"] < height * 2 / 3 for f in framed.values()), framed)
+                                   and max(b for _, b in f["tabs"]) <= f["models"] < min(f["after"], height * 2 / 3) for f in framed.values()), framed)

@@ -162,8 +162,6 @@ function placeBack(place) {
 function choosing() {
   // The assistant: its answers are not drawn over.
   return !document.getElementById("welcome").hidden
-    // Who writes the minutes.
-    || document.querySelector("#settings:not([hidden]) #minutes-unsaved:not([hidden])")
     || [...document.querySelectorAll("#settings:not([hidden]) .fields input")].some((input) => input.value !== input.defaultValue)
     // The speakers being named (#1205).
     || document.getElementById("speakers-panel")
@@ -204,6 +202,8 @@ async function refresh(again = false) {
       trashedFocused();
       cancelledFocused();
       backFocused();
+      afterFocused();
+      redoArrived();
     }
     return drawn;
   } catch (why) {
@@ -225,6 +225,8 @@ async function refresh(again = false) {
   }
 }
 
+// When the reading of the meeting to draw was asked: what is typed later is newer than what it says (#1842).
+let meetingRead = 0;
 async function draw(mine, again) {
   // The small window is its own: it draws its view once, and asks for nothing else.
   if (location.hash === "#/small") {
@@ -338,6 +340,7 @@ async function draw(mine, again) {
     const formats = window.__TAURI__.core.invoke("formats_offered").catch(() => null);
     // A meeting no longer there, or a name that is none, goes back to the list.
     try {
+      meetingRead = performance.now();
       opened = await window.__TAURI__.core.invoke("opened", { name });
       formatsRead = await formats;
     } catch (why) {
@@ -435,17 +438,16 @@ async function draw(mine, again) {
     // The engines Settings offer (D122), as Refaire's dialog reads them; not read, no cards, the setup unfolded.
     const saves = settingsSaves;
     const saving = settingsSaving;
-    const [shown, minutes, offered, services] = await Promise.all([
+    const [shown, minutes, offered] = await Promise.all([
       window.__TAURI__.core.invoke("settings_shown"),
       window.__TAURI__.core.invoke("minutes_shown"),
       window.__TAURI__.core.invoke("models_offered", { name: null }).catch(() => null),
-      window.__TAURI__.core.invoke("services_offered", { name: null }).catch(() => ({ minutes: [], transcription: [] })),
     ]);
     if (mine !== drawing) return;
     if (asked === makingsAsked) makings = seen;
     // Read while a save was under way, or before one began: that save's own drawing shows what it saved.
     if (saving > 0 || settingsSaving > 0 || saves !== settingsSaves) return;
-    showSettings(shown, minutes, words, offered, services);
+    showSettings(shown, minutes, words, offered);
   }
 }
 

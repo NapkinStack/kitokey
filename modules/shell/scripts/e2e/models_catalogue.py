@@ -13,10 +13,13 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.expected_conditions import staleness_of
 from selenium.webdriver.support.select import Select
 from e2e.look import buttons_fit, fetch_measured, measured_where_asked, shot_themed
-from e2e.page import TOAST_WATCH, choose, face_plain, press, toast_said
+from e2e.page import TOAST_WATCH, choose, face_plain, press, readings_held, readings_released, toast_said
 from e2e.report import check
 from e2e.standins import TEST_CAUSES, WORK, ListServed, list_served
 from e2e.window import Window, session, tray_labels, wait_for
+
+# The state on this computer's card for the transcription (D223).
+HEARING_STATE = "return document.querySelector('#engine-cards-transcribe .engine-card[data-where=here] .state')?.innerText.trim() ?? null"
 
 
 def fetched_by_tray(browser, at: str) -> list:
@@ -114,8 +117,8 @@ def model_offered(now: dt.datetime) -> None:
               held == ["model-fetch", "button"], held)
         (served / "model.bin").write_bytes(right)
         press(browser, "model-fetch")
-        ready = wait_for(browser, lambda b: "Prêt" in b.execute_script(said), 15)
-        check("fetched from Settings, the model is ready there", ready and fetched.read_bytes() == right, browser.execute_script(said))
+        ready = wait_for(browser, lambda b: b.execute_script(HEARING_STATE) == "Prêt", 15)
+        check("fetched from Settings, the model is ready there, said on its card", ready and fetched.read_bytes() == right, browser.execute_script(HEARING_STATE))
         time.sleep(1)
         check("with none in line, no transcript is made", not heard.exists())
         # The model gone again, a meeting waits for it: offered on its page, where it waits.
@@ -333,7 +336,7 @@ def models_listed(now: dt.datetime) -> None:
         browser.execute_script("document.querySelector('[data-offered=\"ggml-large-v3-turbo-q8_0.bin\"] button').click()")
         both = wait_for(browser, lambda b: "%" in b.execute_script(turbo_row) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 5)
         check("the turbo's row and the missing model's offer are one fetch", both, browser.execute_script(turbo_row))
-        ready = wait_for(browser, lambda b: b.execute_script(turbo_kept) and "Prêt" in (b.execute_script("return document.getElementById('model-state')?.innerText || ''")), 20)
+        ready = wait_for(browser, lambda b: b.execute_script(turbo_kept) and b.execute_script(HEARING_STATE) == "Prêt", 20)
         check("fetched, the model chosen is ready", ready and (models / "ggml-large-v3-turbo-q8_0.bin").read_bytes() == turbo)
         # D222 c2: another model than the recommended one in use, deleted: the dialog says what takes its place, and it does.
         choose(browser, "model", str(models / "ggml-small-q8_0.bin"))
@@ -375,6 +378,16 @@ def models_listed(now: dt.datetime) -> None:
         instead = wait_for(browser, lambda b: b.execute_script(used.format("ggml-large-v3-turbo-q8_0.bin")), 10)
         check("the model in use deleted: « Recommandé » said to take its place, then in use, the file gone from the disk and the settings (D222 2)",
               warned and instead and not (models / "ggml-small-q8_0.bin").exists() and "ggml-small" not in window.file.read_text(), window.file.read_text())
+        # Come between two readings of what is being made, its download seen by none (D225).
+        fetch = "[data-offered='ggml-small-q8_0.bin'] .fetch > button"
+        wait_for(browser, lambda b: b.execute_script("return document.querySelector(arguments[0])?.disabled === false", fetch), 10)
+        readings_held(browser, "makings")
+        browser.execute_script("document.querySelector(arguments[0]).click()", fetch)
+        ended = wait_for(browser, lambda b: (models / "ggml-small-q8_0.bin").exists() and b.execute_async_script(
+            "const done = arguments[0]; window.__real('makings').then((m) => done(m.model_fetching === null))"), 15)
+        readings_released(browser)
+        check("a transcription model downloaded between two readings, seen coming by none: its row holds it all the same, its deletion offered, no download left",
+              ended and wait_for(browser, lambda b: b.execute_script(small_kept) and "Télécharger" not in b.execute_script(small_row), 5), [ended, browser.execute_script(small_row)])
     server.shutdown()
 
 
@@ -526,13 +539,16 @@ def models_guided(now: dt.datetime) -> None:
         browser.find_element(By.ID, "settings-link").click()
         wait_for(browser, lambda b: b.find_elements(By.ID, "engine-cards-write"), 5)
         group = browser.execute_script("const g = document.getElementById('engine-cards-write'); return [g.tagName, [...g.querySelectorAll('input[type=radio]')].map(r => r.id)]")
-        check("the summary, first step: Auto, on this computer or a service, one choice of three cards (D95, D149)",
-              group == ["FIELDSET", ["minutes-auto", "minutes-here", "minutes-online"]], group)
-        press(browser, "minutes-here")
-        # On this computer: Kitokey's own engine, its model not downloaded here — said so, nothing to pick or save (D219).
-        engine = "const h = document.getElementById('minutes-on-computer'); return h && !h.hidden ? [h.innerText.trim(), h.querySelectorAll('select, #minutes-save').length] : null"
-        here = wait_for(browser, lambda b: b.execute_script(engine) == ["Le moteur de rédaction n’est pas encore téléchargé\u00a0: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.", 0], 5)
-        check("on this computer: Kitokey's own engine alone, its model not here said, no list, nothing to save (D219)",
+        check("the summary, first step: on this computer or a service, one choice of two cards (D95, D223)",
+              group == ["FIELDSET", ["minutes-here", "minutes-online"]], group)
+        # Their tab, the lookups above read whichever is open.
+        browser.execute_script("location.hash = '#/settings/listening'")
+        # On this computer: Kitokey's own engine, its model not downloaded here — said on its card, its line under it, nothing to pick or save (D219).
+        engine = ("const c = document.querySelector('#engine-cards-write [data-where=here]'), o = document.getElementById('minutes-offered');"
+                  " return [document.getElementById('minutes-here')?.checked ?? null, c?.dataset.state ?? null, !!o && o.checkVisibility(), o?.querySelectorAll('select, input').length ?? null,"
+                  " !!document.getElementById('minutes-save')]")
+        here = wait_for(browser, lambda b: b.execute_script(engine) == [True, "download", True, 0, False], 5)
+        check("on this computer: Kitokey's own engine alone, its model not here said on its card, its line shown, no list, nothing to save (D219, D223)",
               here, browser.execute_script(engine))
         press(browser, "minutes-online")
         named = wait_for(browser, lambda b: b.execute_script(options, "minutes-service") == ["OpenRouter", "OpenAI", "Mistral"], 5)
@@ -687,10 +703,10 @@ def transcription_guided(now: dt.datetime) -> None:
     try:
         with window as browser:
             browser.find_element(By.ID, "settings-link").click()
-            wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-where"), 5)
-            group = browser.execute_script("const g = document.getElementById('transcription-where'); return [g.getAttribute('role'), [...g.querySelectorAll('input[type=radio]')].map(r => r.id)]")
-            check("the transcription, first step: Auto, on this computer or a service, one choice (D95, D149)",
-                  group == ["radiogroup", ["transcription-auto", "transcription-here", "transcription-online"]], group)
+            wait_for(browser, lambda b: b.find_elements(By.ID, "engine-cards-transcribe"), 5)
+            group = browser.execute_script("const g = document.getElementById('engine-cards-transcribe'); return [g.tagName, [...g.querySelectorAll('input[type=radio]')].map(r => r.id)]")
+            check("the transcription, first step: on this computer or a service, one choice (D95, D223)",
+                  group == ["FIELDSET", ["transcription-here", "transcription-online"]], group)
             press(browser, "transcription-here")
             here = wait_for(browser, lambda b: b.find_element(By.ID, "model").is_displayed(), 5)
             local = browser.execute_script(options, "model")
@@ -779,7 +795,7 @@ def transcription_guided(now: dt.datetime) -> None:
             both = browser.execute_script("return ['transcription-agreed', 'transcription-own-agreed'].filter((id) => { const e = document.getElementById(id); return !!e && e.getClientRects().length > 0; })")
             check("a host elsewhere typed under « Avancé »: one agreement shown, its own (#860)", both == ["transcription-own-agreed"], both)
             own.clear()
-            browser.execute_script("document.getElementById('transcription-where').scrollIntoView({block: 'start'})")
+            browser.execute_script("document.getElementById('engine-cards-transcribe').scrollIntoView({block: 'start'})")
             shot_themed(browser, "d95-transcription-service-light", "light")
             shot_themed(browser, "d95-transcription-service-dark", "dark")
     finally:

@@ -85,7 +85,7 @@ function galleryTabs(words) {
   const [recording, listening, sharing] = words.settings_tabs;
   const made = tabsOf("gallery-tabs", tabsPart(words), [
     ["recording", recording, element("p", "says", words.check_sound_says)],
-    ["listening", listening, element("p", "says", words.engine_auto_says)],
+    ["listening", listening, element("p", "says", words.transcription_says)],
     ["sharing", sharing, element("p", "says", words.destinations_none)],
   ]);
   const box = element("div", "tab-box");
@@ -177,9 +177,9 @@ function galleryOptions(words) {
     made.dataset.state = state;
     return made;
   };
-  box.append(card("checked", "hard-drive", words.engine_here, words.engine_here_says, true),
-    card("rest", "globe", words.engine_online, words.engine_online_says, false),
-    card("focus", "globe", words.engine_online_kind, words.engine_online_says, false));
+  box.append(card("checked", "hard-drive", words.engine_here, words.place_nothing_leaves, true),
+    card("rest", "globe", words.engine_online, words.place_text_leaves, false),
+    card("focus", "globe", words.engine_online_kind, words.place_text_leaves, false));
   return box;
 }
 
@@ -201,19 +201,20 @@ function galleryProgress(words) {
   return made;
 }
 
-// The engine cards as D122 draws them (`engines.js`), from invented offers: their states, and three groups
-// side by side — a radio chosen in one leaves the others' as they were.
+// The engine cards as `placeCards` draws them (D223), from invented models: ready beside a service to set up, a model to
+// download beside a service ready — a radio chosen in one group leaves the other's —, a step done here alone.
 function galleryEngines(words) {
-  const offered = (writing) => ({
-    auto_hearing: { model: "ggml-small.bin", state: "ready", bytes: 487601967 },
-    auto_writing: { model: "Qwen3-8B-Q4_K_M.gguf", provider: "http://127.0.0.1/kitokey-llm", state: writing, bytes: 5225376000 },
-    whisper: [], apple: false, service: null, engine: "whisper", model: "ggml-small.bin",
-    minutes_provider: null, minutes_model: null, confidential: false, chosen: {},
-  });
+  const step = (name, title, here, online) => {
+    const path = `gallery-${name}`;
+    const heading = element("h3", "", title);
+    heading.id = `${path}-title`;
+    const [cards] = placeCards({ job: path, path, words, way: "here", here, online });
+    return [heading, cards];
+  };
   return [
-    engineCards({ job: "transcribe", offered: offered("download"), words, scope: "first" }).box,
-    engineCards({ job: "write", offered: offered("download"), words, scope: "first" }).box,
-    engineCards({ job: "write", offered: offered("ready"), words, scope: "settings" }).box,
+    ...step("transcribe", words.transcription, { state: "ready", model: "Whisper small" }, { state: "setup" }),
+    ...step("write", words.minutes_step, { state: "download", bytes: 5027783488, model: "Qwen3 8B" }, { state: "ready", model: "GPT 6.2 Sol" }),
+    ...step("voices", words.voices_step, { state: "ready", model: "3D-Speaker CAM++" }),
   ];
 }
 

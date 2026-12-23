@@ -82,6 +82,14 @@ fn no_shard_of_the_window_is_planned_beyond_1000_s_with_the_times_measured() {
         !measured.contains_key("focus_swept"),
         "focus_swept is played as focus_swept_fr and focus_swept_en"
     );
+    // Each store's screenshots a scenario of its own, the shards free to place them apart (#1791).
+    assert!(
+        !called.contains(&"store_shots")
+            && ["store_shots_microsoft", "store_shots_mac"]
+                .iter()
+                .all(|name| called.contains(name)),
+        "store_shots is played as store_shots_microsoft and store_shots_mac"
+    );
     for (seconds, shard) in &planned {
         assert!(
             *seconds <= PLANNED_AT_MOST,

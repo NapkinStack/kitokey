@@ -56,7 +56,7 @@ def voices_files_asked(now: dt.datetime) -> None:
     once, whole, and the voices step then runs with nothing more pressed on every meeting whose number is kept, one at a
     time — never during a recording, nor before a transcript being made. « Annuler » stops both files and no other model
     (D222). Behind another model, the page says it waits. Cut, the page says so and « Réessayer » takes it up. At a start,
-    the files here, a meeting whose number is kept is told. Axe in French light and English dark, the layout audit (D157)."""
+    the files here, a meeting whose number is kept is told. Settings' voices card holds the same control (D223). Axe in French light and English dark, the layout audit (D157)."""
     print("EE. the voices' files downloaded on their button alone, then every meeting whose number is kept told (#1795)")
     bodies = {"seg.onnx": os.urandom(90_000), "emb.onnx": os.urandom(240_000)}
     others = {"model.bin": os.urandom(1_000), "Qwen3-8B-Q4_K_M.gguf": os.urandom(120_000)}
@@ -362,6 +362,66 @@ def voices_files_asked(now: dt.datetime) -> None:
         check("Kitokey started, the files here: the voices told for the meeting whose number is kept, that one alone, nothing asked of the network",
               ended and {meeting for _, meeting, _ in runs()} == {names[0]} and len(runs()) == 2 and asked == [], [runs(), asked])
 
+    # From Settings (D223): the same control on the voices' card, no meeting needed; what failed said under the card.
+    card = ("const c = document.querySelector('#engine-cards-voices .engine-card'), b = c?.querySelector('#voices-fetch'); if (!c) return null;"
+            " return {state: c.dataset.state, text: b?.textContent.replace(/\\s+/g, ' ').trim() ?? null, role: b?.getAttribute('role') ?? null,"
+            " size: c.querySelector('#voices-fetch-from')?.textContent.replace(/\\s+/g, ' ').trim() ?? null, focused: !!b && document.activeElement === b,"
+            " said: document.getElementById('voices-fetch-said')?.textContent ?? null, lost: document.activeElement === document.body}")
+    shown = lambda browser: browser.execute_script(card) or {}
+    asks = lambda browser: ActionChains(browser).send_keys(Keys.ENTER).perform()
+    window, meetings, models = started("settings", {names[0]: None})
+    serving["cut"] = True
+    with window as browser:
+        browser.execute_script("location.hash = '#/settings/listening'")
+        ready = wait_for(browser, lambda b: shown(b).get("text") == "Télécharger", 10)
+        got = shown(browser)
+        check("Settings › Moteurs, the voices' card: « Télécharger », 330 ko beside, nothing asked of the network before it is pressed",
+              ready and got["size"] == "330 ko" and got["state"] == "download" and asked == [], [got, asked])
+        browser.execute_script("document.getElementById('voices-fetch')?.focus()")
+        asks(browser)
+        failed = ready and wait_for(browser, lambda b: shown(b).get("text") == "Réessayer", 10)
+        got = shown(browser)
+        check("cut: said under the card, that it failed and what to do, « Réessayer » in the button's place, focused",
+              failed and (got["said"] or "").startswith("Le moteur des voix n’a pas été téléchargé. ") and got["focused"], got)
+        if failed:
+            violations = axe_violations(browser)
+            check("axe: Settings, the voices' download cut, French light, WCAG 2.2 A and AA, no violation", violations == [], violations)
+            shot_themed(browser, "d223-voices-cut-fr-light", "light")
+        serving["cut"] = False
+        gates["emb.onnx"] = threading.Event()
+        asks(browser)
+        coming = failed and wait_for(browser, lambda b: shown(b).get("role") == "progressbar" and any(name == "emb.onnx" for name, _ in asked), 10)
+        got = shown(browser)
+        check("« Réessayer »: one progress for both files, still on its way at the second, the focus kept, the failure said no more",
+              coming and got["focused"] and got["said"] == "", [got, asked])
+        # Cut again with nothing pressed, « Annuler » holding the focus: the card drawn anew never drops it.
+        held = coming and browser.execute_script("const x = document.getElementById('voices-fetch-cancel'); x?.focus(); return !!x && document.activeElement === x")
+        serving["cut"] = True
+        gates.pop("emb.onnx").set()
+        failed = held and wait_for(browser, lambda b: shown(b).get("text") == "Réessayer", 10)
+        got = shown(browser)
+        check("cut while « Annuler » holds the focus, nothing pressed: the focus on « Réessayer », which takes its place",
+              failed and got["focused"], [held, got, asked])
+        serving["cut"] = False
+        asks(browser)
+        done = failed and wait_for(browser, lambda b: whole(models) and shown(b).get("state") == "ready", 20)
+        got = shown(browser)
+        check("both files whole: the card « Prêt », its control gone, the focus on the page's controls still",
+              done and got["text"] is None and not got["lost"], [got, asked])
+
+    # A download quicker than the page's reading, every second and a half: the files here, none seen on its way.
+    window, meetings, models = started("settings-between", {names[0]: None})
+    with window as browser:
+        browser.execute_script("location.hash = '#/settings/listening'")
+        ready = wait_for(browser, lambda b: shown(b).get("text") == "Télécharger", 10)
+        browser.execute_script("document.getElementById('voices-fetch')?.focus()")
+        for name, body in bodies.items():
+            (models / name).write_bytes(body)
+        came = ready and wait_for(browser, lambda b: shown(b).get("state") == "ready", 10)
+        got = shown(browser)
+        check("the files come between two readings, no download seen: the card « Prêt », its control gone, the focus on the page's controls still",
+              came and got["text"] is None and not got["lost"] and asked == [], [got, asked])
+
     # The network cut: said where it was asked, and taken up.
     window, meetings, models = started("cut", {names[0]: 3}, "en_US.UTF-8", 'after = "nothing"\nappearance = "dark"\n')
     serving["cut"] = True
@@ -388,6 +448,20 @@ def voices_files_asked(now: dt.datetime) -> None:
         got = browser.execute_script(offer) or {}
         check("cut, « Try again », then « Cancel »: the offer as before, the failure not said again",
               back and got["said"].endswith("Download the voices engine once."), [coming, got])
+        # The same from the sidebar's « Resume »: whichever button asks again, the failure is over.
+        serving["cut"] = True
+        failed = back and entered(browser) and offered(browser, "Try again")
+        serving["cut"] = False
+        gates["seg.onnx"] = threading.Event()
+        if failed:
+            browser.execute_script("window.__TAURI__.core.invoke('models_resume')")
+        coming = failed and wait_for(browser, lambda b: (b.execute_script(offer) or {}).get("cancel"), 5)
+        if coming:
+            press(browser, "voices-fetch-cancel")
+        back = stopped(browser, models) and coming and offered(browser, "Download")
+        got = browser.execute_script(offer) or {}
+        check("cut, the sidebar's « Resume », then « Cancel »: the offer as before, the failure not said again (#1811)",
+              back and got["said"].endswith("Download the voices engine once."), [failed, coming, got])
         serving["cut"] = True
         failed = back and entered(browser) and offered(browser, "Try again")
         serving["cut"] = False

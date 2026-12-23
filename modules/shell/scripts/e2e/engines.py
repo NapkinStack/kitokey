@@ -17,8 +17,9 @@ from pathlib import Path
 from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.by import By
 from e2e.look import axe_violations, buttons_fit, fetch_measured, measured_where_asked
-from e2e.page import away, press, redo_choose, redo_closed, redo_open, redo_pick, show_tab
+from e2e.page import away, press, redo_choose, redo_closed, redo_open, show_tab
 from e2e.report import check
+from e2e.settings_models import DIALOG
 from e2e.standins import BY_OWN_ENGINE, LLM_MARKER, LLM_MODEL, WORK, own_engine
 from e2e.window import Window, instances, session, tray_click, wait_for
 
@@ -431,6 +432,7 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         "#!/usr/bin/env python3\n"
         "import http.server, os, sys\n"
         "os.path.isfile(sys.argv[sys.argv.index('-m') + 1]) or sys.exit(1)\n"  # as llama.cpp's server, its model missing
+        "open(sys.argv[0] + '.model', 'w').write(os.path.basename(sys.argv[sys.argv.index('-m') + 1]))\n"
         "class Health(http.server.BaseHTTPRequestHandler):\n"
         "    def do_GET(self):\n"
         "        self.send_response(200 if self.path == '/health' else 404)\n"
@@ -472,6 +474,14 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         size = browser.execute_script("return document.getElementById('llm-fetch-from')?.textContent ?? ''")
         check("a computer of 8 GB, its model not here: the summary card offers Qwen3-4B's 2.5 GB, never Qwen3-8B's 5 GB (D226)",
               re.fullmatch(r"2,5\s*Go", size) and not (models.exists() and any(models.iterdir())), size)
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-change"), 10)
+        press(browser, "minutes-change")
+        wait_for(browser, lambda b: (b.execute_script(DIALOG) or {}).get("ids"), 10)
+        got = browser.execute_script(DIALOG) or {}
+        advised = [model for model, chips in zip(got.get("ids", []), got.get("chips", [])) if "Recommandé" in chips]
+        check("a computer of 8 GB, « Changer de modèle »: « Recommandé » on Qwen3-4B's card alone, the one in use (D224, D226)",
+              advised == ["Qwen3-4B-Q4_K_M.gguf"] == got.get("checked"), got)
 
     # No room: said before anything is fetched, with what it needs; Settings' list offers the engine.
     with started(f"{address} {10 ** 16} {sha}") as browser:
@@ -505,13 +515,13 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         check("the card's engine button drawn anew by a later reading: the focus still on it (WCAG 2.4.3, #1461)",
               anew and browser.execute_script(focused) == "llm-fetch", [anew, browser.execute_script(focused)])
         browser.find_element(By.ID, "settings-link").click()
-        wait_for(browser, lambda b: b.find_elements(By.ID, "offered-toggle"), 10)
-        press(browser, "offered-toggle")
-        item = "return document.querySelector('#offered li[data-by]')?.innerText || ''"
+        wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-offered"), 10)
+        item = "return document.querySelector('#minutes-offered li[data-by]')?.innerText || ''"
         listed = wait_for(browser, lambda b: b.find_elements(By.ID, "offered-llm"), 10)
-        check("Settings' list, its model not here: the engine offered (D143)", listed, browser.execute_script(item))
+        check("Settings, the minutes' block, its model not here: the engine offered, nothing to unfold (D143, D223)",
+              listed and browser.execute_script("return document.getElementById('offered-llm').checkVisibility()"), browser.execute_script(item))
         browser.execute_script("const b = document.getElementById('offered-llm'); b.focus(); b.dataset.old = '1';"
-                               "document.querySelector('#offered li[data-by]').dataset.kind = ''")
+                               "document.querySelector('#minutes-offered li[data-by]').dataset.kind = ''")
         anew = wait_for(browser, lambda b: b.execute_script("return document.getElementById('offered-llm')?.dataset.old === undefined"), 5)
         check("Settings' engine button drawn anew by a later reading: the focus still on it (WCAG 2.4.3, #1461)",
               anew and browser.execute_script(focused) == "offered-llm", [anew, browser.execute_script(focused)])
@@ -567,9 +577,10 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         check("a wrong sum: said in place, Try again, nothing of it kept (D143)",
               wrong and button(browser, "llm-fetch") == "Réessayer" and sorted(p.name for p in models.iterdir()) == [],
               [browser.execute_script(state), sorted(p.name for p in models.iterdir())])
-    # On a computer of 8 GB, cut then taken up: what comes is kept as the model the engine is started with there, and
-    # named by the minutes, even where the meeting chose the larger one before.
-    with started(f"{address} {len(body)} {sha}", KITOKEY_MEMORY="8000000000") as browser:
+    # On a computer of 8 GB, no model named, cut then taken up: what comes is kept as the model « Recommandé » is there,
+    # and named by the minutes.
+    larger, smaller = "Qwen3-8B-Q4_K_M.gguf", "Qwen3-4B-Q4_K_M.gguf"
+    with started(f"{address.replace(larger, smaller)} {len(body)} {sha}", KITOKEY_MEMORY="8000000000") as browser:
         offered(browser)
         cuts.append(1_200_000)
         press(browser, "llm-fetch")
@@ -580,24 +591,25 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         said = lambda: next(iter(re.findall(r"^model: (.*)$", (meeting / "minutes.md").read_text(), re.M)), "") if (meeting / "minutes.md").is_file() else ""
         wait_for(browser, lambda b: said(), 30)
         kept = sorted(p.name for p in models.iterdir())
-        check("a computer of 8 GB: the model fetched is kept as Qwen3-4B, and the minutes that waited name it (D226)",
-              cut and kept == [said()] == ["Qwen3-4B-Q4_K_M.gguf"], [cut, said(), kept])
+        check("a computer of 8 GB, no model named: the model fetched is kept as Qwen3-4B, and the minutes that waited name it (D226)",
+              cut and kept == [said()] == [smaller], [cut, said(), kept])
         wait_for(browser, lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => m.minutes === null)"), 10)
-        (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": "Qwen3-8B-Q4_K_M.gguf"}}))
-        (meeting / "minutes.md").unlink()
-        browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", meeting.name)
-        wait_for(browser, lambda b: said(), 30)
-        check("a computer of 8 GB, the meeting's own choice Qwen3-8B: its minutes name Qwen3-4B, which wrote them (D226)", said() == "Qwen3-4B-Q4_K_M.gguf", said())
         refused = browser.execute_script("return window.__TAURI__.core.invoke('model_delete', {file: 'Qwen3-4B-Q4_K_M.gguf'}).then(() => null, (why) => String(why))")
         check("a computer of 8 GB: Qwen3-4B deleted leaves the disk (D222 2, D226)", refused is None and not any(models.iterdir()), [refused, sorted(p.name for p in models.iterdir())])
-    # Updated on a computer of 8 GB: Qwen3-8B named before, by the meeting or by Settings, and Qwen3-4B not here.
-    larger, invoke = "Qwen3-8B-Q4_K_M.gguf", "return window.__TAURI__.core.invoke(arguments[0], arguments[1]).then(() => null, (why) => String(why))"
+    # On a computer of 8 GB, Qwen3-8B named, by the meeting or by Settings, and not here: it is the one waited for and the
+    # one that writes, though Qwen3-4B, « Recommandé » there, is here (D224).
+    (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": larger}}))
+    invoke = "return window.__TAURI__.core.invoke(arguments[0], arguments[1]).then(() => null, (why) => String(why))"
     toml = lambda provider: f'minutes_provider = "{provider}"\nminutes_model = "{larger}"\n'
     # Of the makings, whether this meeting waits for the engine, and whether its last summary is said failed.
-    held = lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => [m.llm_waiting.includes(arguments[0]), arguments[0] in m.failed])", meeting.name)
+    held = lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => [arguments[0] in m.llm_waiting, arguments[0] in m.failed])", meeting.name)
+    # The file the engine was last started with: the minutes' own line says the model asked for, not the one that ran.
+    ran = Path(f"{engine}.model")
+    ran_with = lambda: ran.read_text() if ran.exists() else None
     for who, named in (("the confidential meeting", ""), ("Settings", toml(LLM_MARKER)), ("Refaire…, Settings naming another", toml("http://127.0.0.1:9/v1"))):
-        for file in (meeting / "minutes.md", *models.iterdir()):
+        for file in (meeting / "minutes.md", ran, *models.iterdir()):
             file.unlink(missing_ok=True)
+        (models / smaller).write_bytes(b"GGUF")
         with started(f"{address} {len(body)} {sha}", named, KITOKEY_MEMORY="8000000000") as browser:
             if who.startswith("Refaire"):
                 # Its summary failed by Settings' writer first: a wait that follows takes that failure away.
@@ -626,12 +638,36 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
                 check("the writer chosen again in Settings: the summary waits for the engine no longer, it is offered anew (D226)",
                       freed and shown, [freed, shown, browser.execute_script(state)])
             shown and (press(browser, "llm-fetch"), wait_for(browser, lambda b: said(), 30))
-            check(f"a computer of 8 GB, Qwen3-8B named by {who}, Qwen3-4B not here: its download offered, then the minutes written with it (D226)",
-                  shown and said() == "Qwen3-4B-Q4_K_M.gguf", [bool(shown), said(), browser.execute_script(state)])
+            check(f"a computer of 8 GB, Qwen3-8B named by {who}, not here: its download offered, then the minutes written with it, never with Qwen3-4B (D224)",
+                  shown and said() == larger == ran_with() and (models / smaller).read_bytes() == b"GGUF", [bool(shown), said(), ran_with(), browser.execute_script(state)])
             check(f"named by {who}: once written, the summary waits for the engine no longer, so no later download writes it again (#1824)",
                   bool(said()) and held(browser)[0] is False, [said(), held(browser)])
         (meeting / "models.json").unlink(missing_ok=True)
         (meeting / "confidential").unlink(missing_ok=True)
+    # The model waited for given up for « Recommandé », here: nothing waits any longer, confidential or not.
+    for confidential in (False, True):
+        for file in (meeting / "minutes.md", *models.iterdir()):
+            file.unlink(missing_ok=True)
+        (models / smaller).write_bytes(b"GGUF")
+        if confidential:
+            (meeting / "confidential").touch()
+        largest = "Qwen3-14B-Q4_K_M.gguf"
+        both = ";".join(f"{address.replace(larger, model)} {len(body)} {sha}" for model in (larger, largest))
+        with started(both, toml(LLM_MARKER), KITOKEY_MEMORY="8000000000") as browser:
+            waited = offered(browser) and held(browser)[0]
+            if confidential:
+                # Another model not here chosen: a confidential meeting, which this computer alone writes, waits for that one now.
+                browser.execute_script(invoke, "minutes_saved", {"provider": LLM_MARKER, "model": largest, "key": None})
+                file = "return window.__TAURI__.core.invoke('makings').then((m) => m.llm_waiting[arguments[0]]?.file)"
+                check("a confidential meeting waiting, another model not here chosen in Settings: it waits for that one, never the former (D224, D60)",
+                      waited and wait_for(browser, lambda b: b.execute_script(file, meeting.name) == largest, 5), browser.execute_script(file, meeting.name))
+            refused = browser.execute_script(invoke, "settings_saved", {"change": {"here": "write"}})
+            freed = wait_for(browser, lambda b: held(b)[0] is False, 5)
+            browser.execute_script(invoke, "minutes_asked", {"name": meeting.name})
+            wait_for(browser, lambda b: said(), 30)
+            check(f"Qwen3-8B waited for, then « Recommandé » taken{', the meeting confidential' if confidential else ''}: it waits no longer, and is written with Qwen3-4B, here (D224, D226)",
+                  waited and refused is None and freed and said() == smaller, [waited, refused, held(browser), said()])
+    (meeting / "confidential").unlink(missing_ok=True)
     server.shutdown()
 
 
@@ -680,20 +716,20 @@ def models_advanced(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
         wait_for(browser, lambda b: b.execute_script(idle), 15)
         got = redo_open(browser, "transcription") or {}
-        check("« Refaire la transcription »: Settings' first, « Par défaut », the meeting's own engine checked (D91, D122)",
-              got.get("marked") == ["Whisper adv settings"] and (got.get("names") or [None])[0] == "Whisper adv settings"
-              and got.get("checked") == "Whisper tiny adv", got)
+        check("« Refaire la transcription »: this computer checked and « Par défaut », the meeting's own model on it (D91, D225)",
+              got.get("marked") == ["here"] and got.get("checked") == "here" and got["models"]["here"] == "Whisper tiny adv", got)
         # Annuler: nothing changed.
-        redo_choose(browser, "Whisper adv settings")
+        redo_choose(browser, "here", model.name)
         press(browser, "redo-dialog-cancel")
         closed = redo_closed(browser)
         check("Annuler: the dialog closed, the meeting's engines as they were",
               closed and own() == {"transcription": {"engine": "whisper", "model": tiny.name}}, own())
-        redo_pick(browser, "transcription", 0)
+        redo_open(browser, "transcription")
+        redo_choose(browser, "here", model.name)
         hearing.unlink(missing_ok=True)
         press(browser, "redo-dialog-do")
         redone = wait_for(None, lambda b: str(model) in read(hearing), 15)
-        check("Refaire with « Par défaut » checked: made again by Settings' model, the meeting's own choice dropped",
+        check("Refaire with Settings' own model chosen: made again by Settings' model, the meeting's own choice dropped",
               redone and own() is None, (read(hearing), own()))
         wait_for(browser, lambda b: b.execute_script(idle), 15)
         # Its minutes first, by Settings' model: then Refaire on them.
@@ -703,10 +739,10 @@ def models_advanced(now: dt.datetime) -> None:
         browser.execute_script("location.hash = '#/'")
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
         got = redo_open(browser, "minutes") or {}
-        check("« Refaire le compte rendu »: Settings' first, « Par défaut » and checked, Kitokey's own engine after it, Settings' never twice (D219)",
-              got.get("marked") == ["Votre serveur"] and got.get("checked") == "Votre serveur"
-              and got.get("names") == ["Votre serveur", "Sur cet ordinateur"], got)
-        redo_choose(browser, "Sur cet ordinateur")
+        check("« Refaire le compte rendu »: Settings' server checked and « Par défaut », nothing leaving this computer, Kitokey's own engine beside it (D225, D219)",
+              got.get("marked") == ["online"] and got.get("checked") == "online" and got.get("free") == ["here", "online"]
+              and got["says"]["online"] == "Rien ne quitte cet ordinateur.", got)
+        redo_choose(browser, "here")
         writing.unlink(missing_ok=True)
         press(browser, "redo-dialog-do")
         wrote = wait_for(None, lambda b: BY_OWN_ENGINE.search(read(writing)), 15)
@@ -714,17 +750,17 @@ def models_advanced(now: dt.datetime) -> None:
               wrote and here not in read(writing) and own() == {"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}}, (read(writing), own()))
         wait_for(browser, lambda b: b.execute_script(idle), 15)
         got = redo_open(browser, "minutes") or {}
-        check("opened again: the meeting's own engine checked, Settings' still first", got.get("checked") == "Sur cet ordinateur" and got.get("marked") == ["Votre serveur"], got)
+        check("opened again: the meeting's own engine checked, « Par défaut » on Settings'", got.get("checked") == "here" and got.get("marked") == ["online"], got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
-        # Its own model on the person's server no longer the one Settings name: neither gone (a local provider is always usable,
-        # meeting_models::applied) nor offered, so no card is its own: « Par défaut » checked, never none (sam's M4 on #1342).
+        # Its own model on the person's server not the one Settings name: a local provider is always usable
+        # (meeting_models::applied), so it is the meeting's, said on its card (sam's M4 on #1342, D225).
         (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": here, "model": "ancien:1b"}}))
         browser.execute_script("location.hash = '#/'")
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
         got = redo_open(browser, "minutes") or {}
-        check("its own model no longer listed: « Par défaut » checked, Settings' first, never no card checked",
-              got.get("checked") == "Votre serveur" and got.get("marked") == ["Votre serveur"] and "ancien" not in " ".join(got.get("names", [])), got)
+        check("its own model on Settings' server: that card checked, the meeting's model said on it, never Settings'",
+              got.get("checked") == "online" and got.get("marked") == ["online"] and got["models"]["online"] == "Ancien 1b", got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
         (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}}))
@@ -792,7 +828,7 @@ def models_advanced(now: dt.datetime) -> None:
         got = redo_open(browser, "transcription")
         full.file.write_text(kept_settings)
         check("Settings unreadable: Refaire's dialog opens all the same, offering what was last read, and says it",
-              bool(got) and got["marked"] == ["Whisper adv settings"] and bool(got["said"]), got)
+              bool(got) and got["marked"] == ["here"] and got["models"]["here"] == "Whisper adv settings" and bool(got["said"]), got)
         if got:
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
@@ -813,7 +849,7 @@ def models_advanced(now: dt.datetime) -> None:
               browser.execute_script("return document.getElementById('meeting-details')?.open") is True, browser.execute_script("return document.getElementById('meeting-details')?.open"))
         got = redo_open(browser, "transcription") or {}
         check("and in Refaire's dialog: « Par défaut » checked, by its role (D145), the model gone said, never silently another",
-              got.get("checked") == "Sur cet ordinateur" and "Whisper adv settings le remplace, sur cet ordinateur" in (got.get("said") or ""), got)
+              got.get("checked") == "here" and got["models"]["here"] == "Whisper adv settings" and "Whisper adv settings le remplace, sur cet ordinateur" in (got.get("said") or ""), got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
         # Both gone: each step's dialog says its own alone (D225, ines' reading of #1814).
@@ -833,14 +869,14 @@ def models_advanced(now: dt.datetime) -> None:
         (meeting / "confidential").write_bytes(b"")
         (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "service", "provider": "https://hears.example/v1", "model": "whisper-1"}}))
         got = redo_open(browser, "transcription") or {}
-        check("confidential, Settings naming a service: no card online, « Par défaut » made here",
-              bool(got.get("names")) and got.get("online") == [] and got.get("marked") == ["Sur cet ordinateur"], got)
+        check("confidential, Settings naming a service: this computer alone to choose, « Par défaut », the other card saying why (D60, D225)",
+              got.get("free") == ["here"] and got.get("marked") == ["here"] and "Réunion confidentielle" in got["says"]["online"] and got["buttons"]["online"] is None, got)
         check("a service the confidential meeting chose: not checked, « Par défaut » is, said unused while confidential",
-              got.get("checked") == "Sur cet ordinateur" and "le service en ligne choisi n’est pas utilisé" in (got.get("said") or ""), got)
+              got.get("checked") == "here" and "le service en ligne choisi n’est pas utilisé" in (got.get("said") or ""), got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
         got = redo_open(browser, "minutes") or {}
-        check("its minutes' dialog: no card online either", bool(got.get("names")) and got.get("online") == [], got)
+        check("its minutes' dialog: this computer alone either", got.get("free") == ["here"] and got.get("checked") == "here", got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
         refused = browser.execute_async_script(
@@ -857,7 +893,7 @@ def models_advanced(now: dt.datetime) -> None:
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
         wait_for(browser, lambda b: b.execute_script(idle), 15)
         got = redo_open(browser, "minutes") or {}
-        check("in English: « Write the summary again », Settings' first, its button naming the making",
-              got.get("title") == "Write the summary again" and got.get("marked") == ["Your server"]
+        check("in English: « Write the summary again », Settings' server « Default », its button naming the making",
+              got.get("title") == "Write the summary again" and got.get("marked") == ["online"] and got["names"]["online"] == "Online service or your server"
               and got.get("go") == ["Cancel", "Write the summary again"], got)
         press(browser, "redo-dialog-cancel")

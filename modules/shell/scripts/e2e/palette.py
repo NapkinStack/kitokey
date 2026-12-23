@@ -106,13 +106,13 @@ def palette_used(now: dt.datetime) -> None:
         got = typed(browser, "reglages")
         sections = options(got, "Actions")
         check("« reglages », accents aside: each tab of Settings, « Réglages » then its name",
-              all(f"Réglages {name}" in sections for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"))
+              all(f"Réglages {name}" in sections for name in ("Enregistrement", "Moteurs", "Partage", "Confidentialité", "Général"))
               and not options(got, "Réunions"), got.get("groups"))
         # A path's chevron is hidden from a screen reader: the option is named with its parts apart, as a path is read.
         named = browser.execute_script(
             "return [...document.querySelectorAll('#palette [role=option]')].map((o) => o.getAttribute('aria-label'))")
         check("each tab's option named « Réglages, » then its name, not « Réglages Général » run together",
-              all(f"Réglages, {name}" in named for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général")),
+              all(f"Réglages, {name}" in named for name in ("Enregistrement", "Moteurs", "Partage", "Confidentialité", "Général")),
               named)
         # The arrows move the active option, the focus staying in the field (APG); Entrée acts on it.
         got = typed(browser, "e")

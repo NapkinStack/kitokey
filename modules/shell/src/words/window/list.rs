@@ -254,23 +254,12 @@ pub struct Window {
     /// run and Redo…, as a group's name. When: the engines that write. At most: about 30 characters.
     /// Placeholders: none.
     pub engine_write: &'static str,
-    /// What « Auto » does, on its card (D122; the coordinator, 2026-11-26: never an online fallback).
-    /// Shows: an engine card, as its facts. When: « Auto » in Settings and the first run. At most:
-    /// about 60 characters. Placeholders: none.
-    pub engine_auto_says: &'static str,
     /// The mark on a meeting's first engine card, Settings' own (D122). Shows: an engine card in
     /// Redo…, as a mark. When: the engine Settings name. At most: 12 characters. Placeholders: none.
     pub engine_default: &'static str,
-    /// What an engine on this computer is, on the first run's card (D122). Shows: an engine card, as
-    /// its facts. When: the first run. At most: about 60 characters. Placeholders: none.
-    pub engine_here_says: &'static str,
     /// Where an engine runs (D122). Shows: an engine card, as where it runs. When: an online
     /// service. At most: about 20 characters. Placeholders: none.
     pub engine_online: &'static str,
-    /// What an online service does, on the first run's card (D122; V8: what leaves, what stays). Shows:
-    /// an engine card, as its facts. When: the first run. At most: about 60 characters. Placeholders:
-    /// none.
-    pub engine_online_says: &'static str,
     /// An engine's state (D122). Shows: an engine card, as its state. When: usable now. At most: 12
     /// characters. Placeholders: none.
     pub engine_ready: &'static str,
@@ -460,7 +449,7 @@ pub fn window(language: Language) -> Window {
                 "Toasts",
                 "Tabs",
             ],
-            settings_tabs: ["Recording", "Listening and writing", "Sharing", "Privacy", "General"],
+            settings_tabs: ["Recording", "Engines", "Sharing", "Privacy", "General"],
             more_actions: "More actions",
             channel_add: "Add a channel",
             labelled: "{}:",
@@ -508,11 +497,8 @@ pub fn window(language: Language) -> Window {
             send_cancel: "Cancel",
             small: "Recording bar",
             engine_write: "Summary engine",
-            engine_auto_says: "Kitokey picks the best engine on this computer. Recommended. Nothing leaves.",
             engine_default: "Default",
-            engine_here_says: "Private and free. A little slower.",
             engine_online: "Online",
-            engine_online_says: "Faster. Only the text leaves, never the sound.",
             engine_ready: "Ready",
             engine_to_set_up: "To set up",
             models_not_read: "Couldn’t load the models: {}",
@@ -528,9 +514,9 @@ pub fn window(language: Language) -> Window {
             ],
             models_unused_confidential: "Confidential meeting: the online service isn’t used. Everything stays on this computer.",
             redo_title: "Write the summary again",
-            redo_note: "The current summary stays in place until the new one is ready, then goes to the trash.",
+            redo_note: "The current summary is kept as a previous version.",
             redo_transcript_title: "Write the transcript again",
-            redo_transcript_note: "The current transcript stays until the new one is finished, then goes to the trash. If something goes wrong, it’s kept.",
+            redo_transcript_note: "The current transcript is kept as a previous version.",
             toast_close: "Close",
             toast_open: "Open",
             minutes_ready_here: "Summary ready for {}.",
@@ -611,7 +597,7 @@ pub fn window(language: Language) -> Window {
                 "Messages brefs",
                 "Onglets",
             ],
-            settings_tabs: ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"],
+            settings_tabs: ["Enregistrement", "Moteurs", "Partage", "Confidentialité", "Général"],
             more_actions: "Plus d’actions",
             channel_add: "Ajouter un canal",
             labelled: "{}\u{a0}:",
@@ -664,11 +650,8 @@ pub fn window(language: Language) -> Window {
             send_cancel: "Annuler",
             small: "Barre d’enregistrement",
             engine_write: "Moteur de rédaction",
-            engine_auto_says: "Kitokey choisit le meilleur moteur de cet ordinateur. Recommandé. Rien ne part.",
             engine_default: "Par défaut",
-            engine_here_says: "Privé et gratuit. Un peu plus lent.",
             engine_online: "En ligne",
-            engine_online_says: "Plus rapide. Seul le texte part, jamais le son.",
             engine_ready: "Prêt",
             engine_to_set_up: "À configurer",
             models_not_read: "Impossible de lire les modèles\u{a0}: {}",
@@ -684,9 +667,9 @@ pub fn window(language: Language) -> Window {
             ],
             models_unused_confidential: "Réunion confidentielle\u{a0}: le service en ligne choisi n’est pas utilisé, tout se fait sur cet ordinateur.",
             redo_title: "Refaire le compte rendu",
-            redo_note: "Le compte rendu actuel reste en place tant que le nouveau n’est pas prêt, et se retrouve ensuite dans la corbeille.",
+            redo_note: "Le compte rendu actuel est gardé comme version précédente.",
             redo_transcript_title: "Refaire la transcription",
-            redo_transcript_note: "La transcription actuelle reste en place jusqu’à ce que la nouvelle soit terminée, puis va à la corbeille. En cas d’échec, elle est conservée.",
+            redo_transcript_note: "La transcription actuelle est gardée comme version précédente.",
             toast_close: "Fermer",
             toast_open: "Ouvrir",
             minutes_ready_here: "Compte rendu prêt pour {}.",

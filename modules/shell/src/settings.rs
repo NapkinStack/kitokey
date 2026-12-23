@@ -176,6 +176,14 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// Meetings heard on this computer again (D223), by the model its card names: the service is no longer named, what was
+    /// agreed to is kept.
+    pub fn hear_here(&mut self) {
+        self.engine = Engine::Whisper;
+        self.transcription_provider = None;
+        self.transcription_model = None;
+    }
+
     /// The settings once the model at `deleted` left the disk (D222): the transcription model in use
     /// gives way to the default one, the list's « Recommended »; another model deleted changes nothing.
     pub fn model_deleted(self, deleted: &Path) -> Settings {
@@ -235,7 +243,8 @@ impl Default for Settings {
 
 /// The Whisper models on this computer: the `.bin` files in `folder` — Kitokey's, where the
 /// default model goes — and the one the settings name wherever it is. Each file once, however it
-/// is reached — by a link, by another path —, the folder's entry kept; by name, whatever its case.
+/// is reached — by a link, by another path —, the folder's entry kept; the recommended one first (PDR-0012), then by
+/// name, whatever its case.
 pub fn whisper_models(folder: &Path, settings: &Settings) -> Vec<PathBuf> {
     let model = |path: &Path| path.is_file() && path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("bin"));
     let mut found: Vec<PathBuf> = fs::read_dir(folder)
@@ -248,7 +257,10 @@ pub fn whisper_models(folder: &Path, settings: &Settings) -> Vec<PathBuf> {
     found.push(settings.model.clone());
     let mut seen = std::collections::HashSet::new();
     found.retain(|path| path.is_file() && fs::canonicalize(path).is_ok_and(|file| seen.insert(file)));
-    found.sort_by_key(|path| path.file_name().map(|name| name.to_string_lossy().to_lowercase()));
+    found.sort_by_key(|path| {
+        let name = path.file_name().map(|name| name.to_string_lossy().to_lowercase());
+        (name.as_deref() != Some(crate::model::file(&crate::model::DEFAULT)), name)
+    });
     found
 }
 
@@ -519,15 +531,6 @@ pub fn from_home(written: PathBuf) -> PathBuf {
     }
 }
 
-/// Writes the settings to their file, as `read` reads them. Only what changed is touched: a key
-/// whose value is already the file's — or, absent, the default's — is left as the user wrote it;
-/// a key that changes keeps the comment on its line; every other key and comment stays. A file
-/// `read` refuses is never written over: the user's choice in it would be lost. Written whole or
-/// not at all, with the file's permissions, through a link to where it points.
-pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
-    write_clearing(path, settings, &[])
-}
-
 /// A change to the formats Settings asks (D130), applied to `settings`, then written by `write`
 /// when it is made: a change refused writes nothing. What the command and its tests both run.
 pub fn format_changed<E>(
@@ -543,13 +546,12 @@ pub fn format_changed<E>(
     Ok(answer)
 }
 
-/// What « Auto » to hear clears (D122): Settings name no engine nor model, as a file without them reads.
-/// A service to hear, once `None`, is removed by `write` itself.
-pub const AUTO_HEARING: &[&str] = &["engine", "model"];
-
-/// `write`, then the `cleared` keys gone from the file — « Auto » chosen (`AUTO_HEARING`): only it clears
-/// them; the default model chosen by name is written as any other.
-pub fn write_clearing(path: &Path, settings: &Settings, cleared: &[&str]) -> io::Result<()> {
+/// Writes the settings to their file, as `read` reads them. Only what changed is touched: a key
+/// whose value is already the file's — or, absent, the default's — is left as the user wrote it;
+/// a key that changes keeps the comment on its line; every other key and comment stays. A file
+/// `read` refuses is never written over: the user's choice in it would be lost. Written whole or
+/// not at all, with the file's permissions, through a link to where it points.
+pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
     use toml_edit::{DocumentMut, Item, Value};
 
     let refused = |why: String| io::Error::new(io::ErrorKind::InvalidData, why);
@@ -739,9 +741,6 @@ pub fn write_clearing(path: &Path, settings: &Settings, cleared: &[&str]) -> io:
         } else {
             set(&mut document, "format_default", Value::from(formats.default.as_str()));
         }
-    }
-    for key in cleared {
-        document.remove(key);
     }
     // Said by `after` now, once `after` is written: the key it replaced would contradict it.
     if document.contains_key("after") {

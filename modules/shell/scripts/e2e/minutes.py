@@ -606,7 +606,7 @@ def minutes_beside_transcript(now) -> None:
               wait_for(browser, lambda b: b.execute_script("return peaksRead.size") > 0))
         # Who spoke is drawn from the transcript until the sound's shape is read, and for good when no track reads
         # (#1201): that read answered « none » by a double of invoke (CZ's pattern, #1400), so #1077's turns are read
-        # on a meeting whose sound plays, not raced by its waveform. #1201's shape stays held by store_shots.
+        # on a meeting whose sound plays, not raced by its waveform. #1201's shape stays held by store_shots_microsoft.
         browser.execute_script(
             "const t = window.__TAURI__, core = t.core;"
             " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
@@ -841,7 +841,7 @@ def minutes_beside_transcript(now) -> None:
 def after_offered_under_first_summary(now: dt.datetime) -> None:
     """DY. D227, criterion 4 (PDR-0013 decision 2): « Change what happens after a recording » is offered once, under the
     first summary — the oldest meeting that has one —, never on a later summary's page nor on a meeting without one; it
-    opens Settings at « After a recording », the first section of its tab. French light, English dark; axe on the page."""
+    opens Settings at « After a recording », under the engines in its tab (D223). French light, English dark; axe on the page."""
     print("DY. Under the first summary, once: « Change what happens after a recording », to Settings at that section (D227)")
     meetings = WORK / "after-offered"
     first = meetings / "2026-11-20_10-00"
@@ -879,6 +879,7 @@ def after_offered_under_first_summary(now: dt.datetime) -> None:
             press(browser, "after-offer")
             opened = wait_for(browser, lambda b: b.execute_script(
                 "const h = document.getElementById('after-title'), r = h?.getBoundingClientRect();"
-                " return location.hash === '#/settings/listening' && !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight"), 5)
-            check(f"{short}: « {said} » opens Settings at « After a recording », its heading in view",
+                " return location.hash === '#/settings/listening' && !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight"
+                " && document.activeElement?.closest('[aria-labelledby=after-title]') !== null"), 5)
+            check(f"{short}: « {said} » opens Settings at « After a recording », its heading in view, the focus on its choice",
                   opened, browser.execute_script("const h = document.getElementById('after-title'); return [location.hash, h ? h.getBoundingClientRect().top : null, innerHeight]"))

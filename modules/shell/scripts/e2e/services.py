@@ -58,7 +58,7 @@ def service_named(now: dt.datetime) -> None:
         check("the service's fields are hidden until it is chosen",
               browser.execute_script("return !document.getElementById('transcription-away').checkVisibility()"),
               [browser.execute_script("const a = document.getElementById('transcription-away'); return [a.hidden, a.checkVisibility(),"
-                                      " document.querySelector('#transcription-where :checked')?.id]"),
+                                      " document.querySelector('#engine-cards-transcribe :checked')?.id]"),
                window.file.read_text() if window.file.exists() else "no settings.toml"])
         press(browser, "transcription-online")
         shown = wait_for(browser, lambda b: b.find_element(By.ID, "transcription-away").is_displayed(), 5)
@@ -187,8 +187,10 @@ def service_named(now: dt.datetime) -> None:
         named = wait_for(browser, lambda b: "Rédigé par whisper-large-v3, via api.groq.com" in makers(b), 5)
         check("a meeting a service heard names the service, never this computer", named and not any("sur cet ordinateur" in m for m in makers(browser)), makers(browser))
         browser.execute_script("location.hash = '#/settings/listening'")
-        note = wait_for(browser, lambda b: "reçoit le son et le contexte de vos réunions" in b.find_element(By.ID, "settings").text, 5)
-        check("Settings say a transcription service receives the meetings' sound", note and "L’audio ne quitte jamais" not in browser.find_element(By.ID, "settings").text)
+        # On the service's card (D223, D225): the note under both blocks says where a key is kept, and that alone.
+        leaves = "return document.querySelector('#engine-cards-transcribe [data-where=online] .where')?.innerText ?? null"
+        told = wait_for(browser, lambda b: b.execute_script(leaves) == "Le son et le contexte de la réunion partent.", 5)
+        check("Settings say on its card that a transcription service receives the meeting's sound and context", told, browser.execute_script(leaves))
         check("another address and back: the last answer is gone", browser.execute_script(said) == "", browser.execute_script(said))
         # Offered by name, as the minutes' services are (D63).
         offered = lambda b, id_: b.execute_script("return [...document.querySelectorAll(arguments[0])].map(o => [o.value, o.textContent])", f"#{id_} option")
@@ -333,17 +335,17 @@ def service_named(now: dt.datetime) -> None:
                   raw and told.startswith(TEST_CAUSES[-1][1]) and "kitokey-transcription:" not in told and "earlier line" not in told, told)
         finally:
             code.unlink(missing_ok=True)
-        # « Auto » chosen back in Settings (D122b): each job's choice leaves the file, nothing else does.
+        # This computer chosen back in Settings (D223): each step's service leaves the file, nothing else does.
         browser.execute_async_script("const done = arguments[arguments.length - 1];"
                                      " window.__TAURI__.core.invoke('minutes_saved', {provider: arguments[0], model: 'writer', key: null}).then(done, done)", stand)
-        autos = [browser.execute_async_script("const done = arguments[arguments.length - 1];"
-                                              " window.__TAURI__.core.invoke('settings_saved', {change: {auto: arguments[0]}}).then(() => done('saved'), (why) => done(String(why)))", job)
+        back = [browser.execute_async_script("const done = arguments[arguments.length - 1];"
+                                              " window.__TAURI__.core.invoke('settings_saved', {change: {here: arguments[0]}}).then(() => done('saved'), (why) => done(String(why)))", job)
                  for job in ("transcribe", "write")]
         text = window.file.read_text()
         keys = {line.split("=")[0].strip() for line in text.splitlines() if "=" in line}
-        check("« Auto » for both jobs: no service, no model, no engine left in the file; the rest left as it was",
-              autos == ["saved", "saved"] and not keys & {"engine", "model", "transcription_provider", "transcription_model", "minutes_provider", "minutes_model"}
-              and {"sessions", "developer"} <= keys, [autos, text])
+        check("this computer for both steps: no service nor its model left in the file; the rest left as it was",
+              back == ["saved", "saved"] and 'engine = "service"' not in text and not keys & {"transcription_provider", "transcription_model", "minutes_provider", "minutes_model"}
+              and {"sessions", "developer"} <= keys, [back, text])
     server.shutdown()
 
 
@@ -760,7 +762,7 @@ def key_kept_to_its_host(now: dt.datetime) -> None:
     try:
         with window as browser:
             browser.find_element(By.ID, "settings-link").click()
-            wait_for(browser, lambda b_: b_.find_elements(By.ID, "minutes-where") and b_.find_elements(By.ID, "transcription-online"), 10)
+            wait_for(browser, lambda b_: b_.find_elements(By.ID, "engine-cards-write") and b_.find_elements(By.ID, "transcription-online"), 10)
             browser.execute_script(spied)
             # (1) The summary: typed for service 0, service 1 chosen.
             press(browser, "minutes-online")

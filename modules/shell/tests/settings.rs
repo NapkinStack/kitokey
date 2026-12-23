@@ -3,9 +3,8 @@
 use std::{fs, path::Path};
 
 use kitokey_shell::{
-    settings::{
-        self, AUTO_HEARING, After, Engine, KeepAudio, Log, Settings, Window, file, read, welcome_due, whisper_models, write, write_clearing,
-    },
+    model,
+    settings::{self, After, Engine, KeepAudio, Log, Settings, Window, file, read, welcome_due, whisper_models, write},
     words::Language,
 };
 
@@ -313,8 +312,33 @@ fn values_that_are_not_choices_are_refused_and_blanks_are_none() {
     ))
     .unwrap();
     assert_eq!(own.minutes_model.as_deref(), Some(kitokey_shell::llm::model()));
+    // One of the list named before, by v1.0.0's file or by the person, stays theirs whatever the memory (D224).
+    let kept = written(&format!(
+        "minutes_provider = \"{marker}\"\nminutes_model = \"Qwen3-8B-Q4_K_M.gguf\"\n"
+    ))
+    .unwrap();
+    assert_eq!(kept.minutes_model.as_deref(), Some("Qwen3-8B-Q4_K_M.gguf"));
     // Only `false` was "nothing follows".
     assert_eq!(written("transcript = true\n").unwrap().after, After::Transcript);
+}
+
+#[test]
+fn another_choice_saved_names_no_model_of_kitokey_s_own_engine() {
+    // « Recommandé » follows this computer's memory only while no model is named (D226, D224).
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settings.toml");
+    let marker = kitokey_shell::llm::MARKER;
+    let unlisted = format!("minutes_provider = \"{marker}\"\nminutes_model = \"a-model-named-before.gguf\"\n");
+    for before in [String::new(), unlisted] {
+        fs::write(&path, &before).unwrap();
+        let mut settings = read(&path).unwrap();
+        settings.welcomed = !settings.welcomed;
+        settings.reminder = !settings.reminder;
+        write(&path, &settings).unwrap();
+        let after = fs::read_to_string(&path).unwrap();
+        assert!(after.contains("reminder") && !after.contains("Qwen"), "{after}");
+        assert!(after.starts_with(&before), "{after}");
+    }
 }
 
 #[test]
@@ -374,6 +398,14 @@ fn the_models_on_this_computer_are_the_folder_s_and_the_one_named_each_once_by_n
         names(whisper_models(&models, &settings)),
         ["ggml-base.bin", "Ggml-Medium.BIN", "ggml-small.bin"]
     );
+    // The recommended one leads, whatever its name (PDR-0012: the model menu's first line).
+    let recommended = models.join(model::file(&model::DEFAULT));
+    fs::write(&recommended, b"x").unwrap();
+    assert_eq!(
+        names(whisper_models(&models, &settings)),
+        ["ggml-large-v3-turbo-q8_0.bin", "ggml-base.bin", "Ggml-Medium.BIN", "ggml-small.bin"]
+    );
+    fs::remove_file(recommended).unwrap();
     // One the settings name elsewhere, its name before the others: offered, in its place.
     let elsewhere = data.path().join("aaa.bin");
     fs::write(&elsewhere, b"x").unwrap();
@@ -732,7 +764,7 @@ fn a_microphone_chosen_is_kept_and_auto_takes_it_away() {
     let mut auto = again;
     auto.microphone = None;
     auto.microphone_description = None;
-    write_clearing(&path, &auto, AUTO_HEARING).unwrap();
+    write(&path, &auto).unwrap();
     let text = fs::read_to_string(&path).unwrap();
     assert!(!text.contains("microphone"), "{text}");
     assert!(text.contains("# mine"), "{text}");
@@ -800,11 +832,10 @@ fn the_bars_next_choices_left_by_an_earlier_kitokey_are_removed_at_start_and_not
     );
 }
 
-/// « Auto » (D122, PDR-0008) is Settings naming no engine, both ways: chosen in Settings, nothing of the
-/// choice is left in the file — no `model` nor `engine` to hear, no `minutes_provider` nor `minutes_model`
-/// to write —, and a file without them reads as « Auto ». The rest of the file is left as it was.
+/// « Auto » to write (D122, PDR-0008) is Settings naming no engine: chosen, no `minutes_provider` nor `minutes_model` is
+/// left in the file, and the rest of it is left as it was. The default model to hear, chosen by name, is written.
 #[test]
-fn auto_leaves_no_engine_in_the_file_both_ways_and_a_file_without_one_reads_as_auto_the_default_model_named_is_written() {
+fn auto_to_write_leaves_no_engine_in_the_file_and_the_default_model_named_is_written() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("settings.toml");
     let other = folder.path().join("ggml-medium.bin");
@@ -812,63 +843,56 @@ fn auto_leaves_no_engine_in_the_file_both_ways_and_a_file_without_one_reads_as_a
     fs::write(
         &path,
         format!(
-            "reminder = false\nengine = \"speechanalyzer\"\nmodel = '{}'\nminutes_provider = \"http://localhost:8080/v1\"\nminutes_model = \"mistral\"\n",
+            "reminder = false\nmodel = '{}'\nminutes_provider = \"http://localhost:8080/v1\"\nminutes_model = \"mistral\"\n",
             other.display()
         ),
     )
     .unwrap();
-    let chosen = read(&path).unwrap();
-    assert_eq!(
-        (chosen.engine, chosen.minutes_model.as_deref()),
-        (Engine::SpeechAnalyzer, Some("mistral"))
-    );
-    // « Auto » for both jobs: Settings' defaults for what hears, nothing for what writes.
-    let defaults = Settings::default();
-    let auto = Settings {
-        engine: defaults.engine,
-        model: defaults.model.clone(),
+    let default = Settings::default().model;
+    let chosen = Settings {
+        model: default.clone(),
         minutes_provider: None,
         minutes_model: None,
-        ..chosen
+        ..read(&path).unwrap()
     };
-    write_clearing(&path, &auto, AUTO_HEARING).unwrap();
+    write(&path, &chosen).unwrap();
     let text = fs::read_to_string(&path).unwrap();
     let keys: Vec<&str> = text
         .lines()
         .filter_map(|line| line.split_once('=').map(|(key, _)| key.trim()))
         .collect();
-    for engine in ["engine", "model", "minutes_provider", "minutes_model"] {
+    for engine in ["minutes_provider", "minutes_model"] {
         assert!(!keys.contains(&engine), "« Auto » left `{engine}` in the file:\n{text}");
     }
     assert!(keys.contains(&"reminder"), "the rest of the file is left as it was:\n{text}");
-    // Read again: « Auto » both ways.
+    assert!(keys.contains(&"model"), "the default model chosen by name is written:\n{text}");
     let again = read(&path).unwrap();
-    assert_eq!(
-        (again.engine, again.model, again.minutes_provider, again.minutes_model),
-        (defaults.engine, defaults.model.clone(), None, None)
-    );
-    // From another model, the default one chosen by name, not « Auto »: written, as any model chosen.
-    write(
+    assert_eq!((again.model, again.minutes_provider, again.minutes_model), (default, None, None));
+}
+
+/// This computer chosen back to hear, in Settings (D223): the service is no longer named, what was agreed to is kept, and
+/// the model is the one this computer's card named, never the default put in its place.
+#[test]
+fn this_computer_chosen_back_to_hear_keeps_the_model_its_card_named() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settings.toml");
+    let medium = folder.path().join("ggml-medium.bin");
+    fs::write(&medium, b"model").unwrap();
+    fs::write(
         &path,
-        &Settings {
-            model: other.clone(),
-            ..read(&path).unwrap()
-        },
+        format!(
+            "reminder = false\nengine = \"service\"\nmodel = '{}'\ntranscription_provider = \"https://hears.example/v1\"\ntranscription_model = \"whisper-1\"\ntranscription_agreed = \"hears.example\"\n",
+            medium.display()
+        ),
     )
     .unwrap();
-    write(
-        &path,
-        &Settings {
-            model: defaults.model.clone(),
-            ..read(&path).unwrap()
-        },
-    )
-    .unwrap();
+    let mut settings = read(&path).unwrap();
+    settings.hear_here();
+    write(&path, &settings).unwrap();
+    let again = read(&path).unwrap();
+    assert_eq!((again.engine, again.model), (Engine::Whisper, medium));
+    assert_eq!((again.transcription_provider, again.transcription_model), (None, None));
     let text = fs::read_to_string(&path).unwrap();
-    assert!(
-        text.lines()
-            .any(|line| line.split_once('=').is_some_and(|(key, _)| key.trim() == "model")),
-        "the default model chosen by name is written:\n{text}"
-    );
-    assert_eq!(read(&path).unwrap().model, defaults.model);
+    assert!(text.contains("transcription_agreed = \"hears.example\""), "{text}");
+    assert!(text.contains("reminder = false"), "the rest of the file is left as it was:\n{text}");
 }

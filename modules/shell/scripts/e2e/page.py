@@ -143,6 +143,37 @@ COVERED = ("const i = document.getElementById(arguments[0]); if (!i) return 'no 
            " const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return i.contains(e) ? null : (e?.outerHTML ?? 'nothing').slice(0, 160)")
 
 
+def readings_held(browser, command: str, answered: bool = False) -> None:
+    """The page's own `command` asked of the shell, held from now until `readings_released`: a race made certain (#906) —
+    before the shell reads, or, `answered`, once it has, its answer alone held, `window.__answered` then true.
+    The shell is still reached by a check through `window.__real`."""
+    browser.execute_script(
+        "if (!window.__real) { const t = window.__TAURI__, core = t.core, real = core.invoke.bind(core);"
+        " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, {invoke: (c, a, o) =>"
+        " c !== window.__holding || !window.__hold ? real(c, a, o) : !window.__late ? window.__hold.then(() => real(c, a, o))"
+        " : ((hold) => real(c, a, o).then((got) => { window.__answered = true; return hold.then(() => got); }))(window.__hold)});"
+        " const top = Object.assign({}, t, {core: held}); try { window.__TAURI__ = top; } catch (x) {}"
+        " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', {configurable: true, writable: true, value: top});"
+        " window.__real = real; }"
+        " window.__holding = arguments[0]; window.__late = arguments[1]; window.__answered = false;"
+        " window.__hold = new Promise((r) => { window.__release = r; });", command, answered)
+
+
+def readings_released(browser) -> None:
+    browser.execute_script("window.__release(); window.__hold = null")
+
+
+def drawn_under(browser, act) -> None:
+    """The page drawn again with `act` done between its reading and its drawing (#1842): the reading's answer held,
+    `act`, then let through."""
+    readings_held(browser, "opened", answered=True)
+    browser.execute_script("window.drawnUnder = false; refresh().then(() => { window.drawnUnder = true; })")
+    wait_for(browser, lambda b: b.execute_script("return window.__answered"), 5)
+    act()
+    readings_released(browser)
+    wait_for(browser, lambda b: b.execute_script("return window.drawnUnder"), 5)
+
+
 def press(browser, element_id: str) -> None:
     """A click on the page as it is: drawn again under the driver, the element is found afresh;
     found before it can be clicked — shown, laid out — it is clicked a moment later (#510). Still covered
@@ -267,17 +298,20 @@ def context_opened(browser):
     return browser.find_element(By.ID, "context-text")
 
 
-REDO_DIALOG = ("const d = document.querySelector('dialog.redo-dialog[open]'); if (!d) return null; const cards = d.querySelector('fieldset.engine-cards');"
-               " const card = (c) => (c.querySelector('label > .caption') ?? c.querySelector('.name')).textContent;"
-               " return {title: d.querySelector('h2')?.textContent ?? '', job: cards?.dataset.job ?? null,"
-               " names: cards ? [...cards.querySelectorAll('.engine-card')].map(card) : [],"
-               " checked: cards ? [...cards.querySelectorAll('.engine-card')].filter((c) => c.querySelector('input:checked')).map(card)[0] ?? null : null,"
-               " value: cards?.querySelector('input[type=radio]:checked')?.value ?? null,"
-               " marked: cards ? [...cards.querySelectorAll('.engine-card')].filter((c) => c.querySelector('.default')).map(card) : [],"
-               " online: cards ? [...cards.querySelectorAll('.engine-card[data-where=online]')].map(card) : [],"
-               " said: document.getElementById('redo-dialog-models-said')?.textContent ?? null,"
-               " says: [...d.querySelectorAll(':scope > .says, :scope > .note')].filter((n) => !n.hidden).map((n) => n.textContent),"
-               " go: [...d.querySelectorAll('.actions button')].map((b) => b.textContent.trim())}")
+# « Refaire… »'s dialog (D225): Settings' two cards by their place, `here` and `online`; the one checked, the one marked
+# « Par défaut », the model and the button each says; what it says beside, its actions, and any field typed in.
+REDO_DIALOG = """const d = document.querySelector('dialog.redo-dialog[open]'); if (!d) return null;
+    const text = (e) => (e ? e.textContent.replace(/\\s+/g, ' ').trim() : null);
+    const cards = Object.fromEntries([...d.querySelectorAll('.engine-card')].map((c) => [c.dataset.where, c]));
+    const each = (read) => Object.fromEntries(Object.entries(cards).map(([where, card]) => [where, read(card)]));
+    const where = (selector) => Object.keys(cards).filter((key) => cards[key].querySelector(selector));
+    return { title: text(d.querySelector('h2')), engine: text(d.querySelector('#redo-engine-title')), places: Object.keys(cards),
+      names: each((c) => text(c.querySelector('.name'))), says: each((c) => text(c.querySelector('.where'))), states: each((c) => c.dataset.state),
+      models: each((c) => text(c.querySelector('.model b'))), buttons: each((c) => text(c.querySelector('button'))),
+      free: where('input:enabled'), checked: where('input:checked')[0] ?? null, marked: where('.default'),
+      typed: d.querySelectorAll('input:not([type=radio]), textarea').length, said: document.getElementById('redo-dialog-models-said')?.textContent ?? null,
+      notes: [...d.querySelectorAll(':scope > .says, :scope > .note')].filter((n) => !n.hidden).map(text),
+      go: [...d.querySelectorAll('.actions button')].map(text) };"""
 
 
 # The meeting shown is drawn with what the shell has made, and nothing is being made: no redraw is owed to it.
@@ -327,18 +361,23 @@ def version_back(browser, step: str, place: int = 0) -> None:
     press(browser, f"{step}-made-current-{place}")
 
 
-def redo_choose(browser, name: str) -> None:
-    """The card of that name — its caption, when it has one (D145) — checked in Refaire's dialog, as a click on it."""
-    browser.execute_script("const d = document.querySelector('dialog.redo-dialog[open]');"
-                           " [...d.querySelectorAll('.engine-card')].find((c) => (c.querySelector('label > .caption') ?? c.querySelector('.name')).textContent === arguments[0])"
-                           ".querySelector('input').click()", name)
+def model_used(browser, change: str, model: str) -> None:
+    """A « Changer de modèle » pressed, by its button's id, then a model used, by its id — a file's name, a service's model."""
+    press(browser, change)
+    listed = ("return [...document.querySelectorAll('dialog.model-choice[open] input')].map((i) => i.value)")
+    wait_for(browser, lambda b: b.execute_script(listed), 10)
+    if model not in browser.execute_script(listed):
+        press(browser, "model-choice-others")
+    browser.execute_script("[...document.querySelectorAll('dialog.model-choice[open] input')].find((i) => i.value === arguments[0]).click()", model)
+    press(browser, "model-choice-use")
+    wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "dialog.model-choice"), 3)
 
 
-def redo_pick(browser, step: str, index: int) -> None:
-    """The card at that place checked in Refaire's dialog for a step, opened if it is not: the first « Par défaut »,
-    Settings' own (D122)."""
-    redo_open(browser, step)
-    browser.execute_script("document.querySelectorAll('dialog.redo-dialog[open] .engine-card input')[arguments[0]].click()", index)
+def redo_choose(browser, place: str, model: str | None = None) -> None:
+    """A place's card, `here` or `online`, checked in Refaire's dialog; `model`: chosen first by « Changer de modèle »."""
+    if model is not None:
+        model_used(browser, f"redo-{place}-change", model)
+    browser.execute_script("document.getElementById(arguments[0]).click()", f"redo-engine-{place}")
 
 
 def redo_closed(browser) -> bool:
