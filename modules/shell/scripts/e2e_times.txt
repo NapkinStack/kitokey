@@ -1,7 +1,8 @@
 # Each window scenario's time, in seconds, as a full run said it (scripts/e2e_window.py's « (name: N s) »):
 # what scripts/e2e_shards.py balances the shards by, in main()'s order. Every figure measured on 2026-12-23: the
-# median of those of the last five green full attests that play it (#1831, #1832, #1845, #1829, #1847), but three: redo_adds_a_service and
-# redo_changes_the_model by #1848's two full runs, unsaved_choice_kept by a partial run of #1843, which lengthens it.
+# median of those of the last five green full attests that play it (#1831, #1832, #1845, #1829, #1847), but five: redo_adds_a_service and
+# redo_changes_the_model by #1848's two full runs, unsaved_choice_kept by a partial run of #1843, which lengthens it;
+# voices_by_a_service by D239's first partial run, models_left by one of D241's.
 # A scenario not listed counts as the median.
 model_offered 44.8
 models_listed 14.5
@@ -77,6 +78,9 @@ speakers_by_line 23.6
 voices_number_asked 45.1
 voices_on_the_lines 36.5
 voices_files_asked 107.1
+models_left 13.3
+voices_by_a_service 50.9
+voices_service_chosen 12.9
 waveform_drawn 14.8
 waveform_at_first_opening 7.0
 settings_version 1.3

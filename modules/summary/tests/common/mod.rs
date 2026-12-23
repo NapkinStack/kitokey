@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 use std::{
+    fs,
     io::{BufRead, BufReader, Read, Write},
     net::TcpListener,
     path::Path,
@@ -36,13 +37,22 @@ pub fn ollama(answers: Vec<(&'static str, String)>) -> (String, Receiver<(String
     played(Some(r#"{"version":"0.12.0"}"#), answers)
 }
 
+/// A provider that answers its first requests with these, then takes the next one and never answers it.
+pub fn then_silent(mut answers: Vec<(&'static str, String)>) -> (String, Receiver<(String, String)>) {
+    answers.push((SILENT, String::new()));
+    played(None, answers)
+}
+
+/// The status of an answer that never comes.
+const SILENT: &str = "";
+
 /// `version`: what it answers to `GET /api/version`, without that taking a turn; None, 404 and not handed back.
 pub fn played(version: Option<&'static str>, answers: Vec<(&'static str, String)>) -> (String, Receiver<(String, String)>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}/v1", listener.local_addr().unwrap());
     let (sent, received) = mpsc::channel();
     thread::spawn(move || {
-        let mut turn = 0;
+        let (mut turn, mut held) = (0, Vec::new());
         loop {
             let Ok((stream, _)) = listener.accept() else { return };
             let mut reader = BufReader::new(stream);
@@ -71,6 +81,10 @@ pub fn played(version: Option<&'static str>, answers: Vec<(&'static str, String)
                 turn += 1;
                 answers[(turn - 1).min(answers.len() - 1)].clone()
             };
+            if status == SILENT {
+                held.push(reader);
+                continue;
+            }
             let answer = format!(
                 "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                 body.len()
@@ -127,4 +141,14 @@ pub fn ran(output: Output) -> Output {
         "NOT RUN, so not passed: this system lets no user mount: {said}"
     );
     output
+}
+
+/// What one run left in its own log folder: one file, its lines read as JSON.
+pub fn logged(folder: &Path) -> Vec<serde_json::Value> {
+    let files: Vec<_> = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path()).collect();
+    assert_eq!(files.len(), 1, "{files:?}");
+    let name = files[0].file_name().unwrap().to_string_lossy().into_owned();
+    assert!(name.starts_with("summary.") && name.ends_with(".jsonl"), "{name}");
+    let text = fs::read_to_string(&files[0]).unwrap();
+    text.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
 }

@@ -1,6 +1,7 @@
 //! Settings: shown, saved, the agreement to online services, the minutes' and keyboard's.
 
 use crate::*;
+pub(crate) use kitokey_shell::settings::models_folder;
 
 /// What the agreement page shows before a meeting first leaves for a host (D11's fifth board):
 /// to whom, with which model, and what goes — the transcript, its length and how many words; the
@@ -44,7 +45,7 @@ pub(crate) async fn agreement_shown(shell: State<'_, Shell>, name: String) -> Re
             .ok()
             .map(|context| words(&context))
             .filter(|&n| n > 0),
-        here: llm_here(),
+        here: llm_serving().is_some(),
     })
 }
 
@@ -92,7 +93,7 @@ pub(crate) fn agreed(app: AppHandle, shell: State<'_, Shell>, name: String, host
 #[tauri::command]
 pub(crate) fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
-    if !llm_here() {
+    if llm_serving().is_none() {
         return Err(shell.told(Failure::ModelUnnamed, "Kitokey's own engine has no model here"));
     }
     {
@@ -141,13 +142,17 @@ pub(crate) fn registry_address() -> String {
 /// drawn again with it. Refused, the list held stays; the page says it once, an error the first
 /// time and `false` after (#826). Nothing read, the network away, is said to the log alone. With no key built in nothing is asked (D56).
 #[tauri::command]
-pub(crate) async fn registry_refresh() -> Result<bool, ()> {
+pub(crate) async fn registry_refresh(shell: State<'_, Shell>) -> Result<bool, ()> {
     let address = registry_address();
     let host = registry::host(&address).to_owned();
     let read = tauri::async_runtime::spawn_blocking(move || registry::held().read_again(&address, registry::PUBLIC_KEY)).await;
     match read.unwrap_or_else(|error| registry::ReadAgain::Refused(error.to_string())) {
         registry::ReadAgain::Taken => {
             tracing::info!(host = %host, models = offered().len(), "shell.registry_read");
+            // Minutes that wait for a model the list names no more wait for the one it recommends (D241).
+            for file in shell.llm_waiting.lock().unwrap().values_mut() {
+                *file = llm::written_by((llm::MARKER.into(), file.clone()), &models_folder()).1;
+            }
             Ok(true)
         }
         registry::ReadAgain::Kept => Ok(false),
@@ -180,15 +185,22 @@ pub(crate) struct VoicesModel {
     /// Its own name, the same in every language.
     name: &'static str,
     here: bool,
+    left: Vec<LeftShown>,
 }
 
-/// Here once its two files are.
-fn voices_model() -> VoicesModel {
-    let files = voices_listed().map(|listed| [listed.segmentation, listed.embedding]);
-    let here = |file: &model::Published| models_folder().join(model::file(file)).is_file();
+/// The service chosen for the voices, as Settings show it (D239).
+#[derive(serde::Serialize)]
+pub(crate) struct VoicesNamed {
+    address: String,
+    model: String,
+}
+
+/// Here once its two files are, or those of an entry that left the list (D241).
+fn voices_model(service: bool) -> VoicesModel {
     VoicesModel {
         name: "3D-Speaker CAM++",
-        here: files.as_ref().is_some_and(|files| files.iter().all(here)),
+        here: voices_here().is_some(),
+        left: voices_gone(service),
     }
 }
 
@@ -212,6 +224,9 @@ pub(crate) struct SettingsShown {
     /// The voices step after a transcript, and its question (D202).
     voices: bool,
     voices_model: VoicesModel,
+    /// The service that tells the voices (D239), its key never; and those proposed.
+    voices_service: Option<VoicesNamed>,
+    telling: Vec<providers::Hearing>,
     /// A call another application starts is offered to be recorded (D30).
     offer: bool,
     /// Kitokey starts with the user's session (D32): its entry, as the desktop reads it; on
@@ -236,6 +251,8 @@ pub(crate) struct SettingsShown {
     transcription_provider: Option<String>,
     transcription_model: Option<String>,
     transcription_agreed: Option<String>,
+    /// The service that transcribes no more and was chosen, said until the person chooses again (#1802).
+    transcription_withdrawn: Option<&'static str>,
     models: Vec<Model>,
     /// The short list of models to download, each said by what it is good for (D37).
     offered: Vec<Offered>,
@@ -255,21 +272,23 @@ pub(crate) struct SettingsShown {
     trial: Option<String>,
 }
 
-/// The folder Kitokey keeps its models in: the default model's.
-pub(crate) fn models_folder() -> PathBuf {
-    Settings::default().model.parent().map(PathBuf::from).unwrap_or_default()
-}
-
 /// The model `kitokey-llm` writes with on this computer: the one the person chose, else the recommended one (D224).
 pub(crate) fn llm_chosen(settings: &Settings) -> String {
     let named = settings.minutes_provider.clone().zip(settings.minutes_model.clone());
-    let here = named.filter(|(provider, _)| llm::is_marker(provider)).map(llm::written_by);
-    here.map_or_else(|| llm::model().into(), |(_, model)| model)
+    let here = named
+        .filter(|(provider, _)| llm::is_marker(provider))
+        .map(|named| llm::written_by(named, &models_folder()));
+    here.map_or_else(llm_own, |(_, model)| model)
 }
 
-/// Whether `kitokey-llm`'s model is in Kitokey's models folder (D143).
-pub(crate) fn llm_here() -> bool {
-    models_folder().join(llm::model()).is_file()
+/// The model `kitokey-llm` writes with when none is named, once one is in Kitokey's models folder (D143, D241).
+pub(crate) fn llm_serving() -> Option<String> {
+    llm::serving(&models_folder())
+}
+
+/// The same, or the one it waits for.
+pub(crate) fn llm_own() -> String {
+    llm_serving().unwrap_or_else(|| llm::model().into())
 }
 
 /// How `kitokey-llm` is started: beside Kitokey's program, its model in the models folder, its pid
@@ -281,7 +300,6 @@ pub(crate) fn llm_launch() -> llm::Launch {
         before: Vec::new(),
         pid_file: models.parent().unwrap_or(&models).join(llm::PID_FILE),
         models,
-        ready_within: llm::READY_WITHIN,
         idle_after: llm::IDLE_AFTER,
     }
 }
@@ -339,7 +357,13 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         reminder: settings.reminder,
         single_keys: settings.single_keys,
         voices: settings.voices,
-        voices_model: voices_model(),
+        voices_model: voices_model(settings.voices_provider.is_some()),
+        voices_service: settings
+            .voices_provider
+            .clone()
+            .zip(settings.voices_model.clone())
+            .map(|(address, model)| VoicesNamed { address, model }),
+        telling: providers::telling(),
         offer: settings.offer,
         autostart,
         autostart_offered,
@@ -359,6 +383,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         transcription_provider: settings.transcription_provider.clone(),
         transcription_model: settings.transcription_model.clone(),
         transcription_agreed: settings.transcription_agreed.clone(),
+        transcription_withdrawn: settings.transcription_withdrawn,
         models,
         hearing: providers::hearing(),
         meeting_language: settings.meeting_language.clone(),
@@ -427,11 +452,12 @@ pub(crate) struct Change {
     here: Option<Job>,
 }
 
-/// What an engine is chosen for: to hear a meeting, or to write its minutes.
+/// What an engine is chosen for: to hear a meeting, to tell its voices, or to write its minutes.
 #[derive(serde::Deserialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Job {
     Transcribe,
+    Voices,
     Write,
 }
 
@@ -536,13 +562,14 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
             return Err(shell.told(Failure::ModelAbsent, "no model on this computer"));
         }
         settings.model = model;
-        settings.engine = Engine::Whisper;
+        settings.hear_with(Engine::Whisper);
     }
     if let Some(engine) = change.engine {
-        settings.engine = engine;
+        settings.hear_with(engine);
     }
     match change.here {
         Some(Job::Transcribe) => settings.hear_here(),
+        Some(Job::Voices) => settings.tell_here(),
         // Named by nothing, the minutes are written on this computer (D122).
         Some(Job::Write) => {
             settings.minutes_provider = None;
@@ -565,11 +592,17 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
     if matches!(change.here, Some(Job::Write)) {
         writer_chosen(&shell, &settings);
     }
+    let voices_here = matches!(change.here, Some(Job::Voices));
     let relabelled = settings.language != spoken;
     *shell.settings.lock().unwrap() = settings;
     // Another language, spoken at once: the tray's menu; the window draws itself again (D64).
     if relabelled {
         relabel(&app);
+    }
+    // What the service had not told, no gesture made, is told here as after a start (D239).
+    if voices_here {
+        shell.voices.chosen(None);
+        voices_caught_up(&app);
     }
     // Meetings that waited for the default Whisper model are heard now by SpeechAnalyzer (D42).
     if apple {
@@ -693,6 +726,10 @@ pub(crate) struct MinutesShown {
     llm_here: bool,
     /// Its model absent, as its download is offered (D224).
     llm_offer: Option<LlmOffer>,
+    /// « Recommended », not here, where the model in use left the list: a newer one is available (D241).
+    llm_newer: Option<LlmOffer>,
+    /// The engine's models on this computer that the list names no more.
+    llm_left: Vec<LeftShown>,
     /// The models offered as cards, by place (D224).
     cards: std::collections::BTreeMap<String, Vec<CardShown>>,
     online: Vec<OnlineOffered>,
@@ -719,6 +756,8 @@ pub(crate) async fn minutes_shown(shell: State<'_, Shell>) -> Result<MinutesShow
         llm_provider: llm::MARKER,
         llm_here: models_folder().join(&llm_model).is_file(),
         llm_offer: llm_offer(&llm_model),
+        llm_newer: llm_newer(&settings, &llm_model),
+        llm_left: llm_left(&llm_model, settings.minutes_provider.as_deref()),
         llm_model,
         cards: minutes_cards(),
         provider_local,

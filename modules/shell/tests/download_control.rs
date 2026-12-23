@@ -1,8 +1,12 @@
 //! D222: a model on disk deleted, the model in use giving way to the recommended one, and a service not set up said
 //! « To set up » — what the window's download control and engine cards rest on (D218's screens 8 and 10) —, and the
-//! sidebar's line while the engines arrive drawn by its own rules alone (screen 9).
+//! sidebar's line while the engines arrive drawn by its own rules alone (screen 9). Pressed, the control is its progress
+//! at once, and the time left is this fetch's.
 
-use std::{fs, io, path::Path};
+mod page;
+mod shell_sources;
+
+use std::{fs, io, path::Path, process::Command};
 
 use kitokey_shell::{
     model,
@@ -142,4 +146,66 @@ fn the_sidebars_line_shares_its_class_with_nothing_else() {
         !read("window/draw.js").contains(&format!("\"{class}\"")),
         "the page is given .{class} too"
     );
+}
+
+#[test]
+fn a_fetch_asked_is_taken_before_the_page_is_answered() {
+    // D165: the page reads how far the fetch came as soon as its press is answered. Taken later, by the thread that
+    // fetches, that reading found none on: the button stayed as pressed until the next one, a second and a half after.
+    // Read from the source: the race is not one a test can make happen at will.
+    let shell = shell_sources::shell();
+    for name in ["fetch", "llm_fetch"] {
+        let start = shell.find(&format!("\nfn {name}(")).unwrap_or_else(|| panic!("no fn {name}"));
+        let body = &shell[start..start + shell[start..].find("\n}").unwrap()];
+        let thread = body.find("thread::spawn(").expect("it fetches on a thread of its own");
+        assert!(
+            body.find("taken(").is_some_and(|taken| taken < thread),
+            "{name} leaves its thread to take the fetch:{body}"
+        );
+    }
+}
+
+#[test]
+fn the_time_left_is_measured_on_this_fetch_never_on_the_one_before() {
+    // D143: refused, then asked again: its speed counted from the refused one's start said « environ 23 s » for three.
+    let script = r#"
+// A Windows checkout ends its lines in CRLF.
+const src = require("fs").readFileSync(process.argv[1], "utf8").replace(/\r\n/g, "\n");
+const cut = (from, to = "\n}\n") => { const at = src.indexOf(from), end = src.indexOf(to, at); if (at < 0 || end < 0) throw new Error("no " + from); return src.slice(at, end) + "\n}\n"; };
+const page = new Function("clock", `
+  let makings = null, paintLast = null, lastFetching = null, fetchSpeed = null;
+  const Date = { now: () => clock.now }, document = { getElementById: () => null };
+  const words = { first_got: "bytes", first_got_left: "left" }, size = () => "", length = (seconds) => Math.round(seconds);
+  const fill = (says, ...given) => (says === "left" ? given[2] : says ?? "");
+  ${src.match(/^const shareOf = .*$/m)[0]}
+  ${cut("function measure(")}
+  // Its reading of the fetch, before anything is drawn.
+  ${cut("function paintMakings(", "  paintArriving();")}
+  return (now, held) => {
+    clock.now = now;
+    makings = { model_fetching: held === null ? null : { file: "a", held, bytes: 300 } };
+    const says = {}, part = { style: {} };
+    if (held !== null) measure({ setAttribute() {}, querySelector: () => part }, says, makings.model_fetching);
+    paintMakings();
+    return says.textContent ?? null;
+  };`)({});
+console.log(JSON.stringify(JSON.parse(process.argv[2]).map(([now, held]) => page(now, held))));
+"#;
+    let readings = "[[0,0],[3000,150],[4000,null],[5000,150],[6000,200],[7000,250]]";
+    let Ok(output) = Command::new("node")
+        .args(["-e", script, &page::holding("function measure("), readings])
+        .output()
+    else {
+        // As tests/meter.rs: owed on a CI runner, which carries Node; said elsewhere.
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "node is not there on this CI runner: measure cannot be run"
+        );
+        eprintln!("node is not there: measure is not run");
+        return;
+    };
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let said: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    // 150 left at 50 a second; ended; the next one's bytes alone until its own two seconds: 50 left at 50 a second.
+    assert_eq!(said, serde_json::json!(["bytes", 3, null, "bytes", "bytes", 1]));
 }

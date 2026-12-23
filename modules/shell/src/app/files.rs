@@ -154,7 +154,7 @@ pub(crate) fn meeting_export(shell: State<'_, Shell>, name: String, format: expo
 }
 
 /// Writes the ticked dates at `to` as an `.ics`, by `kitokey-export` (`exporting/v1`'s `ics`, D115): each a
-/// whole day, its title and notes as the page shows them, its UID stable for the meeting and the action.
+/// whole day, its title and notes as the page shows them, its UID stable for the summary and the action.
 #[tauri::command]
 pub(crate) fn dates_ics(shell: State<'_, Shell>, name: String, to: PathBuf, dates: Vec<exporting::Dated>) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;

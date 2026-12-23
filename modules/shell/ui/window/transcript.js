@@ -78,7 +78,7 @@ function actionRows(body, words, at) {
     const row = element("tr");
     if (parts.length === 3 && parts.every((part) => part !== "")) {
       const [what, who, when] = parts;
-      // `place`, the action's row in the minutes from one: the `.ics`'s UID keeps it (D115).
+      // `place`, the action's row in the minutes from one: part of its event's identity in an `.ics` (D115, #1860).
       if (!unsettled(when)) mentioned.push({ what, who: unsettled(who) ? null : who, when, second: time ? Number(time.dataset.second) : null, place: rows.children.length + 1 });
       for (const [text, kind] of [[who, "who"], [what, "what"], [when, "when"]]) {
         // Short, on one line; long, back to the line between words, never pushing the card wider.

@@ -24,9 +24,8 @@ fn a_full_run_plays_the_shards_planned_here() {
     }
 }
 
-/// Shards played on several machines are one run only when each played the commit judged.
-#[test]
-fn a_shard_played_at_another_commit_is_not_judged() {
+/// What `judge` says and ends with, given the commit each shard left — here the one judged, another, or none.
+fn judged(shards: &[(&str, Option<&str>)]) -> (Option<i32>, String) {
     let there = tempfile::tempdir().unwrap();
     let scripts = there.path().join("scripts");
     fs::create_dir(&scripts).unwrap();
@@ -51,20 +50,39 @@ fn a_shard_played_at_another_commit_is_not_judged() {
         "-m",
         "one",
     ]);
-    let shards = there.path().join(".evidence/shards");
-    for (number, commit) in [("0", git(&["rev-parse", "HEAD"])), ("3", "another\n".into())] {
-        fs::create_dir_all(shards.join(number)).unwrap();
-        fs::write(shards.join(number).join("commit"), commit).unwrap();
+    let here = git(&["rev-parse", "HEAD"]);
+    for (number, commit) in shards {
+        let shard = there.path().join(".evidence/shards").join(number);
+        fs::create_dir_all(&shard).unwrap();
+        if let Some(commit) = commit {
+            fs::write(shard.join("commit"), if *commit == "here" { &here } else { *commit }).unwrap();
+        }
     }
     let judged = Command::new("bash")
         .arg(scripts.join("e2e_sharded.sh"))
         .arg("judge")
         .output()
         .unwrap();
-    let said = String::from_utf8_lossy(&judged.stdout);
-    assert_eq!(judged.status.code(), Some(1), "{said}");
+    (judged.status.code(), String::from_utf8_lossy(&judged.stdout).into_owned())
+}
+
+/// Shards played on several machines are one run only when each played the commit judged.
+#[test]
+fn a_shard_played_at_another_commit_is_not_judged() {
+    let (code, said) = judged(&[("0", Some("here")), ("3", Some("another\n"))]);
+    assert_eq!(code, Some(1), "{said}");
     assert!(
         said.starts_with("e2e: FAILED — shard 3 was played at another, judged at "),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_shard_that_does_not_say_its_commit_is_not_judged() {
+    let (code, said) = judged(&[("0", Some("here")), ("3", None)]);
+    assert_eq!(code, Some(1), "{said}");
+    assert!(
+        said.starts_with("e2e: FAILED — shard 3 was played at a commit it does not say, judged at "),
         "{said}"
     );
 }

@@ -18,14 +18,14 @@ fn writer_of(settings: &Settings, folder: &Path, chosen: Option<(String, String)
     // Said confidential: on this computer alone, whatever was named (D60, D219).
     let marked = confidential::marked(folder);
     let wanted = if marked {
-        confidential::writer(wanted, llm_here())
+        confidential::writer(wanted, llm_serving())
     } else if wanted.is_none() {
         // None named: « Auto », on this computer only, when it is ready (D122).
-        engines::writer(None, &engines::writing(llm_here()))
+        engines::writer(None, &engines::writing(llm_serving()))
     } else {
         wanted
     };
-    let wanted = wanted.map(llm::written_by);
+    let wanted = wanted.map(|named| llm::written_by(named, &models_folder()));
     let waited = match &wanted {
         Some((provider, model)) => (llm::is_marker(provider) && llm_offer(model).is_some()).then(|| model.clone()),
         None => marked.then(|| llm::model().to_string()),
@@ -210,7 +210,7 @@ pub(crate) fn write_minutes_from(
             || !providers::local(&provider) && (confidential::marked(&folder) || shell.written_here.lock().unwrap().contains(&folder));
         // Written by `kitokey-llm`: started and checked ready first, held while it writes (D143).
         let engine = (llm::is_marker(&provider) && !here() && !cancel.cancelled())
-            .then(|| shell.llm.address(&model, llm::context_for(&folder, llm::whole(&model))));
+            .then(|| shell.llm.address(&model, llm::context_for(&folder, llm::whole(&model)), &cancel));
         // Its own key for this start, in place of a service's (D220).
         let (address, key) = match &engine {
             Some(Ok((address, held))) => (address.clone(), Some(held.key.clone())),
@@ -244,13 +244,10 @@ pub(crate) fn write_minutes_from(
         };
         let events = match started {
             Ok((making, events)) => {
-                // Said confidential as it started: ended at once.
-                if here() {
-                    making.end();
-                }
                 // Held by its token: cancelled meanwhile, it is stopped at once (D92).
                 cancel.hold(making.stopper());
-                *shell.minuting.lock().unwrap() = Some(making);
+                // Said confidential as it started: ended at once.
+                summarising::hold(&shell.minuting, making, here);
                 events
             }
             Err(_) if cancel.cancelled() => {

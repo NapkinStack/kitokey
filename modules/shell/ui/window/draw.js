@@ -1,5 +1,7 @@
 "use strict";
 let words = null;
+// The names the signed list gives its models, by their ids (D241): `modelSaid`'s.
+let modelNames = {};
 
 // What the last save on the settings' page could not do, for the page drawn after it.
 let notSaved = null;
@@ -128,7 +130,7 @@ function placeOf() {
   // The controls with an id before it in the page, nearest first: where the focus goes when it is gone and no
   // box of its own is found (WAI-ARIA APG: content removed, the focus to its logical predecessor; #944).
   const page = control.closest("#meeting, #settings");
-  const controls = page ? [...page.querySelectorAll(FOCUSABLE)].filter((one) => one.id) : [];
+  const controls = page ? [...page.querySelectorAll(FOCUSABLE)].filter((one) => one.id && one.checkVisibility()) : [];
   // By the page's order, not the list's: a control focusable by script alone — a fetch's progress (D165) — is in no list.
   place.before = controls.filter((one) => one !== control && one.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING)
     .slice(-3).reverse().map((one) => one.id);
@@ -137,20 +139,21 @@ function placeOf() {
 // Drawn again at the same address: the focus back on the same control — or, removed, on the first one
 // in the nearest box left that holds one, else on the control before it —, the page where it was. A focus
 // the user moved meanwhile stays.
+// Shown is `checkVisibility()`: WebKitGTK gives a control in a folded <details> a client rect, and its focus() does nothing.
 function placeBack(place) {
   if (place.address === null || place.address !== location.hash) return;
   if (place.id !== null && (document.activeElement === null || document.activeElement === document.body)) {
     const same = document.getElementById(place.id);
     // Disabled, a control takes no focus: as good as gone.
-    let target = same?.getClientRects().length && !same.disabled ? same : null;
+    let target = same?.checkVisibility() && !same.disabled ? same : null;
     for (const id of place.near) {
       if (target) break;
-      target = [...(document.getElementById(id)?.querySelectorAll(FOCUSABLE) ?? [])].find((control) => control.getClientRects().length) ?? null;
+      target = [...(document.getElementById(id)?.querySelectorAll(FOCUSABLE) ?? [])].find((control) => control.checkVisibility()) ?? null;
     }
     // No box of its own holds one: the control before it in the page (« Garder … jours » gone, its list).
-    target ??= place.before.map((id) => document.getElementById(id)).find((one) => one?.getClientRects().length && !one.disabled) ?? null;
+    target ??= place.before.map((id) => document.getElementById(id)).find((one) => one?.checkVisibility() && !one.disabled) ?? null;
     // None left to take it: the nearest box still there, focused itself — never the page's start.
-    target ??= place.near.map((id) => document.getElementById(id)).find((box) => box?.getClientRects().length) ?? null;
+    target ??= place.near.map((id) => document.getElementById(id)).find((box) => box?.checkVisibility()) ?? null;
     // A box — the one focused before, drawn anew, too — takes the focus by script alone.
     if (target && !target.matches(FOCUSABLE) && !target.hasAttribute("tabindex")) target.tabIndex = -1;
     target?.focus({ preventScroll: true });
@@ -263,6 +266,7 @@ async function draw(mine, again) {
   const listing = await window.__TAURI__.core.invoke("listed");
   if (mine !== drawing) return;
   words = listing.words;
+  modelNames = listing.model_names;
   takeAppearance(listing.appearance);
   show(listing);
   const wanted = location.hash.match(/^#\/meeting\/(.+)$/);

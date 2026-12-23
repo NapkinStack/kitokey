@@ -12,7 +12,7 @@ use std::{
 
 use kitokey_shell::{
     llm::{self, Engine, Launch},
-    registry, settings,
+    registry, settings, words,
 };
 
 /// Not a test of its own: the engine, which writes its arguments beside its model and answers it is ready.
@@ -62,6 +62,23 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
     let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
     let signature = minisign::sign(None, &pair.sk, list.as_bytes(), None, None).unwrap().to_string();
     std::fs::write(&kept, format!("{}\n{list}", signature.trim_end())).unwrap();
+    // What an earlier list said of a model this one does not name (D241), and of the third before it needed a later engine.
+    let mut left = serde_json::from_str::<serde_json::Value>(&list).unwrap()["llm"][0].clone();
+    left["address"] = "https://huggingface.co/other/minutes/resolve/main/left.gguf".into();
+    left["sampling"] = serde_json::json!({ "temperature": 0.6 });
+    let mut earlier = serde_json::from_str::<serde_json::Value>(&list).unwrap()["llm"][2].clone();
+    earlier.as_object_mut().unwrap().remove("engine");
+    earlier["name"] = "Minutes two".into();
+    // And of one whose engine this build cannot read, since it was named without any.
+    let mut readable = earlier.clone();
+    readable["address"] = "https://huggingface.co/other/minutes/resolve/main/unread.gguf".into();
+    let mut unread = readable.clone();
+    unread["engine"] = "b13000".into();
+    std::fs::write(
+        kept.with_extension("known"),
+        serde_json::json!({ "llm": [left, earlier, unread, readable] }).to_string(),
+    )
+    .unwrap();
     // The logs' level is read before the list is begun, from settings that name the model written with.
     let settings = folder.path().join("settings.toml");
     let named = format!(
@@ -74,9 +91,31 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
 
     // The largest recommended needs a later engine: the next one is this computer's, and the one written with.
     assert_eq!(llm::model(), "minutes-1.gguf");
-    let named = |model: &str| llm::written_by((llm::MARKER.into(), model.into())).1;
+    let named = |model: &str| llm::written_by((llm::MARKER.into(), model.into()), folder.path()).1;
     assert_eq!(named("minutes-0.gguf"), "minutes-0.gguf");
     assert_eq!(named("minutes-2.gguf"), "minutes-1.gguf", "never the one a later engine runs");
+    // Alone on disk, it is as if no model were there: the one to download is waited for. It can still be deleted.
+    std::fs::write(folder.path().join("minutes-2.gguf"), b"GGUF").unwrap();
+    assert_eq!(llm::serving(folder.path()), None);
+    assert_eq!(named("minutes-2.gguf"), "minutes-1.gguf");
+    assert!(llm::usable(folder.path()).is_empty());
+    std::fs::write(folder.path().join("minutes-0.gguf"), b"GGUF").unwrap();
+    assert_eq!(
+        llm::files(folder.path()),
+        ["minutes-0.gguf"],
+        "the page is told of those it can write with alone"
+    );
+    assert_eq!(llm::unlisted(folder.path()), ["minutes-2.gguf"]);
+    assert_eq!(
+        words::model_said("minutes-2.gguf"),
+        "Minutes two",
+        "it keeps its name, to be deleted by"
+    );
+    // The same of one whose engine this build cannot read: it is not known to run it.
+    std::fs::write(folder.path().join("unread.gguf"), b"GGUF").unwrap();
+    assert_eq!(llm::serving(folder.path()), None);
+    assert!(llm::usable(folder.path()).is_empty());
+    std::fs::remove_file(folder.path().join("unread.gguf")).unwrap();
 
     assert_eq!(llm::whole("minutes-0.gguf"), 32_768);
     assert_eq!(llm::whole("minutes-1.gguf"), llm::WHOLE_CONTEXT);
@@ -87,17 +126,18 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
             .to_vec(),
         models: folder.path().into(),
         pid_file: folder.path().join(llm::PID_FILE),
-        ready_within: Duration::from_secs(20),
         idle_after: Duration::from_secs(300),
     });
     let started = |model: &str| {
         std::fs::write(folder.path().join(model), b"GGUF").unwrap();
-        drop(engine.address(model, 8_192).unwrap());
+        drop(engine.address(model, 8_192, &Default::default()).unwrap());
         std::fs::read_to_string(folder.path().join(model).with_extension("args")).unwrap()
     };
     let common = "-lv 4 --parallel 1 -c 8192 --host 127.0.0.1 --port 0";
     let own = "--reasoning off --temp 0.7 --top-p 0.8 --top-k 20 --min-p 0.0 --presence-penalty 1.5";
     assert_eq!(started("minutes-0.gguf"), format!("{common} {own}"));
     assert_eq!(started("minutes-1.gguf"), common, "nothing said of it: as before");
+    let left = "--reasoning off --temp 0.6";
+    assert_eq!(started("left.gguf"), format!("{common} {left}"), "as its own entry said");
     engine.stop();
 }
