@@ -311,7 +311,8 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
    the board draws it, its accent line kept, turned with the list: the tint alone is under 3:1 (WCAG 1.4.11). */
 @container pane (min-width: 800px) {
   .tabs-beside { display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: var(--sp-6); align-items: start; }
-  .tabs-beside > .tabs { flex-flow: column nowrap; display: flex; gap: 2px; border-bottom: 0; }
+  /* In sight while a long panel scrolls, as GNOME's and the Mac's settings keep theirs. */
+  .tabs-beside > .tabs { flex-flow: column nowrap; display: flex; position: sticky; top: var(--sp-6); gap: 2px; border-bottom: 0; }
   .tabs-beside > .tabs > .tab { height: auto; margin: 0; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-sm); line-height: 1.45; text-align: start; white-space: normal; }
   .tabs-beside > .tabs > .tab[aria-selected="true"] { background: var(--color-tint); box-shadow: inset 2px 0 0 var(--color-accent); }
   .tabs-beside > .tab-panel { padding-top: 0; }

@@ -304,14 +304,14 @@ STORE_SEEDS = {"fr": 1126, "en": 1076}
 # Settings' boxes, in the viewport (D137): each shown control and leaf, and each line of text — a text beside other
 # elements, as in an engine card's hint, has no leaf of its own: its lines are read from its text node.
 STORE_BOXES = ("const boxes = [...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select')))"
-               "  .map(e => { const r = e.getBoundingClientRect(); return {top: r.top, bottom: r.bottom, what: e.textContent.trim() || e.tagName}; });"
+               "  .map(e => { const r = e.getBoundingClientRect(); return {top: r.top, bottom: r.bottom, what: e.textContent.trim() || e.tagName, tab: !!e.closest('[role=tablist]')}; });"
                "for (const walk = document.createTreeWalker(document.getElementById('settings') ?? document.createElement('i'), NodeFilter.SHOW_TEXT); walk.nextNode();) {"
                "  const n = walk.currentNode; if (!n.textContent.trim() || !n.parentElement.offsetParent) continue;"
                "  const range = document.createRange(); range.selectNodeContents(n);"
-               "  for (const r of range.getClientRects()) boxes.push({top: r.top, bottom: r.bottom, what: n.textContent.trim()}); }"
+               "  for (const r of range.getClientRects()) boxes.push({top: r.top, bottom: r.bottom, what: n.textContent.trim(), tab: !!n.parentElement.closest('[role=tablist]')}); }"
                # A control drawn as a card — an engine's option (D219) — is one box whole: an edge through its padding cuts it.
                "for (const e of document.querySelectorAll('#settings .engine-card, #settings button, #settings label')) if (e.offsetParent) {"
-               "  const r = e.getBoundingClientRect(); boxes.push({top: r.top, bottom: r.bottom, what: e.className || e.tagName}); }")
+               "  const r = e.getBoundingClientRect(); boxes.push({top: r.top, bottom: r.bottom, what: e.className || e.tagName, tab: !!e.closest('[role=tablist]')}); }")
 
 
 def png_size(file: Path) -> tuple[int, int]:
@@ -554,7 +554,9 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
                 STORE_BOXES +
                 "const crosses = (y, clear = 0) => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y - clear);"
                 "const tabs = document.querySelector('#settings [role=tablist]');"
-                "const to = Math.min(Math.floor(tabs.getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight - innerHeight);"
+                # In a column the tabs stay in sight whatever the scroll (D246): any scroll keeps them whole, and no edge meets them.
+                "const stays = getComputedStyle(tabs).position === 'sticky'; if (stays) boxes.splice(0, boxes.length, ...boxes.filter(b => !b.tab));"
+                "const to = Math.min(stays ? Infinity : Math.floor(tabs.getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight - innerHeight);"
                 "const clear = y => !crosses(y) && !crosses(y + innerHeight, 8);"
                 "let fits = [...Array(Math.max(0, to + 1)).keys()].find(clear);"
                 # None with the tabs whole — the Mac's 900 points (D140, the coordinator, 2026-12-21) —: the tabs wholly out

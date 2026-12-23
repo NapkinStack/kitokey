@@ -133,6 +133,14 @@ def settings_menu_beside(now: dt.datetime) -> None:
                   " by side in each (D246, #944)",
                   [sides[width][0] for width in sides] == ["vertical", "vertical", "horizontal"] and sides[1080][1] >= 800 > sides[1070][1]
                   and all(pairs and all(top == other for top, other in pairs) for _, _, pairs in sides.values()), sides)
+            browser.set_window_size(1100, 800)
+            wait_for(browser, lambda b: (b.execute_script(MENU) or {}).get("said") == "vertical", 5)
+            browser.execute_script("scrollTo(0, 600)")
+            time.sleep(0.3)
+            scrolled, by = browser.execute_script(MENU), browser.execute_script("return Math.round(scrollY)")
+            check(f"{short}: the panel scrolled, the column of the menu stays whole in the window (D246)",
+                  by == 600 and all(0 <= t[1] and t[3] <= 800 for t in scrolled["tabs"]) and scrolled["panel"][1] < 0, [by, scrolled])
+            browser.execute_script("scrollTo(0, 0)")
             to(browser, "after")
             browser.set_window_size(420, 700)
             wait_for(browser, lambda b: (b.execute_script(MENU) or {}).get("said") == "horizontal", 5)
