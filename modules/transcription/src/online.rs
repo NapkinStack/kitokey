@@ -3,7 +3,7 @@
 //! (`verbose_json`); a service that gives no times is refused, never timed by guess. The key, when
 //! there is one, is sent as a bearer token and written nowhere; nothing of the meeting is logged.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use ureq::http::{Request, Uri};
@@ -72,14 +72,30 @@ pub fn named(address: &str, model: &str, key: Option<&str>) -> Result<(String, S
     Ok((address.to_string(), host, key.map(str::to_string)))
 }
 
-/// One request sent within `patience`, never sent elsewhere nor through a proxy: the status it was
+/// A form of these fields, then of one file, as a request carries it: its type, and its body.
+pub fn form(fields: &[(&str, &str)], name: &str, kind: &str, file: &[u8]) -> (String, Vec<u8>) {
+    let boundary = format!("kitokey-{}-{}", std::process::id(), file.len());
+    let mut body = Vec::with_capacity(file.len() + 1024);
+    for (name, value) in fields {
+        body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n").as_bytes());
+    }
+    body.extend_from_slice(
+        format!("--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: {kind}\r\n\r\n")
+            .as_bytes(),
+    );
+    body.extend_from_slice(file);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    (format!("multipart/form-data; boundary={boundary}"), body)
+}
+
+/// A form (its type, its body) sent once within `patience`, never sent elsewhere nor through a proxy: the status it was
 /// answered with, and its answer when that is JSON. `host` is what a failure calls the service.
 pub fn asked(
-    method: &str,
     uri: &str,
     host: &str,
     key: Option<&str>,
-    body: Option<(&str, &[u8])>,
+    form: &str,
+    body: &[u8],
     patience: Duration,
 ) -> Result<(u16, Option<Value>), Refused> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -91,20 +107,20 @@ pub fn asked(
         .tls_config(tls())
         .build()
         .into();
-    let mut request = Request::builder().method(method).uri(uri);
+    let began = Instant::now();
+    let mut request = Request::post(uri).header("Content-Type", form);
     if let Some(key) = key {
         request = request.header("Authorization", format!("Bearer {key}"));
     }
-    let sent = match body {
-        Some((kind, bytes)) => request
-            .header("Content-Type", kind)
-            .body(bytes)
-            .map_err(ureq::Error::from)
-            .and_then(|request| agent.run(request)),
-        None => request.body(()).map_err(ureq::Error::from).and_then(|request| agent.run(request)),
-    };
+    let sent = request.body(body).map_err(ureq::Error::from).and_then(|request| agent.run(request));
     match sent {
-        Ok(mut response) => Ok((response.status().as_u16(), response.body_mut().read_json().ok())),
+        Ok(mut response) => match response.body_mut().read_json().ok() {
+            // Begun in time, never ended: no answer in time either.
+            None if response.status().is_success() && began.elapsed() >= patience => {
+                refused("provider.too_slow", format!("{host} did not answer in time"))
+            }
+            answer => Ok((response.status().as_u16(), answer)),
+        },
         Err(ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect)) => {
             refused("provider.unreachable", format!("{host} could not be reached in time"))
         }
@@ -188,33 +204,13 @@ impl Service {
             code: None,
             why: format!("the span could not be made ({error})"),
         })?;
-        let boundary = format!("kitokey-{}-{}", std::process::id(), sound.len());
-        let mut body = Vec::new();
-        let mut field = |name: &str, value: &str| {
-            body.extend_from_slice(
-                format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n").as_bytes(),
-            );
-        };
-        field("model", &self.model);
-        field("response_format", "verbose_json");
-        if let Some(language) = language {
-            field("language", language);
-        }
-        if let Some(context) = context {
-            field("prompt", context);
-        }
-        body.extend_from_slice(
-            format!(
-                "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"span.wav\"\r\nContent-Type: audio/wav\r\n\r\n"
-            )
-            .as_bytes(),
-        );
-        body.extend_from_slice(&audio);
-        body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        let mut fields = vec![("model", self.model.as_str()), ("response_format", "verbose_json")];
+        fields.extend(language.map(|language| ("language", language)));
+        fields.extend(context.map(|context| ("prompt", context)));
+        let (form, body) = form(&fields, "span.wav", "audio/wav", &audio);
         // A minute beyond twice the span's length: a service hears faster than the meeting lasted.
         let patience = Duration::from_secs(60) + Duration::from_secs_f64(2.0 * sound.len() as f64 / RATE as f64);
-        let form = format!("multipart/form-data; boundary={boundary}");
-        let (status, answer) = asked("POST", &self.uri, host, self.key.as_deref(), Some((&form, &body)), patience)?;
+        let (status, answer) = asked(&self.uri, host, self.key.as_deref(), &form, &body, patience)?;
         if status != 200 {
             let answer = answer.unwrap_or_default();
             // Refused without saying why: the likeliest cause, a model without times.
@@ -254,7 +250,7 @@ impl Service {
 /// the window: its controls and spaces collapsed, the marks that reorder or hide text (bidi
 /// overrides and isolates, zero widths) taken out, at most 200 characters — it is the service's
 /// text, never trusted to be short or plain.
-fn said(answer: &Value) -> Option<String> {
+pub fn said(answer: &Value) -> Option<String> {
     let message = answer["error"]["message"].as_str().or_else(|| answer["error"].as_str())?;
     let hidden = |c: &char| matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}');
     let message: String = message.chars().filter(|c| !hidden(c)).collect();

@@ -110,3 +110,19 @@ license = "ISC"
 start = "Copyright 2018 Trent Clarke."
 end = "CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE."
 checksum = "14a67430aef942ebaf72deed89a78834d1725f7c99ebf5cbbad2585a44adeec5"
+
+# libflac-sys builds libFLAC into the voices program, without libogg: its notices are its own LICENSE
+# and Xiph.Org's file, and nothing else of its sources — not their C files, which carry the same
+# notice in comments, nor FLAC's GPL and LGPL texts, for programs and plugins it does not build.
+[libflac-sys.clarify]
+license = "BSD-3-Clause"
+
+[[libflac-sys.clarify.files]]
+path = "LICENSE"
+license = "BSD-3-Clause"
+checksum = "85b7daebe41ecc11f8cfd5fce1f654a73fdadec09f89fd61a9e0b2e3409865eb"
+
+[[libflac-sys.clarify.files]]
+path = "flac/COPYING.Xiph"
+license = "BSD-3-Clause"
+checksum = "7866ee98760fc1f0156b4fe6bf530257e02be487ab3fd94e2b63799dd32d6b2c"
