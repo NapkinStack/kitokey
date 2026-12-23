@@ -872,6 +872,9 @@ fit = runpy.run_path(os.path.join(os.path.dirname(sys.argv[1]), "scripts", "minu
 counted = {name: fit["tokens_at_most"]("\n".join(fit[name])) for name in ("SAID", "FIGURES")}
 check("a request's tokens are counted at Qwen3's own count or up to 1.5 times it, words and figures (#1805)",
       150 <= counted["SAID"] <= 225 and 124 <= counted["FIGURES"] <= 186, counted)
+lasting = {name: len(lines) * fit["LASTS"] for name, lines in fit["MEETINGS"].items()}
+check("each meeting asked is under the 30 minutes from which its minutes are asked in two halves (#1805, #1437)",
+      max(lasting.values()) < 30 * 60, lasting)
 print("test: passed" if not failed else "test: FAILED")
 sys.exit(failed)
 PY

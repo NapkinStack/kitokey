@@ -85,6 +85,9 @@ MEETINGS = {
     "one-word lines": [WORDS[at % len(WORDS)] for at in range(1380)],
     "lines of figures": [FIGURES[at % len(FIGURES)] for at in range(370)],
 }
+# How long a line lasts, in seconds. From 30 minutes on, kitokey-summary asks an engine a meeting in two halves (#1437), each
+# shorter than what the context is sized for: every meeting here is under that, so asked whole, the longest request there is.
+LASTS = 1.0
 
 
 def write(folder: pathlib.Path, lines: list[str]) -> None:
@@ -95,8 +98,8 @@ def write(folder: pathlib.Path, lines: list[str]) -> None:
     written = [{"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "invented", "language": "fr", "context": None}]
     for at, text in enumerate(lines):
         speaker, track = (("me", "local"), ("others", "remote"))[at % 2]
-        written.append({"type": "segment", "speaker": speaker, "track": track, "voice": None, "start": at * 5.0, "end": at * 5.0 + 4, "text": text})
-    written.append({"type": "complete", "duration": len(lines) * 5.0})
+        written.append({"type": "segment", "speaker": speaker, "track": track, "voice": None, "start": at * LASTS, "end": (at + 1) * LASTS, "text": text})
+    written.append({"type": "complete", "duration": len(lines) * LASTS})
     (folder / "transcript.jsonl").write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in written), encoding="utf-8")
 
 
