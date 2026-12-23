@@ -3,3 +3,7 @@
 # scripts/fetch-sherpa-onnx.sh fills it.
 [env]
 SHERPA_ONNX_ARCHIVE_DIR = { value = ".archives", relative = true }
+# libFLAC asks for CMake 3.12...3.31, so CMake picks the MSVC runtime from CMAKE_MSVC_RUNTIME_LIBRARY, by default the
+# DLL's, and not from the /MT cmake-rs passes: under `+crt-static`, as sherpa-onnx's library asks, the program fails to
+# link (`__imp_fputws`, LNK2019). As capture's own; read by cmake-rs for this target only.
+CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc = { value = "cmake/msvc-runtime.cmake", relative = true }
