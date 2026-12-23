@@ -207,6 +207,7 @@ def voices_by_a_service(now: dt.datetime) -> None:
         shot_themed(browser, "d239-failed-en-dark", "dark")
         press(browser, "voices-here")
         offered = wait_for(browser, lambda b: b.find_elements(By.ID, "voices-fetch"), 10)
-        got = [browser.execute_script(line), browser.execute_script("return document.getElementById('voices-fetch')?.textContent.trim() ?? null"), runs()]
+        got = [browser.execute_script(line), browser.execute_script(
+            "return ['voices-fetch', 'voices-fetch-from'].map((id) => document.getElementById(id)?.textContent.trim() ?? '')"), runs()]
         check("« On this computer », the voices' files not here: they are offered first with their size, nothing started",
-              offered and "Download the voices engine once." in (got[0] or "") and "MB" in (got[1] or "") and got[2] == [(kept, True)], got)
+              offered and "Download the voices engine once." in (got[0] or "") and got[1][0] == "Download" and "MB" in got[1][1] and got[2] == [(kept, True)], got)
