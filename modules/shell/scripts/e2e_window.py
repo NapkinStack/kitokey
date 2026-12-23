@@ -41,13 +41,13 @@ from e2e.palette import dates_mentioned, palette_used
 from e2e.player import cloud_chip_left, player_drawn, player_when_it_plays, ring_on_row, waveform_at_first_opening, waveform_drawn
 from e2e.pointer import press_on_the_page_left
 from e2e.previous import previous_summary_back, previous_transcript_back, versions_kept, versions_tidied
-from e2e.redo import redo_choice_starts_nothing, redo_from_the_bar, redo_offers_the_services_models, redo_says_what_follows, redo_says_what_is_wrong
+from e2e.redo import redo_adds_a_service, redo_changes_the_model, redo_choice_starts_nothing, redo_from_the_bar, redo_offers_the_services_models, redo_says_what_follows, redo_says_what_is_wrong
 from e2e.report import FAILED, section, timed
 from e2e.search import actions_rows, found_by_what_was_said, titled_from_highlight
 from e2e.sending import sent_on_the_word
 from e2e.services import destinations_kept, example_tried, key_kept_to_its_host, service_named, summary_sent
 from e2e.settings import app_language, appearance_chosen, meeting_language, settings_folded, settings_narrow_without_model, settings_tabbed, settings_version, text_size_kept, unsaved_choice_kept, zoomed_with_keys
-from e2e.settings_engines import bar_offers_no_engine_nor_language, disclosures_alike, engine_cards_drawn, fields_ringed, settings_engine_cards
+from e2e.settings_engines import bar_offers_no_engine_nor_language, disclosures_alike, fields_ringed, settings_engine_cards
 from e2e.settings_models import minutes_model_cards
 from e2e.settings_saved import settings_saved_at_once
 from e2e.silence import nothing_silent
@@ -166,6 +166,8 @@ def main() -> int:
     microphone_rollback(now)
     redo_choice_starts_nothing(now)
     redo_offers_the_services_models(now)
+    redo_adds_a_service(now)
+    redo_changes_the_model(now)
     models_on_the_page(now)
     unsaved_choice_kept(now)
     key_kept_to_its_host(now)
@@ -205,7 +207,6 @@ def main() -> int:
     bar_offers_no_engine_nor_language(now)
     formats_redone(now)
     formats_managed(now)
-    engine_cards_drawn(now)
     settings_engine_cards(now)
     minutes_model_cards(now)
     fields_ringed(now)

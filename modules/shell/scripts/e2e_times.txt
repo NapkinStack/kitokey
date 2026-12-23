@@ -60,6 +60,8 @@ microphone_latest_answer 2.7
 microphone_rollback 4.9
 redo_choice_starts_nothing 6.5
 redo_offers_the_services_models 13.9
+redo_adds_a_service 11.4
+redo_changes_the_model 3.6
 models_on_the_page 2.5
 unsaved_choice_kept 2.1
 key_kept_to_its_host 16.0
@@ -98,7 +100,6 @@ bar_opened 112.0
 bar_offers_no_engine_nor_language 2.9
 formats_redone 12.3
 formats_managed 23.9
-engine_cards_drawn 1.0
 settings_engine_cards 5.7
 fields_ringed 17.8
 disclosures_alike 1.2

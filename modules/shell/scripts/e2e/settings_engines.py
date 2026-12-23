@@ -8,7 +8,7 @@ from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import LAYOUT_AUDIT, axe_violations, rings_in, shot, shot_themed, tokens
+from e2e.look import axe_violations, rings_in, shot, shot_themed, tokens
 from e2e.page import choose, press, tab_for, technical
 from e2e.report import check
 from e2e.standins import LLM_MARKER, LLM_MODEL, WORK, own_engine
@@ -19,147 +19,9 @@ VOICES_FILES = [entry["address"].rsplit("/", 1)[1] for entry in
                 (json.loads((Path(__file__).resolve().parents[2] / "registry/models.json").read_text())["voices"][0][part] for part in ("segmentation", "embedding"))]
 
 
-def engine_cards_drawn(now: dt.datetime) -> None:
-    """CS. D122: a meeting's engine cards, as « Refaire… » draws them until D225: a fieldset per job, its legend the job, a
-    native radio per card in its label, its state on the card (ready, to download), « Par défaut » on the first; a
-    confidential meeting offered no online engine; each choice said to its caller with the card's state. Drawn by
-    engineCards() itself, from models_offered."""
-    print("CS. a meeting's engine cards: one structure, Settings' own first, its state on the card, no online engine for a confidential meeting (D122)")
-
-    meetings = WORK / "engine-cards"
-    session(meetings / "2026-11-26_10-00", now - dt.timedelta(hours=2), 30, {"local.wav": 1000})
-    session(meetings / "2026-11-26_11-00", now - dt.timedelta(hours=1), 30, {"local.wav": 1000})
-    (meetings / "2026-11-26_11-00" / "confidential").write_bytes(b"")
-    service = {"name": "OpenRouter", "address": "https://openrouter.ai/api/v1", "models": ["mistralai/mistral-small"]}
-    # Each group drawn by engineCards() into the page, from the shell's own answer; each choice its
-    # caller is told, recorded.
-    mount = """
-        const done = arguments[arguments.length - 1]; const service = arguments[0];
-        (async () => {
-          const core = window.__TAURI__.core;
-          const meeting = await core.invoke('models_offered', { name: '2026-11-26_10-00' });
-          const kept = await core.invoke('models_offered', { name: '2026-11-26_11-00' });
-          const host = document.createElement('div'); host.id = 'cs-cards'; document.body.append(host);
-          window.csTold = [];
-          const draw = (key, options) => {
-            const cards = engineCards({ words, ...options });
-            cards.box.dataset.cs = key;
-            cards.onChange((told) => window.csTold.push([key, told.value, told.state]));
-            host.append(cards.box);
-          };
-          draw('meeting-write', { job: 'write', offered: meeting, services: [service] });
-          draw('meeting-transcribe', { job: 'transcribe', offered: meeting, services: [] });
-          draw('confidential-write', { job: 'write', offered: kept, services: [service] });
-          return [meeting.auto_writing.model, meeting.auto_hearing.bytes];
-        })().then(done, (why) => done(String(why)));"""
-    # One structure, read the same way in every group: the e2e's one reader of the card.
-    read = """
-        const box = document.querySelector(`fieldset[data-cs="${arguments[0]}"]`);
-        if (!box) return null;
-        return { job: box.dataset.job, legend: box.querySelector(':scope > legend')?.textContent ?? null,
-          cards: [...box.children].filter((c) => c.classList.contains('engine-card')).map((c) => {
-            const radio = c.querySelector(':scope > label > input[type=radio]');
-            return { engine: c.dataset.engine, job: c.dataset.job, state: c.dataset.state, at: c.dataset.where,
-              name: c.querySelector(':scope > label .name')?.textContent ?? null,
-              where: c.querySelector(':scope > label .where')?.textContent ?? null,
-              said: c.querySelector(':scope > label .state')?.textContent ?? null,
-              marked: c.querySelector(':scope > label .default') !== null,
-              details: c.querySelector(':scope > details > summary') !== null,
-              radio: radio ? [radio.name, radio.value, radio.checked, radio.disabled] : null };
-          }) };"""
-    # A data folder of the scenario's own: the Whisper models here are what it puts there, never what an
-    # earlier scenario of the run left in the shared one (the attest of a09a184 found the default model
-    # there, fetched by another scenario).
-    data = WORK / "data-engine-cards"
-    # Kitokey's own engine's model there (D219): « Auto » ready to write.
-    window = Window(meetings, "fr_FR.UTF-8", 'reminder = false\n', env=own_engine(data))
-    models = data / "kitokey" / "models"
-    with window as browser:
-        wait_for(browser, lambda b: b.execute_script("return typeof words === 'object' && words !== null"), 10)
-        auto = browser.execute_async_script(mount, service)
-        check("the groups drawn by engineCards(), from models_offered", isinstance(auto, list), auto)
-        cards = {key: browser.execute_script(read, key) for key in ("meeting-write", "meeting-transcribe", "confidential-write")}
-        every = [card for key in cards if cards[key] for card in cards[key]["cards"]]
-        groups = [{card["radio"][0] for card in cards[key]["cards"]} for key in cards if cards[key]]
-        check("each group its own radios: one name in a group, none shared between two",
-              all(len(names) == 1 for names in groups) and len(set().union(*groups)) == len(groups), groups)
-        check("one structure in every group: a fieldset per job, its legend, a native radio in each card's label, its state on the card, « Détails » behind",
-              all(cards.values()) and all(c["legend"] for c in cards.values()) and every
-              and all(card["radio"] and card["radio"][0].startswith(f"engine-{card['job']}-") and not card["radio"][3] and card["name"] and card["state"] in ("ready", "download", "setup")
-                      and card["at"] in ("here", "online") and card["said"] and card["details"] for card in every),
-              cards)
-        write = cards["meeting-write"]["cards"]
-        check("a meeting that chose none, Settings naming no writer: « Auto » first, marked « Par défaut » and chosen, ready with Kitokey's own engine's model here, said on its card, its place said, no model named (D145, D219)",
-              write[0]["engine"] == "auto" and write[0]["radio"][1:3] == ["", True] and write[0]["state"] == "ready" and write[0]["at"] == "here"
-              and write[0]["where"] == "Sur cet ordinateur" and write[0]["said"] == "Prêt"
-              and [c["marked"] for c in write] == [True, False, False],
-              write)
-        check("then Kitokey's own engine, on this computer, and the service set up, online — no other engine of this computer (D219)",
-              [c["engine"] for c in write[1:]] == ["local", "service"] and [c["at"] for c in write[1:]] == ["here", "online"],
-              write)
-        # Kitokey's own engine's marker is the address of no server: behind « Détails », its model and size alone — « Auto » or
-        # named by Settings, the first card (D145, D219). Built aside, never put in the page.
-        shown = browser.execute_async_script("""
-            const done = arguments[arguments.length - 1];
-            window.__TAURI__.core.invoke('models_offered', { name: '2026-11-26_10-00' }).then((meeting) => {
-              const own = { ...meeting, minutes_provider: meeting.auto_writing.provider, minutes_model: meeting.auto_writing.model };
-              const built = [meeting, own].map((offered) => engineCards({ words, job: 'write', offered, services: [] }).box);
-              done(built.map((box) => [...box.querySelectorAll('.engine-card')].map((card) => card.querySelector(':scope > details')?.textContent ?? '')));
-            }).catch((why) => done(String(why)));""")
-        check("no engine card's « Détails » shows Kitokey's own engine's marker, the address of no server: its model, behind it (D145, D219)",
-              isinstance(shown, list) and all(any(LLM_MODEL in text for text in group) for group in shown)
-              and not any(LLM_MARKER in text for group in shown for text in group),
-              shown)
-        # The writing cards drawn again in a dialog, as Refaire draws them, so that the layout audit (D157) reads them as it reads that
-        # dialog: none of the text a card draws over another, its spans measured too.
-        browser.execute_script("""
-            const dialog = document.createElement('dialog'); dialog.className = 'dialog redo-dialog'; dialog.id = 'cs-audit';
-            const copy = document.querySelector('#cs-cards [data-cs="meeting-write"]').cloneNode(true);
-            // A group of its own: radios sharing a name in one document are one group, and the copy's checked one would
-            // uncheck the first's.
-            for (const radio of copy.querySelectorAll('input[type=radio]')) radio.name += '-audit';
-            dialog.append(copy);
-            document.body.append(dialog); dialog.showModal();
-            // Its pop ended before it is measured: from opacity 0, its first frame is what the audit leaves out (#1713).
-            dialog.getAnimations({ subtree: true }).forEach((a) => a.finish());""")
-        audit = browser.execute_script(LAYOUT_AUDIT)
-        browser.execute_script("const d = document.getElementById('cs-audit'); d.close(); d.remove()")
-        check("the writing cards: the layout audit finds nothing drawn over anything else nor a card's part out of line"
-              " with its siblings' (D157)",
-              audit["boxes"] > 0 and not audit["overlaps"] and not audit["cards"],
-              {"boxes": audit["boxes"], "overlaps": audit["overlaps"], "cards": audit["cards"]})
-        hear = cards["meeting-transcribe"]["cards"]
-        check("to transcribe, no Whisper model in the scenario's folder: « Auto » the default one, to download at its size",
-              hear[0]["engine"] == "auto" and hear[0]["state"] == "download" and hear[0]["said"] == "À télécharger · 874 Mo".replace(" ", " ")
-              and hear[0]["radio"][2] and isinstance(auto, list) and auto[1] == 874_188_075,
-              hear)
-        (models / "ggml-large-v3-turbo-q8_0.bin").write_bytes(b"\0" * 16)
-        browser.execute_async_script("""
-            const done = arguments[arguments.length - 1];
-            window.__TAURI__.core.invoke('models_offered', { name: '2026-11-26_10-00' }).then((offered) => {
-              const cards = engineCards({ words, job: 'transcribe', offered, services: [] });
-              cards.box.dataset.cs = 'meeting-transcribe-here';
-              document.getElementById('cs-cards').append(cards.box);
-              done(true);
-            }, (why) => done(String(why)));""")
-        here = (browser.execute_script(read, "meeting-transcribe-here") or {"cards": []})["cards"]
-        check("then the default Whisper model put in the scenario's folder: « Auto » ready, said « Prêt », its place said, no model named (D145)",
-              here and here[0]["engine"] == "auto" and here[0]["state"] == "ready" and here[0]["said"] == "Prêt"
-              and here[0]["where"] == "Sur cet ordinateur",
-              here[:1])
-        kept = cards["confidential-write"]["cards"]
-        check("a confidential meeting is offered no online engine (D60)", kept and all(c["at"] == "here" for c in kept), kept)
-        # Each card chosen in turn, as a click on its radio: its caller told the card's value and state.
-        browser.execute_script("""for (const box of document.querySelectorAll('#cs-cards fieldset'))
-            for (const radio of box.querySelectorAll('input[type=radio]')) radio.click();""")
-        told = browser.execute_script("return window.csTold")
-        expected = [[key, card["radio"][1], card["state"]] for key in cards for card in cards[key]["cards"] if not card["radio"][2]]
-        check("each choice tells its caller the card's value and its state, once", sorted(map(tuple, told)) == sorted(map(tuple, expected)), (told, expected))
-
-
 def disclosures_alike(now: dt.datetime) -> None:
-    """DS. D156, criterion 2 (design audit F5): every `details > summary` — an engine card's « Détails », read in the
-    gallery (Settings' cards have none since D223), « Détails de la réunion » on a meeting's page — leads with the same disclosure glyph, Lucide's chevron, the browser's
+    """DS. D156, criterion 2 (design audit F5): every `details > summary` — « Détails de la réunion » on a
+    meeting's page, none in Settings since D223 — leads with the same disclosure glyph, Lucide's chevron, the browser's
     marker gone; Settings' sections 16 px apart in each tab (v5: `p-settings`, GNOME's boxed lists). In French."""
     print("DS. One disclosure glyph in Settings and on a meeting's page; Settings' sections 16 px apart (D156)")
     meetings = WORK / "disclosures"
@@ -193,12 +55,9 @@ def disclosures_alike(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-details"), 10)
         tab_for(browser, "meeting-details")
         on_page = browser.execute_script(summaries)
-        browser.execute_script("location.hash = '#/gallery'")
-        wait_for(browser, lambda b: b.execute_script("return !!document.querySelector('#gallery .engine-card details')"), 10)
-        in_gallery = browser.execute_script(summaries)
-        seen = in_settings + on_page + in_gallery
-        check("every details > summary, an engine card's and « Détails de la réunion », leads with the one disclosure glyph, no marker of the browser's (D156)",
-              bool(in_gallery) and any(where == "meeting-details-summary" for where, *_ in on_page)
+        seen = in_settings + on_page
+        check("no details > summary in Settings; « Détails de la réunion » leads with the one disclosure glyph, no marker of the browser's (D156)",
+              in_settings == [] and any(where == "meeting-details-summary" for where, *_ in on_page)
               and all(glyph == "glyph disclosure" and tag == "svg" and shown != "list-item" for _, glyph, tag, shown in seen), seen)
 
 
@@ -508,10 +367,13 @@ def settings_engine_cards(now: dt.datetime) -> None:
             browser.execute_script("document.getElementById(arguments[0])?.focus()", f"{path}-online")
             keys(browser, Keys.ARROW_LEFT)
             wait_for(browser, lambda b: checked(b, job) == [True, False], 2)
+            # A press the system took back before (a scroll by touch) holds nothing up.
+            browser.execute_script("const c = document.querySelector(arguments[0]); for (const e of ['pointerdown', 'pointercancel']) c.dispatchEvent(new PointerEvent(e, {bubbles: true}))",
+                                   f"#engine-cards-{job} .engine-card")
             keys(browser, Keys.TAB)
             gone = wait_for(browser, lambda b: not kept() and checked(b, job) == [True, False], 5)
             at = browser.execute_script("return document.activeElement?.id ?? null")
-            check(f"{path}: ← to « On this computer », then Tab to the card's button: saved, no service named in settings.toml, the focus on « Change model » (#1592)",
+            check(f"{path}: ← to « On this computer », a press taken back, then Tab to the card's button: saved, no service named in settings.toml, the focus on « Change model » (#1592)",
                   gone and f"{path}_model" not in written() and at == f"{path}-change", [at, written()])
             # Clicked: the same, at once. The service named again in the file first.
             window.file.write_text("reminder = false\n" + chosen)

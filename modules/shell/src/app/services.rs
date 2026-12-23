@@ -2,32 +2,21 @@
 
 use crate::*;
 
-/// A service set up for the summary, with every model it lists (D96).
+/// A service set up for the transcription, with every model it lists (D96).
 #[derive(serde::Serialize)]
 pub(crate) struct ServiceOffered {
-    /// As Settings name it: OpenRouter, OpenAI, Mistral.
-    name: &'static str,
     address: String,
     models: Vec<String>,
 }
 
-/// The services Refaire offers beyond Settings' own (D96): those that write the summary, those
-/// that transcribe.
-#[derive(serde::Serialize, Default)]
-pub(crate) struct ServicesOffered {
-    minutes: Vec<ServiceOffered>,
-    transcription: Vec<ServiceOffered>,
-}
-
-/// What Refaire offers beyond Settings' own (D96): each online service whose key is kept — the
-/// summary's under its host, the transcription's under its own account —, with every model it
-/// lists; one that does not answer is left out. A meeting said confidential is offered none
-/// (D60). Read off the window's thread: the keyring may ask the user first.
+/// The services « Refaire la transcription » asks the models of (D96, D225): each whose key is kept under the
+/// transcription's own account, with every model it lists; one that does not answer is left out. A meeting said
+/// confidential is offered none (D60). Read off the window's thread: the keyring may ask the user first.
 #[tauri::command]
-pub(crate) async fn services_offered(shell: State<'_, Shell>, name: String) -> Result<ServicesOffered, Told> {
+pub(crate) async fn services_offered(shell: State<'_, Shell>, name: String) -> Result<Vec<ServiceOffered>, Told> {
     let folder = session_folder(&shell, &name)?;
     if confidential::marked(&folder) {
-        return Ok(ServicesOffered::default());
+        return Ok(Vec::new());
     }
     tauri::async_runtime::spawn_blocking(|| {
         let mut hearing: Vec<ServiceOffered> = Vec::new();
@@ -43,7 +32,6 @@ pub(crate) async fn services_offered(shell: State<'_, Shell>, name: String) -> R
             };
             match providers::hearing_models(&service, Some(&key)) {
                 Ok(models) if !models.is_empty() => hearing.push(ServiceOffered {
-                    name: service.name,
                     address: service.address.clone(),
                     models,
                 }),
@@ -51,32 +39,7 @@ pub(crate) async fn services_offered(shell: State<'_, Shell>, name: String) -> R
                 Err(cause) => tracing::warn!(cause = ?cause, "shell.services_unread"),
             }
         }
-        let mut offered: Vec<ServiceOffered> = Vec::new();
-        for service in providers::online() {
-            // One address once: a stand-in may answer for every service.
-            if offered.iter().any(|known| known.address == service.address) {
-                continue;
-            }
-            let Some(host) = providers::host(&service.address) else {
-                continue;
-            };
-            let Some(key) = keys::key(&host).ok().flatten() else {
-                continue;
-            };
-            match providers::service_models(&service.address, false, Some(&key)) {
-                Ok(models) if !models.is_empty() => offered.push(ServiceOffered {
-                    name: service.name,
-                    address: service.address,
-                    models,
-                }),
-                Ok(_) => {}
-                Err(cause) => tracing::warn!(cause = ?cause, "shell.services_unread"),
-            }
-        }
-        ServicesOffered {
-            minutes: offered,
-            transcription: hearing,
-        }
+        hearing
     })
     .await
     .map_err(|error| shell.told(Failure::Unexpected, error))

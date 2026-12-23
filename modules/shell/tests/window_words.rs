@@ -168,21 +168,17 @@ fn the_window_s_words_are_one_object_each_screen_s_keys_its_own() {
     }
 }
 
-/// D223: « Auto » is offered as an engine by neither Settings nor the first run: a meeting's « Refaire… » alone reads its
-/// word, whose cards D225 replaces. The three-card choice, its scopes and its sentences are gone from the page's code.
+/// D223, D225: « Auto » is offered as an engine nowhere: Settings, the first run and a meeting's « Refaire… » draw the same
+/// two cards. The former cards, their three-card choice, its scopes and its sentences are gone from the page's code.
 #[test]
-fn auto_is_offered_as_an_engine_by_a_meetings_redo_alone() {
+fn the_former_engine_cards_are_gone() {
     let cards = include_str!("../ui/engines.js");
     let window = page::script();
-    let (declared, drawn) = (
-        cards.matches("function engineCards({").count(),
-        window.matches("engineCards({").count(),
-    );
-    // The redo dialog, and the gallery's two groups.
-    assert_eq!((declared, drawn, window.matches("engineCards({ job: writing").count()), (1, 3, 1));
-    let auto = |source: &str| source.matches("words.engine_auto").count();
-    assert_eq!((auto(cards), auto(&window)), (1, 0));
     for gone in [
+        "engineCards(",
+        "words.engine_auto",
+        "words.engine_details",
+        "words.engine_yours",
         "scope: \"first\"",
         "scope: \"settings\"",
         "engine_here_says",

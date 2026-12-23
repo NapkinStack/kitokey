@@ -113,7 +113,7 @@ def gallery_shown(now: dt.datetime) -> None:
             first = lambda family: family.split(",")[0].strip().strip('"')
             check(f"{short}, {theme}: the titles in Bricolage Grotesque, loaded; the words in the system's face",
                   faces[0] and first(faces[1]) == "Bricolage Grotesque" and "Bricolage" not in faces[2], faces)
-            # The engine card (`engineCards()`, D122; `placeCards()`, D223): its three states, its groups side by side, each its own.
+            # The engine card (`placeCards()`, D223): its three states, its groups side by side, each its own.
             states = browser.execute_script("return [...document.querySelectorAll('#gallery .engine-card')]"
                                             ".filter((e) => e.getClientRects().length).map((e) => e.dataset.state)")
             check(f"{short}, {theme}: the engine card ready, to download, to set up (D122, D219, D222)",

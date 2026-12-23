@@ -17,7 +17,7 @@ from pathlib import Path
 from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.by import By
 from e2e.look import axe_violations, buttons_fit, fetch_measured, measured_where_asked
-from e2e.page import away, press, redo_choose, redo_closed, redo_open, redo_pick, show_tab
+from e2e.page import away, press, redo_choose, redo_closed, redo_open, show_tab
 from e2e.report import check
 from e2e.settings_models import DIALOG
 from e2e.standins import BY_OWN_ENGINE, LLM_MARKER, LLM_MODEL, WORK, own_engine
@@ -716,20 +716,20 @@ def models_advanced(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
         wait_for(browser, lambda b: b.execute_script(idle), 15)
         got = redo_open(browser, "transcription") or {}
-        check("« Refaire la transcription »: Settings' first, « Par défaut », the meeting's own engine checked (D91, D122)",
-              got.get("marked") == ["Whisper adv settings"] and (got.get("names") or [None])[0] == "Whisper adv settings"
-              and got.get("checked") == "Whisper tiny adv", got)
+        check("« Refaire la transcription »: this computer checked and « Par défaut », the meeting's own model on it (D91, D225)",
+              got.get("marked") == ["here"] and got.get("checked") == "here" and got["models"]["here"] == "Whisper tiny adv", got)
         # Annuler: nothing changed.
-        redo_choose(browser, "Whisper adv settings")
+        redo_choose(browser, "here", model.name)
         press(browser, "redo-dialog-cancel")
         closed = redo_closed(browser)
         check("Annuler: the dialog closed, the meeting's engines as they were",
               closed and own() == {"transcription": {"engine": "whisper", "model": tiny.name}}, own())
-        redo_pick(browser, "transcription", 0)
+        redo_open(browser, "transcription")
+        redo_choose(browser, "here", model.name)
         hearing.unlink(missing_ok=True)
         press(browser, "redo-dialog-do")
         redone = wait_for(None, lambda b: str(model) in read(hearing), 15)
-        check("Refaire with « Par défaut » checked: made again by Settings' model, the meeting's own choice dropped",
+        check("Refaire with Settings' own model chosen: made again by Settings' model, the meeting's own choice dropped",
               redone and own() is None, (read(hearing), own()))
         wait_for(browser, lambda b: b.execute_script(idle), 15)
         # Its minutes first, by Settings' model: then Refaire on them.
@@ -739,10 +739,10 @@ def models_advanced(now: dt.datetime) -> None:
         browser.execute_script("location.hash = '#/'")
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
         got = redo_open(browser, "minutes") or {}
-        check("« Refaire le compte rendu »: Settings' first, « Par défaut » and checked, Kitokey's own engine after it, Settings' never twice (D219)",
-              got.get("marked") == ["Votre serveur"] and got.get("checked") == "Votre serveur"
-              and got.get("names") == ["Votre serveur", "Sur cet ordinateur"], got)
-        redo_choose(browser, "Sur cet ordinateur")
+        check("« Refaire le compte rendu »: Settings' server checked and « Par défaut », nothing leaving this computer, Kitokey's own engine beside it (D225, D219)",
+              got.get("marked") == ["online"] and got.get("checked") == "online" and got.get("free") == ["here", "online"]
+              and got["says"]["online"] == "Rien ne quitte cet ordinateur.", got)
+        redo_choose(browser, "here")
         writing.unlink(missing_ok=True)
         press(browser, "redo-dialog-do")
         wrote = wait_for(None, lambda b: BY_OWN_ENGINE.search(read(writing)), 15)
@@ -750,17 +750,17 @@ def models_advanced(now: dt.datetime) -> None:
               wrote and here not in read(writing) and own() == {"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}}, (read(writing), own()))
         wait_for(browser, lambda b: b.execute_script(idle), 15)
         got = redo_open(browser, "minutes") or {}
-        check("opened again: the meeting's own engine checked, Settings' still first", got.get("checked") == "Sur cet ordinateur" and got.get("marked") == ["Votre serveur"], got)
+        check("opened again: the meeting's own engine checked, « Par défaut » on Settings'", got.get("checked") == "here" and got.get("marked") == ["online"], got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
-        # Its own model on the person's server no longer the one Settings name: neither gone (a local provider is always usable,
-        # meeting_models::applied) nor offered, so no card is its own: « Par défaut » checked, never none (sam's M4 on #1342).
+        # Its own model on the person's server not the one Settings name: a local provider is always usable
+        # (meeting_models::applied), so it is the meeting's, said on its card (sam's M4 on #1342, D225).
         (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": here, "model": "ancien:1b"}}))
         browser.execute_script("location.hash = '#/'")
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
         got = redo_open(browser, "minutes") or {}
-        check("its own model no longer listed: « Par défaut » checked, Settings' first, never no card checked",
-              got.get("checked") == "Votre serveur" and got.get("marked") == ["Votre serveur"] and "ancien" not in " ".join(got.get("names", [])), got)
+        check("its own model on Settings' server: that card checked, the meeting's model said on it, never Settings'",
+              got.get("checked") == "online" and got.get("marked") == ["online"] and got["models"]["online"] == "Ancien 1b", got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
         (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}}))
@@ -828,7 +828,7 @@ def models_advanced(now: dt.datetime) -> None:
         got = redo_open(browser, "transcription")
         full.file.write_text(kept_settings)
         check("Settings unreadable: Refaire's dialog opens all the same, offering what was last read, and says it",
-              bool(got) and got["marked"] == ["Whisper adv settings"] and bool(got["said"]), got)
+              bool(got) and got["marked"] == ["here"] and got["models"]["here"] == "Whisper adv settings" and bool(got["said"]), got)
         if got:
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
@@ -849,7 +849,7 @@ def models_advanced(now: dt.datetime) -> None:
               browser.execute_script("return document.getElementById('meeting-details')?.open") is True, browser.execute_script("return document.getElementById('meeting-details')?.open"))
         got = redo_open(browser, "transcription") or {}
         check("and in Refaire's dialog: « Par défaut » checked, by its role (D145), the model gone said, never silently another",
-              got.get("checked") == "Sur cet ordinateur" and "Whisper adv settings le remplace, sur cet ordinateur" in (got.get("said") or ""), got)
+              got.get("checked") == "here" and got["models"]["here"] == "Whisper adv settings" and "Whisper adv settings le remplace, sur cet ordinateur" in (got.get("said") or ""), got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
         # Both gone: each step's dialog says its own alone (D225, ines' reading of #1814).
@@ -869,14 +869,14 @@ def models_advanced(now: dt.datetime) -> None:
         (meeting / "confidential").write_bytes(b"")
         (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "service", "provider": "https://hears.example/v1", "model": "whisper-1"}}))
         got = redo_open(browser, "transcription") or {}
-        check("confidential, Settings naming a service: no card online, « Par défaut » made here",
-              bool(got.get("names")) and got.get("online") == [] and got.get("marked") == ["Sur cet ordinateur"], got)
+        check("confidential, Settings naming a service: this computer alone to choose, « Par défaut », the other card saying why (D60, D225)",
+              got.get("free") == ["here"] and got.get("marked") == ["here"] and "Réunion confidentielle" in got["says"]["online"] and got["buttons"]["online"] is None, got)
         check("a service the confidential meeting chose: not checked, « Par défaut » is, said unused while confidential",
-              got.get("checked") == "Sur cet ordinateur" and "le service en ligne choisi n’est pas utilisé" in (got.get("said") or ""), got)
+              got.get("checked") == "here" and "le service en ligne choisi n’est pas utilisé" in (got.get("said") or ""), got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
         got = redo_open(browser, "minutes") or {}
-        check("its minutes' dialog: no card online either", bool(got.get("names")) and got.get("online") == [], got)
+        check("its minutes' dialog: this computer alone either", got.get("free") == ["here"] and got.get("checked") == "here", got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
         refused = browser.execute_async_script(
@@ -893,7 +893,7 @@ def models_advanced(now: dt.datetime) -> None:
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
         wait_for(browser, lambda b: b.execute_script(idle), 15)
         got = redo_open(browser, "minutes") or {}
-        check("in English: « Write the summary again », Settings' first, its button naming the making",
-              got.get("title") == "Write the summary again" and got.get("marked") == ["Your server"]
+        check("in English: « Write the summary again », Settings' server « Default », its button naming the making",
+              got.get("title") == "Write the summary again" and got.get("marked") == ["online"] and got["names"]["online"] == "Online service or your server"
               and got.get("go") == ["Cancel", "Write the summary again"], got)
         press(browser, "redo-dialog-cancel")
