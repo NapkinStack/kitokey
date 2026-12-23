@@ -7,7 +7,7 @@ use std::{
     thread,
 };
 
-use kitokey_shell::providers::{ONLINE, hearing, hearing_listed, host, local, service_models};
+use kitokey_shell::providers::{ONLINE, hearing, hearing_listed, hearing_withdrawn, host, local, service_models};
 
 /// A server that answers each request with `body`, as many times as asked.
 fn answering(body: &'static str, times: usize) -> String {
@@ -128,12 +128,26 @@ fn an_address_is_local_exactly_when_kitokey_summary_reads_it_as_this_machine() {
 fn the_services_that_hear_are_the_minutes_own_offered_by_name_with_their_published_models() {
     let offered = hearing();
     let names: Vec<_> = offered.iter().map(|service| service.name).collect();
-    assert_eq!(names, ["OpenRouter", "OpenAI"]);
+    // OpenAI's only model with segments stops on 2027-02-26: it writes the minutes, and transcribes no more (#1802).
+    assert_eq!(names, ["OpenRouter"]);
     assert_eq!(offered[0].address, ONLINE[0].address);
-    assert_eq!(offered[1].address, ONLINE[1].address);
-    // OpenRouter lists its own; OpenAI's with segments are named — `gpt-4o-transcribe` gives none.
-    assert!(offered[0].listed && !offered[1].listed);
-    assert_eq!(offered[1].models, ["whisper-1"]);
+    assert!(offered[0].listed);
+    assert!(ONLINE.iter().any(|service| service.name == "OpenAI"));
+}
+
+#[test]
+fn openai_is_withdrawn_from_transcription_by_its_host_and_no_other_is() {
+    for written in ["https://api.openai.com/v1", "https://API.openai.com:443/v1/"] {
+        assert_eq!(hearing_withdrawn(written), Some("OpenAI"), "{written}");
+    }
+    for kept in [
+        "https://openrouter.ai/api/v1",
+        "https://api.groq.com/openai/v1",
+        "https://api.openai.com.example/v1",
+        "not an address",
+    ] {
+        assert_eq!(hearing_withdrawn(kept), None, "{kept}");
+    }
 }
 
 #[test]
@@ -144,8 +158,7 @@ fn the_transcription_models_a_service_lists_are_offered_by_name_and_none_when_it
     );
     assert_eq!(hearing_listed(&listing).unwrap(), ["openai/whisper-large-v3", "vendor/scribe"]);
     // Not answering, not a list, an empty one: none — the models published are offered then.
-    let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-    assert_eq!(hearing_listed(&format!("http://{closed}")), None);
+    assert_eq!(hearing_listed("http://127.0.0.1:9"), None);
     assert_eq!(hearing_listed(&answering("not json", 1)), None);
     assert_eq!(hearing_listed(&answering(r#"{"data":[]}"#, 1)), None);
 }
@@ -233,11 +246,7 @@ fn a_service_s_models_are_listed_with_the_key_and_a_refusal_of_it_is_the_refused
     }
     let (not_a_list, _) = serving(&[("/api/v1/models", 200, "not json")], 1);
     assert_eq!(service_models(&not_a_list, false, Some("k")), Err(Cause::ProviderFailed));
-    let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-    assert_eq!(
-        service_models(&format!("http://{closed}/v1"), false, Some("k")),
-        Err(Cause::Unreachable)
-    );
+    assert_eq!(service_models("http://127.0.0.1:9/v1", false, Some("k")), Err(Cause::Unreachable));
 }
 
 #[test]
@@ -274,16 +283,11 @@ fn a_hearing_service_s_key_is_tested_at_once_then_its_transcription_models_liste
         providers::{Hearing, hearing_models},
         summarising::Cause,
     };
-    // OpenRouter lists to anyone: its key asked first, at `GET /key`; OpenAI's `GET /models` asks for it.
-    assert_eq!(
-        hearing().iter().map(|service| service.key_checked).collect::<Vec<_>>(),
-        [true, false]
-    );
+    // OpenRouter lists to anyone: its key asked first, at `GET /key`.
     let openrouter = |address: String| Hearing {
         name: "OpenRouter",
         address,
         listed: true,
-        key_checked: true,
         models: &["openai/whisper-large-v3-turbo"],
     };
     let (refusing, asked) = serving(
@@ -327,22 +331,9 @@ fn a_hearing_service_s_key_is_tested_at_once_then_its_transcription_models_liste
         hearing_models(&openrouter(silent), Some("k")).unwrap(),
         ["openai/whisper-large-v3-turbo"]
     );
-    // OpenAI: its key tested at `GET /models`; taken, the model it publishes with segments, not its list.
-    let openai = |address: String| Hearing {
-        name: "OpenAI",
-        address,
-        listed: false,
-        key_checked: false,
-        models: &["whisper-1"],
-    };
-    let (refusing, asked) = serving(&[("/api/v1/models", 401, r#"{"error":"Incorrect API key"}"#)], 1);
-    assert_eq!(hearing_models(&openai(refusing), Some("sk-false")), Err(Cause::RefusedKey));
-    assert_eq!(asked.recv().unwrap(), ("/api/v1/models".to_string(), "Bearer sk-false".to_string()));
-    let (taking, _) = serving(&[("/api/v1/models", 200, r#"{"data":[{"id":"gpt-4o"},{"id":"whisper-1"}]}"#)], 1);
-    assert_eq!(hearing_models(&openai(taking), Some("sk-good")).unwrap(), ["whisper-1"]);
     // Every other refusal its own cause, as the summary's services' are.
-    let (credit, _) = serving(&[("/api/v1/models", 402, "{}")], 1);
-    assert_eq!(hearing_models(&openai(credit), Some("k")), Err(Cause::NoCredit));
+    let (credit, _) = serving(&[("/api/v1/key", 402, "{}")], 1);
+    assert_eq!(hearing_models(&openrouter(credit), Some("k")), Err(Cause::NoCredit));
 }
 
 #[test]

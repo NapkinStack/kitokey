@@ -313,11 +313,10 @@ fn values_that_are_not_choices_are_refused_and_blanks_are_none() {
     .unwrap();
     assert_eq!(own.minutes_model.as_deref(), Some(kitokey_shell::llm::model()));
     // One of the list named before, by v1.0.0's file or by the person, stays theirs whatever the memory (D224).
-    let kept = written(&format!(
-        "minutes_provider = \"{marker}\"\nminutes_model = \"Qwen3-8B-Q4_K_M.gguf\"\n"
-    ))
-    .unwrap();
-    assert_eq!(kept.minutes_model.as_deref(), Some("Qwen3-8B-Q4_K_M.gguf"));
+    for model in &kitokey_shell::registry::shipped().places[0].models {
+        let kept = written(&format!("minutes_provider = \"{marker}\"\nminutes_model = \"{}\"\n", model.id)).unwrap();
+        assert_eq!(kept.minutes_model.as_ref(), Some(&model.id));
+    }
     // Only `false` was "nothing follows".
     assert_eq!(written("transcript = true\n").unwrap().after, After::Transcript);
 }
@@ -336,7 +335,10 @@ fn another_choice_saved_names_no_model_of_kitokey_s_own_engine() {
         settings.reminder = !settings.reminder;
         write(&path, &settings).unwrap();
         let after = fs::read_to_string(&path).unwrap();
-        assert!(after.contains("reminder") && !after.contains("Qwen"), "{after}");
+        assert!(
+            after.contains("reminder") && !after.contains(kitokey_shell::llm::model()),
+            "{after}"
+        );
         assert!(after.starts_with(&before), "{after}");
     }
 }
@@ -572,6 +574,66 @@ fn a_transcription_service_is_named_as_the_minutes_one_is() {
     write(&path, &named).unwrap();
     assert_eq!(read(&path).unwrap(), named);
     assert!(Settings::default().transcription_provider.is_none());
+}
+
+/// A settings file of someone who had OpenAI transcribe (#1802).
+const OPENAI_HEARD: &str = "# mine\nengine = \"service\"\ntranscription_provider = \"https://api.openai.com/v1\"\ntranscription_model = \"whisper-1\"\ntranscription_agreed = \"api.openai.com\"\nminutes_provider = \"https://api.openai.com/v1\"\nminutes_model = \"gpt-x\"\nminutes_agreed = \"api.openai.com\"\n";
+
+#[test]
+fn openai_chosen_to_transcribe_gives_way_to_this_computer_and_the_rest_is_kept() {
+    let read_as = written(OPENAI_HEARD).unwrap();
+    assert_eq!(read_as.transcription_withdrawn, Some("OpenAI"));
+    assert_eq!(read_as.engine, Engine::Whisper);
+    assert_eq!((&read_as.transcription_provider, &read_as.transcription_model), (&None, &None));
+    assert_eq!(read_as.model, Settings::default().model);
+    // The minutes stay OpenAI's.
+    assert_eq!(read_as.minutes_provider.as_deref(), Some("https://api.openai.com/v1"));
+    assert_eq!(read_as.minutes_agreed.as_deref(), Some("api.openai.com"));
+    // Named but not in use, or another service in use: nothing was withdrawn.
+    assert_eq!(
+        written(&OPENAI_HEARD.replace("\"service\"", "\"whisper\""))
+            .unwrap()
+            .transcription_withdrawn,
+        None
+    );
+    let other = written(&OPENAI_HEARD.replacen("api.openai.com/v1", "api.groq.com/openai/v1", 1)).unwrap();
+    assert_eq!((other.transcription_withdrawn, other.engine), (None, Engine::Service));
+}
+
+#[test]
+fn what_was_withdrawn_is_said_until_the_person_chooses_and_the_file_is_left_as_it_was() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settings.toml");
+    fs::write(&path, OPENAI_HEARD).unwrap();
+    // Another setting changed: OpenAI's lines are untouched, and it is still said.
+    let mut settings = read(&path).unwrap();
+    settings.developer = true;
+    write(&path, &settings).unwrap();
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.starts_with(OPENAI_HEARD) && text.contains("developer = true"), "{text}");
+    assert_eq!(read(&path).unwrap(), settings);
+    // Another service chosen, or a model of this computer: kept, and said no more.
+    for (engine, service) in [
+        (Engine::Service, Some("https://openrouter.ai/api/v1".to_string())),
+        (Engine::Whisper, None),
+    ] {
+        let other = folder.path().join("other.toml");
+        fs::write(&other, OPENAI_HEARD).unwrap();
+        let mut chosen = read(&other).unwrap();
+        chosen.hear_with(engine);
+        chosen.transcription_provider = service;
+        chosen.transcription_model = chosen.transcription_provider.as_ref().map(|_| "a-model".into());
+        write(&other, &chosen).unwrap();
+        assert_eq!(chosen.transcription_withdrawn, None);
+        assert_eq!(read(&other).unwrap(), chosen);
+    }
+    // This computer chosen: said no more, OpenAI out of the file, the minutes' lines kept.
+    settings.hear_here();
+    write(&path, &settings).unwrap();
+    let again = read(&path).unwrap();
+    assert_eq!((again.transcription_withdrawn, again.engine), (None, Engine::Whisper));
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(!text.contains("whisper-1") && text.contains("minutes_model = \"gpt-x\""), "{text}");
 }
 
 #[test]

@@ -11,7 +11,7 @@ function afterFocused() {
   document.querySelector("#settings [aria-labelledby=after-title] input:checked")?.focus({ preventScroll: true });
 }
 // The tab `#/settings/<tab>` asks for, the first otherwise (D123).
-const SETTINGS_TABS = ["recording", "listening", "sharing", "storage", "general"];
+const SETTINGS_TABS = ["recording", "listening", "after", "sharing", "storage", "general"];
 function settingsTab() {
   const asked = location.hash.match(/^#\/settings\/([a-z]+)$/)?.[1];
   return SETTINGS_TABS.includes(asked) ? asked : SETTINGS_TABS[0];
@@ -166,10 +166,6 @@ function showSettings(shown, minutes, words, engines = null) {
   const preset = shown.engine === "service" ? presetOf(shown.transcription_provider) : -1;
   const own = shown.engine === "service" && preset < 0;
   const hostOf = (text) => { try { return new URL(text).host; } catch { return ""; } };
-  // This computer's own host needs no agreement: nothing of the meeting leaves it.
-  // The whole host, its port aside: `localhost.example` or `127.example` is elsewhere. The shell
-  // judges again (`providers::local`); this only spares the agreement where none is needed.
-  const isHere = (host) => /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?$/i.test(host);
   // Two cards (D223), this computer's saved at once, the service's by its form's « Enregistrer ».
   const savedWay = shown.engine === "service" ? "online" : "here";
   const apple = shown.engine === "speechanalyzer";
@@ -189,6 +185,23 @@ function showSettings(shown, minutes, words, engines = null) {
       ? { state: "ready", model: modelSaid(shown.transcription_model), button: setup, leaves: !isHere(hostOf(shown.transcription_provider)) }
       : { state: "setup", button: setup },
   });
+  // The service chosen transcribes no more (#1802): what hears in its place, said until the person chooses or puts it away.
+  const withdrawn = element("div", "row");
+  withdrawn.id = "transcription-withdrawn";
+  withdrawn.hidden = !shown.transcription_withdrawn;
+  if (shown.transcription_withdrawn) {
+    const [says, seen] = words.transcription_withdrawn;
+    const withdrawnSaid = element("div", "said");
+    withdrawnSaid.append(element("span", "says", fill(says, shown.transcription_withdrawn, spoken(file))));
+    withdrawnSaid.setAttribute("role", "status");
+    const withdrawnSeen = guidedButton("transcription-withdrawn-seen", seen, locked);
+    withdrawnSeen.classList.add("small");
+    withdrawnSeen.addEventListener("click", () => {
+      hereRadio.focus();
+      save({ here: "transcribe" });
+    });
+    withdrawn.append(withdrawnSaid, withdrawnSeen);
+  }
   const row = element("div", "row");
   const label = element("label", "name", words.model_name);
   label.htmlFor = "model";
@@ -376,6 +389,8 @@ function showSettings(shown, minutes, words, engines = null) {
     const saved = await invoke("transcription_saved", {
       provider, model, key: key || null, agreed: box.checked,
     }).then((notKept) => {
+      // Another service hears, its key kept or not: the one withdrawn is said no more (#1802).
+      withdrawn.hidden = true;
       if (notKept !== null) return fill(words.key_not_kept, notKept);
       // Saved: the key no longer kept in the page (#964). A setting: it applies at once and says nothing (#1487).
       keyed.forget(keyId);
@@ -563,14 +578,14 @@ function showSettings(shown, minutes, words, engines = null) {
   const voicesFailed = element("p", "says");
   voicesFailed.id = "voices-fetch-said";
   voicesFailed.setAttribute("role", "status");
-  const [voicesCard] = placeCards({ job: "voices", path: "voices", words, here: { state: voicesHere ? "ready" : "download", model: voicesModel, button: voicesFetched } });
+  const [voicesCards, voicesForm] = voicesPlaces(shown, words, locked, save, { state: voicesHere ? "ready" : "download", model: voicesModel, button: voicesFetched });
   paintVoicesCard(voicesFetched, voicesFailed);
   const minutesBlock = minutesRow(minutes, words, locked, () => save({ here: "write" }));
   minutesBlock.append(element("p", "says", words.models_note));
   // A block for each step (D223): who hears, who tells the voices apart — their question under their card —, who writes.
   const engineBlocks = [
-    placeBlock("transcription", words.transcription, words.transcription_says, hearWay, state, hereBox, service, spokenToggle, spokenPanel),
-    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCard, voicesFailed, told),
+    placeBlock("transcription", words.transcription, words.transcription_says, withdrawn, hearWay, state, hereBox, service, spokenToggle, spokenPanel),
+    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCards, voicesFailed, voicesForm, told),
     minutesBlock,
   ];
 
@@ -940,20 +955,21 @@ function showSettings(shown, minutes, words, engines = null) {
   const typedIn = document.activeElement?.matches("#sessions, #export-folder, #keep-other") ? document.activeElement : null;
   if (typedIn) typedIn.dataset.redrawn = "";
   const underTyping = (row) => typedIn && row.querySelector(`#${typedIn.id}`) ? typedIn.closest(".row") : row;
-  // D123: five tabs (#1334's), each setting of today in its own (ux-ia §2). A tab its address, `#/settings/<tab>`,
+  // D123: a tab per subject, each setting of today in its own (ux-ia §2); « After a recording » its own, the formats under it (D246, D218's board 1). A tab its address, `#/settings/<tab>`,
   // followed by `replaceState`: no step in the history, and opening Settings rewrites nothing that is asked.
   const card = (title, ...rows) => {
     const made = element("section", "card group");
     made.append(element("h2", "", title), ...rows);
     return made;
   };
-  const [recordingName, listeningName, sharingName, storageName, generalName] = words.settings_tabs;
+  const [recordingName, listeningName, afterName, sharingName, storageName, generalName] = words.settings_tabs;
   const tabs = tabsOf(
     "settings",
     words.settings,
     [
       ["recording", recordingName, card(recordingName, remind, check, offer, keys)],
-      ["listening", listeningName, [...engineBlocks, after, formatsSection(words, locked)]],
+      ["listening", listeningName, engineBlocks],
+      ["after", afterName, [after, formatsSection(words, locked)]],
       ["sharing", sharingName, card(sharingName, sending, underTyping(exporting))],
       ["storage", storageName, card(words.storage_title, underTyping(where), underTyping(keep))],
       ["general", generalName, more],
@@ -968,7 +984,9 @@ function showSettings(shown, minutes, words, engines = null) {
       history.replaceState(null, "", asked);
     },
   );
-  parts.push(tabs.list, ...tabs.panels);
+  const beside = element("div", "tabs-beside");
+  beside.append(tabs.list, ...tabs.panels);
+  parts.push(beside);
   const caretBack = caretKept("#settings .fields input");
   page.replaceChildren(...parts);
   if (typedIn) delete typedIn.dataset.redrawn;

@@ -35,6 +35,7 @@ pub(crate) fn transcript_corrected(shell: State<'_, Shell>, name: String, track:
 #[tauri::command]
 pub(crate) fn transcript_redo(app: AppHandle, shell: State<'_, Shell>, name: String, model: PathBuf) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
+    voices_as_settings(&shell, &folder);
     retranscribe(&app, folder, Again::Model(model), Cancel::default()).map_err(|(failure, detail)| shell.told(failure, detail))
 }
 
@@ -43,6 +44,7 @@ pub(crate) fn transcript_redo(app: AppHandle, shell: State<'_, Shell>, name: Str
 #[tauri::command]
 pub(crate) fn transcript_redo_own(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
+    voices_as_settings(&shell, &folder);
     retranscribe(&app, folder, Again::Own, Cancel::default()).map_err(|(failure, detail)| shell.told(failure, detail))
 }
 
@@ -51,6 +53,7 @@ pub(crate) fn transcript_redo_own(app: AppHandle, shell: State<'_, Shell>, name:
 #[tauri::command]
 pub(crate) fn transcript_again(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
+    voices_as_settings(&shell, &folder);
     // Read, and the lock let go, before it is asked again: retranscribe takes it too.
     let tried = shell.transcripts_tried.lock().unwrap().get(&folder).cloned().flatten();
     match tried {
@@ -67,6 +70,7 @@ pub(crate) fn transcript_asked(app: AppHandle, shell: State<'_, Shell>, name: St
     if shell.recording.lock().unwrap().is_some() && shell.recorded.lock().unwrap().as_deref() == Some(folder.as_path()) {
         return Err(shell.told(Failure::Busy, format!("{name} is being recorded")));
     }
+    voices_gesture(&shell, &folder);
     transcribe(&app, folder, Cancel::default());
     Ok(())
 }
@@ -149,6 +153,12 @@ pub(crate) fn retranscribe_or_say(app: &AppHandle, folder: PathBuf, again: Again
 /// program goes on from a transcript it finds —, then goes to the system's trash; a run that
 /// fails, or that Kitokey ends as it quits, puts it back.
 pub(crate) fn retranscribe(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) -> Result<(), (Failure, String)> {
+    // Not begun, its voices have nothing to follow: another gesture asks for them (D239).
+    retranscribed(app, folder.clone(), again, cancel).inspect_err(|_| app.state::<Shell>().voices.forgotten(&folder))
+}
+
+/// `retranscribe`, once its gesture is kept.
+fn retranscribed(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) -> Result<(), (Failure, String)> {
     let shell = app.state::<Shell>();
     let mut running = shell.transcription.lock().unwrap();
     // Cancelled before it began: nothing begins (D92).

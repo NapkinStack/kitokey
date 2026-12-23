@@ -858,9 +858,11 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "kitokey-transcription",
+ "libflac-sys",
  "serde_json",
  "sha2 0.10.9",
  "sherpa-onnx",
+ "symphonia",
  "tempfile",
  "tracing",
 ]
@@ -882,6 +884,16 @@ name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
+name = "libflac-sys"
+version = "0.3.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6fc5cbb957a914952ee9b8667e82b984c6dc280087df01497fc5b4776d303582"
+dependencies = [
+ "cmake",
+ "libc",
+]
 
 [[package]]
 name = "linux-raw-sys"

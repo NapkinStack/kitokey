@@ -149,7 +149,7 @@ it shows — each side's device and an 8 px meter; the microphone's stream activ
 headset switches to its call profile, said in one sentence when capture says `headset`. « Jouer un son
 de test » plays two short notes on the system's output, drawn by the page — no file, no library —, and
 says whether the meeting's side rose above silence; never while an application holds a microphone (the
-graph D30 already reads): a call would hear it. « Démarrer un enregistrement » closes it, capture having
+graph D30 already reads): a call would hear it. « Enregistrer » closes it, capture having
 stopped listening first; ×, Escape, its window hidden or a recording started from anywhere end it too. A
 panel that stops asking — it asks ten times a second — is taken for gone within about two seconds.
 
@@ -271,11 +271,12 @@ publish. Then the waiting transcripts are made, none other. The window offers th
 the model is missing: in *Réglages*, and on a meeting waiting for it (D36). *Réglages* also list the models to download, each with its size, its host and what it is good for —
 the Whisper models of [`registry/models.json`](registry/models.json), the list shipped (D40,
 ADR-0010), and for the minutes the model of Kitokey's own engine, `kitokey-llm` (D143) —,
-one fetch at a time. The Whisper models are read again from `main` only on *Mettre à jour la
-liste (raw.githubusercontent.com)*, and offered then until Kitokey quits, only when the
-decider's minisign key signed them (D56): its public key, `28AD0E835D7AF31E`, is built in
-(`registry::PUBLIC_KEY`). A list that cannot be read, unsigned, signed by another key or changed since leaves the one offered, and says so; a model fetched joins those to choose, the choice staying the
-user's. A model the settings name, and which is not
+one fetch at a time. The list is read again from `main` when *Réglages* open, with no gesture (D221), and taken only
+when the decider's minisign key signed it (D56) after the one held: its public key, `28AD0E835D7AF31E`, is built in
+(`registry::PUBLIC_KEY`). Taken, it is kept on disk with its signature and rules every step, at the next starts too, until
+a list signed later comes, read this way or shipped with an update (D241). One unsigned, signed by another key, changed since
+or signed earlier leaves the one held, and is said once; one that cannot be reached is said to the log alone. A model
+fetched joins those to choose, the choice staying the user's. A model the settings name, and which is not
 there, is said with where it was looked for: it is the user's own, never fetched.
 
 ```bash

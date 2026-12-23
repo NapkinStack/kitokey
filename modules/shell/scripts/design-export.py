@@ -265,7 +265,7 @@ the surface; ghost, words alone; icon, a square whose name is in `aria-label` an
 deletion, red (`color-destructive`), always confirmed in a dialog whose « Annuler » is focused. 32 px high; small, 28 px, on a compact surface such as the
 recording bar (D168).
 """, """<div style="display:flex;flex-wrap:wrap;gap:12px;padding:16px;background:var(--color-canvas)">
-  <button type="button" class="button primary">Démarrer un enregistrement</button>
+  <button type="button" class="button primary">Enregistrer</button>
   <button type="button" class="button secondary">Ouvrir le dossier</button>
   <button type="button" class="button ghost">Annuler</button>
   <button type="button" class="button destructive">Mettre à la corbeille</button>
@@ -304,7 +304,8 @@ card, no radio.
     <div class="engine-card" data-state="setup" data-where="online"><label><input type="radio" name="t"><span class="name">Service en ligne ou votre serveur</span><span class="where">Le son et le contexte de la réunion partent.</span><span class="state chip neutral">À configurer</span></label></div>
   </fieldset>
   <fieldset class="engine-cards two" aria-label="Voix">
-    <div class="engine-card sole" data-state="ready" data-where="here"><span class="name">Sur cet ordinateur</span><span class="where">Rien ne quitte cet ordinateur.</span><span class="state chip success">Prêt</span><div class="model"><b>3D-Speaker CAM++</b></div></div>
+    <div class="engine-card" data-state="ready" data-where="here"><label><input type="radio" name="v" checked><span class="name">Sur cet ordinateur</span><span class="default chip accent">Par défaut</span><span class="where">Rien ne quitte cet ordinateur.</span><span class="state chip success">Prêt</span></label><div class="model"><b>3D-Speaker CAM++</b></div></div>
+    <div class="engine-card" data-state="setup" data-where="online"><label><input type="radio" name="v"><span class="name">Service en ligne ou votre serveur</span><span class="where">Seul le son de l’appel part, jamais celui de votre micro.</span><span class="state chip neutral">À configurer</span></label></div>
   </fieldset>
 </div>"""),
     "Chip": ("Feedback", 90, """A chip says a short fact on an item, in one of five tones: neutral; accent, « Par défaut »; success, ready
@@ -343,8 +344,8 @@ motion.
     "Tabs": ("Navigation", 140, """Tabs split a page into its parts, one shown at a time (WAI-ARIA's Tabs, automatic activation): drawn as
 segments — the list a sunken band, each tab its words, the chosen one raised on the surface with e1 and edged, so
 that its state is seen by more than a shade (WCAG 1.4.11). The chosen tab
-is the only stop of Tab; ← → Home End move and choose; its panel comes next in Tab's order. Settings' five parts use
-them (D123).
+is the only stop of Tab; ← → Home End move and choose; its panel comes next in Tab's order. Settings' six parts use
+them (D123), in a column beside their panels (`.tabs-beside`, D246) where the pane is 800 px wide or more: ↑ ↓ then move.
 """, """<div style="padding:16px;background:var(--color-canvas)">
   <div class="tabs" role="tablist" aria-label="Réglages">
     <button type="button" class="tab" role="tab" aria-selected="true" tabindex="0">Enregistrement</button>
@@ -374,7 +375,7 @@ BAR_ROW = """<div class="bar-row">
     <span class="bar-separator"></span>
     {body}
   </div>"""
-IDLE = BAR_ROW.format(live="", body="""<button type="button" class="record" aria-label="Démarrer un enregistrement"><span class="record-dot"></span></button>
+IDLE = BAR_ROW.format(live="", body="""<button type="button" class="record" aria-label="Enregistrer"><span class="record-dot"></span></button>
     <span class="next-context"><input class="next-context-text" placeholder="Sujet de l’appel, participants" aria-label="Sujet de l’appel, participants"></span>""")
 LIVE = BAR_ROW.format(live=" live", body="""<span class="time">12:04</span>
     <span class="bar-space"></span>
@@ -408,7 +409,7 @@ the panel « Vérifier le son » in place of both, and its lines (a toast, the l
   """ + LIVE + """
   </div>
   <div id="small"><div class="check-sound" style="position:static;width:100%">
-    <div class="check-actions"><button type="button" class="button secondary small with-icon">Jouer un son de test</button><button type="button" class="button primary small with-icon"><span class="dot"></span>Démarrer un enregistrement</button></div>
+    <div class="check-actions"><button type="button" class="button secondary small with-icon">Jouer un son de test</button><button type="button" class="button primary small with-icon"><span class="dot"></span>Enregistrer</button></div>
   </div></div>
 </div>"""),
 }

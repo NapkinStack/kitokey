@@ -133,6 +133,7 @@ def toasts_said(now: dt.datetime) -> None:
         check("at 420 px, a radio far down: written, nothing said by the toast, the page not moved (#1472)",
               written and toast_said(browser) == [] and browser.execute_script("return Math.round(scrollY)") == at,
               (window.file.read_text(), toast_said(browser), at, browser.execute_script("return Math.round(scrollY)")))
+        browser.execute_script(REVEAL, "minutes-online")
         browser.execute_script("const p = document.getElementById('minutes-online'); p.scrollIntoView({block: 'center'}); p.click();"
                                " const a = document.getElementById('minutes-advanced'); if (a.getAttribute('aria-expanded') !== 'true') a.click()")
         wait_for(browser, lambda b: b.find_element(By.ID, "minutes-address").is_displayed(), 5)

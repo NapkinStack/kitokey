@@ -195,7 +195,7 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                                 # Settings in tabs (D123): each tab its surface, its address, its panel shown.
                                 *((f"Settings, {key}", f"#/settings/{key}", lambda b, key=key: b.execute_script(
                                     "const p = document.getElementById(arguments[0]); return !!p && !p.hidden", f"settings-panel-{key}"))
-                                  for key in ("recording", "listening", "sharing", "storage", "general")))
+                                  for key in ("recording", "listening", "after", "sharing", "storage", "general")))
                 for what, address, drawn in surfaces:
                     if address:
                         browser.execute_script("location.hash = arguments[0]", address)
@@ -231,8 +231,11 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                         if lead is None:
                             unmoved.append((group, "its Tab stop gone from the page"))
                             continue
-                        # A list of tabs is moved through by → (WAI-ARIA APG's Tabs, horizontal), any other group by ↓.
-                        ActionChains(browser).send_keys(Keys.ARROW_RIGHT if group.startswith("tab ") else Keys.ARROW_DOWN).perform()
+                        # A list of tabs in a row is moved through by → (WAI-ARIA APG's Tabs, horizontal), one in a column
+                        # (D246), as any other group, by ↓.
+                        flat = group.startswith("tab ") and browser.execute_script(
+                            "return document.activeElement.closest('[role=tablist]').getAttribute('aria-orientation')") != "vertical"
+                        ActionChains(browser).send_keys(Keys.ARROW_RIGHT if flat else Keys.ARROW_DOWN).perform()
                         to = browser.execute_script(KEY_ARROWED)
                         # The meetings' list (D147): ↓ from its last row goes nowhere, ↑ then; either opens that row's
                         # meeting, so the surface swept is asked for again, for the groups after it.
@@ -248,12 +251,12 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                             time.sleep(0.5)
                         if not (to[0] != lead and to[1] == group):
                             unmoved.append((group, to))
-                        # → chose the next tab, its panel in place of this surface's: ← chooses this one back, so that
+                        # The arrow chose the next tab, its panel in place of this surface's: the other way chooses this one back, so that
                         # the groups after it are tried on the surface swept (D123).
                         if group.startswith("tab "):
-                            ActionChains(browser).send_keys(Keys.ARROW_LEFT).perform()
+                            ActionChains(browser).send_keys(Keys.ARROW_LEFT if flat else Keys.ARROW_UP).perform()
                             if not wait_for(browser, drawn, 5):
-                                unmoved.append((group, "← chose no tab back"))
+                                unmoved.append((group, "the arrow back chose no tab"))
                     moving = {group for group in led if group not in {g for g, _ in unmoved}}
                     # A radio out of Tab's order keeps its tabIndex at 0: the browser leaves it out, the arrows
                     # reach it (HTML's radio group), so a radio is credited by its group whatever its tabIndex.
@@ -330,7 +333,7 @@ def keys_taught(now: dt.datetime) -> None:
         said = browser.execute_script(
             "const r = document.getElementById('record'), s = document.getElementById('settings-link');"
             " return [r.title, r.getAttribute('aria-keyshortcuts'), s.title, s.getAttribute('aria-keyshortcuts')]")
-        check("« Démarrer un enregistrement » and « Réglages » say their shortcut in their tooltip and to a screen reader",
+        check("« Enregistrer » and « Réglages » say their shortcut in their tooltip and to a screen reader",
               "Ctrl+R" in said[0] and said[1] == "Control+R" and "Ctrl+," in said[2] and said[3] == "Control+Comma", said)
         rows = browser.execute_script("return [...document.querySelectorAll('#groups .session')].map((r) => r.getAttribute('href'))")
         browser.execute_script("location.hash = arguments[0]", rows[0])
@@ -427,7 +430,7 @@ def keys_taught(now: dt.datetime) -> None:
         alone = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').hidden"), 5)
         to_body(browser)
         chord(browser, Keys.CONTROL, "f")
-        check("Ctrl+F on the list alone: the focus in the sidebar's « Rechercher »", alone and browser.execute_script(focused)[0] == "find", browser.execute_script(focused))
+        check("Ctrl+F on the list alone: the focus in the sidebar's « Chercher une réunion »", alone and browser.execute_script(focused)[0] == "find", browser.execute_script(focused))
         browser.set_window_size(1100, 800)
         # « ? »: the sheet, a modal dialog listing every shortcut; Échap closes it, the focus back where it was.
         to_body(browser)
@@ -689,7 +692,7 @@ def gestures_answer(now: dt.datetime) -> None:
         # A press that does nothing, as a start that failed: the button comes back as soon as it is answered.
         browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'record' ? Promise.resolve() : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
         browser.execute_script("document.getElementById('record').click()")
-        check("a start that did nothing: the button comes back", wait_for(browser, lambda b: said(b) == "Démarrer un enregistrement", 1), said(browser))
+        check("a start that did nothing: the button comes back", wait_for(browser, lambda b: said(b) == "Enregistrer", 1), said(browser))
         browser.execute_script("window.restore()")
         # Its command two seconds long: the header answers first.
         browser.execute_script(slow)
@@ -702,7 +705,7 @@ def gestures_answer(now: dt.datetime) -> None:
         check("Arrêter: the same, the button waiting", said(browser) == "Arrêt…" and not browser.find_element(By.ID, "record").is_enabled()
               and browser.execute_script("return window.__asked") == 2, said(browser))
         check("the recording did stop, once", wait_for(browser, lambda b: not running(b), 15))
-        check("ended, Démarrer again", wait_for(browser, lambda b: said(b) == "Démarrer un enregistrement" and b.find_element(By.ID, "record").is_enabled(), 5), said(browser))
+        check("ended, Démarrer again", wait_for(browser, lambda b: said(b) == "Enregistrer" and b.find_element(By.ID, "record").is_enabled(), 5), said(browser))
     with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n', small=True) as browser:
         browser.execute_script(slow)
         browser.execute_script("const r = document.getElementById('small-record'); r.click(); r.click();")
@@ -715,12 +718,12 @@ def gestures_answer(now: dt.datetime) -> None:
         stop = browser.find_element(By.ID, "small-stop")
         check("its ■: the same", stop.get_attribute("aria-label") == "Arrêt…" and not stop.is_enabled() and browser.execute_script("return window.__asked") == 2, (stop.get_attribute("aria-label"), stop.is_enabled(), browser.execute_script("return window.__asked")))
         back = wait_for(browser, lambda b: b.find_element(By.ID, "small-record").is_displayed() and b.find_element(By.ID, "small-record").is_enabled(), 15)
-        check("at rest again, its ● back", back and browser.find_element(By.ID, "small-record").get_attribute("aria-label") == "Démarrer un enregistrement")
+        check("at rest again, its ● back", back and browser.find_element(By.ID, "small-record").get_attribute("aria-label") == "Enregistrer")
     with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n', small=True) as browser:
         # A start the shell lets go later: true when first read, false after, no recording seen.
         browser.execute_script("const real = window.__TAURI__.core; let read = 0; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'record' ? Promise.resolve() : asked === 'header' ? Promise.resolve({ recording: read++ === 0, stopping: false, shortcut: null }) : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
         browser.execute_script("document.getElementById('small-record').click()")
-        late = wait_for(browser, lambda b: b.find_element(By.ID, "small-record").is_enabled() and b.find_element(By.ID, "small-record").get_attribute("aria-label") == "Démarrer un enregistrement", 3)
+        late = wait_for(browser, lambda b: b.find_element(By.ID, "small-record").is_enabled() and b.find_element(By.ID, "small-record").get_attribute("aria-label") == "Enregistrer", 3)
         check("a start refused late: its ● comes back", late, browser.find_element(By.ID, "small-record").get_attribute("aria-label"))
         browser.execute_script("window.restore()")
         time.sleep(0.6)
@@ -799,15 +802,22 @@ def menus_answer_keys(now: dt.datetime) -> None:
         tabs = browser.execute_script("return [...document.querySelectorAll('#settings [role=tab]')].map((t) => t.id)")
         shown = ("return [...document.querySelectorAll('#settings [role=tabpanel]')].filter((p) => !p.hidden).map((p) => p.id)"
                  ".concat([...document.querySelectorAll('#settings [role=tab][aria-selected=true]')].map((t) => t.id))")
+        # The way the list says it is laid out, and the way its first two tabs are drawn: the arrows follow it (D246).
+        way = ("const l = document.querySelector('#settings [role=tablist]'), [a, b] = [...l.querySelectorAll('[role=tab]')].map((t) => t.getBoundingClientRect());"
+               " return [l.getAttribute('aria-orientation'), b.top >= a.bottom ? 'vertical' : b.left >= a.right ? 'horizontal' : null]")
+        wait_for(browser, lambda b: len(set(b.execute_script(way))) == 1, 5)
+        said, drawn = browser.execute_script(way)
+        on, back = (Keys.ARROW_DOWN, Keys.ARROW_UP) if said == "vertical" else (Keys.ARROW_RIGHT, Keys.ARROW_LEFT)
         browser.execute_script("document.getElementById('settings-tab-recording').focus()")
         trail = []
-        for sent, at in ((Keys.ARROW_RIGHT, 1), (Keys.ARROW_LEFT, 0), (Keys.END, -1), (Keys.HOME, 0)):
+        for sent, at in ((on, 1), (back, 0), (Keys.END, -1), (Keys.HOME, 0)):
             want = tabs[at] if tabs else "?"
             got = key(browser, sent, want)
             trail.append([got, browser.execute_script(shown)])
         right = [[t, [t.replace("-tab-", "-panel-"), t]] for t in (tabs[1], tabs[0], tabs[-1], tabs[0])] if len(tabs) > 1 else None
-        check("D178 c2: Settings' tabs: → and ← give the next tab the focus and show its panel, End the last, Home the first (APG Tabs)",
-              trail == right, (tabs, trail))
+        check("D178 c2: Settings' tabs: the arrows of the way they are drawn, ↓ and ↑ in a column, → and ← in a row, give the next tab the focus and"
+              " show its panel, End the last, Home the first (APG Tabs)",
+              said == drawn and trail == right, (said, drawn, tabs, trail))
         left = key(browser, Keys.TAB, "settings-panel-recording")
         check("D178 c2: Tab leaves the tab list for the panel shown", left == "settings-panel-recording", left)
         found = axe_violations(browser)

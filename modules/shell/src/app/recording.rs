@@ -479,6 +479,10 @@ pub(crate) fn heard(shell: &Shell, folder: &Path, made: &Made, cancelled: bool) 
                 .insert(folder.to_path_buf(), why.to_string());
         }
     }
+    // No transcript for its voices to follow: another gesture asks for them (D239).
+    if let Made::Failed(_) = made {
+        shell.voices.forgotten(folder);
+    }
     match (cancelled, here) {
         (true, _) => Heard::Cancelled,
         (false, true) => Heard::Here,

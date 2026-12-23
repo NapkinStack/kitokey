@@ -53,6 +53,8 @@ pub enum Refused {
     Model,
     /// A host elsewhere than this computer, the user's agreement to it not given.
     NotAgreed(String),
+    /// A service that transcribes no more, by its name (#1802).
+    Withdrawn(&'static str),
 }
 
 /// A service named to hear, checked before anything is saved: its host, and the host the user
@@ -60,6 +62,9 @@ pub enum Refused {
 pub fn service_named(provider: &str, model: &str, agreed: bool) -> Result<(String, Option<String>), Refused> {
     let provider = provider.trim();
     let host = crate::providers::host(provider).ok_or(Refused::Address)?;
+    if let Some(name) = crate::providers::hearing_withdrawn(provider) {
+        return Err(Refused::Withdrawn(name));
+    }
     if model.trim().is_empty() {
         return Err(Refused::Model);
     }

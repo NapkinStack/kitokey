@@ -190,6 +190,8 @@ button.who:hover { text-decoration: underline; }
    wider than its card — a choice narrows to it, and what holds an unbreakable string breaks
    anywhere: a folder's path, a model's id, a host; never a label's words (#782). */
 #settings { max-width: 720px; width: 100%; margin-inline: auto; }
+/* Its tabs in a column (components.css, `.tabs-beside`): its cards keep their 720 px beside them. */
+@container pane (min-width: 800px) { #settings { max-width: calc(180px + var(--sp-6) + 720px); } }
 #settings code, .offered .name { overflow-wrap: anywhere; }
 /* A list's choice longer than its room — « … pas encore sur cet ordinateur » at 420 px — cut inside the list:
    WebKitGTK lays a menulist's whole text out past its box, and the page scrolled sideways; paint containment
@@ -212,15 +214,14 @@ button.who:hover { text-decoration: underline; }
 #settings .state { flex-direction: row; align-items: center; justify-content: space-between; }
 /* The models to download (D37): a row each, its state at its end. */
 .offered { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.choice { display: flex; gap: 12px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--edge); cursor: pointer; }
-.choice:has(input:checked) { border-color: var(--accent); background: var(--raised); }
-.choice input, .row input[type="checkbox"] { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
-/* One ring per focus (D157, S4): the row's, its radio drawing none of its own. */
-.choice input:focus { outline: none; }
+.row input[type="checkbox"] { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
 .said { display: flex; flex-direction: column; gap: 2px; flex: 1 1 320px; min-width: 0; }
 .said .name, .row > .name { font-weight: 600; }
 .says { color: var(--soft); font-size: 14px; margin: 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+/* Kitokey's language changes its own row's words: the list beside them and at their top, so that neither language moves it (#944). */
+.row:has(> #app-language) { align-items: flex-start; }
+.row:has(> #app-language) > .said { flex-basis: 240px; }
 /* A row that holds a model's download (D222): the control's own width kept, the words beside it giving way. */
 .row:has(.fetch) > .said { flex-basis: 160px; }
 .row > .state:has(.fetch) { flex: 0 1 26rem; margin-inline-start: auto; }
@@ -231,7 +232,7 @@ select:hover { border-color: var(--edge); }
 .banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin: 16px 24px 0; padding: 12px 16px; border-radius: var(--r-md); background: var(--raised); color: var(--ink); }
 .banner p { margin: 0; }
 /* In developer mode, a command's raw failure on the line under its sentence (D47). */
-.warn, #language-said, #context-said, #correction-said, #minutes-tested, #transcription-said, #free-said { white-space: pre-line; }
+.warn, #language-said, #context-said, #correction-said, #minutes-tested, #transcription-said, #voices-service-said, #free-said { white-space: pre-line; }
 .fields { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 5px; flex: 1 1 200px; }
 .keys { padding: 6px 10px; border-radius: var(--r-sm); background: var(--raised); font: 13.5px ui-monospace, monospace; }
@@ -268,6 +269,8 @@ select:hover { border-color: var(--edge); }
 /* The summary's guided steps (D95): a step's sentence, its « Avancé » and its fields each on a line. */
 .fields > .fields, .fields > .says, .fields > .disclose-advanced { flex-basis: 100%; }
 .fields > .disclose-advanced { justify-content: flex-start; }
+/* The voices' form's two buttons, on a line of their own at its end (D239, D218's board 10). */
+.fields > .actions { display: flex; flex-wrap: wrap; flex-basis: 100%; justify-content: flex-end; gap: var(--sp-2); }
 /* The destinations' add form (D110): apart from the list above it, the address on its own line. */
 .fields.adding { padding-top: 14px; border-top: 1px solid var(--line); }
 /* …a part of « Après un enregistrement » (D95's three groups), its heading as the redo panel's, its
@@ -292,6 +295,7 @@ select:hover { border-color: var(--edge); }
 .act .dot { width: 10px; height: 10px; border-radius: var(--r-pill); background: currentColor; }
 /* Recording, it is red whatever its weight (D206: secondary beside a page's own primary), hovered too, its words on-accent. */
 .act #record.live { background: var(--red); border-color: transparent; color: var(--color-on-accent); }
+.act #record.live > .glyph, .act #record:not(.live) > .dot { display: none; }
 .act #record.live .dot { animation: beat var(--d-loop) var(--ease-in-out) infinite; }
 @keyframes beat { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .act #record.live .dot { animation: none; } }
@@ -543,10 +547,10 @@ body.small-window .check-sound::backdrop { background: transparent; }
 #voices-asked.is-said { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
 #voices-asked.is-said #voices-line { display: flex; align-items: center; gap: var(--sp-3); margin: 0; font-weight: 400; }
 /* #1795: the voices engine offered under the answer: « Modifier » at the row's end, D222's control on a line of its own,
-   at that same end. */
-#voices-asked:has(.voices-offer:not([hidden])) #voices-line { flex: 1 1 0; min-width: 0; }
+   at that same end; a service's two buttons there too (D239). */
+#voices-asked:has(.voices-offer:not([hidden]), .voices-does) #voices-line { flex: 1 1 0; min-width: 0; }
 #voices-line .need { display: block; margin-top: var(--sp-1); color: var(--color-text-soft); }
-#voices-asked .voices-offer { flex-basis: 100%; display: flex; justify-content: flex-end; }
+#voices-asked :is(.voices-offer, .voices-does) { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
 #voices-asked .voices-offer[hidden] { display: none; }
 #voices-asked .voices-offer > .says { color: var(--color-text-soft); font-size: var(--fs-small); }
 #voices-line > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--color-text-soft); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
@@ -599,6 +603,7 @@ body.small-window .check-sound::backdrop { background: transparent; }
 #context-said { color: var(--ink); font-weight: 500; }
 .context-changed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 4px; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .context-changed .says { flex: 1 1 240px; color: var(--ink); }
+#transcription-withdrawn .says { color: var(--ink); }
 #small .disclose { display: flex; align-items: center; justify-content: space-between; width: 100%; height: auto; min-height: 40px; font-size: var(--fs-small); text-align: left; }
 #small .disclose .chevron { color: var(--soft); font-size: var(--fs-small); }
 .small-context { display: flex; flex-direction: column; gap: calc(var(--sp-1) + 1px); margin-top: calc(var(--sp-1) * -1); }
@@ -704,10 +709,10 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .foot .weight { padding: 0 4px; gap: 6px; font-size: 12.5px; }
 .foot .total { gap: 4px; color: var(--soft); }
 .foot .total strong { font-size: inherit; color: var(--ink); }
-/* The foot's tools (D89): freeing space and the recording bar, Réglages at the end. */
+/* The foot's tools (D89): Settings in words (D246), then freeing space and the recording bar. */
 .foot nav { display: flex; align-items: center; gap: 4px; margin: 0 -4px; }
-.foot nav #settings-link { margin-left: auto; }
-.foot nav a[aria-current="page"] { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
+.foot nav #settings-link { flex: 1; justify-content: flex-start; }
+.foot nav a[aria-current="page"] { background: var(--color-tint); }
 .pane { flex: 1; align-self: stretch; min-width: 0; container: pane / inline-size; }
 /* « Enregistré » laid over its own line, never in its flow (D101): over the description it hides the
    while, right-aligned at its end — or on the name's line —, the line's box holding it. */
@@ -869,6 +874,8 @@ html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
 /* D128b: the command palette, atop the window as VS Code's and Linear's; its field, then the options in their groups,
    the active one tinted and ringed (WCAG 2.2 SC 1.4.11, 2.4.7): the focus stays in the field. */
 .palette { padding: 0; margin-block-start: calc(var(--sp-8) * 3); overflow: hidden; }
+/* What a dialog asks, one paragraph or several: each a row of the dialog's own rhythm (D157, D239). */
+#ask-says { display: contents; }
 /* One surface, its field over its list: not a dialog's rows (D157). */
 .dialog.palette[open] { display: block; }
 .palette-field { display: block; width: 100%; box-sizing: border-box; padding: calc(var(--sp-4) - 1px) calc(var(--sp-4) - 1px) var(--sp-4); border: 1px solid transparent; border-bottom-color: var(--color-divider); background: none; color: inherit; font: var(--fs-title-sm) var(--font-text); }

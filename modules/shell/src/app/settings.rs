@@ -121,15 +121,14 @@ pub(crate) struct Offered {
     recommended: bool,
 }
 
-/// The models Settings offer: the list shipped, or the one read again on the user's gesture
-/// until Kitokey quits (D40, ADR-0010).
+/// The models Settings offer to transcribe with: the list held's (D40, ADR-0010).
 pub(crate) fn offered() -> Vec<registry::Listed> {
-    held_list().listed()
+    registry::list().listed.clone()
 }
 
-fn held_list() -> &'static registry::Held {
-    static HELD: std::sync::OnceLock<registry::Held> = std::sync::OnceLock::new();
-    HELD.get_or_init(registry::Held::shipped)
+/// Where the list read again is kept, beside the models' folder (D241).
+pub(crate) fn kept_list() -> PathBuf {
+    models_folder().with_file_name("models.list")
 }
 
 /// Where the list is read again from — or, for whoever tries Kitokey, `KITOKEY_REGISTRY`.
@@ -138,14 +137,14 @@ pub(crate) fn registry_address() -> String {
 }
 
 /// Reads the list again when Settings open, with no gesture (D221): taken only signed by the key
-/// built in and newer than the one held, it is offered until Kitokey quits — `true`, the page is
+/// built in and newer than the one held, it rules from now on, kept on disk (D241) — `true`, the page is
 /// drawn again with it. Refused, the list held stays; the page says it once, an error the first
 /// time and `false` after (#826). Nothing read, the network away, is said to the log alone. With no key built in nothing is asked (D56).
 #[tauri::command]
 pub(crate) async fn registry_refresh() -> Result<bool, ()> {
     let address = registry_address();
     let host = registry::host(&address).to_owned();
-    let read = tauri::async_runtime::spawn_blocking(move || held_list().read_again(&address, registry::PUBLIC_KEY)).await;
+    let read = tauri::async_runtime::spawn_blocking(move || registry::held().read_again(&address, registry::PUBLIC_KEY)).await;
     match read.unwrap_or_else(|error| registry::ReadAgain::Refused(error.to_string())) {
         registry::ReadAgain::Taken => {
             tracing::info!(host = %host, models = offered().len(), "shell.registry_read");
@@ -183,6 +182,13 @@ pub(crate) struct VoicesModel {
     here: bool,
 }
 
+/// The service chosen for the voices, as Settings show it (D239).
+#[derive(serde::Serialize)]
+pub(crate) struct VoicesNamed {
+    address: String,
+    model: String,
+}
+
 /// Here once its two files are.
 fn voices_model() -> VoicesModel {
     let files = voices_listed().map(|listed| [listed.segmentation, listed.embedding]);
@@ -213,6 +219,9 @@ pub(crate) struct SettingsShown {
     /// The voices step after a transcript, and its question (D202).
     voices: bool,
     voices_model: VoicesModel,
+    /// The service that tells the voices (D239), its key never; and those proposed.
+    voices_service: Option<VoicesNamed>,
+    telling: Vec<providers::Hearing>,
     /// A call another application starts is offered to be recorded (D30).
     offer: bool,
     /// Kitokey starts with the user's session (D32): its entry, as the desktop reads it; on
@@ -237,6 +246,8 @@ pub(crate) struct SettingsShown {
     transcription_provider: Option<String>,
     transcription_model: Option<String>,
     transcription_agreed: Option<String>,
+    /// The service that transcribes no more and was chosen, said until the person chooses again (#1802).
+    transcription_withdrawn: Option<&'static str>,
     models: Vec<Model>,
     /// The short list of models to download, each said by what it is good for (D37).
     offered: Vec<Offered>,
@@ -341,6 +352,12 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         single_keys: settings.single_keys,
         voices: settings.voices,
         voices_model: voices_model(),
+        voices_service: settings
+            .voices_provider
+            .clone()
+            .zip(settings.voices_model.clone())
+            .map(|(address, model)| VoicesNamed { address, model }),
+        telling: providers::telling(),
         offer: settings.offer,
         autostart,
         autostart_offered,
@@ -360,6 +377,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         transcription_provider: settings.transcription_provider.clone(),
         transcription_model: settings.transcription_model.clone(),
         transcription_agreed: settings.transcription_agreed.clone(),
+        transcription_withdrawn: settings.transcription_withdrawn,
         models,
         hearing: providers::hearing(),
         meeting_language: settings.meeting_language.clone(),
@@ -428,11 +446,12 @@ pub(crate) struct Change {
     here: Option<Job>,
 }
 
-/// What an engine is chosen for: to hear a meeting, or to write its minutes.
+/// What an engine is chosen for: to hear a meeting, to tell its voices, or to write its minutes.
 #[derive(serde::Deserialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Job {
     Transcribe,
+    Voices,
     Write,
 }
 
@@ -537,13 +556,14 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
             return Err(shell.told(Failure::ModelAbsent, "no model on this computer"));
         }
         settings.model = model;
-        settings.engine = Engine::Whisper;
+        settings.hear_with(Engine::Whisper);
     }
     if let Some(engine) = change.engine {
-        settings.engine = engine;
+        settings.hear_with(engine);
     }
     match change.here {
         Some(Job::Transcribe) => settings.hear_here(),
+        Some(Job::Voices) => settings.tell_here(),
         // Named by nothing, the minutes are written on this computer (D122).
         Some(Job::Write) => {
             settings.minutes_provider = None;
@@ -566,11 +586,17 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
     if matches!(change.here, Some(Job::Write)) {
         writer_chosen(&shell, &settings);
     }
+    let voices_here = matches!(change.here, Some(Job::Voices));
     let relabelled = settings.language != spoken;
     *shell.settings.lock().unwrap() = settings;
     // Another language, spoken at once: the tray's menu; the window draws itself again (D64).
     if relabelled {
         relabel(&app);
+    }
+    // What the service had not told, no gesture made, is told here as after a start (D239).
+    if voices_here {
+        shell.voices.chosen(None);
+        voices_caught_up(&app);
     }
     // Meetings that waited for the default Whisper model are heard now by SpeechAnalyzer (D42).
     if apple {
@@ -659,12 +685,8 @@ pub(crate) struct CardShown {
 /// The curated minutes models of each place: `here`, then each service by its name.
 pub(crate) fn minutes_cards() -> std::collections::BTreeMap<String, Vec<CardShown>> {
     let memory = registry::this_computer_memory().unwrap_or(u64::MAX);
-    let places = registry::minutes(registry::SHIPPED).unwrap_or_else(|why| {
-        tracing::error!(detail = %why, "shell.minutes_uncurated");
-        Vec::new()
-    });
-    let shown = |place: registry::Place| {
-        let recommended = registry::recommended(&place, memory).id.clone();
+    let shown = |place: &registry::Place| {
+        let recommended = &registry::recommended(place, memory).id;
         let cards = place.models.iter().map(|model| {
             let (bytes, size) = match model.size {
                 registry::Size::Bytes(bytes) => (Some(bytes), None),
@@ -678,14 +700,14 @@ pub(crate) fn minutes_cards() -> std::collections::BTreeMap<String, Vec<CardShow
                 size,
                 speed: model.speed as usize,
                 quality: model.quality as usize,
-                recommended: model.id == recommended,
+                recommended: model.id == *recommended,
                 graphics: model.graphics,
                 here: bytes.is_some() && models_folder().join(&model.id).is_file(),
             }
         });
         (place.place.clone(), cards.collect())
     };
-    places.into_iter().map(shown).collect()
+    registry::list().places.iter().map(shown).collect()
 }
 
 /// Who can write the minutes, and who does: the page never receives a key, only whether one is

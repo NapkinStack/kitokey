@@ -58,12 +58,9 @@ fn played(answers: Vec<(u16, Vec<u8>)>) -> (String, thread::JoinHandle<Vec<Strin
     (root, handle)
 }
 
-/// An address nothing answers: a port bound, then let go.
+/// An address nothing answers: never a port bound then let go, which another test's stand-in can take (#1841).
 fn silent() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let root = format!("http://{}/", listener.local_addr().unwrap());
-    drop(listener);
-    root
+    "http://127.0.0.1:9/".to_owned()
 }
 
 fn published(hugging_face: &str, body: &[u8]) -> Published {

@@ -8,8 +8,8 @@
 //! transcript, then none.
 
 use std::{
-    collections::HashMap,
-    io,
+    collections::{HashMap, HashSet},
+    io::{self, BufRead, BufReader},
     path::{Path, PathBuf},
     process::{Child, Stdio},
     sync::{
@@ -18,17 +18,19 @@ use std::{
         mpsc::{self, Receiver},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use serde_json::Value;
 use tracing::{error, info};
 
 use crate::{
-    correction,
+    confidential, correction,
     model::{self, Published},
+    providers,
     registry::Voices,
-    transcription::{cancel, last_line, named},
+    summarising::{self, Cause},
+    transcription::{self, Refused, cancel, last_line, named},
     voices::TRANSCRIPT,
 };
 
@@ -38,12 +40,92 @@ pub const FILE: &str = "voices.json";
 /// The step's program, beside Kitokey's.
 pub const PROGRAM: &str = "kitokey-voices";
 
+/// This computer's engine, as `voices.json` names it; any other name there is a service's host.
+const HERE: &str = "sherpa-onnx";
+
 /// What the step is started with: the model's two files where they are kept, and its threshold.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Model {
     pub segmentation: PathBuf,
     pub embedding: PathBuf,
     pub threshold: f64,
+}
+
+/// A service that tells the voices (D239), as `kitokey-voices --provider` asks it; its key goes to the program's
+/// environment alone.
+#[derive(Clone, PartialEq)]
+pub struct Service {
+    pub provider: String,
+    pub model: String,
+    pub key: Option<String>,
+}
+
+/// Never its key: a `{:?}` in a log says whether there is one.
+impl std::fmt::Debug for Service {
+    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(to, "Service({}, {}, key: {})", self.provider, self.model, self.key.is_some())
+    }
+}
+
+/// Who tells a meeting's voices: the model on this computer, or a service.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Teller {
+    Here(Model),
+    Service(Service),
+}
+
+/// The keyring's account of a voices service's key: apart from the transcription's and the minutes' (ADR-0013).
+pub fn key_account(host: &str) -> String {
+    format!("voices {host}")
+}
+
+/// A service named to tell the voices, checked before anything is saved, as one named to hear is: its address in https
+/// too, but this computer's.
+pub fn service_named(provider: &str, model: &str, agreed: bool) -> Result<(String, Option<String>), Refused> {
+    let provider = provider.trim();
+    let https = provider.get(..8).is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"));
+    if !https && !providers::local(provider) {
+        return Err(Refused::Address);
+    }
+    transcription::service_named(provider, model, agreed)
+}
+
+/// The address of the settings' service, once its host is agreed to or is this computer's (ADR-0013).
+pub fn agreed(settings: &crate::settings::Settings) -> Option<&str> {
+    let provider = settings.voices_provider.as_deref()?;
+    let host = providers::host(provider)?;
+    (providers::local(provider) || settings.voices_agreed.as_ref() == Some(&host)).then_some(provider)
+}
+
+/// The service that tells this meeting's voices, its key still to be read: the settings', agreed to — none for a
+/// meeting said confidential, whatever they chose (D60).
+pub fn service(settings: &crate::settings::Settings, folder: &Path) -> Option<Service> {
+    let (provider, model) = agreed(settings).zip(settings.voices_model.as_ref())?;
+    (!confidential::marked(folder)).then(|| Service {
+        provider: provider.into(),
+        model: model.clone(),
+        key: None,
+    })
+}
+
+/// The sound a service told the voices of, as `voices.json` names it: this computer's engine names itself.
+pub fn left(folder: &Path) -> Option<confidential::Left> {
+    let kept = kept_file(folder)?;
+    let host = kept["engine"]
+        .as_str()
+        .filter(|engine| !engine.trim().is_empty() && *engine != HERE)?;
+    (!providers::local(&format!("http://{host}"))).then(|| confidential::Left {
+        what: confidential::What::Sound,
+        host: host.into(),
+    })
+}
+
+/// Why a meeting's voices were not told, for its page: the cause when the program named one this version knows, and
+/// the service's host — none on this computer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failed {
+    pub host: Option<String>,
+    pub cause: Option<Cause>,
 }
 
 /// How a run of the step ended.
@@ -165,6 +247,17 @@ pub fn waits(folder: &Path, on: bool) -> bool {
     asked(folder, on) && hint(folder).is_some() && !told(folder)
 }
 
+/// The number of voices a service told on this transcript, when it is not the number given (D239).
+pub fn told_other(folder: &Path) -> Option<usize> {
+    let kept = kept_file(folder).filter(|kept| kept["engine"].as_str().is_some_and(|engine| engine != HERE))?;
+    let voices: HashSet<&str> = kept["told"]
+        .as_array()?
+        .iter()
+        .filter_map(|entry| entry["voice"].as_str())
+        .collect();
+    (told(folder) && !voices.is_empty() && kept["hint"].as_u64() != Some(voices.len() as u64)).then_some(voices.len())
+}
+
 /// Keeps the number of voices given, alone: the voices made before, on another number, are no
 /// longer this meeting's. Written beside then renamed.
 pub fn keep(folder: &Path, hint: u32) -> io::Result<()> {
@@ -250,6 +343,8 @@ pub fn shown(folder: &Path) -> crate::meeting::Read<crate::meeting::Transcript> 
 struct Run {
     program: Arc<Mutex<Child>>,
     stopped: Arc<AtomicBool>,
+    /// The address of the service that tells them, none on this computer.
+    service: Option<String>,
 }
 
 impl Run {
@@ -259,12 +354,26 @@ impl Run {
     }
 }
 
+/// The host of a `sending` line: the call's sound begins to leave.
+fn sending(line: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(line).ok()?;
+    (value["event"] == "sending").then(|| value["engine"].as_str().map(str::to_string))?
+}
+
 /// The voices steps running, one at most per meeting.
 pub struct Steps {
     program: PathBuf,
     running: Mutex<HashMap<PathBuf, Run>>,
-    /// How many times each meeting's voices were made since the start: its page, drawn before, is drawn again.
+    /// How many times each meeting's voices were made since the start, or a service failed to tell them: its page,
+    /// drawn before, is drawn again.
     made: Arc<Mutex<HashMap<PathBuf, u64>>>,
+    /// The hosts each meeting's sound began to leave to since the start, as the program's `sending` says them.
+    sent: Arc<Mutex<HashMap<PathBuf, String>>>,
+    /// Why each meeting's voices were not told, until its step starts again.
+    failed: Arc<Mutex<HashMap<PathBuf, Failed>>>,
+    /// The service chosen, by its address, and the meetings a gesture was made on since (D239): in memory alone, so
+    /// that nothing leaves unasked once Kitokey is started again.
+    gestures: Mutex<(Option<String>, HashSet<PathBuf>)>,
     /// Kitokey is quitting: none starts any more.
     ended: AtomicBool,
 }
@@ -275,14 +384,75 @@ impl Steps {
             program,
             running: Mutex::new(HashMap::new()),
             made: Arc::default(),
+            sent: Arc::default(),
+            failed: Arc::default(),
+            gestures: Mutex::default(),
             ended: AtomicBool::new(false),
         }
+    }
+
+    /// The service chosen, by its address, none on this computer: another than before, the gestures made until now no
+    /// longer count.
+    pub fn chosen(&self, service: Option<&str>) {
+        let mut gestures = self.gestures.lock().unwrap();
+        if gestures.0.as_deref() != service {
+            *gestures = (service.map(str::to_string), HashSet::new());
+        }
+    }
+
+    /// A gesture made on the meeting while `service` is chosen: a number given, its transcript made again, « try again ».
+    /// It counts for one run; the failure before it is no longer said. Made while the meeting is confidential, it is for
+    /// this computer alone: it counts for no service once the meeting no longer is.
+    pub fn gesture(&self, folder: &Path, service: Option<&str>) {
+        self.chosen(service);
+        self.failed.lock().unwrap().remove(folder);
+        // Read under the lock `withdrawn` removes it under: said confidential right after, it goes there.
+        let mut gestures = self.gestures.lock().unwrap();
+        if !confidential::marked(folder) {
+            gestures.1.insert(folder.to_path_buf());
+        }
+    }
+
+    /// The making a gesture was for never came, cancelled or failed: it no longer counts, a run begun goes on.
+    pub fn forgotten(&self, folder: &Path) {
+        self.gestures.lock().unwrap().1.remove(folder);
+    }
+
+    /// Whether a gesture still counts for the meeting, with this service: read alone, the one chosen since is kept.
+    fn gestured(&self, folder: &Path, service: &str) -> bool {
+        let gestures = self.gestures.lock().unwrap();
+        gestures.0.as_deref() == Some(service) && gestures.1.contains(folder)
+    }
+
+    /// The host the meeting's sound began to leave to since the start.
+    pub fn sent(&self, folder: &Path) -> Option<String> {
+        self.sent.lock().unwrap().get(folder).cloned()
+    }
+
+    /// Why the meeting's voices were not told, its step not started since.
+    pub fn failed(&self, folder: &Path) -> Option<Failed> {
+        self.failed.lock().unwrap().get(folder).cloned()
+    }
+
+    /// The meeting said confidential: a service's run on it stopped at once, its connection closed with it. Whether one
+    /// was; the voices are then still to be told here. The gesture goes under the lock a start reads it under: one not
+    /// registered yet is refused there.
+    pub fn withdrawn(&self, folder: &Path) -> bool {
+        let mut running = self.running.lock().unwrap();
+        self.forgotten(folder);
+        if !running.get(folder).is_some_and(|run| run.service.is_some()) {
+            return false;
+        }
+        let run = running.remove(folder).expect("read under the same lock");
+        let on = run.program.lock().is_ok_and(|mut child| matches!(child.try_wait(), Ok(None)));
+        run.stop();
+        on
     }
 
     /// A number of voices given by the person: kept, and once the transcript is complete, the
     /// step started with it — the one running stopped first. Nothing when the number is not asked.
     /// Without a model (its files are not here), the number is kept and nothing starts.
-    pub fn given(&self, folder: &Path, hint: u32, model: Option<&Model>, on: bool) -> io::Result<Option<Receiver<Told>>> {
+    pub fn given(&self, folder: &Path, hint: u32, teller: Option<&Teller>, on: bool) -> io::Result<Option<Receiver<Told>>> {
         let complete = complete(folder);
         if !on || hint == 0 || (complete && !asked(folder, on)) {
             return Ok(None);
@@ -294,24 +464,63 @@ impl Steps {
         {
             return Ok(None);
         }
-        // The run on the number before stopped first: it would write over the number given.
-        if let Some(run) = self.running.lock().unwrap().remove(folder) {
+        // The run on the number before stopped first: it would write over the number given. The gesture it used is this
+        // number's, its service still the one chosen: two numbers given at once are one gesture.
+        let mut running = self.running.lock().unwrap();
+        if let Some(run) = running.remove(folder) {
             run.stop();
+            let mut gestures = self.gestures.lock().unwrap();
+            if run.service.is_some() && gestures.0 == run.service {
+                gestures.1.insert(folder.to_path_buf());
+            }
         }
+        drop(running);
         keep(folder, hint)?;
-        match model {
-            Some(model) if complete => self.start(folder, model),
+        match teller {
+            Some(teller) if complete => self.start(folder, teller),
             _ => Ok(None),
         }
     }
 
     /// A transcript written: the step started when a number is kept and its voices are not made on
-    /// this transcript yet. Never waited for.
-    pub fn written(&self, folder: &Path, model: &Model, on: bool) -> io::Result<Option<Receiver<Told>>> {
+    /// this transcript yet. By a service, only on a gesture made since it was chosen (D239). Never waited for.
+    pub fn written(&self, folder: &Path, teller: &Teller, on: bool) -> io::Result<Option<Receiver<Told>>> {
         if !waits(folder, on) {
             return Ok(None);
         }
-        self.start(folder, model)
+        self.start(folder, teller)
+    }
+
+    /// The step started by whoever `teller` reads, with the number given or the one kept. A service refused at its
+    /// start, the meeting said confidential or to be told here since it was read: read again, this computer tells them.
+    pub fn told_by(
+        &self,
+        folder: &Path,
+        given: Option<u32>,
+        teller: impl Fn() -> Option<Teller>,
+        on: bool,
+    ) -> io::Result<Option<Receiver<Told>>> {
+        let read = teller();
+        let started = match (given, &read) {
+            (Some(hint), _) => self.given(folder, hint, read.as_ref(), on)?,
+            (None, Some(teller)) => self.written(folder, teller, on)?,
+            (None, None) => None,
+        };
+        if started.is_none()
+            && matches!(read, Some(Teller::Service(_)))
+            && let Some(here @ Teller::Here(_)) = teller()
+        {
+            return self.written(folder, &here, on);
+        }
+        Ok(started)
+    }
+
+    /// Whether `teller` may start on the meeting with no word asked: always on this computer.
+    pub fn may(&self, folder: &Path, teller: &Teller) -> bool {
+        match teller {
+            Teller::Here(_) => true,
+            Teller::Service(service) => self.gestured(folder, &service.provider),
+        }
     }
 
     /// The meetings whose step runs now, for the page's progress card (D232): a run ended, or stopped, is not.
@@ -327,7 +536,7 @@ impl Steps {
         folders
     }
 
-    /// How many times each meeting's voices were made since the start.
+    /// How many times each meeting's voices were made since the start, or a service failed to tell them.
     pub fn made(&self) -> HashMap<PathBuf, u64> {
         self.made.lock().unwrap().clone()
     }
@@ -342,24 +551,43 @@ impl Steps {
         }
     }
 
-    fn start(&self, folder: &Path, model: &Model) -> io::Result<Option<Receiver<Told>>> {
+    fn start(&self, folder: &Path, teller: &Teller) -> io::Result<Option<Receiver<Told>>> {
         let mut running = self.running.lock().unwrap();
         if self.ended.load(Ordering::SeqCst) {
+            return Ok(None);
+        }
+        // Read again under the lock `withdrawn` takes: said confidential, or another service chosen, since the teller
+        // was read, nothing leaves.
+        if matches!(teller, Teller::Service(_)) && (confidential::marked(folder) || !self.may(folder, teller)) {
+            info!(session = %named(folder), "shell.voices_not_sent");
             return Ok(None);
         }
         if let Some(run) = running.remove(folder) {
             run.stop();
         }
         let mut command = crate::background::command(&self.program);
-        command
-            .arg(folder)
-            .arg("--segmentation")
-            .arg(&model.segmentation)
-            .arg("--embedding")
-            .arg(&model.embedding)
-            .arg("--threshold")
-            .arg(model.threshold.to_string());
-        info!(session = %named(folder), model = %named(&model.embedding), "shell.voices");
+        command.arg(folder).env_remove("KITOKEY_PROVIDER_KEY");
+        let (host, service) = match teller {
+            Teller::Here(model) => {
+                command.arg("--segmentation").arg(&model.segmentation);
+                command.arg("--embedding").arg(&model.embedding);
+                command.arg("--threshold").arg(model.threshold.to_string());
+                info!(session = %named(folder), model = %named(&model.embedding), "shell.voices");
+                (None, None)
+            }
+            Teller::Service(service) => {
+                command.args(["--provider", &service.provider, "--model", &service.model]);
+                if let Some(key) = &service.key {
+                    command.env("KITOKEY_PROVIDER_KEY", key);
+                }
+                let host = providers::host(&service.provider).unwrap_or_default();
+                info!(session = %named(folder), host, model = service.model, key = service.key.is_some(), "shell.voices");
+                (Some(host), Some(service.provider.clone()))
+            }
+        };
+        // The gesture counts once: after a failure, nothing is sent again without another.
+        self.gestures.lock().unwrap().1.remove(folder);
+        self.failed.lock().unwrap().remove(folder);
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let mut child = command
@@ -368,12 +596,24 @@ impl Steps {
             .stderr(Stdio::piped())
             .spawn()
             .inspect_err(|error| error!(detail = %error, "shell.voices_failed"))?;
-        let (Some(mut output), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
+        let (Some(output), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
             return Err(io::Error::other("the voices step could not be listened to"));
         };
-        thread::spawn(move || io::copy(&mut output, &mut io::sink()));
         let (last, kept) = (Arc::new(Mutex::new(String::new())), mpsc::channel());
         let (said, (done, all_read)) = (Arc::clone(&last), kept);
+        let cause = Arc::new(Mutex::new(None));
+        let (heard_cause, sent, of, read) = (Arc::clone(&cause), Arc::clone(&self.sent), folder.to_path_buf(), done.clone());
+        thread::spawn(move || {
+            for line in BufReader::new(output).lines().map_while(Result::ok) {
+                if let Some(host) = sending(&line) {
+                    info!(host, "shell.voices_sending");
+                    sent.lock().unwrap().insert(of.clone(), host);
+                } else if let Some(code) = summarising::failed(&line) {
+                    *heard_cause.lock().unwrap() = Cause::of(&code);
+                }
+            }
+            let _ = read.send(());
+        });
         thread::spawn(move || {
             last_line(errors, &said);
             let _ = done.send(());
@@ -381,11 +621,12 @@ impl Steps {
         let run = Run {
             program: Arc::new(Mutex::new(child)),
             stopped: Arc::new(AtomicBool::new(false)),
+            service,
         };
         let (waited, stopped, folder) = (Arc::clone(&run.program), Arc::clone(&run.stopped), folder.to_path_buf());
         running.insert(folder.clone(), run);
         let (tell, told) = mpsc::channel();
-        let times = Arc::clone(&self.made);
+        let (times, failures) = (Arc::clone(&self.made), Arc::clone(&self.failed));
         thread::spawn(move || {
             let status = loop {
                 match waited.lock().map(|mut child| child.try_wait()) {
@@ -394,7 +635,11 @@ impl Steps {
                     _ => break None,
                 }
             };
-            let _ = all_read.recv_timeout(Duration::from_secs(1));
+            // Both its outputs read to their end, or a second gone.
+            let until = Instant::now() + Duration::from_secs(1);
+            for _ in 0..2 {
+                let _ = all_read.recv_timeout(until.saturating_duration_since(Instant::now()));
+            }
             let made = status.is_some_and(|status| status.success()) && kept_file(&folder).is_some_and(|kept| kept["made"].is_string());
             let ended = if stopped.load(Ordering::SeqCst) {
                 Told::Stopped
@@ -405,6 +650,12 @@ impl Steps {
             } else {
                 let why = last.lock().map(|said| said.clone()).unwrap_or_default();
                 error!(detail = %crate::log::without(&why, folder.parent()), status = ?status, "shell.voices_failed");
+                let cause = *cause.lock().unwrap();
+                let by_service = host.is_some();
+                failures.lock().unwrap().insert(folder.clone(), Failed { host, cause });
+                if by_service {
+                    *times.lock().unwrap().entry(folder.clone()).or_default() += 1;
+                }
                 Told::Failed(why)
             };
             let _ = tell.send(ended);

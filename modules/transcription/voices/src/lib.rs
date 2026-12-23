@@ -7,6 +7,7 @@
 //! hint: a step killed anywhere and run again writes the same `voices.json` but for `made` (D93),
 //! whatever a clustering on several threads would have answered a second time.
 
+mod flac;
 pub mod online;
 pub mod sherpa;
 

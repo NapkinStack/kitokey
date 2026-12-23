@@ -48,6 +48,7 @@ from e2e.sending import sent_on_the_word
 from e2e.services import destinations_kept, example_tried, key_kept_to_its_host, service_named, summary_sent
 from e2e.settings import app_language, appearance_chosen, meeting_language, settings_folded, settings_narrow_without_model, settings_tabbed, settings_version, text_size_kept, unsaved_choice_kept, zoomed_with_keys
 from e2e.settings_engines import bar_offers_no_engine_nor_language, disclosures_alike, fields_ringed, settings_engine_cards
+from e2e.settings_menu import settings_menu_beside
 from e2e.settings_models import minutes_model_cards
 from e2e.settings_saved import settings_saved_at_once
 from e2e.silence import nothing_silent
@@ -57,6 +58,8 @@ from e2e.transcript import agreement_kept_drawn_again, corrections_gated, lines_
 from e2e.trial import trial_left, trial_over
 from e2e.voices import speakers_by_line, speakers_named, voices_number_asked, voices_on_the_lines
 from e2e.voices_files import voices_files_asked
+from e2e.voices_chosen import voices_service_chosen
+from e2e.voices_service import voices_by_a_service
 
 
 def main() -> int:
@@ -181,6 +184,8 @@ def main() -> int:
     voices_number_asked(now)
     voices_on_the_lines(now)
     voices_files_asked(now)
+    voices_by_a_service(now)
+    voices_service_chosen(now)
     waveform_drawn(now)
     waveform_at_first_opening(now)
     settings_version(now)
@@ -188,6 +193,7 @@ def main() -> int:
     appearance_chosen(now)
     focus_kept(now)
     settings_tabbed(now)
+    settings_menu_beside(now)
     focus_swept_fr(now)
     focus_swept_en(now)
     meeting_actions_bar(now)

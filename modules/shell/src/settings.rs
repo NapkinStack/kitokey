@@ -123,6 +123,14 @@ pub struct Settings {
     pub transcription_provider: Option<String>,
     pub transcription_model: Option<String>,
     pub transcription_agreed: Option<String>,
+    /// The service the file names to transcribe and Kitokey no longer uses (#1802), by its name: this computer hears in
+    /// its place, and Settings say so until the person chooses. Never a key of the file: read from what it names.
+    pub transcription_withdrawn: Option<&'static str>,
+    /// Who tells the voices when a service does (D239), as the three above: its address, as `kitokey-voices --provider`
+    /// takes it, its model's name, and the host the user agreed to send the call's sound to. None: on this computer.
+    pub voices_provider: Option<String>,
+    pub voices_model: Option<String>,
+    pub voices_agreed: Option<String>,
     /// Who writes the minutes: a provider's address, as `kitokey-summary` takes it — Kitokey's own
     /// engine is `llm::MARKER` —, and the model's name as it knows it. None: not
     /// chosen yet.
@@ -179,9 +187,21 @@ impl Settings {
     /// Meetings heard on this computer again (D223), by the model its card names: the service is no longer named, what was
     /// agreed to is kept.
     pub fn hear_here(&mut self) {
-        self.engine = Engine::Whisper;
+        self.hear_with(Engine::Whisper);
         self.transcription_provider = None;
         self.transcription_model = None;
+    }
+
+    /// Who hears, chosen by the person: a service withdrawn is said no more (#1802).
+    pub fn hear_with(&mut self, engine: Engine) {
+        self.engine = engine;
+        self.transcription_withdrawn = None;
+    }
+
+    /// The voices told on this computer again (D239), as `hear_here`.
+    pub fn tell_here(&mut self) {
+        self.voices_provider = None;
+        self.voices_model = None;
     }
 
     /// The settings once the model at `deleted` left the disk (D222): the transcription model in use
@@ -215,6 +235,10 @@ impl Default for Settings {
             transcription_provider: None,
             transcription_model: None,
             transcription_agreed: None,
+            transcription_withdrawn: None,
+            voices_provider: None,
+            voices_model: None,
+            voices_agreed: None,
             minutes_provider: None,
             minutes_model: None,
             meeting_language: None,
@@ -314,6 +338,9 @@ struct Written {
     transcription_provider: Option<String>,
     transcription_model: Option<String>,
     transcription_agreed: Option<String>,
+    voices_provider: Option<String>,
+    voices_model: Option<String>,
+    voices_agreed: Option<String>,
     minutes_provider: Option<String>,
     minutes_model: Option<String>,
     meeting_language: Option<String>,
@@ -370,7 +397,7 @@ impl std::fmt::Display for Unread {
 }
 
 /// The keys a settings file may hold: those a refusal names.
-const KEYS: [&str; 33] = [
+const KEYS: [&str; 36] = [
     "reminder",
     "sessions",
     "export",
@@ -381,6 +408,9 @@ const KEYS: [&str; 33] = [
     "transcription_provider",
     "transcription_model",
     "transcription_agreed",
+    "voices_provider",
+    "voices_model",
+    "voices_agreed",
     "minutes_provider",
     "minutes_model",
     "meeting_language",
@@ -406,10 +436,31 @@ const KEYS: [&str; 33] = [
     "format_default",
 ];
 
+/// The logs' level the file names, and nothing else of it: asked as the program starts, before the list of models is
+/// begun, which `read` asks for the model written with (D241).
+pub fn log_level(path: &Path) -> Option<Log> {
+    toml::from_str::<Written>(&fs::read_to_string(path).ok()?).ok()?.log
+}
+
 /// Reads the settings. No file is no choice made: the defaults. A file that cannot be read as
 /// settings is said in one sentence — which file, which line, and what in it — and nothing of
-/// it is used.
+/// it is used. A service that transcribes no more gives way to this computer (#1802).
 pub fn read(path: &Path) -> Result<Settings, Unread> {
+    let mut settings = as_written(path)?;
+    if settings.engine == Engine::Service
+        && let Some(name) = settings
+            .transcription_provider
+            .as_deref()
+            .and_then(crate::providers::hearing_withdrawn)
+    {
+        settings.hear_here();
+        settings.transcription_withdrawn = Some(name);
+    }
+    Ok(settings)
+}
+
+/// The settings as the file names them, a service withdrawn included.
+fn as_written(path: &Path) -> Result<Settings, Unread> {
     let unread = |refused, detail| Unread { refused, detail };
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
@@ -499,6 +550,9 @@ pub fn read(path: &Path) -> Result<Settings, Unread> {
     settings.transcription_provider = written.transcription_provider.filter(|named| !named.trim().is_empty());
     settings.transcription_model = written.transcription_model.filter(|named| !named.trim().is_empty());
     settings.transcription_agreed = written.transcription_agreed.filter(|named| !named.trim().is_empty());
+    settings.voices_provider = written.voices_provider.filter(|named| !named.trim().is_empty());
+    settings.voices_model = written.voices_model.filter(|named| !named.trim().is_empty());
+    settings.voices_agreed = written.voices_agreed.filter(|named| !named.trim().is_empty());
     if let Some(keep) = written.keep_audio {
         let at = line(keep.span().start);
         settings.keep_audio = match keep.get_ref() {
@@ -557,7 +611,20 @@ pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
     let refused = |why: String| io::Error::new(io::ErrorKind::InvalidData, why);
     // Through a link, the file it points to.
     let path = &fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let before = read(path).map_err(|why| refused(why.detail))?;
+    let before = as_written(path).map_err(|why| refused(why.detail))?;
+    // Not chosen again since a service was withdrawn: its lines stay as they are, and Settings still say so (#1802).
+    let left;
+    let settings = if settings.transcription_withdrawn.is_some() {
+        left = Settings {
+            engine: before.engine,
+            transcription_provider: before.transcription_provider.clone(),
+            transcription_model: before.transcription_model.clone(),
+            ..settings.clone()
+        };
+        &left
+    } else {
+        settings
+    };
     let mut new = false;
     let mut document = match fs::read_to_string(path) {
         Ok(text) => text.parse::<DocumentMut>().map_err(|error| refused(error.to_string()))?,
@@ -672,6 +739,9 @@ pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
         ),
         ("transcription_model", &settings.transcription_model, &before.transcription_model),
         ("transcription_agreed", &settings.transcription_agreed, &before.transcription_agreed),
+        ("voices_provider", &settings.voices_provider, &before.voices_provider),
+        ("voices_model", &settings.voices_model, &before.voices_model),
+        ("voices_agreed", &settings.voices_agreed, &before.voices_agreed),
         ("microphone", &settings.microphone, &before.microphone),
         (
             "microphone_description",
@@ -788,6 +858,9 @@ mod tests {
             transcription_provider,
             transcription_model,
             transcription_agreed,
+            voices_provider,
+            voices_model,
+            voices_agreed,
             minutes_provider,
             minutes_model,
             meeting_language,
