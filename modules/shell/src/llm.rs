@@ -65,7 +65,8 @@ pub fn serving(models: &Path) -> Option<String> {
         return Some(model().into());
     }
     let list = registry::list();
-    let left: Vec<_> = list.left.minutes.iter().filter(|model| here(&model.id)).cloned().collect();
+    let runs = |file: &str| here(file) && !list.needs_later_engine(file);
+    let left: Vec<_> = list.left.minutes.iter().filter(|model| runs(&model.id)).cloned().collect();
     if left.is_empty() {
         // Fetched by a Kitokey that kept no entry: the smallest, the surest to fit in this computer's memory.
         return usable(models).into_iter().next();
@@ -108,6 +109,14 @@ pub fn usable(models: &Path) -> Vec<String> {
     let mut files = unlisted(models);
     files.retain(|file| !list.needs_later_engine(file));
     files
+}
+
+/// The models this computer can write with, whole in `models`: the listed ones, then those that left the list.
+pub fn files(models: &Path) -> Vec<String> {
+    let list = registry::list();
+    let listed = list.places[0].models.iter().map(|model| model.id.clone());
+    let here = listed.filter(|file| models.join(file).is_file());
+    here.chain(usable(models)).collect()
 }
 
 /// The most tokens `model` is started for: what the list says of it, or `WHOLE_CONTEXT`.

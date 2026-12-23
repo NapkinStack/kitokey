@@ -146,11 +146,7 @@ impl List {
         for model in of("llm").iter().filter_map(|entry| here(entry).ok().flatten()) {
             let listed = self.places[0].models.iter().find(|listed| listed.id == model.id);
             let gone = listed.is_none_or(|listed| model.recommended && !listed.recommended);
-            if gone
-                && model.local.is_some()
-                && !self.needs_later_engine(&model.id)
-                && !left.minutes.iter().any(|known| known.id == model.id)
-            {
+            if gone && model.local.is_some() && !left.minutes.iter().any(|known| known.id == model.id) {
                 left.minutes.push(model);
             }
         }

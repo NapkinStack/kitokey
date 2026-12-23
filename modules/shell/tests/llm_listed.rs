@@ -12,7 +12,7 @@ use std::{
 
 use kitokey_shell::{
     llm::{self, Engine, Launch},
-    registry, settings,
+    registry, settings, words,
 };
 
 /// Not a test of its own: the engine, which writes its arguments beside its model and answers it is ready.
@@ -68,9 +68,15 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
     left["sampling"] = serde_json::json!({ "temperature": 0.6 });
     let mut earlier = serde_json::from_str::<serde_json::Value>(&list).unwrap()["llm"][2].clone();
     earlier.as_object_mut().unwrap().remove("engine");
+    earlier["name"] = "Minutes two".into();
+    // And of one whose engine this build cannot read, since it was named without any.
+    let mut readable = earlier.clone();
+    readable["address"] = "https://huggingface.co/other/minutes/resolve/main/unread.gguf".into();
+    let mut unread = readable.clone();
+    unread["engine"] = "b13000".into();
     std::fs::write(
         kept.with_extension("known"),
-        serde_json::json!({ "llm": [left, earlier] }).to_string(),
+        serde_json::json!({ "llm": [left, earlier, unread, readable] }).to_string(),
     )
     .unwrap();
     // The logs' level is read before the list is begun, from settings that name the model written with.
@@ -93,7 +99,23 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
     assert_eq!(llm::serving(folder.path()), None);
     assert_eq!(named("minutes-2.gguf"), "minutes-1.gguf");
     assert!(llm::usable(folder.path()).is_empty());
+    std::fs::write(folder.path().join("minutes-0.gguf"), b"GGUF").unwrap();
+    assert_eq!(
+        llm::files(folder.path()),
+        ["minutes-0.gguf"],
+        "the page is told of those it can write with alone"
+    );
     assert_eq!(llm::unlisted(folder.path()), ["minutes-2.gguf"]);
+    assert_eq!(
+        words::model_said("minutes-2.gguf"),
+        "Minutes two",
+        "it keeps its name, to be deleted by"
+    );
+    // The same of one whose engine this build cannot read: it is not known to run it.
+    std::fs::write(folder.path().join("unread.gguf"), b"GGUF").unwrap();
+    assert_eq!(llm::serving(folder.path()), None);
+    assert!(llm::usable(folder.path()).is_empty());
+    std::fs::remove_file(folder.path().join("unread.gguf")).unwrap();
 
     assert_eq!(llm::whole("minutes-0.gguf"), 32_768);
     assert_eq!(llm::whole("minutes-1.gguf"), llm::WHOLE_CONTEXT);

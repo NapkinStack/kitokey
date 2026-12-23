@@ -799,7 +799,7 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .map(|(folder, file)| (named(folder), llm_offer(file)))
             .collect(),
         llm_failed: shell.llm_failed.lock().unwrap().clone(),
-        llm_files: llm_files(),
+        llm_files: llm::files(&models_folder()),
         hearing_files: hearing_files(),
         stopped: shell
             .stopped
