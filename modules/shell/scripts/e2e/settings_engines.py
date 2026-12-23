@@ -202,10 +202,10 @@ def settings_engine_cards(now: dt.datetime) -> None:
         pairs = {job: block.get("cards") or [{}, {}] for job, block in blocks.items()}
         two = {job: pairs[job] for job in ("transcribe", "write")}
         alone = pairs["voices"]
-        check("three blocks, in order — Transcription, Voix, Compte rendu —, each its title, a group named by it; the first of the tab, « Formats » alone under them (D246)",
+        check("three blocks, in order — Transcription, Voix, Compte rendu —, each its title, a group named by it; alone in the tab (D246)",
               drawn and rest.get("order") == ["engine-cards-transcribe", "engine-cards-voices", "engine-cards-write"]
               and [b.get("title") for b in blocks.values()] == [b.get("named") for b in blocks.values()] == ["Transcription", "Voix", "Compte rendu"]
-              and all(b.get("tag") == "FIELDSET" for b in blocks.values()) and rest.get("titles") == ["Transcription", "Voix", "Compte rendu", "Formats"], [rest.get("order"), rest.get("titles"), blocks])
+              and all(b.get("tag") == "FIELDSET" for b in blocks.values()) and rest.get("titles") == ["Transcription", "Voix", "Compte rendu"], [rest.get("order"), rest.get("titles"), blocks])
         check("under each title, what the step does", [b.get("says") for b in blocks.values()]
               == ["Change le son en texte.", "Distingue les voix des autres.", "Écrit le compte rendu à partir de la transcription."], [b.get("says") for b in blocks.values()])
         check("transcription and minutes: two cards on one line, « Sur cet ordinateur » and « Service en ligne ou votre serveur »",

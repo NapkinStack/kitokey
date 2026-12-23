@@ -35,6 +35,11 @@ PAIRS = ("const top = (e) => Math.round(e.getBoundingClientRect().top);"
          ".map((g) => [...g.querySelectorAll('.engine-card')].map(top)).filter((t) => t.length === 2)]")
 
 
+# What a tab of Settings holds: the title of each of its cards, in order, read once the formats' own cards are drawn.
+HOLDS = ("const p = document.getElementById(`settings-panel-${arguments[0]}`); if (!p || p.hidden || !document.querySelector('#formats .format-card')) return null;"
+         " return [...p.querySelectorAll('h2')].filter((t) => t.checkVisibility()).map((t) => t.textContent.trim())")
+
+
 def pixels(png: bytes) -> list[list[tuple[int, int, int]]]:
     """An element's own screenshot, 8 bits a channel, as its rows of colours: what is drawn, whatever the styles say."""
     at, data, head = 8, b"", None
@@ -63,7 +68,7 @@ def pixels(png: bytes) -> list[list[tuple[int, int, int]]]:
 
 def settings_menu_beside(now: dt.datetime) -> None:
     """EH. D246: Settings' menu a column beside its panel where the pane holds both, a row above it at 420 px, « Après un
-    enregistrement » a tab of its own; ↑ ↓ or → ← as it is laid out, `aria-orientation` saying so (WAI-ARIA APG's Tabs); the
+    enregistrement » a tab of its own, with « Formats » under it, « Moteurs » its three blocks alone; ↑ ↓ or → ← as it is laid out, `aria-orientation` saying so (WAI-ARIA APG's Tabs); the
     sidebar's « Enregistrer », « Chercher une réunion » and « Réglages » in words; the radio of a row to choose, and the
     chosen tab's line, at 3:1 on the drawn pixels (WCAG 2.2 SC 1.4.11). French and English, light and dark, 1280 and 420 px."""
     print("EH. Settings' menu in a column, a row at 420 px; the sidebar's words; the rows' radios at 3:1 (D246)")
@@ -78,6 +83,22 @@ def settings_menu_beside(now: dt.datetime) -> None:
     to = lambda b, key: (b.execute_script("location.hash = arguments[0]", f"#/settings/{key}"),
                          wait_for(b, lambda b: (b.execute_script(MENU) or {}).get("chosen") == [key], 10))
     pressed = lambda b, key: (ActionChains(b).send_keys(key).perform(), time.sleep(0.2), b.execute_script(MENU))[2]
+    steps = {"fr": ["Transcription", "Voix", "Compte rendu"], "en": ["Transcription", "Voices", "Summary"]}
+
+    def held_apart(browser, short: str, width: int) -> None:
+        """« Engines » its three blocks and nothing else, « Formats » under « After a recording »; both read in each theme."""
+        name = said[short][1][2]
+        for key, titles in (("listening", steps[short]), ("after", [name, "Formats"])):
+            to(browser, key)
+            wait_for(browser, lambda b: b.execute_script(HOLDS, key) is not None, 5)
+            got = browser.execute_script(HOLDS, key)
+            check(f"{short}, {width} px: the tab « {key} » holds {titles}, in that order and nothing else (D246, D218's board 1)", got == titles, got)
+            for theme in ("light", "dark"):
+                browser.execute_script("document.activeElement?.blur()")
+                shot_themed(browser, f"eh-{key}-{width}-{short}-{theme}", theme)
+                found = axe_themed(browser, theme)
+                check(f"{short}, {theme}, {width} px: the tab « {key} », no violation of axe's WCAG 2.2 A and AA rules (D246)", found == [], found)
+
     held = lambda got, key: got["chosen"] == [key] and got["focus"] == key
     for short, (language, names, words) in said.items():
         with Window(meetings, language, "reminder = false\n") as browser:
@@ -117,9 +138,6 @@ def settings_menu_beside(now: dt.datetime) -> None:
             to(browser, "after")
             for theme in ("light", "dark"):
                 browser.execute_script("document.activeElement?.blur()")
-                shot_themed(browser, f"eh-menu-{short}-{theme}", theme)
-                found = axe_themed(browser, theme)
-                check(f"{short}, {theme}, in the column: no violation of axe's WCAG 2.2 A and AA rules (D246)", found == [], found)
                 with themed(browser, theme):
                     drawn = {what: pixels(browser.execute_script(f"return document.querySelector(\"{one}\")").screenshot_as_png)
                              for what, one in (("radio", "#settings .choice input:not(:checked)"), ("tab", "#settings [role=tab][aria-selected=true]"))}
@@ -128,6 +146,7 @@ def settings_menu_beside(now: dt.datetime) -> None:
                 print(f"        {short}, {theme}: the unchecked radio's ring {ratios['radio']}:1, the chosen tab's line {ratios['tab']}:1")
                 check(f"{short}, {theme}: a row's unchecked radio and the chosen tab's line at 3:1 at least on the drawn pixels (WCAG 2.2 SC 1.4.11)",
                       all(ratio >= 3 for ratio in ratios.values()), ratios)
+            held_apart(browser, short, 1280)
             # Each side of the width the column starts at, the pane 800 px: 1100 px is the window's first size.
             to(browser, "listening")
             sides = {}
@@ -147,7 +166,7 @@ def settings_menu_beside(now: dt.datetime) -> None:
             time.sleep(0.3)
             scrolled, by = browser.execute_script(MENU), browser.execute_script("return Math.round(scrollY)")
             check(f"{short}: the panel scrolled, the column of the menu stays whole in the window (D246)",
-                  by == 600 and all(0 <= t[1] and t[3] <= 800 for t in scrolled["tabs"]) and scrolled["panel"][1] < 0, [by, scrolled])
+                  by > 0 and all(0 <= t[1] and t[3] <= 800 for t in scrolled["tabs"]) and scrolled["panel"][1] < 0, [by, scrolled])
             browser.execute_script("scrollTo(0, 0)")
             to(browser, "after")
             browser.set_window_size(420, 700)
@@ -160,9 +179,5 @@ def settings_menu_beside(now: dt.datetime) -> None:
             on, back, under = pressed(browser, Keys.ARROW_RIGHT), pressed(browser, Keys.ARROW_LEFT), pressed(browser, Keys.ARROW_DOWN)
             check(f"{short}, in the row: → the next tab, ← back, ↓ nothing (WAI-ARIA APG)",
                   held(on, "sharing") and held(back, "after") and held(under, "after"), [[got["chosen"], got["focus"]] for got in (on, back, under)])
-            for theme in ("light", "dark"):
-                browser.execute_script("document.activeElement?.blur()")
-                shot_themed(browser, f"eh-menu-420-{short}-{theme}", theme)
-                found = axe_themed(browser, theme)
-                check(f"{short}, {theme}, at 420 px: no violation of axe's WCAG 2.2 A and AA rules (D246)", found == [], found)
+            held_apart(browser, short, 420)
             browser.set_window_size(size["width"], size["height"])

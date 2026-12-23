@@ -357,7 +357,7 @@ def settings_tabbed(now: dt.datetime) -> None:
     homes = {
         "recording": ["reminder", "check-sound-open", "offer", "shortcut"],
         "listening": ["transcription-title", "meetings-language", "minutes-online", "minutes-offered", "offered-toggle", "voices-told"],
-        "after": ["after-title"],
+        "after": ["after-title", "formats-title"],
         "sharing": ["destinations", "choose-export"],
         "storage": ["choose-sessions", "keep"],
         "general": ["app-language", "appearance", "single-keys", "general-advanced", "developer", "welcome-again", "app-version",
