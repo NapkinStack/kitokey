@@ -136,8 +136,8 @@ def two_panes(now: dt.datetime) -> None:
         check("↓ the one below", back and browser.execute_script("return document.activeElement.getAttribute('href')") == f"#/meeting/{names[0]}")
         press(browser, "settings-link")
         opened = wait_for(browser, lambda b: b.find_element(By.ID, "settings").is_displayed(), 10)
-        width = box(browser, "#settings")
-        check("Réglages open in the pane, the sidebar kept, 720 px at most, marked in its place of the list",
+        width = box(browser, "#settings [role=tabpanel]:not([hidden])")  # its cards; the menu's column is beside them (D246)
+        check("Réglages open in the pane, the sidebar kept, its cards 720 px at most, marked in its place of the list",
               opened and browser.find_element(By.ID, "sidebar").is_displayed() and width and width[2] - width[0] <= 720.5
               and browser.find_element(By.ID, "settings-link").get_attribute("aria-current") == "page" and current(browser) == [],
               (width, current(browser)))
