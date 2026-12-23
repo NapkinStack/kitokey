@@ -450,6 +450,41 @@ def settings_engine_cards(now: dt.datetime) -> None:
             focus = browser.execute_script("return document.activeElement?.id")
             check(f"{lang}: put away, it is said no more, OpenAI out of the transcription alone, the focus on this computer's card",
                   gone and focus == "transcription-here" and 'minutes_model = "gpt-x"' in window.file.read_text(), [browser.execute_script(told), focus, window.file.read_text()])
+    # Chosen otherwise while it is said: a server of one's own, then in another window a model of this computer. Kept in the
+    # file, and OpenAI never written back over it.
+    asked_to_transcribe = 'transcription_provider = "https://api.openai.com/v1"'
+    for way in ("a service", "a model"):
+        window = Window(meetings, "fr_FR.UTF-8", heard, env=engine)
+        with window as browser:
+            browser.execute_script("location.hash = '#/settings/listening'")
+            before = wait_for(browser, lambda b: page(b).get("transcribe") and b.execute_script(told) is not None, 10)
+            if way == "a service":
+                press(browser, "transcription-setup")
+                press(browser, "transcription-advanced")
+                wait_for(browser, lambda b: shown(b, "transcription-provider"), 3)
+                browser.find_element(By.ID, "transcription-provider").send_keys("http://127.0.0.1:9/v1")
+                browser.find_element(By.ID, "transcription-model").send_keys("whisper-own")
+                press(browser, "transcription-own-save")
+                kept = ['engine = "service"', 'transcription_provider = "http://127.0.0.1:9/v1"', 'transcription_model = "whisper-own"']
+            else:
+                press(browser, "transcription-change")
+                wait_for(browser, lambda b: shown(b, "model"), 3)
+                choose(browser, "model", str(models / "ggml-small.bin"))
+                kept = ['engine = "whisper"', "ggml-small.bin"]
+            written_ = wait_for(browser, lambda b: all(line in window.file.read_text() for line in kept) and asked_to_transcribe not in window.file.read_text(), 5)
+            gone = wait_for(browser, lambda b: page(b).get("transcribe") and b.execute_script(told) is None, 5)
+            check(f"OpenAI withdrawn, {way} chosen while it is said: kept in the file, said no more", before and written_ and gone, [browser.execute_script(told), window.file.read_text()])
+    # Its model not here, as for most who had a service transcribe: named all the same, and offered to download.
+    bare_data = WORK / "data-openai-no-model"
+    for lang, appearance in (("fr_FR.UTF-8", "light"), ("en_US.UTF-8", "dark")):
+        window = Window(meetings, lang, heard + f'appearance = "{appearance}"\n', env=own_engine(bare_data))
+        with window as browser:
+            browser.execute_script("location.hash = '#/settings/listening'")
+            offer = wait_for(browser, lambda b: page(b).get("transcribe") and b.execute_script("const e = document.querySelector('#model-state #model-fetch'); return !!e && e.checkVisibility()"), 10)
+            card, said = cards(browser, "transcribe")[0], browser.execute_script(told)
+            check(f"{lang}: OpenAI withdrawn, this computer's model not here: named as what takes its place, its card to download, the download offered",
+                  offer and card.get("state") == "download" and bool(card.get("model")) and card["model"] in (said or ""), [offer, card, said])
+            shot(browser, f"i1802-withdrawn-no-model-{lang[:2]}-{appearance}")
 
 
 def bar_offers_no_engine_nor_language(now: dt.datetime) -> None:

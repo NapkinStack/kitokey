@@ -603,6 +603,7 @@ body.small-window .check-sound::backdrop { background: transparent; }
 #context-said { color: var(--ink); font-weight: 500; }
 .context-changed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 4px; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .context-changed .says { flex: 1 1 240px; color: var(--ink); }
+#transcription-withdrawn .says { color: var(--ink); }
 #small .disclose { display: flex; align-items: center; justify-content: space-between; width: 100%; height: auto; min-height: 40px; font-size: var(--fs-small); text-align: left; }
 #small .disclose .chevron { color: var(--soft); font-size: var(--fs-small); }
 .small-context { display: flex; flex-direction: column; gap: calc(var(--sp-1) + 1px); margin-top: calc(var(--sp-1) * -1); }
