@@ -201,7 +201,9 @@ minutes or summaries in French was found that holds any of these models.
 Both Gemma are compatible with `kitokey-llm`, read in llama.cpp's sources at b12774 and in the files' headers: Google
 publishes them for llama.cpp; the engine knows their architecture and tokenizer, `gemma4`; its loader expects each of their
 667 (12B) and 658 (26B) tensors and lacks none; it reads their conversation template and `reasoning`. The detail is in
-cycle 19's notes on D242. **The 26B is not run here**: a tester with 32 GB tries it.
+cycle 19's notes on D242. **Gemma 4 12B ran once**, on 2026-12-23: `kitokey-llm` b12774 on a processor alone, and
+`kitokey-summary` wrote complete minutes of the bench's meeting (98 lines) in the form of `minutes/v4`. It says that the model
+works; neither its speed nor its fidelity is drawn from it. **The 26B is not run here**: a tester with 32 GB tries it.
 
 ## Consequences
 
