@@ -538,7 +538,6 @@ function minutesRow(minutes, words, locked, hereChosen) {
   const writer = newer?.file ?? minutes.llm_model;
   const row = element("li", "row");
   row.id = `row-${writer}`;
-  row.hidden = minutes.llm_here && !newer;
   Object.assign(row.dataset, { offered: writer, by: "engine", name: modelSaid(writer) });
   if (newer ?? offer) row.dataset.bytes = (newer ?? offer).bytes;
   const said = element("div", "said");
@@ -552,7 +551,8 @@ function minutesRow(minutes, words, locked, hereChosen) {
     // before one is set up.
     change.hidden = awayRadio.checked && !(savedWay === "online" && minutes.model);
     if (!change.hidden) way.querySelector(`[data-where=${hereRadio.checked ? "here" : "online"}] .model b`).after(change);
-    here.hidden = !hereRadio.checked || (row.hidden && !minutes.llm_left.length);
+    row.hidden = !hereRadio.checked || (minutes.llm_here && !newer);
+    here.hidden = row.hidden && !minutes.llm_left.length;
     away.hidden = !awayRadio.checked;
     setup.hidden = awayRadio.checked;
   };

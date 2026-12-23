@@ -194,12 +194,13 @@ fn left_shown(files: &[String], used: bool) -> LeftShown {
     }
 }
 
-/// The engine's models that left the list (D241), `writes` the one in use.
-pub(crate) fn llm_left(writes: &str) -> Vec<LeftShown> {
+/// The engine's models that left the list (D241), `writes` the one in use: none while a service is the `provider`.
+pub(crate) fn llm_left(writes: &str, provider: Option<&str>) -> Vec<LeftShown> {
+    let service = provider.is_some_and(|provider| !llm::is_marker(provider));
     let files = llm::unlisted(&models_folder());
     files
         .iter()
-        .map(|file| left_shown(std::slice::from_ref(file), file == writes))
+        .map(|file| left_shown(std::slice::from_ref(file), !service && file == writes))
         .collect()
 }
 

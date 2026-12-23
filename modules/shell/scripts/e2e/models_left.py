@@ -189,13 +189,19 @@ def models_left(now: dt.datetime) -> None:
               said == "Cela libère 200 ko. Vous ne pourrez plus le télécharger." and held == "cancel" and not (models / LEFT_MODEL).exists()
               and browser.execute_script(rows, "minutes-offered") == [] and focus != "body", [said, held, focus])
 
-    # A service tells the voices (D239): no newer engine said beside it, the earlier files here and in use by no one.
-    with started("en_US.UTF-8", 'voices_provider = "https://voices.example/v1"\nvoices_model = "m-diarize"\nvoices_agreed = "voices.example"\n') as browser:
+    # A service tells the voices (D239), another writes: no newer engine said beside it, the earlier files here and in use by no one.
+    (models / LEFT_MODEL).write_bytes(b"\0" * 200_000)
+    with started("en_US.UTF-8", 'voices_provider = "https://voices.example/v1"\nvoices_model = "m-diarize"\nvoices_agreed = "voices.example"\n'
+                 'minutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "mistral"\n') as browser:
         browser.execute_script("location.hash = '#/settings/listening'")
         wait_for(browser, lambda b: b.execute_script(rows, "voices-left"), 10)
         got, gone = browser.execute_script(voices), browser.execute_script(rows, "voices-left")
         check("the voices told by a service: no newer engine said, the earlier files shown, not in use, still deletable (D241 c5, D239)",
               got["says"] == "" and got["offered"] is None and [(row["says"], row["chip"], len(row["buttons"])) for row in gone] == [("No longer offered", None, 1)], [got, gone])
+        got = browser.execute_script(rows, "minutes-offered")
+        focus = deleted(browser, LEFT_MODEL)[2] if got else "body"
+        check("the minutes written by a service: the earlier engine shown alone, not in use, deleted, the focus on the page (D241 c5)",
+              [(row["id"], row["chip"]) for row in got] == [(f"row-{LEFT_MODEL}", None)] and not (models / LEFT_MODEL).exists() and focus != "body", [got, focus])
 
     # In English, the voices' own: the newer files downloaded, then the earlier two deleted as one.
     with started("en_US.UTF-8") as browser:

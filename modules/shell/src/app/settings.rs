@@ -758,7 +758,7 @@ pub(crate) async fn minutes_shown(shell: State<'_, Shell>) -> Result<MinutesShow
         llm_here: models_folder().join(&llm_model).is_file(),
         llm_offer: llm_offer(&llm_model),
         llm_newer: llm_newer(&settings, &llm_model),
-        llm_left: llm_left(&llm_model),
+        llm_left: llm_left(&llm_model, settings.minutes_provider.as_deref()),
         llm_model,
         cards: minutes_cards(),
         provider_local,
