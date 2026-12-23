@@ -178,6 +178,12 @@ meeting, then a window of 1,536 places for the others.
 Two `memory` are above their calculation on purpose: the 12B's, so that a computer with less than any model asks for is
 given Qwen3-4B; the 26B's, so that one sold with 24 GB keeps the 12B, and room for its other programs.
 
+The context asked for a meeting (#1798) and the check that a request fits it (#1805) were set on Qwen3's tokens; **they hold for
+Gemma, unchanged**. Measured 2026-12-23 with each vocabulary alone (llama.cpp b12774), on 28 whole requests, rules
+included, in French and English: Gemma makes at most 1.09 times Qwen3's tokens (one-word lines in English). At the worst, the
+context asked counts 1.35 times Gemma's tokens (figures in English), and the check 1.08 times (one-word lines). Both Gemma files hold
+the same vocabulary. Other languages are not measured.
+
 What published benchmarks say, on English texts: the share of summaries that invent something, from
 [Vectara's leaderboard](https://github.com/vectara/hallucination-leaderboard) of 2026-11-30, read 2026-12-23.
 
