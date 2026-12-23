@@ -662,7 +662,7 @@ def redo_adds_a_service(now: dt.datetime) -> None:
             said = browser.execute_script(form)
             check("before anything is saved, Settings say the service is for every meeting, and what leaves",
                   said["all"] == every and said["described"] == "minutes-for-all" and not said["save"]
-                  and said["leaves"] == "Le texte et le contexte de la réunion partent.", said)
+                  and said["leaves"] == "Le texte et le contexte partent.", said)
             face_plain(browser, "#minutes-away", "Settings' form come from Refaire")
             for theme in ("light", "dark"):
                 shot_themed(browser, f"d225-add-service-fr-{theme}", theme)

@@ -18,7 +18,7 @@ sometimes in the middle of a call, sometimes worried: a recording that stops, an
 | # | Rule | Do | Don't | Source |
 |---|---|---|---|---|
 | V1 | **Say the outcome, not the machinery.** | « Préparer la transcription », its size the caption beside it: « 300 Mo, une seule fois » (D174) | « Télécharger le modèle (300 ko, 127.0.0.1:43567) et transcrire » | GNOME HIG, *Writing style*; Apple HIG, *Writing* |
-| V2 | **One idea a sentence**, two sentences at most, about 90 characters. | « Plus rapide. Le texte et le contexte de la réunion partent. » | three ideas in 185 characters | GNOME HIG; Google, *Concise* |
+| V2 | **One idea a sentence**, two sentences at most, about 90 characters. | « Plus rapide. Le texte et le contexte partent. » | three ideas in 185 characters | GNOME HIG; Google, *Concise* |
 | V3 | **No AI typography.** No em dash (U+2014), no colon then a reveal, no arrow, no decorative « … ». The « … » stays on a menu entry or a button that opens a dialog, and on an action in progress. | « Votre micro est silencieux depuis 2 min. L’enregistrement continue. » | « Votre micro : rien depuis 2 min. » | GNOME HIG and Apple HIG (the ellipsis); the decider, 2026-11-26 |
 | V4 | **When the user may worry, say what is safe first**, then the gesture. | « L’audio est intact. Réessayez. » | « Une erreur inattendue l’a interrompu. » | Google, *Writing helpful error messages* |
 | V5 | **Kitokey or the thing is the subject.** Never the user's fault. | « Cette adresse ne fonctionne pas. Copiez-la depuis Slack. » | « Non enregistré : l’adresse doit commencer par https:// » | Mailchimp, *Voice and tone* |

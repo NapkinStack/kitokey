@@ -2163,7 +2163,7 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
         (french.list.undated, "Sans date"),
         (french.minutes.chip_awaiting, "Accord requis"),
         (french.minutes.minutes_waiting, "En attente · {} avant"),
-        (french.settings.place_text_leaves, "Le texte et le contexte de la réunion partent."),
+        (french.settings.place_text_leaves, "Le texte et le contexte partent."),
         (
             french.settings.test_sends,
             "Le test envoie une courte phrase à {}, rien de vos réunions.",

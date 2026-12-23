@@ -322,7 +322,7 @@ a sentence. Chosen, it is edged in the accent on the tint. The radios give the g
 """, """<div style="padding:16px;background:var(--color-canvas)">
   <div class="option-cards" role="radiogroup" aria-label="Moteur de rédaction">
     <label class="option-card"><input type="radio" name="o" checked><span class="tile">""" + DRIVE + """</span><span><span class="title">Sur cet ordinateur</span><span class="says">Rien ne quitte cet ordinateur.</span></span></label>
-    <label class="option-card"><input type="radio" name="o"><span class="tile">""" + GLOBE + """</span><span><span class="title">En ligne</span><span class="says">Le texte et le contexte de la réunion partent.</span></span></label>
+    <label class="option-card"><input type="radio" name="o"><span class="tile">""" + GLOBE + """</span><span><span class="title">En ligne</span><span class="says">Le texte et le contexte partent.</span></span></label>
   </div>
 </div>"""),
     "Progress": ("Feedback", 150, """A progress says what is being made and how long is left, with its cancel. Then each step in order is a

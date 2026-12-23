@@ -704,7 +704,7 @@ pub fn window(language: Language) -> Window {
             place_online: "Service en ligne ou votre serveur",
             place_nothing_leaves: "Rien ne quitte cet ordinateur.",
             place_sound_leaves: "Le son et le contexte de la réunion partent.",
-            place_text_leaves: "Le texte et le contexte de la réunion partent.",
+            place_text_leaves: "Le texte et le contexte partent.",
             place_set_up: "Configurer…",
             place_add_service: "Ajouter un service…",
             place_for_all: "Ce service rédigera les comptes rendus de toutes vos réunions, pas seulement de celle-ci.",
