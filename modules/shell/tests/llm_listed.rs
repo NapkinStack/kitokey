@@ -92,12 +92,11 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
             .to_vec(),
         models: folder.path().into(),
         pid_file: folder.path().join(llm::PID_FILE),
-        ready_within: Duration::from_secs(20),
         idle_after: Duration::from_secs(300),
     });
     let started = |model: &str| {
         std::fs::write(folder.path().join(model), b"GGUF").unwrap();
-        drop(engine.address(model, 8_192).unwrap());
+        drop(engine.address(model, 8_192, &Default::default()).unwrap());
         std::fs::read_to_string(folder.path().join(model).with_extension("args")).unwrap()
     };
     let common = "-lv 4 --parallel 1 -c 8192 --host 127.0.0.1 --port 0";

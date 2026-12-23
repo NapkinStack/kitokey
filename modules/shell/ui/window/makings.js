@@ -668,7 +668,7 @@ function paintBar() {
   }
   // The step running, its pictogram and its name, said by a polite live region: its text changes only when the step does.
   const step = document.getElementById("making-step");
-  const said = { transcript: words.transcript_making, voices: words.voices_making, minutes: words.minutes_making }[state.step];
+  const said = { transcript: words.transcript_making, voices: words.voices_making, minutes: state.shown?.loading ? words.minutes_loading : words.minutes_making }[state.step];
   if (step.textContent !== said) step.textContent = said;
   const glyph = bar.querySelector(".task > .glyph");
   if (glyph && glyph.getAttribute("data-icon") !== STEP_ICONS[state.step]) glyph.replaceWith(icon(STEP_ICONS[state.step]));
@@ -676,7 +676,7 @@ function paintBar() {
   // known, nothing said — never a number made up (D92).
   const minutesLeft = makings.left?.[bar.dataset.name];
   const left = bar.querySelector(".left");
-  const known = minutesLeft !== undefined && (state.shown?.seconds ?? 0) >= 10;
+  const known = minutesLeft !== undefined && (state.shown?.seconds ?? 0) >= 10 && !state.shown?.loading;
   left.textContent = known ? fill(words.making_left, minutesLeft) : "";
   left.hidden = !known;
   // Each step drawn again only when one changes.

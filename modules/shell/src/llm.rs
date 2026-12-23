@@ -31,6 +31,7 @@ use std::{
 };
 
 use crate::{
+    cancel::Cancel,
     context, meeting,
     model::{self, Failed, Published},
     registry, speakers,
@@ -110,9 +111,6 @@ pub fn whole(model: &str) -> usize {
 /// The file that names the engine started: its pid, then its program.
 pub const PID_FILE: &str = "kitokey-llm.pid";
 
-/// How long it may take to be ready: a model of some gigabytes read from a slow disk.
-pub const READY_WITHIN: Duration = Duration::from_secs(120);
-
 /// How long it stays idle before it is stopped: the local engines' usual `keep_alive` default.
 pub const IDLE_AFTER: Duration = Duration::from_secs(5 * 60);
 
@@ -125,7 +123,6 @@ pub struct Launch {
     /// The folder its models are in: which one, `Engine::address` is told.
     pub models: PathBuf,
     pub pid_file: PathBuf,
-    pub ready_within: Duration,
     pub idle_after: Duration,
 }
 
@@ -206,10 +203,10 @@ pub struct Engine {
     starting: Starting,
 }
 
-/// The pid of an engine being started, not yet ready: a stop that cannot wait for it ends it by
+/// The pid of an engine being started, not yet ready, and since when: a stop that cannot wait for it ends it by
 /// that pid. Held while the engine's thread asks whether it has ended, so that a pid is never
 /// ended once the system may have given it to another process.
-type Starting = Arc<Mutex<Option<u32>>>;
+type Starting = Arc<Mutex<Option<(u32, Instant)>>>;
 
 /// Why `start` gave up when a stop took the engine still starting: said by `shell.llm_killed`.
 const STOPPED: &str = "kitokey-llm was stopped before it was ready";
@@ -268,15 +265,23 @@ impl Engine {
     /// The engine's address for `kitokey-summary`, the engine writing with `model`, a file's name in the models folder
     /// (D224), started for `context` tokens and ready first when it is not; refused, why, said. One running with another
     /// model, or for fewer tokens, is started again, once nobody holds it (#1798). The engine is held until `Held` is
-    /// dropped.
-    pub fn address(&self, model: &str, context: usize) -> Result<(String, Held), String> {
+    /// dropped. A model takes the time this computer needs to load it: waited for as long as the engine lives, or until
+    /// `cancel` is.
+    pub fn address(&self, model: &str, context: usize, cancel: &Cancel) -> Result<(String, Held), String> {
         let (reply, answer) = mpsc::channel();
         let needs = Needs {
             model: model.into(),
             context,
         };
         self.asks.send(Ask::Address(needs, reply)).map_err(|_| gone())?;
-        let (address, ran_on, key) = answer.recv().map_err(|_| gone())??;
+        let (address, ran_on, key) = loop {
+            match answer.recv_timeout(Duration::from_millis(100)) {
+                Ok(answered) => break answered?,
+                Err(RecvTimeoutError::Disconnected) => return Err(gone()),
+                Err(RecvTimeoutError::Timeout) if cancel.cancelled() => self.give_up(),
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+        };
         Ok((
             address,
             Held {
@@ -285,6 +290,23 @@ impl Engine {
                 key,
             },
         ))
+    }
+
+    /// Ends the engine still starting, if one is, by its pid: its thread, busy starting it, reads no stop until then.
+    fn give_up(&self) {
+        let mut starting = self.starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some((pid, _)) = starting.take() {
+            // What a start given up answers waits for (`run`): asked before anyone else can ask for an engine.
+            let _ = self.asks.send(Ask::Stop(mpsc::channel().0));
+            end(pid);
+            tracing::info!(pid, "shell.llm_killed");
+        }
+    }
+
+    /// For how long an engine has been starting, its model not loaded yet; none is, nothing.
+    pub fn loading_for(&self) -> Option<Duration> {
+        let starting = self.starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        starting.map(|(_, since)| since.elapsed())
     }
 
     fn pids(&self) -> (Option<u32>, Option<u32>) {
@@ -320,7 +342,7 @@ impl Engine {
         let (reply, answer) = mpsc::channel();
         if self.asks.send(Ask::Stop(reply)).is_ok() && answer.recv_timeout(within).is_err() {
             let mut starting = self.starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-            if let Some(pid) = starting.take() {
+            if let Some((pid, _)) = starting.take() {
                 end(pid);
                 tracing::info!(pid, "shell.llm_killed");
             }
@@ -533,7 +555,7 @@ fn start(
         .spawn()
         .map_err(|error| format!("kitokey-llm could not be started ({error})"))?;
     *last_pid = Some(child.id());
-    *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(child.id());
+    *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((child.id(), Instant::now()));
     let (said, place) = listening(child.stderr.take());
     #[cfg(windows)]
     let job = job::bind(&child);
@@ -545,7 +567,6 @@ fn start(
         .tls_config(crate::tls::config())
         .build()
         .into();
-    let until = Instant::now() + launch.ready_within;
     let mut port = None;
     let refused = loop {
         {
@@ -588,13 +609,6 @@ fn start(
                 #[cfg(windows)]
                 _job: job,
             });
-        }
-        if Instant::now() >= until {
-            *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
-            break format!(
-                "kitokey-llm was not ready within {} s, and is stopped",
-                launch.ready_within.as_secs_f64()
-            );
         }
         thread::sleep(Duration::from_millis(250));
     };

@@ -644,7 +644,12 @@ pub(crate) struct Making {
     model: String,
     host: String,
     seconds: u64,
+    /// Its model still loading, after `LONG_LOAD`: said in the place of what is being written.
+    loading: bool,
 }
+
+/// Past this, a wait is explained (NN/g, response times: ten seconds keep the attention).
+const LONG_LOAD: Duration = Duration::from_secs(10);
 
 pub(crate) fn named(folder: &Path) -> String {
     folder
@@ -724,6 +729,7 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             model,
             host,
             seconds: since.elapsed().as_secs(),
+            loading: shell.llm.loading_for().is_some_and(|loading| loading >= LONG_LOAD),
         }),
         minutes_waiting: shell
             .minutes_waiting

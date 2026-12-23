@@ -300,7 +300,6 @@ pub(crate) fn llm_launch() -> llm::Launch {
         before: Vec::new(),
         pid_file: models.parent().unwrap_or(&models).join(llm::PID_FILE),
         models,
-        ready_within: llm::READY_WITHIN,
         idle_after: llm::IDLE_AFTER,
     }
 }

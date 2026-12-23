@@ -195,6 +195,9 @@ pub struct Window {
     /// Shows: a meeting's page, as a status. When: minutes being written (followed by model and
     /// elapsed time). At most: no limit. Placeholders: none.
     pub minutes_making: &'static str,
+    /// Shows: in its place. When: the model that writes has been loading for 10 s or more, on a slow disk. At most: one
+    /// line. Placeholders: none.
+    pub minutes_loading: &'static str,
     /// Shows: a meeting's page, as a status. When: queued. At most: no limit. Placeholders: {}
     /// number before it.
     pub minutes_waiting: &'static str,
@@ -360,6 +363,7 @@ pub fn window(language: Language) -> Window {
             make_minutes_with: "Write summary with {}",
             section_empty: "Nothing noted",
             minutes_making: "Writing summary",
+            minutes_loading: "Preparing the summary engine",
             minutes_waiting: "Queued · {} ahead",
             minutes_awaiting: "Waiting for your OK to send to {}",
             agree_open: "Review",
@@ -455,6 +459,7 @@ pub fn window(language: Language) -> Window {
             make_minutes_with: "Rédiger le compte rendu avec {}",
             section_empty: "Rien de noté",
             minutes_making: "Rédaction du compte rendu",
+            minutes_loading: "Préparation du moteur de rédaction",
             minutes_waiting: "En attente · {} avant",
             minutes_awaiting: "En attente de votre accord pour l’envoi à {}",
             agree_open: "Voir et accepter",
