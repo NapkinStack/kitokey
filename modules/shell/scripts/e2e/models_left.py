@@ -27,10 +27,12 @@ def models_left(now: dt.datetime) -> None:
     are written and the voices told with those on disk, as their entry said, nothing waited for nor fetched. Settings'
     blocks say once each that a newer engine is available, its size and D222's control beside it, and show what left the
     list, with its size and its deletion. Downloaded from the keyboard, the newer one writes the next minutes; the
-    earlier ones are then deleted from the keyboard. Axe in French light and English dark."""
+    earlier ones are then deleted from the keyboard. Cancelled midway, the newer one is still offered once another writer is
+    chosen on this computer. Axe in French light and English dark."""
     print("EJ. a model that left the list serves until its replacement is here; said, downloaded, then deleted (D241)")
     bodies = {LLM_MODEL: os.urandom(120_000), "newer-seg.onnx": os.urandom(90_000), "newer-emb.onnx": os.urandom(240_000)}
     asked: list[str] = []
+    pace = {"seconds": 0.0}
 
     class Host(http.server.BaseHTTPRequestHandler):
         def log_message(self, *_) -> None:
@@ -42,7 +44,13 @@ def models_left(now: dt.datetime) -> None:
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            # In ten parts: long enough, when a scenario says so, for the download to be cancelled midway.
+            for at in range(0, len(body), len(body) // 10):
+                time.sleep(pace["seconds"])
+                try:
+                    self.wfile.write(body[at:at + len(body) // 10])
+                except (BrokenPipeError, ConnectionResetError):
+                    return
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Host)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -201,4 +209,26 @@ def models_left(now: dt.datetime) -> None:
         check("the earlier voices' two files deleted as one, the newer kept, the focus on the page (D222, D241 c5)",
               said == "It frees 100 kB. You won’t be able to download it again." and held == "cancel" and focus != "body"
               and sorted(one.name for one in models.glob("*.onnx")) == ["newer-emb.onnx", "newer-seg.onnx"], [said, held, focus, sorted(one.name for one in models.iterdir())])
+
+    # The newer one cancelled midway while a service writes, then this computer chosen: the earlier one writes, and
+    # « Reprendre » still brings the newer (#1828's rule, D241).
+    (models / LLM_MODEL).unlink(missing_ok=True)
+    (models / LEFT_MODEL).write_bytes(b"\0" * 200_000)
+    with started("fr_FR.UTF-8") as browser:
+        save = ("const done = arguments[2]; window.__TAURI__.core.invoke(arguments[0], arguments[1])"
+                ".then(() => done('saved'), (why) => done(JSON.stringify(why)))")
+        away = browser.execute_async_script(save, "minutes_saved", {"provider": "http://127.0.0.1:9/v1", "model": "mistral", "key": None})
+        pace["seconds"] = 0.5
+        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch', {file: arguments[0]})", LLM_MODEL)
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+        press(browser, "engines-cancel")
+        resume = bool(wait_for(browser, lambda b: b.find_elements(By.ID, "engines-resume"), 10))
+        back = browser.execute_async_script(save, "settings_saved", {"change": {"here": "write"}})
+        stays = browser.execute_script("return readMakings().then(() => !!document.getElementById('engines-resume'))")
+        pace["seconds"] = 0.0
+        if stays:
+            press(browser, "engines-resume")
+        came = wait_for(browser, lambda _: (models / LLM_MODEL).is_file(), 10)
+        check("the newer engine cancelled midway, then this computer chosen, where the earlier one writes: « Reprendre » stays, and brings the newer (D241, #1828)",
+              away == back == "saved" and resume and stays and came, [away, resume, back, stays, came])
     server.shutdown()

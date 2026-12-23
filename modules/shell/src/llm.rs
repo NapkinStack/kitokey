@@ -77,6 +77,13 @@ pub fn serving(models: &Path) -> Option<String> {
     Some(registry::recommended(&place, memory()).id.clone())
 }
 
+/// « Recommended », where `writes`, the model in use on this computer, left the list or is no more what it recommends
+/// (D241): none when the person chose it in the list, `named` the provider and the model of their settings.
+pub fn newer(named: Option<(&str, &str)>, writes: &str) -> Option<&'static str> {
+    let chosen = named.is_some_and(|(provider, model)| is_marker(provider) && model == writes);
+    (writes != model() && !(chosen && registry::list().named(writes).is_some())).then(model)
+}
+
 /// The engine's models in `models` that the list does not name, the smallest first (D241).
 pub fn unlisted(models: &Path) -> Vec<String> {
     let list = registry::list();

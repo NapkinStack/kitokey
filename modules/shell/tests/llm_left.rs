@@ -122,6 +122,18 @@ fn what_left_the_list_serves_until_its_replacement_is_whole() {
     let unlisted = ["before-0.gguf", "before-1.gguf", "before-2.gguf", "before-3.gguf"];
     assert_eq!(llm::unlisted(&models), unlisted);
 
+    // The newer one is offered beside each that left, never beside a choice of this list, nor beside itself.
+    let newer = |named: Option<&str>, writes: &str| llm::newer(named.map(|model| (llm::MARKER, model)), writes);
+    assert_eq!(newer(None, "before-1.gguf"), Some(now));
+    assert_eq!(newer(Some("before-2.gguf"), "before-2.gguf"), Some(now));
+    assert_eq!(newer(Some("now-2.gguf"), "now-2.gguf"), None);
+    assert_eq!(newer(None, now), None);
+    assert_eq!(
+        llm::newer(Some(("https://elsewhere/v1", "now-2.gguf")), "now-2.gguf"),
+        Some(now),
+        "a service's model of that name"
+    );
+
     // A part of the new one is not it; whole, the next minutes are written with it, whichever was named before.
     fs::write(models.join(format!("{now}.part")), b"GG").unwrap();
     assert_eq!(llm::serving(&models).as_deref(), Some("before-1.gguf"));

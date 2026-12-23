@@ -170,12 +170,10 @@ pub(crate) fn llm_offer(file: &str) -> Option<LlmOffer> {
     })
 }
 
-/// « Recommended » as offered where `writes`, the model in use, left the list or is no more what it recommends (D241):
-/// none when the person chose it in the list.
+/// « Recommended » as offered where `writes`, the model in use, is not the newer one (D241).
 pub(crate) fn llm_newer(settings: &Settings, writes: &str) -> Option<LlmOffer> {
-    let named = settings.minutes_provider.as_deref().is_some_and(llm::is_marker) && settings.minutes_model.as_deref() == Some(writes);
-    let chosen = named && registry::list().named(writes).is_some();
-    (writes != llm::model() && !chosen).then(|| llm_offer(llm::model())).flatten()
+    let named = settings.minutes_provider.as_deref().zip(settings.minutes_model.as_deref());
+    llm::newer(named, writes).and_then(llm_offer)
 }
 
 /// What left the list and is still on this computer: the file a deletion is asked by, its bytes, whether it is in use.
@@ -689,16 +687,18 @@ fn asked_for(app: &AppHandle, files: Vec<String>) {
 }
 
 /// The settings written: where another model or a service was chosen for a step, that step's files stopped short are
-/// wanted no more, the one chosen aside — else the sidebar offers « Resume » for a model put aside (#1828).
+/// wanted no more, the one chosen aside, and the newer one offered beside it (D241) — else the sidebar offers « Resume » for a model put aside (#1828).
 pub(crate) fn replaced(before: &Settings, now: &Settings) {
     let folder = models_folder();
     let heard = (before.engine, &before.model) != (now.engine, &now.model);
     let written = (&before.minutes_provider, &before.minutes_model) != (&now.minutes_provider, &now.minutes_model);
     let here = now.minutes_provider.as_deref().is_none_or(llm::is_marker);
+    let writes = llm_chosen(now);
+    let newer = llm_newer(now, &writes).map(|offer| offer.file);
     for file in model::stopped_in(&folder) {
         let to = folder.join(&file);
         let gone = if llm_published(&file).is_some() {
-            written && !(here && llm_chosen(now) == file)
+            written && !(here && (writes == file || newer.as_ref() == Some(&file)))
         } else {
             heard
                 && offered().iter().any(|listed| model::file(&listed.published) == file)
