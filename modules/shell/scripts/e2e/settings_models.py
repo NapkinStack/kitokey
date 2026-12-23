@@ -211,9 +211,10 @@ def minutes_model_cards(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.find_element(By.ID, "minutes-models").is_displayed(), 10)
             choose(browser, "minutes-models", curated[1])
             press(browser, "minutes-online-save")
-            wait_for(browser, lambda b: f'minutes_model = "{curated[1]}"' in written() and b.find_elements(By.ID, "minutes-change"), 5)
+            # The file is written before the page is drawn again: until then the button of before is there, on the other card.
             at = "return document.getElementById('minutes-change')?.closest('[data-where]')?.dataset.where"
-            check("a service saved: « Changer de modèle » on its card, never left on this computer's", browser.execute_script(at) == "online", browser.execute_script(at))
+            kept = wait_for(browser, lambda b: f'minutes_model = "{curated[1]}"' in written() and b.execute_script(at) == "online", 5)
+            check("a service saved: « Changer de modèle » on its card, never left on this computer's", kept, [written(), browser.execute_script(at)])
             got = opened(browser)
             check("a service listing twenty models: its three curated ones as cards, the one in use checked, « Autres modèles (14) »",
                   got.get("ids") == curated and got["checked"] == [curated[1]] and got["buttons"] == ["Autres modèles (14)", "Annuler", "Utiliser ce modèle"], got)
@@ -247,8 +248,9 @@ def minutes_model_cards(now: dt.datetime) -> None:
             press(browser, "model-choice-others")
             check("back to the cards, then the list again: the choice made there kept", wait_for(browser, lambda b: dialog(b).get("checked") == [rest[1]] and dialog(b)["use"], 3), dialog(browser))
             press(browser, "model-choice-use")
-            check("a model of the list used: saved with its service", wait_for(browser, lambda b: f'minutes_model = "{rest[1]}"' in written(), 5), written())
-            wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-change"), 5)
+            said = "return document.querySelector('#engine-cards-write [data-where=online] .model b')?.textContent"
+            kept = wait_for(browser, lambda b: f'minutes_model = "{rest[1]}"' in written() and b.execute_script(said) == "Model B", 5)
+            check("a model of the list used: saved with its service", kept, [written(), browser.execute_script(said)])
             got = opened(browser)
             check("a model of the list in use: the dialog opens on the list, that one checked and focused",
                   got.get("ids") == rest and got["checked"] == [rest[1]] and got["focus"] == rest[1], got)
