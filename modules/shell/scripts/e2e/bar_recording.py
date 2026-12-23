@@ -18,7 +18,7 @@ def bar_at_rest_then_recording(now) -> None:
     with (window := Window(taping, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n', small=True)) as browser:
         small = browser.current_window_handle
         start = browser.find_element(By.ID, "small-record")
-        check("opened from the menu the first time, the bar, at rest, alone", start.get_attribute("aria-label") == "Démarrer un enregistrement" and browser.window_handles == [small], (start.get_attribute("aria-label"), browser.window_handles))
+        check("opened from the menu the first time, the bar, at rest, alone", start.get_attribute("aria-label") == "Enregistrer" and browser.window_handles == [small], (start.get_attribute("aria-label"), browser.window_handles))
         check("the recording's gesture has the focus", browser.execute_script("return document.activeElement.id") == "small-record")
         # The bar as the decider's boards draw it (D90): one row, its buttons icons alone, 32 px, each
         # named by its words — its tooltip too, the shortcut beside ● when the desktop granted one.
@@ -33,7 +33,7 @@ def bar_at_rest_then_recording(now) -> None:
               [b[0] for b in got["buttons"]] == ["small-record", "small-more", "small-full", "small-hide"] and all(b[1] == b[2] == 32 and b[3] == "" and b[4] and b[5].startswith(b[4]) for b in got["buttons"])
               and got["buttons"][2][4] == "Ouvrir la fenêtre complète", got["buttons"])
         keys = browser.execute_script("return window.__TAURI__.core.invoke('header')")["shortcut"]
-        check("●'s tooltip: « Démarrer un enregistrement », the shortcut beside when granted", got["buttons"][0][5] == (f"Démarrer un enregistrement ({keys})" if keys else "Démarrer un enregistrement"), [got["buttons"][0][5], keys])
+        check("●'s tooltip: « Enregistrer », the shortcut beside when granted", got["buttons"][0][5] == (f"Enregistrer ({keys})" if keys else "Enregistrer"), [got["buttons"][0][5], keys])
         check("the last meeting and the shortcut's line are no longer in it (D90)", got["gone"] == 0, got)
         reached = []
         for _ in range(5):
@@ -45,7 +45,7 @@ def bar_at_rest_then_recording(now) -> None:
         start.click()
         wait_for(browser, lambda b: b.find_elements(By.ID, "small-stop"))
         time.sleep(1.5)
-        check("Démarrer un enregistrement records in the same window", browser.window_handles == [small], browser.window_handles)
+        check("Enregistrer records in the same window", browser.window_handles == [small], browser.window_handles)
         live = (TOKEN_COLOUR + "const s = document.getElementById('small-stop'); const d = document.querySelector('#small .handle .dot'); const t = document.querySelector('#small .bar-row .time');"
                 "return {stop: [s.getBoundingClientRect().height, s.getBoundingClientRect().width, s.textContent.trim(), s.getAttribute('aria-label'), s.closest('.bar-row') !== null],"
                 " dot: [getComputedStyle(d).fill === token('--color-record'), d.getAttribute('r')], time: [t.getClientRects().length, getComputedStyle(t).fontVariantNumeric], record: document.getElementById('small-record').getClientRects().length,"
@@ -97,7 +97,7 @@ def bar_at_rest_then_recording(now) -> None:
         full = wait_for(browser, lambda b: len(b.window_handles) == 1 and b.window_handles != [small], 5)
         check("Ouvrir la fenêtre complète replaces the small one: one window", full, browser.window_handles)
         browser.switch_to.window(browser.window_handles[0])
-        wait_for(browser, lambda b: b.execute_script("return (document.getElementById('settings-link').getAttribute('aria-label') || '') !== ''"))
+        wait_for(browser, lambda b: b.execute_script("return document.getElementById('settings-link').textContent !== ''"))
         check("the full window left is the one kept in the settings", 'window = "full"' in window.file.read_text(), window.file.read_text())
         back = browser.find_element(By.ID, "small-link")
         check("at rest too, the full window offers the small one", back.is_displayed() and back.get_attribute("aria-label") == "Barre d’enregistrement", back.get_attribute("aria-label"))
@@ -132,7 +132,7 @@ def bar_at_rest_then_recording(now) -> None:
         check("the transcript follows the stop: the bar's options say so", wait_for(browser, lambda b: note.is_displayed(), 3) and "transcript" in note.text, note.text)
         browser.find_element(By.ID, "small-stop").click()
         rest = wait_for(browser, lambda b: b.find_elements(By.ID, "small-record") and b.find_element(By.ID, "small-record").is_displayed(), 5)
-        check("opened from the full window during a recording, it too comes back to rest, in English", rest and browser.find_element(By.ID, "small-record").get_attribute("aria-label") == "Start recording")
+        check("opened from the full window during a recording, it too comes back to rest, in English", rest and browser.find_element(By.ID, "small-record").get_attribute("aria-label") == "Record")
         # Its transcript follows the stop: the bar at rest is its row of 48 and D92's one line alone under it, saying
         # that meeting (#939), as context_before_start reads it.
         rest_alone = ("const lines = [...document.querySelectorAll('#small .bar-lines > *')].filter(e => e.id !== 'small-last' && e.getClientRects().length);"

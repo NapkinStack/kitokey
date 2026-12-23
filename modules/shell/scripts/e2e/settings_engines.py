@@ -44,12 +44,12 @@ def disclosures_alike(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "engine-cards-transcribe"), 10)
         in_settings = browser.execute_script(summaries)
         gaps = []
-        for key in ["recording", "listening", "sharing", "storage", "general"]:
+        for key in ["recording", "listening", "after", "sharing", "storage", "general"]:
             browser.execute_script("document.querySelector(`#settings [role=tab][data-key=${arguments[0]}]`)?.click()", key)
             wait_for(browser, lambda b: (b.execute_script(apart) or [""])[0] == f"settings-panel-{key}", 3)
             gaps.append(browser.execute_script(apart))
         check("Settings: each tab's sections 16 px apart, one from the next (D156, v5's p-settings)",
-              len(gaps) == 5 and all(g is not None for g in gaps) and any(g[1] for g in gaps)
+              len(gaps) == 6 and all(g is not None for g in gaps) and any(g[1] for g in gaps)
               and all(space == 16 for g in gaps for space in g[1]), gaps)
         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-details"), 10)
@@ -110,7 +110,7 @@ def fields_ringed(now: dt.datetime) -> None:
         for theme in ("light", "dark"):
             forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
             shown, off = set(), {}
-            for tab in ("recording", "listening", "sharing", "storage", "general"):
+            for tab in ("recording", "listening", "after", "sharing", "storage", "general"):
                 browser.execute_script("document.getElementById(arguments[0])?.click()", f"settings-tab-{tab}")
                 time.sleep(0.4)
                 browser.execute_script(unfold)
@@ -202,10 +202,10 @@ def settings_engine_cards(now: dt.datetime) -> None:
         pairs = {job: block.get("cards") or [{}, {}] for job, block in blocks.items()}
         two = {job: pairs[job] for job in ("transcribe", "write")}
         alone = pairs["voices"]
-        check("three blocks, in order — Transcription, Voix, Compte rendu —, each its title, a group named by it; the first of the tab, « Après un enregistrement » under them",
+        check("three blocks, in order — Transcription, Voix, Compte rendu —, each its title, a group named by it; the first of the tab, « Formats » alone under them (D246)",
               drawn and rest.get("order") == ["engine-cards-transcribe", "engine-cards-voices", "engine-cards-write"]
               and [b.get("title") for b in blocks.values()] == [b.get("named") for b in blocks.values()] == ["Transcription", "Voix", "Compte rendu"]
-              and all(b.get("tag") == "FIELDSET" for b in blocks.values()) and rest.get("titles", [])[:4] == ["Transcription", "Voix", "Compte rendu", "Après un enregistrement"], [rest.get("order"), rest.get("titles"), blocks])
+              and all(b.get("tag") == "FIELDSET" for b in blocks.values()) and rest.get("titles") == ["Transcription", "Voix", "Compte rendu", "Formats"], [rest.get("order"), rest.get("titles"), blocks])
         check("under each title, what the step does", [b.get("says") for b in blocks.values()]
               == ["Change le son en texte.", "Distingue les voix des autres.", "Écrit le compte rendu à partir de la transcription."], [b.get("says") for b in blocks.values()])
         check("transcription and minutes: two cards on one line, « Sur cet ordinateur » and « Service en ligne ou votre serveur »",

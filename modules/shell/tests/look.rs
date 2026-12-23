@@ -952,9 +952,9 @@ const CONTROL_PARTS: [&str; 18] = [
 /// The heights a control keeps under 32 px, each with its reason: a box to tick, a switch's track
 /// inside its setting, a time in a line of text that is a link and no button.
 const SMALLER: [(&str, f64); 11] = [
-    (".choice input, .row input[type=\"checkbox\"]", 20.0),
-    // A card's radio, drawn by the design system at the window's box size (#1310): the card is its target.
-    (".engine-card input, .option-card input", 20.0),
+    (".row input[type=\"checkbox\"]", 20.0),
+    // A card's radio and a row's, drawn by the design system at the window's box size (#1310): the card is its target.
+    (".engine-card input, .option-card input, .choice input", 20.0),
     // A switch's track, inside its 32 px setting.
     (".setting input[type=\"checkbox\"]", 20.0),
     (".remember input", 20.0),
@@ -2653,14 +2653,14 @@ fn under_forced_colours_each_control_keeps_its_border_and_each_ring_its_outline(
             missing.push(format!("{one}: no border in ButtonBorder or CanvasText"));
         }
     }
-    // Every tab now bordered alike, the chosen one says it by its line in the system's highlight.
-    if !forced_gives(
-        &forced,
-        ".tab[aria-selected=\"true\"]",
-        &["border-bottom", "border-bottom-color"],
-        &["highlight"],
-    ) {
-        missing.push(".tab[aria-selected=\"true\"]: no line in Highlight".to_string());
+    // Every tab now bordered alike, the chosen one says it in Highlight: by its line; in a column (D246), by its border.
+    for (chosen, by) in [
+        (".tab[aria-selected=\"true\"]", "border-bottom-color"),
+        (".tabs-beside > .tabs > .tab[aria-selected=\"true\"]", "border"),
+    ] {
+        if !forced_gives(&forced, chosen, &[by], &["highlight"]) {
+            missing.push(format!("{chosen}: no {by} in Highlight"));
+        }
     }
     // Each focus ring a shadow alone draws — its outline taken away —, outside forced colours, given an outline in
     // Highlight. A shadow beside an outline (the toast's tint) leaves that outline, which forced colours keep.

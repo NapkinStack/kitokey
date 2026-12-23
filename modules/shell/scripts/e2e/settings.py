@@ -16,7 +16,7 @@ from e2e.standins import BINARY, WORK, own_engine
 from e2e.window import Window, session, tray_labels, wait_for
 
 
-# Settings' groups (D95), in D123's five tabs: the tabs' names, in order; the tab the transcription model's state is
+# Settings' groups (D95), in D123's tabs: the tabs' names, in order; the tab the transcription model's state is
 # said in and the one that folds the developer mode, its switch folded; the tab of each line named arguments[0] —
 # said once (#782).
 SETTINGS_GROUPS = """const tab = (e) => { const p = e?.closest('#settings [role=tabpanel]'); return p ? document.getElementById(p.getAttribute('aria-labelledby'))?.textContent.trim() ?? null : null; };
@@ -210,7 +210,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
     french = ["Ouvrir Kitokey", "Démarrer un enregistrement", "Transcrire le dernier enregistrement",
               "Rédiger le compte rendu du dernier enregistrement", "Quitter Kitokey"]
     english = ["Open Kitokey", "Start recording", "Transcribe last recording", "Write summary of last recording", "Quit Kitokey"]
-    sections = lambda b: b.execute_script("return [document.getElementById('settings-link').getAttribute('aria-label'), document.documentElement.lang]")
+    sections = lambda b: b.execute_script("return [document.getElementById('settings-link').textContent, document.documentElement.lang]")
     redo = lambda b: b.execute_script("window.__TAURI__.core.invoke('transcript_redo', {name: arguments[0], model: arguments[1]})", heard.name, str(model))
 
     def by_settings(b, ready: str) -> str:
@@ -239,10 +239,10 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   and pick.first_selected_option.get_attribute("value") == "" and label == "Langue de Kitokey",
                   ([o.text for o in pick.options], label))
             grouped = browser.execute_script(SETTINGS_GROUPS, "Modèle de transcription")
-            fr_tabs = ["Enregistrement", "Moteurs", "Partage", "Confidentialité", "Général"]
-            check("Settings in its five tabs, in order; the model's state said once, in « Moteurs » (#782);"
+            fr_tabs = ["Enregistrement", "Moteurs", "Après un enregistrement", "Partage", "Confidentialité", "Général"]
+            check("Settings in its six tabs, in order; the model's state said once, in « Moteurs » (#782);"
                   " « Avancé » folded in « Général » (D95, D123)",
-                  grouped == [fr_tabs, fr_tabs[1], fr_tabs[4], 0, [fr_tabs[1]]], grouped)
+                  grouped == [fr_tabs, fr_tabs[1], fr_tabs[5], 0, [fr_tabs[1]]], grouped)
             # The keyboard alone (WAI-ARIA APG, Disclosure): Tab from Settings' top to « Avancé », Enter
             # unfolds it, Tab reaches its switch; each stop's focus seen.
             browser.execute_script("document.querySelector('#settings input, #settings select, #settings button').focus()")
@@ -286,9 +286,9 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   and browser.execute_script("return document.activeElement.id") == "app-language",
                   (window.file.read_text(), sections(browser), label))
             grouped = browser.execute_script(SETTINGS_GROUPS, "Transcription model")
-            en_tabs = ["Recording", "Engines", "Sharing", "Privacy", "General"]
-            check("in English too: its five tabs, in order (D95, D123)",
-                  grouped == [en_tabs, en_tabs[1], en_tabs[4], 0, [en_tabs[1]]], grouped)
+            en_tabs = ["Recording", "Engines", "After a recording", "Sharing", "Privacy", "General"]
+            check("in English too: its six tabs, in order (D95, D123)",
+                  grouped == [en_tabs, en_tabs[1], en_tabs[5], 0, [en_tabs[1]]], grouped)
             check("the tray's menu speaks it at once, with no restart", wait_for(browser, lambda b: tray_labels() == english, 5), tray_labels())
             mark = len(notified.read_text())
             after = by_settings(browser, "Transcript ready")
@@ -303,7 +303,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
             browser.switch_to.window([h for h in browser.window_handles if h != main][0])
             wait_for(browser, lambda b: b.find_elements(By.ID, "small-record"), 5)
             small = [browser.find_element(By.ID, "small-record").get_attribute("aria-label"), browser.execute_script("return document.documentElement.lang")]
-            check("the bar speaks it", small == ["Start recording", "en"], small)
+            check("the bar speaks it", small == ["Record", "en"], small)
             try:
                 browser.find_element(By.ID, "small-full").click()
             except NoSuchWindowException:
@@ -345,18 +345,19 @@ echo '{{"available":true,"installed":true,"supported":true}}'
 
 
 def settings_tabbed(now: dt.datetime) -> None:
-    """DA. D123, criterion 1: Settings in five tabs, WAI-ARIA's tabs pattern (the design system's, #1334) — « Enregistrement »,
-    « Moteurs », « Partage », « Confidentialité », « Général » —; each setting of today in its tab,
+    """DA. D123, criterion 1: Settings in six tabs, WAI-ARIA's tabs pattern (the design system's, #1334) — « Enregistrement »,
+    « Moteurs », « Après un enregistrement » (D246), « Partage », « Confidentialité », « Général » —; each setting of today in its tab,
     the channels in « Partage »; a tab its own address (`#/settings/<tab>`), followed without a step in the history;
     « Général » ending on « À propos »: the version, the licence and its source, the components' licences, the privacy
     policy — each a closed address the shell opens —, and how the updates come on this system."""
-    print("DA. Settings in five tabs, each setting in its own, a tab its address, « À propos » last (D123)")
+    print("DA. Settings in six tabs, each setting in its own, a tab its address, « À propos » last (D123)")
     meetings = WORK / "tabbed"
     meetings.mkdir(exist_ok=True)
     browsed = WORK / "browsed.txt"
     homes = {
         "recording": ["reminder", "check-sound-open", "offer", "shortcut"],
-        "listening": ["after-title", "transcription-title", "meetings-language", "minutes-online", "minutes-offered", "offered-toggle", "voices-told"],
+        "listening": ["transcription-title", "meetings-language", "minutes-online", "minutes-offered", "offered-toggle", "voices-told"],
+        "after": ["after-title"],
         "sharing": ["destinations", "choose-export"],
         "storage": ["choose-sessions", "keep"],
         "general": ["app-language", "appearance", "single-keys", "general-advanced", "developer", "welcome-again", "app-version",
@@ -376,20 +377,19 @@ def settings_tabbed(now: dt.datetime) -> None:
         seen = browser.execute_script(listed)
         heading = browser.execute_script("const h = document.querySelector('#settings h1'); return h ? [h.textContent, h.getClientRects().length > 0] : null")
         check("Settings say their title, « Réglages », as the page's heading (D151, the UX audit's m7)", heading == ["Réglages", True], heading)
-        check("Settings open on five tabs in their order, the first chosen, a list named « Réglages » (D123)",
-              drawn and seen["names"] == ["Enregistrement", "Moteurs", "Partage", "Confidentialité", "Général"]
-              and seen["chosen"] == [True, False, False, False, False] and seen["shown"] == seen["chosen"] and seen["label"] == "Réglages", seen)
-        tabs_underlined(browser, "#settings", "Settings")
-        # One row, never two (GNOME's view switcher, Fluent's pivot): in French, the longest, at the window's 1100 px, every
-        # tab on the same line and none cut off; « Confidentialité »'s section keeps its full name as its heading.
+        check("Settings open on six tabs in their order, the first chosen, a list named « Réglages » (D123)",
+              drawn and seen["names"] == ["Enregistrement", "Moteurs", "Après un enregistrement", "Partage", "Confidentialité", "Général"]
+              and seen["chosen"] == [True] + [False] * 5 and seen["shown"] == seen["chosen"] and seen["label"] == "Réglages", seen)
+        # One column (D246; how it is laid out is EH's), in French, the longest, at the window's 1100 px: none cut off;
+        # « Confidentialité »'s section keeps its full name as its heading.
         row = browser.execute_script(
             "const l = document.querySelector('#settings [role=tablist]'); const t = [...l.querySelectorAll('[role=tab]')];"
-            " const p = document.getElementById(t[3].getAttribute('aria-controls'));"
-            " return {width: innerWidth, tops: [...new Set(t.map((x) => Math.round(x.getBoundingClientRect().top)))].length,"
+            " const p = document.getElementById(t[4].getAttribute('aria-controls'));"
+            " return {width: innerWidth, lefts: new Set(t.map((x) => Math.round(x.getBoundingClientRect().left))).size,"
             " cut: l.scrollWidth > l.clientWidth + 1, heading: p?.querySelector('h2, h3')?.textContent.trim()}")
-        check("Settings' tabs on one row in French at 1100 px, none cut off; « Confidentialité »'s heading « Stockage et confidentialité » (D123)",
-              row["tops"] == 1 and not row["cut"] and row["heading"] == "Stockage et confidentialité", row)
-        # Narrower than its row (420 px, WCAG 1.4.10): the tabs wrap, all five in sight, none scrolled; the rows in
+        check("Settings' tabs in one column in French at 1100 px, none cut off; « Confidentialité »'s heading « Stockage et confidentialité » (D123)",
+              row["lefts"] == 1 and not row["cut"] and row["heading"] == "Stockage et confidentialité", row)
+        # Narrower than its row (420 px, WCAG 1.4.10): a row that wraps, all six in sight, none scrolled; the rows in
         # the page's order, read as the arrows go; a tab chosen moves none (NN/g: rows that jump) — coordinator, 2026-11-29.
         size = browser.get_window_size()
         browser.set_window_size(420, 700)
@@ -407,10 +407,11 @@ def settings_tabbed(now: dt.datetime) -> None:
             again = browser.execute_script(laid)
             if again is None or [t[:3] for t in again["tabs"]] != [t[:3] for t in narrow["tabs"]]:
                 moved.append([key, again and again["tabs"]])
-        check("Settings' tabs at 420 px: wrapped, all five inside the page and its list, none scrolled; read in the arrows' order;"
+        check("Settings' tabs at 420 px: wrapped, all six inside the page and its list, none scrolled; read in the arrows' order;"
               " a tab chosen moves none (D123, WCAG 1.4.10)",
               narrow is not None and all(t[3] for t in narrow["tabs"]) and not narrow["scrolled"] and narrow["rows"] > 1
               and order == list(homes) and moved == [], (narrow, order, moved))
+        tabs_underlined(browser, "#settings", "420 px: Settings' tabs")
         browser.set_window_size(size["width"], size["height"])
         browser.execute_script("document.querySelector('#settings [role=tab][data-key=recording]')?.click()")
         everything = [id for ids in homes.values() for id in ids]

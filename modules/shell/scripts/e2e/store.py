@@ -424,7 +424,6 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
         " return {text: f.textContent, top: Math.round(r[0].top), bottom: b ? Math.round(b.bottom * 10) / 10 : null, gap: b ? Math.round((innerHeight - b.bottom) * 10) / 10 : null}; }),"
         " framed: (() => { const top = e => e ? Math.round(e.getBoundingClientRect().top) : null, h = shown('#settings h2');"
         " return {tabs: shown('#settings [role=tab]').map(t => [top(t), Math.round(t.getBoundingClientRect().bottom)]),"
-        " after: top(h.find(e => ['Après un enregistrement', 'After a recording'].includes(e.textContent))),"
         " models: top(h.find(e => ['Transcription'].includes(e.textContent)))}; })(),"
         " cut: [...document.querySelectorAll('#groups li *')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),"
         " here: document.getElementById('minutes-here')?.checked ?? null,"
@@ -776,15 +775,14 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
           {shot: found for shot, found in clocks.items() if found})
     zero = {shot: page["zero"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     check("Settings' shot says the model's size as it is, never « 0 o » (D103)", len(zero) == 2 and not any(zero.values()), zero)
-    # « Moteurs » from its top (D123, the coordinator, 2026-11-28): the tabs, then the models (« Après un
-    # enregistrement » under them, D223), their heading in Microsoft's « top two-thirds » for what matters. D103's
+    # « Moteurs » from its top (D123, the coordinator, 2026-11-28): the tabs in their column (D246), the
+    # models beside them, their heading in Microsoft's « top two-thirds » for what matters. D103's
     # « models at the top » was a scroll of one long page; the tab is that page now.
     framed = {shot: page["framed"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
-    # On the Mac (D140, the coordinator, 2026-12-21): when no scroll keeps them whole, the five tabs wholly out of the image.
-    check("Settings' shot from its tab's top: the five tabs whole in the image"
-          + ("; or wholly above it" if below else "") + ", then the models, « Après un enregistrement » under them,"
-          " their heading in the image's top two-thirds (D123, D103)",
-          len(framed) == 2 and all(len(f["tabs"]) == 5 and (all(0 <= t < b <= height / 3 for t, b in f["tabs"])
+    # On the Mac (D140, the coordinator, 2026-12-21): when no scroll keeps them whole, the six tabs wholly out of the image.
+    check("Settings' shot from its tab's top: the six tabs whole in the image"
+          + ("; or wholly above it" if below else "") + ", the models beside them,"
+          " their heading in the image's top two-thirds (D123, D103, D246)",
+          len(framed) == 2 and all(len(f["tabs"]) == 6 and (all(0 <= t < b <= height for t, b in f["tabs"])
                                                             or (below and all(b <= 0 for _, b in f["tabs"])))
-                                   and f["after"] is not None and f["models"] is not None
-                                   and max(b for _, b in f["tabs"]) <= f["models"] < min(f["after"], height * 2 / 3) for f in framed.values()), framed)
+                                   and f["models"] is not None and f["models"] < height * 2 / 3 for f in framed.values()), framed)
