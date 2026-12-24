@@ -140,7 +140,7 @@ system alone.
 - A module and an offset are not a function's name: a command finds it from the version's symbols (D262).
 - An abort's caller is found by the unwinder, which the list of calls a signal's handler may make does not hold: used for an
   abort alone, which the program asked for itself, never for a wrong address.
-- Not seen yet: a real card through the whole program, and `src/card.rs` on Windows and macOS.
+- Not seen yet: a real card through the whole program; on Windows and macOS, only the types are checked until CI runs the tests.
 
 **Impacts on other modules or contracts:** none now. The shell reads the two lines in D261; until then it may show the last
 one as the reason of a failure.
