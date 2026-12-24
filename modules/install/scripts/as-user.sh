@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sourced in the e2e's container, as root, Kitokey installed: what a user of it does — its first
 # start, a folder of their own for the meetings, one meeting there — and how a later start is read.
-# Used by removal.sh (D80) and copr/upgrade-inside.sh (D78). Needs:
+# Used by removal.sh (D80), minutes-fit.sh (#1805) and copr/upgrade-inside.sh (D78). Needs:
 #   $tools  what drives the window, installed here     $driver  WebKitWebDriver's path
 failed=0
 check() { if eval "$2"; then echo "  ok    $1"; else echo "  FAIL  $1"; failed=1; fi; }
@@ -11,9 +11,9 @@ id meet >/dev/null 2>&1 || useradd -m meet
 home=$(getent passwd meet | cut -d: -f6)
 # As the applications' menu starts it, on a display and a session bus of its own. Automation is
 # what tauri-driver turns on; WebKit's own sandbox needs namespaces a container does not give.
-start() {
+start() { # start [<the script that starts it: start-as-user.py, unless told>]
   runuser -u meet -- env HOME="$home" PYTHONUNBUFFERED=1 TAURI_WEBVIEW_AUTOMATION=true WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 \
-    xvfb-run -a dbus-run-session -- timeout 180 python3 /start-as-user.py "$driver" >/tmp/start.out 2>/tmp/start.log
+    xvfb-run -a dbus-run-session -- timeout 180 python3 "${1:-/start-as-user.py}" "$driver" >/tmp/start.out 2>/tmp/start.log
   grep '^{' /tmp/start.out | tail -1
 }
 # The home as a list: each path, its kind, owner, group and mode, and each file's content.

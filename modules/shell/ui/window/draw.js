@@ -114,6 +114,9 @@ window.addEventListener("blur", () => {
 addEventListener("keydown", () => document.documentElement.setAttribute("data-keys", ""), true);
 addEventListener("pointerdown", () => document.documentElement.removeAttribute("data-keys"), true);
 const FOCUSABLE = "button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href], summary, [tabindex]:not([tabindex='-1'])";
+// Whether a control can take the focus: WebKitGTK gives one in a folded <details> a client rect, and its focus() does
+// nothing; nor does that of one hidden with its room kept (`.announce.gone`).
+const isShown = (one) => one?.checkVisibility({ visibilityProperty: true }) ?? false;
 function placeOf() {
   const place = { address: drawnAddress === location.hash ? location.hash : null, y: scrollY, id: null, near: [], before: [] };
   const at = document.activeElement;
@@ -130,7 +133,7 @@ function placeOf() {
   // The controls with an id before it in the page, nearest first: where the focus goes when it is gone and no
   // box of its own is found (WAI-ARIA APG: content removed, the focus to its logical predecessor; #944).
   const page = control.closest("#meeting, #settings");
-  const controls = page ? [...page.querySelectorAll(FOCUSABLE)].filter((one) => one.id && one.checkVisibility()) : [];
+  const controls = page ? [...page.querySelectorAll(FOCUSABLE)].filter((one) => one.id && isShown(one)) : [];
   // By the page's order, not the list's: a control focusable by script alone — a fetch's progress (D165) — is in no list.
   place.before = controls.filter((one) => one !== control && one.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING)
     .slice(-3).reverse().map((one) => one.id);
@@ -139,21 +142,20 @@ function placeOf() {
 // Drawn again at the same address: the focus back on the same control — or, removed, on the first one
 // in the nearest box left that holds one, else on the control before it —, the page where it was. A focus
 // the user moved meanwhile stays.
-// Shown is `checkVisibility()`: WebKitGTK gives a control in a folded <details> a client rect, and its focus() does nothing.
 function placeBack(place) {
   if (place.address === null || place.address !== location.hash) return;
   if (place.id !== null && (document.activeElement === null || document.activeElement === document.body)) {
     const same = document.getElementById(place.id);
     // Disabled, a control takes no focus: as good as gone.
-    let target = same?.checkVisibility() && !same.disabled ? same : null;
+    let target = isShown(same) && !same.disabled ? same : null;
     for (const id of place.near) {
       if (target) break;
-      target = [...(document.getElementById(id)?.querySelectorAll(FOCUSABLE) ?? [])].find((control) => control.checkVisibility()) ?? null;
+      target = [...(document.getElementById(id)?.querySelectorAll(FOCUSABLE) ?? [])].find((control) => isShown(control)) ?? null;
     }
     // No box of its own holds one: the control before it in the page (« Garder … jours » gone, its list).
-    target ??= place.before.map((id) => document.getElementById(id)).find((one) => one?.checkVisibility() && !one.disabled) ?? null;
+    target ??= place.before.map((id) => document.getElementById(id)).find((one) => isShown(one) && !one.disabled) ?? null;
     // None left to take it: the nearest box still there, focused itself — never the page's start.
-    target ??= place.near.map((id) => document.getElementById(id)).find((box) => box?.checkVisibility()) ?? null;
+    target ??= place.near.map((id) => document.getElementById(id)).find((box) => isShown(box)) ?? null;
     // A box — the one focused before, drawn anew, too — takes the focus by script alone.
     if (target && !target.matches(FOCUSABLE) && !target.hasAttribute("tabindex")) target.tabIndex = -1;
     target?.focus({ preventScroll: true });

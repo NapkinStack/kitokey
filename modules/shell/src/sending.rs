@@ -14,6 +14,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::destinations::Destination;
+
 /// The codes `posting/v1` lists: a code it does not list is read as none (« a later code is added here »).
 pub const CODES: [&str; 11] = [
     "address.refused",
@@ -78,6 +80,9 @@ pub fn read(output: &str) -> Outcome {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sent {
     pub destination: String,
+    /// The destination's own `set_up`; none, recorded before it was kept (#1161).
+    #[serde(default)]
+    pub set_up: Option<String>,
     pub at: String,
     #[serde(flatten)]
     pub outcome: Outcome,
@@ -129,12 +134,12 @@ pub fn last<'a>(record: &'a Record, meeting: &str) -> Vec<&'a Sent> {
 }
 
 /// Whether a destination was ever sent to, from any meeting: before its first, the page says what leaves and
-/// where (PDR-0007 §3). A failed send is not one.
-pub fn ever(record: &Record, destination: &str) -> bool {
-    record
-        .values()
-        .flatten()
-        .any(|sent| sent.destination == destination && sent.outcome == Outcome::Sent)
+/// where (PDR-0007 §3). A failed send is not one, nor one to another set up before under its name (#1161): what was
+/// agreed to is an address, never a name.
+pub fn ever(record: &Record, destination: &Destination) -> bool {
+    record.values().flatten().any(|sent| {
+        sent.destination == destination.name && sent.set_up.as_ref() == Some(&destination.set_up) && sent.outcome == Outcome::Sent
+    })
 }
 
 #[cfg(test)]
@@ -218,9 +223,24 @@ mod tests {
     fn send(destination: &str, at: &str, outcome: Outcome) -> Sent {
         Sent {
             destination: destination.into(),
+            set_up: Some("2026-11-20T08:00:00.000+01:00".into()),
             at: at.into(),
             outcome,
         }
+    }
+
+    fn destination(name: &str, set_up: &str) -> Destination {
+        Destination {
+            name: name.into(),
+            kind: crate::destinations::Kind::Slack,
+            shown: "hooks.example/…7f3a".into(),
+            set_up: set_up.into(),
+        }
+    }
+
+    /// The destination `send` sends to, as it is still set up.
+    fn kept(name: &str) -> Destination {
+        destination(name, "2026-11-20T08:00:00.000+01:00")
     }
 
     fn silent() -> Outcome {
@@ -250,9 +270,44 @@ mod tests {
         let all = record(&file);
         assert_eq!(of(&all, "2026-11-20_09-00").len(), 2);
         assert!(of(&all, "2026-11-21_09-00").is_empty());
-        assert!(ever(&all, "#équipe"));
-        assert!(!ever(&all, "#clients"));
+        assert!(ever(&all, &kept("#équipe")));
+        assert!(!ever(&all, &kept("#clients")));
         assert!(!file.with_extension("json.part").exists());
+    }
+
+    #[test]
+    fn a_destination_set_up_again_under_its_name_was_never_sent_to() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("sends.json");
+        keep(&file, "m", send("#équipe", "2026-11-23T15:00:00+01:00", Outcome::Sent)).unwrap();
+        let again = destination("#équipe", "2026-11-24T09:00:00.000+01:00");
+        assert!(!ever(&record(&file), &again), "agreed to for another address (#1161)");
+        // Sent to, it is known in its turn; the meeting's page still lists both.
+        let sent = Sent {
+            set_up: Some(again.set_up.clone()),
+            ..send("#équipe", "2026-11-24T09:05:00+01:00", Outcome::Sent)
+        };
+        keep(&file, "m", sent).unwrap();
+        assert!(ever(&record(&file), &again));
+        assert_eq!(of(&record(&file), "m").len(), 2);
+    }
+
+    #[test]
+    fn a_send_recorded_before_set_up_was_kept_is_listed_and_the_notice_said_once_more() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("sends.json");
+        let before = r##"{"m":[{"destination":"#équipe","at":"2026-11-23T15:00:00+01:00","outcome":"sent"}]}"##;
+        fs::write(&file, before).unwrap();
+        let old = destination("#équipe", "");
+        assert_eq!(of(&record(&file), "m").len(), 1);
+        assert!(!ever(&record(&file), &old), "whose address that name had then is not known");
+        let sent = Sent {
+            set_up: Some(old.set_up.clone()),
+            ..send("#équipe", "2026-11-24T09:05:00+01:00", Outcome::Sent)
+        };
+        keep(&file, "m", sent).unwrap();
+        assert!(ever(&record(&file), &old));
+        assert!(!ever(&record(&file), &destination("#équipe", "2026-11-25T09:00:00.000+01:00")));
     }
 
     #[test]
@@ -266,7 +321,7 @@ mod tests {
         keep(&file, "m", send("#clients", "2026-11-23T15:00:00+01:00", busy.clone())).unwrap();
         let all = record(&file);
         assert!(of(&all, "m").is_empty());
-        assert!(!ever(&all, "#clients"));
+        assert!(!ever(&all, &kept("#clients")));
         assert_eq!(last(&all, "m"), vec![&send("#clients", "2026-11-23T15:00:00+01:00", busy)]);
     }
 
