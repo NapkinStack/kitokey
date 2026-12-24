@@ -50,7 +50,12 @@ fn run(program: &Path, args: &[&str], within: Duration) -> Result<String, String
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .inspect_err(|error| watch.not_started(error))
+        .inspect_err(|error| {
+            // Asked what it offers where it is not, as anywhere but on the Mac: an answer, no error.
+            if args[0] != "status" || error.kind() != std::io::ErrorKind::NotFound {
+                watch.not_started(error);
+            }
+        })
         .map_err(|error| format!("{} could not be started ({error})", program.display()))?;
     let given = Instant::now();
     let status = loop {

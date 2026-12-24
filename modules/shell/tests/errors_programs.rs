@@ -343,6 +343,9 @@ fn a_program_that_is_gone_is_reported_by_each_that_starts_one() {
     missing("kitokey-summary");
     drop(alone);
     let alone = Alone::new();
+    // Only the Mac has it: asked what it offers, its absence is an answer and no error.
+    assert_eq!(speech::status(nowhere, "en"), None);
+    assert_eq!(kept(), []);
     speech::install(nowhere, "en").unwrap_err();
     missing("kitokey-speech");
     drop(alone);
