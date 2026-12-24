@@ -11,10 +11,11 @@ Comment: The programs link crates and libraries of third parties, each under its
  /usr/share/doc/kitokey/THIRD-PARTY-NOTICES-kitokey.html
  /usr/share/doc/kitokey/THIRD-PARTY-NOTICES-kitokey-capture.html
  /usr/share/doc/kitokey/THIRD-PARTY-NOTICES-kitokey-transcription.html
+ /usr/share/doc/kitokey/THIRD-PARTY-NOTICES-kitokey-voices.html
  /usr/share/doc/kitokey/THIRD-PARTY-NOTICES-kitokey-summary.html
  /usr/share/doc/kitokey/THIRD-PARTY-NOTICES-kitokey-export.html
  /usr/share/doc/kitokey/THIRD-PARTY-NOTICES-kitokey-send.html
- /usr/share/doc/kitokey/MPL-SOURCES.txt says where the sources of the MPL-2.0 crates are.
+ /usr/share/doc/kitokey/MPL-SOURCES.txt says where the sources of what is under the MPL-2.0 are.
 
 Files: usr/bin/kitokey-llm
 Copyright: 2023-2026 The ggml authors

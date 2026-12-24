@@ -19,15 +19,17 @@ override_dh_auto_build:
 	bash modules/install/llm/build.sh llama.cpp-$(llm_tag).tar.gz dist/llm
 
 override_dh_auto_install:
-	for program in shell/kitokey capture/kitokey-capture transcription/kitokey-transcription summary/kitokey-summary export/kitokey-export send/kitokey-send; do \
+	for program in shell/kitokey capture/kitokey-capture transcription/kitokey-transcription transcription/kitokey-voices summary/kitokey-summary export/kitokey-export send/kitokey-send; do \
 	  install -Dm755 dist/$$program $(root)/usr/bin/$${program#*/}; done
 	install -Dm755 dist/llm/kitokey-llm $(root)/usr/bin/kitokey-llm
+	python3 modules/install/scripts/programs.py linux $(root)/usr/bin
 	install -Dm644 dist/shell/com.napkinstack.Kitokey.desktop $(root)/usr/share/applications/com.napkinstack.Kitokey.desktop
 	install -Dm644 dist/shell/com.napkinstack.Kitokey.png $(root)/usr/share/icons/hicolor/512x512/apps/com.napkinstack.Kitokey.png
 	install -Dm644 LICENSE $(doc)/LICENSE.txt
 	install -Dm644 modules/install/notices/MPL-SOURCES.txt $(doc)/MPL-SOURCES.txt
 	for module in shell:kitokey capture:kitokey-capture transcription:kitokey-transcription summary:kitokey-summary export:kitokey-export send:kitokey-send; do \
 	  install -Dm644 dist/$${module%%:*}/THIRD-PARTY-NOTICES.html $(doc)/THIRD-PARTY-NOTICES-$${module#*:}.html; done
+	install -Dm644 dist/transcription/THIRD-PARTY-NOTICES-kitokey-voices.html $(doc)/THIRD-PARTY-NOTICES-kitokey-voices.html
 	install -Dm644 dist/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt $(doc)/THIRD-PARTY-NOTICES-kitokey-llm.txt
 
 # Built in release mode, without symbols to gather, as the spec: no debug package. dwz is not

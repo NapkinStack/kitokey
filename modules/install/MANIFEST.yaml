@@ -50,6 +50,14 @@ consumes:
   - contract: session-audio
     version: v2
     module: capture
+  # And its transcript, for the minutes asked of it (#1805).
+  - contract: transcript
+    version: v1
+    module: transcription
+  # And its voices asked for, to try kitokey-voices as laid (D245).
+  - contract: voices
+    version: v1
+    module: transcription
 #  - contract: identity-api
 #    version: v1
 #    module: identity
@@ -85,11 +93,12 @@ commands:
     bash -n scripts/release.sh scripts/test.sh scripts/e2e.sh scripts/judge-installed.sh scripts/removal.sh
     scripts/release-tag-test.sh windows/release-tag.sh
     scripts/store-says-test.sh mac/tried.sh mac/identities.sh mac/store.sh
-    scripts/as-user.sh copr/srpm.sh copr/project.sh copr/build.sh copr/upgrade.sh copr/upgrade-inside.sh
+    scripts/as-user.sh scripts/voices-tried.sh scripts/minutes-fit.sh
+    copr/srpm.sh copr/project.sh copr/build.sh copr/upgrade.sh copr/upgrade-inside.sh
     deb/build.sh mac/build.sh llm/build.sh llm/fetch.sh llm/notices.sh
     ppa/source.sh ppa/build.sh ppa/upload.sh ppa/wait.sh ppa/check.sh ppa/check-inside.sh
     && python3 -m py_compile windows/build.py windows/msix.py windows/notices.py windows/llm.py windows/appcert.py
-    scripts/start-as-user.py mac/info.py mac/accepted.py
+    scripts/start-as-user.py scripts/programs.py scripts/minutes-fit.py mac/info.py mac/accepted.py
   test: bash scripts/test.sh
   e2e: bash scripts/e2e.sh
   release: bash scripts/release.sh

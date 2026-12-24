@@ -2,7 +2,7 @@
 # What a user installs, for the system KITOKEY_TARGET names — as the programs were built for it
 # (D27): `fedora-*`, an rpm made with rpmbuild; `ubuntu-*`, a .deb made with dpkg; `macos-arm64`,
 # Kitokey.app zipped, made on a Mac (D38); unset, the package of the system it runs on. One
-# package of the six programs and kitokey-llm, made in a container of that system — a Mac's on the Mac — so that
+# package of the seven programs and kitokey-llm, made in a container of that system — a Mac's on the Mac — so that
 # the libraries each program links are read there and required by their packages.
 # Reads what the assembled modules' releases left beside this one's folder ($NSTACK_DIST/..).
 set -euo pipefail
@@ -64,11 +64,11 @@ case $target in
       'dnf install -y -q cmake gcc-c++ make vulkan-headers vulkan-loader-devel glslc spirv-headers-devel'
     podman run --rm --security-opt label=disable \
       -v "$artefacts:/artefacts:ro" -v "$here/kitokey.spec:/kitokey.spec:ro" -v "$dist:/out" \
-      -v "$here/../../LICENSE:/LICENSE:ro" -v "$here/notices:/notices:ro" \
+      -v "$here/../../LICENSE:/LICENSE:ro" -v "$here/notices:/notices:ro" -v "$here/scripts/programs.py:/programs.py:ro" \
       "registry.fedoraproject.org/fedora:${target#fedora-}" bash -euo pipefail -c "
-dnf install -y -q rpm-build >/dev/null
+dnf install -y -q rpm-build python3 >/dev/null
 rpmbuild -bb /kitokey.spec --define 'artefacts /artefacts' --define 'kitokey_version $version' \
-  --define 'licence /LICENSE' --define 'owed /notices' --define 'llm /artefacts/llm' \
+  --define 'licence /LICENSE' --define 'owed /notices' --define 'llm /artefacts/llm' --define 'programs /programs.py' \
   --define '_rpmdir /out' --define '_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm' --quiet
 "
     ls "$dist"/*.rpm
@@ -78,7 +78,7 @@ rpmbuild -bb /kitokey.spec --define 'artefacts /artefacts' --define 'kitokey_ver
       'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends cmake g++ make libvulkan-dev glslc spirv-headers'
     podman run --rm --security-opt label=disable -e version="$version" \
       -v "$artefacts:/artefacts:ro" -v "$here/deb:/deb:ro" -v "$dist:/out" \
-      -v "$here/../../LICENSE:/LICENSE:ro" -v "$here/notices:/notices:ro" \
+      -v "$here/../../LICENSE:/LICENSE:ro" -v "$here/notices:/notices:ro" -v "$here/scripts/programs.py:/programs.py:ro" \
       "docker.io/library/ubuntu:${target#ubuntu-}" bash -euo pipefail /deb/build.sh
     ls "$dist"/*.deb
     ;;

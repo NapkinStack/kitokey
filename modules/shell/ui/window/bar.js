@@ -322,30 +322,7 @@ function showSmall(words) {
     checks.push({ row, sentence, said, says, glyphs, quiet: false });
     return row;
   };
-  // The reminder where the user looks, the recording's first seconds, its announcement one click
-  // away (D50). Gone, its room stays: Arrêter never moves.
-  const announce = element("div", "small-announce");
-  announce.id = "small-announce";
-  // Not offered before the first reading gives its sentence: a click would copy nothing.
-  announce.hidden = true;
-  const announced = element("button", "button ghost", words.copy_announcement);
-  announced.type = "button";
-  announced.id = "small-announce-copy";
-  const said_copied = element("span", "says copied");
-  said_copied.id = "small-announce-copied";
-  said_copied.setAttribute("role", "status");
-  announce.append(element("span", "says", words.small_announce), announced, said_copied);
-  let announcement = null;
-  announced.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(announcement);
-      said_copied.textContent = "";
-      say(words.minutes_copied);
-    } catch {
-      said_copied.textContent = words.announcement_not_copied;
-      setTimeout(() => (said_copied.textContent = ""), 2000);
-    }
-  });
+  const announce = announceLine("small-announce");
   const meters = element("span", "meters");
   meters.append(
     meter(words.small_mic, "level-me", "device-me", ["mic", "mic-off"], { silent: words.bar_silent_me, nothing: words.small_nothing, waiting: words.small_waiting_me }),
@@ -620,9 +597,7 @@ function showSmall(words) {
         check.row.firstChild.replaceWith(icon(check.glyphs[Number(quiet)]));
       }
     }
-    announcement = now.announcement;
-    announce.hidden = announcement === null || !recording;
-    announce.classList.toggle("gone", now.seconds >= ANNOUNCED_FOR);
+    announce.painted(now);
     stop.disabled ||= !now.recording;
     note.hidden = !now.transcript_follows;
     // The meeting's folder there: what it holds already is shown, what was typed before is kept.

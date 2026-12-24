@@ -9,7 +9,7 @@ export DEBIAN_FRONTEND=noninteractive
 installed() { dpkg-query -W -f '${Version}' kitokey 2>/dev/null | sed 's/-[^-]*$//'; }
 says() {
   check "the desktop entry is there" "test -f /usr/share/applications/com.napkinstack.Kitokey.desktop"
-  for program in kitokey kitokey-capture kitokey-transcription kitokey-summary kitokey-export kitokey-send; do
+  for program in kitokey kitokey-capture kitokey-transcription kitokey-voices kitokey-summary kitokey-export kitokey-send; do
     check "$program says $version" "test \"\$($program --version)\" = \"$program $version\""
   done
 }
