@@ -428,6 +428,9 @@ evidence:
     - pattern: '"message":"shell\.model_fetch_failed"'
       level: error
       scenario: G
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"download\.not_published")'
+      level: warning
+      scenario: G
     # The list of models read again, refused: no key built in yet, nothing asked (the window's W, D40, D56).
     - pattern: '"message":"shell\.registry_refused"'
       level: warning
@@ -462,6 +465,10 @@ evidence:
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"fault\.memory")'
       level: warning
       scenario: EM
+    # The window's AH: a meeting's folder made read-only, its context not kept (D268).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"right\.missing")'
+      level: warning
+      scenario: AH
     # The window's ER: an error of the page's thrown, a promise refused, then its process lost (D268).
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"page\.(failed|lost)")'
       level: warning

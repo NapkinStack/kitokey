@@ -206,7 +206,7 @@ def page_lost_drawn_again(now: dt.datetime) -> None:
                   [one[1:3] for one in said()][1:] == [["page.failed", "RangeError"]] and "Paul" not in file.read_text(), said())
             before = pages()
             for pid in before:
-                os.kill(pid, signal.SIGSEGV)
+                os.kill(pid, signal.SIGKILL)  # as the system does when memory runs out; the engine may catch a SIGSEGV sent
             drawn = wait_for(None, lambda _: pages() and not set(pages()) & set(before), 20)
             lost = [one for one in said() if one[1] == "page.lost"]
             check("the page's process lost: one report, the engine and the system's reason, and the page is drawn again (D268)",
