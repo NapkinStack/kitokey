@@ -495,7 +495,7 @@ fn the_voices_not_told_are_said_by_their_meeting_until_the_step_starts_again() {
         end(&steps.written(&folder, &model(), true).unwrap().unwrap()),
         Told::Failed(_)
     ));
-    assert_eq!(steps.failures(), [folder.clone()]);
+    assert_eq!(steps.failures(), std::slice::from_ref(&folder));
     steps.gesture(&folder, None);
     assert!(steps.failures().is_empty());
 }
