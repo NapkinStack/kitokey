@@ -383,6 +383,22 @@ def example_tried(now: dt.datetime) -> None:
               calls.read_text() if calls.exists() else "")
         check("exported nowhere, a folder chosen for each summary: the example is no meeting of the user's (D126)",
               not any(exported.iterdir()), sorted(path.name for path in exported.iterdir()))
+        # Its folder names no day: a date its actions name is read against the day it was tried (#1877).
+        (folder / "minutes.md").write_text(
+            "---\ncontract: minutes/v1\nmade: 2026-11-20T10:00:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
+            "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Envoyer le devis — Inès — demain\n\n## 3.\n\n- Rien\n")
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: not b.find_element(By.ID, "meeting").is_displayed(), 5)
+        browser.execute_script("location.hash = '#/meeting/example-fr'")
+        offers = "const b = document.getElementById('dates-open'); return b && !b.hidden ? b.querySelector('.count')?.textContent : null"
+        offered = wait_for(browser, lambda b: b.execute_script(offers) == "1", 10)
+        check("its actions name one date: « Agenda 1 » in its bar (#1877)", offered, browser.execute_script(offers))
+        if offered:
+            press(browser, "dates-open")
+            tried = json.loads((folder / "session.json").read_text())["started"][:10]
+            against = "return document.getElementById('dates-day')?.value ?? null"
+            read = wait_for(browser, lambda b: b.execute_script(against) == tried, 5)
+            check("the date read against the day the example was tried (#1877)", read, [tried, browser.execute_script(against)])
 
 
 def summary_sent(now: dt.datetime) -> None:
@@ -562,6 +578,19 @@ def summary_sent(now: dt.datetime) -> None:
         browser.execute_script("return window.__TAURI__.core.invoke('title_saved', {name: arguments[0], title: 'Point budget'})", written.name)
         page(written)
         check("renamed, the meeting keeps its sends", len(browser.execute_script(listed)) == 2, browser.execute_script(listed))
+        # Removed, then set up again under its name with another address: what was agreed to was the first address (#1161).
+        browser.execute_script("window.__TAURI__.core.invoke('destination_forgotten', {name: '#équipe'})"
+                               ".then(() => window.__TAURI__.core.invoke('destination_added', {kind: 'discord', name: '#équipe', address: arguments[0]}))"
+                               ".then(() => { window.set_up_again = true; })", f"https://discord.example/api/webhooks/2/{secret}")
+        wait_for(browser, lambda b: b.execute_script("return window.set_up_again === true"), 10)
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: not b.find_elements(By.ID, "send-open"), 10)
+        page(written)
+        anew = send("#équipe")
+        check("a destination set up again under the same name with another address: its first send says what leaves and where, again (#1161)",
+              anew is not None and "#équipe" in anew, anew)
+        after = send("#équipe")
+        check("sent to once, the next goes at once (#1161)", after is None, after)
         # Marked confidential after: the switch says where the summary already went; no send offered.
         browser.find_element(By.ID, "confidential-switch").click()
         tip = "return document.getElementById('confidential-left-tip')?.textContent ?? ''"

@@ -43,8 +43,9 @@ if [ "$what" = play ]; then
   [[ "$number" =~ ^[0-9]+$ ]] && [ "$number" -le "$top" ] || { echo "e2e: no shard « $number »: 0 to $top" >&2; exit 2; }
   shards=$PWD/$out/shards
   rm -rf "${shards:?}/$number"
-  play "$number"
+  mkdir -p "$shards/$number"
   commit > "$shards/$number/commit"
+  play "$number"
   cat "$shards/$number/e2e.txt" || tail -n 40 "$shards/$number/output.txt"
   echo "    (shard $number: $((SECONDS - began)) s)"
   # Its checks are judged with the others': here, only whether it was played.
@@ -56,9 +57,11 @@ mkdir -p "$out" "$evidence"
 say() { echo "$*" | tee -a "$out/e2e.txt"; }
 if [ "$what" = judge ]; then
   shards=$PWD/$out/shards
-  for played in "$shards"/*/commit; do
-    [ ! -e "$played" ] || [ "$(cat "$played")" = "$(commit)" ] ||
-      { say "e2e: FAILED — shard $(basename "$(dirname "$played")") was played at $(cat "$played"), judged at $(commit)"; exit 1; }
+  for shard in "$shards"/*/; do
+    [ -d "$shard" ] || continue
+    played=$(cat "$shard/commit" 2>/dev/null) || played="a commit it does not say"
+    [ "$played" = "$(commit)" ] ||
+      { say "e2e: FAILED — shard $(basename "$shard") was played at $played, judged at $(commit)"; exit 1; }
   done
 else
   # Built once, before the shards share it: each one's own build then finds it done.

@@ -304,10 +304,10 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .tab[aria-selected="true"] { border-bottom-color: var(--color-accent); color: var(--color-text); }
 .tab-panel { padding-top: var(--sp-4); }
 .tab-panel[hidden] { display: none; }
-/* Beside their panels (D246, D218's board 1), where the pane holds both, a panel's two engine cards still side by side: 800 px,
-   the window's first size (1,100 px) and a scrollbar included; narrower, the row above. The chosen one on the tint, as
+/* Beside their panels (D246, D218's board 1), where the pane holds both, a panel's two engine cards still side by side: 796 px,
+   the window's first size (1,100 px) and a scrollbar included, 21 px in WebKitGTK (#1876); narrower, the row above. The chosen one on the tint, as
    the board draws it, its accent line kept, turned with the list: the tint alone is under 3:1 (WCAG 1.4.11). */
-@container pane (min-width: 800px) {
+@container pane (min-width: 796px) {
   .tabs-beside { display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: var(--sp-6); align-items: start; }
   /* In sight while a long panel scrolls, as GNOME's and the Mac's settings keep theirs. */
   .tabs-beside > .tabs { flex-flow: column nowrap; display: flex; position: sticky; top: var(--sp-6); gap: 2px; border-bottom: 0; }
@@ -367,6 +367,12 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
    drawn by its background, opts out as a voice's mark does (D230, CSS Color Adjust 1 §3.1). */
 @media (forced-colors: active) { .recording-bar { border: 1px solid CanvasText; } }
 @media (forced-colors: active) { .recording-bar .stop-square { forced-color-adjust: none; } }
+
+/* The reminder to tell the participants, its announcement to copy: under the bar's row (D50) and on the page of the meeting
+   being recorded (#780), where its room stays once it is gone, so that nothing under it moves. */
+.announce { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(var(--sp-2) + 2px); color: var(--color-text-soft); }
+.announce .says, .announce .button.ghost { font-size: var(--fs-caption); line-height: 1.3; }
+.announce.gone { visibility: hidden; }
 
 /* D222, D218's screens 8 and 9: a model's download — its size, its box, « Cancel » after it, that slot kept while idle so
    the box never moves (D174) —, and the sidebar's line while the engines arrive. */

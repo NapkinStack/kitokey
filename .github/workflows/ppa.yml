@@ -5,8 +5,8 @@ name: PPA
 # network —, signs it with the key the PPA's account registered (LAUNCHPAD_GPG_KEY) and sends it;
 # once Launchpad built and published it, the version the PPA held before comes up to it with
 # `apt upgrade`, and a clean container installs it. The PPA is napkinstack/kitokey, owned by the
-# Launchpad team ~napkinstack; LAUNCHPAD_GPG_KEY is a secret of the organisation, shared between its
-# projects: a release tag without it fails at once, never a release skipped in silence.
+# Launchpad team ~napkinstack; LAUNCHPAD_GPG_KEY is a secret of the environment linux-packages, which a tag v*
+# alone may ask for (#1784): a release tag without it fails at once, never a release skipped in silence.
 # A pull request changing the recipe builds it as Launchpad would, offline, and installs the result.
 
 on:
@@ -51,6 +51,7 @@ jobs:
     name: PPA — sent, built, upgraded, installed
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
+    environment: linux-packages
     timeout-minutes: 420
     env:
       LAUNCHPAD_PPA: napkinstack/kitokey
@@ -66,7 +67,7 @@ jobs:
           LAUNCHPAD_GPG_KEY: ${{ secrets.LAUNCHPAD_GPG_KEY }}
         run: |
           test -n "$LAUNCHPAD_GPG_KEY" ||
-            { echo "::error::LAUNCHPAD_GPG_KEY, the organisation's secret, not shared with this repository"; exit 1; }
+            { echo "::error::LAUNCHPAD_GPG_KEY is not among the secrets of the environment linux-packages"; exit 1; }
 
       - name: The tag is on main and names the shell's version
         env:

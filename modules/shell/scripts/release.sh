@@ -27,8 +27,11 @@ else
   # No relabelling of what is mounted (`:Z` would relabel the files in place): labels left alone;
   # the source seen through a throwaway layer (`:O`): Tauri's build writes its schemas there
   # (gen/), and none of it reaches the tree.
+  # The signing worker's address and its secret (D192) by their names alone: podman reads them here, and
+  # neither value is in the command nor said. Unset, the build downloads from Hugging Face alone.
   podman run --rm --security-opt label=disable -v "$here:/src:O" -v "$kept:/target" \
-    -v "$cache/registry:/opt/cargo/registry" -e CARGO_TARGET_DIR=/target -w /src "$image" \
+    -v "$cache/registry:/opt/cargo/registry" -e CARGO_TARGET_DIR=/target \
+    -e KITOKEY_SIGNER_URL -e KITOKEY_SIGNER_SECRET -w /src "$image" \
     cargo build --locked --release -q
   built=$kept/release
 fi
