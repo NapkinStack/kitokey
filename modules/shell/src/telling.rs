@@ -649,7 +649,10 @@ impl Steps {
             last_line(errors, &said, &heard);
             let _ = done.send(());
         });
-        watch.speaks_within(crate::errors::frozen::WORKS, || 0);
+        // A service is bounded by the program itself.
+        if service.is_none() {
+            watch.works_within(crate::errors::frozen::WORKS, child.id(), || 0);
+        }
         let run = Run {
             program: Arc::new(Mutex::new(child)),
             stopped: Arc::new(AtomicBool::new(false)),

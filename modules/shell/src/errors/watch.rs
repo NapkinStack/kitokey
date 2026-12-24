@@ -15,8 +15,9 @@ use std::{
 use super::{
     End, Seen, Witness,
     codes::{FAILED, LIST, Whose, whose},
-    frozen::Quiet,
+    frozen::{Quiet, SHORTER},
     reports,
+    working::computed,
 };
 
 /// A run of one of Kitokey's programs. It makes one report at most, at its end.
@@ -84,6 +85,7 @@ impl Watch {
     /// From now to its end, it is reported as frozen, once, when it says nothing for `limit` and what it writes, as
     /// `written` measures it, does not grow. Nothing is stopped for it.
     pub fn speaks_within(&self, limit: Duration, written: impl Fn() -> u64 + Send + 'static) {
+        let limit = limit / SHORTER.load(Ordering::Relaxed);
         let (watched, look) = (Arc::downgrade(&self.0), (limit / 10).min(Duration::from_secs(1)));
         thread::spawn(move || {
             let mut quiet = Quiet::of(limit);
@@ -96,6 +98,16 @@ impl Watch {
                 thread::sleep(look);
             }
         });
+    }
+
+    /// The same, of the program `pid` when it works on this computer: as long as it computes, it is slow and not frozen.
+    pub fn works_within(&self, limit: Duration, pid: u32, written: impl Fn() -> u64 + Send + 'static) {
+        self.speaks_within(limit, move || written().wrapping_add(computed(pid)));
+    }
+
+    /// The service it asks is Kitokey's own engine, on this computer.
+    pub fn asks_kitokey(&self) -> bool {
+        self.0.engine
     }
 
     /// It did not answer in the time it was given.

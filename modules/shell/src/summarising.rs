@@ -153,7 +153,10 @@ impl Summarising {
         let (Some(output), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
             return Err(io::Error::other("the program that writes the minutes could not be listened to"));
         };
-        watch.speaks_within(crate::errors::frozen::WORKS, || 0);
+        // Any other service is bounded by the program itself, but for a person's own engine, which nothing bounds.
+        if watch.asks_kitokey() {
+            watch.works_within(crate::errors::frozen::WORKS, child.id(), crate::llm::computed);
+        }
         let program = Arc::new(Mutex::new(child));
         let (tell, events) = mpsc::channel();
         // Its output, read to its end: `sending` passed on as it comes; the rest is said at the end.

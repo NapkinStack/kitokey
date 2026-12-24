@@ -462,13 +462,13 @@ evidence:
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"fault\.memory")'
       level: warning
       scenario: EM
-    # The window's EN: an error of the page's thrown, a promise refused, then its process lost (D268).
+    # The window's ER: an error of the page's thrown, a promise refused, then its process lost (D268).
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"page\.(failed|lost)")'
       level: warning
-      scenario: EN
+      scenario: ER
     - pattern: '^(?=.*"message":"shell\.page_failed")(?=.*"kind":"(TypeError|RangeError)")(?=.*"file":"(reports\.js)?")'
       level: error
-      scenario: EN
+      scenario: ER
     # The window's DR: kitokey-llm's model fetched with no room, cut, then a wrong sum, each said in
     # place with Try again (D143).
     - pattern: '"message":"shell\.llm_fetch_failed"'

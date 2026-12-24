@@ -277,7 +277,6 @@ pub fn microphones(program: &Path) -> io::Result<Vec<Listed>> {
             break status;
         }
         if given.elapsed() > LISTED_WITHIN {
-            watch.frozen();
             let _ = asked.kill();
             let _ = asked.wait();
             return Err(io::Error::new(io::ErrorKind::TimedOut, "the program did not list the microphones"));

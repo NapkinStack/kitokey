@@ -177,10 +177,10 @@ def last_report_read(now: dt.datetime) -> None:
 
 
 def page_lost_drawn_again(now: dt.datetime) -> None:
-    """EN. D268: an error the page throws, then a promise it leaves refused, make reports of the file and the line, never
+    """ER. D268: an error the page throws, then a promise it leaves refused, make reports of the file and the line, never
     the sentence. The page's process lost, the report says the engine and the reason the system gives, and the page is
     drawn again without a gesture; Settings then shows that report."""
-    print("EN. An error of the page's, then its process lost: reported, never its sentence, and the page drawn again (D268)")
+    print("ER. An error of the page's, then its process lost: reported, never its sentence, and the page drawn again (D268)")
     meetings, state = WORK / "page-lost", WORK / "page-lost-state"
     session(meetings / "2026-10-28_09-00", now - dt.timedelta(days=1), 10, {"local.wav": 1000})
     file = state / "kitokey" / "reports" / "reports.json"

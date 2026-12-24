@@ -187,6 +187,7 @@ impl Transcription {
         let started = Started {
             program: program.to_path_buf(),
             model: model.clone(),
+            computes: matches!(hearer, Hearer::Model(_)),
             args,
             key: key.map(str::to_string),
             trace,
@@ -301,6 +302,8 @@ struct Started {
     program: PathBuf,
     /// Who hears, as the log names it.
     model: String,
+    /// It hears by itself: a Whisper.
+    computes: bool,
     args: Vec<std::ffi::OsString>,
     key: Option<String>,
     trace: String,
@@ -368,9 +371,12 @@ impl Started {
             ran_on(output, &told, &says);
             let _ = output_done.send(());
         });
-        watch.speaks_within(crate::errors::frozen::TRANSCRIBES, move || {
-            std::fs::metadata(&transcript).map_or(0, |file| file.len())
-        });
+        // A service is bounded by the program itself, and SpeechAnalyzer computes in a program of the Mac's.
+        if self.computes {
+            watch.works_within(crate::errors::frozen::WORKS, child.id(), move || {
+                std::fs::metadata(&transcript).map_or(0, |file| file.len())
+            });
+        }
         Ok((
             child,
             Heard {

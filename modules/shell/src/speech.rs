@@ -63,7 +63,6 @@ fn run(program: &Path, args: &[&str], within: Duration) -> Result<String, String
             Ok(Some(status)) => break status,
             Ok(None) if given.elapsed() < within => std::thread::sleep(Duration::from_millis(20)),
             _ => {
-                watch.frozen();
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err("kitokey-speech did not answer in time".into());

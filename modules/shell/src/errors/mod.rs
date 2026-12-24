@@ -12,6 +12,7 @@ pub mod reports;
 pub mod running;
 pub mod steps;
 mod watch;
+pub mod working;
 
 use std::io;
 
