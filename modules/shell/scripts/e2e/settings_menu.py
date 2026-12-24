@@ -2,7 +2,6 @@
 from __future__ import annotations
 import datetime as dt
 import struct
-import subprocess
 import time
 import zlib
 from pathlib import Path
@@ -75,35 +74,30 @@ def pixels(png: bytes) -> list[list[tuple[int, int, int]]]:
 
 def one_side_for_every_tab(meetings: Path, short: str, language: str, to) -> None:
     """At one size of the window the menu is on one side, whatever the tab, long enough to scroll or not (#1876): read where
-    a scrollbar more or less moves the pane across the 800 px its column starts at. The scrollbar takes a place, as GNOME's
-    « always show scrollbars » has it: this session's setting, read at the window's start, then put back."""
-    setting = ["org.gnome.desktop.interface", "overlay-scrolling"]
-    try:
-        subprocess.run(["gsettings", "set", *setting, "false"], check=True, timeout=10)
-        with Window(meetings, language, "reminder = false\n") as browser:
-            browser.set_window_size(1100, 800)
-            to(browser, "listening")
-            room = browser.execute_script(ROOM)
-            check(f"{short}, scrollbars always shown: « listening » scrolls, and the scrollbar takes its width from the page: what the next checks need (#1876)",
-                  room["scrolls"] and room["bar"] > 0, room)
-            for past in (0, room["bar"] // 2, room["bar"] - 1, room["bar"]):
-                width, seen = 800 + room["side"] + past, {}
-                browser.set_window_size(width, 800)
-                wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 5)
-                for key in ("recording", "listening", "after", "sharing", "storage", "general"):
+    a scrollbar more or less moves the pane across the 800 px its column starts at. The scrollbar takes a place, as
+    on a desktop that always shows it."""
+    with Window(meetings, language, "reminder = false\n", scrollbars=True) as browser:
+        browser.set_window_size(1100, 800)
+        to(browser, "listening")
+        room = browser.execute_script(ROOM)
+        check(f"{short}, scrollbars always shown: « listening » scrolls, and the scrollbar takes its width from the page: what the next checks need (#1876)",
+              room["scrolls"] and room["bar"] > 0, room)
+        for past in (0, room["bar"] // 2, room["bar"] - 1, room["bar"]):
+            width, seen = 800 + room["side"] + past, {}
+            browser.set_window_size(width, 800)
+            wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 5)
+            for key in ("recording", "listening", "after", "sharing", "storage", "general"):
+                to(browser, key)
+                menu, now = browser.execute_script(MENU), browser.execute_script(ROOM)
+                seen[key] = ["left" if menu["list"][2] <= menu["panel"][0] else "top", now["pane"], now["scrolls"], now["inner"]]
+            print(f"        {short}, scrollbars always shown, {width} px: {seen}")
+            check(f"{short}, scrollbars always shown, {width} px: the menu on one side for its six tabs, some scrolled and some not (#1876)",
+                  {one[3] for one in seen.values()} == {width} and len({one[0] for one in seen.values()}) == 1
+                  and {one[2] for one in seen.values()} == {True, False}, seen)
+            if past == room["bar"] // 2:
+                for key in ("listening", "general"):
                     to(browser, key)
-                    menu, now = browser.execute_script(MENU), browser.execute_script(ROOM)
-                    seen[key] = ["left" if menu["list"][2] <= menu["panel"][0] else "top", now["pane"], now["scrolls"], now["inner"]]
-                print(f"        {short}, scrollbars always shown, {width} px: {seen}")
-                check(f"{short}, scrollbars always shown, {width} px: the menu on one side for its six tabs, some scrolled and some not (#1876)",
-                      {one[3] for one in seen.values()} == {width} and len({one[0] for one in seen.values()}) == 1
-                      and {one[2] for one in seen.values()} == {True, False}, seen)
-                if past == room["bar"] // 2:
-                    for key in ("listening", "general"):
-                        to(browser, key)
-                        shot_themed(browser, f"eh-one-side-{key}-{short}-dark", "dark")
-    finally:
-        subprocess.run(["gsettings", "reset", *setting], check=False, timeout=10)
+                    shot_themed(browser, f"eh-one-side-{key}-{short}-dark", "dark")
 
 
 def settings_menu_beside(now: dt.datetime) -> None:
