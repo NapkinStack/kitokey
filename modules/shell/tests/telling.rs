@@ -336,6 +336,8 @@ fn a_voice_is_read_given_first_then_from_voices_json_of_the_same_transcript_then
     assert_eq!(read.voice("remote", 6.0).as_deref(), Some("#Léa"));
     assert_eq!(read.voice("local", 3.4), None);
     assert_eq!(read.voice("remote", 1.0), None);
+    // What the step told stays read under the person's word, on its own track alone.
+    assert_eq!((read.told("remote", 6.0), read.told("local", 6.0)), (Some("2"), None));
     // Told on another transcript: not read.
     fs::write(folder.join(telling::FILE), told("2026-12-14T09:00:00+01:00")).unwrap();
     let read = telling::Read::of(&folder);

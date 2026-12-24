@@ -325,6 +325,29 @@ fn a_name_taken_back_leaves_the_voice_named_in_the_same_second() {
     let named: Vec<String> = speakers::voices(&folder).into_values().collect();
     assert_eq!(named, ["Hugo"]);
     assert_eq!(voices::voice_unnamed(&folder, "remote", "2", WHEN), Ok(()));
+    assert!(!folder.join("speakers.json").exists(), "no name left, no file");
+}
+
+#[test]
+fn a_name_taken_back_on_the_call_leaves_the_same_name_given_at_the_microphone() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    // Both tracks speak at the same time, and are named alike in the same second.
+    rewritten(&folder, |line| {
+        if line["track"] == "local" {
+            line["start"] = json!(2.0);
+        }
+    });
+    voices::line_named(&folder, "local", 2.0, "Claire", WHEN).unwrap();
+    let read = || -> Vec<Value> {
+        let text = fs::read_to_string(folder.join("transcript.jsonl")).unwrap();
+        text.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
+    };
+    let (lines, named) = (read(), speakers::voices(&folder));
+    voices::voice_named(&folder, "remote", 2.0, "Claire", WHEN).unwrap();
+    assert_eq!((named.len(), speakers::voices(&folder).len()), (1, 2));
+    voices::voice_unnamed(&folder, "remote", "1", WHEN).unwrap();
+    assert_eq!((read(), speakers::voices(&folder)), (lines, named));
 }
 
 /// Waits for `holds`, five seconds at most.
