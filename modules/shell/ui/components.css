@@ -218,6 +218,22 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .seg > label:has(input:checked) > svg { display: block; color: var(--color-accent); }
 .seg > label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
 
+/* The number of people who spoke, in « Refaire les voix » (D254, D247's board 1): the segmented control, the exact number's
+   field beside it, its room kept while it is not asked. A dialog that says one reason alone is narrower (boards 2 to 4). */
+.voices-number { display: grid; gap: var(--sp-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.voices-number > legend { margin-bottom: var(--sp-2); padding: 0; font-weight: 600; }
+.voices-number > .says { margin: 0; }
+.voices-number-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.voices-number .seg > label { justify-content: center; min-width: 48px; min-height: 36px; box-sizing: border-box; }
+.voices-number input[type=number] { box-sizing: border-box; width: 80px; min-height: 32px; padding: 0 var(--sp-2); border: 1px solid var(--color-edge); border-radius: var(--r-md); background: var(--color-surface); color: var(--color-text); font: inherit; }
+.voices-number input.is-off { visibility: hidden; }
+.dialog.redo-dialog.is-short { width: min(480px, calc(100vw - 32px)); }
+@media (max-width: 479px) {
+  .voices-number-line { gap: var(--sp-2); }
+  .voices-number .seg > label { min-width: 40px; padding-inline: var(--sp-1); }
+  .voices-number input[type=number] { width: 72px; }
+}
+
 /* A progress (D232, D218's screen 11): what is being made, how long is left, its cancel; then each step in order, a
    pill — its pictogram, a check once done; its name; its state in words —, joined to the one before by a short line. */
 .progress { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-md); background: var(--color-surface); box-shadow: var(--e1); color: var(--color-text); font: var(--fs-body) var(--font-text); }

@@ -360,7 +360,7 @@ function voicesFetch(shown, coming) {
     coming, task: words.fetching_voices, fetch: () => invoke("voices_fetch"), stop: () => invoke("voices_cancel") })];
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_given, voices_told_other, minutes_ran_on, after_offered }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_blocked, voices_given, voices_told_other, minutes_ran_on, after_offered }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -437,6 +437,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     const again = iconButton("rotate-ccw", words.meeting_redo, `${step}-redo`);
     again.addEventListener("click", redo);
     tools.push(tipped(again, words.meeting_redo));
+    // The voices alone, the transcript as it is (D254).
+    if (step === "transcript" && (voices_asked || voices_blocked)) tools.push(voicesRedo(session, words));
     (copy.closest(".tipped") ?? copy).before(...tools);
     return card;
   };
