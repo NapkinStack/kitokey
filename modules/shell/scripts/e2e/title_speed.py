@@ -156,6 +156,17 @@ def title_proposed(now: dt.datetime) -> None:
         still = wait_for(browser, lambda b: b.execute_script(button) == ["Bring your title back", None], 5)
         check("Kitokey started again: the person's title is still one press away", still, browser.execute_script(button))
         seen(browser, "ES", "a title suggested, English dark", "d256-suggested-en-dark", "dark")
+        # The summary written again with neither a title nor a first highlight: nothing names the meeting any more.
+        summary = (meetings / named / "minutes.md").read_text()
+        (meetings / named / "minutes.md").write_text(TITLED.format("null").replace("Le budget.\n\n", ""))
+        opened(browser, bare)
+        opened(browser, named)
+        alone = wait_for(browser, lambda b: b.execute_script(head) not in (None, "Revue produit") and b.execute_script(button) == ["Bring your title back", None], 5)
+        check("the summary's title gone, the person's is still one press away", alone, [browser.execute_script(head), browser.execute_script(button)])
+        (meetings / named / "minutes.md").write_text(summary)
+        opened(browser, bare)
+        opened(browser, named)
+        wait_for(browser, lambda b: b.execute_script(head) == "Revue produit", 5)
         (meetings / named).chmod(0o500)
         press(browser, "title-propose")
         said = "return document.querySelector('#page-said:not([hidden]) p')?.textContent ?? ''"

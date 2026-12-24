@@ -35,7 +35,9 @@ async function titleAwaited(session, words) {
 // Held while its summary is written, and offered again when that fails or is cancelled.
 function paintTitle(button = document.querySelector("#title-propose[data-awaits]")) {
   if (!button) return;
-  const making = ["making", "waiting"].includes(minutesState(button.dataset.awaits)?.kind);
+  // A title there already awaits no summary: no meeting's name to look for.
+  const { awaits } = button.dataset;
+  const making = awaits !== undefined && ["making", "waiting"].includes(minutesState(awaits)?.kind);
   if (button.childNodes.length && making === button.hasAttribute("aria-disabled")) return;
   waiting(button, making);
   button.replaceChildren(making ? makingRing() : icon("sparkles"), making ? words.title_soon : words.title_propose);
@@ -44,7 +46,7 @@ function paintTitle(button = document.querySelector("#title-propose[data-awaits]
 function titleButton(session, { transcript, minutes, title_offered: offered, title_kept: mine }, words) {
   if (session.state === "recording") return null;
   const writes = minutes.state === "absent" && transcript.state === "present" && transcript.complete;
-  const back = session.guessed && mine !== null;
+  const back = mine !== null;
   if (!back && !offered && !writes) return null;
   const button = back ? iconButton("undo-2", words.title_back, "title-propose") : element("button", "button ghost small");
   button.type = "button";

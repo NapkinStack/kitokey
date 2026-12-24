@@ -71,12 +71,12 @@ pub fn offered(folder: &Path) -> bool {
     read(folder).is_some_and(|mine| crate::sessions::guessed(folder).is_some_and(|title| title != mine))
 }
 
-/// The person's title set aside for the minutes' (D256): kept in `file` first, so that it is never lost.
+/// The person's title set aside for the minutes' (D256): kept in `file` first, so that it is never lost — nor is one of a
+/// meeting not there now, in the trash or in the folder used before.
 pub fn suggest(file: &Path, folder: &Path) -> io::Result<()> {
     let mine = read(folder).filter(|_| offered(folder));
     let mine = mine.ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "the minutes hold no other title"))?;
     let mut all = beside::read::<String>(file);
-    all.retain(|name, _| folder.with_file_name(name).is_dir());
     all.insert(beside::meeting(folder), mine);
     beside::write(file, &all)?;
     write(folder, "")
@@ -106,6 +106,5 @@ fn forget(file: &Path, folder: &Path) -> io::Result<()> {
     if all.remove(&beside::meeting(folder)).is_none() {
         return Ok(());
     }
-    all.retain(|name, _| folder.with_file_name(name).is_dir());
     beside::write(file, &all)
 }

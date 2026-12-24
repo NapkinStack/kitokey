@@ -233,23 +233,31 @@ fn a_title_kept_is_of_its_meeting_alone_and_a_name_typed_since_ends_it() {
     typed(&file, &dirs[0], "").unwrap();
     assert_eq!(kept(&file, &dirs[0]), None, "emptied since: the older one does not come back");
     assert_eq!(kept(&file, &dirs[1]).as_deref(), Some("Deux"));
-    fs::remove_dir_all(&dirs[2]).unwrap();
     take_back(&file, &dirs[1]).unwrap();
-    assert!(
-        !fs::read_to_string(&file).unwrap().contains("Trois"),
-        "a meeting deleted leaves no title"
-    );
     write(&dirs[1], "").unwrap();
     assert_eq!(kept(&file, &dirs[1]), None, "taken back: no longer kept");
-    write(&dirs[1], "Quatre").unwrap();
-    suggest(&file, &dirs[1]).unwrap();
-    fs::remove_dir_all(&dirs[1]).unwrap();
-    write(&dirs[0], "Cinq").unwrap();
-    suggest(&file, &dirs[0]).unwrap();
-    assert!(
-        !fs::read_to_string(&file).unwrap().contains("Quatre"),
-        "nor when another is set aside"
-    );
+    assert_eq!(kept(&file, &dirs[2]).as_deref(), Some("Trois"), "another's, still kept");
+}
+
+/// The meetings' folder changed in Settings, or a meeting in the trash: both come back, and the person's title with them.
+#[test]
+fn a_title_kept_outlives_its_meetings_absence() {
+    let (_held, all) = folder("elsewhere");
+    let file = all.join("titles-kept.json");
+    let [old, new] = ["old/2026-10-28_14-00", "new/2026-10-29_14-00"].map(|name| all.join(name));
+    for (dir, name) in [(&old, "Un"), (&new, "Deux")] {
+        fs::create_dir_all(dir).unwrap();
+        session(dir);
+        minutes(dir, "Refait");
+        write(dir, name).unwrap();
+    }
+    suggest(&file, &old).unwrap();
+    suggest(&file, &new).unwrap();
+    assert_eq!(kept(&file, &old).as_deref(), Some("Un"), "another folder's title set aside");
+    take_back(&file, &new).unwrap();
+    assert_eq!(kept(&file, &old).as_deref(), Some("Un"), "another folder's title taken back");
+    take_back(&file, &old).unwrap();
+    assert_eq!(read(&old).as_deref(), Some("Un"));
 }
 
 #[test]
