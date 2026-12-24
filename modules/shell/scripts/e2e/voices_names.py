@@ -222,7 +222,9 @@ def voices_names_proposed(now: dt.datetime) -> None:
         check("« Annuler » gives the meeting back as it was, the name proposed again and focused", back and names(called) == {} and lived(called) == transcript
               and wait_for(browser, lambda b: b.execute_script(focused) == "name-is-1", 5), [browser.execute_script(whos), names(called), browser.execute_script(focused)])
         field = browser.find_element(By.ID, "name-field-1")
-        field.clear()
+        # Emptied by its keys: the driver's `clear` says no `input`, which a person's gesture does.
+        field.click()
+        ActionChains(browser).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(Keys.BACKSPACE).perform()
         emptied = browser.execute_script("return document.getElementById('name-is-1').getAttribute('aria-disabled')")
         field.send_keys("Hugues")
         typed = browser.execute_script(rows)[0]["yes"]
