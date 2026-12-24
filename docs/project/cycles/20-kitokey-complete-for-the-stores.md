@@ -5,6 +5,18 @@ appetite_weeks: 4         # two weeks at first, then three; four at most, with e
 start: 2026-12-24         # cycle 19's early closure
 end: 2027-01-21           # start + appetite: the circuit breaker
 accepted_on: 2026-12-24   # the decider accepted the proposal, its appetite, its lots and the framer's three recommendations, in their conversation with the coordinator
+lots:  # the order planned; no person, state or size (docs/project/tools/lots.py checks it)
+  - {id: '0', deliverables: [D247], after: []}
+  - {id: A, deliverables: [D248], after: []}
+  - {id: C, deliverables: [D252, D253], after: []}
+  - {id: B, deliverables: [D242, D250, D251], after: [A]}
+  - {id: T, deliverables: [D267], after: [A]}
+  - {id: G, deliverables: [D261, D268, D265, D269], after: ['0', B, T]}
+  - {id: D, deliverables: [D254, D255, D256, D257], after: ['0', C, G]}
+  - {id: F, deliverables: [D263, D264, D260], after: ['0', D]}
+  - {id: E1, deliverables: [D259, D262], after: []}
+  - {id: H, deliverables: [D266], after: []}
+  - {id: E2, deliverables: [D258, D140], after: [F, E1]}
 deliverables:
   - id: D242
     title: "The minutes on this computer are written by Qwen3-4B, Gemma 4 12B or Gemma 4 26B-A4B, by the computer's memory"
@@ -250,66 +262,67 @@ meeting, until the person turns that sending off.
 
 ```mermaid
 flowchart LR
-    Z["0 · Drawings<br/>D247"]:::free -.-> G
-    M["M · The minutes' models<br/>D242"]:::shell --> B
-    A["A · Transcription<br/>D248"]:::free --> T
-    A --> B["B · Services<br/>D250, D251"]:::shell
-    B --> G["G · Errors seen<br/>D261, then D268"]:::shell
-    T["T · Native faults<br/>D267"]:::free --> G
-    G --> S["S · Reports sent,<br/>wrong results<br/>D265, D269"]:::shell
-    S --> D["D · The meeting's page<br/>D254, D255, D256, D257, D260"]:::shell
-    C["C · Names<br/>D252, then D253"]:::free --> D
-    D --> F["F · Steps, calendar, details<br/>D263, D264"]:::shell
-    Z -.-> F
-    F --> E2["E · Screenshots<br/>D258"]:::store
-    E1["E · Secrets, TestFlight, symbols<br/>D259, D140, D262"]:::free --> E2
-    H["H · The relay<br/>D266"]:::free
+    L0["0 · Drawings<br/>D247"]:::free
+    LA["A · Transcription<br/>D248"]:::free
+    LC["C · Names<br/>D252, D253"]:::free
+    LB["B · Minutes and services<br/>D242, D250, D251"]:::shell
+    LT["T · Native faults<br/>D267"]
+    LG["G · Errors and reports<br/>D261, D268, D265, D269"]:::shell
+    LD["D · The meeting's page<br/>D254, D255, D256, D257"]:::shell
+    LF["F · Steps, calendar, details<br/>D263, D264, D260"]:::shell
+    LE1["E1 · Secrets and symbols<br/>D259, D262"]:::free
+    LH["H · The relay<br/>D266"]:::free
+    LE2["E2 · Screenshots and TestFlight<br/>D258, D140"]:::last
+    LA --> LB
+    LA --> LT
+    L0 --> LG
+    LB --> LG
+    LT --> LG
+    L0 --> LD
+    LC --> LD
+    LG --> LD
+    L0 --> LF
+    LD --> LF
+    LF --> LE2
+    LE1 --> LE2
     classDef free fill:#065f46,color:#fff
     classDef shell fill:#1e3a8a,color:#fff
-    classDef store fill:#7c2d12,color:#fff
+    classDef last fill:#7c2d12,color:#fff
 ```
 
-**Legend** — green: starts the first day · blue: the shell, one lot after the other · red-brown: last · an arrow: must
-be merged before · dotted: the decider's answer to the boards, given on
-2026-12-24 for all of them.
+**Legend** — green: waits for no lot · blue: the shell · red-brown: last · no colour: another module · an arrow: must be
+merged before. Drawn from `lots` by `docs/project/tools/lots.py --diagram`.
 
 ## Lots
 
-One lot, one pull request, one sheet, one module; lot C is two, a contract being merged before what uses it, and a lot that
-passes the limit is cut in two or three. Sizes are written lines, added and removed, generated files apart. *First estimate* is
-the framer's. *Now* is **measured** where the code is written, on 2026-12-24, and elsewhere the estimate times 1.8, the ratio
-measured on lots A (1.7) and B (1.8, on its first estimate); T and G passed theirs by far more. **Lot M goes first**: cycle 19's D242, in
-its own pull request, written there.
+A lot is one module's deliverables, verified by one agent that wrote none of it; it is one pull request unless the table
+says more. The list of each lot and the order between lots are written once, as data (`lots` in this file's front matter);
+the diagram above is drawn from it. **The lots were regrouped on 2026-12-24**: three deliverables at least and six at most
+(`lot_size`), decided by the decider that day; a smaller lot says why.
 
-| Lot | Deliverables | Module | First estimate | Now | Pull requests | Main risk |
-|---|---|---|---|---|---|---|
-| 0 | D247 | none | drawings | drawn, accepted | 1 | None left |
-| M | D242 | shell | 350, in cycle 19 | **338** | 1 | The decider's gestures: the list is signed after them |
-| A | D248 | transcription | 200 | **344** | 1 | No real call without the decider's key; the bench's workflow is a path the decider approves |
-| B | D250, D251 | shell | 1,100 | **2,021** | 1 | What may leave the computer: nothing without a gesture; over the limit, accepted as one pull request by the decider (2026-12-24) |
-| C | D252, then D253 | contracts, then summary | 150, then 500 | about 1,200 | 2 | A right name on the wrong voice: hence the line shown |
-| T | D267 | transcription | 300 | **1,600** | 1 or 2 | A handler that runs in a program already broken: it writes one line, and nothing more; over the limit, its author measures and may cut it |
-| G | D261, D268 | shell | 1,450 | about 3,450, **1,912** of them written for D261 | 3 | A word of a meeting in a report: hence a closed list, and marked meetings in the tests |
-| S | D265, D269 | shell | 1,270 | about 2,300 | 2 | A report that leaves against the person's choice: hence the bytes read on a fake server; D269 leaves first |
-| D | D254, D255, D256, D257, D260 | shell | 1,400 | about 2,500 | 2 | It waits for B, G, S and C |
-| F | D263, D264 | shell | 1,300 | about 2,350 | 2 | The last of the shell's lots: a late one takes its days |
-| E | D258, D140, D259, D262 | install | 700, the shots apart | about 1,250 | 1 | Gestures of the decider's, and Apple |
-| H | D266 | site | 450 | about 800 | 1 | None on the path: Kitokey ships without the address |
+| Lot | Name | Module | Pull requests | Why this lot | Main risk |
+|---|---|---|---|---|---|
+| 0 | Drawings | none | 1 | Drawings alone: accepted before what they draw is built | None left |
+| A | Transcription | transcription | 1 | Small and first: D251 offers Mistral once D248 is merged | No real call without the decider's key; the bench's workflow is a path the decider approves |
+| C | Names | contracts, then summary | 2 | Two: the contract is merged before what uses it | A right name on the wrong voice: hence the line shown |
+| B | Minutes and services | shell | 1 | D242, carried from cycle 19, joins the services | What may leave the computer: nothing without a gesture. The list of models is signed after the decider's gestures |
+| T | Native faults | transcription | 1 | Merges before D261; the whole deliverable in one pull request, so that the long checks are paid once | A handler that runs in a program already broken: it writes one line, and nothing more |
+| G | Errors and reports | shell | 3: D261, D268, D265 with D269 | One subject, in three pull requests for their size | A word of a meeting in a report: hence a closed list, and marked meetings in the tests. A report that leaves against the person's choice: hence the bytes read on a fake server |
+| D | The meeting's page | shell | 2: D254 with the core of D255, then the page of D255 with D256 and D257 | D255 is split between the two | It waits for G and C |
+| F | Steps, calendar, details | shell | 1 | D260 joins: it changes what « Calendar » offers, D264 how it looks | The last of the shell's lots before the screenshots: a late one takes its days |
+| E1 | Secrets and symbols | install | 1 | The two install deliverables that wait for no finished screen | Gestures of the decider's |
+| H | The relay | site | 1 | `install` holds no server's code, so the relay is a lot of its own | None on the path: Kitokey ships without the address |
+| E2 | Screenshots and TestFlight | install | 1 | Last: D258 photographs the finished screens once, and D140, carried from cycle 19, ends the cycle with it | Apple |
 
-**Lot G is cut by subject**, one branch on the other, each green alone: **G1**, an error read, the store of the reports, and
-the programs Kitokey starts watched; **G2**, Kitokey's own panic, what the next start finds, the native capture and the
-« Privacy » screen; **G3**, D268, unless it fits in G2. G1 does a part of D261 and does not deliver it: G2 does. G1 measures
-1,550 lines before its cut is finished, so about 60 move to G2.
+A pull request over the limit of what is read again, 1,500 lines and 60 files, carries the `over-budget` label and says
+why in its description. Measured on 2026-12-24, in written lines: D242 338, D250 with D251 2,021 (accepted by the decider
+as one pull request at that size, before D242 joined it), D267 1,830, D261 1,912.
 
-**A lot holds six deliverables at most** (`lot_size`, four until this pull request; decided by the decider, 2026-12-24). What
-is read again stays the limit: 1,500 lines and 60 files. Lot B passes it at 2,021 lines
-in 41 files, #1756 already out of it (*Later*): on 2026-12-24 the decider accepted it as one pull request at that size. It
-carries the `over-budget` label, and its description the reason and this decision.
+**Whole end-to-end runs: seven**, one for each of the shell's pull requests: one for B, three for G, two for D, one for F.
+The other lots need none.
 
-**Whole end-to-end runs: eleven**, one for each of the shell's pull requests: M, B, three for G, two each for S, D and F. A, C, E, H and
-T need none.
-
-**The appetite, counted again on 2026-12-24 with the sizes measured**:
+**The appetite, counted on 2026-12-24 with the sizes measured, before the lots were regrouped** (the letters and the eleven
+runs below are of that first cut):
 
 | | First plan | After D263 to D269 came in | Now |
 |---|---|---|---|
@@ -317,14 +330,15 @@ T need none.
 | Of which the shell, one pull request after the other | 3,000 | about 7,400 | about 12,950 |
 | Whole end-to-end runs | 2 | 5 | 11 |
 
-What binds is the chain M, B, G1, G2, G3, S, D, F, then the shots. Of its 12,950 lines, about 4,250 are written; 8,700 are not. At the
-rate this plan assumes, two to three days for 1,400 lines, those take 12 to 19 days *(an assumption: no lot of the cycle is
-merged yet)*. Two days merge M, B and G1, two more make the shots: the end comes between the seventeenth and the twenty-third
-day of twenty-eight. The count starts at cycle 19's closure, 2026-12-24.
+What binds is the chain of the shell, lots B, G, D and F, then the shots. Of its 12,950 lines, about 4,250 are
+written; 8,700 are not. At the rate this plan assumes, two to three days for 1,400 lines, those take 12 to 19 days
+*(an assumption: no lot of the cycle is merged yet)*. Two days merge lot B and the first part of lot G, two more make
+the shots: the end comes between the seventeenth and the twenty-third day of twenty-eight. The count starts at cycle
+19's closure, 2026-12-24.
 
 **Decided by the decider on 2026-12-24, on the sizes measured: every deliverable is kept, D257, D260 and D264 included, with no
 date to put any of them back.** 2027-01-21 is a limit, not a target: the cycle closes as soon as everything is delivered. Set
-aside: 2027-01-14 with these three written last and cut if lot S was late, and cutting them at once.
+aside: 2027-01-14 with these three written last and cut if the sending of the reports was late, and cutting them at once.
 
 ## Deliverables
 
@@ -358,10 +372,11 @@ never fails a run.
 
 ### D250, D251
 
-They share `redo.js` with lot D, so they are merged before it. D250 changes neither what is the default nor
-PDR-0012: a service is still set up in one form, its warning read before its first sending. D251's list is the one
-OpenRouter publishes with what each model declares [3]: 40 models on 2026-12-24. The four Voxtral Transcribe 3.0 and 3.1
-declare the times of segments; `gpt-transcribe`, `gpt-4o-transcribe` and `gpt-4o-mini-transcribe` declare `json` alone.
+They share `redo.js` with lot D, so they are merged before it, in one pull request with D242. D250 changes neither
+what is the default nor PDR-0012: a service is still set up in one form, its warning read before its first sending.
+D251's list is the one OpenRouter publishes with what each model declares [3]: 40 models on 2026-12-24. The four
+Voxtral Transcribe 3.0 and 3.1 declare the times of segments; `gpt-transcribe`, `gpt-4o-transcribe` and
+`gpt-4o-mini-transcribe` declare `json` alone.
 
 ### D261, D262, D265 to D269
 
@@ -507,7 +522,7 @@ transcript (`minutes_other_version`, `src/app/meetings.rs`) or before a correcti
 which transcript the voices were aligned on. Today the row is hidden as soon as nothing runs (`ui/window/makings.js`). In the dark
 theme, amber is also the others' voice (PDR-0008): the accepted board settles how the two are told apart, and a word or a
 shape always says the state. « Orange » is, in the light theme, the board's brown text on pale amber (*D247*). D264 changes
-the look, not what is offered: D260, merged before it, does that.
+the look, not what is offered: D260, in the same pull request, does that.
 
 ### D258, D140, D259
 
@@ -560,9 +575,9 @@ None of these is a deliverable; the cycle does not wait for them.
 | Risk or dependency | Who | What it blocks | Date |
 |---|---|---|---|
 | The shell's lots go at the slowest pace assumed | the team | the end: the twenty-third day of twenty-eight, five left (*Lots*) | 2027-01-21 |
-| Apple's validation of the developer account | Apple | D140's upload; the rest of lot E goes on | none given; D140 deferred again if not by the cycle's tenth day |
-| D242's gestures come late | the decider | D242 alone: the lots behind it then go first *(framer, to confirm)* | none |
-| Lot B is late | the team | G, S, D and F, which follow it | the cycle's fourth day |
+| Apple's validation of the developer account | Apple | D140's upload; D259 and D262 go on | none given; D140 deferred again if not by the cycle's tenth day |
+| D242's gestures come late | the decider | lot B's pull request, D250 and D251 with it, and the lots behind it *(framer, to confirm)* | none |
+| Lot B is late | the team | G, D and F, which follow it | the cycle's fourth day |
 | No server is chosen | the decider | nothing: Kitokey ships with no address, and the last report is copied from Settings | none |
 | Few names are said aloud in a meeting | — | nothing: a voice without a name stays « Voice 1 » | none |
 | OpenAI stops `whisper-1` | OpenAI | nothing once D251 is released | 2027-02-26 |
