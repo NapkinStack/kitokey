@@ -373,9 +373,7 @@ fn a_search_gives_way_to_what_the_person_asks_and_is_taken_up_again() {
         if asked.fetch_add(1, Ordering::SeqCst) > 0 {
             return Ok(found());
         }
-        while !cancel.cancelled() {
-            thread::sleep(Duration::from_millis(5));
-        }
+        soon(|| cancel.cancelled());
         Err("stopped".to_string())
     };
     thread::scope(|scope| {
@@ -422,11 +420,12 @@ fn a_quit_stops_the_search_and_leaves_it_due() {
     let root = tempfile::tempdir().unwrap();
     let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
     names::due(&file, &folder).unwrap();
-    let searches = Searches::default();
+    let (searches, asked) = (Searches::default(), AtomicUsize::new(0));
     let ask = |_: &Path, cancel: &Cancel| {
-        while !cancel.cancelled() {
-            thread::sleep(Duration::from_millis(5));
+        if asked.fetch_add(1, Ordering::SeqCst) > 0 {
+            return Ok(found());
         }
+        soon(|| cancel.cancelled());
         Err("stopped".to_string())
     };
     thread::scope(|scope| {
@@ -435,7 +434,30 @@ fn a_quit_stops_the_search_and_leaves_it_due() {
         searches.end();
     });
     assert!(names::wanted(&file, &folder) && !searches.failed(&folder));
-    searches.take_up(&file, root.path(), &|| false, &|_, _| panic!("none starts any more"));
+    searches.take_up(&file, root.path(), &|| false, &ask);
+    assert_eq!(asked.load(Ordering::SeqCst), 1, "none starts any more");
+}
+
+#[test]
+fn a_quit_just_before_a_search_starts_stops_it_too() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+    names::due(&file, &folder).unwrap();
+    let (searches, looked, stopped) = (Searches::default(), AtomicUsize::new(0), AtomicBool::new(false));
+    // The fifth look is the last one before the search: `end` sees none running yet.
+    let busy = || {
+        if looked.fetch_add(1, Ordering::SeqCst) == 4 {
+            searches.end();
+        }
+        false
+    };
+    let ask = |_: &Path, cancel: &Cancel| {
+        stopped.store(cancel.cancelled(), Ordering::SeqCst);
+        Err("stopped".to_string())
+    };
+    searches.take_up(&file, root.path(), &busy, &ask);
+    assert!(stopped.load(Ordering::SeqCst), "the search was told to stop before it began");
+    assert!(names::wanted(&file, &folder) && !searches.failed(&folder), "still due");
 }
 
 #[test]
@@ -445,7 +467,10 @@ fn a_search_that_failed_is_said_and_not_made_again_unasked() {
     let (searches, asked) = (Searches::default(), AtomicUsize::new(0));
     searches.due(&file, &folder).unwrap();
     let ask = |_: &Path, _: &Cancel| {
-        asked.fetch_add(1, Ordering::SeqCst);
+        // Made again and again: stopped here, for the count below to say it.
+        if asked.fetch_add(1, Ordering::SeqCst) > 1 {
+            searches.end();
+        }
         Err("no".to_string())
     };
     let take_up = || searches.take_up(&file, root.path(), &|| false, &ask);
