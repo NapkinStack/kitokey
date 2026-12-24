@@ -10,12 +10,17 @@ use std::{
 };
 
 use kitokey_transcription::{
-    online::Service,
+    online::{Service, asks},
     step::{Engine, RATE},
 };
 
 /// Answers each request with `status` and `body`; gives its address, and what was asked.
 fn served(status: u16, answered: &'static str) -> (String, mpsc::Receiver<(String, Vec<u8>)>) {
+    serving(move |_| (status, answered))
+}
+
+/// Answers each request by its body; gives its address, and what was asked.
+fn serving(answers: impl Fn(&str) -> (u16, &'static str) + Send + 'static) -> (String, mpsc::Receiver<(String, Vec<u8>)>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}/v1", listener.local_addr().unwrap());
     let (tell, asked) = mpsc::channel();
@@ -39,6 +44,7 @@ fn served(status: u16, answered: &'static str) -> (String, mpsc::Receiver<(Strin
             }
             let mut body = vec![0; length];
             reader.read_exact(&mut body).unwrap();
+            let (status, answered) = answers(&String::from_utf8_lossy(&body));
             let _ = tell.send((head, body));
             let mut stream = stream;
             let answer = format!(
@@ -101,6 +107,91 @@ fn a_service_that_gives_no_times_is_refused_for_the_span() {
     let mut service = Service::new(&address, "gpt-4o-transcribe", None).unwrap();
     let error = service.hear(&vec![0.25f32; RATE], Some("fr"), None).unwrap_err();
     assert!(error.to_string().contains("gives no times"), "{error}");
+}
+
+/// The names of a form's fields, in their order.
+fn fields(body: &[u8]) -> Vec<String> {
+    String::from_utf8_lossy(body)
+        .split("form-data; name=\"")
+        .skip(1)
+        .map(|field| field.split('"').next().unwrap().to_string())
+        .collect()
+}
+
+/// As Mistral's pages say of its own service, read 2026-12-24: `segments` stays empty unless they are asked for.
+/// https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-files
+#[test]
+fn mistral_is_asked_for_the_segments_times_by_its_own_field_and_nothing_its_pages_do_not_name() {
+    let (address, asked) = serving(|body| {
+        let times = body.contains("name=\"timestamp_granularities\"\r\n\r\nsegment\r\n");
+        (
+            200,
+            if times {
+                SEGMENTS
+            } else {
+                r#"{"text":"Bonjour à tous.","segments":[]}"#
+            },
+        )
+    });
+    let mut service = Service::new(&address, "voxtral-mini-transcribe-3", Some("a-key-of-the-test")).unwrap();
+    service.asks = asks("api.mistral.ai");
+    let heard = service
+        .hear(&vec![0.25f32; RATE * 4], Some("fr"), Some("Ordre du jour : le budget."))
+        .unwrap();
+    let said: Vec<_> = heard
+        .iter()
+        .map(|segment| (segment.start, segment.end, segment.text.as_str()))
+        .collect();
+    assert_eq!(said, [(0.5, 1.75, "Bonjour à tous."), (2.0, 3.5, "On commence ?")]);
+    assert_eq!(
+        fields(&asked.recv().unwrap().1),
+        ["model", "timestamp_granularities", "language", "file"]
+    );
+}
+
+#[test]
+fn only_mistral_s_own_host_is_asked_its_way_and_every_other_as_before() {
+    for address in ["https://api.mistral.ai/v1", "https://API.Mistral.ai:443/v1/"] {
+        assert_eq!(
+            Service::new(address, "a-model", None).unwrap().asks,
+            asks("api.mistral.ai"),
+            "{address}"
+        );
+    }
+    assert_ne!(asks("api.mistral.ai"), asks("openrouter.ai"));
+    for address in [
+        "https://openrouter.ai/api/v1",
+        "http://localhost:8000/v1",
+        "https://api.mistral.ai.example.com/v1",
+    ] {
+        assert_eq!(
+            Service::new(address, "a-model", None).unwrap().asks,
+            asks("openrouter.ai"),
+            "{address}"
+        );
+    }
+    let (address, asked) = served(200, SEGMENTS);
+    let mut service = Service::new(&address, "a-model", None).unwrap();
+    service.hear(&vec![0.25f32; RATE], Some("fr"), Some("Le budget.")).unwrap();
+    assert_eq!(
+        fields(&asked.recv().unwrap().1),
+        ["model", "response_format", "language", "prompt", "file"]
+    );
+}
+
+#[test]
+fn words_whose_segments_are_left_out_are_refused_never_written_as_nothing_said() {
+    for host in ["api.mistral.ai", "openrouter.ai"] {
+        let (address, _asked) = served(200, r#"{"text":"Bonjour à tous.","segments":[]}"#);
+        let mut service = Service::new(&address, "a-model", None).unwrap();
+        service.asks = asks(host);
+        assert_eq!(service.tested().unwrap_err().code, Some("provider.no_times"), "{host}");
+        // Nothing heard: no words, and no segment.
+        let (address, _asked) = served(200, r#"{"text":" ","segments":[]}"#);
+        let mut service = Service::new(&address, "a-model", None).unwrap();
+        service.asks = asks(host);
+        assert!(service.hear(&vec![0.25f32; RATE], None, None).unwrap().is_empty(), "{host}");
+    }
 }
 
 #[test]
@@ -391,6 +482,7 @@ fn a_test_that_fails_says_its_cause_on_the_output_s_last_line() {
         (200, r#"{"segments":[{"text":"sans temps"}]}"#, "provider.no_times"),
         (400, "{}", "provider.no_times"),
         (200, r#"{"text":"no times"}"#, "provider.no_times"),
+        (200, r#"{"text":"no times","segments":[]}"#, "provider.no_times"),
         (200, "not json", "provider.failed"),
     ] {
         let (address, _asked) = served(status, answered);

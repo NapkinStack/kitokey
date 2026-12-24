@@ -1,6 +1,6 @@
 //! A transcription service the user names (D43, ADR-0013), behind the step's interface: each span
 //! is sent to OpenAI's `/audio/transcriptions` at the address the user gave, its times asked for
-//! (`verbose_json`); a service that gives no times is refused, never timed by guess. The key, when
+//! as that service's pages say ([`asks`]); a service that gives no times is refused, never timed by guess. The key, when
 //! there is one, is sent as a bearer token and written nowhere; nothing of the meeting is logged.
 
 use std::time::{Duration, Instant};
@@ -176,22 +176,51 @@ pub fn unreadable(host: &str) -> Refused {
     }
 }
 
+/// What a service's own pages say of asking it for a span.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Asks {
+    /// The form's field that has the segments come with their times.
+    pub times: (&'static str, &'static str),
+    /// It takes the meeting's context, as `prompt`.
+    pub context: bool,
+}
+
+/// How the service at `host` is asked: by its own pages where they were read, or else as OpenAI's route is — a field a
+/// service does not know may have the request refused.
+pub fn asks(host: &str) -> Asks {
+    match host.to_ascii_lowercase().as_str() {
+        // https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-files, read 2026-12-24: `segments` stays empty
+        // without this field; neither `response_format` nor `prompt` is named there.
+        "api.mistral.ai" => Asks {
+            times: ("timestamp_granularities", "segment"),
+            context: false,
+        },
+        _ => Asks {
+            times: ("response_format", "verbose_json"),
+            context: true,
+        },
+    }
+}
+
 pub struct Service {
     uri: String,
     host: String,
     model: String,
     key: Option<String>,
+    pub asks: Asks,
 }
 
 impl Service {
     /// `address` goes up to and without `/audio/transcriptions`, e.g. `https://api.groq.com/openai/v1`.
     pub fn new(address: &str, model: &str, key: Option<&str>) -> Result<Self, String> {
         let (address, host, key) = named(address, model, key)?;
+        let asks = asks(web(&address)?.host().unwrap_or_default());
         Ok(Service {
             uri: format!("{address}/audio/transcriptions"),
             host,
             model: model.to_string(),
             key,
+            asks,
         })
     }
 
@@ -212,9 +241,9 @@ impl Service {
             code: None,
             why: format!("the span could not be made ({error})"),
         })?;
-        let mut fields = vec![("model", self.model.as_str()), ("response_format", "verbose_json")];
+        let mut fields = vec![("model", self.model.as_str()), self.asks.times];
         fields.extend(language.map(|language| ("language", language)));
-        fields.extend(context.map(|context| ("prompt", context)));
+        fields.extend(context.filter(|_| self.asks.context).map(|context| ("prompt", context)));
         let (form, body) = form(&fields, "span.wav", "audio/wav", &audio);
         // A minute beyond twice the span's length: a service hears faster than the meeting lasted.
         let patience = Duration::from_secs(60) + Duration::from_secs_f64(2.0 * sound.len() as f64 / RATE as f64);
@@ -231,7 +260,9 @@ impl Service {
             return Err(refusal(host, status, &answer));
         }
         let answer = answer.filter(Value::is_object).ok_or_else(|| unreadable(host))?;
-        let Some(segments) = answer["segments"].as_array() else {
+        // Words, and no segment at all: their times were left out, not nothing heard.
+        let words = answer["text"].as_str().is_some_and(|text| !text.trim().is_empty());
+        let Some(segments) = answer["segments"].as_array().filter(|segments| !(segments.is_empty() && words)) else {
             return refused("provider.no_times", format!("{host} gives no times: choose another model"));
         };
         segments
