@@ -74,16 +74,17 @@ def pixels(png: bytes) -> list[list[tuple[int, int, int]]]:
 
 def one_side_for_every_tab(meetings: Path, short: str, language: str, to) -> None:
     """At one size of the window the menu is on one side, whatever the tab, long enough to scroll or not (#1876): read where
-    a scrollbar more or less moves the pane across the 800 px its column starts at. The scrollbar takes a place, as
-    on a desktop that always shows it."""
+    a scrollbar more or less moves the pane across the 796 px its column starts at, and at the window's first size,
+    1,100 px, where it is a column. The scrollbar takes a place, as on a desktop that always shows it."""
     with Window(meetings, language, "reminder = false\n", scrollbars=True) as browser:
         browser.set_window_size(1100, 800)
         to(browser, "listening")
         room = browser.execute_script(ROOM)
         check(f"{short}, scrollbars always shown: « listening » scrolls, and the scrollbar takes its width from the page: what the next checks need (#1876)",
               room["scrolls"] and room["bar"] > 0, room)
-        for past in (0, room["bar"] // 2, room["bar"] - 1, room["bar"]):
-            width, seen = 800 + room["side"] + past, {}
+        least = 796 + room["side"]
+        for width in (least, least + room["bar"] // 2, least + room["bar"] - 1, least + room["bar"], 1100):
+            seen = {}
             browser.set_window_size(width, 800)
             wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 5)
             for key in ("recording", "listening", "after", "sharing", "storage", "general"):
@@ -94,7 +95,9 @@ def one_side_for_every_tab(meetings: Path, short: str, language: str, to) -> Non
             check(f"{short}, scrollbars always shown, {width} px: the menu on one side for its six tabs, some scrolled and some not (#1876)",
                   {one[3] for one in seen.values()} == {width} and len({one[0] for one in seen.values()}) == 1
                   and {one[2] for one in seen.values()} == {True, False}, seen)
-            if past == room["bar"] // 2:
+            if width == 1100:
+                check(f"{short}, scrollbars always shown, 1100 px: the menu a column, the window's first size and a scrollbar included (#1876, D246)",
+                      {one[0] for one in seen.values()} == {"left"}, seen)
                 for key in ("listening", "general"):
                     to(browser, key)
                     shot_themed(browser, f"eh-one-side-{key}-{short}-dark", "dark")
@@ -186,7 +189,7 @@ def settings_menu_beside(now: dt.datetime) -> None:
                 check(f"{short}, {theme}: a row's unchecked radio and the chosen tab's line at 3:1 at least on the drawn pixels (WCAG 2.2 SC 1.4.11)",
                       all(ratio >= 3 for ratio in ratios.values()), ratios)
             held_apart(browser, short, 1280)
-            # Each side of the width the column starts at, the pane 800 px: 1100 px is the window's first size.
+            # Each side of the width the column starts at, the pane 796 px: 1100 px is the window's first size.
             to(browser, "listening")
             sides = {}
             for width, way in ((1100, "vertical"), (1080, "vertical"), (1070, "horizontal")):
@@ -195,9 +198,9 @@ def settings_menu_beside(now: dt.datetime) -> None:
                 sides[width] = [browser.execute_script(MENU)["said"], *browser.execute_script(PAIRS)]
                 if width == 1100:
                     shot_themed(browser, f"eh-menu-1100-{short}-light", "light")
-            check(f"{short}: the menu a column from a pane of 800 px, the window's first size included, a row under it; the two cards of a step side"
+            check(f"{short}: the menu a column from a pane of 796 px, the window's first size included, a row under it; the two cards of a step side"
                   " by side in each (D246, #944)",
-                  [sides[width][0] for width in sides] == ["vertical", "vertical", "horizontal"] and sides[1080][1] >= 800 > sides[1070][1]
+                  [sides[width][0] for width in sides] == ["vertical", "vertical", "horizontal"] and sides[1080][1] >= 796 > sides[1070][1]
                   and all(pairs and all(top == other for top, other in pairs) for _, _, pairs in sides.values()), sides)
             browser.set_window_size(1100, 800)
             wait_for(browser, lambda b: (b.execute_script(MENU) or {}).get("said") == "vertical", 5)
