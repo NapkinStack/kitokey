@@ -110,6 +110,40 @@ fn a_fault_line_that_is_not_in_its_form_gives_nothing_it_holds() {
 }
 
 #[test]
+fn a_fault_in_a_file_that_is_no_program_nor_library_never_gives_its_name() {
+    let place = |module: &str| {
+        let said = format!("kitokey-fault: 1 kind=memory code=0xb module={module} offset=0x10");
+        seen(&said, End::Signal(11)).unwrap().place.unwrap()
+    };
+    // A meeting's sound mapped in memory, and what only looks like a library or a program of Kitokey's.
+    for module in [
+        "local.wav",
+        "Point-Durand",
+        "Point-Durand.wav",
+        "kitokey-Durand",
+        "Durand.so.wav",
+        "Durand.so.",
+        ".so.6",
+        "AGXMetal-Durand",
+    ] {
+        assert_eq!(place(module), "other-file+0x10", "{module}");
+    }
+    for module in [
+        "kitokey-transcription",
+        "kitokey-llm.exe",
+        "libc.so.6",
+        "nvidia_drv.so",
+        "libobjc.A.dylib",
+        "KERNELBASE.dll",
+        "ggml-vulkan.dll",
+        "AGXMetalG16X",
+        "Metal",
+    ] {
+        assert_eq!(place(module), format!("{module}+0x10"));
+    }
+}
+
+#[test]
 fn a_killed_program_is_memorys_only_when_the_system_counted_one_more() {
     for (before, now, code) in [
         (Some(2), Some(3), "killed.memory"),
