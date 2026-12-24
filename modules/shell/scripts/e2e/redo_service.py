@@ -213,6 +213,13 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
                 shot_themed(browser, f"d250-kept-fr-{theme}", theme)
                 found = axe_themed(browser, theme)
                 check(f"{theme}: Settings with the services kept, axe's WCAG 2.2 A and AA rules: no violation", found == [], found)
+            size = browser.get_window_size()
+            browser.set_window_size(420, 800)
+            beside = ("const row = document.querySelector('[aria-labelledby=minutes-kept-title] li'), [mark, said] = [row.children[0], row.children[1]].map((e) => e.getBoundingClientRect());"
+                      " return innerWidth < 500 && mark.right <= said.left && mark.bottom > said.top && mark.top < said.bottom")
+            wait_for(browser, lambda b: b.execute_script(beside), 5)
+            check("420 px wide: the service's mark beside its name, never alone above it", browser.execute_script(beside), browser.execute_script("return innerWidth"))
+            browser.set_window_size(size["width"], size["height"])
             press(browser, "minutes-kept-forget-0")
             asked = redo_warned(browser, accept=False)
             check("« Supprimer »: asked first, its key said erased for good, « Annuler » focused; cancelled, nothing changes",
@@ -250,5 +257,21 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
             press(browser, "redo-dialog-do")
             wait_for(browser, lambda b: key_given() == "none", 15)
             check("its key gone from the keyring: set up again with none typed, the program is given none", key_given() == "none", key_given())
+            # Another service for the same meeting: added from the card that shows the first, which stays kept.
+            for step, asked_of, first_one, args in (("minutes", "https://second.example/v1", "https://writes.example/v1", "summary-args"),
+                                                    ("transcription", "https://other-ear.example/v1", "https://hears.example/v1", "hearing-args")):
+                redo_closed(browser)
+                got = shown(browser, first, step)
+                if not form(browser, step, asked_of, "second-model"):
+                    return
+                press(browser, f"{step}-own-save")
+                redo_warned(browser, accept=True)
+                came = back(browser, first)
+                after = browser.execute_script(REDO_DIALOG) or {}
+                check(f"« Ajouter un service… » beside « Changer de modèle » ({step}): the second one checked, both kept",
+                      got["buttons"]["online"] == "Changer de modèle" and came and after["checked"] == "online" and after["models"]["online"] == "Second Model"
+                      and all(f'"{one}"' in window.file.read_text() for one in (asked_of, first_one)), [got, after, window.file.read_text()])
+                press(browser, "redo-dialog-do")
+                check(f"« Refaire »: made by the second one ({step})", made(browser, args, f"--provider {asked_of} --model second-model"), said(WORK / args))
     finally:
         server.shutdown()

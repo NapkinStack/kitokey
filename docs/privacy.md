@@ -95,7 +95,8 @@ telemetry ever exist, it will be off until you turn it on, and will show what it
     meetings stay in `Documents\Kitokey` until you delete them;
   - macOS: `~/Library/Application Support/kitokey` and `~/Library/Logs/Kitokey`.
 - A key you gave stays in your system's keyring until you delete it there (under
-  `com.napkinstack.Kitokey`); revoke it also at the service that issued it.
+  `com.napkinstack.Kitokey`); for a service set up for one meeting, « Remove » in Settings erases it too,
+  unless another service you use shares it. Revoke it also at the service that issued it.
 - A channel's webhook address leaves the keyring when you remove that channel in Settings; delete the
   webhook also in the channel, so that no one holding its address can post there. A summary already
   sent stays in the channel: remove it there.
@@ -206,7 +207,8 @@ montrerait ce qu'elle envoie et où.
     réunions restent dans `Documents\Kitokey` jusqu'à ce que vous les supprimiez ;
   - macOS : `~/Library/Application Support/kitokey` et `~/Library/Logs/Kitokey`.
 - Une clé donnée reste dans le trousseau de votre système jusqu'à ce que vous l'y supprimiez
-  (sous `com.napkinstack.Kitokey`) ; révoquez-la aussi auprès du service qui l'a émise.
+  (sous `com.napkinstack.Kitokey`) ; pour un service configuré pour une seule réunion, « Supprimer » dans
+  les Réglages l'efface aussi, sauf si un autre service que vous utilisez la partage. Révoquez-la aussi auprès du service qui l'a émise.
 - L'adresse de webhook d'un canal quitte le trousseau quand vous retirez ce canal dans les Réglages ;
   supprimez aussi le webhook dans le canal, pour que personne ne puisse y poster avec son adresse. Un
   compte rendu déjà envoyé reste dans le canal : retirez-le là.

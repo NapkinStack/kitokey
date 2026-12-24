@@ -6,14 +6,14 @@
 
 // What a step can be made by, from models_offered (`offered`): the choice of each place — null online while no service is
 // set up or kept for a meeting —, Settings' own, and the place in use. The meeting's own first, unless it is gone, or a service while the
-// meeting is confidential (D91, D60).
-function redoChoices(offered, step) {
+// meeting is confidential (D91, D60). `added`: come back from adding a service, the one kept last is the online one shown.
+function redoChoices(offered, step, added) {
   const writing = step === "minutes";
   const auto = writing ? { provider: offered.auto_writing.provider, model: offered.auto_writing.model }
     : { engine: "whisper", model: offered.auto_hearing.model };
   const service = !writing && offered.service ? { engine: "service", provider: offered.service[0], model: offered.service[1] } : null;
-  const added = keptFor(offered, step).at(-1);
-  const kept = added ? { ...(writing ? {} : { engine: "service" }), provider: added.address, model: added.model } : null;
+  const last = keptFor(offered, step).at(-1);
+  const kept = last ? { ...(writing ? {} : { engine: "service" }), provider: last.address, model: last.model } : null;
   const settings = writing
     ? (offered.minutes_provider && offered.minutes_model ? { provider: offered.minutes_provider, model: offered.minutes_model } : auto)
     : offered.engine === "speechanalyzer" ? { engine: "speechanalyzer" }
@@ -22,7 +22,7 @@ function redoChoices(offered, step) {
   const own = usable ? offered.chosen[step] ?? null : null;
   const placeOfChoice = (chosen) => ((writing ? chosen.provider === auto.provider : chosen.engine !== "service") ? "here" : "online");
   const first = (place, ...rest) => [own, settings, ...rest].find((chosen) => chosen && placeOfChoice(chosen) === place) ?? null;
-  return { picks: { here: first("here", auto), online: first("online", service, kept) }, settings, usual: placeOfChoice(settings), way: placeOfChoice(own ?? settings) };
+  return { picks: { here: first("here", auto), online: (added && kept) || first("online", service, kept) }, settings, usual: placeOfChoice(settings), way: placeOfChoice(own ?? settings) };
 }
 
 // The services kept for a meeting (D250) that `step` can be made by, the last one added last.
@@ -129,7 +129,7 @@ async function redoDialog(session, words, step, corrected = false) {
   if (!offered) return;
   const writing = step === "minutes";
   offered.name = name;
-  const { picks, settings, usual, way: used } = redoChoices(offered, step);
+  const { picks, settings, usual, way: used } = redoChoices(offered, step, added);
   let way = added && picks.online ? "online" : used;
   const title = writing ? words.redo_title : words.redo_transcript_title;
   const dialog = element("dialog", "dialog redo-dialog");
@@ -217,7 +217,7 @@ async function redoDialog(session, words, step, corrected = false) {
     const auto = writing ? offered.auto_writing : offered.auto_hearing;
     const heard = here.model ?? here.engine;
     const ready = writing ? makings.llm_files.includes(here.model) : hearings.includes(heard);
-    const onlineCard = online ? { state: "ready", model: modelSaid(online.model), button: change("online"),
+    const onlineCard = online ? { state: "ready", model: modelSaid(online.model), button: change("online"), more: keptOnline() && add,
       leaves: keptOnline() ? !keptOnline().local : !(writing && (online.provider !== offered.minutes_provider || offered.minutes_local)) }
       : offered.confidential ? { says: words.place_confidential, locked: true } : { state: "setup", button: add, locked: true };
     const [cards, ...radios] = placeCards({
@@ -237,6 +237,7 @@ async function redoDialog(session, words, step, corrected = false) {
     const still = () => {
       if (way !== "online" || online?.engine !== "service" || engine.querySelector("#redo-model-gone")) return;
       cards.before(modelGone("redo-model-gone", words, online.provider, online.model, false, (model) => {
+        way = "online";
         picks.online = { ...online, model };
         draw();
         document.getElementById("redo-online-change").focus();

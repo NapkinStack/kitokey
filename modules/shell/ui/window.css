@@ -228,7 +228,7 @@ html:has(#settings:not([hidden])) { scrollbar-gutter: stable; }
 .row:has(> #app-language) { align-items: flex-start; }
 .row:has(> #app-language) > .said { flex-basis: 240px; }
 /* A row that holds a model's download (D222): the control's own width kept, the words beside it giving way. */
-.row:has(.fetch) > .said { flex-basis: 160px; }
+.row:has(.fetch) > .said, .services-kept .said { flex-basis: 160px; }
 .row > .state:has(.fetch) { flex: 0 1 26rem; margin-inline-start: auto; }
 select { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--surface); color: var(--ink); font: inherit; }
 select:hover { border-color: var(--edge); }
@@ -607,6 +607,8 @@ body.small-window .check-sound::backdrop { background: transparent; }
 .context-changed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 4px; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .context-changed .says { flex: 1 1 240px; color: var(--ink); }
 .no-longer .says { color: var(--ink); }
+/* Its model said no longer offered: the card is not called ready under it. */
+.no-longer:not(:has(.says:empty)) ~ .engine-cards [data-where=online][data-state=ready] .state { display: none; }
 #small .disclose { display: flex; align-items: center; justify-content: space-between; width: 100%; height: auto; min-height: 40px; font-size: var(--fs-small); text-align: left; }
 #small .disclose .chevron { color: var(--soft); font-size: var(--fs-small); }
 .small-context { display: flex; flex-direction: column; gap: calc(var(--sp-1) + 1px); margin-top: calc(var(--sp-1) * -1); }

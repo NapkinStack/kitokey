@@ -522,7 +522,7 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
             got = redo_open(browser, "transcription") or {}
             cards = browser.execute_script("return [...document.querySelectorAll('dialog.redo-dialog[open] .engine-card input')].map((i) => [i.value, i.checked])")
             check("the meeting's service set up still, Settings naming another: said gone, never replaced on this computer, « Par défaut » checked on theirs (D91, D225)",
-                  window.file.read_text() != kept and "n’est plus disponible" in (got.get("said") or "") and "sur cet ordinateur" not in got["said"]
+                  window.file.read_text() != kept and "ne peut pas être utilisé" in (got.get("said") or "") and "sur cet ordinateur" not in got["said"]
                   and cards == [["here", False], ["online", True]] and got.get("marked") == ["online"], (got, cards))
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
@@ -583,18 +583,20 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
             says = "Whisper 1 n’est plus proposé par OpenRouter\u00a0: Whisper Large V3 Turbo peut prendre sa place."
             wait_for(browser, lambda b: b.execute_script(told) == says, 10)
             got = browser.execute_script(REDO_DIALOG) or {}
-            check("Refaire, the model chosen no longer offered: said, another proposed, the card still on the one chosen (D251)",
-                  gone != kept and browser.execute_script(told) == says and got["models"]["online"] == "Whisper 1", [browser.execute_script(told), got])
+            ready = "return document.querySelector('.redo-dialog [data-where=online] .state').checkVisibility()"
+            check("Refaire, the model chosen no longer offered: said, another proposed, the card still on the one chosen, not called ready (D251)",
+                  gone != kept and browser.execute_script(told) == says and got["models"]["online"] == "Whisper 1" and not browser.execute_script(ready), [browser.execute_script(told), got])
             for theme in ("light", "dark"):
                 shot_themed(browser, f"d251-redo-gone-fr-{theme}", theme)
                 found = axe_themed(browser, theme)
                 check(f"{theme}: Refaire with a model no longer offered, axe's WCAG 2.2 A and AA rules: no violation", found == [], found)
+            redo_choose(browser, "here")
             press(browser, "redo-model-gone-seen")
             wait_for(browser, lambda b: b.execute_script(told) == "", 5)
             got = browser.execute_script(REDO_DIALOG) or {}
             focus = browser.execute_script("return document.activeElement?.id")
-            check("« Choisir … » pressed: the model proposed on the card, said no more, the focus on its button, nothing written before « Refaire »",
-                  got["models"]["online"] == "Whisper Large V3 Turbo" and got["checked"] == "online" and browser.execute_script(told) == "" and focus == "redo-online-change"
+            check("« Choisir … » pressed, this computer checked since: the service's card checked, ready, on the model proposed, said no more, the focus on its button, nothing written before « Refaire »",
+                  got["models"]["online"] == "Whisper Large V3 Turbo" and got["checked"] == "online" and browser.execute_script(told) == "" and focus == "redo-online-change" and browser.execute_script(ready)
                   and window.file.read_text() == gone and not (meetings / "2026-10-18_12-00" / "models.json").exists(), [got, focus, window.file.read_text()])
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)

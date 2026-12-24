@@ -152,6 +152,19 @@ fn a_service_is_chosen_for_another_meeting_only_once_its_warning_is_accepted() {
     services_kept::keep(&mut settings.meeting_services, Step::Minutes, WRITES, "another", true).unwrap();
     assert_eq!(elsewhere(&settings, &minutes(WRITES)), []);
     assert_eq!(elsewhere(&settings, &hearing(WRITES)), [(Step::Transcription, WRITES.to_string())]);
+    // Kept for both steps at one address: accepted for one, never for the other; accepted twice, written once.
+    services_kept::keep(&mut settings.meeting_services, Step::Transcription, WRITES, "ear", true).unwrap();
+    for _ in 0..2 {
+        services_kept::agree(&mut settings.meeting_services, Step::Minutes, WRITES, "third");
+    }
+    let names_it = |step| {
+        let mut at = settings
+            .meeting_services
+            .iter()
+            .filter(|one| one.step == step && one.address == WRITES);
+        at.next().unwrap().meetings.iter().filter(|one| *one == "third").count()
+    };
+    assert_eq!((names_it(Step::Minutes), names_it(Step::Transcription)), (1, 0));
     // Settings' own service has its own agreement, and this computer needs none.
     let named = Settings {
         minutes_provider: Some(WRITES.into()),
@@ -263,9 +276,10 @@ fn settings_list_those_no_step_uses_and_say_whether_the_key_stays() {
     let (writes, hears) = ((Step::Minutes, WRITES.to_string()), (Step::Transcription, HEARS.to_string()));
     let line = |(step, address): &(Step, String), stays| (*step, address.clone(), stays);
     assert_eq!(read(&kept()), [line(&writes, false), line(&hears, false)]);
-    // Another step at the same host has a key of its own: this one's still goes.
+    // Another step at the same host, by another address, has a key of its own: this one's still goes.
     let mut settings = kept();
-    services_kept::keep(&mut settings.meeting_services, Step::Transcription, WRITES, "m", true).unwrap();
+    let elsewhere = "https://writes.example/v2";
+    services_kept::keep(&mut settings.meeting_services, Step::Transcription, elsewhere, "m", true).unwrap();
     assert!(read(&settings).iter().all(|one| !one.2));
     // Another address of its host kept for the same step: both keys stay.
     let mut settings = kept();

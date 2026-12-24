@@ -216,7 +216,7 @@ fn a_model_no_longer_offered_has_one_proposed_in_its_place_and_one_offered_or_un
     // Mistral lists none by what it does: a model named by hand there is the person's.
     let mistral = Hearing {
         listed: false,
-        ..openrouter("http://127.0.0.1:9/v1".into())
+        ..openrouter(answering(FORTY, 1))
     };
     assert_eq!(hearing_replacement(&mistral, "voxtral-mini-latest"), None);
 }
