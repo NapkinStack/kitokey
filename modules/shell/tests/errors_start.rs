@@ -64,7 +64,8 @@ fn a_folder_that_cannot_hold_reports_changes_nothing_of_how_it_ends() {
     assert_eq!(said.matches("shell.error_not_reported").count(), 1, "{said}");
 }
 
-/// The kernel gives nothing of Kitokey's memory to the program that keeps what stopped: it may hold a meeting. Read
+/// The kernel runs no program that keeps what stopped, systemd-coredump or Apport, for Kitokey nor for what it starts:
+/// the memory may hold a meeting, the command line and the files open name its folder. Read
 /// while the program waits on the file of its run, before it starts any other, which takes it after itself.
 #[test]
 fn the_system_is_given_no_memory_of_kitokey_nor_of_what_it_starts() {
@@ -80,14 +81,21 @@ fn the_system_is_given_no_memory_of_kitokey_nor_of_what_it_starts() {
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    let filter = format!("/proc/{}/coredump_filter", run.id());
+    let read = |file: &str| fs::read_to_string(format!("/proc/{}/{file}", run.id())).unwrap();
+    let said = || {
+        let limits = read("limits");
+        let limit = limits.lines().find_map(|line| line.strip_prefix("Max core file size")).unwrap();
+        let limit = limit.split_whitespace().take(2).collect::<Vec<_>>().join(" ");
+        (limit, read("coredump_filter").trim().to_string())
+    };
+    // At 1 exactly the kernel runs nothing (`fs/coredump.c`); the memory left out besides, where that limit is refused.
+    let withheld = ("1 1".to_string(), "00000000".to_string());
     let until = Instant::now() + Duration::from_secs(5);
-    let mut said = String::new();
-    while said.trim() != "00000000" && Instant::now() < until {
+    while said() != withheld && Instant::now() < until {
         thread::sleep(Duration::from_millis(10));
-        said = fs::read_to_string(&filter).unwrap();
     }
+    let said = said();
     let _ = run.kill();
     let _ = run.wait();
-    assert_eq!(said.trim(), "00000000");
+    assert_eq!(said, withheld);
 }

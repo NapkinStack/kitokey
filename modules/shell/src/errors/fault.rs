@@ -66,11 +66,18 @@ pub fn watch(file: File) -> io::Result<()> {
     Ok(())
 }
 
-/// Has the kernel give nothing of this program's memory, nor of any it starts from here on — the page's own are — to
-/// what keeps a program that stopped, systemd-coredump or Apport: it may hold a meeting (`core(5)`). What they keep
-/// besides is not withheld: the registers, the command line, the names of the files open and loaded.
+/// Has the kernel keep nothing of this program when it stops, nor of any it starts from here on, the page's own
+/// included. At a limit of 1 alone, not 0, it runs neither systemd-coredump nor Apport (`fs/coredump.c`, not said in
+/// `core(5)`; measured on 7.3 with systemd-coredump): the memory may hold
+/// a meeting, the command line and the names of the files open say its folder.
 #[cfg(target_os = "linux")]
-pub fn withhold_memory() {
+pub fn nothing_kept() {
+    let limit = libc::rlimit { rlim_cur: 1, rlim_max: 1 };
+    // SAFETY: a limit of this program's own.
+    if unsafe { libc::setrlimit(libc::RLIMIT_CORE, &limit) } != 0 {
+        // A system whose limit is 0 lets no program raise it: the names are kept there, the memory is not.
+        tracing::warn!("shell.stop_kept_by_the_system");
+    }
     if let Err(why) = std::fs::write("/proc/self/coredump_filter", "0") {
         tracing::warn!(why = ?why.kind(), "shell.memory_not_withheld");
     }

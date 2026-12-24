@@ -373,7 +373,7 @@ fn main() {
     let _run = log::start("shell");
     tracing::info!("shell.started");
     #[cfg(target_os = "linux")]
-    errors::fault::withhold_memory();
+    errors::fault::nothing_kept();
     // From here on, an error of Kitokey's own is seen, before its window too (D261).
     if let Some(folder) = errors::reports::folder() {
         errors::running::watch(&folder);
