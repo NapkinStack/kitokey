@@ -44,7 +44,10 @@ kitokey-transcription <session-folder> --engine speechanalyzer --language fr
 **A service the user names** (D43, [ADR-0013](../../docs/adr/0013-a-transcription-service-the-user-names-heard-as-the-minutes-are-written.md)):
 each span goes to OpenAI's `/audio/transcriptions` at the address given, its times asked
 (`verbose_json`), the context the user attached as `prompt`; a service that gives no times is
-refused, never timed by guess. The key, when it wants one, is read from `KITOKEY_PROVIDER_KEY`.
+refused, never timed by guess. Mistral's own service is asked by the fields its pages name:
+`timestamp_granularities=segment`, and the context as one entry of `context_bias`. A request
+refused (HTTP 400, or another 4xx with no cause of its own) is said in the service's words, unless they repeat the key or
+the context. The key, when it wants one, is read from `KITOKEY_PROVIDER_KEY`.
 
 ```bash
 kitokey-transcription <session-folder> --provider https://api.groq.com/openai/v1 --model whisper-large-v3 --language fr
