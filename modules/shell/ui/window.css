@@ -191,7 +191,12 @@ button.who:hover { text-decoration: underline; }
    anywhere: a folder's path, a model's id, a host; never a label's words (#782). */
 #settings { max-width: 720px; width: 100%; margin-inline: auto; }
 /* Its tabs in a column (components.css, `.tabs-beside`): its cards keep their 720 px beside them. */
-@container pane (min-width: 800px) { #settings { max-width: calc(180px + var(--sp-6) + 720px); } }
+@container pane (min-width: 796px) { #settings { max-width: calc(180px + var(--sp-6) + 720px); } }
+/* The scrollbar's place kept while Settings shows: a tab long enough to scroll took it from the pane, and the menu, laid
+   out by the pane's width, changed side from one tab to the next (#1876). An engine that cannot keep it — WebKit before
+   Safari 18.2, on macOS 14 — shows the scrollbar for every tab. A scrollbar laid over the page takes no place in either. */
+html:has(#settings:not([hidden])) { scrollbar-gutter: stable; }
+@supports not (scrollbar-gutter: stable) { html:has(#settings:not([hidden])) { overflow-y: scroll; } }
 #settings code, .offered .name { overflow-wrap: anywhere; }
 /* A list's choice longer than its room — « … pas encore sur cet ordinateur » at 420 px — cut inside the list:
    WebKitGTK lays a menulist's whole text out past its box, and the page scrolled sideways; paint containment
