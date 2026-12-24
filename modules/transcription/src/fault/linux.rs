@@ -6,7 +6,7 @@ use std::ffi::{c_int, c_void};
 
 use crash_handler::CrashContext;
 
-use super::{Name, carries};
+use super::{Name, unwound};
 
 pub fn prepare() {
     unsafe extern "C" {
@@ -51,51 +51,10 @@ pub fn address(context: &CrashContext, kind: &str) -> Option<usize> {
     #[cfg(target_arch = "aarch64")]
     let address = context.context.uc_mcontext.pc as usize;
     if kind == "abort" {
-        caller().or(Some(address))
+        unwound(|function| function == uncaught as *const () as usize || aborts(function)).or(Some(address))
     } else {
         Some(address)
     }
-}
-
-type Frame = *mut c_void;
-
-unsafe extern "C" {
-    fn _Unwind_Backtrace(each: unsafe extern "C" fn(Frame, *mut c_void) -> c_int, walk: *mut c_void) -> c_int;
-    fn _Unwind_GetIP(frame: Frame) -> usize;
-    fn _Unwind_GetRegionStart(frame: Frame) -> usize;
-}
-
-#[derive(Default)]
-struct Walk {
-    /// The system's library was met: what comes before it is this handler.
-    carried: bool,
-    found: Option<usize>,
-}
-
-/// Where the abort was asked: the first call met past the system's library and what only carries an abort.
-fn caller() -> Option<usize> {
-    unsafe extern "C" fn each(frame: Frame, walk: *mut c_void) -> c_int {
-        // SAFETY: `walk` is the one given below; `frame` is the unwinder's.
-        let (walk, address, function) = unsafe {
-            (
-                &mut *walk.cast::<Walk>(),
-                _Unwind_GetIP(frame).wrapping_sub(1),
-                _Unwind_GetRegionStart(frame),
-            )
-        };
-        let carrier = function == uncaught as *const () as usize || aborts(function);
-        if carrier || module(address).is_some_and(|(name, _)| carries(&name)) {
-            walk.carried = true;
-        } else if walk.carried {
-            walk.found = Some(address);
-            return 1;
-        }
-        0
-    }
-    let mut walk = Walk::default();
-    // SAFETY: `each` reads what it is given and stops the walk when it found.
-    unsafe { _Unwind_Backtrace(each, (&raw mut walk).cast()) };
-    walk.found
 }
 
 /// Whether a function is ggml's own abort, which every check of whisper.cpp ends in.

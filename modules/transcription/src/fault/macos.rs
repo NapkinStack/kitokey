@@ -13,7 +13,7 @@ use mach2::{
     traps::mach_task_self, vm::mach_vm_read_overwrite,
 };
 
-use super::{Name, carries};
+use super::{Name, carries, unwound};
 
 pub fn prepare() {
     unsafe extern "C" {
@@ -107,6 +107,10 @@ pub fn module(address: usize) -> Option<(Name, usize)> {
 /// The frame an abort was asked under, by the one of ours that aborts: 0 when another asked it.
 static ASKED_UNDER: AtomicUsize = AtomicUsize::new(0);
 
+/// Where an exception nobody caught ended the program: 0 when none did. Told by the unwinder, on the thread that threw:
+/// `std::terminate` keeps no frame of its own there, and a walk of the frames alone misses who called it.
+static UNCAUGHT_AT: AtomicUsize = AtomicUsize::new(0);
+
 /// This function's own frame: where its caller's is kept, then where it returns.
 macro_rules! frame {
     () => {{
@@ -119,6 +123,8 @@ macro_rules! frame {
 
 extern "C" fn uncaught() {
     ASKED_UNDER.store(frame!() as usize, Relaxed);
+    // No function of ours is told by its start: Apple's linker merges what it keeps of neighbours that unwind alike.
+    UNCAUGHT_AT.store(unwound(|_| false).unwrap_or(0), Relaxed);
     // SAFETY: ends the program.
     unsafe { libc::abort() }
 }
@@ -154,7 +160,10 @@ pub fn address(context: &CrashContext, kind: &str) -> Option<usize> {
         return None;
     }
     if kind == "abort" {
-        caller(state.__fp as usize)
+        match UNCAUGHT_AT.load(Relaxed) {
+            0 => caller(state.__fp as usize),
+            address => Some(address),
+        }
     } else {
         Some(state.__pc as usize)
     }

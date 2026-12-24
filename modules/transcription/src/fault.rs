@@ -15,6 +15,8 @@
 //! What runs in the handler runs in a program already broken: it takes no memory and no lock of
 //! ours, and it never panics.
 
+#[cfg(unix)]
+use std::ffi::{c_int, c_void};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use crash_handler::{CrashContext, CrashEventResult, CrashHandler};
@@ -136,6 +138,55 @@ const CARRIERS: &[&[u8]] = &[b"libc.so", b"libc-", b"libpthread", b"libstdc++", 
 const CARRIERS: &[&[u8]] = &[b"libsystem_", b"libc++"];
 #[cfg(windows)]
 const CARRIERS: &[&[u8]] = &[b"ntdll", b"kernel32", b"kernelbase", b"ucrtbase", b"vcruntime", b"msvcp"];
+
+#[cfg(unix)]
+type Frame = *mut c_void;
+
+#[cfg(unix)]
+unsafe extern "C" {
+    fn _Unwind_Backtrace(each: unsafe extern "C" fn(Frame, *mut c_void) -> c_int, walk: *mut c_void) -> c_int;
+    fn _Unwind_GetIP(frame: Frame) -> usize;
+    fn _Unwind_GetRegionStart(frame: Frame) -> usize;
+}
+
+#[cfg(unix)]
+struct Walk {
+    /// Whether a function of ours, by where it starts, only carries an abort too.
+    carrier: fn(usize) -> bool,
+    /// What carries an abort was met: what comes before it is ours, on the way to its end.
+    carried: bool,
+    found: Option<usize>,
+}
+
+/// Where the abort was asked, by the unwinder: the first call met past what only carries an abort.
+#[cfg(unix)]
+fn unwound(carrier: fn(usize) -> bool) -> Option<usize> {
+    unsafe extern "C" fn each(frame: Frame, walk: *mut c_void) -> c_int {
+        // SAFETY: `walk` is the one given below; `frame` is the unwinder's.
+        let (walk, address, function) = unsafe {
+            (
+                &mut *walk.cast::<Walk>(),
+                _Unwind_GetIP(frame).wrapping_sub(1),
+                _Unwind_GetRegionStart(frame),
+            )
+        };
+        if (walk.carrier)(function) || system::module(address).is_some_and(|(name, _)| carries(&name)) {
+            walk.carried = true;
+        } else if walk.carried {
+            walk.found = Some(address);
+            return 1;
+        }
+        0
+    }
+    let mut walk = Walk {
+        carrier,
+        carried: false,
+        found: None,
+    };
+    // SAFETY: `each` reads what it is given and stops the walk when it found.
+    unsafe { _Unwind_Backtrace(each, (&raw mut walk).cast()) };
+    walk.found
+}
 
 /// ggml's abort calls this in place of writing its own sentence, then aborts.
 #[cfg(all(feature = "whisper", not(target_os = "macos")))]

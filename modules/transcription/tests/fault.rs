@@ -158,13 +158,16 @@ unsafe fn exception_uncaught() {
     unsafe { terminate() }
 }
 
-/// Whether an offset lies in the function of this program that was to fault, as the process said it.
-fn within(output: &Output, offset: &str) -> bool {
+/// An offset lies in the function of this program that was to fault, as the process said it.
+fn within(output: &Output, offset: &str, fault: &str) {
     let out = String::from_utf8_lossy(&output.stdout);
     let place = out.lines().find_map(|line| line.strip_prefix(FAULTS_IN));
     let (start, module) = place.and_then(|place| place.split_once(' ')).expect("where it faults");
     assert_eq!(module, this());
-    (hex(start)..hex(start) + 512).contains(&hex(offset))
+    assert!(
+        (hex(start)..hex(start) + 512).contains(&hex(offset)),
+        "{fault}: {offset} is not in the function that faulted, which starts at {start}"
+    );
 }
 
 #[test]
@@ -173,7 +176,7 @@ fn a_wrong_address_is_said_with_its_module_and_offset() {
         let output = faulted(fault);
         let [kind, code, module, offset] = said(&output);
         assert_eq!((kind.as_str(), module), ("memory", this()), "{fault}");
-        assert!(within(&output, &offset), "{fault}: {offset} is not in the function that faulted");
+        within(&output, &offset, fault);
         assert_ne!(hex(&code), 0);
         // It ends as it would have: by the system's signal, or by the exception's code.
         #[cfg(target_os = "linux")]
@@ -200,7 +203,7 @@ fn an_abort_is_said_where_it_was_asked_not_in_the_systems_library() {
         let output = faulted(fault);
         let [kind, _code, module, offset] = said(&output);
         assert_eq!((kind.as_str(), module), ("abort", this()), "{fault}");
-        assert!(within(&output, &offset), "{fault}: {offset} is not in the function that aborted");
+        within(&output, &offset, fault);
         aborted(output.status);
     }
 }
