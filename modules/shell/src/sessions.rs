@@ -100,10 +100,13 @@ pub fn length(folder: &Path) -> Option<f64> {
     read(folder, None)?.seconds
 }
 
-/// The day a meeting's words are read against (D115): the one its folder names.
+/// The day a meeting's words are read against (D115): the one its folder names, else — the example's names none (#1877) — the
+/// one it started on, by its own clock; none when neither says it.
 pub fn day(sessions: &Path, name: &str) -> Option<chrono::NaiveDate> {
-    let _ = sessions;
-    crate::dates::reference_day(name)
+    crate::dates::reference_day(name).or_else(|| {
+        let started = read(&folder(sessions, name)?, None)?.started;
+        Some(chrono::DateTime::parse_from_rfc3339(&started).ok()?.date_naive())
+    })
 }
 
 fn read(folder: &Path, recording: Option<&Path>) -> Option<Listed> {
