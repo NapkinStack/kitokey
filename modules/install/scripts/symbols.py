@@ -117,6 +117,10 @@ def lined(found):
 
 def keep(package, out, *folders):
     ours = sorted(name for name in os.listdir(package) if name.startswith("kitokey") and name.removesuffix(".exe") != NOT_OURS)
+    shipped = [path for path in glob.glob("**", root_dir=package, recursive=True, include_hidden=True)
+               if path.endswith((".pdb", ".debug", ".dSYM"))]
+    if shipped:
+        sys.exit(f"symbols: the package holds {', '.join(sorted(shipped))}: symbols are kept beside it, never in it")
     built = {}
     for path in (path for folder in folders for path in glob.glob(os.path.join(folder, "**", "*"), recursive=True, include_hidden=True)):
         if (path.endswith((".pdb", ".debug")) or "/Contents/Resources/DWARF/" in path) and os.path.isfile(path):

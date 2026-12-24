@@ -35,11 +35,15 @@ jobs:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           commit=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
-          run=$(gh run list --workflow macos-app.yml --branch main --commit "$commit" --limit 1 \
-            --json databaseId --jq '.[0].databaseId // empty')
-          [ -n "$run" ] || { echo "::error::no run of macos-app.yml on main for $TAG ($commit)"; exit 1; }
-          # Published while it still builds: its end is waited for. A check that fails after the build leaves them.
-          timeout 7200 gh run watch "$run" --interval 60 >/dev/null || true
-          gh run download "$run" --name kitokey-macos-arm64-symbols --dir symbols
+          runs=$(gh run list --workflow macos-app.yml --branch main --commit "$commit" \
+            --json databaseId --jq '.[].databaseId')
+          # A commit may have several runs, one of them cancelled by the next merge: the first that kept them is taken.
+          for run in $runs; do
+            # Published while it still builds: its end is waited for. A check that fails after the build leaves them.
+            timeout 7200 gh run watch "$run" --interval 60 >/dev/null || true
+            gh run download "$run" --name kitokey-macos-arm64-symbols --dir symbols && break
+          done
+          [ -d symbols ] || { echo "::error::no run of macos-app.yml on main kept the symbols of $TAG ($commit):" \
+            "modules/install/symbols.md, *When a version's Mac symbols are missing*"; exit 1; }
           test -f "symbols/Kitokey-${TAG#v}-macos-arm64-symbols.zip"
           gh release upload "$TAG" "symbols/Kitokey-${TAG#v}-macos-arm64-symbols.zip" --clobber

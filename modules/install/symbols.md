@@ -48,6 +48,20 @@ A store's report gives a module and an address in it: take the module's start aw
 what is left. An Apple report writes it already, after the `+`, when the name is missing: `kitokey 0x104e3c000 + 127906`,
 in decimal: write it `0x1f3a2`. *Not verified*: no report of a store was seen for Kitokey yet.
 
+## When a version's Mac symbols are missing
+
+`macos-symbols.yml` fails when no run of `macos-app.yml` on `main` kept them for the version's commit: the next merge cancels
+a run under way. Once no run of it is under way on `main` (one started again cancels it), build that commit again, then attach:
+
+```
+gh run list --workflow macos-app.yml --branch main --commit "$(git rev-list -n 1 v<version>)"
+gh run rerun <its number>
+gh workflow run macos-symbols.yml -f tag=v<version>
+```
+
+GitHub starts a run again within 30 days of it [6]. These symbols name the crashes of the build that run makes, and of no
+other: a build Apple already holds has its own, kept on its own run.
+
 ## What was tried
 
 `scripts/fault-named.py` stops the packaged `kitokey-transcription` on purpose, reads the line it leaves, and asks the
@@ -58,5 +72,6 @@ command for its name with the symbols kept beside that package. `windows-app.yml
 [2] [Packaging an MSIX](https://learn.microsoft.com/en-us/windows/msix/package/packaging-uwp-apps) ·
 [3] [Debugging information](https://developer.apple.com/documentation/xcode/building-your-app-to-include-debugging-information) ·
 [4] [Share analytics, Mac](https://support.apple.com/guide/mac-help/share-analytics-information-mac-apple-mh27990/mac) ·
-[5] [Tester feedback](https://developer.apple.com/help/app-store-connect/test-a-beta-version/view-tester-feedback). [1], [4] and
+[5] [Tester feedback](https://developer.apple.com/help/app-store-connect/test-a-beta-version/view-tester-feedback) ·
+[6] [Re-running workflows](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs). [1], [4] and
 [5] as cycle 20 read them, the others read again on 2026-12-24.

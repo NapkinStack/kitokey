@@ -280,6 +280,16 @@ jobs:
           if [ -n "$crashed" ]; then echo "::error::a helper crashed: $crashed"; exit 1; fi
           echo "kitokey-capture ran in the shell's sandbox, and listed"
 
+      # D262: for a crash of this build, seen on TestFlight or in the Store; macos-symbols.yml attaches a version's to
+      # its release. Before the Store's step: a build Apple holds has its symbols, whatever stops the job after it.
+      - name: The app's symbols, kept
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kitokey-macos-arm64-symbols
+          path: dist/install/Kitokey-*-symbols.zip
+          if-no-files-found: error
+          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 7 }}
+
       # D134's third criterion: the Mac App Store's build (mac/store.sh). On main, the team's Apple Distribution
       # and installer identities, then the upload to App Store Connect; elsewhere an identity the run makes — no
       # distribution certificate given to a branch's code, no unmerged build uploaded (coordinator, 2026-12-19) —
@@ -462,17 +472,6 @@ jobs:
           path: dist/install/Kitokey-*-macos-arm64.zip
           if-no-files-found: error
           retention-days: 7
-
-      # D262: for a crash of this build, seen on TestFlight or in the Store; macos-symbols.yml attaches a version's to
-      # its release.
-      - name: The app's symbols, kept
-        id: symbols
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: kitokey-macos-arm64-symbols
-          path: dist/install/Kitokey-*-symbols.zip
-          if-no-files-found: error
-          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 7 }}
 
       # D140: a build uploaded, then failed by a check after it, is not offered on TestFlight; the summary says which.
       - name: TestFlight, skipped after a failed check

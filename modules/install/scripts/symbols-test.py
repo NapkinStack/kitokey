@@ -94,6 +94,15 @@ for system, whole in (("linux", "kitokey-linux.debug"), ("mac", "kitokey-mac.uns
         got = ran(SYMBOLS, "keep", os.path.join(work, "package"), os.path.join(work, "out.zip"), os.path.join(work, "build"))
         check(f"{system}: a package whose program still holds symbols is refused", got[0] == 1 and f"{program} still holds" in got[1], got)
 
+for system, (program, symbol, left, _, _) in SYSTEMS.items():
+    with tempfile.TemporaryDirectory() as work:
+        shipped = os.path.join("libraries", left)
+        laid(os.path.join(work, "package"), (program, program), (symbol, shipped))
+        laid(os.path.join(work, "build"), (symbol, left))
+        got = ran(SYMBOLS, "keep", os.path.join(work, "package"), os.path.join(work, "out.zip"), os.path.join(work, "build"))
+        named = shipped.split("/Contents/")[0]
+        check(f"{system}: a package that holds a file of symbols is refused, the file named", got[0] == 1 and f"holds {named}" in got[1], got)
+
 # What Partner Center takes: the package, and its symbols beside it.
 with tempfile.TemporaryDirectory() as work:
     stem = "Kitokey-1.2.3-x64"
@@ -131,5 +140,9 @@ for flow, job, asset in (("copr.yml", "symbols", "fedora"), ("ppa.yml", "symbols
     found = re.search(rf"^  {job}:\n    name: .*\n(?:(?:    .*)?\n)+", said, re.M)
     check(f"{flow}: the symbols are attached to the version's release", found is not None and "contents: write" in found[0]
           and "gh release upload" in found[0] and "symbols" in found[0], asset)
+
+mac = text(FLOWS, "macos-app.yml")
+check("macos-app.yml: the symbols are kept before the build is given to Apple",
+      -1 < mac.find("name: kitokey-macos-arm64-symbols") < mac.find("- name: The app for the Mac App Store"))
 
 sys.exit(failed)
