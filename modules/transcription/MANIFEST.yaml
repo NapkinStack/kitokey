@@ -188,6 +188,7 @@ commands:
   bootstrap: bash scripts/bootstrap.sh
   check: >-
     bash -n scripts/release.sh && bash -n scripts/fetch.sh && bash -n voices/scripts/fetch-sherpa-onnx.sh
+    && bash -n voices/scripts/fetch-piper-voices.sh
     && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
     && (cd voices && bash scripts/fetch-sherpa-onnx.sh && cargo fmt --check
     && cargo clippy --locked --all-targets -- -D warnings)

@@ -383,19 +383,8 @@ jobs:
           metal=$unpacked/Kitokey.app/Contents/MacOS/kitokey-transcription
           # Run alone, outside the shell's sandbox: signed again without the helper's entitlements (D134).
           codesign --force --sign - "$metal"
-          # Hugging Face answered HTTP 504 once (2026-12-23), and piper asks once: four tries, each file's sum checked.
           # Without the voices nothing is measured: the step fails.
-          pins=$GITHUB_WORKSPACE/modules/transcription/voices/scripts/piper-voices.sha256
-          voices() {
-            (cd modules/platform && uv run python -m piper.download_voices fr_FR-siwis-medium fr_FR-tom-medium \
-              fr_FR-upmc-medium fr_FR-gilles-low --force-redownload --download-dir "$RUNNER_TEMP/voices") &&
-              (cd "$RUNNER_TEMP/voices" && shasum -a 256 -c "$pins")
-          }
-          for pause in 15 45 90 none; do
-            voices && break
-            if [ "$pause" = none ]; then echo "::error::piper's voices not had after four tries"; exit 1; fi
-            sleep "$pause"
-          done
+          bash modules/transcription/voices/scripts/fetch-piper-voices.sh "$RUNNER_TEMP/voices"
           (cd modules/platform && uv run python -m bench.render "$RUNNER_TEMP/voices" "$RUNNER_TEMP/bench" 1)
           cp -R "$RUNNER_TEMP/bench/headset/0" "$RUNNER_TEMP/on-metal"
           "$metal" "$RUNNER_TEMP/on-metal" --model "$model" --language fr

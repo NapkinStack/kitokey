@@ -82,12 +82,12 @@ fn provoked() {
     let Ok(fault) = std::env::var(PROVOKED) else { return };
     fault::watch();
     match fault.as_str() {
-        "memory" => unsafe { wrong_address() },
-        "abort" => unsafe { engine_aborts() },
-        "check" => unsafe { engine_checks() },
+        "memory" => fault_in(wrong_address),
+        "abort" => fault_in(engine_aborts),
+        "check" => fault_in(engine_checks),
         #[cfg(unix)]
-        "uncaught" => unsafe { exception_uncaught() },
-        "thread" => std::thread::spawn(|| unsafe { wrong_address() }).join().unwrap(),
+        "uncaught" => fault_in(exception_uncaught),
+        "thread" => std::thread::spawn(|| fault_in(wrong_address)).join().unwrap(),
         // Held where a system takes no dump of any program, too.
         #[cfg(target_os = "linux")]
         "none" => assert_eq!(unsafe { libc::prctl(libc::PR_GET_DUMPABLE) }, 0),
@@ -97,6 +97,18 @@ fn provoked() {
         "overflow" => assert_ne!(deep(1), 0),
         other => panic!("no such fault: {other}"),
     }
+}
+
+/// Opens the line of the output stream that says where the function about to fault is.
+const FAULTS_IN: &str = "faults-in: ";
+
+/// Says where a function is, then faults in it. Said from here: macOS lists the modules of a program that is watched
+/// alone, and the test's own is not, or the one it starts would be given its watch.
+fn fault_in(function: unsafe fn()) {
+    let (module, offset) = fault::place(function as *const () as usize).expect("this program's own module");
+    println!("\n{FAULTS_IN}{offset:#x} {module}");
+    // SAFETY: none: it faults, in a process of its own.
+    unsafe { function() }
 }
 
 /// Reads an address no program holds, as a C++ engine or a driver would.
@@ -146,12 +158,13 @@ unsafe fn exception_uncaught() {
     unsafe { terminate() }
 }
 
-/// Whether an offset lies in a function of this program, where the fault was made.
-fn within(offset: &str, function: unsafe fn()) -> bool {
-    // The process started again is loaded elsewhere: only the distance between two functions holds.
-    let here = fault::place(function as *const () as usize).expect("this program's own module");
-    assert_eq!(here.0, this());
-    (here.1 as u64..here.1 as u64 + 512).contains(&hex(offset))
+/// Whether an offset lies in the function of this program that was to fault, as the process said it.
+fn within(output: &Output, offset: &str) -> bool {
+    let out = String::from_utf8_lossy(&output.stdout);
+    let place = out.lines().find_map(|line| line.strip_prefix(FAULTS_IN));
+    let (start, module) = place.and_then(|place| place.split_once(' ')).expect("where it faults");
+    assert_eq!(module, this());
+    (hex(start)..hex(start) + 512).contains(&hex(offset))
 }
 
 #[test]
@@ -160,10 +173,7 @@ fn a_wrong_address_is_said_with_its_module_and_offset() {
         let output = faulted(fault);
         let [kind, code, module, offset] = said(&output);
         assert_eq!((kind.as_str(), module), ("memory", this()), "{fault}");
-        assert!(
-            within(&offset, wrong_address),
-            "{fault}: {offset} is not in the function that faulted"
-        );
+        assert!(within(&output, &offset), "{fault}: {offset} is not in the function that faulted");
         assert_ne!(hex(&code), 0);
         // It ends as it would have: by the system's signal, or by the exception's code.
         #[cfg(target_os = "linux")]
@@ -180,17 +190,17 @@ fn a_wrong_address_is_said_with_its_module_and_offset() {
 
 #[test]
 fn an_abort_is_said_where_it_was_asked_not_in_the_systems_library() {
-    let aborts: &[(&str, unsafe fn())] = &[
-        ("abort", engine_aborts),
-        ("check", engine_checks),
+    let aborts = [
+        "abort",
+        "check",
         #[cfg(unix)]
-        ("uncaught", exception_uncaught),
+        "uncaught",
     ];
-    for (fault, function) in aborts {
+    for fault in aborts {
         let output = faulted(fault);
         let [kind, _code, module, offset] = said(&output);
         assert_eq!((kind.as_str(), module), ("abort", this()), "{fault}");
-        assert!(within(&offset, *function), "{fault}: {offset} is not in the function that aborted");
+        assert!(within(&output, &offset), "{fault}: {offset} is not in the function that aborted");
         aborted(output.status);
     }
 }
