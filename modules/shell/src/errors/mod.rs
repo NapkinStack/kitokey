@@ -20,6 +20,32 @@ const GRAPHICS: &str = "kitokey-gpu:";
 /// The faults named alike on the three systems.
 const KINDS: [&str; 6] = ["memory", "abort", "instruction", "arithmetic", "trap", "other"];
 
+/// Kitokey's programs, as each names itself where a fault is placed.
+const PROGRAMS: [&str; 9] = [
+    "kitokey",
+    "kitokey-capture",
+    "kitokey-export",
+    "kitokey-llm",
+    "kitokey-send",
+    "kitokey-speech",
+    "kitokey-summary",
+    "kitokey-transcription",
+    "kitokey-voices",
+];
+/// The Mac's libraries an engine computes with, whose files have no ending of a library's.
+const FRAMEWORKS: [&str; 6] = [
+    "Accelerate",
+    "CoreFoundation",
+    "CoreML",
+    "Foundation",
+    "Metal",
+    "MetalPerformanceShaders",
+];
+/// The Mac's graphics driver, the card's family after it.
+const MAC_DRIVER: &str = "AGXMetal";
+/// Stands for any other file a fault is placed in: its name may be a meeting's.
+const OTHER_FILE: &str = "other-file";
+
 /// How a program ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum End {
@@ -147,7 +173,35 @@ fn fault_said(said: &str) -> (Option<&'static str>, Option<String>) {
         let digits = offset.strip_prefix("0x").unwrap_or_default();
         (1..=16).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_hexdigit())
     });
-    (kind, module.zip(offset).map(|(module, offset)| format!("{module}+{offset}")))
+    (
+        kind,
+        module.zip(offset).map(|(module, offset)| format!("{}+{offset}", known(module))),
+    )
+}
+
+/// A module's name as a report may hold it: one of Kitokey's programs, or a library by the form of its name, the
+/// folder being unsaid. Any other file mapped in memory may be a meeting's: a fixed word stands for it.
+fn known(module: &str) -> &str {
+    let lower = module.to_ascii_lowercase();
+    let program = PROGRAMS.contains(&lower.strip_suffix(".exe").unwrap_or(&lower));
+    let versioned = lower.split_once(".so.").is_some_and(|(name, version)| {
+        !name.is_empty()
+            && version
+                .split('.')
+                .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+    });
+    let library = versioned
+        || [".so", ".dylib", ".dll"]
+            .iter()
+            .any(|end| lower.strip_suffix(end).is_some_and(|name| !name.is_empty()));
+    let driver = module
+        .strip_prefix(MAC_DRIVER)
+        .is_some_and(|family| family.bytes().all(|b| b.is_ascii_alphanumeric()));
+    if program || library || driver || FRAMEWORKS.contains(&module) {
+        module
+    } else {
+        OTHER_FILE
+    }
 }
 
 /// A panic's `file:line:column:` as a report may hold it: from its library's name or from the
