@@ -53,6 +53,10 @@
   `check.sh` holds the acceptance against the PPA (install, then upgrade with the settings kept).
   Rust is Ubuntu's own versioned `rustc-1.NN`, the same in `debian/control`, `debian/rules` and
   `source.sh` (`scripts/test.sh`): a crate needing a newer Rust than noble ships breaks the PPA.
+- A secret that signs, uploads or publishes is an environment's, never the repository's (D259, held by
+  `scripts/secrets-by-environment.py`): `app-store` (`main`), `linux-packages` (`v*` tags), `signing-worker` (`main` and
+  `v*` tags). A job has one environment: the Mac's reads the signing worker's two secrets from `app-store`, so they are
+  in both. A new environment is made by the decider with its limit first: GitHub makes one it does not know, without any.
 - `scripts/as-user.sh`: a user's first start, chosen folder and meeting, and how a later start is
   read, sourced in the container by `removal.sh` (D80), `minutes-fit.sh` (#1805) and `copr/upgrade-inside.sh` (D78).
 

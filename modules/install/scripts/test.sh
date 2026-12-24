@@ -8,6 +8,8 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 bash "$here/scripts/release-tag-test.sh"
 # D140: the Mac App Store's step says its own cause, and never a secret's value.
 bash "$here/scripts/store-says-test.sh"
+# D259: every secret that signs, uploads or publishes is an environment's, read in the workflows.
+uv run --quiet --no-project --with pyyaml==6.0.3 python "$here/scripts/secrets-by-environment.py" "$here/../../.github/workflows"
 python3 - "$here/kitokey.spec" "$here/deb/build.sh" "$here/deb/control.in" "$here/mac" <<'PY'
 import gzip, json, os, plistlib, re, runpy, shlex, struct, subprocess, sys, tempfile, zipfile
 spec = open(sys.argv[1], encoding="utf-8").read()

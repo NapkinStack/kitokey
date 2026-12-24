@@ -36,7 +36,8 @@ jobs:
   app:
     name: macOS — the app
     runs-on: macos-latest
-    # Apple's secrets are the environment's, which main alone may ask for (#1784); elsewhere, no environment.
+    # Apple's secrets, and the signing worker's beside them (a job has one environment, D259), are the environment's,
+    # which main alone may ask for (#1784); elsewhere, no environment.
     environment: ${{ github.ref == 'refs/heads/main' && 'app-store' || '' }}
     timeout-minutes: 60
     outputs:
@@ -73,6 +74,16 @@ jobs:
           key: macos-app
           # Saved on main alone, restored everywhere (#1664).
           save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # D259: an environment that lost one would build a Kitokey that asks no worker, and say nothing.
+      - name: The signing worker's address and its secret are given
+        if: github.ref == 'refs/heads/main'
+        env:
+          KITOKEY_SIGNER_URL: ${{ github.ref == 'refs/heads/main' && secrets.KITOKEY_SIGNER_URL || '' }}
+          KITOKEY_SIGNER_SECRET: ${{ github.ref == 'refs/heads/main' && secrets.KITOKEY_SIGNER_SECRET || '' }}
+        run: |
+          : "${KITOKEY_SIGNER_URL:?is not among the secrets of the environment app-store}"
+          : "${KITOKEY_SIGNER_SECRET:?is not among the secrets of the environment app-store}"
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
