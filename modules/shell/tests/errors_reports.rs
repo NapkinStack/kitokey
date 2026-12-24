@@ -44,7 +44,7 @@ fn a_report_holds_the_closed_list_and_no_other_field() {
     let of_the_card: BTreeSet<&str> = kept[0]["graphics"].as_object().unwrap().keys().map(String::as_str).collect();
     assert_eq!(of_the_card, "card driver version".split(' ').collect());
     assert_eq!(kept[0]["system"], std::env::consts::OS);
-    assert_eq!(kept[0]["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(kept[0]["version"], kitokey_shell::VERSION);
     assert!(kept[0]["time"].as_str().unwrap().ends_with('Z'), "{text}");
     let memory = registry::this_computer_memory().unwrap() as f64 / f64::from(1 << 30);
     assert!((kept[0]["memory_gb"].as_f64().unwrap() - memory).abs() <= 0.5, "{text}");

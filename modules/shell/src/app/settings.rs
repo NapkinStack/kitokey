@@ -371,7 +371,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         autostart,
         autostart_offered,
         destinations: settings.destinations.clone(),
-        version: VERSION,
+        version: kitokey_shell::VERSION,
         updates: if cfg!(windows) {
             Some("store")
         } else if cfg!(target_os = "linux") {

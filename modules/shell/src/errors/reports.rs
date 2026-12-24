@@ -51,7 +51,7 @@ impl Report {
     fn of(program: &str, seen: Seen, model: Option<&str>) -> Self {
         Self {
             time: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
-            version: env!("CARGO_PKG_VERSION").into(),
+            version: crate::VERSION.into(),
             system: std::env::consts::OS.into(),
             system_version: system_version(),
             memory_gb: registry::this_computer_memory().map(|bytes| (bytes + (1 << 29)) >> 30),
@@ -184,20 +184,7 @@ pub fn released(text: &str) -> Option<String> {
 
 #[cfg(target_os = "macos")]
 fn system_version() -> Option<String> {
-    let mut version = [0u8; 32];
-    let mut length = version.len();
-    // SAFETY: the name ends with its nul; the system writes `length` bytes at most in `version`, which is ours.
-    let read = unsafe {
-        libc::sysctlbyname(
-            c"kern.osproductversion".as_ptr(),
-            version.as_mut_ptr().cast(),
-            &mut length,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
-    let said = std::ffi::CStr::from_bytes_until_nul(&version).ok()?.to_str().ok()?;
-    (read == 0 && super::is_name(said, ".")).then(|| said.to_string())
+    super::system_says(c"kern.osproductversion")
 }
 
 /// The version itself: `GetVersionEx` gives a program the one its manifest names.

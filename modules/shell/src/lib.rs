@@ -2,6 +2,13 @@
 //! say as their contracts describe it, and turns that into what the user is told. The tray,
 //! the shortcut and the window are built on this, and hold none of it.
 
+/// The version this program says (`--version`): the package's, named when it is built
+/// (`KITOKEY_VERSION`, D78), Cargo's when unset or empty.
+pub const VERSION: &str = match option_env!("KITOKEY_VERSION") {
+    Some(version) if !version.is_empty() => version,
+    _ => env!("CARGO_PKG_VERSION"),
+};
+
 pub mod autostart;
 pub mod background;
 pub mod cancel;

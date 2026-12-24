@@ -1,0 +1,172 @@
+//! Kitokey itself, watched for a report (D261): a panic is reported as it happens; what leaves no time to — a
+//! kill, a fault, a start cut short — is read at the next start, in a file written first and emptied at a
+//! clean end. Its lock says whether its Kitokey still runs: a second start, which hands over, changes nothing.
+
+use std::{
+    fs::{self, File, OpenOptions},
+    io::{self, Read, Seek, Write},
+    path::Path,
+    sync::{Mutex, MutexGuard, OnceLock},
+};
+
+use super::{End, Seen, Witness, reports};
+
+/// The program's name in a report.
+const PROGRAM: &str = "kitokey";
+/// What a run writes first: which version it is, in which session.
+const RUN: &str = "run ";
+/// A panic on the thread the window lives on: the program ends of it.
+const ENDS: &str = "panic main";
+/// One on another thread: Kitokey goes on, or aborts of it.
+const GOES_ON: &str = "panic";
+
+/// A run of Kitokey, its file held locked.
+#[derive(Debug)]
+pub struct Run(File);
+
+impl Run {
+    /// Begins a run of `session` in `file`, and what the one before ended of. None: another Kitokey runs, or the
+    /// file cannot be held — then nothing is known of the end of this one.
+    pub fn begin(file: &Path, session: Option<&str>) -> Option<(Self, Option<Seen>)> {
+        if let Some(folder) = file.parent() {
+            fs::create_dir_all(folder).ok()?;
+        }
+        let mut held = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(file)
+            .ok()?;
+        held.try_lock().ok()?;
+        let mut left = Vec::new();
+        held.read_to_end(&mut left).ok()?;
+        let mut run = Self(held);
+        run.leaves().ok()?;
+        // A session not known is written as none: its end would be taken for a crash.
+        if let Some(session) = session {
+            run.writes(&format!("{RUN}{session}")).ok()?;
+        }
+        Some((run, ended_of(&String::from_utf8_lossy(&left), session)))
+    }
+
+    /// Kitokey leaves by itself, or is told to: from now on its end is no error.
+    pub fn leaves(&mut self) -> io::Result<()> {
+        self.0.set_len(0)?;
+        self.0.rewind()
+    }
+
+    /// It panicked, and that is reported.
+    pub fn panicked(&mut self, ends: bool) -> io::Result<()> {
+        self.writes(if ends { ENDS } else { GOES_ON })
+    }
+
+    fn writes(&mut self, line: &str) -> io::Result<()> {
+        self.0.write_all(format!("{line}\n").as_bytes())
+    }
+}
+
+/// What a run ended of, by what it left in its file, read in `session`.
+fn ended_of(left: &str, session: Option<&str>) -> Option<Seen> {
+    let mut witness = Witness::default();
+    let faulted = left.lines().fold(false, |faulted, line| witness.hears(line) || faulted);
+    let panicked = left.lines().any(|line| line == ENDS || line == GOES_ON);
+    if faulted {
+        let fault = witness.at_the_end(End::Code(0))?;
+        // A panic that could not unwind aborts: it is reported already.
+        return (fault.code != "fault.abort" || !panicked).then(|| Seen {
+            ended: String::new(),
+            ..fault
+        });
+    }
+    let before = left.lines().find_map(|line| line.strip_prefix(RUN))?;
+    // Another session, or another version put in its place: it was closed with it.
+    let gone = Some(before) == session && !left.lines().any(|line| line == ENDS);
+    gone.then(|| Seen {
+        code: "gone".into(),
+        ended: String::new(),
+        place: None,
+        graphics: None,
+    })
+}
+
+/// This run, while it is held.
+static RUNNING: OnceLock<Mutex<Run>> = OnceLock::new();
+
+fn running() -> Option<MutexGuard<'static, Run>> {
+    Some(RUNNING.get()?.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
+}
+
+/// Watches this Kitokey from here on, its reports kept in `folder`: the program's first step, once it logs.
+pub fn watch(folder: &Path) {
+    reports::keep_in(folder);
+    let before = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |panic| {
+        // Its place alone: what it says may quote a meeting.
+        let place = panic
+            .location()
+            .and_then(|at| super::code_place(&format!("{}:{}:{}:", at.file(), at.line(), at.column())));
+        let seen = Seen {
+            code: "panic".into(),
+            ended: String::new(),
+            place,
+            graphics: None,
+        };
+        reports::report(PROGRAM, seen, None);
+        if let Some(mut run) = running() {
+            let _ = run.panicked(std::thread::current().name() == Some("main"));
+        }
+        before(panic);
+    }));
+    let session = session().map(|session| format!("{} {session}", crate::VERSION));
+    if let Some((run, ended)) = Run::begin(&folder.join("running"), session.as_deref()) {
+        let _ = RUNNING.set(Mutex::new(run));
+        if let Some(seen) = ended {
+            reports::report(PROGRAM, seen, None);
+        }
+    }
+}
+
+/// Kitokey leaves: the person quits it, or the session ends.
+pub fn leaves() {
+    if let Some(mut run) = running() {
+        let _ = run.leaves();
+    }
+}
+
+/// What names the person's session on this computer until it ends: this start of the system, and their login.
+#[cfg(target_os = "linux")]
+fn session() -> Option<String> {
+    let read = |file| fs::read_to_string(file).map(|text| text.trim().to_string());
+    let login = std::env::var("XDG_SESSION_ID").unwrap_or_default();
+    let audit = read("/proc/self/sessionid").unwrap_or_default();
+    Some(format!("{} {audit} {login}", read("/proc/sys/kernel/random/boot_id").ok()?))
+}
+
+/// This start of the Mac: at a logout, Kitokey is asked to quit, and leaves by itself.
+#[cfg(target_os = "macos")]
+fn session() -> Option<String> {
+    super::system_says(c"kern.bootsessionuuid")
+}
+
+/// The login's own number, which Windows gives no other until it starts again.
+#[cfg(windows)]
+fn session() -> Option<String> {
+    use windows::Win32::{
+        Foundation::{CloseHandle, HANDLE},
+        Security::{GetTokenInformation, TOKEN_QUERY, TOKEN_STATISTICS, TokenStatistics},
+        System::Threading::{GetCurrentProcess, OpenProcessToken},
+    };
+    let mut token = HANDLE::default();
+    let mut said = TOKEN_STATISTICS::default();
+    let (size, mut length) = (size_of::<TOKEN_STATISTICS>() as u32, 0);
+    // SAFETY: the token is this process's own, closed here; `said` is ours, its size given with it.
+    unsafe {
+        OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).ok()?;
+        let read = GetTokenInformation(token, TokenStatistics, Some((&raw mut said).cast()), size, &mut length);
+        let _ = CloseHandle(token);
+        read.ok()?;
+    }
+    let login = said.AuthenticationId;
+    Some(format!("{:x}-{:x}", login.HighPart, login.LowPart))
+}

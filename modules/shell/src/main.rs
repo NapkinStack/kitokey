@@ -41,7 +41,7 @@ use kitokey_shell::{
     autostart, canvas,
     confidential::{self, Left, What},
     context, correction, dates, desktop, engines,
-    errors::Watch,
+    errors::{self, Watch},
     example, exporting, folders, formats, keys,
     licence::{self, Licence},
     llm, log,
@@ -353,17 +353,10 @@ enum Shown {
     Stopping,
 }
 
-/// The version this program says (`--version`): the package's, named when it is built
-/// (`KITOKEY_VERSION`, D78), Cargo's when unset or empty.
-const VERSION: &str = match option_env!("KITOKEY_VERSION") {
-    Some(version) if !version.is_empty() => version,
-    _ => env!("CARGO_PKG_VERSION"),
-};
-
 fn main() {
     // Asked by a package or a person, answered before anything is logged or read.
     if std::env::args_os().skip(1).eq(["--version"]) {
-        println!("kitokey {VERSION}");
+        println!("kitokey {}", kitokey_shell::VERSION);
         return;
     }
     // The logs' level the user chose in the developer mode, unless the environment names one:
@@ -379,6 +372,10 @@ fn main() {
     // What the shell does is logged — never what was said — in the user's state folder (ADR-0007).
     let _run = log::start("shell");
     tracing::info!("shell.started");
+    // From here on, an error of Kitokey's own is seen, before its window too (D261).
+    if let Some(folder) = errors::reports::folder() {
+        errors::running::watch(&folder);
+    }
     // What the bar kept for the next recording before D125, never read again: removed, said once.
     if let Some(folder) = settings::file().as_deref().and_then(Path::parent) {
         for name in settings::leftovers_removed(folder) {
@@ -764,6 +761,7 @@ fn main() {
             // No engine left behind (D143), and Kitokey never held by one still starting: bounded, the
             // engine's start, as long as its model takes to load, would keep Kitokey alive after its window and its SIGTERM (#1493).
             RunEvent::Exit => {
+                errors::running::leaves();
                 let shell = app.state::<Shell>();
                 shell.voices.end();
                 shell.llm.stop_within(Duration::from_millis(500));
@@ -791,6 +789,7 @@ fn ends_on_sigterm(app: &AppHandle) {
             }
         };
         terminated.recv().await;
+        errors::running::leaves();
         let shell = app.state::<Shell>();
         // The engine first: at a logout the display goes with the bus that sent SIGTERM, and GDK then
         // ends the process at once, RunEvent::Exit never reached (D143, the release run of 2026-12-07).

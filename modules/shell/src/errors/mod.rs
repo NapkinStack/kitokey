@@ -5,6 +5,7 @@
 //! A code is the same on the three systems; what the system itself said is beside it, in `ended`.
 
 pub mod reports;
+pub mod running;
 mod watch;
 
 use std::io;
@@ -161,6 +162,17 @@ fn code_place(said: &str) -> Option<String> {
 /// A name of the code's own: short, plain letters and digits, and these marks.
 fn is_name(name: &str, marks: &str) -> bool {
     (1..=128).contains(&name.len()) && name.chars().all(|c| c.is_ascii_alphanumeric() || marks.contains(c))
+}
+
+/// What the Mac answers of itself under `name`, in the form of a version or an identifier.
+#[cfg(target_os = "macos")]
+fn system_says(name: &std::ffi::CStr) -> Option<String> {
+    let mut answer = [0u8; 64];
+    let mut length = answer.len();
+    // SAFETY: the name ends with its nul; the system writes `length` bytes at most in `answer`, which is ours.
+    let read = unsafe { libc::sysctlbyname(name.as_ptr(), answer.as_mut_ptr().cast(), &mut length, std::ptr::null_mut(), 0) };
+    let said = std::ffi::CStr::from_bytes_until_nul(&answer).ok()?.to_str().ok()?;
+    (read == 0 && is_name(said, ".-")).then(|| said.to_string())
 }
 
 /// A signal that ends a program for its fault, or by the system's hand; none for one that asks it
