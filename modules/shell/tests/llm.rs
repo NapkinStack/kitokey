@@ -325,7 +325,8 @@ fn cancelled_while_it_loads(folder: &Folder, engine: &std::sync::Arc<Engine>) ->
         .expect("answered once cancelled")
         .expect_err("cancelled");
     let within = cancelled.elapsed();
-    let pid = engine.last_pid().expect("it was started");
+    // Its pid as the engine wrote it: `last_pid` would wait for ever for one left starting.
+    let (pid, _) = starts(folder).pop().expect("it was started");
     assert!(gone_within(pid, Duration::from_secs(5)), "ended, its model with it");
     assert!(!folder.0.join(llm::PID_FILE).exists(), "no pid file left");
     (refused, within)
@@ -413,7 +414,7 @@ fn a_start_all_who_waited_for_it_have_left_is_ended() {
             .expect("answered")
             .expect_err("cancelled");
     }
-    let pid = engine.last_pid().expect("it was started");
+    let (pid, _) = starts(&folder).pop().expect("it was started");
     assert!(gone_within(pid, Duration::from_secs(5)), "ended, its model with it");
 }
 
