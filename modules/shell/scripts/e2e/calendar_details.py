@@ -39,6 +39,10 @@ COLOURS = ("const box = document.getElementById(arguments[0]); const ground = (e
            " const drawn = [...box.querySelectorAll('svg')].filter(seen).map((e) => [3, `svg ${e.dataset.icon ?? ''}`, getComputedStyle(e).stroke, ground(e)]);"
            " const edges = [...box.querySelectorAll('.initial')].filter(seen).map((e) => [3, 'initial', getComputedStyle(e).borderTopColor, ground(e)]);"
            " return [...words, ...drawn, ...edges]")
+# Each date's box: who draws it, its sides, its edge and its card's ground, its tick and its own ground, whether ticked.
+BOXES = ("const rgb = (c) => c.match(/[\\d.]+/g).slice(0, 3).map(Number);"
+         " return [...document.querySelectorAll('#dates .dates-what > input')].map((e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(), card = getComputedStyle(e.closest('.dates-item')), tick = getComputedStyle(e, '::before');"
+         "  return [s.appearance, [Math.round(r.width), Math.round(r.height)], rgb(s.borderTopColor), rgb(card.backgroundColor), rgb(tick.backgroundColor), rgb(s.backgroundColor), e.checked && tick.content !== 'none']; })")
 # What passes its box, and the page's own sideways scroll; the panel's buttons within the window.
 FITS = ("const box = document.getElementById(arguments[0]), r = box.getBoundingClientRect();"
         " const over = [...box.querySelectorAll('*')].filter((e) => e.checkVisibility() && !e.closest('.tooltip, .unseen, .setting') && e.getClientRects().length && (e.getBoundingClientRect().right > r.right + 0.5 || e.getBoundingClientRect().left < r.left - 0.5));"
@@ -166,6 +170,9 @@ def calendar_and_details(now: dt.datetime) -> None:
             check(f"{where}: the card pressed anywhere: ticked, its day filled, « {said['google'][1]} » (D264)",
                   [[c["ticked"] for c in got["cards"]], got.get("chosen"), got["google"], got["ics"][1]] == [[True, False, False, False], ["15"], [said["google"][1], False], False], got)
             time.sleep(0.4)
+            boxes = [[drawn, side, round(contrast(edge, behind), 2), round(contrast(mark, fill), 2) if ticked else None] for drawn, side, edge, behind, mark, fill, ticked in browser.execute_script(BOXES)]
+            check(f"{where}, panel: each box 20 px, drawn by Kitokey, its edge 3:1 at least on its card, its tick 3:1 on the box (WCAG 2.2 SC 1.4.11, #1310, D264)",
+                  len(boxes) == 4 and all(drawn == "none" and side == [20, 20] and edge >= 3 for drawn, side, edge, _ in boxes) and [mark is None for *_, mark in boxes] == [False, True, True, True] and boxes[0][3] >= 3, boxes)
             measured(browser, "dates", f"{where}, panel, a card ticked", theme)
             for width in (1440, 1100, 420):
                 browser.set_window_size(width, 800)

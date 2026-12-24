@@ -951,7 +951,7 @@ const CONTROL_PARTS: [&str; 18] = [
 
 /// The heights a control keeps under 32 px, each with its reason: a box to tick, a switch's track
 /// inside its setting, a time in a line of text that is a link and no button.
-const SMALLER: [(&str, f64); 11] = [
+const SMALLER: [(&str, f64); 12] = [
     (".row input[type=\"checkbox\"]", 20.0),
     // A card's radio and a row's, drawn by the design system at the window's box size (#1310): the card is its target.
     (".engine-card input, .option-card input, .choice input", 20.0),
@@ -959,6 +959,8 @@ const SMALLER: [(&str, f64); 11] = [
     (".setting input[type=\"checkbox\"]", 20.0),
     (".remember input", 20.0),
     (".freeable input", 20.0),
+    // A date's box in « Agenda »'s panel, drawn by the design system: its card is its target (D264).
+    (".dates-what > input", 20.0),
     (".line-time", 24.0),
     // A toast's action, a link in its sentence: 24 px, WCAG 2.5.8's minimum target.
     (".toast .button", 24.0),
