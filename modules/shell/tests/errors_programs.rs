@@ -288,7 +288,6 @@ fn capture_that_panics_is_reported_whatever_it_was_asked() {
     // Never asked: seen as it closes.
     let alone = Alone::new();
     let check = SoundCheck::start(&alone.script(PANICS), None).unwrap();
-    thread::sleep(Duration::from_millis(300));
     check.stop();
     is_of("kitokey-capture", "panic");
 }
@@ -339,7 +338,12 @@ fn an_engine_killed_once_ready_is_reported_and_one_kitokey_stops_is_not() {
     drop(engine.address(llm::model(), 4096, &Cancel::default()).unwrap());
     let pid = engine.last_pid().unwrap().to_string();
     assert!(Command::new("kill").args(["-SEGV", &pid]).status().unwrap().success());
-    thread::sleep(Duration::from_millis(300));
+    // Ended, not yet waited for: a system that writes a dump first may take its time.
+    let state = || Command::new("ps").args(["-o", "stat=", "-p", &pid]).output().unwrap().stdout;
+    let until = Instant::now() + Duration::from_secs(20);
+    while !state().starts_with(b"Z") && Instant::now() < until {
+        thread::sleep(Duration::from_millis(20));
+    }
     engine.stop();
     let report = reported();
     assert_eq!(

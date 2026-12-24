@@ -69,7 +69,7 @@ impl Run {
 /// What a run ended of, by what it left in its file, read in `session`.
 fn ended_of(left: &str, session: Option<&str>) -> Option<Seen> {
     let mut witness = Witness::default();
-    let faulted = left.lines().fold(false, |faulted, line| witness.hears(line) || faulted);
+    let faulted = left.lines().filter(|line| witness.hears(line)).count() > 0;
     let panicked = left.lines().any(|line| line == ENDS || line == GOES_ON);
     if faulted {
         let fault = witness.at_the_end(End::Code(0))?;

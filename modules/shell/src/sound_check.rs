@@ -157,6 +157,11 @@ impl SoundCheck {
             let _ = program.kill();
         }
         if let Ok(status) = program.wait() {
+            // What it said last is read first: where it stopped is on its error stream.
+            let ended = Instant::now();
+            while !self.state.lock().unwrap().read && ended.elapsed() < READ_WITHIN {
+                thread::sleep(Duration::from_millis(5));
+            }
             self.watch.ended(status);
         }
     }
