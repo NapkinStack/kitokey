@@ -68,11 +68,11 @@ fn what_stopped_a_run_is_said_at_one_start_alone() {
     let (mut run, _) = begin(&file, Some("1 a")).unwrap();
     leaves(LINUX.into())(&mut run, &file);
     drop(run);
-    let (mut run, before) = begin(&file, Some("1 a")).unwrap();
-    assert_eq!(code(before.map(|stopped| stopped.seen)).as_deref(), Some("fault.abort"));
-    run.leaves().unwrap();
-    drop(run);
-    assert_eq!(begin(&file, Some("1 a")).unwrap().1, None);
+    // The second, stopped with no word, is said for itself: nothing of the first is left under it.
+    for said in ["fault.abort", "gone"] {
+        let (_run, before) = begin(&file, Some("1 a")).unwrap();
+        assert_eq!(code(before.map(|stopped| stopped.seen)).as_deref(), Some(said));
+    }
 }
 
 #[test]
@@ -162,13 +162,13 @@ fn a_fault_is_said_whichever_the_session_by_the_version_it_stopped() {
 fn a_fault_in_a_file_that_is_no_program_nor_a_systems_library_never_gives_its_name() {
     let long = format!("/usr/lib64/{}.so", "a".repeat(900));
     for (path, place) in [
-        ("/home/marguerite/Kitokey/Point-Durand/local.wav", "other-file+0x10"),
-        ("/home/marguerite/Kitokey/Point-Durand.so", "other-file+0x10"),
-        ("/home/marguerite/usr/lib/libdurand.so", "other-file+0x10"),
-        (r"C:\Users\marguerite\Point-Durand.dll", "other-file+0x10"),
-        (r"C:\Users\Windows\Point-Durand.dll", "other-file+0x10"),
+        ("/srv/marguerite/Kitokey/Point-Durand/local.wav", "other-file+0x10"),
+        ("/srv/marguerite/Kitokey/Point-Durand.so", "other-file+0x10"),
+        ("/srv/marguerite/usr/lib/libdurand.so", "other-file+0x10"),
+        (r"D:\marguerite\Point-Durand.dll", "other-file+0x10"),
+        (r"D:\marguerite\Windows\Point-Durand.dll", "other-file+0x10"),
         (&long, "other-file+0x10"),
-        ("/home/marguerite/bin/kitokey", "kitokey+0x10"),
+        ("/srv/marguerite/bin/kitokey", "kitokey+0x10"),
         ("/lib64/libc.so.6", "libc.so.6+0x10"),
         ("/System/Library/Extensions/AGXMetalG16X.bundle/AGXMetalG16X", "AGXMetalG16X+0x10"),
         ("/Library/Audio/Plug-Ins/HAL/Some.driver/Contents/MacOS/Some", "Some+0x10"),
