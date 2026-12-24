@@ -54,7 +54,7 @@ def start_driver(self):
     return 0
 scope["Window"].start_driver = start_driver
 w = scope["Window"].__new__(scope["Window"])
-w.env, w.args = {}, []
+w.env, w.args, w.scrollbars = {}, [], False
 out, raised = io.StringIO(), None
 began = time.monotonic()
 with contextlib.redirect_stdout(out):

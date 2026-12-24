@@ -383,6 +383,22 @@ def example_tried(now: dt.datetime) -> None:
               calls.read_text() if calls.exists() else "")
         check("exported nowhere, a folder chosen for each summary: the example is no meeting of the user's (D126)",
               not any(exported.iterdir()), sorted(path.name for path in exported.iterdir()))
+        # Its folder names no day: a date its actions name is read against the day it was tried (#1877).
+        (folder / "minutes.md").write_text(
+            "---\ncontract: minutes/v1\nmade: 2026-11-20T10:00:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
+            "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Envoyer le devis — Inès — demain\n\n## 3.\n\n- Rien\n")
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: not b.find_element(By.ID, "meeting").is_displayed(), 5)
+        browser.execute_script("location.hash = '#/meeting/example-fr'")
+        offers = "const b = document.getElementById('dates-open'); return b && !b.hidden ? b.querySelector('.count')?.textContent : null"
+        offered = wait_for(browser, lambda b: b.execute_script(offers) == "1", 10)
+        check("its actions name one date: « Agenda 1 » in its bar (#1877)", offered, browser.execute_script(offers))
+        if offered:
+            press(browser, "dates-open")
+            tried = json.loads((folder / "session.json").read_text())["started"][:10]
+            against = "return document.getElementById('dates-day')?.value ?? null"
+            read = wait_for(browser, lambda b: b.execute_script(against) == tried, 5)
+            check("the date read against the day the example was tried (#1877)", read, [tried, browser.execute_script(against)])
 
 
 def summary_sent(now: dt.datetime) -> None:
