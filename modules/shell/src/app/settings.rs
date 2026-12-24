@@ -270,6 +270,8 @@ pub(crate) struct SettingsShown {
     /// Every window's look (D98).
     appearance: Appearance,
     unreadable: Option<Told>,
+    /// The last error seen (D261).
+    report: Option<errors::reports::Report>,
     /// What is left of the trial, said on a trial licence alone, read anew (D83).
     trial: Option<String>,
 }
@@ -408,6 +410,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         log: settings.log,
         appearance: settings.appearance,
         unreadable,
+        report: errors::reports::kept().pop(),
         trial,
     })
 }

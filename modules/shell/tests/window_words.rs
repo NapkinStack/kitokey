@@ -159,6 +159,7 @@ fn the_window_s_words_are_one_object_each_screen_s_keys_its_own() {
             serde_json::to_value(&said.meeting).unwrap(),
             serde_json::to_value(&said.minutes).unwrap(),
             serde_json::to_value(&said.models).unwrap(),
+            serde_json::to_value(&said.reports).unwrap(),
             serde_json::to_value(&said.settings).unwrap(),
             serde_json::to_value(&said.transcript).unwrap(),
         ];
