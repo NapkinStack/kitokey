@@ -385,7 +385,7 @@ fn main() {
             tracing::info!(file = name, "shell.leftover_removed");
         }
     }
-    let app = tauri::Builder::default()
+    let app = page_kept(tauri::Builder::default())
         // One Kitokey per session: a second start hands its arguments over and leaves — from
         // the applications' menu (`--window`) its window opens; started again with the session,
         // nothing does (D35, #386). The plugin comes first, as its documentation asks.
@@ -514,9 +514,11 @@ fn main() {
             app::settings::local_instead,
             app::settings::choose_folder,
             app::settings::shortcut_settings,
-            app::files::page_failed
+            app::files::page_failed,
+            app::page_watch::page_answers
         ])
         .setup(|app| {
+            windows_answer(app.handle());
             // Where the bar was left, on Windows and macOS (D231): its place alone — its size is the
             // bar's, its being shown the user's —, opened again only on a screen present; GNOME chooses.
             #[cfg(not(target_os = "linux"))]

@@ -153,6 +153,7 @@ impl Summarising {
         let (Some(output), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
             return Err(io::Error::other("the program that writes the minutes could not be listened to"));
         };
+        watch.speaks_within(crate::errors::frozen::WORKS, || 0);
         let program = Arc::new(Mutex::new(child));
         let (tell, events) = mpsc::channel();
         // Its output, read to its end: `sending` passed on as it comes; the rest is said at the end.
@@ -164,6 +165,7 @@ impl Summarising {
         let heard_cause = Arc::clone(&cause);
         thread::spawn(move || {
             for line in BufReader::new(output).lines().map_while(Result::ok) {
+                says.spoke();
                 if let Some(sending) = sending(&line) {
                     let _ = said.send(sending);
                 } else if event(&line).as_deref() == Some("written") {

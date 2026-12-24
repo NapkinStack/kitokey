@@ -277,6 +277,7 @@ pub fn microphones(program: &Path) -> io::Result<Vec<Listed>> {
             break status;
         }
         if given.elapsed() > LISTED_WITHIN {
+            watch.frozen();
             let _ = asked.kill();
             let _ = asked.wait();
             return Err(io::Error::new(io::ErrorKind::TimedOut, "the program did not list the microphones"));
@@ -359,13 +360,19 @@ impl Recording {
             said.unwrap_or_default()
         });
         let (tell, said) = mpsc::channel();
-        let (making, sessions) = (making.clone(), sessions.to_path_buf());
+        let (making, sessions, speaks) = (making.clone(), sessions.to_path_buf(), watch.clone());
         thread::spawn(move || {
             let _making = making.enter();
             // Read to its end, so that the program is never held up. "stopped" is the last word:
             // whoever listens hears the end there, though the program may take its time to go.
             let mut tell = Some(tell);
+            let mut levels = false;
             for event in lines(output).filter_map(|line| read(&line)) {
+                speaks.spoke();
+                // Its levels never cease while it records (`recording/v1`): from the first one on, a silence is a hang.
+                if matches!(event, Said::Level(..)) && !std::mem::replace(&mut levels, true) {
+                    speaks.speaks_within(crate::errors::frozen::RECORDS, || 0);
+                }
                 let last = matches!(event, Said::Stopped(..));
                 match &event {
                     Said::Started(folder, ..) => info!(session = %crate::transcription::named(folder), "shell.recording_started"),

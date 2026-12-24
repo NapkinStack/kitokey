@@ -342,6 +342,8 @@ impl Started {
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let watch = Watch::of("kitokey-transcription", Some(&self.model));
+        // Its first argument is the meeting's folder.
+        let transcript = Path::new(&self.args[0]).join("transcript.jsonl");
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -366,6 +368,9 @@ impl Started {
             ran_on(output, &told, &says);
             let _ = output_done.send(());
         });
+        watch.speaks_within(crate::errors::frozen::TRANSCRIBES, move || {
+            std::fs::metadata(&transcript).map_or(0, |file| file.len())
+        });
         Ok((
             child,
             Heard {
@@ -383,6 +388,7 @@ impl Started {
 /// said its failure by.
 fn ran_on(stream: impl Read, place: &Mutex<Option<String>>, watch: &Watch) {
     for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
+        watch.spoke();
         watch.says(&String::from_utf8_lossy(&line));
         let Ok(said) = serde_json::from_slice::<serde_json::Value>(&line) else {
             continue;

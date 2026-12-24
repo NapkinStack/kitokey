@@ -634,6 +634,7 @@ impl Steps {
         let (heard_cause, sent, of, read) = (Arc::clone(&cause), Arc::clone(&self.sent), folder.to_path_buf(), done.clone());
         thread::spawn(move || {
             for line in BufReader::new(output).lines().map_while(Result::ok) {
+                says.spoke();
                 if let Some(host) = sending(&line) {
                     info!(host, "shell.voices_sending");
                     sent.lock().unwrap().insert(of.clone(), host);
@@ -648,6 +649,7 @@ impl Steps {
             last_line(errors, &said, &heard);
             let _ = done.send(());
         });
+        watch.speaks_within(crate::errors::frozen::WORKS, || 0);
         let run = Run {
             program: Arc::new(Mutex::new(child)),
             stopped: Arc::new(AtomicBool::new(false)),

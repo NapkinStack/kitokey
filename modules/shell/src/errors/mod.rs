@@ -6,6 +6,7 @@
 
 pub mod codes;
 pub mod fault;
+pub mod frozen;
 pub mod page;
 pub mod reports;
 pub mod running;

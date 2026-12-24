@@ -4,12 +4,18 @@ use std::{
     io,
     path::{Path, PathBuf},
     process::{ExitStatus, Output},
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicU64, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
 };
 
 use super::{
     End, Seen, Witness,
     codes::{FAILED, LIST, Whose, whose},
+    frozen::Quiet,
     reports,
 };
 
@@ -26,6 +32,8 @@ struct Watched {
     witness: Mutex<Option<Witness>>,
     /// The code it said its failure by, when the list names it (D268).
     said: Mutex<Option<&'static str>>,
+    /// How many lines it said.
+    spoke: AtomicU64,
     /// The service it asks is Kitokey's own engine.
     engine: bool,
     /// Where the system counts the programs it ended for want of memory, and how many as this one started.
@@ -57,6 +65,7 @@ impl Watch {
             model: model.map(str::to_string),
             witness: Mutex::new(Some(Witness::default())),
             said: Mutex::default(),
+            spoke: AtomicU64::new(0),
             engine,
             memory_kills: memory_kills(memory.as_deref()),
             memory,
@@ -65,6 +74,38 @@ impl Watch {
 
     fn witness(&self) -> MutexGuard<'_, Option<Witness>> {
         self.0.witness.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// It said something, whatever it is.
+    pub fn spoke(&self) {
+        self.0.spoke.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// From now to its end, it is reported as frozen, once, when it says nothing for `limit` and what it writes, as
+    /// `written` measures it, does not grow. Nothing is stopped for it.
+    pub fn speaks_within(&self, limit: Duration, written: impl Fn() -> u64 + Send + 'static) {
+        let (watched, look) = (Arc::downgrade(&self.0), (limit / 10).min(Duration::from_secs(1)));
+        thread::spawn(move || {
+            let mut quiet = Quiet::of(limit);
+            while let Some(watch) = watched.upgrade().map(Self).filter(|watch| watch.witness().is_some()) {
+                let said = watch.0.spoke.load(Ordering::Relaxed).wrapping_add(written());
+                if quiet.too_long(Instant::now(), said) {
+                    return watch.frozen();
+                }
+                drop(watch);
+                thread::sleep(look);
+            }
+        });
+    }
+
+    /// It did not answer in the time it was given.
+    pub fn frozen(&self) {
+        self.report(Seen {
+            code: "program.frozen".into(),
+            ended: String::new(),
+            place: None,
+            graphics: None,
+        });
     }
 
     /// Takes a line of its error stream. True for one written for a report alone, which no one is shown.

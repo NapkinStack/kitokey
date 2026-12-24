@@ -23,6 +23,9 @@ pub const LIST: &[(&str, Whose)] = &[
     (FAILED, Kitokey),
     // The window's page.
     ("page.failed", Kitokey),
+    ("page.lost", Kitokey),
+    ("window.frozen", Kitokey),
+    ("program.frozen", Kitokey),
     // A service that transcribes, tells the voices or writes the minutes (`transcript/v1`, `summarising/v1`).
     ("provider.unreachable", Service),
     ("provider.too_slow", Service),

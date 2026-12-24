@@ -2547,6 +2547,8 @@ dependencies = [
  "tracing-subscriber",
  "trash",
  "ureq",
+ "webkit2gtk",
+ "webview2-com",
  "windows",
  "windows-native-keyring-store",
  "zbus-secret-service-keyring-store",
