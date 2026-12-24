@@ -469,8 +469,12 @@ pub fn cause(cause: Cause, language: Language) -> &'static str {
         (Cause::TranscriptUnusable, French) => "La transcription est illisible. Refaites-la d’abord.",
         (Cause::NoSpeech, English) => "No speech in the transcript, so nothing to summarize. Check the recording.",
         (Cause::NoSpeech, French) => "Aucune parole dans la transcription\u{a0}: rien à résumer. Vérifiez l’enregistrement.",
-        (Cause::Settings, English) => "The service’s address, model or key isn’t valid. Fix them in Settings.",
-        (Cause::Settings, French) => "L’adresse, le modèle ou la clé du service ne sont pas valides. Corrigez-les dans les Réglages.",
+        (Cause::Settings, English) => {
+            "The service’s address, model or key isn’t valid. Fix them in Settings. A model computed online is chosen with its service’s address."
+        }
+        (Cause::Settings, French) => {
+            "L’adresse, le modèle ou la clé du service ne sont pas valides. Corrigez-les dans les Réglages. Un modèle calculé en ligne se choisit avec l’adresse de son service."
+        }
         (Cause::Unwritable, English) => "Couldn’t save the summary in the meeting’s folder. Free up space or check the folder.",
         (Cause::Unwritable, French) => {
             "Impossible d’enregistrer le compte rendu dans le dossier de la réunion. Libérez de l’espace ou vérifiez le dossier."
