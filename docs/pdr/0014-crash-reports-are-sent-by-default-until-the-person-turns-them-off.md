@@ -84,11 +84,15 @@ closed list of technical fields, tests on the bytes received, and one switch.
    without a press, a report already waiting included. Their choice, on or off, is kept by every update.
 3. **Off, each crash is met by one banner**, which blocks nothing. It says what would leave and to which host, and proposes to
    send that report or to turn the sending on again. With no press, nothing leaves.
-4. **What a report carries is a closed list**: the time, Kitokey's version, the system, which of Kitokey's programs stopped, how
-   it ended and the place in Kitokey's own code. Never the error's sentence, a word, a title, a name, a folder, a service, a key
-   or the computer's name.
-5. **It goes to Kitokey's own address**, which passes on neither the sender's address nor a field that is not on the list. The
-   service that reads the reports behind it is named in the privacy policy before it receives anything.
+4. **What a report carries is a closed list**, the same wherever it is shown, sent or relayed: the time, Kitokey's version, the
+   system and its version, the computer's memory, which of Kitokey's programs stopped, how it ended, the place in Kitokey's own
+   code, and the model in use only if it is in Kitokey's signed list: a model named by the person or by a service is left out.
+   Never the error's sentence, the language, the last steps and their durations, a word, a title, a name, a folder, a service,
+   a key or the computer's name. What the sending's format itself requires is constant, or a number drawn at random for that
+   report alone, which tells neither the person nor the computer.
+5. **It goes to Kitokey's own address**. The sender's IP address reaches that relay, as it does for any request; the relay
+   neither keeps it nor passes it on, and it drops any field that is not on the list. The service that reads the reports behind
+   it is named in the privacy policy before it receives anything.
 6. **People are told before a version is given the address**: the privacy policy, each store's declaration and the version's
    release notes say that crash reports are sent by default, what leaves, to whom, for how long it is kept, and how to turn it
    off.
@@ -108,6 +112,8 @@ closed list of technical fields, tests on the bytes received, and one switch.
 - [ ] Given the sending turned off, when Kitokey crashes, starts again or is updated, then nothing leaves without a press
 - [ ] Given a meeting whose words, title, names, folder and service are marked, when a report is sent, then none of the marks is
   in the bytes received
+- [ ] Given a report, when its fields are read, then they are those of decision 4 and no other, and a model that is not in
+  Kitokey's signed list is not named
 - [ ] Given the version that first receives the address, when it is published, then the privacy policy, each store's
   declaration and the release notes say decision 6, and no text of Kitokey's says that nothing leaves the computer
 

@@ -53,6 +53,7 @@ deliverables:
       - "Given a crash and a version built with no address, when Kitokey starts again, then a quiet banner, which blocks nothing, says so and leads to the report in Settings; no window opens by itself, it is shown once for that crash, one gesture sets it aside, and Kitokey opens no connection; held by the e2e, red on main today"
       - "Given the program of the transcription, of the voices or of the minutes stopped abruptly, when the log and the report are read, then they name that program and how it ended, and the meeting's page says its failure as today; held by the shell's tests on programs that stop themselves"
       - "Given Settings, « Privacy », when the last report is opened, then it is shown in full; the person copies it, or opens it in their own mail program, addressed to `support@kitokey.com`; with no crash yet, Settings say so; held by the e2e, red on main today"
+      - "Given any report, when its fields are read, then they are PDR-0014's list and no other: the time, Kitokey's version, the system and its version, the computer's memory, the program that stopped, how it ended, the place in our code, and the model in use if Kitokey's signed list has it; a model that is not in it, named by the person or by a service, is not named; held by the shell's tests, with a model of each kind"
       - "Given a meeting whose words, title, names, folder and service are marked, when any report is made, then none of the marks is in it, nor a key; held by the shell's tests"
       - "Given the banner and the report, when axe-core reads them and the keyboard alone is used, then no violation is found and every action is reached; held by the e2e"
   - id: D265
@@ -61,7 +62,7 @@ deliverables:
     state: ready          # observability complete in this cycle; on by default, decided by the decider, 2026-12-24 (PDR-0014)
     acceptance:
       - "Given a Kitokey built with no address, when it starts after a crash and Settings are read, then neither the proposal nor the switch is shown, D261's banner and report stand alone, and no connection is opened; held by the shell's tests and the e2e"
-      - "Given a Kitokey built with an address and a switch never touched, on a fresh install as after an update, when it starts after a crash, then the report leaves by itself and nothing is shown; what the server receives is what Settings show as the last report, field for field; held by the e2e on a fake server, red on main today"
+      - "Given a Kitokey built with an address and a switch never touched, on a fresh install as after an update, when it starts after a crash, then the report leaves by itself and nothing is shown; what the server receives is what Settings show as the last report, field for field, D261's list and nothing else; held by the e2e on a fake server, red on main today"
       - "Given the switch turned off, when Kitokey starts, crashes or is updated, then nothing leaves without a press, a report already waiting included; an update keeps the person's choice, on or off; held by the shell's tests and the e2e"
       - "Given the switch turned off, when Kitokey starts after a crash, then a banner, which blocks nothing, says before any press what would leave and to which host, and proposes to send this report or to turn the sending on again; it is shown once for that crash; the first sends this report alone, the second this one and the next; without a press, nothing leaves; held by the e2e on a fake server, red on main today"
       - "Given Settings, « Privacy », when they are read, then the switch, the host, an example of what is sent and the last report are there; held by the e2e"
@@ -183,8 +184,8 @@ deliverables:
     acceptance:
       - "Given a report in Sentry's format sent to the address on kitokey.com, when the relay receives it, then the server that its one setting names receives it, under that server's own project and key; the setting changed, the next report reaches the other server and nothing else changes, Kitokey included; held by the module's tests on two fake servers, red on main today"
       - "Given GlitchTip and Bugsink, each in a container, when the same report is sent through the relay and the setting is changed between the two, then each shows it with its version, its program and its place in the code; held by the sheet"
-      - "Given a report with a field that is not on the list, another kind of envelope, a body too large or not in the format, when the relay reads it, then the field is dropped or the whole refused, and nothing of it is in the relay's log; held by the module's tests"
-      - "Given a sender's address, when a report is relayed, then the relay neither logs it nor passes it on; held by the module's tests, which read what the server receives, headers included"
+      - "Given a report with a field that is not on PDR-0014's list, or a model that is not in Kitokey's signed list, another kind of envelope, a body too large or not in the format, when the relay reads it, then the field is dropped or the whole refused, and nothing of it is in the relay's log; held by the module's tests"
+      - "Given the sender's IP address, which reaches the relay with the request, when a report is relayed, then the relay neither keeps it, its log included, nor passes it on; held by the module's tests, which read what the server receives, headers included"
       - "Given no setting, when a report is sent, then the relay refuses it and calls nobody; a server that does not answer is given up after a written time and is not asked twice; held by the module's tests"
       - "Given the relay, when it is merged, then an ADR is proposed for the format and the relay, and the text the privacy policy and each store's declaration need before the address is given to a version is written in it; held by the sheet"
       - "Given the site and the README, when they are read in both languages, then what they promise is said of the meetings, and none says that nothing leaves the computer, that nothing ever leaves by itself or that Kitokey has no server; held by a test of the module that refuses the old sentences of D247's table, red on main today; merged and live before a version is given the address"
@@ -307,6 +308,9 @@ meeting's, in developer mode. No symbols are kept, on any system.
 - **On by default** (decided by the decider, 2026-12-24; [PDR-0014](../../pdr/0014-crash-reports-are-sent-by-default-until-the-person-turns-them-off.md), proposed in
   this pull request): in a version with an address, a report leaves by itself after a crash. Turned off, nothing leaves without
   a press, and each crash brings one banner.
+- **One closed list of fields**, PDR-0014's decision 4, for the report shown, the bytes sent and the relay's filter; settled on
+  2026-12-24. The language and the last steps with their durations are not in it. Sentry's format adds an identifier, drawn at
+  random for each report and kept nowhere else.
 - **A version is given the address last**: after the words of the screens, the stores, the site, the README and the Mac's
   requests are merged, and once the privacy policy, the stores' declarations and the release notes say the sending. *Not
   verified*: what each store's declaration asks for a crash report; read before that version.
@@ -332,7 +336,8 @@ Cloudflare adds to a request a function sends (its fourth reads it).
   (`functions/notify.js`, ADR-0021), and `install` holds no server's code. So D266 is a lot of its own. It goes live as the site
   does, on the decider's word.
 - **The relay is why a version already installed never needs to change**: it knows kitokey.com alone. As the server then sees
-  the relay and not the person, the sender's address stops there.
+  the relay and not the person, the sender's IP address stops there: it reaches the relay, which neither keeps it nor passes it
+  on, and the privacy policy says it so.
 - **PDR-0014 supersedes PDR-0003 for crash reports alone**; every other telemetry stays off. Rule 1 of `rules/security.md`,
   the charter and ADR-0007 name the exception.
 
