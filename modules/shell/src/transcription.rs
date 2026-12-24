@@ -222,7 +222,7 @@ impl Transcription {
                 };
                 // A second for what it wrote last to be read; then what was read is what it said.
                 let until = Instant::now() + Duration::from_secs(1);
-                let why = heard.said(until);
+                let (why, place) = (heard.said(until), heard.place(until));
                 let written = status.is_some_and(|status| status.success()) && transcript.is_file();
                 end(&heard, status, written);
                 if written || !again {
@@ -231,7 +231,6 @@ impl Transcription {
                 // Ended on a graphics device before its first segment, and not by Kitokey: started
                 // once more on the processor, as the minutes' engine is (D184). A run that wrote a
                 // segment is taken up as it is today, at its next start (D93).
-                let place = heard.place(until);
                 if place.as_deref().is_none_or(|place| place == crate::llm::PROCESSOR) || segments(&transcript) > before {
                     break (status, why);
                 }

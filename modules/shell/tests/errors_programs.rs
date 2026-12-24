@@ -248,6 +248,15 @@ fn a_step_that_fails_is_reported_by_the_code_it_says_or_the_shells_own() {
         // A code no list names is not passed on.
         (fails("marguerite.said"), "step.failed", "exit 1"),
         (fails("provider.failed"), "provider.failed", "exit 1"),
+        // Said by what it started, once itself has ended: its output is read to the end first.
+        (
+            format!(
+                "(exec 2>&-; sleep 0.3; {}) & exit 1",
+                fails("answer.cut_short").replace(" >&2", " >&-")
+            ),
+            "answer.cut_short",
+            "exit 1",
+        ),
     ] {
         let alone = Alone::new();
         let meeting = alone.path().join("2026-12-24_10-00");

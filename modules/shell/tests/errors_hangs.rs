@@ -71,7 +71,10 @@ fn what_hangs_is_reported_once_and_what_computes_or_waits_for_a_service_is_not()
         ("hangs", HANGS.to_string()),
         ("computes", COMPUTES.into()),
         ("serves", ENGINE.into()),
-        ("quiet", format!("echo '{{\"event\":\"started\"}}'; {HANGS}")),
+        (
+            "quiet",
+            format!("echo '{{\"event\":\"unavailable\",\"source\":\"others\",\"reason\":\"none\"}}'; {HANGS}"),
+        ),
         (
             "records",
             format!("echo '{{\"event\":\"level\",\"source\":\"me\",\"level\":0.4}}'; {HANGS}"),
