@@ -883,12 +883,12 @@ fn red_says_a_recording_and_nothing_else() {
         "color(srgb 0.76 0.21 0.18)",
     ] {
         let mutated = STYLE.replacen(
-            ".making-state.failed { background: transparent; border: 1px solid var(--edge); }",
-            &format!(".making-state.failed {{ background: transparent; border: 1px solid {red}; }}"),
+            ".making-state .what { font-weight: 600; }",
+            &format!(".making-state .what {{ font-weight: 600; border: 1px solid {red}; }}"),
             1,
         );
         assert_ne!(mutated, STYLE);
-        assert_eq!(red_outside_a_recording(&mutated), vec![".making-state.failed".to_string()], "{red}");
+        assert_eq!(red_outside_a_recording(&mutated), vec![".making-state .what".to_string()], "{red}");
     }
     // A shadow's black stays a shadow.
     assert!(red_outside_a_recording(".menu { box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); }").is_empty());

@@ -23,7 +23,7 @@ fn played(declaration: &str, script: &str) -> Option<serde_json::Value> {
 const ROW: &str = r#"
 const words = { transcript_not_made: "T-failed.", minutes_not_made: "M-failed.", minutes_redo_failed: "M-redo-failed.", voices_not_told: "V-failed.",
   minutes_other_version: "M-other.", corrected_since: "M-corrected.", voices_other_version: "V-other.", both_other_version: "Both-other." };
-const none = { minutes: null, minutes_waiting: [], transcript: null, between: [], voices: [], voices_next: [], voices_failed: [], voices_made: {},
+const none = { minutes: null, minutes_waiting: [], transcript: null, between: [], voices: [], voices_next: [], voices_untold: [], voices_made: {},
   transcripts_waiting: [], transcripts_failed: {}, transcripts_made: {}, failed: {}, failed_said: {}, awaiting: {}, made: {}, llm_waiting: {}, stopped: {} };
 const row = (drawn, now = {}) => {
   const { rowOf } = new Function("words", "asked", "drawn", `${src}; makings = asked; stepsDrawn = drawn; return { rowOf };`)(words,
@@ -104,9 +104,9 @@ fn a_failure_is_said_once_by_the_row_with_the_cause_named() {
         r#"row({ minutes: "todo" }, { failed: { m: "" }, failed_said: { m: "Because." } }),
         row({}, { failed: { m: "" } }),
         row({ transcript: "todo", voices: "todo", minutes: "todo" }, { transcripts_failed: { m: "" } }),
-        row({ voices: "todo" }, { voices_failed: ["m"] }),
-        row({ minutes: "stale", why: "version" }, { voices_failed: ["m"] }),
-        row({ voices: "todo", minutes: "todo" }, { voices_failed: ["m"], minutes: making })"#,
+        row({ voices: "todo" }, { voices_untold: ["m"] }),
+        row({ minutes: "stale", why: "version" }, { voices_untold: ["m"] }),
+        row({ voices: "todo", minutes: "todo" }, { voices_untold: ["m"], minutes: making })"#,
     ) else {
         return;
     };

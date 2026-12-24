@@ -85,8 +85,8 @@ pub struct Window {
     /// Shows: that dialog, after what it says (D222). When: the model is the one in use, and the recommended one is
     /// not on this computer. At most: one line. Placeholders: none.
     pub model_delete_later: &'static str,
-    /// Shows: that dialog, after what it says (D222). When: the model is the one Kitokey writes summaries with. At
-    /// most: one line. Placeholders: none.
+    /// Shows: that dialog, after what it says (D222). When: the model is the one Kitokey writes summaries with.
+    /// At most: one line. Placeholders: none.
     pub model_delete_writes: &'static str,
     /// Shows: that dialog, after what it says (D241). When: the model is the one that tells the voices apart. At most: one
     /// line. Placeholders: none.
@@ -280,13 +280,20 @@ pub struct Window {
     /// Shows: a meeting's page, where its minutes are. When: the user cancelled its minutes.
     /// At most: no limit. Placeholders: none.
     pub minutes_stopped: &'static str,
-    /// A step's other states, after its name (D263): to do, no longer matching the transcript, failed, off in
-    /// Settings, one person alone on the call. Shows: a meeting's progress card. When: that step stands there. At
-    /// most: about 25 characters. Placeholders: none.
+    /// Shows: a meeting's progress card, a step's state after its name (D263). When: that step was never made.
+    /// At most: about 25 characters. Placeholders: none.
     pub step_todo: &'static str,
+    /// Shows: a meeting's progress card, a step's state after its name (D263). When: it no longer matches the transcript shown.
+    /// At most: about 25 characters. Placeholders: none.
     pub step_stale: &'static str,
+    /// Shows: a meeting's progress card, a step's state after its name (D263). When: its last making failed.
+    /// At most: about 25 characters. Placeholders: none.
     pub step_failed: &'static str,
+    /// Shows: a meeting's progress card, a step's state after its name (D263). When: the voices step is off in Settings.
+    /// At most: about 25 characters. Placeholders: none.
     pub step_off: &'static str,
+    /// Shows: a meeting's progress card, a step's state after its name (D263). When: one person spoke on the call, or none.
+    /// At most: about 25 characters. Placeholders: none.
     pub step_alone: &'static str,
     /// The steps' list, named for assistive technologies (D263). Shows: a meeting's progress card, read aloud. When: the
     /// card is there. At most: as written. Placeholders: none.
@@ -297,8 +304,8 @@ pub struct Window {
     /// Shows: a meeting's progress card, its sentence (D62, D263). When: minutes older than transcript corrections.
     /// At most: no limit. Placeholders: none.
     pub corrected_since: &'static str,
-    /// Shows: a meeting's progress card, its sentence (D263). When: the voices were told on another transcript. At
-    /// most: no limit. Placeholders: none.
+    /// Shows: a meeting's progress card, its sentence (D263). When: the voices were told on another transcript.
+    /// At most: no limit. Placeholders: none.
     pub voices_other_version: &'static str,
     /// Shows: a meeting's progress card, its sentence (D263). When: neither the voices nor the summary were made on the
     /// transcript shown. At most: no limit. Placeholders: none.

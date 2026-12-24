@@ -243,16 +243,15 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .progress .stage[data-state="stale"] > .tile { background: var(--color-warning-ground); }
 .progress .stage[data-state="failed"] > .tile { background: var(--color-sunken); }
 .progress .disc { position: relative; flex: none; display: inline-grid; place-items: center; width: var(--sp-8); height: var(--sp-8); box-sizing: border-box; border: 1.5px solid var(--color-edge); border-radius: var(--r-pill); color: var(--color-text-soft); }
-.progress .disc > .glyph { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.progress .disc > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .progress .disc > .ring { position: absolute; inset: 0; width: 100%; height: 100%; }
 .progress .disc > .ring circle { stroke-width: 1.25; r: 7.3px; }
 .progress .disc > .ring .track { stroke: var(--color-divider); }
 .progress .disc > .ring .arc { stroke-dasharray: 14 31.87; }
 .progress .stage[data-state="running"] .disc { border-color: transparent; background: var(--color-surface); color: var(--color-accent); }
-.progress .stage:is([data-state="done"], [data-state="stale"], [data-state="failed"]) .disc { border-color: transparent; color: var(--color-surface); }
-.progress .stage[data-state="done"] .disc { background: var(--color-success); }
-.progress .stage[data-state="stale"] .disc { background: var(--color-warning); }
-.progress .stage[data-state="failed"] .disc { background: var(--color-text); }
+.progress .stage[data-state="done"] .disc { border-color: transparent; background: var(--color-success); color: var(--color-surface); }
+.progress .stage[data-state="stale"] .disc { border-color: transparent; background: var(--color-warning); color: var(--color-surface); }
+.progress .stage[data-state="failed"] .disc { border-color: transparent; background: var(--color-text); color: var(--color-surface); }
 .progress .stage:is([data-state="off"], [data-state="alone"]) .disc { border-style: dashed; }
 .progress .told { display: grid; gap: 1px; min-width: 0; line-height: 1.25; }
 .progress .told > .state { font: var(--fs-small)/1.3 var(--font-text); color: var(--color-text-soft); }

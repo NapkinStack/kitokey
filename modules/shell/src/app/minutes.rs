@@ -570,7 +570,7 @@ pub(crate) struct Makings {
     voices: Vec<String>,
     voices_next: Vec<String>,
     /// The meetings whose voices were not told, until their step starts again (D263).
-    voices_failed: Vec<String>,
+    voices_untold: Vec<String>,
     /// How many times each meeting's voices were made since the start, or a service failed to tell them, by its name:
     /// its page drawn before shows it.
     voices_made: HashMap<String, u64>,
@@ -743,7 +743,7 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .into_iter()
             .chain(shell.voices_coming.lock().unwrap().iter().map(|folder| named(folder)))
             .collect(),
-        voices_failed: shell.voices.failures().iter().map(|folder| named(folder)).collect(),
+        voices_untold: shell.voices.failures().iter().map(|folder| named(folder)).collect(),
         voices_made: shell.voices.made().iter().map(|(folder, times)| (named(folder), *times)).collect(),
         voices_offer,
         voices_newer,

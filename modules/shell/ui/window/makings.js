@@ -609,7 +609,7 @@ function rowOf(name) {
   // « next » only for a step that will follow: none is promised with nothing to tell the voices with (#1795, D239).
   if (makings.voices.includes(name)) states.voices = "running";
   else if (makings.voices_next.includes(name)) states.voices = "next";
-  else if (makings.voices_failed.includes(name)) states.voices = "failed";
+  else if (makings.voices_untold.includes(name)) states.voices = "failed";
   states.minutes = makings.between.includes(name) ? "running" : now(writing) ?? (heard?.kind === "making" && heard.then ? "next" : states.minutes);
   // Its summary written, or about to be: its transcript is there, drawn with the page or not yet (D92).
   if (states.minutes === "running" && states.transcript === "todo") states.transcript = "done";
