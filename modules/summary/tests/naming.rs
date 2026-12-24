@@ -387,7 +387,19 @@ fn a_voices_json_not_of_this_transcript_or_not_one_tells_no_voice() {
         (
             "the microphone's track",
             changed(&|voices| {
-                voices["told"] = json!([{ "track": "local", "start": 1.0, "voice": "1" }]);
+                voices["told"] = json!([
+                    { "track": "local", "start": 0.0, "voice": "1" },
+                    { "track": "local", "start": 1.0, "voice": "1" },
+                ]);
+            }),
+        ),
+        (
+            "a start of no line of others",
+            changed(&|voices| {
+                voices["told"] = json!([
+                    { "track": "remote", "start": 1.0, "voice": "1" },
+                    { "track": "remote", "start": 12.01, "voice": "1" },
+                ]);
             }),
         ),
         (

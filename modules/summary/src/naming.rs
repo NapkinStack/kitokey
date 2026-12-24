@@ -58,7 +58,7 @@ pub fn told(mut segments: Vec<Segment>, transcript: &str, folder: &Path) -> Vec<
 
 /// Whether a label is one the voices step writes: a number counted from 1.
 fn numbered(voice: &str) -> bool {
-    !voice.starts_with('0') && !voice.is_empty() && voice.bytes().all(|byte| byte.is_ascii_digit())
+    !voice.starts_with('0') && voice.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// Whether `speakers.json` could name this voice (`session-audio/v3`): its track, then its label on one line.
