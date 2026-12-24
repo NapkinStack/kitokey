@@ -317,8 +317,8 @@ def dates_mentioned(now: dt.datetime) -> None:
     browsed.unlink(missing_ok=True)
     panel = ("const d = document.getElementById('dates'); if (!d || !d.open) return null;"
              " return {day: document.getElementById('dates-day').value, text: d.textContent,"
-             " items: [...d.querySelectorAll('.dates-item')].map(i => [i.querySelector('.dates-when').textContent,"
-             " i.querySelector('.dates-what').textContent.replace(i.querySelector('.dates-when').textContent, ''),"
+             " items: [...d.querySelectorAll('.dates-item')].map(i => [i.querySelector('.dates-when').textContent.replace(/, $/, ''),"
+             " [i.querySelector('.dates-text > b'), i.querySelector('.person > span')].filter(Boolean).map(e => e.textContent).join(' — '),"
              " i.querySelector('.dates-passage')?.textContent ?? null, i.querySelector('input').checked]),"
              " google: [document.getElementById('dates-google').hidden, document.getElementById('dates-google').disabled]}")
     offered = "const b = document.getElementById('dates-open'); return b ? !b.hidden : false"
@@ -363,13 +363,16 @@ def dates_mentioned(now: dt.datetime) -> None:
             check(f"{language}: the day changed to Friday the 27th, read again: « jeudi » the next Thursday", moved, browser.execute_script(panel))
             check(f"{language}: nothing handed to the browser before a tick and a destination", not browsed.exists(), browsed.exists())
             browser.execute_script("document.querySelector('#dates .dates-item input').click()")
-            dialog_rounded(browser, "dates", ["dates-close", "dates-day", "checkbox 1", "checkbox 2", "dates-ics", "dates-google"], f"{language}: « {opens} », a date ticked")
+            dialog_rounded(browser, "dates", ["dates-close", "dates-day", "dates-all", "dates-box-0", "SUMMARY 1", "dates-box-1", "SUMMARY 2", "dates-ics", "dates-google"], f"{language}: « {opens} », a date ticked")
             press(browser, "dates-google")
             handed = wait_for(browser, lambda b: browsed.exists() and browsed.read_text().strip() != "", 5)
             address = browsed.read_text().strip() if browsed.exists() else ""
             check(f"{language}: the ticked date alone handed to the browser: Google Calendar's screen, all day from the 3rd to the 4th",
                   handed and address.count("\n") == 0 and address.startswith("https://calendar.google.com/calendar/render?action=TEMPLATE&text=Envoyer%20le%20devis%20%E2%80%94%20In%C3%A8s&dates=20261203/20261204&details="), address)
-            # The same tick saved as an .ics (D117's writer): the dialog stood in, the program given the ticked date alone.
+            # The same date saved as an .ics (D117's writer), ticked again — opened, its tick is off (D264) —: the dialog stood in, the
+            # program given the ticked date alone.
+            wait_for(browser, lambda b: b.execute_script("return document.querySelector('#dates .dates-item input')?.checked === false"), 5)
+            browser.execute_script("document.querySelector('#dates .dates-item input').click()")
             ics = WORK / f"dates-{language[:2]}.ics"
             ics.unlink(missing_ok=True)
             for kept in ("export-args", "export-input"):
@@ -483,8 +486,8 @@ def dates_mentioned(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.execute_script(ask), 5)
             press(browser, "dates-confirm")
             opened = wait_for(browser, lambda b: lines() == before + 1, 5)
-            check(f"{language}: « Ouvrir »: the ticked date alone handed to Google Calendar, the focus back on the button",
-                  opened and browser.execute_script("return document.activeElement.id") == "dates-google",
+            check(f"{language}: « Ouvrir »: the ticked date alone handed to Google Calendar, said on its card, the focus on the cards, the button waiting again (D264)",
+                  opened and browser.execute_script("return document.activeElement.id") == "dates-box-0",
                   [lines(), before, browser.execute_script("return document.activeElement.id")])
             # Unconfirmed, whether the page says nothing or says no: refused by the shell.
             refused = [browser.execute_async_script(

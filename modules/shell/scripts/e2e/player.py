@@ -534,15 +534,15 @@ def player_when_it_plays(now: dt.datetime) -> None:
         got = shown(browser, kept.name)
         check("its audio freed, its transcript and its summary kept: the note names both (D217)",
               (got["note"] or "") == "L’audio a été supprimé pour faire de la place. La transcription et le compte rendu restent.", got["note"])
-        # 420 px, a phone's width: « Détails » folded, the player and the tabs within the first screen (the audit's 420 row).
+        # 420 px, a phone's width: the player and the tabs within the first screen (the audit's 420 row).
         browser.set_window_size(420, 800)
         shown(browser, playable.name)
         FIRST = ("const r = (e) => e ? e.getBoundingClientRect() : null, p = r(document.getElementById('play')),"
-                 " t = r(document.querySelector('#meeting [role=tablist]')), d = document.getElementById('meeting-details');"
-                 " return {play: p && Math.round(p.bottom), tabs: t && Math.round(t.bottom), folded: !!d && !d.open, height: innerHeight, width: innerWidth}")
+                 " t = r(document.querySelector('#meeting [role=tablist]'));"
+                 " return {play: p && Math.round(p.bottom), tabs: t && Math.round(t.bottom), height: innerHeight, width: innerWidth}")
         first = browser.execute_script(FIRST)
-        check("420 px: « Détails » folded, « Écouter » and the tabs within the first screen",
-              first["width"] <= 420 and first["folded"] and first["play"] is not None and first["tabs"] is not None
+        check("420 px: « Écouter » and the tabs within the first screen",
+              first["width"] <= 420 and first["play"] is not None and first["tabs"] is not None
               and first["play"] <= first["height"] and first["tabs"] <= first["height"], first)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d121-player-420-{theme}", theme)

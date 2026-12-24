@@ -8,7 +8,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, buttons_fit, shot_themed
-from e2e.page import BAR_H, BAR_W, context_opened, drawn_under, open_details, press, tab_for
+from e2e.page import BAR_H, BAR_W, context_opened, drawn_under, press, tab_for
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, session, stop_from_small, tray_click, wait_for
@@ -509,7 +509,6 @@ def context_written(now: dt.datetime) -> None:
     with Window(alone, "fr_FR.UTF-8", settings.replace('after = "minutes"', 'after = "transcript"')) as browser:
         browser.execute_script(f"location.hash = '#/meeting/{bare.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "context-changed"), 10)
-        open_details(browser)
         offered = wait_for(browser, lambda b: b.find_element(By.ID, "context-changed").is_displayed(), 10)
         label = browser.find_element(By.ID, "context-redo").text if offered else None
         check("no summary, Settings' after = transcript: the context's button names what will be made, « Refaire la transcription » (D113)",

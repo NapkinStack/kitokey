@@ -16,6 +16,7 @@ from pathlib import Path
 from e2e.announcements import meeting_told_once, page_said_once, toast_kinds, toasts_said
 from e2e.bar import announced, bar_after_stop, bar_is_a_pill, bar_opened, bar_window, recording_found, recording_found_not_forgotten
 from e2e.bar_recording import bar_at_rest_then_recording
+from e2e.calendar_details import calendar_and_details
 from e2e.confidential import confidential_every_way, confidential_kept, confidential_locked, confidential_sent
 from e2e.context import context_before_start, context_gaps, context_written
 from e2e.downloads import cancelled_at_once, fetch_shown_in_place, models_on_the_page, own_models
@@ -157,6 +158,7 @@ def main() -> int:
     store_shots_mac(now)
     actions_rows(now)
     dates_mentioned(now)
+    calendar_and_details(now)
     keys_taught(now)
     keys_keep_place(now)
     palette_used(now)

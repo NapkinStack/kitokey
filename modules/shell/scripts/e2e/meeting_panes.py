@@ -453,9 +453,9 @@ def meeting_tabs(now: dt.datetime) -> None:
 
 
 def meeting_details(now: dt.datetime) -> None:
-    """DF. « Détails de la réunion » folded, the context, the language and the folder in it; « Confidentielle » a toggle
+    """DF. « Détails de la réunion » always shown (D264), the context, the language and the folder in it; « Confidentielle » a toggle
     pill of the header (D121 4b, criterion 5; mock-up v5)."""
-    print("DF. the context, the language and the folder in « Détails de la réunion », folded per meeting; « Confidentielle » a toggle pill of the header (D121 4b)")
+    print("DF. the context, the language and the folder in « Détails de la réunion », always shown; « Confidentielle » a toggle pill of the header (D121 4b)")
     meetings = WORK / "detailed"
     names = ["2026-10-23_10-00", "2026-10-24_10-00"]
     for days, name in enumerate(names):
@@ -466,9 +466,9 @@ def meeting_details(now: dt.datetime) -> None:
             {"type": "complete", "duration": 1800.0},
         ]))
     folder = meetings / names[0]
-    DETAILS = ("const d = document.getElementById('meeting-details'); if (!d) return null; const s = d.querySelector(':scope > summary');"
+    DETAILS = ("const d = document.getElementById('meeting-details'); if (!d) return null;"
                " const inside = (id) => !!document.getElementById(id)?.closest('#meeting-details');"
-               " return {tag: d.tagName, open: d.open, summary: s ? s.textContent.trim() : null, first: d.firstElementChild === s,"
+               " return {name: document.getElementById(d.getAttribute('aria-labelledby'))?.textContent ?? null, shown: d.checkVisibility(), folds: !!d.closest('details') || !!d.querySelector('summary'),"
                " context: inside('context-toggle'), language: inside('meeting-language'), folder: inside('open-folder'),"
                " folders: document.querySelectorAll('#open-folder').length, pill: inside('confidential-switch')}")
     # D144a: the bar's actions and the sidebar's groups in sentence case — each action's words at the body's size, never
@@ -502,16 +502,8 @@ def meeting_details(now: dt.datetime) -> None:
         browser.execute_script(f"location.hash = '#/meeting/{names[0]}'")
         wait_for(browser, lambda b: b.execute_script(DETAILS) and b.execute_script(PILL), 10)
         details = browser.execute_script(DETAILS)
-        check("1100 px: « Détails de la réunion », a native disclosure, folded, its summary first",
-              bool(details) and details["tag"] == "DETAILS" and details["open"] is False and details["summary"] == "Détails de la réunion"
-              and details["first"], details)
-        # As mock-up v5's `details.adv`: no marker of the browser's, Lucide's chevron before its words, turned a quarter open.
-        MARK = ("const s = document.querySelector('#meeting-details > summary'), g = s && s.firstElementChild;"
-                " return s ? {display: getComputedStyle(s).display, list: getComputedStyle(s).listStyleType,"
-                " chevron: !!g && g.matches('svg.glyph'), turned: g ? getComputedStyle(g).transform : null} : null")
-        mark = browser.execute_script(MARK)
-        check("its summary as v5's: no browser marker, a chevron first, not turned while folded",
-              bool(mark) and mark["display"] == "flex" and mark["list"] == "none" and mark["chevron"] and mark["turned"] == "none", mark)
+        check("1100 px: « Détails de la réunion » shown whole, nothing to unfold (D264)",
+              bool(details) and details["name"] == "Détails de la réunion" and details["shown"] and not details["folds"], details)
         check("the context, the spoken language and the folder in it, the folder nowhere else",
               bool(details) and details["context"] and details["language"] and details["folder"] and details["folders"] == 1, details)
         pill = browser.execute_script(PILL)
@@ -611,18 +603,6 @@ def meeting_details(now: dt.datetime) -> None:
         browser.switch_to.active_element.send_keys(Keys.ENTER)
         again = wait_for(browser, lambda b: (b.execute_script(PILL) or {}).get("pressed") == "true" and (folder / "confidential").exists(), 5)
         check("Enter: confidential again", again, browser.execute_script(PILL))
-        # « Détails » opened: kept through a redraw of the same meeting; another meeting arrives folded, and so does this
-        # one opened again.
-        browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
-        opened = wait_for(browser, lambda b: (b.execute_script(DETAILS) or {}).get("open") is True, 3)
-        shown = browser.find_element(By.ID, "meeting-language").is_displayed()
-        check("its summary clicked: open, the language shown", opened and shown, browser.execute_script(DETAILS))
-        # Its quarter turn is a transition: read once it has ended, never mid-turn — read at once it gave
-        # matrix(0.001837, 0.999998, …) (#1539's attest). No tolerance on the angle: the end, exactly.
-        QUARTER = "matrix(0, 1, -1, 0, 0, 0)"
-        wait_for(browser, lambda b: (b.execute_script(MARK) or {}).get("turned") == QUARTER, 2)
-        turned = (browser.execute_script(MARK) or {}).get("turned")
-        check("open: its chevron turned a quarter", turned == QUARTER, turned)
         # « Ouvrir le dossier » drawn as its neighbours (the v5 re-audit, 2026-11-30): its folder icon, its word, its own
         # width — no wider than its icon, its word, its gap, its padding and its border —, on their row.
         FOLDER = ("const b = document.getElementById('open-folder'), t = document.getElementById('context-toggle'), s = getComputedStyle(b);"
@@ -634,8 +614,8 @@ def meeting_details(now: dt.datetime) -> None:
         folder_ = browser.execute_script(FOLDER)
         check("« Ouvrir le dossier » as its neighbours: its folder icon, its word, its own width, not stretched, on their row",
               folder_["icon"] and folder_["word"] == "Ouvrir le dossier" and folder_["width"] <= folder_["natural"] + 1 and folder_["row"], folder_)
-        shot_themed(browser, "d121-details-open-1100-light", "light")
-        shot_themed(browser, "d121-details-open-1100-dark", "dark")
+        shot_themed(browser, "d121-details-row-1100-light", "light")
+        shot_themed(browser, "d121-details-row-1100-dark", "dark")
         # « Ouvrir le dossier » refused (the shell's refusal stood in for): its reason said under the header, never silent (D67).
         browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
                                " asked === 'open_folder' ? Promise.reject('REFUS dossier') : real.invoke(asked, ...rest) };"
@@ -645,17 +625,6 @@ def meeting_details(now: dt.datetime) -> None:
         browser.execute_script("window.restoreFolder()")
         banner = page_said(browser)
         check("« Ouvrir le dossier » refused: its reason said in the page's banner, shown (D67, D121 4b-2b)", refused and banner.get("shown"), banner)
-        browser.execute_script("window.__old = document.getElementById('meeting-details'); refresh()")
-        wait_for(browser, lambda b: b.execute_script("const t = document.getElementById('meeting-details'); return !!t && t !== window.__old"), 10)
-        check("drawn again: still open", (browser.execute_script(DETAILS) or {}).get("open") is True, browser.execute_script(DETAILS))
-        browser.execute_script(f"location.hash = '#/meeting/{names[1]}'")
-        other = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == names[1]
-                         and b.execute_script(DETAILS), 10)
-        check("another meeting opened: folded", other and browser.execute_script(DETAILS)["open"] is False, browser.execute_script(DETAILS))
-        browser.execute_script(f"location.hash = '#/meeting/{names[0]}'")
-        back = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == names[0]
-                        and b.execute_script(DETAILS), 10)
-        check("the first opened again: folded too", back and browser.execute_script(DETAILS)["open"] is False, browser.execute_script(DETAILS))
         browser.set_window_size(420, 800)
         browser.execute_script(f"location.hash = '#/meeting/{names[0]}'")
         wait_for(browser, lambda b: b.find_element(By.ID, "pane").is_displayed() and b.execute_script(PILL), 10)
@@ -668,15 +637,9 @@ def meeting_details(now: dt.datetime) -> None:
         time.sleep(0.3)
         shot_themed(browser, "d121-details-420-light", "light")
         shot_themed(browser, "d121-details-420-dark", "dark")
-        # Open at 420 px, for the v5 audit: its row may wrap, « Ouvrir le dossier » still at its own width.
-        browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
-        wait_for(browser, lambda b: (b.execute_script(DETAILS) or {}).get("open") is True, 3)
+        # For the v5 audit: its row may wrap, « Ouvrir le dossier » still at its own width.
         narrow = browser.execute_script(FOLDER)
-        check("420 px, « Détails » open: « Ouvrir le dossier » at its own width, not stretched", narrow["width"] <= narrow["natural"] + 1, narrow)
-        time.sleep(0.3)
-        shot_themed(browser, "d121-details-open-420-light", "light")
-        browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
-        wait_for(browser, lambda b: (b.execute_script(DETAILS) or {}).get("open") is False, 3)
+        check("420 px: « Ouvrir le dossier » at its own width, not stretched", narrow["width"] <= narrow["natural"] + 1, narrow)
         browser.set_window_size(1100, 800)
         time.sleep(0.3)
         shot_themed(browser, "d121-details-1100-light", "light")
@@ -689,7 +652,7 @@ def meeting_details(now: dt.datetime) -> None:
         time.sleep(0.3)
         cased("1920 px", True)
         # The control focused gone with its card — the player's, its sound deleted —: the focus on the control before it that
-        # can take it, « Détails »'s summary, never on one folded in it, whose focus() does nothing (WCAG 2.2 SC 2.4.3).
+        # can take it, « Détails »'s last, never lost on what is gone (WCAG 2.2 SC 2.4.3).
         browser.set_window_size(1100, 800)
         playable(meetings / names[1])
         browser.execute_script(f"location.hash = '#/meeting/{names[1]}'")
@@ -701,9 +664,9 @@ def meeting_details(now: dt.datetime) -> None:
         browser.execute_script("refresh()")
         gone = wait_for(browser, lambda b: b.execute_script("return !document.getElementById('play') && !!document.getElementById('meeting-details')"), 10)
         wait_for(browser, lambda b: b.execute_script("return document.activeElement !== document.body"), 2)
-        got = browser.execute_script("return [document.activeElement.id || document.activeElement.tagName, document.getElementById('meeting-details').open]")
-        check("the player gone under the focus, « Détails » folded: the focus on its summary, never lost on what it folds",
-              ready and held == "play" and gone and got == ["meeting-details-summary", False], (ready, held, gone, got))
+        got = browser.execute_script("return document.activeElement.id || document.activeElement.tagName")
+        check("the player gone under the focus: the focus on « Ouvrir le dossier », the control before it",
+              ready and held == "play" and gone and got == "open-folder", (ready, held, gone, got))
     with Window(meetings, "en_US.UTF-8") as browser:
         browser.set_window_size(1100, 800)
         browser.execute_script(f"location.hash = '#/meeting/{names[0]}'")
@@ -711,7 +674,7 @@ def meeting_details(now: dt.datetime) -> None:
         cased("in English, 1100 px", True)
         details, pill = browser.execute_script(DETAILS), browser.execute_script(PILL)
         check("in English: « Meeting details », the pill « Confidential »",
-              bool(details) and details["summary"] == "Meeting details" and bool(pill) and pill["name"] == "Confidential", (details, pill))
+              bool(details) and details["name"] == "Meeting details" and bool(pill) and pill["name"] == "Confidential", (details, pill))
 
 
 def sidebar_folded(now: dt.datetime) -> None:
