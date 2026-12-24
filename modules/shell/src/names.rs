@@ -18,7 +18,11 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{cancel::Cancel, speakers, summarising, telling, transcription};
+use crate::{
+    cancel::Cancel,
+    speakers, summarising, telling, transcription,
+    voices::{self, Refused},
+};
 
 /// The line a name was read in, known by its speaker and start (`transcript/v1`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -107,10 +111,20 @@ pub fn keep(file: &Path, folder: &Path, found: &Found) -> io::Result<()> {
     })
 }
 
+/// An answer holds for the voices it was read on, those made at `told`: told again since, « 1 » may be another person.
+fn still(folder: &Path, told: &str) -> Result<(), Refused> {
+    if telling::told_at(folder).as_deref() == Some(told) {
+        Ok(())
+    } else {
+        Err(Refused::Changed)
+    }
+}
+
 /// The name proposed for `voice` set aside, or back.
-pub fn set_aside(file: &Path, folder: &Path, voice: &str, aside: bool) -> io::Result<()> {
-    change(file, folder, |kept| {
-        if kept.voices.is_none() {
+pub fn set_aside(file: &Path, folder: &Path, told: &str, voice: &str, aside: bool) -> Result<(), Refused> {
+    still(folder, told)?;
+    let changed = change(file, folder, |kept| {
+        if kept.told != told || kept.voices.is_none() {
             return Err(io::Error::other("no name is proposed for these voices"));
         }
         if aside {
@@ -119,7 +133,20 @@ pub fn set_aside(file: &Path, folder: &Path, voice: &str, aside: bool) -> io::Re
             kept.aside.remove(voice);
         }
         Ok(())
-    })
+    });
+    changed.map_err(|error| Refused::File(error.to_string()))
+}
+
+/// `name` given to the voice of the call's line that starts at `start`, every line of it.
+pub fn give(folder: &Path, told: &str, start: f64, name: &str, when: &str) -> Result<(), Refused> {
+    still(folder, told)?;
+    voices::voice_named(folder, "remote", start, name, when)
+}
+
+/// `name`, given at `when` to `voice` of the call (its label, « 1 »), taken back.
+pub fn take_back(folder: &Path, told: &str, voice: &str, name: &str, when: &str) -> Result<(), Refused> {
+    still(folder, told)?;
+    voices::voice_unnamed(folder, "remote", voice, name, when)
 }
 
 /// The call's voices no name is given to, the person's or their side's, by their key.
@@ -140,6 +167,21 @@ fn unnamed(folder: &Path) -> BTreeSet<String> {
         .collect()
 }
 
+/// Whether a line says a name as whole words, as the search reads it (`summarising/v1`): neither « Anne » in « Annette »,
+/// nor « Jean » in « Jean-Pierre ».
+fn says(line: &str, name: &str) -> bool {
+    // What a word goes on with: a letter or a digit, or a hyphen before one.
+    let goes_on = |first: Option<char>, second: Option<char>| match first {
+        Some('-') => second.is_some_and(char::is_alphanumeric),
+        first => first.is_some_and(char::is_alphanumeric),
+    };
+    line.match_indices(name).any(|(at, _)| {
+        let mut before = line[..at].chars().rev();
+        let mut after = line[at + name.len()..].chars();
+        !goes_on(before.next(), before.next()) && !goes_on(after.next(), after.next())
+    })
+}
+
 /// The names still to answer: of a voice nobody named, not set aside, whose line still holds the name. None: these voices'
 /// names were not looked for.
 pub fn open(file: &Path, folder: &Path) -> Option<Found> {
@@ -152,7 +194,7 @@ pub fn open(file: &Path, folder: &Path) -> Option<Found> {
     let holds = |proposed: &Proposed| {
         let track = if proposed.line.speaker == "me" { "local" } else { "remote" };
         transcript.segments.iter().any(|segment| {
-            segment.track == track && (segment.start - proposed.line.start).abs() < 0.005 && segment.text.contains(&proposed.name)
+            segment.track == track && (segment.start - proposed.line.start).abs() < 0.005 && says(&segment.text, &proposed.name)
         })
     };
     let still = |(voice, proposed): &(String, Proposed)| unnamed.contains(voice) && !kept.aside.contains(voice) && holds(proposed);

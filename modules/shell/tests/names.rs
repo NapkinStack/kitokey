@@ -18,11 +18,15 @@ use std::{
 use kitokey_shell::{
     cancel::Cancel,
     names::{self, Line, Proposed, Searches},
-    speakers, voices,
+    speakers,
+    voices::{self, Refused},
 };
 use serde_json::{Value, json};
 
 const MADE: &str = "2026-12-15T10:42:07+01:00";
+/// When the voices were told, and told again.
+const TOLD: &str = "2026-12-15T10:43:51+01:00";
+const TOLD_AGAIN: &str = "2026-12-15T12:00:00+01:00";
 const WHEN: &str = "2026-12-15T11:00:00+01:00";
 /// The answer's last line, as `summarising/v1` writes it.
 const PROPOSED: &str = r#"{"event":"proposed","voices":{"remote/1":{"line":{"speaker":"me","start":0.0},"name":"Claire"},"remote/2":{"line":{"speaker":"others","start":4.0},"name":"Hugo"}}}"#;
@@ -44,7 +48,7 @@ fn meeting(root: &Path) -> PathBuf {
     }
     text.push_str(&format!("{}\n", json!({ "type": "complete", "duration": 7.0, "made": MADE })));
     fs::write(folder.join("transcript.jsonl"), text).unwrap();
-    told(&folder, "2026-12-15T10:43:51+01:00");
+    told(&folder, TOLD);
     folder
 }
 
@@ -174,20 +178,20 @@ fn a_name_set_aside_stays_so_until_the_voices_are_told_again() {
     let root = tempfile::tempdir().unwrap();
     let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
     names::keep(&file, &folder, &found()).unwrap();
-    names::set_aside(&file, &folder, "remote/1", true).unwrap();
+    names::set_aside(&file, &folder, TOLD, "remote/1", true).unwrap();
     assert_eq!(shown(&file, &folder), ["remote/2"]);
     // Asked again on the same voices: still set aside.
     names::keep(&file, &folder, &found()).unwrap();
     assert_eq!(shown(&file, &folder), ["remote/2"]);
-    names::set_aside(&file, &folder, "remote/1", false).unwrap();
+    names::set_aside(&file, &folder, TOLD, "remote/1", false).unwrap();
     assert_eq!(shown(&file, &folder), ["remote/1", "remote/2"]);
-    names::set_aside(&file, &folder, "remote/1", true).unwrap();
-    told(&folder, "2026-12-15T12:00:00+01:00");
+    names::set_aside(&file, &folder, TOLD, "remote/1", true).unwrap();
+    told(&folder, TOLD_AGAIN);
     assert_eq!(names::open(&file, &folder), None, "of other voices: nothing is known");
     names::due(&file, &folder).unwrap();
     assert!(names::wanted(&file, &folder));
     // A page drawn before the voices were told again: its name was of another voice, none is set aside.
-    assert!(names::set_aside(&file, &folder, "remote/1", true).is_err());
+    assert!(names::set_aside(&file, &folder, TOLD, "remote/1", true).is_err());
     names::keep(&file, &folder, &found()).unwrap();
     assert_eq!(shown(&file, &folder), ["remote/1", "remote/2"]);
 }
@@ -214,6 +218,70 @@ fn a_line_corrected_since_proves_nothing_any_more() {
     let text = fs::read_to_string(&transcript).unwrap().replace("Ici Hugo.", "Ici Ugo.");
     fs::write(&transcript, text).unwrap();
     assert_eq!(shown(&file, &folder), ["remote/1"]);
+}
+
+#[test]
+fn a_name_read_in_a_longer_word_proves_nothing() {
+    for (said, holds) in [
+        ("Ici Hugolin.", false),
+        ("Ici Hugo-Marie.", false),
+        ("Ici Hugo2.", false),
+        ("Ici Victor-Hugo.", false),
+        ("Ici Hugolin, et Hugo.", true),
+        ("Hugo- enfin, oui.", true),
+        ("L'Hugo.", true),
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+        names::keep(&file, &folder, &found()).unwrap();
+        rewritten(&folder, |line| {
+            if line["start"] == 4.0 {
+                line["text"] = json!(said);
+            }
+        });
+        assert_eq!(shown(&file, &folder).contains(&"remote/2".to_string()), holds, "{said}");
+    }
+}
+
+/// A page drawn before the voices were told again: « 1 » may be another person since.
+#[test]
+fn an_answer_on_voices_told_again_since_is_refused_and_changes_nothing() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+    names::keep(&file, &folder, &found()).unwrap();
+    names::give(&folder, TOLD, 2.0, "Claire", WHEN).unwrap();
+    told(&folder, TOLD_AGAIN);
+    names::keep(&file, &folder, &found()).unwrap();
+    let (before, kept) = (files(&folder), fs::read(&file).unwrap());
+    assert_eq!(names::give(&folder, TOLD, 4.0, "Hugo", WHEN), Err(Refused::Changed));
+    assert_eq!(names::take_back(&folder, TOLD, "1", "Claire", WHEN), Err(Refused::Changed));
+    for aside in [true, false] {
+        assert_eq!(names::set_aside(&file, &folder, TOLD, "remote/2", aside), Err(Refused::Changed));
+    }
+    assert_eq!((files(&folder), fs::read(&file).unwrap()), (before, kept));
+    // On the voices as they stand, each is taken.
+    names::set_aside(&file, &folder, TOLD_AGAIN, "remote/2", true).unwrap();
+    names::take_back(&folder, TOLD_AGAIN, "1", "Claire", WHEN).unwrap();
+    names::give(&folder, TOLD_AGAIN, 4.0, "Hugo", WHEN).unwrap();
+    // No voices at all any more: refused too.
+    fs::remove_file(folder.join("voices.json")).unwrap();
+    assert_eq!(names::give(&folder, TOLD_AGAIN, 2.0, "Claire", WHEN), Err(Refused::Changed));
+    assert_eq!(names::set_aside(&file, &folder, TOLD_AGAIN, "remote/1", true), Err(Refused::Changed));
+}
+
+#[test]
+fn a_voice_named_otherwise_since_keeps_the_persons_name() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    names::give(&folder, TOLD, 2.0, " Anne ", WHEN).unwrap();
+    voices::voice_named(&folder, "remote", 2.0, "Paul", "2026-12-15T11:05:00+01:00").unwrap();
+    let before = files(&folder);
+    assert_eq!(names::take_back(&folder, TOLD, "1", "Anne", WHEN), Err(Refused::Changed));
+    assert_eq!(files(&folder), before);
+    // Named as it was given again, it is taken back.
+    voices::voice_named(&folder, "remote", 2.0, "Anne", "2026-12-15T11:06:00+01:00").unwrap();
+    names::take_back(&folder, TOLD, "1", "Anne", WHEN).unwrap();
+    assert!(speakers::voices(&folder).is_empty());
 }
 
 #[test]
@@ -253,15 +321,15 @@ fn a_name_given_is_taken_back_and_the_meeting_is_as_it_was() {
     let (lines, named) = (read(&folder), speakers::voices(&folder));
     voices::voice_named(&folder, "remote", 2.0, "Claire", WHEN).unwrap();
     assert_ne!(read(&folder), lines);
-    voices::voice_unnamed(&folder, "remote", "1", WHEN).unwrap();
+    voices::voice_unnamed(&folder, "remote", "1", "Claire", WHEN).unwrap();
     assert_eq!((read(&folder), speakers::voices(&folder)), (lines, named));
     // The last line of a label taken back, its name goes with it.
     voices::voice_named(&folder, "remote", 4.0, "Hugo", WHEN).unwrap();
-    voices::voice_unnamed(&folder, "remote", "2", WHEN).unwrap();
+    voices::voice_unnamed(&folder, "remote", "2", "Hugo", WHEN).unwrap();
     assert!(!speakers::voices(&folder).values().any(|name| name == "Hugo"));
     assert_eq!(
-        voices::voice_unnamed(&folder, "remote", "2", WHEN),
-        Err(voices::Refused::NoSuchLine)
+        voices::voice_unnamed(&folder, "remote", "2", "Hugo", WHEN),
+        Err(Refused::NoSuchLine)
     );
 }
 
@@ -328,7 +396,7 @@ fn nobody_named_is_said_only_while_a_voice_is_unnamed() {
         ["remote/1".to_string(), "remote/2".to_string()].into()
     );
     names::keep(&file, &folder, &[("remote/2".to_string(), found()["remote/2"].clone())].into()).unwrap();
-    names::set_aside(&file, &folder, "remote/2", true).unwrap();
+    names::set_aside(&file, &folder, TOLD, "remote/2", true).unwrap();
     assert_eq!(
         names::unheard(&file, &folder),
         ["remote/1".to_string()].into(),
@@ -345,10 +413,10 @@ fn a_name_taken_back_leaves_the_voice_named_in_the_same_second() {
     let folder = meeting(root.path());
     voices::voice_named(&folder, "remote", 2.0, "Claire", WHEN).unwrap();
     voices::voice_named(&folder, "remote", 4.0, "Hugo", WHEN).unwrap();
-    voices::voice_unnamed(&folder, "remote", "1", WHEN).unwrap();
+    voices::voice_unnamed(&folder, "remote", "1", "Claire", WHEN).unwrap();
     let named: Vec<String> = speakers::voices(&folder).into_values().collect();
     assert_eq!(named, ["Hugo"]);
-    assert_eq!(voices::voice_unnamed(&folder, "remote", "2", WHEN), Ok(()));
+    assert_eq!(voices::voice_unnamed(&folder, "remote", "2", "Hugo", WHEN), Ok(()));
     assert!(!folder.join("speakers.json").exists(), "no name left, no file");
 }
 
@@ -370,7 +438,7 @@ fn a_name_taken_back_on_the_call_leaves_the_same_name_given_at_the_microphone() 
     let (lines, named) = (read(), speakers::voices(&folder));
     voices::voice_named(&folder, "remote", 2.0, "Claire", WHEN).unwrap();
     assert_eq!((named.len(), speakers::voices(&folder).len()), (1, 2));
-    voices::voice_unnamed(&folder, "remote", "1", WHEN).unwrap();
+    voices::voice_unnamed(&folder, "remote", "1", "Claire", WHEN).unwrap();
     assert_eq!((read(), speakers::voices(&folder)), (lines, named));
 }
 

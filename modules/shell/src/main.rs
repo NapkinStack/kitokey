@@ -485,7 +485,8 @@ fn main() {
             app::meetings::voice_named,
             app::names::names_again,
             app::names::name_set_aside,
-            app::names::voice_unnamed,
+            app::names::name_given,
+            app::names::name_taken_back,
             app::transcripts::transcript_asked,
             app::transcripts::example_tried,
             app::transcripts::transcript_again,
@@ -800,9 +801,10 @@ fn ends_on_sigterm(app: &AppHandle) {
         let shell = app.state::<Shell>();
         // The engine first: at a logout the display goes with the bus that sent SIGTERM, and GDK then
         // ends the process at once, RunEvent::Exit never reached (D143, the release run of 2026-12-07).
+        // The search for names before it: one that saw its engine die would say it failed (D255).
+        shell.names.end();
         shell.llm.stop_within(Duration::from_millis(500));
         shell.voices.end();
-        shell.names.end();
         tracing::info!("shell.terminated");
         let tokens: Vec<Cancel> = [&shell.transcript_token, &shell.minutes_token]
             .into_iter()

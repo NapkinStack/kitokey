@@ -107,17 +107,39 @@ pub(crate) fn names_again(app: AppHandle, shell: State<'_, Shell>, name: String)
     Ok(())
 }
 
-/// The name proposed for a voice of the call set aside, or back.
+/// The name proposed for a voice of the call, told at `told` as the page showed it, set aside or back.
 #[tauri::command]
-pub(crate) fn name_set_aside(shell: State<'_, Shell>, name: String, voice: String, aside: bool) -> Result<(), Told> {
+pub(crate) fn name_set_aside(shell: State<'_, Shell>, name: String, told: String, voice: String, aside: bool) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
-    names::set_aside(&names_file(), &folder, &voice, aside).map_err(|error| shell.told(Failure::Unexpected, error))
+    names::set_aside(&names_file(), &folder, &told, &voice, aside).map_err(|refused| voices_refused(&shell, &name, refused))
 }
 
-/// The name given at `when` to a voice of the call taken back.
+/// A name given: when, as `name_taken_back` takes it.
+#[derive(serde::Serialize)]
+pub(crate) struct NameGiven {
+    when: String,
+}
+
+/// The name proposed, or typed in its place, given to the voice of the call's line that starts at `start`.
 #[tauri::command]
-pub(crate) fn voice_unnamed(shell: State<'_, Shell>, name: String, voice: String, when: String) -> Result<(), Told> {
-    voice_changed(&shell, &name, |folder| voices::voice_unnamed(folder, "remote", &voice, &when))?;
+pub(crate) fn name_given(shell: State<'_, Shell>, name: String, told: String, start: f64, who: String) -> Result<NameGiven, Told> {
+    let when = given_now();
+    voice_changed(&shell, &name, |folder| names::give(folder, &told, start, &who, &when))?;
+    tracing::info!(track = "remote", everywhere = true, "shell.voice_given");
+    Ok(NameGiven { when })
+}
+
+/// The name `who`, given at `when` to a voice of the call, taken back.
+#[tauri::command]
+pub(crate) fn name_taken_back(
+    shell: State<'_, Shell>,
+    name: String,
+    told: String,
+    voice: String,
+    who: String,
+    when: String,
+) -> Result<(), Told> {
+    voice_changed(&shell, &name, |folder| names::take_back(folder, &told, &voice, &who, &when))?;
     tracing::info!("shell.voice_unnamed");
     Ok(())
 }

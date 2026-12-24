@@ -3,15 +3,20 @@
 // vous parlaient ? »: sought, nobody named, failed, or a row a voice, with the line its name was read in. Nothing is
 // written before « C'est … »; a row keeps its height once answered, and « Annuler » stays where the answer was given.
 
-// The meeting shown and, for it alone: its rows answered, by voice, each with its proof as it was read; the names typed
+// The meeting shown, when its voices were told and, for them alone: its rows answered, by voice, each with its proof as it was read; the names typed
 // and not given; whether the page said they were sought — found then, they wait folded in that line, nothing moves unasked.
-let namesOn = { name: null, answered: new Map(), typed: new Map(), sought: false };
+const namesOf = (name, told) => ({ name, told, answered: new Map(), typed: new Map(), sought: false });
+let namesOn = namesOf(null, null);
 
 // Whether they take the question's place: something to say of them, or a row answered since the page was opened.
-function namesHeld(session, names, same) {
+// Told again, « 1 » may be another person: nothing answered before holds. A name the person changed since is no longer
+// this card's to take back.
+function namesHeld(session, names, told, voices, same) {
   const name = nameOf(session);
-  if (!same || namesOn.name !== name) namesOn = { name, answered: new Map(), typed: new Map(), sought: false };
-  if (names?.state === "searching") Object.assign(namesOn, { answered: new Map(), typed: new Map(), sought: true });
+  if (!same || namesOn.name !== name || namesOn.told !== told) namesOn = namesOf(name, told);
+  if (names?.state === "searching") namesOn.sought = true;
+  const given = new Set(Object.values(voices));
+  for (const [voice, answer] of namesOn.answered) if (answer.state === "named" && !given.has(answer.called)) namesOn.answered.delete(voice);
   return names !== null || namesOn.answered.size > 0;
 }
 
@@ -77,6 +82,14 @@ function namesButton(id, said, act) {
 // « remote/1 », as the names are kept: its label, « 1 ».
 const voiceLabel = (voice) => voice.slice(voice.indexOf("/") + 1);
 
+// Where a line says a name as whole words, as the search reads it (`names.rs`, `says`): not « Anne » in « Annette »; −1, nowhere.
+function nameSaid(text, name) {
+  const goesOn = ([first, second]) => /[\p{Alphabetic}\p{N}]/u.test(first === "-" ? second ?? "" : first ?? "");
+  for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1))
+    if (!goesOn([...text.slice(0, at)].reverse()) && !goesOn([...text.slice(at + name.length)])) return at;
+  return -1;
+}
+
 // What a row shows of a voice, read once: answered, its lines are no longer the step's.
 function nameRead(voice, proposed, segments, speakers, words) {
   const of = (segment) => segment.track === "remote" && segment.voice === voiceLabel(voice);
@@ -94,6 +107,8 @@ function nameRead(voice, proposed, segments, speakers, words) {
 function nameRow(name, voice, answer, read, words) {
   const { invoke } = window.__TAURI__.core;
   const label = voiceLabel(voice);
+  // The voices this row shows: the shell refuses an answer to them once they are told again.
+  const { told } = namesOn;
   const row = element("li", "name-row");
   row.dataset.state = answer?.state ?? (read.name ? "open" : "unheard");
   const who = element("div", "name-who");
@@ -110,7 +125,7 @@ function nameRow(name, voice, answer, read, words) {
   read.proof.forEach((one, at) => {
     const said = element("p");
     said.append(element("span", `who ${one.track}`, one.who), " ");
-    const cut = at === 0 ? one.text.indexOf(read.name) : -1;
+    const cut = at === 0 ? nameSaid(one.text, read.name) : -1;
     if (cut < 0) said.append(one.text);
     else said.append(one.text.slice(0, cut), element("mark", "", read.name), one.text.slice(cut + read.name.length));
     quote.append(said);
@@ -137,6 +152,8 @@ function nameRow(name, voice, answer, read, words) {
       else namesOn.answered.delete(voice);
       if (!state) namesOn.typed.delete(voice);
     } catch (why) {
+      // Drawn as it stands now, and why: the names shown may be of voices told again since.
+      await refresh();
       return pageRefused(fill(words.who_failed, why));
     }
     pageRefused("");
@@ -154,7 +171,8 @@ function nameRow(name, voice, answer, read, words) {
     undo.id = `name-undo-${label}`;
     undo.setAttribute("aria-label", fill(words.names_undo_for, label));
     undo.addEventListener("click", () => settle(null, () => (answer.state === "named"
-      ? invoke("voice_unnamed", { name, voice: label, when: answer.when }) : invoke("name_set_aside", { name, voice, aside: false }))));
+      ? invoke("name_taken_back", { name, told, voice: label, who: answer.called, when: answer.when })
+      : invoke("name_set_aside", { name, told, voice, aside: false }))));
     does.append(done, undo);
   } else {
     const field = element("input");
@@ -176,11 +194,11 @@ function nameRow(name, voice, answer, read, words) {
     });
     typed();
     const no = iconButton("x", words.names_drop, `name-no-${label}`);
-    no.addEventListener("click", () => settle("dropped", () => invoke("name_set_aside", { name, voice, aside: true })));
+    no.addEventListener("click", () => settle("dropped", () => invoke("name_set_aside", { name, told, voice, aside: true })));
     does.addEventListener("submit", (event) => {
       event.preventDefault();
       const who = field.value.trim();
-      if (who) settle("named", () => invoke("voice_named", { name, track: "remote", start: read.start, who }));
+      if (who) settle("named", () => invoke("name_given", { name, told, start: read.start, who }));
     });
     does.append(field, yes, tipped(no, words.names_drop));
   }

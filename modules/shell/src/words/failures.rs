@@ -38,6 +38,8 @@ pub enum Failure {
     Busy,
     NotComplete,
     MeetingFile,
+    /// A name answered on voices told again, or named otherwise, since the page showed them (D255).
+    VoicesChanged,
     Trash(Refusal),
     Confidential,
     NoneChosen,
@@ -97,6 +99,8 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::MeetingFile, French) => {
             "impossible d’écrire dans son dossier. Vérifiez l’espace disque et vos droits sur ce dossier, puis réessayez."
         }
+        (Failure::VoicesChanged, English) => "its voices have changed since. Check the names shown, then try again.",
+        (Failure::VoicesChanged, French) => "ses voix ont changé depuis. Vérifiez les prénoms affichés, puis réessayez.",
         (Failure::Confidential, English) => "this meeting is confidential, so nothing is sent.",
         (Failure::Confidential, French) => "cette réunion est confidentielle\u{a0}: rien n’est envoyé.",
         (Failure::NoneChosen, English) => "no model chosen. Choose one in Settings, then try again.",

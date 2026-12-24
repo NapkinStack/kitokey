@@ -67,6 +67,16 @@ fn a_number_given_starts_the_voices_step_and_quitting_ends_it() {
     assert_eq!(callers("voices.end()"), ["ends_on_sigterm", "main"]);
 }
 
+/// D255: a search for names stopped before the engine it asks: never one that sees its engine die, and says it failed.
+#[test]
+fn the_search_for_names_ends_before_the_engine_it_asks() {
+    for quits in ["ends_on_sigterm", "main"] {
+        let body = body(quits);
+        let at = |what: &str| body.find(what).unwrap_or_else(|| panic!("no {what} in {quits}"));
+        assert!(at("names.end()") < at("llm.stop_within("), "{quits}");
+    }
+}
+
 /// #1795: nothing of the voices' two files is asked of the network but on the person's click: the first screen's
 /// « Download (x GB) », a meeting's page's button, the sidebar's « Resume » (#1811), and what one of them asked for,
 /// taken up at a start.

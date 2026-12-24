@@ -360,7 +360,7 @@ function voicesFetch(shown, coming) {
     coming, task: words.fetching_voices, fetch: () => invoke("voices_fetch"), stop: () => invoke("voices_cancel") })];
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_blocked, voices_given, voices_told_other, names, minutes_ran_on, after_offered }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_blocked, voices_given, voices_told_other, voices_told_at, names, minutes_ran_on, after_offered }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -660,7 +660,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const voicesHeld = document.activeElement?.closest?.("#voices-asked") ? document.activeElement.id : null;
   // Its voices told, the names proposed for them take its place (D255).
   const segments = transcript.state === "present" ? transcript.segments : [];
-  const asking = namesHeld(session, names, same) ? [namesCard(session, names, segments, { ...speakers, voices }, words)]
+  const asking = namesHeld(session, names, voices_told_at, voices, same) ? [namesCard(session, names, segments, { ...speakers, voices }, words)]
     : voices_asked ? [voicesQuestion(session, voices_given ?? null, words, same, { service: confidential.voices_service, other: voices_told_other })] : [];
   page.replaceChildren(head, making, ...asking, details, sound, banner, columns);
   if (voicesHeld && document.activeElement?.id !== voicesHeld) document.getElementById(voicesHeld)?.focus();
