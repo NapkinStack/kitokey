@@ -7,12 +7,17 @@ use std::{
     fs,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
+    thread,
     time::{Duration, Instant},
 };
 
 use kitokey_shell::{
     cancel::Cancel,
-    names::{self, Line, Proposed},
+    names::{self, Line, Proposed, Searches},
     speakers, voices,
 };
 use serde_json::{Value, json};
@@ -114,7 +119,12 @@ fn a_search_that_fails_is_never_told_as_a_meeting_that_names_nobody() {
         asked(root.path(), &folder, failed, &Cancel::default()),
         Err("no name was read".into())
     );
-    for script in ["exit 0", &format!("echo '{PROPOSED}'; exit 1"), r#"echo '{"event":"proposed"}'"#] {
+    for script in [
+        "exit 0",
+        &format!("echo '{PROPOSED}'; exit 1"),
+        r#"echo '{"event":"proposed"}'"#,
+        r#"echo '{"event":"written","voices":{}}'"#,
+    ] {
         assert!(asked(root.path(), &folder, script, &Cancel::default()).is_err(), "{script}");
     }
 }
@@ -125,8 +135,8 @@ fn a_search_cancelled_is_stopped() {
     let folder = meeting(root.path());
     let cancel = Cancel::default();
     let (later, began) = (cancel.clone(), Instant::now());
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(300));
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(300));
         later.cancel();
     });
     assert!(asked(root.path(), &folder, "exec sleep 30", &cancel).is_err());
@@ -138,7 +148,10 @@ fn a_name_proposed_is_kept_outside_the_meeting_until_the_person_gives_it() {
     let root = tempfile::tempdir().unwrap();
     let (folder, file) = (meeting(root.path()), root.path().join("config/names-proposed.json"));
     let before = files(&folder);
-    assert!(names::wanted(&file, &folder), "voices told, none named, nothing asked yet");
+    assert!(!names::wanted(&file, &folder), "told before: never caught up");
+    names::due(&file, &folder).unwrap();
+    assert!(names::wanted(&file, &folder), "voices just told, none named, nothing asked yet");
+    assert_eq!(names::open(&file, &folder), None);
     names::keep(&file, &folder, &found()).unwrap();
     assert_eq!(names::open(&file, &folder), Some(found()));
     assert!(!names::wanted(&file, &folder), "asked once for these voices");
@@ -164,6 +177,7 @@ fn a_name_set_aside_stays_so_until_the_voices_are_told_again() {
     names::set_aside(&file, &folder, "remote/1", true).unwrap();
     told(&folder, "2026-12-15T12:00:00+01:00");
     assert_eq!(names::open(&file, &folder), None, "of other voices: nothing is known");
+    names::due(&file, &folder).unwrap();
     assert!(names::wanted(&file, &folder));
     names::keep(&file, &folder, &found()).unwrap();
     assert_eq!(shown(&file, &folder), ["remote/1", "remote/2"]);
@@ -178,7 +192,7 @@ fn a_voice_the_person_named_is_neither_replaced_nor_questioned() {
     assert_eq!(shown(&file, &folder), ["remote/1"]);
     fs::write(folder.join("speakers.json"), r#"{"others":"L'équipe"}"#).unwrap();
     assert_eq!(shown(&file, &folder), Vec::<String>::new());
-    fs::remove_file(&file).unwrap();
+    names::due(&file, &folder).unwrap();
     assert!(!names::wanted(&file, &folder), "every voice of the call is named by its side");
 }
 
@@ -198,9 +212,9 @@ fn nothing_is_wanted_of_a_meeting_whose_voices_are_not_told() {
     let root = tempfile::tempdir().unwrap();
     let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
     fs::write(folder.join("voices.json"), r#"{"contract":"voices/v1","hint":2}"#).unwrap();
-    assert!(!names::wanted(&file, &folder));
+    assert!(names::due(&file, &folder).is_err() && !names::wanted(&file, &folder));
     fs::remove_file(folder.join("voices.json")).unwrap();
-    assert!(!names::wanted(&file, &folder));
+    assert!(names::due(&file, &folder).is_err() && !names::wanted(&file, &folder));
     assert!(names::keep(&file, &folder, &found()).is_err() && !file.exists());
 }
 
@@ -227,4 +241,185 @@ fn a_name_given_is_taken_back_and_the_meeting_is_as_it_was() {
         voices::voice_unnamed(&folder, "remote", "2", WHEN),
         Err(voices::Refused::NoSuchLine)
     );
+}
+
+/// The transcript's lines rewritten by `change`, each read then written again.
+fn rewritten(folder: &Path, change: impl Fn(&mut Value)) {
+    let file = folder.join("transcript.jsonl");
+    let lines = fs::read_to_string(&file).unwrap();
+    let lines = lines.lines().map(|line| {
+        let mut line = serde_json::from_str(line).unwrap();
+        change(&mut line);
+        format!("{line}\n")
+    });
+    let text: String = lines.collect();
+    fs::write(&file, text).unwrap();
+}
+
+#[test]
+fn a_name_is_read_on_its_own_line_alone_not_elsewhere_nor_on_the_other_track() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+    names::keep(&file, &folder, &found()).unwrap();
+    // « Hugo » said at another time of the call, and at that very time on the other track: neither is the line shown.
+    rewritten(&folder, |line| {
+        if line["start"] == 4.0 {
+            line["text"] = json!("Ici.");
+        } else if line["start"] == 6.0 {
+            line["text"] = json!("Hugo ?");
+        } else if line["track"] == "local" {
+            (line["start"], line["text"]) = (json!(4.0), json!("Hugo ?"));
+        }
+    });
+    assert_eq!(shown(&file, &folder), Vec::<String>::new());
+}
+
+#[test]
+fn two_meetings_are_kept_side_by_side_and_only_those_due_are_listed() {
+    let root = tempfile::tempdir().unwrap();
+    let (first, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+    let second = root.path().join("2026-12-15_11-00");
+    fs::create_dir(&second).unwrap();
+    for (name, bytes) in files(&first) {
+        fs::write(second.join(name), bytes).unwrap();
+    }
+    names::due(&file, &first).unwrap();
+    names::due(&file, &second).unwrap();
+    assert_eq!(names::all_wanted(&file, root.path()), [first.clone(), second.clone()]);
+    names::keep(&file, &first, &found()).unwrap();
+    assert_eq!(names::all_wanted(&file, root.path()), std::slice::from_ref(&second));
+    names::keep(&file, &second, &names::Found::new()).unwrap();
+    assert_eq!(shown(&file, &first), ["remote/1", "remote/2"]);
+    assert!(names::nobody(&file, &second) && !names::nobody(&file, &first));
+}
+
+#[test]
+fn nobody_named_is_said_only_while_a_voice_is_unnamed() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+    names::keep(&file, &folder, &names::Found::new()).unwrap();
+    assert!(names::nobody(&file, &folder));
+    fs::write(folder.join("speakers.json"), r#"{"others":"L'équipe"}"#).unwrap();
+    assert!(!names::nobody(&file, &folder));
+}
+
+#[test]
+fn a_name_taken_back_leaves_the_voice_named_in_the_same_second() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    voices::voice_named(&folder, "remote", 2.0, "Claire", WHEN).unwrap();
+    voices::voice_named(&folder, "remote", 4.0, "Hugo", WHEN).unwrap();
+    voices::voice_unnamed(&folder, "remote", "1", WHEN).unwrap();
+    let named: Vec<String> = speakers::voices(&folder).into_values().collect();
+    assert_eq!(named, ["Hugo"]);
+    assert_eq!(voices::voice_unnamed(&folder, "remote", "2", WHEN), Ok(()));
+}
+
+/// Waits for `holds`, five seconds at most.
+fn soon(holds: impl Fn() -> bool) -> bool {
+    let until = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < until && !holds() {
+        thread::sleep(Duration::from_millis(10));
+    }
+    holds()
+}
+
+#[test]
+fn a_search_gives_way_to_what_the_person_asks_and_is_taken_up_again() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+    names::due(&file, &folder).unwrap();
+    let (searches, busy, asked) = (Searches::default(), AtomicBool::new(true), AtomicUsize::new(0));
+    let ask = |_: &Path, cancel: &Cancel| {
+        if asked.fetch_add(1, Ordering::SeqCst) > 0 {
+            return Ok(found());
+        }
+        while !cancel.cancelled() {
+            thread::sleep(Duration::from_millis(5));
+        }
+        Err("stopped".to_string())
+    };
+    thread::scope(|scope| {
+        scope.spawn(|| searches.take_up(&file, root.path(), &|| busy.load(Ordering::SeqCst), &ask));
+        thread::sleep(Duration::from_millis(900));
+        assert_eq!(asked.load(Ordering::SeqCst), 0, "a making asked goes first");
+        busy.store(false, Ordering::SeqCst);
+        assert!(soon(|| asked.load(Ordering::SeqCst) == 1));
+        let began = Instant::now();
+        busy.store(true, Ordering::SeqCst);
+        assert!(
+            soon(|| !searches.running()) && began.elapsed() < Duration::from_millis(500),
+            "stopped at once"
+        );
+        thread::sleep(Duration::from_millis(900));
+        assert_eq!(asked.load(Ordering::SeqCst), 1, "nothing beside it");
+        assert!(!searches.failed(&folder) && names::wanted(&file, &folder), "no failure: still due");
+        busy.store(false, Ordering::SeqCst);
+    });
+    assert_eq!(asked.load(Ordering::SeqCst), 2);
+    assert_eq!(names::open(&file, &folder), Some(found()));
+    assert_eq!(searches.told(&folder), 1, "its page is drawn again");
+}
+
+#[test]
+fn a_quit_stops_the_search_and_leaves_it_due() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+    names::due(&file, &folder).unwrap();
+    let searches = Searches::default();
+    let ask = |_: &Path, cancel: &Cancel| {
+        while !cancel.cancelled() {
+            thread::sleep(Duration::from_millis(5));
+        }
+        Err("stopped".to_string())
+    };
+    thread::scope(|scope| {
+        scope.spawn(|| searches.take_up(&file, root.path(), &|| false, &ask));
+        assert!(soon(|| searches.running()));
+        searches.end();
+    });
+    assert!(names::wanted(&file, &folder) && !searches.failed(&folder));
+    searches.take_up(&file, root.path(), &|| false, &|_, _| panic!("none starts any more"));
+}
+
+#[test]
+fn a_search_that_failed_is_said_and_not_made_again_unasked() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+    names::due(&file, &folder).unwrap();
+    let (searches, asked) = (Searches::default(), AtomicUsize::new(0));
+    let ask = |_: &Path, _: &Cancel| {
+        asked.fetch_add(1, Ordering::SeqCst);
+        Err("no".to_string())
+    };
+    let take_up = || searches.take_up(&file, root.path(), &|| false, &ask);
+    take_up();
+    take_up();
+    assert_eq!((asked.load(Ordering::SeqCst), searches.told(&folder)), (1, 1));
+    assert!(searches.failed(&folder));
+    searches.again(&folder);
+    assert!(!searches.failed(&folder));
+    take_up();
+    assert_eq!(asked.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn names_read_on_voices_told_again_meanwhile_are_looked_for_again() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+    names::due(&file, &folder).unwrap();
+    let asked = Mutex::new(Vec::new());
+    let ask = |folder: &Path, _: &Cancel| {
+        let mut asked = asked.lock().unwrap();
+        asked.push(());
+        if asked.len() == 1 {
+            told(folder, "2026-12-15T12:00:00+01:00");
+            names::due(&file, folder).unwrap();
+            return Ok(names::Found::new());
+        }
+        Ok(found())
+    };
+    Searches::default().take_up(&file, root.path(), &|| false, &ask);
+    assert_eq!(asked.lock().unwrap().len(), 2);
+    assert_eq!(names::open(&file, &folder), Some(found()));
 }
