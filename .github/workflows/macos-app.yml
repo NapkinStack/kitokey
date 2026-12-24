@@ -466,6 +466,7 @@ jobs:
       # D262: for a crash of this build, seen on TestFlight or in the Store; macos-symbols.yml attaches a version's to
       # its release.
       - name: The app's symbols, kept
+        id: symbols
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kitokey-macos-arm64-symbols
