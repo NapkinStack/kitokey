@@ -435,6 +435,7 @@ fn main() {
             app::models::speech_shown,
             app::services::transcription_saved,
             app::services::meeting_service_kept,
+            app::services::meeting_service_forgotten,
             app::services::transcription_tested,
             app::services::transcription_models,
             app::models::speech_installed,

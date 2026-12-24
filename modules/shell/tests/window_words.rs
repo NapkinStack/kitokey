@@ -260,6 +260,13 @@ fn a_service_for_one_meeting_says_so_and_its_warning_names_the_host_in_both_lang
             );
         }
         assert!(said.redo_warn_title.contains("{}"), "{language:?}: the host named");
+        let [erased, stays] = said.kept_forget_key;
+        assert_ne!(erased, stays, "{language:?}: whether the key goes is said before it does");
+        assert_eq!(
+            said.kept_not_forgotten.matches("{}").count(),
+            2,
+            "{language:?}: the service and why"
+        );
     }
 }
 

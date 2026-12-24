@@ -8,7 +8,7 @@ use crate::{
     keys,
     meeting_models::{Hearing, Models, Step},
     providers,
-    settings::Settings,
+    settings::{Engine, Settings},
     transcription::{self, Refused},
 };
 
@@ -85,22 +85,49 @@ pub fn not_agreed(settings: &Settings, before: &Models, chosen: &Models) -> Opti
 /// A service forgotten: its key out of the keyring first, unless Settings' own service or another kept for that step is at
 /// the same host, then out of those kept. The keyring refusing, it stays listed: no secret left unseen (#1129).
 pub fn forget(settings: &mut Settings, step: Step, address: &str) -> Result<(), String> {
-    let this = |one: &Kept| one.step == step && one.address == address;
+    if let Some(host) = providers::host(address).filter(|_| !key_stays(settings, step, address)) {
+        keys::forget(&account(step, &host))?;
+    }
+    settings.meeting_services.retain(|one| one.step != step || one.address != address);
+    Ok(())
+}
+
+/// Whether a service's key is another's too: Settings' own service or another kept for that step, at the same host. A key
+/// is one step's (`account`): another step's is never it.
+fn key_stays(settings: &Settings, step: Step, address: &str) -> bool {
     let named = match step {
         Step::Transcription => &settings.transcription_provider,
         Step::Minutes => &settings.minutes_provider,
     };
     let host = providers::host(address);
-    let used = settings
+    let others = settings
         .meeting_services
         .iter()
-        .filter(|one| one.step == step && !this(one))
+        .filter(|one| one.step == step && one.address != address);
+    others
         .map(|one| &one.address)
         .chain(named)
-        .any(|other| providers::host(other) == host);
-    if let Some(host) = host.filter(|_| !used) {
-        keys::forget(&account(step, &host))?;
-    }
-    settings.meeting_services.retain(|one| !this(one));
-    Ok(())
+        .any(|other| providers::host(other) == host)
+}
+
+/// A service kept, as Settings list it: whether its key stays once it is forgotten, which the question says first.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Listed {
+    #[serde(flatten)]
+    pub service: Kept,
+    pub key_stays: bool,
+}
+
+/// Those Settings list to be forgotten: not the one a step uses now, its card shows it.
+pub fn listed(settings: &Settings) -> Vec<Listed> {
+    let used = |one: &Kept| match one.step {
+        Step::Transcription => settings.engine == Engine::Service && settings.transcription_provider.as_ref() == Some(&one.address),
+        Step::Minutes => settings.minutes_provider.as_ref() == Some(&one.address),
+    };
+    let kept = settings.meeting_services.iter().filter(|one| !used(one));
+    kept.map(|one| Listed {
+        service: one.clone(),
+        key_stays: key_stays(settings, one.step, &one.address),
+    })
+    .collect()
 }

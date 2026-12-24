@@ -130,6 +130,25 @@ pub(crate) async fn meeting_service_kept(
     Ok(key_not_kept(&shell, services_kept::account(step, &host), key).await)
 }
 
+/// A service kept for a meeting, forgotten from Settings (D250): its key first, off the window's thread, then the file.
+#[tauri::command]
+pub(crate) async fn meeting_service_forgotten(app: AppHandle, step: meeting_models::Step, address: String) -> Result<(), Told> {
+    let forgetting = app.clone();
+    let forgotten = tauri::async_runtime::spawn_blocking(move || {
+        let shell = forgetting.state::<Shell>();
+        let _saving = shell.saving.lock().unwrap();
+        let mut settings = shell.read_or_told()?;
+        services_kept::forget(&mut settings, step, &address).map_err(|why| shell.told(Failure::Keyring, why))?;
+        shell.write_or_told(&settings)?;
+        *shell.settings.lock().unwrap() = settings;
+        tracing::info!(step = step.as_str(), "shell.meeting_service_forgotten");
+        Ok(())
+    });
+    forgotten
+        .await
+        .map_err(|error| app.state::<Shell>().told(Failure::Unexpected, error))?
+}
+
 /// Why a service named is not saved, as the page says it.
 pub(crate) fn service_refused(shell: &Shell, refused: transcription::Refused) -> Told {
     match refused {

@@ -275,8 +275,8 @@ select:hover { border-color: var(--edge); }
 .fields.adding { padding-top: 14px; border-top: 1px solid var(--line); }
 /* …a part of « Après un enregistrement » (D95's three groups), its heading as the redo panel's, its
    disclosure on a line of its own. */
-.sending { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
-.sending h3 { margin: 0; font-size: 15px; }
+.sending, .services-kept { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+:is(.sending, .services-kept) h3 { margin: 0; font-size: 15px; }
 .sending > .disclose-advanced { align-self: flex-start; }
 .fields > .field.whole { flex-basis: 100%; }
 .tag { margin-left: 6px; font: 12.5px var(--font-text); color: var(--soft); white-space: nowrap; flex: none; font-variant-numeric: tabular-nums; }
@@ -850,8 +850,8 @@ html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
 /* One ring per focus (D157, S4): the tile's, the radio drawing none of its own. */
 .kinds .tile input:focus-visible { outline: none; }
 .kinds .tile input { margin: 0; accent-color: var(--accent); }
-.kinds .tile .glyph, .send-to .glyph, #destinations .glyph, .service-mark .glyph { width: 16px; height: 16px; flex: none; }
-#destinations li > .brand-mark, #destinations li > .glyph { align-self: center; margin-right: 8px; }
+.kinds .tile .glyph, .send-to .glyph, #destinations .glyph, .services-kept .glyph, .service-mark .glyph { width: 16px; height: 16px; flex: none; }
+#destinations li > .brand-mark, #destinations li > .glyph, .services-kept li > :is(.brand-mark, .glyph) { align-self: center; margin-right: 8px; }
 .send-to { display: inline-flex; align-items: center; gap: 8px; }
 .with-mark { display: flex; align-items: center; gap: 8px; }
 .with-mark select { flex: 1 1 auto; min-width: 0; }

@@ -206,6 +206,42 @@ fn an_entry_written_by_hand_that_names_no_service_is_left_aside() {
 }
 
 #[test]
+fn settings_list_those_no_step_uses_and_say_whether_the_key_stays() {
+    let read = |settings: &Settings| -> Vec<(Step, String, bool)> {
+        let listed = services_kept::listed(settings).into_iter();
+        listed.map(|one| (one.service.step, one.service.address, one.key_stays)).collect()
+    };
+    let (writes, hears) = ((Step::Minutes, WRITES.to_string()), (Step::Transcription, HEARS.to_string()));
+    let line = |(step, address): &(Step, String), stays| (*step, address.clone(), stays);
+    assert_eq!(read(&kept()), [line(&writes, false), line(&hears, false)]);
+    // Another step at the same host has a key of its own: this one's still goes.
+    let mut settings = kept();
+    services_kept::keep(&mut settings.meeting_services, Step::Transcription, WRITES, "m", true).unwrap();
+    assert!(read(&settings).iter().all(|one| !one.2));
+    // Another address of its host kept for the same step: both keys stay.
+    let mut settings = kept();
+    services_kept::keep(
+        &mut settings.meeting_services,
+        Step::Minutes,
+        "https://writes.example/v2",
+        "m",
+        true,
+    )
+    .unwrap();
+    assert_eq!(read(&settings).iter().filter(|one| one.2).count(), 2);
+    // Settings' own now: its card shows it, no line. Named and no longer used, the transcription's: a line, its key stays.
+    let mut settings = Settings {
+        minutes_provider: Some(WRITES.into()),
+        transcription_provider: Some(HEARS.into()),
+        engine: Engine::Service,
+        ..kept()
+    };
+    assert_eq!(read(&settings), []);
+    settings.engine = Engine::Whisper;
+    assert_eq!(read(&settings), [line(&hears, true)]);
+}
+
+#[test]
 fn forgotten_its_key_goes_unless_settings_or_another_still_use_it() {
     let _keyring = KEYRING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     keyring_core::set_default_store(keyring_core::mock::Store::new().unwrap());

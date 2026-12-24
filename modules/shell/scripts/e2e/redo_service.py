@@ -6,8 +6,8 @@ import json
 import threading
 from pathlib import Path
 from selenium.webdriver.common.by import By
-from e2e.look import shot_themed
-from e2e.page import PAGE_SETTLED, REDO_DIALOG, press, redo_choose, redo_closed, redo_open, redo_warned, typed
+from e2e.look import axe_themed, shot_themed
+from e2e.page import PAGE_SETTLED, REDO_DIALOG, TOAST_WATCH, press, redo_choose, redo_closed, redo_open, redo_warned, toast_said, typed
 from e2e.report import check
 from e2e.standins import WORK, own_engine
 from e2e.window import Window, session, wait_for
@@ -17,7 +17,8 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
     """EK. D250, criteria 1 to 3. Settings keep every step on this computer: a service elsewhere, set up from one
     meeting's « Refaire… », is warned of before it is kept — declined, it is not, nor its key, and nothing was received —,
     then makes that meeting alone, Settings as they were and the next meeting made here; that one may choose it too, its
-    own warning accepted; a confidential one never. The service stood in counts what it receives."""
+    own warning accepted; a confidential one never. The service stood in counts what it receives. Criterion 4: Settings list
+    it, and forget it with its key once asked."""
     print("EK. Refaire: a service for one meeting alone, warned of before anything leaves (D250)")
     counted = {"write": 0, "hear": 0}
 
@@ -177,5 +178,55 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
             ]
             check("asked all the same: refused by the shell, nothing written",
                   refused == ["refused"] * 4 and window.file.read_text() == kept and own(secret) is None and "transcription" not in (own(following) or {}), [refused, own(secret), own(following)])
+            # Forgotten in Settings: each step's own list, asked first; a failure said, the service still listed; then gone.
+            lines = lambda b: b.execute_script(
+                "return Object.fromEntries(['transcription', 'voices', 'minutes'].map((step) => [step,"
+                " [...document.querySelectorAll(`[aria-labelledby=${step}-kept-title] li`)].map((one) => [one.querySelector('.name').textContent, one.querySelector('button').ariaLabel])]))")
+            browser.execute_script("location.hash = '#/settings/listening'")
+            wait_for(browser, lambda b: lines(b)["minutes"], 10)
+            check("Settings, Moteurs: under each step's cards, the service kept for its meetings and « Supprimer », named",
+                  lines(browser) == {"transcription": [["hears.example", "Supprimer hears.example"]], "voices": [], "minutes": [["writes.example", "Supprimer writes.example"]]}, lines(browser))
+            for theme in ("light", "dark"):
+                browser.execute_script("document.querySelector('.services-kept:has(#minutes-kept-title)').scrollIntoView({ block: 'center' })")
+                shot_themed(browser, f"d250-kept-fr-{theme}", theme)
+                found = axe_themed(browser, theme)
+                check(f"{theme}: Settings with the services kept, axe's WCAG 2.2 A and AA rules: no violation", found == [], found)
+            press(browser, "minutes-kept-forget-0")
+            asked = redo_warned(browser, accept=False)
+            check("« Supprimer »: asked first, its key said erased for good, « Annuler » focused; cancelled, nothing changes",
+                  asked and asked["title"] == "Supprimer writes.example\u202f?" and asked["says"][0].startswith("Sa clé sera effacée de cet ordinateur")
+                  and asked["buttons"] == ["Annuler", "Supprimer"] and asked["focus"] == "Annuler" and window.file.read_text() == kept, asked)
+            press(browser, "minutes-kept-forget-0")
+            window.file.write_text("meeting_services = [\n")
+            redo_warned(browser, accept=True)
+            why = lambda b: b.execute_script("return document.getElementById('minutes-kept-said')?.textContent ?? ''")
+            wait_for(browser, why, 10)
+            check("the settings not read as it is pressed: said under the list, the service still there",
+                  why(browser).startswith("writes.example n’a pas été supprimé") and len(lines(browser)["minutes"]) == 1, [why(browser), lines(browser)])
+            window.file.write_text(kept)
+            # Drawn again from the file put back.
+            browser.execute_script("location.hash = '#/settings/general'")
+            wait_for(browser, lambda b: not lines(b)["minutes"], 10)
+            browser.execute_script("location.hash = '#/settings/listening'")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('minutes-kept-forget-0')?.disabled") is False, 10)
+            browser.execute_script(TOAST_WATCH)
+            press(browser, "minutes-kept-forget-0")
+            redo_warned(browser, accept=True)
+            toasts = lambda b: [said for said, _ in toast_said(b)]
+            wait_for(browser, lambda b: any("supprimé" in one for one in toasts(b)), 10)
+            focus = browser.execute_script("const at = document.activeElement; return [at.type, at.closest('section')?.querySelector('h2')?.id]")
+            check("confirmed: gone from the list and the file, the other step's kept, Settings' own choice as it was, the focus on the step's card",
+                  not lines(browser)["minutes"] and len(lines(browser)["transcription"]) == 1 and "writes.example" not in window.file.read_text()
+                  and "hears.example" in window.file.read_text() and choice() == before and focus == ["radio", "minutes-title"], [lines(browser), window.file.read_text(), focus])
+            check("said once, by the toast: its key is erased", any("writes.example supprimé, sa clé est effacée." in one for one in toasts(browser)), toasts(browser))
+            shown(browser, first, "minutes")
+            if not form(browser, "minutes", "https://writes.example/v1", "gpt-4.1-mini"):
+                return
+            press(browser, "minutes-own-save")
+            redo_warned(browser, accept=True)
+            back(browser, first)
+            press(browser, "redo-dialog-do")
+            wait_for(browser, lambda b: key_given() == "none", 15)
+            check("its key gone from the keyring: set up again with none typed, the program is given none", key_given() == "none", key_given())
     finally:
         server.shutdown()
