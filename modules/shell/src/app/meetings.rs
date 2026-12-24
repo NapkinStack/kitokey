@@ -579,7 +579,7 @@ pub(crate) fn meeting_models_chosen(
 #[tauri::command]
 pub(crate) fn title_saved(shell: State<'_, Shell>, name: String, title: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
-    named::write(&folder, &title).map_err(|error| title_refused(&shell, error))?;
+    named::typed(&titles_file(), &folder, &title).map_err(|error| title_refused(&shell, error))?;
     tracing::info!(given = !named::blank(&title), "shell.title_set");
     Ok(())
 }

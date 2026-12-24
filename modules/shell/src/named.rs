@@ -92,7 +92,20 @@ pub fn kept(file: &Path, folder: &Path) -> Option<String> {
 pub fn take_back(file: &Path, folder: &Path) -> io::Result<()> {
     let mine = kept(file, folder).ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no title was set aside"))?;
     write(folder, &mine)?;
+    forget(file, folder)
+}
+
+/// The name typed by the person, or emptied: the one set aside before is no longer theirs to take back.
+pub fn typed(file: &Path, folder: &Path, text: &str) -> io::Result<()> {
+    write(folder, text)?;
+    forget(file, folder)
+}
+
+fn forget(file: &Path, folder: &Path) -> io::Result<()> {
     let mut all = beside::read::<String>(file);
-    all.retain(|name, _| folder.with_file_name(name).is_dir() && *name != beside::meeting(folder));
+    if all.remove(&beside::meeting(folder)).is_none() {
+        return Ok(());
+    }
+    all.retain(|name, _| folder.with_file_name(name).is_dir());
     beside::write(file, &all)
 }

@@ -3,7 +3,7 @@
 use std::{fs, io::ErrorKind};
 
 use kitokey_shell::{
-    named::{FILE, MOST, kept, offered, read, suggest, take_back, within, write},
+    named::{FILE, MOST, kept, offered, read, suggest, take_back, typed, within, write},
     sessions,
 };
 
@@ -226,16 +226,29 @@ fn a_title_kept_is_of_its_meeting_alone_and_a_name_typed_since_ends_it() {
         write(dir, name).unwrap();
         suggest(&file, dir).unwrap();
     }
-    write(&dirs[0], "Tapé").unwrap();
+    typed(&file, &dirs[0], "Tapé").unwrap();
     assert_eq!(kept(&file, &dirs[0]), None, "named by hand since: nothing to take back");
     assert_eq!(take_back(&file, &dirs[0]).unwrap_err().kind(), ErrorKind::NotFound);
     assert_eq!(read(&dirs[0]).as_deref(), Some("Tapé"));
+    typed(&file, &dirs[0], "").unwrap();
+    assert_eq!(kept(&file, &dirs[0]), None, "emptied since: the older one does not come back");
     assert_eq!(kept(&file, &dirs[1]).as_deref(), Some("Deux"));
     fs::remove_dir_all(&dirs[2]).unwrap();
     take_back(&file, &dirs[1]).unwrap();
     assert!(
         !fs::read_to_string(&file).unwrap().contains("Trois"),
         "a meeting deleted leaves no title"
+    );
+    write(&dirs[1], "").unwrap();
+    assert_eq!(kept(&file, &dirs[1]), None, "taken back: no longer kept");
+    write(&dirs[1], "Quatre").unwrap();
+    suggest(&file, &dirs[1]).unwrap();
+    fs::remove_dir_all(&dirs[1]).unwrap();
+    write(&dirs[0], "Cinq").unwrap();
+    suggest(&file, &dirs[0]).unwrap();
+    assert!(
+        !fs::read_to_string(&file).unwrap().contains("Quatre"),
+        "nor when another is set aside"
     );
 }
 
