@@ -9,7 +9,7 @@ deliverables:
   - id: D202
     title: "After a call, one tap gives the number of people who spoke, and the meeting's lines show « Voix 1 », « Voix 2 »"
     module: shell
-    state: ready          # back from cycle 18 (deferred at its early closure, 2026-12-18) under its id, criteria unchanged; part (a) in #1722, part (b) on its branch, merged first
+    state: accepted          # back from cycle 18 (deferred at its early closure, 2026-12-18) under its id, criteria unchanged; part (a) in #1722, part (b) on its branch, merged first
     acceptance:
       - "Given a recording just ended whose call's track holds a segment and whose voices step is on, when the window shows the meeting, then it asks once, without blocking anything, how many people spoke (1, 2, 3, 4, 5 or more), the answer kept with the meeting and changeable later from the meeting's page; ignored, nothing is split and the lines keep « Les autres »; held by the e2e"
       - "Given a `voices.json` read as D200 says, when the meeting's page draws the lines of the call's track, then each shows its voice as « Voix 1 », « Voix 2 »… in both languages, and naming one voice names all its lines (D113); held by the e2e with a fake voices step"
@@ -18,13 +18,13 @@ deliverables:
   - id: D208
     title: "« À propos » opens the components' licences shipped with Kitokey, with no network"
     module: shell
-    state: ready          # back from cycle 18 (deferred at its early closure, 2026-12-18) under its id; its criterion amended by #1720 (#1716); #1720, merged first
+    state: accepted          # back from cycle 18 (deferred at its early closure, 2026-12-18) under its id; its criterion amended by #1720 (#1716); #1720, merged first
     acceptance:
       - "Given Kitokey installed from its package on Linux (`/usr/share/licenses/kitokey/`), macOS (`Contents/Resources/`) or Windows (the notices `windows/notices.py` lays), when « Licences des composants » is pressed, then the shell opens the notice installed beside it, and the GitHub address only when none is found (a build run from the tree); held by the shell's tests on each layout, the paths as modules/install's README lays them; closes #1331"
   - id: D130
     title: "The formats a summary is written in are managed in Settings: made, duplicated, renamed, changed, deleted, the built-in ones hidden only, one the default"
     module: shell
-    state: ready          # back from cycle 18 (deferred at its early closure, 2026-12-18) under its id, criteria unchanged; part 1 in #1719, part 2 on its branch, merged first
+    state: accepted          # back from cycle 18 (deferred at its early closure, 2026-12-18) under its id, criteria unchanged; part 1 in #1719, part 2 on its branch, merged first
     acceptance:
       - "Given the shell's commands for the formats, when each change `formats.rs` keeps is asked (made, duplicated, renamed, changed, deleted, hidden, shown again, made the default), then it is written to the settings file, read back after a restart, and `formats_offered` returns it at once; a change `formats::Refused` refuses returns its reason and changes nothing; held by the shell's tests, red on main today (no command changes a format)"
       - "Given Settings' « Écoute et rédaction » tab, when it opens, then a « Formats » section lists the six built-in formats and the person's own in the order « Refaire… » offers them, the default marked, a hidden built-in one shown as hidden; with no format of their own, it says in one line what a format is and offers to make one; held by the e2e, red on main today"
@@ -35,14 +35,14 @@ deliverables:
   - id: D218
     title: "Spike: how do Kitokey's screens look once it gets ready by itself and chooses an engine one way, drawn once and accepted before anything is built?"
     module: null
-    state: ready
+    state: accepted
     acceptance:
       - "Given PDR-0012, PDR-0013, ADR-0025 and the decider's review of 2026-12-18, when the mock-up is made, then `docs/project/drawings/D218-kitokey-ready-by-itself/` holds, dated, its `board.html` (reading the shell's `ui/tokens.css` and `ui/components.css`) and a picture per screen in both themes, in French and English where the screen has words: Settings › Engines with its three blocks (transcription, voices, minutes); the minutes' model in two steps; « Refaire… »; the first run's three screens with the « Direction 1 » illustration; the download control (to fetch, fetching, cancelled, failed, on disk, deleted after a confirmation) and the sidebar while models arrive; a service « To set up »; the steps' progress after a recording; the recording bar; each with the states `ux.md` names that apply"
       - "Given the mock-up, when the decider reads it, then their answer is recorded in the pull request that freezes it, accepted or amended, before any deliverable that draws a screen is built; what they accept becomes those deliverables' layout, each citing the screen it builds; held by that answer"
   - id: D219
     title: "Kitokey writes the minutes on this computer with its own engine only: nothing of the shell looks for, prefers, installs or names Ollama"
     module: shell
-    state: ready
+    state: accepted
     issues: ["#1460"]
     acceptance:
       - "Given an Ollama answering on 127.0.0.1:11434 with a model, and no server named in Settings, when a meeting's minutes are written on this computer, then `kitokey-llm` writes them and no request reaches port 11434; held by the shell's e2e (DQ) with a fake Ollama listening on the port `KITOKEY_OLLAMA` names and on 127.0.0.1:11434 when that port is free, red on main today"  # amended 2026-12-18 by D219's author: a running window is what prefers an engine, so the e2e holds it, not a unit test
@@ -52,7 +52,7 @@ deliverables:
   - id: D220
     title: "Kitokey's own writer answers Kitokey only: a key drawn at each launch"
     module: shell
-    state: ready
+    state: accepted
     issues: ["#1441"]
     acceptance:
       - "Given `kitokey-llm` started by the shell, when a request reaches it without that launch's key, then it is refused, `/health` alone answering, and `summary`, given the key, writes the minutes; held by the shell's tests against a stand-in that applies llama.cpp's key check, red on main today, and the sheet's explored row against the built `kitokey-llm`"  # amended 2026-12-18 by D220's author: the built server is not on the test machines
@@ -60,7 +60,7 @@ deliverables:
   - id: D221
     title: "The default models arrive by themselves at the first start, and the list of models is read again when Settings opens, an older one refused"
     module: shell
-    state: ready
+    state: accepted
     issues: ["#826"]
     acceptance:
       - "Given a first start with no model on disk, when the first screen (D218) is shown, then it says the total size to download and its primary button is « Download (x GB) », on the three systems; pressed once, the default transcription model, the « Recommended » minutes model and the voices' files are fetched in the background, from the signing worker then R2, Hugging Face when they refuse (D192), each kept only whole with the signed list's SHA-256, and a recording can start and end meanwhile; nothing else on that screen changes; held by the shell's tests against a local fake host, and the e2e"  # amended 2026-12-19, decided by the decider on the coordinator's recommendation: App Store Review Guidelines 4.2.3(ii), https://developer.apple.com/app-store/review/guidelines/, asks an app that downloads resources at initial launch to disclose the size and prompt first
@@ -70,7 +70,7 @@ deliverables:
   - id: D222
     title: "A model's download is one control that becomes its own progress and can be cancelled, a model on disk can be deleted, no host is shown, and a service not set up says « To set up »"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given a model to fetch, when it is drawn and fetched, then the control is D218's accepted one: its verb and pictogram with the size beside; pressed, the same box shows the progress in percent and size, with « Cancel »; announced as a progress bar; no host, address or file name on the screen; held by the e2e, its shots beside D218's in the pull request"
       - "Given a model on disk, when « Delete » is pressed, then a confirmation opens, « Cancel » focused, its button destructive (PDR-0008); confirmed, the file leaves the disk; the model in use says first that « Recommended » takes its place; held by the e2e and the shell's tests"
@@ -79,7 +79,7 @@ deliverables:
   - id: D223
     title: "Settings › Engines draws transcription, voices and minutes the same way: two cards, « On this computer » or « Online service or your server », the model inside"
     module: shell
-    state: ready
+    state: accepted
     issues: ["#975"]
     acceptance:
       - "Given Settings › Engines, when it opens, then its three blocks are D218's accepted screen: two cards each for the transcription and the minutes, « On this computer » checked by default with its model menu opening on « Recommended »; the installed model said once; no minutes model in the transcription's block; the voices' block drawn like the two others, with « On this computer » alone until D239 is delivered; no « Refresh list » button; an address or a model's id only under « Advanced »; held by the e2e, its shots beside D218's, red on main today"
@@ -89,7 +89,7 @@ deliverables:
   - id: D224
     title: "The minutes' model is chosen in two steps: where, then 3 to 5 model cards, every other model in a list, none made for code"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given `modules/shell/registry/models.json`, when it is read, then it holds the curated minutes models, on this computer and for each service Settings offers, each with its size, its speed and its quality as keys whose sentences are in `words.rs`, one recommended per place; the registry's tests refuse an entry without them; `providers::RECOMMENDED` is gone from the code; held by `tests/registry.rs`"
       - "Given « Change model » in Settings' minutes block, when it is pressed, then D218's accepted cards step shows 3 to 5 cards with name, size, speed, quality and one « Recommended », and « Other models » lists the rest of what the engine offers, no model whose id names code (`code`, `coder`) among them; held by the e2e with a fake service listing twenty models, three of them for code, red on main today"
@@ -97,7 +97,7 @@ deliverables:
   - id: D225
     title: "« Refaire… » offers the same two cards, the meeting's model selected, and never asks an address or a key"
     module: shell
-    state: ready
+    state: accepted
     issues: ["#969"]
     acceptance:
       - "Given a meeting's « Refaire… », when it opens, then it is D218's accepted screen: the two cards of PDR-0012, the meeting's engine and model selected, « Default » on the one Settings use; « Change model » opens D224's cards; no field takes an address or a key, and « Add a service… » opens Settings at the engine and comes back with the service offered; held by the e2e, red on main today"
@@ -106,14 +106,14 @@ deliverables:
   - id: D226
     title: "« Recommended » is chosen for the machine: a computer with less memory gets a smaller minutes model of the signed list"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given the signed list, when it is read, then each minutes model on this computer says the memory it needs; given a computer reporting less than Qwen3-8B's entry needs, « Recommended » is the smaller entry, and it is what the first start fetches (D221); held by the shell's tests, the memory stood in"
       - "Given the signed list, when it is read, then it holds three minutes models on this computer, Qwen3-4B, Qwen3-8B and Qwen3-14B (Q4_K_M, from Qwen's official repositories) — save one with a known defect of quality, seen in a run or reported, that does not depend on the computer, and the pull request then says so —, each with its bytes and SHA-256 read at the source and the memory it needs, calculated in writing (weights, context, margin); Qwen3-8B is « Recommended », and Qwen3-4B where the computer reports less memory than Qwen3-8B needs; held by the registry's tests, the memory stood in"  # amended 2026-12-22, decided by the decider: a measure on one machine no longer rules out a proven model
   - id: D227
     title: "The first run is three screens, each skippable: the promise while the models arrive, the sound checked by itself, ready"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given a first start, when the first run opens, then it is D218's accepted three screens: the first starts the downloads by its button « Download (x GB) », their total size said first and nothing fetched before it is pressed (D221), or is skipped without them, and says, in positive words, that recording already works; no screen asks an engine, a confidentiality, a sharing or an after-a-recording question, nor shows a host, an address or a model's id; held by the e2e, red on main today"  # amended 2026-12-21, on the coordinator's word, so that it says what D221's criterion 1, as amended 2026-12-19, says; approved with D221's pull request
       - "Given the sound screen, when both meters have moved, then the check is done without a button pressed and the next is « Continue »; one silent, it says which and lets the person go on; held by the e2e with the recorder's stand-in"
@@ -123,7 +123,7 @@ deliverables:
   - id: D228
     title: "The first run's illustration is « Direction 1 », in the app's own voice colours, and « Les autres » wears one colour everywhere"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given the first screen, when its illustration is drawn, then it is D218's accepted « Direction 1 »: two voices' sound bars and a document marked K, its colours read from `--color-voice-you` and `--color-voice-others` in both themes, no colour value of its own; held by `tests/look.rs`, which reads its rules"
       - "Given its animation, when the screen shows, then it stops within 5 s (WCAG 2.2.2), does not move under `prefers-reduced-motion`, and moves nothing else on arrival; held by the e2e, reduced motion emulated, and the layout audit"
@@ -131,14 +131,14 @@ deliverables:
   - id: D229
     title: "Windows testers install Kitokey from the Microsoft Store's private audience: a release builds the package Partner Center takes and keeps it with the release"
     module: install
-    state: ready
+    state: accepted
     acceptance:
       - "Given a release (a tag, or `workflow_dispatch` naming one), when `windows-app.yml` runs, then it builds the MSIX with Partner Center's identity (D102), its version the release's with a fourth part 0, and attaches it with the certification kit's report to the GitHub release, not as a 7-day artefact; held by CI's Windows job, its run linked in the pull request"
       - "Given `docs/store/private-audience-test.md`, when it is read, then it says what a tester does with this cycle's build: sign in with the personal Microsoft account whose address the decider added (a work or school account cannot), install from the private link, record a call, get the minutes with nothing else to install, and answer in the issue it names; held by the sheet's scenario that reads it"
   - id: D134
     title: "The macOS app is built for the Mac App Store: sandboxed, its entitlements each with its reason, signed for distribution and uploaded by CI — the chain proven today without the account, the upload waiting on it"
     module: install
-    state: ready          # back from cycle 13 (deferred) under its id, criteria unchanged, on the decider's word of 2026-12-18: Windows and macOS in this cycle for testers
+    state: accepted          # back from cycle 13 (deferred) under its id, criteria unchanged, on the decider's word of 2026-12-18: Windows and macOS in this cycle for testers
     acceptance:
       - "Given CI's macOS job, when `macos-app.yml` builds the app, then it is sandboxed with the entitlements of a file of the repository — `com.apple.security.app-sandbox`, `com.apple.security.device.audio-input`, `com.apple.security.network.client`, and no other unless its reason is written —, each with its reason beside it, `codesign -d --entitlements :-` shows exactly those, and its `Info.plist` carries the microphone's and the system sound's usage sentences in Kitokey's words; held by CI's macOS job"
       - "Given the sandboxed app, when it starts on CI's runner, then its process lives 10 s without a crash and its helper programs start inside the sandbox; the microphone and the system's sound actually recorded by Kitokey in the sandbox are a person's, on the TestFlight build (*What needs a person*); held by CI's macOS job"
@@ -146,21 +146,21 @@ deliverables:
   - id: D140
     title: "The macOS app is submitted to the Mac App Store from CI: its package, its listing and its review notes, on TestFlight first"
     module: install
-    state: ready          # back from cycle 13 (deferred) under its id, criteria unchanged, on the decider's word of 2026-12-18: Windows and macOS in this cycle for testers
+    state: deferred       # at the closure: TestFlight waits on Apple's account and App Store Connect's key; back in cycle 20 under its id, criteria unchanged
     acceptance:
       - "Given a build D134 uploaded to App Store Connect, when App Store Connect has processed it, then CI's release job offers it on TestFlight to the internal testers, its build number with the commit in the run's summary; without App Store Connect's API key, the step is named as not run and why; held by CI's macOS job"
       - "Given the listing, when it is made, then its screenshots are D137's views at the sizes App Store Connect asks for the Mac, in French and English, and its review notes say why the transcription models are downloaded after installation and that Kitokey works without Ollama (2.4.5 iv, 4.2.3 i); held by a test of the listing's files"
   - id: D230
     title: "The recording bar is a pill: icon buttons of 32 px, one filled Stop, an opaque surface with a soft shadow"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given the recording bar, when it is drawn, then it is D218's accepted bar: a pill whose radius is half its height, icon buttons of 32 px each with its tooltip (D207) and its accessible name, one primary action filled, « Stop » (D206), an opaque surface and a soft shadow from the design system's tokens, no transparency; held by `tests/look.rs` (no value outside the tokens) and the e2e's shots beside D218's"
       - "Given the change, when the styles are read, then the bar's rules live in `components.css`, the former ones in `window.css` deleted; axe-core finds no violation, its text 4.5:1 against its surface in both themes; held by `tests/look.rs` and the e2e"
   - id: D231
     title: "On Windows and macOS the bar opens where it was left, on a screen, kept by Tauri's window-state plugin"
     module: shell
-    state: ready
+    state: accepted
     issues: ["#749"]
     acceptance:
       - "Given the bar moved on Windows or macOS, when Kitokey starts again, then it opens at that place, restored by `tauri-plugin-window-state` for the small window alone, its prior art and its licence and advisories in the pull request (`security.md`, a new dependency); `bar_at`, `bar_moved` and `on_a_screen` are deleted; held by the shell's tests on the Windows and macOS runners"
@@ -168,20 +168,20 @@ deliverables:
   - id: D232
     title: "The steps after a recording show as D218 drew them, each named, with the time left"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given a recording ended, when the steps run, then the progress is D218's accepted screen: each step named — transcription, voices, minutes — with its pictogram, a check and the word once done, no logo, and the time left once a step has run 10 s; held by the e2e with fake steps, its shots beside D218's"
   - id: D233
     title: "No source file of the shell grows past 1000 lines, and the ones past it today only shrink"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given `modules/shell`'s `src`, `ui`, `scripts` and `tests` sources, when the module's tests run, then each file is at most 1000 lines, but for the files a committed baseline names with their count of the day; a new file over 1000, or a named file over its count, fails; a named file under its count fails until its line is lowered or removed, so the list only shrinks, as ESLint's bulk suppressions do (pylint's `max-module-lines` default, 1000); held by a test of the shell, red on a stand-in file of 1001 lines"
       - "Given the layout the split follows, when `modules/shell/AGENTS.md` is read, then its internal conventions say it: one folder per area (`src/app/`, `src/words/`, `ui/window/`, `scripts/e2e/`), each file named after the screen or the responsibility it holds, none under about 100 lines, no catch-all such as `utils`; held by the review"
   - id: D234
     title: "The window's end-to-end scenarios live in one file per screen, the runner alone in `e2e_window.py`, the suite unchanged"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given the split, when `scripts/e2e_only.py --asked` and `scripts/e2e_shards.py` run at main and at the head, then they give the same scenario names in the same order and the same shards; held by both outputs in the pull request and `tests/e2e_only.rs`, `tests/e2e_shards.rs`"
       - "Given a scenario or a helper moved to `scripts/e2e/`, when the diff is read with `git diff --color-moved`, then its lines are moved, not changed, but for imports and the paths the shell's tests read; the tests that run top-level names of `e2e_window.py` (`e2e_left`, `e2e_sections`, `e2e_ports`, `e2e_themed`, `e2e_entered`, `e2e_volume`, `e2e_tray`, `e2e_played`) read them where they now live; held by the shell's tests and the full end-to-end run green at the head"
@@ -189,7 +189,7 @@ deliverables:
   - id: D235
     title: "The window's script is one classic script per screen, loaded in order, the page unchanged"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given `ui/window.js` split into `ui/window/<screen>.js` (settings, meeting, bar, search, player, dialogs, gallery…), when `ui/index.html` loads them, then they are classic `defer` scripts in a fixed order sharing one scope, as `engines.js` and `first-run.js` are — not ES modules, which would hide the functions the end-to-end suite calls; held by the full end-to-end run and axe-core green at the head"
       - "Given the tests that read `ui/window.js` by path (`formats`, `model_said`, `meter`, `silence`, `words`, `look`, `toast`), when they run, then they read the files that now hold what they check, `silence` reading every script of the page; and the module's check runs `node --check` on every script of `ui/`, `first-run.js` included; held by the shell's tests and its check"
@@ -197,21 +197,21 @@ deliverables:
   - id: D236
     title: "`main.rs` holds the start alone, the commands one file per area, their names unchanged"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given `src/main.rs`, when it is split, then the commands and their helpers live in `src/app/<area>.rs` (windows, meetings, minutes, settings, recording, models…), registered by path in `generate_handler!` with the same names, so no `invoke` of the page changes; `main.rs` keeps the start and the shared state; held by `cargo test`, clippy and the full end-to-end run green at the head"
       - "Given the tests that read `src/main.rs` as text (`main_thread`, `voices_wired`, `bar`, `canvas`), when they run, then they read the files that now hold their functions, the callers' search covering all of them; held by the shell's tests"
   - id: D237
     title: "The sentences live in one file per topic, each sentence and its key unchanged"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given `src/words.rs` split into `src/words/` by topic (notices and menu, the window, failures, minutes and downloads) and re-exported by `pub use`, when the page's words and every sentence are produced in English and French, then each public function's output is byte for byte that of main, and `words::window` gives the same keys with the same values in each language, key order free to change; held by a comparison of `words::window`'s JSON as a map and of each public function's output at main and at the head, in the pull request, and the shell's tests"
       - "Given `tests/words.rs`, which reads `src/words.rs` as text, when it runs, then it reads every file of `src/words/` with the same rules (the voice guide, `NOT_SAID`, `WITHOUT_COMMENT`); held by the shell's tests"
   - id: D238
     title: "The voices can be told apart by an online service, pyannoteAI, behind the interface the local engine uses, the contract unchanged"
     module: transcription
-    state: ready          # entered 2026-12-22, decided by the decider, as a choice of the person's; delivered (#1822), its engine then replaced by D240
+    state: accepted          # entered 2026-12-22, decided by the decider, as a choice of the person's; delivered (#1822), its engine then replaced by D240
     acceptance:
       - "Given a meeting whose `voices.json` holds a number of 2 or more, when the voices step runs with the service's address and model, its key read from the environment as transcription's is (ADR-0013), then the service is asked for that number of voices, its turns go through the one alignment, and `voices.json` is valid `voices/v1` naming the service and its model; `transcript.jsonl` is the same byte for byte and no file of `contracts/voices/v1` changes; held by the module's tests against a fake service, red on main today"
       - "Given every request the fake service and its upload address received, when they are read, then they hold the call's track and the number of voices alone: no sound of the microphone's track, no name, title, context, transcript nor folder name; the key goes to the service's address only, never to the upload address, a file or a log; an address without TLS is refused unless it is this computer's; held by the module's tests"
@@ -221,7 +221,7 @@ deliverables:
   - id: D239
     title: "Settings › Engines offers an online service or the person's own server for the voices, its warning read first, its key in the system's keyring"
     module: shell
-    state: ready          # entered 2026-12-22, rewritten the same day, decided by the decider: any service, as transcription's; after D223 and D240
+    state: accepted          # entered 2026-12-22, rewritten the same day, decided by the decider: any service, as transcription's; after D223 and D240
     acceptance:
       - "Given Settings' voices block, when it opens, then its second card is D218's board 1, « Online service or your server », but for one sentence — « Only the sound leaves. » says that it is the call's sound, never the microphone's —, and it is set up in board 10's form: OpenRouter, Mistral or an address of the person's own (HTTPS, or this computer's), a key, optional at an address of their own, and a model — of those OpenRouter lists as telling voices, of those Kitokey names for Mistral, or typed; « Check and save » runs D240's trial first, and a trial that fails keeps nothing and says why in the form, « this model tells no voices: choose another » among the reasons; « On this computer » is still checked by default and the card says « To set up » while no service is saved; held by the e2e with a fake service, its shots beside D218's, red on main today"
       - "Given a service not agreed to yet, when it is saved, then before the choice takes effect and anything of a meeting is sent, a warning names the address the call's sound goes to and says that this sound is the other participants' voices, sent with the number of voices where the service takes it, never the microphone's sound nor a name; that OpenRouter, when it is the one chosen, passes the sound on to the company that runs the model; and that how long the sound is kept, in which country, and whether it trains the service's models are the service's own terms, which Kitokey cannot promise; declined, the voices stay told on this computer and no request holds a sound; another address asks again, one of this computer asks nothing (ADR-0013); held by the e2e and by `tests/words.rs` in both languages"
@@ -235,7 +235,7 @@ deliverables:
   - id: D240
     title: "The voices can be told by any service that answers transcription's route with its voices, at the address, the key and the model the person gave; pyannoteAI's engine goes"
     module: transcription
-    state: ready          # entered 2026-12-22, decided by the decider: replaces the engine D238 delivered; after D244, before D239
+    state: accepted          # entered 2026-12-22, decided by the decider: replaces the engine D238 delivered; after D244, before D239
     acceptance:
       - "Given a meeting whose `voices.json` holds a number of 2 or more, when the voices step runs with a service's address and model, its key, if any, read from the environment as transcription's is (ADR-0013), then one request asks for the voices at `<address>/audio/transcriptions`, and its turns go through the one alignment into a valid `voices/v1` naming the service's host and model, whether the voices come on `words[]` alone, on `segments[]` or on `speaker_segments[]`, as `speaker` or `speaker_id`, a number or a text; words, or segments, of one voice that follow each other within 0.8 s are one turn, so that a line takes the voice that covers it most and not that of its longest word; `transcript.jsonl` is the same byte for byte and no file of `contracts/voices/v1` changes; held by the module's tests against a fake service answering each shape, red on main today"
       - "Given the request the fake service received, when it is read, then it holds the call's track alone, as one FLAC that reads back to the same 16-bit samples (one WAV at Mistral's address, whose pages do not say that it takes FLAC), the model, and the fields that ask for voices — Mistral's own at Mistral's address, OpenRouter's at any other —, with the number of voices only at an address whose documentation takes it; no sound of the microphone's track, no name, title, context, language, transcript, folder name nor sample of a known voice; a number of 1 sends nothing; the key is in the request's header and in no file or log; an address without TLS is refused unless it is this computer's, and a redirect is not followed; held by the module's tests"
@@ -247,7 +247,7 @@ deliverables:
   - id: D241
     title: "A model is changed by the signed list alone: the list is kept, it rules every step, and a model that leaves it serves until its replacement is here"
     module: shell
-    state: ready          # entered 2026-12-22, decided by the decider: changing a model must be quick; after D243, and after D223 to D226 are merged
+    state: accepted          # entered 2026-12-22, decided by the decider: changing a model must be quick; after D243, and after D223 to D226 are merged
     acceptance:
       - "Given a newer signed list taken when Settings opens, when Kitokey is quit and started again with no network, then that list, kept on disk with its signature and verified again before it is read, rules the minutes', the voices' and the online models as it does Whisper's; when the kept list is missing, altered or does not read, or when the list shipped with an update was signed later, the shipped one rules; an older list is still refused (D221); held by the shell's tests with a test key, red on main today"
       - "Given a minutes model of the list on this computer, when `kitokey-llm` is started with it, then it is started for one request at a time, with that entry's own `context`, `sampling` and `reasoning` when it has them, and as today when it has none; an entry whose `engine` asks for a later llama.cpp than the one installed is neither offered nor recommended, and the rest of the list is kept; held by the shell's tests with a stand-in engine, red on main today"
@@ -267,13 +267,13 @@ deliverables:
   - id: D243
     title: "Qwen3's own settings are sent to Qwen3 alone, so that a later Qwen takes those the list gives"
     module: summary
-    state: ready          # entered 2026-12-22, the coordinator's proposal, to confirm: the one part of D241 outside the shell; before D241
+    state: accepted          # entered 2026-12-22, the coordinator's proposal, to confirm: the one part of D241 outside the shell; before D241
     acceptance:
       - "Given an engine of this computer asked with a model named `Qwen3.5-4B-Q4_K_M.gguf` or `qwen3.5:4b`, when the request is read, then it holds none of the sampling values Qwen gives for Qwen3; with `Qwen3-8B-Q4_K_M.gguf` or `qwen3:8b`, it holds them as today; held by `tests/shaped.rs`, red on main today for the first two"
   - id: D244
     title: "Transcription's release leaves the voices' program for each system a package is made for, tried there, with what it owes, and needs no network once its sources are fetched"
     module: transcription
-    state: ready          # entered 2026-12-22, the coordinator's proposal, to confirm: a defect found that day that blocks the next release; before D240 and D245
+    state: accepted          # entered 2026-12-22, the coordinator's proposal, to confirm: a defect found that day that blocks the next release; before D240 and D245
     acceptance:
       - "Given Fedora 44 or Ubuntu 24.04, built in that system's container, or a Mac or Windows, built on the machine itself, when transcription is released, then its folder of `dist/` holds `kitokey-voices` beside `kitokey-transcription`, it says the version it was built for, and it links that system's own libraries alone; held by the release itself, which ends by running the program it leaves, on that system, on a meeting and models that do not exist, and fails unless the refusal is sherpa-onnx's own, as `voices/tests/binding.rs` reads it; red on main today"
       - "Given a tree where one script of the module has fetched what its build takes beyond its crates, each file's SHA-256 the one the repository records, when the module is released there with its crates vendored and no network, then it builds and calls no download; given a file missing or altered, it fails and names it; held by the module's tests, `curl` stood in by a program that fails, red on main today"
@@ -281,7 +281,7 @@ deliverables:
   - id: D245
     title: "Every package ships the voices' program, signed and sandboxed on a Mac as the other helpers, built offline where the others are, and no package can miss a program the shell starts"
     module: install
-    state: ready          # entered 2026-12-22, the coordinator's proposal, to confirm: with D244, blocks the next release; after D244, before #1823 and D242
+    state: accepted          # entered 2026-12-22, the coordinator's proposal, to confirm: with D244, blocks the next release; after D244, before #1823 and D242
     acceptance:
       - "Given a package being made, of any of the formats, when the shell's built program names a program of Kitokey's that the package does not hold, then no package is made and the message names it; a name that is no program, or a program of another system alone, is listed with its reason, and any other is refused; held by `scripts/test.sh` on a stand-in shell that names an absent program, and by each package's own making; red on main today, on `kitokey-voices`"
       - "Given the .deb installed on Ubuntu 24.04, the rpm on Fedora 44, the Mac's app and Windows' zip, when `kitokey-voices` is run from each on a meeting and models that do not exist, then it answers with sherpa-onnx's own refusal, and it finds every library; the MSIX holds the same file; in the Mac's app it is signed with `helpers.entitlements` and links macOS' own libraries alone; held by `scripts/e2e.sh` given the package and by the jobs `Ubuntu app`, `macOS app` and `Windows app`, the rpm's run by the author since no job makes one; red on main today"
@@ -291,12 +291,11 @@ deliverables:
   - id: D246
     title: "Settings' menu and the window's sidebar are drawn as D218's boards draw them: the menu in a column on the left, « Record » and « Settings » in words"
     module: shell
-    state: ready          # entered 2026-12-22, decided by the decider: the mock-up is followed for the window's frame too; after D225, before the stores' last shots
+    state: ready          # entered 2026-12-22, decided by the decider: the mock-up is followed for the window's frame too; after D225, before the stores' last shots; amended 2026-12-24, decided by the decider: its fourth criterion, the stores' shots made once, becomes cycle 20's D258
     acceptance:
       - "Given Settings in a window 1,280 px wide, when it opens, then its tabs are a column on the left of the pane, in the order of D218's board 1, the open one marked as there; given the window at its smallest width, 420 px, they are a row above the pane and none is cut; every tab, field and sentence of today is still reached; held by the e2e, which reads their places at both widths, red on main today"
       - "Given the sidebar, when it is drawn, then its button says « Record » (« Enregistrer ») with a microphone, its search « Search meetings » (« Chercher une réunion »), and Settings is named in words at its foot; the space used and the bar's button, which the boards do not draw, stay; while a recording runs the button stops it, as today; held by the e2e and `tests/words.rs`, red on main today"
       - "Given both, when axe-core and the layout audit (D157) read them in both languages and both themes, then they find no violation nor overlap, and the arrows move between the tabs along the way they are drawn; held by the e2e"
-      - "Given the stores' four shots, when D223 to D225, D239, D242 and this deliverable are merged, or cut, then they are made once, in French and English, for Windows and the Mac, and until then a pull request makes one again only when a test of the shots fails; held by the sheet, and the decider's approval of `docs/store/`"
 ---
 
 # Cycle 19 — Kitokey ready by itself
@@ -859,6 +858,10 @@ take about 737 px where Settings' page is 720 px wide *(computed by D225's autho
 The unchecked radio of the list rows (`.choice`) joins it: measured at 1.59:1 in light and 1.88:1 in dark on 2026-12-22, it is
 raised to the 3:1 that the cards already keep (#1310). The row's own border, at 3.56:1 and 3.75:1, was enough until then.
 
+**Amended on 2026-12-24**, decided by the decider: the stores' shots, its fourth criterion, become a deliverable of their own,
+[cycle 20's D258](20-kitokey-complete-for-the-stores.md#d258-d140-d259), made once on the screens that cycle finishes. D246 is judged on its
+three other criteria.
+
 ## What needs a person
 
 | Deliverable | Who | The literal gesture |
@@ -934,6 +937,66 @@ Runtime built from their sources.
 
 ## Closure
 
-<Written at the end.>
+**Prepared on 2026-12-24, not closed yet**: the cycle stays `accepted` until D242 and #1870 are merged. Closed early, with the
+outcome **shipped**, under the decider's standing decision of 2026-10-29 that dates are estimates. The decider's approval of this
+pull request is their word for it.
 
-**Documents brought current:** <at closure>
+**To write on the day it closes**, unknown today:
+
+- [ ] D242: its record, then its state and its row below
+- [ ] D246: its record on its three criteria, then its state and its row below
+- [ ] #1870: the pull request that corrects it, and the version it is released in
+- [ ] `status`, `outcome`, `ended_on`; cycle 20's `status`, `start` and `end`
+- [ ] The sorting of the open issues, read again if one is opened or closed until then
+- [ ] The decisions due that day, by `nstack plan`: ADR-0014 and ADR-0020 are due on **2026-12-31**, if the cycle closes on that day or later
+- [ ] ADR-0025, PDR-0012 and PDR-0013, which `nstack plan` will call due because they name this cycle's testers: their own dates are
+  2027-01-31 and 2027-03-31, and no tester has answered yet. They are read on those dates *(the framer's proposal, to confirm)*
+
+**Delivered and accepted (31 of 34 on 2026-12-24)**, from their records (`nstack deliver --write-states`). Each line says only
+what the pull requests said was not proven; « a real Mac or Windows » means that nobody has looked at that screen there.
+
+| | Deliverable | Its pull requests | Not proven |
+|---|---|---|---|
+| D202 | The number of people asked, the voices on the lines | #1722, #1760 | A real call of three or more; a screen reader; the marks in a Windows contrast theme |
+| D208 | The licences opened with no network | #1720 | An installed package on each system |
+| D130 | The summaries' formats in Settings | #1719, #1751, #1757 | — |
+| D218 | The mock-up | #1749 | — |
+| D219, D220 | Kitokey's own engine alone, its key | #1752, #1753 | — |
+| D221 | The default models on one gesture, the signed list | #1796 | A real download from Kitokey's store; two mutants of the download queue survive |
+| D222 | One download control | #1806, #1813 | A real download from Kitokey's store |
+| D223, D224, D225 | Engines, model cards, « Redo… » | #1832, #1845, #1848 | A real Mac or Windows |
+| D226 | « Recommended » by the computer's memory | #1821 | — |
+| D227, D228 | The first run in three screens | #1788 | A real Mac or Windows |
+| D229 | The testers' package for Windows | #1783 | The guard on a real published release |
+| D134 | The Mac app sandboxed, signed, uploaded | #1759 | The microphone and the Mac's sound in the sandbox: a person's, on TestFlight |
+| D230, D231 | The bar, a pill that opens where it was left | #1769 | A real Mac or Windows |
+| D232 | The steps after a recording | #1770 | A screen reader |
+| D233 to D237 | The shell's files bounded, then split | #1750, #1790 | — |
+| D238 | A first online engine for the voices | #1822 | The real service; its engine was then replaced by D240 |
+| D239 | The voices by a service of one's choice | #1861 | A call to a real service |
+| D240, D244 | Any service for the voices; their program released | #1840 | A call to a real service |
+| D241 | A model changed by the list alone | #1855 (criteria 1 to 3), #1863 (4 to 6) | A real model run with an entry's own settings |
+| D243 | Qwen3's settings for Qwen3 alone | #1839 | Qwen3.5 was not run |
+| D245 | The voices' program in every package | #1858 | The voices told in the Mac's sandbox and from the installed MSIX; Copr's builders |
+| D242 | The minutes' models of the latest generation | *to write* | *to write* |
+| D246 | Settings' menu, the sidebar | #1855, #1865 | *to write*; #1876, found on 2026-12-24, is open |
+
+**D241's record is to be corrected before the closure**: it names #1863 for its six criteria, and #1855 held the first three. The
+table above is right.
+
+**Deferred (1)**: D140, back in cycle 20 under its id, its criteria unchanged.
+
+**Amended (1)**: D246. Its fourth criterion is cycle 20's D258.
+
+**The trials still owed by a person**, unless answered before the closure; none holds cycle 20: D202, a real call of three or
+more people; D239, a real service for the voices; D242, a 32 GB computer for Gemma 4 26B-A4B; D229 and D231, the testers' real
+call and the bar's place, on Windows (#482) and on a Mac (#426).
+
+**The open issues**, sorted before cycle 20 was framed: none to close. Those kept are in cycle 20's deliverables or in its *Later*.
+
+**Success criteria moved**: none recorded.
+
+**Decisions amended with this closure**: PDR-0011, decision 5 (a name proposed by Kitokey, confirmed by the person); ADR-0023,
+the voices' threshold without its limit on the processor's time.
+
+**Documents brought current:** *to complete at the closure*. Cycle 20's file, PDR-0011 and ADR-0023, by this pull request.
