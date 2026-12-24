@@ -2,9 +2,11 @@
 //!
 //!     kitokey-summary <session-folder> --provider <address> --model <name> [--structure <name> | --format <file>]
 //!     kitokey-summary --test --provider <address> --model <name>
+//!     kitokey-summary --names <session-folder> --provider <address> --model <name>
 //!
 //! The second asks the provider one sentence of its own, nothing of a meeting, and says
-//! whether the model answered: what the settings' *Tester* runs.
+//! whether the model answered: what the settings' *Tester* runs. The third proposes a name for the
+//! voices nobody named, each with the line that holds it, asks this computer alone and writes nothing.
 //!
 //! The address speaks the OpenAI protocol: a model on the machine or an online one. A key,
 //! when the provider wants one, is read from `KITOKEY_PROVIDER_KEY` and written nowhere.
@@ -24,7 +26,7 @@ use std::{
 };
 
 use kitokey_summary::{
-    JOINED, Made, Refused, Segment, Structure, TEST, format, half, in_language, joined, language_of, log, minutes_in, parts,
+    JOINED, Made, Refused, Segment, Structure, TEST, format, half, in_language, joined, language_of, log, minutes_in, naming, parts,
     provider::{Answer, Provider},
     read_transcript, reported, request_joined, request_named, request_shaped, shape, speakers, structure, write_minutes,
 };
@@ -51,6 +53,10 @@ fn main() -> ExitCode {
     let outcome = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         _ if !all_text => Err(Refused("an argument is not text".into(), None)),
         ["--test", "--provider", address, "--model", model] | ["--test", "--model", model, "--provider", address] => test(address, model),
+        ["--names", folder, ref options @ ..] if !folder.starts_with("--") => match options_of(options) {
+            Some((address, model, None, None)) => propose(Path::new(folder), address, model),
+            _ => Err(Refused(USAGE.into(), None)),
+        },
         [folder, ref options @ ..] if !folder.starts_with("--") => match options_of(options) {
             Some((address, model, None, None)) => summarise(Path::new(folder), address, model, None),
             Some((address, model, Some(name), None)) => match structure(name) {
@@ -89,10 +95,7 @@ fn test(address: &str, model: &str) -> Result<(), Refused> {
     let key = key()?;
     let provider = Provider::new(address, model, key.as_deref(), Duration::from_secs(60))?;
     info!(host = %provider.host(), model, key = key.is_some(), "summary.testing");
-    let sending = json!({ "event": "sending", "host": provider.host(), "model": provider.model(), "characters": TEST.chars().count() });
-    if writeln!(std::io::stdout(), "{sending}").is_err() {
-        return Err(Refused("nothing was sent: what is sent could not be said first".into(), None));
-    }
+    say_sending(&provider, TEST.chars().count())?;
     let asked = Instant::now();
     provider.ask(TEST)?;
     info!(milliseconds = asked.elapsed().as_millis() as u64, "summary.answered");
@@ -101,6 +104,17 @@ fn test(address: &str, model: &str) -> Result<(), Refused> {
         "{}",
         json!({ "event": "answered", "host": provider.host(), "model": provider.model() })
     );
+    Ok(())
+}
+
+/// Said before anything leaves, and after the address was read: where it goes, and how much. A model that does not run
+/// where its address says is refused before.
+fn say_sending(provider: &Provider, characters: usize) -> Result<(), Refused> {
+    provider.runs_where_it_says()?;
+    let sending = json!({ "event": "sending", "host": provider.host(), "model": provider.model(), "characters": characters });
+    if writeln!(std::io::stdout(), "{sending}").is_err() {
+        return Err(Refused("nothing was sent: what is sent could not be said first".into(), None));
+    }
     Ok(())
 }
 
@@ -118,7 +132,8 @@ fn key() -> Result<Option<String>, Refused> {
 
 /// What the program is given, said when it is given anything else.
 const USAGE: &str = "usage: kitokey-summary <session-folder> --provider <address> --model <name> [--structure <name> | --format <file>], \
-     or kitokey-summary --test --provider <address> --model <name>";
+     or kitokey-summary --test --provider <address> --model <name>, \
+     or kitokey-summary --names <session-folder> --provider <address> --model <name>";
 
 /// The minutes' options, in any order, each once: the provider, the model, and the structure or the
 /// format's file when there is one (`summarising/v1`, D111, D129).
@@ -180,21 +195,79 @@ fn answered<T>(provider: &Provider, key: Option<&str>, asked: &str, read: impl F
     }
 }
 
-fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Structure>) -> Result<(), Refused> {
-    // The making's start, for how long it took (D97): the minutes are written right after.
-    let began = Instant::now();
+/// The session's transcript, as it is written.
+fn transcript_of(folder: &Path) -> Result<String, Refused> {
     // The folder's name, never its path: the path says whose meetings and where.
     let named = folder
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
     info!(session = %named, "summary.started");
-    let transcript = fs::read_to_string(folder.join("transcript.jsonl")).map_err(|error| {
+    fs::read_to_string(folder.join("transcript.jsonl")).map_err(|error| {
         Refused(
             format!("this session has no transcript to read ({error})"),
             Some("transcript.unusable"),
         )
-    })?;
+    })
+}
+
+/// Proposes a name for each voice that nobody named, and writes nothing (D253). Each part of the meeting is asked about
+/// the voices it holds; of two names for a voice, the first is kept.
+fn propose(folder: &Path, address: &str, model: &str) -> Result<(), Refused> {
+    let key = key()?;
+    let provider = Provider::new(address, model, key.as_deref(), PATIENCE)?;
+    if provider.host() != "local" {
+        return Err(Refused(
+            "names are read on this computer alone: the provider's address is elsewhere, and nothing was sent".into(),
+            Some("settings.invalid"),
+        ));
+    }
+    let transcript = transcript_of(folder)?;
+    let segments = naming::told(read_transcript(&transcript)?, &transcript, folder);
+    let voices = naming::Voices::of(&segments, &speakers(folder));
+    info!(segments = segments.len(), voices = voices.unnamed(), "summary.read");
+    let requests: Vec<_> = parts(&segments, None).into_iter().filter_map(|part| voices.request(part)).collect();
+    let mut proposed = std::collections::BTreeMap::new();
+    if !requests.is_empty() {
+        let characters = requests.iter().map(|asked| asked.text.chars().count()).sum();
+        say_sending(&provider, characters)?;
+        info!(
+            host = "local",
+            model,
+            key = key.is_some(),
+            characters,
+            parts = requests.len(),
+            "summary.sending"
+        );
+    }
+    for asked in &requests {
+        let provider = Provider::new(address, model, key.as_deref(), PATIENCE)?.shaped(asked.shape.clone());
+        let read =
+            answered(&provider, key.as_deref(), &asked.text, |answer| voices.read(&answer.text, asked)).map_err(|why| match why {
+                // The code that has it asked again; names are not minutes (summarising/v1).
+                Refused(why, Some("answer.not_minutes")) => Refused(why, Some("provider.failed")),
+                other => other,
+            })?;
+        for (voice, name) in read {
+            proposed.entry(voice).or_insert(name);
+        }
+    }
+    info!(voices = voices.unnamed(), proposed = proposed.len(), "summary.proposed");
+    let said: serde_json::Map<_, _> = proposed
+        .into_iter()
+        .map(|(voice, (name, line))| {
+            let line = json!({ "speaker": line.speaker, "start": line.start });
+            (voice.to_string(), json!({ "name": name, "line": line }))
+        })
+        .collect();
+    let _ = writeln!(std::io::stdout(), "{}", json!({ "event": "proposed", "voices": said }));
+    Ok(())
+}
+
+fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Structure>) -> Result<(), Refused> {
+    // The making's start, for how long it took (D97): the minutes are written right after.
+    let began = Instant::now();
+    let transcript = transcript_of(folder)?;
     let segments = read_transcript(&transcript)?;
     // A context that is there and is not text is said: sent without it, the minutes would
     // claim a context they did not have.
@@ -240,11 +313,7 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     let requests: Vec<(&[Segment], String)> = parts.into_iter().map(|part| (part, asked_for(part))).collect();
     let characters: usize = requests.iter().map(|(_, asked)| asked.chars().count()).sum();
     let provider = provider.shaped(schema);
-    // Said before anything leaves, and after the address was read: where it goes, and how much.
-    let sending = json!({ "event": "sending", "host": provider.host(), "model": provider.model(), "characters": characters });
-    if writeln!(std::io::stdout(), "{sending}").is_err() {
-        return Err(Refused("nothing was sent: what is sent could not be said first".into(), None));
-    }
+    say_sending(&provider, characters)?;
     info!(host = %provider.host(), model, key = key.is_some(), characters, parts = requests.len(), "summary.sending");
     let finished = |answer: &str, usage: &serde_json::Value| {
         let cost = reported(&provider.host(), usage);

@@ -36,8 +36,9 @@ ONLY_ON = {
 def missing(system, shell, held):
     """The names in the shell's program that are neither <held> nor listed above; it must name one at least."""
     known = set(held) | set(NO_PROGRAM) | {name for name, (only, _) in ONLY_ON.items() if only != system}
-    # A name between two slashes, of either kind, is a folder: of an address, or of the machine that built it.
-    named = {name.decode() for name in re.findall(rb"(?!(?<=[/\\])kitokey-[a-z-]+[/\\])kitokey-[a-z][a-z-]*", shell)}
+    # A name between two slashes, of either kind, is a folder: of an address, or of the machine that built it, whose
+    # name may hold anything a file's does: Launchpad draws its own at random, kitokey-kUG904 (#1880).
+    named = {name.decode() for name in re.findall(rb"(?!(?<=[/\\])kitokey-[\w.-]+[/\\])kitokey-[a-z][a-z-]*", shell)}
     if not named:
         return ["(none named: this is not the shell's built program)"]
     explained = re.compile("|".join([re.escape(name) + ("" if name.endswith("-") else "(?!-)") for name in sorted(known)]

@@ -34,7 +34,7 @@ pub fn providing(answers: Vec<(&'static str, String)>) -> (String, Receiver<(Str
 
 /// A provider that says what it is when asked its version, as Ollama does; that question is handed back too.
 pub fn ollama(answers: Vec<(&'static str, String)>) -> (String, Receiver<(String, String)>) {
-    played(Some(r#"{"version":"0.12.0"}"#), answers)
+    played(Some(OLLAMA), answers)
 }
 
 /// A provider that answers its first requests with these, then takes the next one and never answers it.
@@ -43,11 +43,35 @@ pub fn then_silent(mut answers: Vec<(&'static str, String)>) -> (String, Receive
     played(None, answers)
 }
 
+/// What Ollama says of a model that this computer runs (`POST /api/show`), read of Ollama 0.40.25 on 2026-12-24.
+pub const HERE: &str = r#"{"modelfile":"FROM /m/blobs/sha256-0","details":{"parent_model":"","format":"gguf","family":"llama"},"capabilities":["completion"]}"#;
+
+/// The same of a model it was given and computes online: the fields docs.ollama.com/cloud names.
+pub const ONLINE: &str = r#"{"remote_model":"gpt-oss:120b","remote_host":"https://ollama.com:443","details":{"format":""}}"#;
+
+/// An Ollama that says this of the model it is asked about: that question and its version's are handed back too.
+pub fn ollama_showing(show: (&'static str, &'static str), answers: Vec<(&'static str, String)>) -> (String, Receiver<(String, String)>) {
+    playing(Some(OLLAMA), Some(show), answers)
+}
+
+/// What Ollama answers when asked its version.
+const OLLAMA: &str = r#"{"version":"0.12.0"}"#;
+
 /// The status of an answer that never comes.
 const SILENT: &str = "";
 
 /// `version`: what it answers to `GET /api/version`, without that taking a turn; None, 404 and not handed back.
 pub fn played(version: Option<&'static str>, answers: Vec<(&'static str, String)>) -> (String, Receiver<(String, String)>) {
+    playing(version, None, answers)
+}
+
+/// `show`: what it answers to `POST /api/show`, without that taking a turn; None, a model of this computer and not
+/// handed back.
+fn playing(
+    version: Option<&'static str>,
+    show: Option<(&'static str, &'static str)>,
+    answers: Vec<(&'static str, String)>,
+) -> (String, Receiver<(String, String)>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}/v1", listener.local_addr().unwrap());
     let (sent, received) = mpsc::channel();
@@ -72,11 +96,15 @@ pub fn played(version: Option<&'static str>, answers: Vec<(&'static str, String)
                 continue;
             }
             let asking_version = head.starts_with("GET /api/version ");
-            if !asking_version || version.is_some() {
+            let showing = head.starts_with("POST /api/show ");
+            if (!asking_version || version.is_some()) && (!showing || show.is_some()) {
                 let _ = sent.send((head, String::from_utf8_lossy(&asked).into_owned()));
             }
             let (status, body) = if asking_version {
                 version.map_or(("404 Not Found", "{}".to_string()), |version| ("200 OK", version.to_string()))
+            } else if showing {
+                let (status, body) = show.unwrap_or(("200 OK", HERE));
+                (status, body.to_string())
             } else {
                 turn += 1;
                 answers[(turn - 1).min(answers.len() - 1)].clone()
