@@ -130,7 +130,9 @@ unsafe fn engine_aborts() {
 /// Aborts as whisper.cpp does when a check of its own fails.
 #[inline(never)]
 unsafe fn engine_checks() {
-    unsafe { whisper_rs::whisper_rs_sys::ggml_abort(c"zirconium-perroquet.cpp".as_ptr(), 1, c"zirconium-perroquet".as_ptr()) }
+    unsafe { whisper_rs::whisper_rs_sys::ggml_abort(c"zirconium-perroquet.cpp".as_ptr(), 1, c"zirconium-perroquet".as_ptr()) };
+    // Not its last act: optimised, a last call takes its caller's place, and this function would not be met.
+    std::hint::black_box(());
 }
 
 /// Ends as C++ does on an exception nobody caught.
