@@ -7,7 +7,8 @@ name: PPA
 # `apt upgrade`, and a clean container installs it. The PPA is napkinstack/kitokey, owned by the
 # Launchpad team ~napkinstack; LAUNCHPAD_GPG_KEY is a secret of the environment linux-packages, which a tag v*
 # alone may ask for (#1784): a release tag without it fails at once, never a release skipped in silence.
-# A pull request changing the recipe builds it as Launchpad would, offline, and installs the result.
+# A pull request changing what the recipe uses, or the version, builds it as Launchpad would, offline, and installs
+# the result (#1880). The modules' own sources alone do not start it: 40 minutes, at the release's pull request.
 
 on:
   push:
@@ -15,6 +16,21 @@ on:
   pull_request:
     paths:
       - "modules/install/ppa/**"
+      - "modules/install/MANIFEST.yaml"
+      - "modules/install/deb/copyright"
+      - "modules/install/deb/lintian-overrides"
+      - "modules/install/llm/**"
+      - "modules/install/notices/**"
+      - "modules/install/scripts/programs.py"
+      - "LICENSE"
+      # How each module inside is built, and the version: a release's pull request is built here, before its tag.
+      - "modules/*/MANIFEST.yaml"
+      - "modules/*/scripts/release.sh"
+      - "modules/**/scripts/fetch*.sh"
+      - "modules/**/Cargo.lock"
+      - "modules/**/Cargo.toml"
+      - "modules/**/build.rs"
+      - "modules/shell/tauri.conf.json"
       - ".github/workflows/ppa.yml"
 
 permissions:
