@@ -30,6 +30,9 @@
   service is hosted, which Kitokey cannot know of an address typed by the person. What follows from it is the framer's,
   to confirm: decision 4 and the criteria on the question and on a quit, so that no meeting's sound leaves without a
   gesture on that meeting. Everything else is unchanged.
+- **Amended, 2026-12-24**: decision 5, the third line of *Out of scope* and two criteria, decided by the decider in their
+  conversation with the coordinator (cycle 20's D252, D253 and D255): Kitokey may propose a name for a voice, with the line
+  of the transcript it was read in; the person confirms it. Everything else is unchanged.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Modules affected**: `shell` (Settings, the first run, a meeting's page), `transcription` (a step that tells
   the voices of the call's lines). No contract changes: `transcript/v1` keeps `voice` and `given` as they are; the
@@ -81,8 +84,8 @@ person's explicit choice.
   decides no model.
 - **Remembering voices from one meeting to the next** (Otter, MacWhisper 16): a voiceprint is biometric data (GDPR
   art. 9); #1230 keeps none on disk. Any such feature is its own decision, by the decider.
-- **Names guessed from the platform or the words** (Granola, AssemblyAI's speaker identification): naming stays a
-  person's gesture.
+- **Names guessed from the call's platform** (Granola), or given to a voice without the person (AssemblyAI's speaker
+  identification): naming stays a person's gesture. *(Amended 2026-12-24: a name read in the words is proposed, decision 5.)*
 - **Splitting the microphone's track** (a shared room microphone): later, if a user asks.
 - **Live diarization during the call**: the voices are told apart after the call, as the minutes are written.
 
@@ -144,6 +147,11 @@ names given by a person (renamed everywhere at once). Where the market goes: loc
    service does with it; framer, to confirm.)*
 5. **Names come from a person only.** No name is ever sent to an engine as a hint. A voice is named by the person's
    gesture, one line or all its lines (D113, `given`), and kept across a redo where the line is found again (#1244).
+   *(Amended 2026-12-24)* **Kitokey may propose a name; only the person gives it.** A proposal is a name said in the
+   meeting, shown with the line it was read in; with no such line, nothing is proposed. It is read on this computer alone,
+   by the engine that writes the minutes here, never by an online service. Until the person confirms it, it is shown as
+   proposed and is in no file a name goes to, no minutes, no export and nothing sent. A name the person gave is never
+   replaced nor questioned.
 6. **Online is a warned, explicit choice.** Choosing a service says, before it is chosen, that the call's sound —
    the other participants' voices, personal data — is sent to that service, named by its address. *(Amended 2026-12-22:
    it was « named with where it is hosted ». The warning says what Kitokey knows, and that how long the sound is kept, in
@@ -192,6 +200,10 @@ applies to this engine too).
 - [ ] Given a service chosen for the voices, when it is chosen, then the warning names the address, what is
   sent, and that the service's own terms apply, before the choice is kept (amended 2026-12-22); and a meeting marked
   « Confidentielle » sends nothing
+- [ ] Given a name said in the meeting, when it is proposed for a voice, then the line it was read in is shown beside it,
+  and one gesture confirms it or sets it aside (added 2026-12-24)
+- [ ] Given a proposal nobody confirmed, when the meeting's names, its minutes, an export or a send are read, then the
+  name is in none of them, and no online service was asked for it (added 2026-12-24)
 - [ ] Given any run, when it ends, then no file under the meeting's folder or Kitokey's data holds an embedding
   (#1230), and no request to a service carries a name
 
