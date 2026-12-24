@@ -69,6 +69,10 @@ consumes:
   - contract: transcript
     version: v1
     module: transcription
+  # D253: voices.json, whose voice each line is, for the names proposed.
+  - contract: voices
+    version: v1
+    module: transcription
   # #1205: speakers.json, the names a person gave the meeting's two sides and its voices.
   - contract: session-audio
     version: v3
