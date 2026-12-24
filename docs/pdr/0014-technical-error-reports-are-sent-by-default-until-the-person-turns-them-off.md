@@ -96,8 +96,9 @@ closed list of technical fields, tests on the bytes received, and one switch.
    - the model in use, only if it is in Kitokey's signed list: a model named by the person or by a service is left out;
    - the graphics card's name and its driver's name and version, only when a program that computes on it stopped: such stops
      often come from the driver, and cannot be made again without knowing it;
-   - for a result that is wrong without an error: the step it concerns and that step's model, under the same rule; and, when the
-     person signals it (decision 8), the reasons they ticked.
+   - for a result that is wrong without an error: the step it concerns and that step's model, under the same rule;
+   - when the person signals it (decision 8): the kind `told`, the codes of the reasons they ticked, and one model for each step
+     made for that meeting, the transcript, the voices and the summary, under the same rule. A step that was not made has no line.
 
    Never a memory dump, which may hold a meeting; never the error's sentence, the language, the last steps and their durations,
    a word, a title, a name, a folder, a service, a key or the computer's name. What the sending's format itself requires is
@@ -110,10 +111,25 @@ closed list of technical fields, tests on the bytes received, and one switch.
    off.
 7. **Kitokey no longer says that nothing leaves the computer.** On its screens, in the stores, on its site, in its README and in
    the system's requests for the microphone and the sound, what it promises is said of the meetings.
-8. **A result that is plausible and wrong is signalled by the person**, from the meeting's page, « Report a problem » (decided by
-   the decider, 2026-12-24). They tick one or several reasons in a closed list, see exactly what leaves and to which host, then
-   send. There is no field to write in, and nothing of the meeting: neither its content, its title nor a name. The press sends
-   that signal alone and leaves the switch as it is, on or off. A version with no address has no such button.
+8. **A result that is plausible and wrong is signalled by the person**, « Report a problem » in the meeting's « ··· » menu
+   (decided by the decider, 2026-12-24, its boards accepted the same day). They tick one or several of seven reasons, see exactly
+   what leaves and to which host, then send:
+
+   | Code | What the person reads |
+   |---|---|
+   | `told.voices_mixed` | The voices are mixed up |
+   | `told.words_wrong` | Some words are transcribed wrongly |
+   | `told.words_missing` | The transcript is empty or incomplete |
+   | `told.summary_wrong` | The summary contains a mistake |
+   | `told.summary_incomplete` | The summary is incomplete |
+   | `told.sound_missing` | Some sound is missing |
+   | `told.screen_other` | Another problem on the screen |
+
+   There is no field to write in, and nothing of the meeting: neither its content, its title, its date nor a name. The press sends
+   that signal alone and leaves the switch as it is, on or off; with no network, it waits and leaves by itself. A version with
+   no address has no such entry in the menu.
+9. **A computer switched off makes no report**, nor one that loses its power or that a driver stops whole: Kitokey reports its own
+   end only when it starts again in the same session of the system, and what ended with the session is not taken for an error.
 
 ---
 
@@ -131,7 +147,7 @@ count, and the number of reports is bounded; a failed sending is silent, tried a
   in the bytes received
 - [ ] Given a report, when its fields are read, then they are those of decision 4 and no other, and a model that is not in
   Kitokey's signed list is not named
-- [ ] Given a problem signalled from a meeting's page, when it is sent, then what leaves is what was shown before the press, the
+- [ ] Given a problem signalled from a meeting's menu, when it is sent, then what leaves is what was shown before the press, the
   reasons are those ticked, and the switch is as it was
 - [ ] Given the version that first receives the address, when it is published, then the privacy policy, each store's
   declaration and the release notes say decision 6, and no text of Kitokey's says that nothing leaves the computer

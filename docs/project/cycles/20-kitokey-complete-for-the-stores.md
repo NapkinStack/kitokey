@@ -99,12 +99,12 @@ deliverables:
     acceptance:
       - "Given a recording the shell saw start and stop, when its transcript is complete and the sound it was made from is shorter than that recording by more than a written margin, both measured on the clock the capture uses, then one report is written with a stable kind and code, the same on the three systems, nothing is shown and nothing is made again for it; held by the shell's tests on both sides of the margin, red on main today"
       - "Given a computer that slept during the recording, a clock set to another time, a track opened late, a source that stopped for a moment, or a recording ended by a crash, when the sound is compared, then there is no report; held by the shell's tests, one for each"
-      - "Given a version with an address and a meeting's page, when « Report a problem » is pressed, then one or several reasons are ticked in a closed list, with no field to write in; what leaves is shown in full with the host, and nothing leaves before « Send »; what the server receives is what was shown, field for field; with no reason ticked, nothing can be sent; held by the e2e on a fake server, red on main today"
+      - "Given a version with an address and a meeting's page, when « Report a problem » is pressed in its « ··· » menu, then one or several of the seven reasons of `reasons.md` (the accepted board) are ticked, with no field to write in; what leaves is shown in full with the host, and nothing leaves before « Send »; what the server receives is what was shown, field for field; with no reason ticked, nothing can be sent; held by the e2e on a fake server, red on main today"
       - "Given the sending of the reports turned on or off, when a problem is signalled, then that signal alone leaves, the reports that wait stay where they are, and the switch is as it was; held by the shell's tests and the e2e"
-      - "Given a signal, when its fields are read, then they are PDR-0014's list and no other: the reasons, the steps they concern and those steps' models, only if they are in Kitokey's signed list; a meeting whose words, title, names, folder, date, length and service are marked leaves none of the marks in the bytes received; held by the shell's tests, with a model of each kind"
+      - "Given a signal, when its fields are read, then they are PDR-0014's list and no other: the kind `told`, the codes of the reasons ticked, and one model per step made for that meeting, the transcript, the voices and the summary, each only if it is in Kitokey's signed list; a meeting whose words, title, names, folder, date, length and service are marked leaves none of the marks in the bytes received; held by the shell's tests, with a model of each kind"
       - "Given a network that is absent, or a server that does not answer, when a problem is signalled, then the page says that it waits, and it leaves within D265's limits without another gesture; held by the shell's tests and the e2e"
-      - "Given a version with no address, when a meeting's page is drawn, then the button is not there and no connection is opened; held by the e2e"
-      - "Given the button and its panel, when axe-core reads them and the keyboard alone is used, then no violation is found and every action is reached, as on the accepted board; held by the e2e and the sheet"
+      - "Given a version with no address, when a meeting's « ··· » menu is opened, then « Report a problem » is not there and no connection is opened; held by the e2e"
+      - "Given the menu, « Report a problem » and its dialog, when axe-core reads them and the keyboard alone is used, then no violation is found and every action is reached, as on the accepted board; held by the e2e and the sheet"
   - id: D252
     title: "The contract of the minutes' program says how a name is proposed for a voice, with the line that shows it"
     module: contracts
@@ -244,7 +244,7 @@ flowchart LR
     Z["0 · Drawings<br/>D247"]:::free -.-> G
     A["A · Transcription<br/>D248"]:::free --> T
     A --> B["B · Services<br/>D250, D251"]:::shell
-    B --> G["G · Errors seen<br/>D261, D268"]:::shell
+    B --> G["G · Errors seen<br/>D261, then D268"]:::shell
     T["T · Native faults<br/>D267"]:::free --> G
     G --> S["S · Reports sent,<br/>wrong results<br/>D265, D269"]:::shell
     S --> D["D · The meeting's page<br/>D254, D255, D256, D257, D260"]:::shell
@@ -261,52 +261,69 @@ flowchart LR
 
 **Legend** — green: starts the first day · blue: the shell, one lot after the other · red-brown: last · an arrow: must
 be merged before · dotted: the decider's answer to the boards, given on
-2026-12-24 for F, to come for G.
+2026-12-24 for all of them.
 
 ## Lots
 
-One lot, one pull request, one sheet, one module; lot C is two, a contract being merged before what uses it. Sizes are the
-framer's estimates, in written lines; lot B's is measured, written on 2026-12-24: 1,789 lines added and 232 removed.
+One lot, one pull request, one sheet, one module; lot C is two, a contract being merged before what uses it, and a lot that
+passes the limit is cut in two or three. Sizes are written lines, added and removed, generated files apart. *First estimate* is
+the framer's. *Now* is **measured** where the code is written, on 2026-12-24, and elsewhere the estimate times 1.8, the ratio
+measured on lots A (1.7) and B (1.8, on its first estimate); T and G passed theirs by far more.
 
-| Lot | Deliverables | Module | Size | Main risk |
-|---|---|---|---|---|
-| 0 | D247 | none | drawings | A late answer to the boards of the error reports and of « Report a problem » holds G's and S's screens; the others are accepted (2026-12-24) |
-| A | D248 | transcription | 200 | No real call without the decider's key; the bench's workflow is a path the decider approves |
-| B | D250, D251 | shell | 2,021 | What may leave the computer: nothing without a gesture; over the limit, accepted as one pull request by the decider (2026-12-24) |
-| C | D252, then D253 | contracts, then summary | 150, then 500 | A right name on the wrong voice: hence the line shown |
-| T | D267 | transcription | 300 | A handler that runs in a program already broken: it writes one line, and nothing more |
-| G | D261, D268 | shell | 1,450 | A word of a meeting in a report: hence a closed list, and marked meetings in the tests; close to the limit, D268 leaves first |
-| S | D265, D269 | shell | 1,270 | A report that leaves against the person's choice: hence the bytes read on a fake server; D269 leaves first |
-| D | D254, D255, D256, D257, D260 | shell | 1,400 | It waits for B, G, S and C; about 100 lines left |
-| F | D263, D264 | shell | 1,300 | The last of the shell's lots: a late one takes its days |
-| E | D258, D140, D259, D262 | install | 700, the shots apart | Gestures of the decider's, and Apple |
-| H | D266 | site | 450 | None on the path: Kitokey ships without the address |
+| Lot | Deliverables | Module | First estimate | Now | Pull requests | Main risk |
+|---|---|---|---|---|---|---|
+| 0 | D247 | none | drawings | drawn, accepted | 1 | None left |
+| A | D248 | transcription | 200 | **344** | 1 | No real call without the decider's key; the bench's workflow is a path the decider approves |
+| B | D250, D251 | shell | 1,100 | **2,021** | 1 | What may leave the computer: nothing without a gesture; over the limit, accepted as one pull request by the decider (2026-12-24) |
+| C | D252, then D253 | contracts, then summary | 150, then 500 | about 1,200 | 2 | A right name on the wrong voice: hence the line shown |
+| T | D267 | transcription | 300 | **1,600** | 1 or 2 | A handler that runs in a program already broken: it writes one line, and nothing more; over the limit, its author measures and may cut it |
+| G | D261, D268 | shell | 1,450 | about 3,450, **1,912** of them written for D261 | 3 | A word of a meeting in a report: hence a closed list, and marked meetings in the tests |
+| S | D265, D269 | shell | 1,270 | about 2,300 | 2 | A report that leaves against the person's choice: hence the bytes read on a fake server; D269 leaves first |
+| D | D254, D255, D256, D257, D260 | shell | 1,400 | about 2,500 | 2 | It waits for B, G, S and C |
+| F | D263, D264 | shell | 1,300 | about 2,350 | 2 | The last of the shell's lots: a late one takes its days |
+| E | D258, D140, D259, D262 | install | 700, the shots apart | about 1,250 | 1 | Gestures of the decider's, and Apple |
+| H | D266 | site | 450 | about 800 | 1 | None on the path: Kitokey ships without the address |
+
+**Lot G is cut by subject**, one branch on the other, each green alone: **G1**, an error read, the store of the reports, and
+the programs Kitokey starts watched; **G2**, Kitokey's own panic, what the next start finds, the native capture and the
+« Privacy » screen; **G3**, D268, unless it fits in G2. G1 does a part of D261 and does not deliver it: G2 does. G1 measures
+1,550 lines before its cut is finished, so about 60 move to G2.
 
 **A lot holds six deliverables at most** (`lot_size`, four until this pull request; decided by the decider, 2026-12-24). What
 is read again stays the limit: 1,500 lines and 60 files. Lot B passes it at 2,021 lines
 in 41 files, #1756 already out of it (*Later*): on 2026-12-24 the decider accepted it as one pull request at that size. It
 carries the `over-budget` label, and its description the reason and this decision.
 
-**Whole end-to-end runs: five**, one for each of the shell's lots, B, G, S, D and F. A, C, E, H and T need none.
+**Whole end-to-end runs: ten**, one for each of the shell's pull requests: B, three for G, two each for S, D and F. A, C, E, H and
+T need none.
 
-**The appetite, counted again on 2026-12-24**, after D263 to D269 came in and D249 went out:
+**The appetite, counted again on 2026-12-24 with the sizes measured**:
 
-| | Before | Now |
+| | First plan | After D263 to D269 came in | Now |
+|---|---|---|---|
+| Written lines | 4,450 | about 9,700 | about 17,800 |
+| Of which the shell, one pull request after the other | 3,000 | about 7,400 | about 12,600 |
+| Whole end-to-end runs | 2 | 5 | 10 |
+
+What binds is the chain B, G1, G2, G3, S, D, F, then the shots. Of its 12,600 lines, 3,900 are written; 8,700 are not. At the
+rate this plan assumes, two to three days for 1,400 lines, those take 12 to 19 days *(an assumption: no lot of the cycle is
+merged yet)*. Two days merge B and G1, two more make the shots: **the end comes between the seventeenth and the
+twenty-third day of twenty-one.** At the fastest, four days are left; **at the slowest, the date is missed by two days**, over
+two public holidays. The count starts when the pull requests may be opened, which waits for version 1.1.1, then D242.
+
+**Decided by the decider on 2026-12-24, on the sizes of before: three weeks, to 2027-01-14, with every deliverable, lot F
+included.** Two weeks without lot F, to 2027-01-07, was the other choice, and was set aside. Should cycle 19 close on another
+day than 2026-12-24, the decider is asked the end again.
+
+**To decide by the decider, on the sizes measured** *(the framer's proposal)*:
+
+| Choice | What it gives | At the slowest |
 |---|---|---|
-| Written lines | 4,450 | about 9,700, 2.2 times as many |
-| Of which the shell, one lot after the other | 3,000 | about 7,400, 2.5 times as many |
-| Whole end-to-end runs | 2 | 5 |
+| **Keep the date; D257, D260 and D264 are written last, and leave the cycle on 2027-01-02 if lot S is not merged by then** *(recommended)* | Everything if the pace is good; else the player's speed, the dates of the other sections and the richer calendar and details go to cycle 21, about 2,150 lines and two whole runs less | The eighteenth day: three left |
+| Cut these three now | The same margin at once, and three finished boards that wait | The eighteenth day |
+| Keep everything and move the end to 2027-01-21 | Everything, the stores a week later | The twenty-third day of twenty-eight |
 
-The lines alone fit: from 2026-12-21 to 23, seventeen pull requests that add 600 lines or more were merged, nine of them the
-shell's, each within seven hours of being opened *(the forge's dates; the writing before is not counted)*. What binds is
-the chain B, G, S, D, F, then the shots. At two to three days a lot, F is merged between the tenth and the fifteenth day, the
-shots two days later: **at the slowest, the seventeenth or eighteenth day of twenty-one**, over two public holidays.
-
-**Decided by the decider on 2026-12-24: three weeks, to 2027-01-14, with every deliverable, lot F included.** The complete
-observability came in after that answer and takes one lot more from the chain. D269 came in last, about 400 lines in lot S, and
-takes no lot nor whole run more. The end still holds: three to four days are left at the slowest, enough for one lot made
-again, not for two. Two weeks without lot F, to 2027-01-07, was the other choice, and is set
-aside. Should cycle 19 close on another day than 2026-12-24, the decider is asked the end again.
+The 2,150 lines take 1,000 for D257 and D260 in lot D and half of lot F for D264: an estimate, neither is written.
 
 ## Deliverables
 
@@ -318,10 +335,9 @@ that removes a kept service (D250) among them, but for the calendar and the meet
 light theme's orange included: a brown text on a pale amber ground, the warning colour Kitokey already has, since a real
 orange would need a new colour.
 
-The boards of the error reports are the exception: accepted first, they no longer hold since the decider changed the way the
-same day (*D261, D262, D265 to D269*). They are retouched, those of « Report a problem » (D269) are added, and the screens
-of D261, D265 and D269 wait for the answer; the log does not.
-The drawing's pull request records every answer.
+The boards of the error reports, retouched after the decider changed the way the same day (*D261, D262, D265 to D269*), and those
+of « Report a problem » (D269) were **accepted by the decider on 2026-12-24**. No board waits for an answer any more: the
+screens of D261, D265 and D269 can be built. The drawing's pull request records every answer.
 
 D260 changes what the calendar offers, not its look. The fourth reason a meeting has no voices, that nobody gave their
 number, is the question the page already asks.
@@ -375,18 +391,18 @@ other program as a child and reads its error stream and its end: most rows are r
 | 5b. The window frozen | The main loop no longer answers a call | The same | The same | `frozen`, the shell | A test that holds the loop |
 | 6. The page: script error, promise refused | `page_failed`, which exists | The same | The same | `page`, file and line | A script that throws, in the e2e |
 | 6b. The page's process lost | WebKitGTK's `web-process-terminated` | WebView2's `ProcessFailed` | Tauri's `on_web_content_process_terminate` | `page_lost`, the engine, the system's reason | Linux: the process killed, in the e2e. Windows, macOS: the sheet |
-| 7. A failure before the window | A marker written first, removed at a clean end; the hook and the handler set first | The same | The same | 1 or 2, or `gone` when nothing else is known | A test that fails at each step of the start |
+| 7. A failure before the window | A marker written first, removed at a clean end; the hook and the handler set first | The same | The same | 1 or 2, or `gone` when nothing else is known and the session is the same | A test that fails at each step of the start |
 | 7b. Kitokey not loaded at all (a system library missing) | **Not covered**: no code of ours runs | **Not covered**: the store's reports (D262) | **Not covered**: the same | — | — |
 | 8. A step that failed and was handled; minutes empty or cut short among them, refused before anything is written | The contract's code; for the minutes, `answer.not_minutes` and `answer.cut_short` | The same | The same | `step`, the step, the code | Each code, by the test's stand-in programs |
 | 9. The report itself fails | A second fault in the handler ends the program; a write that fails is one line of the local log | The same | The same | Nothing, so that it never turns in a loop | A folder that cannot be written; a fault in the handler |
 | 10. A sound clearly shorter than the recording, with no error | The transcript's `duration` against the time the shell measured from start to stop, on the capture's own clock | The same | The same | `incoherent`, `sound.short` | A meeting whose tracks were cut |
-| 10b. A transcript with no segment although the tracks hold sound | **Not covered** by a check: nothing tells speech from music or a noise; the person signals it | The same | The same | The reasons ticked | The e2e |
-| 10c. A result that is plausible and wrong | **Not covered** by a check: the person signals it, « Report a problem » | The same | The same | The reasons ticked | The e2e |
+| 10b. A transcript with no segment although the tracks hold sound | **Not covered** by a check: nothing tells speech from music or a noise; the person signals it | The same | The same | `told`, `told.words_missing` | The e2e |
+| 10c. A result that is plausible and wrong | **Not covered** by a check: the person signals it, « Report a problem » | The same | The same | `told`, the codes of the reasons ticked | The e2e |
 
-Four limits are written, not hidden: a computer that loses its power looks like `gone` unless the system tells a session's end; a
-hang is said, never its cause; a driver that stops the whole computer leaves only `gone`; and an empty
-transcript is reported by nobody but the person: before the transcription Kitokey knows that there was sound, never that
-somebody spoke.
+Four limits are written, not hidden. **A computer that is switched off, or loses its power, makes no report**: the next start
+compares the session, which is this start of the system and this login, and another session is no error of Kitokey's. For the
+same reason a driver that stops the whole computer makes none either. A hang is said, never its cause. An empty transcript is reported
+by nobody but the person (`told.words_missing`): before the transcription Kitokey knows that there was sound, never that somebody spoke.
 
 **Row 10, and what must not set it off.** Kitokey has no pause. While the computer sleeps, the capture's clock stands still or its
 track is filled with zeros, according to the system, while the date goes on. So the shell compares on that same clock, never `stopped`
@@ -394,10 +410,10 @@ less `started`: a sleep and a clock set again then change both sides alike *(by 
 a gap, is filled with zeros but for 1.5 s at most a gap (`session-audio/v3`): the margin, written in the code with this source, is
 above it.
 
-**« Report a problem »** *(asked by the decider, 2026-12-24)*: the reasons proposed, which the board settles, are for the sound
-« missing or cut »; for the transcript « nothing was written », « words missing », « many wrong words », « wrong language »;
-for the voices « mixed up »,
-« wrong number »; for the minutes « something false », « something missing », « wrong language ». The person's own words are never
+**« Report a problem »** *(asked by the decider, 2026-12-24; its boards accepted the same day)*: in the meeting's « ··· » menu,
+before « Move to trash ». Seven reasons, whose list is the drawing's `reasons.md`: `told.voices_mixed`, `told.words_wrong`,
+`told.words_missing`, `told.summary_wrong`, `told.summary_incomplete`, `told.sound_missing`, `told.screen_other`. The report's kind is
+`told`; it names one signed model per step made, the voices included, and a step that was not made has no line. The person's own words are never
 asked: they would hold the meeting's.
 
 **What exists was read first**:
@@ -517,7 +533,8 @@ Sources, read 2026-12-24: [1] [transcribe.cpp's README at v0.6.0](https://github
 | Deliverable | Who | The literal gesture |
 |---|---|---|
 | this cycle | the decider | approve, on the forge, the pull request that closes cycle 19 and starts this one; it also accepts PDR-0014, which supersedes PDR-0003 for technical error reports, and amends PDR-0011, ADR-0007, ADR-0023, the charter and rule 1 of `rules/security.md` |
-| D247 | the decider | approve, on the forge, the drawing's pull request: it records the answers of 2026-12-24; before that, read the retouched boards of the error reports and those of « Report a problem » (D261, D265, D269) and answer: accepted, or what to change |
+| D247 | the decider | approve, on the forge, the drawing's pull request: it records the answers of 2026-12-24, every board accepted |
+| the end of the cycle | the decider | answer the choice of *Lots*: the date kept with D257, D260 and D264 last and cut on 2027-01-02 if needed, the three cut now, or the end moved to 2027-01-21 |
 | D266 | the decider | say « publie » for the site once the relay is merged; before a version is given the address: choose the server, then in Cloudflare, *Workers & Pages* → the site's project → *Settings*, give the relay the setting its pull request names, and approve the privacy policy that names that server |
 | D248, D251 | the decider | once both are in a test build: *Settings* → *Engines* → *Transcription* → « Online service or your server », choose Mistral, paste your key, read the warning and accept it; transcribe a meeting whose people agreed, and say to the coordinator whether the lines carry their times |
 | D259 | the decider | in the repository's *Settings* → *Environments*, create the environments the pull request names, limit each to `main` and to `v*` tags, and move into them the secrets it lists |
@@ -534,7 +551,7 @@ None of these is a deliverable; the cycle does not wait for them.
 
 | Risk or dependency | Who | What it blocks | Date |
 |---|---|---|---|
-| The answer to the boards of the error reports and of « Report a problem » comes late | the decider | the screens of D261, D265 and D269, then D, F and the screenshots | the cycle's third day |
+| The shell's lots go at the slowest pace assumed | the team | the end, 2027-01-14, missed by two days (*Lots*) | 2027-01-02: lot S merged, or the cut |
 | Apple's validation of the developer account | Apple | D140's upload; the rest of lot E goes on | none given; D140 deferred again if not by the cycle's tenth day |
 | Lot B is late | the team | G, S, D and F, which follow it | the cycle's fourth day |
 | No server is chosen | the decider | nothing: Kitokey ships with no address, and the last report is copied from Settings | none |
@@ -567,7 +584,7 @@ the signed list of models.
 
 ## Open questions
 
-**Blocking:** none.
+**Blocking:** none for the work under way. The end of the cycle, on the sizes measured, waits for the decider (*Lots*).
 
 **Not blocking:** « Zero trackers » on the site, once an error report leaves by default: kept, or replaced by a sentence on the
 meetings (« Your meetings never read by us », the design's proposal and the framer's recommendation). The decider answers in the
@@ -576,7 +593,7 @@ pull request of D266. The end date, the boards of D263 and D264 and lot B's size
 
 **If the cycle runs short**, cut in this order: D257, then D260, as settled on 2026-12-24; then D264, D263 *(their place is the
 framer's, to confirm)*; then D255 with D252 and D253; then D269 *(the framer's, to confirm)*. D261, D262 and
-D265 to D268 are not cut. If F alone is left when the time
+D265 to D268 are not cut. The choice of *Lots* takes the first three. If F alone is left when the time
 is short, F goes first: the shots wait for it.
 
 ## Closure
