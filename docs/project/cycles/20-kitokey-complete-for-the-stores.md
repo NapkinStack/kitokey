@@ -37,12 +37,11 @@ deliverables:
     title: "A service offers only the transcription models that give times, and Mistral is one of the services offered"
     module: shell
     state: ready
-    issues: ["#1857", "#1756"]
+    issues: ["#1857"]
     acceptance:
       - "Given OpenRouter's list of transcription models, when Settings offer them, then only those that declare the times of segments are offered, and `openai/whisper-1`, which stops on 2027-02-26, is not; held by the shell's tests on a fake list of 40 models, red on main today"
       - "Given a person who had chosen a model no longer offered, when Settings or a meeting's « Redo… » opens, then it says that this model is no longer offered and proposes one that is; nothing is replaced nor sent without their gesture; held by the shell's tests and the e2e"
       - "Given the services offered for the transcription, when the list is drawn, then Mistral is among them with its models, and a key is tested before it is kept; held by the e2e on a fake service, once D248 is merged"
-      - "Given Settings' switch rows, when the sources are read, then one shared helper draws them all and the inline copies are gone, their names, sentences and keyboard use unchanged; held by the e2e's scenarios that reach them"
   - id: D261
     title: "When Kitokey crashes, it says so at the next start and offers a report, which leaves only by the person's gesture"
     module: shell
@@ -220,13 +219,13 @@ be merged before · dotted: the decider's answer to the boards.
 ## Lots
 
 One lot, one pull request, one sheet, one module; lot C is two, a contract being merged before what uses it. Sizes are the
-framer's estimates, in written lines; lot B's counts the 833 lines D250 already has.
+framer's estimates, in written lines; lot B's is measured, written on 2026-12-24: 1,535 lines added and 195 removed.
 
 | Lot | Deliverables | Module | Size | Main risk |
 |---|---|---|---|---|
 | 0 | D247 | none | drawings | A late answer to the second boards holds D265's screens, then F |
 | A | D248 | transcription | 200 | No real call without the decider's key; the bench's workflow is a path the decider approves |
-| B | D250, D251 | shell | 1,450 | What may leave the computer: nothing without a gesture; 50 lines left |
+| B | D250, D251 | shell | 1,730 | What may leave the computer: nothing without a gesture; over the limit, the decider's answer awaited |
 | C | D252, then D253 | contracts, then summary | 150, then 500 | A right name on the wrong voice: hence the line shown |
 | G | D261, D265 | shell | 1,000 | A word of a meeting in a report: hence a list of what may leave, and marked meetings in the tests |
 | D | D254, D255, D256, D257, D260 | shell | 1,400 | It waits for B, G and C; about 100 lines left |
@@ -235,8 +234,8 @@ framer's estimates, in written lines; lot B's counts the 833 lines D250 already 
 | H | D266 | site | 350 | None on the path: Kitokey ships without the address |
 
 **A lot holds six deliverables at most** (`lot_size`, four until this pull request; decided by the decider, 2026-12-24). What
-is read again stays the limit: 1,500 lines and 60 files. If lot B's count passes it, #1756, the switch rows' shared helper
-(about 100 lines, nothing waits for it), leaves the lot first.
+is read again stays the limit: 1,500 lines and 60 files. Lot B passes it at 1,730 lines
+in 36 files, #1756 already out of it (*Later*).
 
 **Whole end-to-end runs: four**, one for each of the shell's lots, B, G, D and F. A, C, E and H need none.
 
@@ -244,8 +243,8 @@ is read again stays the limit: 1,500 lines and 60 files. If lot B's count passes
 
 | | Before | Now |
 |---|---|---|
-| Written lines | 4,450 | about 6,950, 56 % more |
-| Of which the shell, one lot after the other | 3,000 | about 5,150, 72 % more |
+| Written lines | 4,450 | about 7,230, 62 % more |
+| Of which the shell, one lot after the other | 3,000 | about 5,430, 81 % more |
 | Whole end-to-end runs | 2 | 4 |
 
 The lines alone fit: from 2026-12-21 to 23, seventeen pull requests that add 600 lines or more were merged, nine of them the
@@ -434,6 +433,7 @@ the signed list of models.
 - #1437, what is left of the long meetings' tasks since #1864 and #1873.
 - #1215, a meeting left as WAV; #1454, the search heard by a screen reader on Linux; #1798, an 8 GB computer.
 - #1841 and #1442, two tests of the shell.
+- #1756, one shared helper for Settings' switch rows: left D251 on 2026-12-24 for lot B's size, and nothing waits for it.
 - **Parakeet v3 through transcribe.cpp**, and the voices with it: a study, D249, taken out of this cycle on 2026-12-24. It changes no product code. The library lists both [1] and moves fast: 14 releases from 2026-08-17 to 2026-12-07,
   v0.6.0 the last [2]. Then the engine it would choose.
 - Qwen4, on cycle 19's two conditions.
