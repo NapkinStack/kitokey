@@ -39,6 +39,7 @@ fn closed_or_ended_with_its_session_it_leaves_nothing() {
     assert_eq!(after(|run, _| run.leaves().unwrap(), Some("1 a"), Some("1 a")), None);
     // Another login, the computer started again, another version in its place.
     assert_eq!(after(|_, _| {}, Some("1 a"), Some("1 b")), None);
+    assert_eq!(after(|_, _| {}, Some("1 a"), Some("2 a")), None);
     // A system that does not tell its session.
     assert_eq!(after(|_, _| {}, None, None), None);
     assert_eq!(after(|_, _| {}, Some("1 a"), None), None);
@@ -74,7 +75,7 @@ const MAC: &str = "5000-6000 r-xp 0 0 0 /Applications/Kitokey.app/Contents/MacOS
 stopped signal 6 at 0x9010 0x5010 0x7010 0x9020 0x8021 0x5020
 ";
 const WINDOWS: &str = r"
-stopped exception 3221226505 at 0x5010 0x7010 0x8010 0x9021
+stopped exception 3221226505 at 0x5010 0x8010 0x7010 0x9021
 5000-5011 r-xp 0 0 0 D:\zirconium\kitokey.exe
 7000-7011 r-xp 0 0 0 C:\Windows\System32\KERNELBASE.dll
 8000-8011 r-xp 0 0 0 C:\Windows\System32\ntdll.dll

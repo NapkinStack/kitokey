@@ -49,6 +49,30 @@ fn a_start_that_fails_before_the_window_is_one_report_counted_at_each_start() {
     }
 }
 
+/// Another version was put in place of the one that stopped: its fault is reported as that one's.
+#[test]
+fn a_fault_of_the_run_before_is_reported_with_the_version_it_stopped() {
+    let home = tempfile::tempdir().unwrap();
+    let reports = home.path().join(".local/state/kitokey/reports");
+    fs::create_dir_all(&reports).unwrap();
+    let left = "run 0.0.1\nsession a\n\nstopped signal 11 at 0x5010\n5000-6000 r-xp 00000000 fd:01 11 /opt/kitokey\n";
+    fs::write(reports.join("running"), left).unwrap();
+    started(home.path());
+    let text = fs::read_to_string(reports.join("reports.json")).unwrap();
+    let kept: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let said = |field: &str| {
+        kept.as_array()
+            .unwrap()
+            .iter()
+            .map(|report| report[field].clone())
+            .collect::<Vec<_>>()
+    };
+    // Then this start's own panic, with no display.
+    assert_eq!(said("code"), ["fault.memory", "panic"], "{text}");
+    assert_eq!(said("version"), ["0.0.1", kitokey_shell::VERSION], "{text}");
+    assert_eq!(kept[0]["place"], "kitokey+0x10", "{text}");
+}
+
 #[test]
 fn a_folder_that_cannot_hold_reports_changes_nothing_of_how_it_ends() {
     let (home, blocked) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
