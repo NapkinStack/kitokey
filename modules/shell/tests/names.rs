@@ -179,6 +179,8 @@ fn a_name_set_aside_stays_so_until_the_voices_are_told_again() {
     assert_eq!(names::open(&file, &folder), None, "of other voices: nothing is known");
     names::due(&file, &folder).unwrap();
     assert!(names::wanted(&file, &folder));
+    // A page drawn before the voices were told again: its name was of another voice, none is set aside.
+    assert!(names::set_aside(&file, &folder, "remote/1", true).is_err());
     names::keep(&file, &folder, &found()).unwrap();
     assert_eq!(shown(&file, &folder), ["remote/1", "remote/2"]);
 }
@@ -268,7 +270,7 @@ fn a_name_is_read_on_its_own_line_alone_not_elsewhere_nor_on_the_other_track() {
         } else if line["start"] == 6.0 {
             line["text"] = json!("Hugo ?");
         } else if line["track"] == "local" {
-            (line["start"], line["text"]) = (json!(4.0), json!("Hugo ?"));
+            (line["start"], line["end"], line["text"]) = (json!(4.0), json!(5.0), json!("Hugo ?"));
         }
     });
     assert_eq!(shown(&file, &folder), Vec::<String>::new());
@@ -297,6 +299,8 @@ fn two_meetings_are_kept_side_by_side_and_only_those_due_are_listed() {
 fn nobody_named_is_said_only_while_a_voice_is_unnamed() {
     let root = tempfile::tempdir().unwrap();
     let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+    // A voice given to a line of the microphone is none of the call's.
+    voices::line_named(&folder, "local", 0.0, "Karim", WHEN).unwrap();
     names::keep(&file, &folder, &names::Found::new()).unwrap();
     assert!(names::nobody(&file, &folder));
     assert_eq!(
@@ -335,7 +339,7 @@ fn a_name_taken_back_on_the_call_leaves_the_same_name_given_at_the_microphone() 
     // Both tracks speak at the same time, and are named alike in the same second.
     rewritten(&folder, |line| {
         if line["track"] == "local" {
-            line["start"] = json!(2.0);
+            (line["start"], line["end"]) = (json!(2.0), json!(3.0));
         }
     });
     voices::line_named(&folder, "local", 2.0, "Claire", WHEN).unwrap();
