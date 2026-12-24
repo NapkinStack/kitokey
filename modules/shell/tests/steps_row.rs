@@ -173,3 +173,18 @@ fn each_state_of_a_step_is_drawn() {
         assert!(style.contains(&format!("[data-state=\"{state}\"]")), "no look for a step {state}");
     }
 }
+
+/// D263, criterion 3: « everything is up to date » is said to who saw the row at work or with something to say. The page
+/// left then opened again, the same meeting's, starts afresh; drawn again under the eyes, it does not.
+#[test]
+fn a_page_left_and_opened_again_forgets_that_its_row_was_seen() {
+    let Some(seen) = played(
+        "function rowOf(",
+        r#"const drawn = (left) => new Function("left", `${src}; makings = null; rowSeen = "m"; rowLeft = left;
+          stepsRead("m", { state: "present", complete: true }, "done", { state: "present" }, null); return [rowSeen, rowLeft];`)(left);
+        console.log(JSON.stringify([drawn(false), drawn(true)]));"#,
+    ) else {
+        return;
+    };
+    assert_eq!(seen, serde_json::json!([["m", false], [null, false]]));
+}

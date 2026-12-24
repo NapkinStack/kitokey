@@ -582,6 +582,8 @@ const STEP_ICONS = { transcript: "file-text", voices: "audio-lines", minutes: "n
 // Where the steps of the meeting shown stood when its page was drawn, and how many times each had been made then.
 let stepsDrawn = null;
 function stepsRead(name, transcript, voices, minutes, why) {
+  if (rowLeft) rowSeen = null;
+  rowLeft = false;
   const times = (counts) => counts?.[name] ?? 0;
   stepsDrawn = { name, transcript: transcript.state === "present" && transcript.complete ? "done" : "todo", voices, minutes: minutes.state !== "present" ? "todo" : why ? "stale" : "done", why,
     made: { transcript: times(makings?.transcripts_made), voices: times(makings?.voices_made), minutes: times(makings?.made) } };
@@ -676,6 +678,9 @@ function stepAgain(name, step, now) {
 
 // The row seen at work or with something to say, by its meeting: only then is it said ready, for four seconds.
 let rowSeen = null;
+// The address changed since: the page drawn next is opened, not drawn again, and starts afresh. Forgotten there, not as
+// it is left: the page still shown may be painted once more.
+let rowLeft = false;
 let rowFolds = null;
 const ROW_READY = 4000;
 function foldRow() {
