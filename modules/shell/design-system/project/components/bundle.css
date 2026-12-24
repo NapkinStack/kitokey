@@ -164,9 +164,9 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .choice { display: flex; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--color-edge); cursor: pointer; }
 .choice:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
 .choice input { margin: 2px 0 0; }
-/* A card's radio, and a row's, drawn here rather than by the platform: WebKitGTK rings an unchecked one at 1.57:1 (#1310),
-   1.59:1 in a row; the edge role holds 3:1 on the surface (WCAG 1.4.11). Checked, the accent's ring and its dot. */
-.engine-card input, .option-card input, .choice input {
+/* A card's radio, a row's, and a date's box, drawn here rather than by the platform: WebKitGTK rings an unchecked one
+   at 1.57:1 (#1310), 1.59:1 in a row or a box; the edge role holds 3:1 on the surface (WCAG 1.4.11). Checked, the accent's ring and its dot. */
+.engine-card input, .option-card input, .choice input, .dates-what > input {
   appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--color-edge);
   border-radius: var(--r-pill); background: var(--color-surface); cursor: pointer;
 }
@@ -329,8 +329,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .dates-item:has(input:checked) .leaf { border-color: transparent; background: var(--color-accent); color: var(--color-on-accent); }
 .dates-item:has(input:checked) .leaf > b { color: inherit; }
 .dates-item > .dates-what { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); cursor: pointer; }
-/* Its box, drawn here as the cards' radio is, for the same reason (#1310): WebKitGTK edges an empty one at 1.59:1. */
-.dates-what > input { appearance: none; -webkit-appearance: none; flex: none; display: grid; box-sizing: border-box; width: 20px; height: 20px; margin: 0; border: 1.5px solid var(--color-edge); border-radius: var(--r-xs); background: var(--color-surface); cursor: pointer; }
+.dates-what > input { display: grid; margin: 0; border-radius: var(--r-xs); }
 .dates-what > input:checked { border-color: var(--color-accent); background: var(--color-accent); }
 .dates-what > input:checked::before { content: ""; background: var(--color-on-accent); clip-path: polygon(20% 56%, 43% 79%, 82% 36%, 73% 28%, 43% 61%, 28% 48%); }
 @media (forced-colors: active) { .dates-what > input { appearance: auto; -webkit-appearance: auto; } }
