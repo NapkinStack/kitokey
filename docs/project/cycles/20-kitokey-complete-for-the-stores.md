@@ -12,11 +12,11 @@ lots:  # the order planned; no person, state or size (docs/project/tools/lots.py
   - {id: B, deliverables: [D242, D250, D251], after: [A]}
   - {id: T, deliverables: [D267], after: [A]}
   - {id: G, deliverables: [D261, D268, D265, D269], after: ['0', B, T]}
-  - {id: D, deliverables: [D254, D255, D256, D257], after: ['0', C, G]}
-  - {id: F, deliverables: [D263, D264, D260], after: ['0', D]}
-  - {id: E1, deliverables: [D259, D262], after: []}
+  - {id: D, deliverables: [D254, D255, D256, D257], after: ['0', C, B]}
+  - {id: F, deliverables: [D263, D264, D260], after: ['0', B]}
+  - {id: E1, deliverables: [D259, D262], after: [T]}
   - {id: H, deliverables: [D266], after: []}
-  - {id: E2, deliverables: [D258, D140], after: [F, E1]}
+  - {id: E2, deliverables: [D258, D140], after: [G, D, F, E1]}
 deliverables:
   - id: D242
     title: "The minutes on this computer are written by Qwen3-4B, Gemma 4 12B or Gemma 4 26B-A4B, by the computer's memory"
@@ -270,7 +270,7 @@ flowchart LR
     LG["G · Errors and reports<br/>D261, D268, D265, D269"]:::shell
     LD["D · The meeting's page<br/>D254, D255, D256, D257"]:::shell
     LF["F · Steps, calendar, details<br/>D263, D264, D260"]:::shell
-    LE1["E1 · Secrets and symbols<br/>D259, D262"]:::free
+    LE1["E1 · Secrets and symbols<br/>D259, D262"]
     LH["H · The relay<br/>D266"]:::free
     LE2["E2 · Screenshots and TestFlight<br/>D258, D140"]:::last
     LA --> LB
@@ -280,9 +280,12 @@ flowchart LR
     LT --> LG
     L0 --> LD
     LC --> LD
-    LG --> LD
+    LB --> LD
     L0 --> LF
-    LD --> LF
+    LB --> LF
+    LT --> LE1
+    LG --> LE2
+    LD --> LE2
     LF --> LE2
     LE1 --> LE2
     classDef free fill:#065f46,color:#fff
@@ -308,8 +311,8 @@ the diagram above is drawn from it. **The lots were regrouped on 2026-12-24**: t
 | B | Minutes and services | shell | 1 | D242, carried from cycle 19, joins the services | What may leave the computer: nothing without a gesture. The list of models is signed after the decider's gestures |
 | T | Native faults | transcription | 1 | Merges before D261; the whole deliverable in one pull request, so that the long checks are paid once | A handler that runs in a program already broken: it writes one line, and nothing more |
 | G | Errors and reports | shell | 3: D261, D268, D265 with D269 | One subject, in three pull requests for their size | A word of a meeting in a report: hence a closed list, and marked meetings in the tests. A report that leaves against the person's choice: hence the bytes read on a fake server |
-| D | The meeting's page | shell | 2: D254 with the core of D255, then the page of D255 with D256 and D257 | D255 is split between the two | It waits for G and C |
-| F | Steps, calendar, details | shell | 1 | D260 joins: it changes what « Calendar » offers, D264 how it looks | The last of the shell's lots before the screenshots: a late one takes its days |
+| D | The meeting's page | shell | 2: D254 with the core of D255, then the page of D255 with D256 and D257 | D255 is split between the two | It shares files with G and F: the first ready is merged first, the next takes `main` in |
+| F | Steps, calendar, details | shell | 1 | D260 joins: it changes what « Calendar » offers, D264 how it looks | Late, it holds the screenshots back |
 | E1 | Secrets and symbols | install | 1 | The two install deliverables that wait for no finished screen | Gestures of the decider's |
 | H | The relay | site | 1 | `install` holds no server's code, so the relay is a lot of its own | None on the path: Kitokey ships without the address |
 | E2 | Screenshots and TestFlight | install | 1 | Last: D258 photographs the finished screens once, and D140, carried from cycle 19, ends the cycle with it | Apple |
