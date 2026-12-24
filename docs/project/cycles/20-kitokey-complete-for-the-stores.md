@@ -1,9 +1,9 @@
 ---
 goal: "Everything the stores' listing shows is finished, and Kitokey is there: a meeting's page helps to read it again (its voices, their names, its title, its dates), an online service can be chosen for one meeting alone, the screenshots are made once, a technical error can be told to us through an address of our own, and testers on the Mac install from TestFlight"
 status: proposed          # accepted by the decider on 2026-12-24; cycle 19's closure starts it (C5)
-appetite_weeks: 3         # two weeks at first; three, with every deliverable, decided by the decider, 2026-12-24
+appetite_weeks: 4         # two weeks at first, then three; four at most, with every deliverable, decided by the decider, 2026-12-24
 start: 2026-12-24         # moves to the day cycle 19 is closed
-end: 2027-01-14           # start + appetite: the circuit breaker; moves with the start
+end: 2027-01-21           # start + appetite: the circuit breaker; moves with the start
 accepted_on: 2026-12-24   # the decider accepted the proposal, its appetite, its lots and the framer's three recommendations, in their conversation with the coordinator
 deliverables:
   - id: D247
@@ -307,23 +307,13 @@ T need none.
 
 What binds is the chain B, G1, G2, G3, S, D, F, then the shots. Of its 12,600 lines, 3,900 are written; 8,700 are not. At the
 rate this plan assumes, two to three days for 1,400 lines, those take 12 to 19 days *(an assumption: no lot of the cycle is
-merged yet)*. Two days merge B and G1, two more make the shots: **the end comes between the seventeenth and the
-twenty-third day of twenty-one.** At the fastest, four days are left; **at the slowest, the date is missed by two days**, over
-two public holidays. The count starts when the pull requests may be opened, which waits for version 1.1.1, then D242.
+merged yet)*. Two days merge B and G1, two more make the shots: the end comes between the seventeenth and the twenty-third
+day of twenty-eight. The count starts when the pull requests may be opened, which waits for version 1.1.1, then D242.
 
-**Decided by the decider on 2026-12-24, on the sizes of before: three weeks, to 2027-01-14, with every deliverable, lot F
-included.** Two weeks without lot F, to 2027-01-07, was the other choice, and was set aside. Should cycle 19 close on another
-day than 2026-12-24, the decider is asked the end again.
-
-**To decide by the decider, on the sizes measured** *(the framer's proposal)*:
-
-| Choice | What it gives | At the slowest |
-|---|---|---|
-| **Keep the date; D257, D260 and D264 are written last, and leave the cycle on 2027-01-02 if lot S is not merged by then** *(recommended)* | Everything if the pace is good; else the player's speed, the dates of the other sections and the richer calendar and details go to cycle 21, about 2,150 lines and two whole runs less | The eighteenth day: three left |
-| Cut these three now | The same margin at once, and three finished boards that wait | The eighteenth day |
-| Keep everything and move the end to 2027-01-21 | Everything, the stores a week later | The twenty-third day of twenty-eight |
-
-The 2,150 lines take 1,000 for D257 and D260 in lot D and half of lot F for D264: an estimate, neither is written.
+**Decided by the decider on 2026-12-24, on the sizes measured: every deliverable is kept, D257, D260 and D264 included, with no
+date to put any of them back.** 2027-01-21 is a limit, not a target: the cycle closes as soon as everything is delivered. Set
+aside: 2027-01-14 with these three written last and cut if lot S was late, and cutting them at once. Should cycle 19 close on
+another day than 2026-12-24, the end moves with the start.
 
 ## Deliverables
 
@@ -534,7 +524,6 @@ Sources, read 2026-12-24: [1] [transcribe.cpp's README at v0.6.0](https://github
 |---|---|---|
 | this cycle | the decider | approve, on the forge, the pull request that closes cycle 19 and starts this one; it also accepts PDR-0014, which supersedes PDR-0003 for technical error reports, and amends PDR-0011, ADR-0007, ADR-0023, the charter and rule 1 of `rules/security.md` |
 | D247 | the decider | approve, on the forge, the drawing's pull request: it records the answers of 2026-12-24, every board accepted |
-| the end of the cycle | the decider | answer the choice of *Lots*: the date kept with D257, D260 and D264 last and cut on 2027-01-02 if needed, the three cut now, or the end moved to 2027-01-21 |
 | D266 | the decider | say « publie » for the site once the relay is merged; before a version is given the address: choose the server, then in Cloudflare, *Workers & Pages* → the site's project → *Settings*, give the relay the setting its pull request names, and approve the privacy policy that names that server |
 | D248, D251 | the decider | once both are in a test build: *Settings* → *Engines* → *Transcription* → « Online service or your server », choose Mistral, paste your key, read the warning and accept it; transcribe a meeting whose people agreed, and say to the coordinator whether the lines carry their times |
 | D259 | the decider | in the repository's *Settings* → *Environments*, create the environments the pull request names, limit each to `main` and to `v*` tags, and move into them the secrets it lists |
@@ -551,7 +540,7 @@ None of these is a deliverable; the cycle does not wait for them.
 
 | Risk or dependency | Who | What it blocks | Date |
 |---|---|---|---|
-| The shell's lots go at the slowest pace assumed | the team | the end, 2027-01-14, missed by two days (*Lots*) | 2027-01-02: lot S merged, or the cut |
+| The shell's lots go at the slowest pace assumed | the team | the end: the twenty-third day of twenty-eight, five left (*Lots*) | 2027-01-21 |
 | Apple's validation of the developer account | Apple | D140's upload; the rest of lot E goes on | none given; D140 deferred again if not by the cycle's tenth day |
 | Lot B is late | the team | G, S, D and F, which follow it | the cycle's fourth day |
 | No server is chosen | the decider | nothing: Kitokey ships with no address, and the last report is copied from Settings | none |
@@ -584,16 +573,16 @@ the signed list of models.
 
 ## Open questions
 
-**Blocking:** none for the work under way. The end of the cycle, on the sizes measured, waits for the decider (*Lots*).
+**Blocking:** none.
 
 **Not blocking:** « Zero trackers » on the site, once an error report leaves by default: kept, or replaced by a sentence on the
 meetings (« Your meetings never read by us », the design's proposal and the framer's recommendation). The decider answers in the
 pull request of D266. The end date, the boards of D263 and D264 and lot B's size were settled by the decider on 2026-12-24 (*Lots*,
 *D247*).
 
-**If the cycle runs short**, cut in this order: D257, then D260, as settled on 2026-12-24; then D264, D263 *(their place is the
+**Only if 2027-01-21 comes with work left**, cut in this order: D257, then D260, as settled on 2026-12-24; then D264, D263 *(their place is the
 framer's, to confirm)*; then D255 with D252 and D253; then D269 *(the framer's, to confirm)*. D261, D262 and
-D265 to D268 are not cut. The choice of *Lots* takes the first three. If F alone is left when the time
+D265 to D268 are not cut. If F alone is left when the time
 is short, F goes first: the shots wait for it.
 
 ## Closure
