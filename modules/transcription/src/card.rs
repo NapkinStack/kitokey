@@ -1,7 +1,9 @@
 //! The graphics card the engine computes on, and its driver (D267, ADR-0026): a native fault often comes
 //! from the driver, and is never made again without knowing it. One line on the error stream —
 //!
-//!     kitokey-gpu: 1 {"card":"AMD Radeon 890M (RADV STRIX1)","driver":"radv","version":"Mesa 25.1.4"}
+//! ```text
+//! kitokey-gpu: 1 {"card":"AMD Radeon 890M (RADV STRIX1)","driver":"radv","version":"Mesa 25.1.4"}
+//! ```
 //!
 //! — once whisper.cpp says it runs on the card, before a segment is heard; `1` is its form's number,
 //! `?` what could not be told. Nothing else of the computer is in it: no identifier, no memory, no other card.
@@ -250,7 +252,7 @@ mod tests {
     }
 
     /// Intel's on Windows writes « Intel driver » where others write their version: its number is read, in its own
-    /// form, 101.5972; a driver of another maker with no version in words has Vulkan's form.
+    /// form, 101.8331; a driver of another maker with no version in words has Vulkan's form.
     #[test]
     fn a_driver_that_names_no_version_in_words_has_its_number_read() {
         let arc = |id| {
@@ -258,12 +260,12 @@ mod tests {
                 "Intel(R) Arc(TM) Graphics",
                 c"Intel Corporation",
                 c"Intel driver",
-                101 << 14 | 5972,
+                101 << 14 | 8331,
                 id,
             )
         };
         let windows = arc(vk::DriverId::INTEL_PROPRIETARY_WINDOWS);
-        assert_eq!(driver(&[windows], windows.0), told("Intel Corporation", "101.5972"));
+        assert_eq!(driver(&[windows], windows.0), told("Intel Corporation", "101.8331"));
         let other = (
             "A card",
             c"a driver",
