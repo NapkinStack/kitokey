@@ -16,6 +16,7 @@ import sys
 NO_PROGRAM = {
     "kitokey-shell": "the shell's own crate",
     "kitokey-llm-said": "the thread that reads what kitokey-llm says",
+    "kitokey-signer": "the worker that signs downloads, its address, which main's builds alone hold (KITOKEY_SIGNER_URL)",
     "kitokey-peaks": "the thread that draws a meeting's waveform, a name the Mac's shell holds",
     "kitokey-trial": "the trial's file, .kitokey-trial",
     "kitokey-trial-meetings": "the trial's other file, .kitokey-trial-meetings",
