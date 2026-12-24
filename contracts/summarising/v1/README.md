@@ -53,12 +53,16 @@ order of the events, and what each means, are said here and nowhere else.
 - **A test**: `kitokey-summary --test --provider <address> --model <name>`, the options in either
   order. It sends one sentence of its own — nothing of a meeting — and writes nothing.
 - **Names proposed** (D252): `kitokey-summary --names <session-folder> --provider <address> --model <name>`, the
-  options in either order. It reads the folder's `transcript.jsonl` and its `speakers.json`, asks who is called what, and
-  answers `proposed`. It writes nothing in the folder: a name is the person's to give (PDR-0011, decision 5). The
+  options in either order. It reads the folder's `transcript.jsonl`, its `voices.json` (`voices/v1`) and its
+  `speakers.json`, when there are, asks who is called what, and answers `proposed`. A line's voice is the one a person
+  gave it in `transcript.jsonl`, `null` being a voice they say is not known; else the one `voices.json` tells, when its
+  `aligned_on` is the transcript's `made` (`voices/v1`); else the one the transcript's producer wrote, if any
+  (`transcript/v1`).
+  It writes nothing in the folder: a name is the person's to give (PDR-0011, decision 5). The
   address must be one of this computer: any other is refused as `settings.invalid`, and nothing is sent. A voice whose
   lines already take a name from `speakers.json` — its own, else its side's, `me` or `others` — is not asked about: a
-  name the person gave is neither replaced nor questioned. With no voice left to ask about, every `voice` of the
-  transcript `null` among the reasons, `proposed` is the only line, its `voices` empty, and nothing is sent. A
+  name the person gave is neither replaced nor questioned. With no voice left to ask about, voices never told
+  apart among the reasons, `proposed` is the only line, its `voices` empty, and nothing is sent. A
   transcript that holds no speech is no such case: it is `transcript.no_speech`, as for minutes. A model that fails is
   never told as a meeting that names nobody: an answer cut at its length limit is `answer.cut_short`, one that is not
   in the form asked is `provider.failed`; `proposed` with no name says that the answer was read.

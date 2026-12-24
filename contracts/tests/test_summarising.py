@@ -69,12 +69,17 @@ def test_the_page_says_how_names_are_asked_for_and_what_is_answered():
     assert "the only line when there was no voice to ask about" in row
 
 
+def test_the_page_says_where_a_voice_is_read_and_in_which_order():
+    bullet = FLAT.split("**Names proposed** (D252)", 1)[1].split(" - **", 1)[0]
+    assert "It reads the folder's `transcript.jsonl`, its `voices.json` (`voices/v1`) and its `speakers.json`" in bullet
+    given = bullet.index("the one a person gave it in `transcript.jsonl`, `null` being a voice they say is not known")
+    told = bullet.index("else the one `voices.json` tells, when its `aligned_on` is the transcript's `made`")
+    assert given < told < bullet.index("else the one the transcript's producer wrote, if any")
+
+
 def test_the_page_tells_a_meeting_that_names_nobody_from_one_that_could_not_be_asked():
     bullet = FLAT.split("**Names proposed** (D252)", 1)[1].split(" - **", 1)[0]
-    assert (
-        "every `voice` of the transcript `null` among the reasons, `proposed` is the only line, its `voices` empty"
-        in bullet
-    )
+    assert "voices never told apart among the reasons, `proposed` is the only line, its `voices` empty" in bullet
     assert "A transcript that holds no speech is no such case: it is `transcript.no_speech`" in bullet
     assert (
         "cut at its length limit is `answer.cut_short`, one that is not in the form asked is `provider.failed`"
