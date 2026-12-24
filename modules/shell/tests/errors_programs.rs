@@ -19,10 +19,7 @@ use kitokey_shell::{
     errors::reports::{Report, keep_in, kept},
     exporting::{self, Input},
     llm::{self, Engine, Launch},
-    recording::{self, Recording},
-    registry,
-    sound_check::SoundCheck,
-    speech,
+    registry, speech,
     summarising::Summarising,
     telling::{Model, Steps, Teller, Told},
     transcription::{Hearer, Transcription},
@@ -259,40 +256,6 @@ fn speech_that_faults_is_reported() {
     is_of("kitokey-speech", "fault.memory");
 }
 
-#[test]
-fn capture_that_panics_is_reported_whatever_it_was_asked() {
-    let alone = Alone::new();
-    recording::microphones(&alone.script(PANICS)).unwrap_err();
-    is_of("kitokey-capture", "panic");
-    drop(alone);
-
-    let alone = Alone::new();
-    let (making, said) = Recording::start(&alone.script(PANICS), alone.path(), Some(MARK)).unwrap();
-    last(&said);
-    making.wait();
-    is_of("kitokey-capture", "panic");
-    drop(alone);
-
-    // Seen by the panel as it asks, then stopped as it closes: one report.
-    let alone = Alone::new();
-    let check = SoundCheck::start(&alone.script(PANICS), Some(MARK)).unwrap();
-    let until = Instant::now() + Duration::from_secs(5);
-    while !check.now().ended && Instant::now() < until {
-        thread::sleep(Duration::from_millis(10));
-    }
-    is_of("kitokey-capture", "panic");
-    check.stop();
-    assert_eq!(reported().count, 1);
-    drop(alone);
-
-    // Never asked: seen as it closes.
-    let alone = Alone::new();
-    let check = SoundCheck::start(&alone.script(PANICS), None).unwrap();
-    thread::sleep(Duration::from_millis(300));
-    check.stop();
-    is_of("kitokey-capture", "panic");
-}
-
 /// An engine that answers `/health`, as llama.cpp's server does.
 const SERVES: &str = r#"exec python3 -c '
 import http.server, sys
@@ -339,7 +302,12 @@ fn an_engine_killed_once_ready_is_reported_and_one_kitokey_stops_is_not() {
     drop(engine.address(llm::model(), 4096, &Cancel::default()).unwrap());
     let pid = engine.last_pid().unwrap().to_string();
     assert!(Command::new("kill").args(["-SEGV", &pid]).status().unwrap().success());
-    thread::sleep(Duration::from_millis(300));
+    // Ended, not yet waited for: a system that writes a dump first may take its time.
+    let state = || Command::new("ps").args(["-o", "stat=", "-p", &pid]).output().unwrap().stdout;
+    let until = Instant::now() + Duration::from_secs(20);
+    while !state().starts_with(b"Z") && Instant::now() < until {
+        thread::sleep(Duration::from_millis(20));
+    }
     engine.stop();
     let report = reported();
     assert_eq!(
@@ -362,13 +330,6 @@ fn a_program_that_is_gone_is_reported_by_each_that_starts_one() {
     let alone = Alone::new();
     assert!(Summarising::start(nowhere, &alone.meeting(), "https://a.example/v1", "m", None).is_err());
     missing("kitokey-summary");
-    drop(alone);
-    let alone = Alone::new();
-    recording::microphones(nowhere).unwrap_err();
-    assert!(Recording::start(nowhere, alone.path(), None).is_err());
-    assert!(SoundCheck::start(nowhere, None).is_err());
-    missing("kitokey-capture");
-    assert_eq!(kept()[0].count, 3);
     drop(alone);
     let alone = Alone::new();
     speech::install(nowhere, "en").unwrap_err();

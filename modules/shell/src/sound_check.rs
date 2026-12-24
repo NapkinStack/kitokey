@@ -14,10 +14,7 @@ use std::{
 
 use serde_json::Value;
 
-use crate::{
-    errors::Watch,
-    recording::{self, ABOVE_SILENCE, Said, Source},
-};
+use crate::recording::{self, ABOVE_SILENCE, Said, Source};
 
 /// What the panel shows, as the program last said it.
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
@@ -56,7 +53,6 @@ struct State {
 /// The program listening, for as long as the panel shows.
 pub struct SoundCheck {
     program: Mutex<Child>,
-    watch: Watch,
     input: Option<ChildStdin>,
     state: Arc<Mutex<State>>,
 }
@@ -71,15 +67,13 @@ impl SoundCheck {
     /// Starts the program listening — the microphone the user chose, or none for Auto. What it says is
     /// read on a thread of its own, to its end.
     pub fn start(program: &Path, microphone: Option<&str>) -> std::io::Result<Self> {
-        let watch = Watch::of(recording::PROGRAM, None);
         let mut program = crate::background::command(program)
             .arg("listen")
             .args(microphone.into_iter().flat_map(|name| ["--microphone", name]))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .spawn()
-            .inspect_err(|error| watch.not_started(error))?;
+            .spawn()?;
         let (output, errors) = (program.stdout.take(), program.stderr.take());
         let (Some(output), Some(errors)) = (output, errors) else {
             let _ = program.kill();
@@ -89,10 +83,10 @@ impl SoundCheck {
         let input = program.stdin.take();
         let state = Arc::new(Mutex::new(State::default()));
         // Its error stream read as it comes, so that it never fills: the last line is its sentence.
-        let (told, watched) = (state.clone(), watch.clone());
+        let told = state.clone();
         let complaint = thread::spawn(move || {
             let lines = BufReader::new(errors).lines().map_while(Result::ok);
-            for line in lines.filter(|line| !watched.hears(line) && !line.trim().is_empty()) {
+            for line in lines.filter(|line| !line.trim().is_empty()) {
                 told.lock().unwrap().complaint = Some(line);
             }
         });
@@ -106,7 +100,6 @@ impl SoundCheck {
         });
         Ok(Self {
             program: Mutex::new(program),
-            watch,
             input,
             state,
         })
@@ -122,7 +115,6 @@ impl SoundCheck {
             && (state.gone.get_or_insert_with(Instant::now).elapsed() > READ_WITHIN || state.read)
         {
             state.heard.ended = true;
-            self.watch.ended(status);
             if !status.success() {
                 let said = state.complaint.clone().unwrap_or_default();
                 tracing::warn!(detail = %said, "shell.sound_check_failed");
@@ -153,12 +145,9 @@ impl SoundCheck {
         }
         if matches!(program.try_wait(), Ok(None)) {
             tracing::warn!("shell.sound_check_killed");
-            self.watch.stopped();
             let _ = program.kill();
         }
-        if let Ok(status) = program.wait() {
-            self.watch.ended(status);
-        }
+        let _ = program.wait();
     }
 }
 
