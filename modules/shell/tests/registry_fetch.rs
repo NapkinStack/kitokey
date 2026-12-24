@@ -815,12 +815,17 @@ fn what_earlier_lists_said_is_bounded() {
             registry::ReadAgain::Taken
         );
     }
-    let left = registry::Held::kept(&file, Some(&key.public)).list().left.clone();
+    let list = registry::Held::kept(&file, Some(&key.public)).list();
+    let left = list.left.clone();
     let ruling = registry::shipped().places[0].models.len();
     assert_eq!(left.minutes.len(), 32 - ruling);
     assert!(
         left.minutes[0].id.starts_with("round-13-"),
         "the latest first: {}",
         left.minutes[0].id
+    );
+    assert!(
+        list.lists(&left.minutes[0].id),
+        "one that left is still a name of the list's (D261)"
     );
 }

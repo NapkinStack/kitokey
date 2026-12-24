@@ -187,20 +187,14 @@ pub(crate) async fn key_not_kept(shell: &Shell, account: String, key: Option<Str
 }
 
 /// A step's program asked to try a service, with a sound of its own: `--test`, the key in its environment.
-pub(crate) fn service_tried(
-    (name, program): (&'static str, &Path),
-    provider: &str,
-    model: &str,
-    key: Option<String>,
-) -> std::io::Result<std::process::Output> {
-    let watch = Watch::of(name, Some(model));
+pub(crate) fn service_tried(program: &Path, provider: &str, model: &str, key: Option<String>) -> std::io::Result<std::process::Output> {
     let mut command = kitokey_shell::background::command(program);
     command.args(["--test", "--provider", provider, "--model", model]);
     command.env_remove("KITOKEY_PROVIDER_KEY");
     if let Some(key) = key {
         command.env("KITOKEY_PROVIDER_KEY", key);
     }
-    watch.output(command.output())
+    command.output()
 }
 
 /// A hearing service's models, asked with the key the user typed — or the one kept for its host
@@ -265,7 +259,7 @@ pub(crate) async fn transcription_tested(shell: State<'_, Shell>) -> Result<(), 
         let host = providers::host(&provider).unwrap_or_default();
         let key = keys::key(&transcription::key_account(&host)).ok().flatten();
         tracing::info!(host = %host, model = %model, key = key.is_some(), "shell.transcription_testing");
-        service_tried(("kitokey-transcription", &hearing), &provider, &model, key)
+        service_tried(&hearing, &provider, &model, key)
     })
     .await
     .map_err(|error| failed(shell.told(Failure::Unexpected, error)))?
@@ -317,7 +311,7 @@ pub(crate) async fn minutes_tested(shell: State<'_, Shell>) -> Result<(), Told> 
         if let Some(key) = key {
             command.env("KITOKEY_PROVIDER_KEY", key);
         }
-        let output = Watch::of("kitokey-summary", Some(&model)).output(command.output());
+        let output = command.output();
         match &output {
             Ok(output) if output.status.success() => tracing::info!("shell.tested"),
             Ok(output) => {

@@ -1,7 +1,7 @@
 //! What a program's end says of an error of Kitokey's (D261): read from its error stream and its
 //! status alone, never its sentence, and named alike on the three systems.
 
-use kitokey_shell::errors::{End, Seen, Witness};
+use kitokey_shell::errors::{End, Seen, Witness, killed};
 
 /// What is seen of a program that wrote `said` and ended so.
 fn seen(said: &str, end: End) -> Option<Seen> {
@@ -69,12 +69,27 @@ fn a_fault_gives_its_kind_its_module_and_its_offset() {
 
 #[test]
 fn a_fault_line_that_is_not_in_its_form_gives_nothing_it_holds() {
-    let seen = seen(
-        "kitokey-fault: 1 kind=Marguerite code=12 module=/srv/marguerite/x offset=ici",
-        End::Signal(11),
-    )
-    .unwrap();
-    assert_eq!((seen.code.as_str(), seen.place), ("fault.memory", None));
+    for place in [
+        "module=/srv/marguerite/x offset=0x1",
+        "module=a.so offset=ici",
+        "module=a.so offset=0x",
+        "module=a.so offset=0x12345678901234567",
+    ] {
+        let seen = seen(&format!("kitokey-fault: 1 kind=Marguerite code=12 {place}"), End::Signal(6)).unwrap();
+        assert_eq!((seen.code.as_str(), seen.place), ("fault.abort", None), "{place}");
+    }
+}
+
+#[test]
+fn a_killed_program_is_memorys_only_when_the_system_counted_one_more() {
+    for (before, now, code) in [
+        (Some(2), Some(3), "killed.memory"),
+        (Some(2), Some(2), "killed"),
+        (None, Some(3), "killed"),
+        (None, None, "killed"),
+    ] {
+        assert_eq!(killed(before, now), code, "{before:?} {now:?}");
+    }
 }
 
 #[test]
@@ -85,6 +100,7 @@ fn an_end_with_no_line_is_named_by_its_status_alike_on_the_three_systems() {
         (End::Signal(4), "fault.instruction"),
         (End::Signal(8), "fault.arithmetic"),
         (End::Signal(9), "killed"),
+        (End::Code(101), "panic"),
         (End::Exception(0xC000_0005), "fault.memory"),
         (End::Exception(0xC000_0409), "fault.abort"),
         (End::Exception(0xC000_001D), "fault.instruction"),

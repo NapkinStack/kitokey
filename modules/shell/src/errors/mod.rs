@@ -110,6 +110,14 @@ impl Witness {
     }
 }
 
+/// A killed program's code, by how many the system had ended for want of memory `before` it started and has `now`.
+pub fn killed(before: Option<u64>, now: Option<u64>) -> &'static str {
+    match before.zip(now) {
+        Some((before, now)) if now > before => "killed.memory",
+        _ => "killed",
+    }
+}
+
 /// The error a program that could not be started is, by what the system answered.
 pub fn not_started(error: &io::Error) -> Seen {
     let number = error.raw_os_error();

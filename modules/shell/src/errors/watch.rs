@@ -62,8 +62,8 @@ impl Watch {
     pub fn ended(&self, status: ExitStatus) {
         let witness = self.witness().take();
         if let Some(mut seen) = witness.and_then(|witness| witness.at_the_end(end_of(status))) {
-            if seen.code == "killed" && memory_kills() > self.0.memory_kills {
-                seen.code = "killed.memory".into();
+            if seen.code == "killed" {
+                seen.code = super::killed(self.0.memory_kills, memory_kills()).into();
             }
             self.report(seen);
         }
