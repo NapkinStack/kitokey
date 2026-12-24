@@ -25,10 +25,14 @@ const words = { transcript_not_made: "T-failed.", minutes_not_made: "M-failed.",
   minutes_other_version: "M-other.", corrected_since: "M-corrected.", voices_other_version: "V-other.", both_other_version: "Both-other." };
 const none = { minutes: null, minutes_waiting: [], transcript: null, between: [], voices: [], voices_next: [], voices_untold: [], voices_made: {},
   transcripts_waiting: [], transcripts_failed: {}, transcripts_made: {}, failed: {}, failed_said: {}, awaiting: {}, made: {}, llm_waiting: {}, stopped: {} };
-const row = (drawn, now = {}) => {
+const read = (drawn, now) => {
   const { rowOf } = new Function("words", "asked", "drawn", `${src}; makings = asked; stepsDrawn = drawn; return { rowOf };`)(words,
     { ...none, ...now }, { name: "m", transcript: "done", voices: "done", minutes: "done", why: null, made: { transcript: 0, voices: 0, minutes: 0 }, ...drawn });
-  const { states, on, says, ready } = rowOf("m");
+  return rowOf("m");
+};
+const again = (drawn, now = {}) => read(drawn, now).again;
+const row = (drawn, now = {}) => {
+  const { states, on, says, ready } = read(drawn, now);
   return [states.transcript, states.voices, states.minutes, on, says, ready];
 };
 const making = { name: "m", model: "x", seconds: 3 };
@@ -95,6 +99,25 @@ fn a_step_no_longer_matching_is_said_with_its_reason_when_nothing_runs() {
             ["done", "todo", "done", null, "", false],
             ["done", "off", "done", null, "", true],
         ])
+    );
+}
+
+/// Nothing is made again under a transcript being made or whose turn comes: it would be made on the one before it.
+#[test]
+fn a_step_is_offered_again_beside_it_never_under_a_transcript_being_made() {
+    let Some(offered) = rows(
+        r#"again({ voices: "stale", minutes: "stale", why: "version" }),
+        again({ voices: "stale", minutes: "stale", why: "version" }, { transcript: making }),
+        again({ voices: "stale", minutes: "stale", why: "version" }, { transcripts_waiting: ["m"], transcript: { ...making, name: "another" } }),
+        again({ voices: "stale", minutes: "stale", why: "version" }, { voices: ["m"] }),
+        again({}, { transcripts_failed: { m: "" } }),
+        again({ voices: "todo" })"#,
+    ) else {
+        return;
+    };
+    assert_eq!(
+        offered,
+        serde_json::json!([["voices", "minutes"], [], [], ["minutes"], ["transcript"], []])
     );
 }
 

@@ -626,7 +626,9 @@ function rowOf(name) {
       : [states.voices === "stale" && words.voices_other_version, states.minutes === "stale" && (why === "corrected" ? words.corrected_since : words.minutes_other_version)]),
   ].filter(Boolean).join(" ");
   const ready = ROW.every((step) => ["done", "off", "alone"].includes(states[step]));
-  return { states, on, says, ready, shows: on !== null || says !== "", shown: { transcript: heard, minutes: writing }[on] ?? null };
+  // What is offered to be made again, beside its step: nothing under a transcript being made.
+  const again = ROW.filter((step) => !["running", "next"].includes(states.transcript) && ["stale", "failed"].includes(states[step]));
+  return { states, on, says, ready, again, shows: on !== null || says !== "", shown: { transcript: heard, minutes: writing }[on] ?? null };
 }
 
 // A step in the row: a disc — its pictogram, a check once done —, its name, its state in words, never by a shade alone
@@ -745,15 +747,14 @@ function paintBar() {
   const known = row.on !== null && minutesLeft !== undefined && (row.shown?.seconds ?? 0) >= 10 && !row.shown?.loading;
   left.textContent = known ? fill(words.making_left, minutesLeft) : "";
   left.hidden = !known;
-  // Each step drawn again only when one changes. Nothing is made again under a transcript being made.
+  // Each step drawn again only when one changes.
   const list = bar.querySelector(".steps");
-  const offers = !["running", "next"].includes(row.states.transcript);
-  const key = JSON.stringify([row.states, offers]);
+  const key = JSON.stringify(row.states);
   if (list.dataset.key !== key) {
     list.dataset.key = key;
     list.replaceChildren(...ROW.map((one) => {
       const now = row.states[one];
-      return stageOf(one, now, offers && ["stale", "failed"].includes(now) ? stepAgain(name, one, now) : null);
+      return stageOf(one, now, row.again.includes(one) ? stepAgain(name, one, now) : null);
     }));
   }
   // What the programs said, only in developer mode: the shell sends nothing else (D29).

@@ -37,6 +37,7 @@ DRAWN = ("const m = document.getElementById('making'), box = (e) => e.getBoundin
          "   return ['Top', 'Right', 'Bottom', 'Left'].filter((side) => parseFloat(b[`border${side}Width`]) > 0).length; })}")
 MOVING = ("const m = document.getElementById('making');"
           " return document.getAnimations().filter((a) => a.effect?.target && m.contains(a.effect.target)).length")
+VOICES_FILES = ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx")
 WORDS = {
     "fr": {"names": ["Transcription", "Voix", "Compte rendu"], "done": ["faite", "faites", "fait"], "stale": "à refaire", "failed": "échec",
            "version": "Le compte rendu a été fait sur une autre version de la transcription.",
@@ -101,7 +102,7 @@ def steps_no_longer_matching(now: dt.datetime) -> None:
                 'minutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "mistral"\n')
     rgb = lambda colour: [float(x) for x in re.findall(r"[\d.]+", colour)[:3]]
     row = lambda b: b.execute_script(ROW)
-    gate = WORK / "gate-minutes"
+    gate, waits_for_voices = WORK / "gate-minutes", WORK / "gate-voices"
     for language, short, theme in (("fr_FR.UTF-8", "fr", "light"), ("en_US.UTF-8", "en", "dark")):
         said = WORDS[short]
         names, done, stale = said["names"], said["done"], said["stale"]
@@ -162,6 +163,28 @@ def steps_no_longer_matching(now: dt.datetime) -> None:
                 got = [browser.execute_script("return document.activeElement.id"), (voices / "voices.json").read_text() == before]
                 check(f"{short}: the voices' model not here: « {said['again_voices'][0]} » leads to what downloads it, nothing fetched nor made on that press (#1795)",
                       got == ["voices-fetch", True], got)
+                # The files come, nothing pressed: the voices told on another transcript stay as they are. Pressed, they are
+                # told again; the row, which says so and has no « Annuler », keeps the focus, never the control before it.
+                for name in VOICES_FILES:
+                    (models / name).write_bytes(b"\0" * 16)
+                wait_for(browser, lambda b: (row(b) or {}).get("tone") == "stale" and not b.find_elements(By.ID, "voices-fetch"), 10)
+                waits_for_voices.touch()
+                browser.execute_script("document.getElementById('step-again-voices')?.focus()")
+                again(browser, "voices")
+                runs = wait_for(browser, lambda b: (row(b) or {}).get("busy") == "true", 10)
+                time.sleep(2)
+                got = [browser.execute_script("return document.activeElement.id"), [s[0] for s in (row(browser) or {"steps": []})["steps"]]]
+                check(f"{short}: the voices told again on the press: the row that says them running has the focus (WCAG 2.2 SC 2.4.3, D101, D263)",
+                      runs and got == ["making", ["done", "running", "done"]], [runs, got])
+                violations = axe_violations(browser)
+                check(f"{short}, {theme}: the voices running, the row focused, axe finds no violation of WCAG 2.2 A and AA", violations == [], violations)
+                shot_themed(browser, f"d263-voices-running-{short}-{theme}", theme)
+                waits_for_voices.unlink()
+                told = wait_for(browser, lambda b: json.loads((voices / "voices.json").read_text())["aligned_on"] == SECOND and (row(b) or {}).get("says") == said["ready"], 10)
+                time.sleep(1)
+                got = browser.execute_script("return document.activeElement.id")
+                check(f"{short}: told on the transcript shown, everything up to date, the focus still on the row (D263)", told and got == "making", [told, got, row(browser)])
+                browser.execute_script("document.activeElement.blur()")
                 # The summary made again: only on the press.
                 page(other)
                 written = (other / "minutes.md").read_text()
@@ -201,8 +224,6 @@ def steps_no_longer_matching(now: dt.datetime) -> None:
                 time.sleep(2)
                 check(f"{short}: opened again, up to date: the row is not shown (D263)", row(browser) is None, row(browser))
                 # Its voices told on this computer and failing: said, tried again on the press.
-                for name in ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"):
-                    (models / name).write_bytes(b"\0" * 16)
                 (WORK / "fail-voices").touch()
                 browser.execute_script("window.__TAURI__.core.invoke('voices_given', {name: arguments[0], hint: 3})", other.name)
                 failed = wait_for(browser, lambda b: (row(b) or {}).get("tone") == "failed", 10)
@@ -218,7 +239,27 @@ def steps_no_longer_matching(now: dt.datetime) -> None:
                 check(f"{short}: tried again, the voices are told, everything up to date (D263)", told, row(browser))
             finally:
                 gate.unlink(missing_ok=True)
+                waits_for_voices.unlink(missing_ok=True)
                 (WORK / "fail-voices").unlink(missing_ok=True)
+    # The voices' files on this computer as Kitokey starts: those never told are told by themselves (D200), those told on
+    # another transcript wait for the press (D263).
+    meetings = WORK / "steps-row-started"
+    stale = meeting(meetings / "2026-12-14_12-00", now, "2026-12-14T15:05:00+01:00", FIRST)
+    never = meeting(meetings / "2026-12-14_10-00", now, "2026-12-14T15:05:00+01:00", FIRST)
+    (never / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": 2}) + "\n")
+    before = (stale / "voices.json").read_text()
+    data = WORK / "data-steps-row-started"
+    (data / "kitokey" / "models").mkdir(parents=True)
+    for name in VOICES_FILES:
+        (data / "kitokey" / "models" / name).write_bytes(b"\0" * 16)
+    window = Window(meetings, "fr_FR.UTF-8", settings)
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=str(VOICES), HTTPS_PROXY="http://127.0.0.1:9", NO_PROXY="127.0.0.1,localhost")
+    with window as browser:
+        # The older meeting's come second: once told, the other's turn has passed.
+        told = wait_for(browser, lambda b: "told" in json.loads((never / "voices.json").read_text()), 20)
+        time.sleep(2)
+        check("at a start, the voices never told are told, those told on another transcript are not told again without a press (D200, D263)",
+              told and (stale / "voices.json").read_text() == before, [told, (stale / "voices.json").read_text()])
     # Less motion asked: nothing in the row moves, at rest, while a step runs, nor as it goes (WCAG 2.2 SC 2.3.3).
     meetings = WORK / "steps-row-still"
     still = meeting(meetings / "2026-12-14_10-00", now, "2026-12-14T11:00:00+01:00", SECOND)
@@ -236,9 +277,15 @@ def steps_no_longer_matching(now: dt.datetime) -> None:
             browser.execute_script("document.activeElement?.blur(); window.moved = 0; window.tick = setInterval(() => { window.moved += document.getElementById('making').getAnimations({subtree: true}).length; }, 20)")
             away(browser)
             gate.unlink()
-            gone = wait_for(browser, lambda b: row(b) is None, 15)
+            # Said for its four seconds, then gone: the row's end is seen, not a passing absence.
+            ready = wait_for(browser, lambda b: (row(b) or {}).get("tone") == "ready", 10)
+            time.sleep(3)
+            stays = (row(browser) or {}).get("tone") == "ready"
+            gone = wait_for(browser, lambda b: row(b) is None, 5)
+            time.sleep(1)
             moved = browser.execute_script("clearInterval(window.tick); return window.moved")
             check("less motion: nothing in the row moves, at rest, while a step runs, nor as it goes (WCAG 2.2 SC 2.3.3, D263)",
-                  asked and runs and gone and [rest, running, moved] == [0, 0, 0], [asked, runs, gone, rest, running, moved])
+                  asked and runs and ready and gone and [rest, running, moved] == [0, 0, 0], [asked, runs, ready, gone, rest, running, moved])
+            check("the meeting shown beside the list, then opened: its row up to date is said for four seconds (D263)", ready and stays, [ready, stays])
         finally:
             gate.unlink(missing_ok=True)

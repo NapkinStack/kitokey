@@ -484,4 +484,22 @@ def voices_files_asked(now: dt.datetime) -> None:
         check("« Try again »: taken up where it stopped, both files whole", taken_up and ("seg.onnx", "bytes=30000-") in asked, asked)
         ended = taken_up and wait_for(browser, lambda _: [what for what, *_ in runs()].count("ended") == 1, 15)
         check("and the voices then told", ended, runs())
+    # Told on another transcript (D263): « Refaire » leads to the download, which asks for that meeting's voices alone.
+    window, meetings, models = started("stale", {names[0]: 3, names[1]: 2})
+    for name, number in ((names[0], 3), (names[1], 2)):
+        (meetings / name / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": number, "aligned_on": "2026-11-30T10:00:00+01:00", "engine": "e",
+                                                                 "model": "m", "made": "2026-11-30T10:00:00+01:00", "told": [{"track": "remote", "start": 1.5, "voice": "1"}]}) + "\n")
+    with window as browser:
+        aligned = lambda name: json.loads((meetings / name / "voices.json").read_text())["aligned_on"][:10]
+        page(browser, names[0])
+        led = wait_for(browser, lambda b: b.find_elements(By.ID, "step-again-voices") and b.execute_script(offer), 5)
+        if led:
+            press(browser, "step-again-voices")
+        led = led and wait_for(browser, lambda b: b.execute_script(focused) == "voices-fetch", 5)
+        pressed = led and entered(browser)
+        told = pressed and wait_for(browser, lambda _: ("ended", names[0]) in [(what, name) for what, name, _ in runs()], 25)
+        time.sleep(3)
+        got = [sorted({name for _, name, _ in runs()}), aligned(names[0]), aligned(names[1])]
+        check("voices told on another transcript, « Refaire » then the download pressed: told again on that meeting, the others wait for their own press (D263)",
+              told and got == [[names[0]], "2026-12-01", "2026-11-30"], [led, pressed, told, got])
     server.shutdown()

@@ -45,6 +45,9 @@ pub(crate) fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option
     }
     // On its way until its run starts, or it cannot: the page says it « next » meanwhile (#1770 F1).
     let shell = app.state::<Shell>();
+    if voices_online(&shell, folder).is_none() && voices_here().is_none() {
+        shell.voices_awaited.lock().unwrap().insert(folder.to_path_buf());
+    }
     shell.voices_coming.lock().unwrap().insert(folder.to_path_buf());
     let started = voices_started(&shell, folder, given, on);
     shell.voices_coming.lock().unwrap().remove(folder);
@@ -60,7 +63,8 @@ pub(crate) fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, o
 }
 
 /// The voices of every meeting whose number is kept and whose voices are not made, newest first and one at a time:
-/// their files came (#1795), or Kitokey starts, a quit having left some. On this computer alone: no gesture is made
+/// their files came (#1795), or Kitokey starts, a quit having left some. Told on another transcript, only where a
+/// gesture waits for the files: the row of its steps offers it (D263). On this computer alone: no gesture is made
 /// here, so a service is sent nothing and its page offers it (D239).
 pub(crate) fn voices_caught_up(app: &AppHandle) {
     static ONE: Mutex<()> = Mutex::new(());
@@ -69,7 +73,8 @@ pub(crate) fn voices_caught_up(app: &AppHandle) {
         let _one = ONE.lock().unwrap();
         let shell = app.state::<Shell>();
         for listed in sessions::list(&shell.settings().sessions, None) {
-            if !telling::waits(&listed.folder, shell.settings().voices) {
+            let asked = shell.voices_awaited.lock().unwrap().contains(&listed.folder);
+            if !telling::left_to_tell(&listed.folder, shell.settings().voices, asked) {
                 continue;
             }
             if !matches!(voices_teller(&shell, &listed.folder), Some(telling::Teller::Here(_))) {
@@ -86,7 +91,10 @@ pub(crate) fn voices_caught_up(app: &AppHandle) {
                 continue;
             };
             match shell.voices.written(&listed.folder, &here, shell.settings().voices) {
-                Ok(Some(told)) => drop(told.recv()),
+                Ok(Some(told)) => {
+                    shell.voices_awaited.lock().unwrap().remove(&listed.folder);
+                    drop(told.recv());
+                }
                 Ok(None) => {}
                 Err(error) => tracing::error!(detail = %error, "shell.voices_not_started"),
             }

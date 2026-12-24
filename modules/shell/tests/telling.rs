@@ -482,6 +482,25 @@ fn a_meetings_voices_say_where_they_stand_on_its_transcript() {
     assert_eq!(stage(&folder, true), Stage::Alone, "nobody spoke on the call");
 }
 
+/// D263, criterion 2: voices told on another transcript are not told again by themselves, at a start or as the files
+/// come: only a gesture made on the meeting does. Those never told still are (D200, #1795).
+#[test]
+fn voices_told_on_another_transcript_wait_for_a_gesture_those_never_told_do_not() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    assert!(!telling::left_to_tell(&folder, true, true), "no number kept");
+    telling::keep(&folder, 2).unwrap();
+    assert!(telling::left_to_tell(&folder, true, false), "never told");
+    assert!(!telling::left_to_tell(&folder, false, true), "the step off");
+    let _one = one_at_a_time();
+    let steps = program(root.path(), WRITES);
+    assert_eq!(end(&steps.written(&folder, &model(), true).unwrap().unwrap()), Told::Made);
+    assert!(!telling::left_to_tell(&folder, true, true), "told already");
+    meeting(root.path(), Some("2026-12-16T09:00:00+01:00"));
+    assert!(!telling::left_to_tell(&folder, true, false), "told on another, nothing pressed");
+    assert!(telling::left_to_tell(&folder, true, true), "told on another, asked for");
+}
+
 /// D263: a step on this computer that failed is said too, until it starts again.
 #[test]
 fn the_voices_not_told_are_said_by_their_meeting_until_the_step_starts_again() {

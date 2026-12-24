@@ -272,6 +272,12 @@ pub fn waits(folder: &Path, on: bool) -> bool {
     asked(folder, on) && hint(folder).is_some() && !told(folder)
 }
 
+/// Whether a meeting's voices are told with nothing pressed now: those never told; told on another transcript, only once
+/// `asked` for before their files were here (D263).
+pub fn left_to_tell(folder: &Path, on: bool, asked: bool) -> bool {
+    waits(folder, on) && (asked || stage(folder, on) != Stage::Stale)
+}
+
 /// Where a meeting's voices stand on its transcript as it is, for the row of its steps (D263).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]

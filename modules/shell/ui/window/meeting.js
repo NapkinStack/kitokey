@@ -125,6 +125,7 @@ function voicesQuestion(session, given, words, same, by = { service: null, other
   const key = JSON.stringify([given, open, by]);
   const kept = same && document.getElementById("voices-asked");
   const region = kept || element("section", "voices-asked");
+  region.dataset.name = name;
   // The voices made since this page was drawn: it is drawn again to show them (`readMakings`).
   region.dataset.made = String(makings?.voices_made[name] ?? 0);
   if (kept && kept.dataset.key === key) return kept;
@@ -304,7 +305,7 @@ function paintVoicesOffer(region = document.getElementById("voices-asked")) {
   if (!holder || makings === null) return;
   const shown = makings.voices_offer;
   const focused = holder.contains(document.activeElement);
-  if (!voicesDrawn(holder, shown)) return;
+  if (!voicesDrawn(holder, shown, region.dataset.name)) return;
   const said = region.querySelector("#voices-said").parentElement;
   const need = shown && (shown.state === "failed" ? `${words.voices_not_fetched} ${shown.said}` : words.voices_needed);
   // The same words kept as they are: a status whose text is written again is said again (ines, #1722).
@@ -336,7 +337,7 @@ function paintVoicesCard(holder = document.querySelector("#settings .voices-offe
   if (focused) document.getElementById("voices-fetch")?.focus();
 }
 // The voices' files' control in `holder`, drawn when what it says changed; else its progress alone, and false.
-function voicesDrawn(holder, shown) {
+function voicesDrawn(holder, shown, name = null) {
   const coming = shown?.state === "coming" ? { file: "voices", held: shown.held, bytes: shown.bytes } : null;
   const key = JSON.stringify(shown && [shown.state, shown.said, coming ? null : shown.missing]);
   if (holder.dataset.key === key) {
@@ -345,10 +346,10 @@ function voicesDrawn(holder, shown) {
   }
   holder.dataset.key = key;
   holder.hidden = !shown;
-  holder.replaceChildren(...(shown ? voicesFetch(shown, coming) : []));
+  holder.replaceChildren(...(shown ? voicesFetch(shown, coming, name) : []));
   return true;
 }
-function voicesFetch(shown, coming) {
+function voicesFetch(shown, coming, name) {
   if (shown.state === "waiting") {
     const waits = element("span", "says", words.voices_fetch_waiting);
     waits.id = "voices-fetch";
@@ -357,7 +358,7 @@ function voicesFetch(shown, coming) {
   }
   const { invoke } = window.__TAURI__.core;
   return [downloadControl({ id: "voices-fetch", verb: shown.state === "failed" ? words.try_again : words.offered_fetch, bytes: shown.missing,
-    coming, task: words.fetching_voices, fetch: () => invoke("voices_fetch"), stop: () => invoke("voices_cancel") })];
+    coming, task: words.fetching_voices, fetch: () => invoke("voices_fetch", { name }), stop: () => invoke("voices_cancel") })];
 }
 
 function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_given, voices_told_other, voices_stage, minutes_ran_on, after_offered }, words) {
@@ -628,6 +629,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   making.setAttribute("role", "status");
   // A status is atomic by default: any change in it — its clock's tick — would have it read whole (ines on #1576).
   making.setAttribute("aria-atomic", "false");
+  // Named by what it says: it takes the focus of a step told again that has no « Annuler » (`placeBack`).
+  making.setAttribute("aria-labelledby", "making-step");
   making.dataset.name = nameOf(session);
   making.hidden = true;
   // The same meeting drawn again — its transcript written, say —: its step's live region is the same
