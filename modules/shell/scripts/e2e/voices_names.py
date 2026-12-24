@@ -261,6 +261,18 @@ def voices_names_proposed(now: dt.datetime) -> None:
         check("nobody named: said, with what to do", wait_for(browser, lambda b: b.execute_script(line)
               == "No name is said clearly. Name a voice from one of its lines, in the transcript.", 15), browser.execute_script(line))
         seen(browser, "no name said, English dark", "d255-nobody-en-dark", "dark")
+        # The question's place is taken: the number of voices is still the person's to change, from the transcript's card (D254).
+        before_it = len(runs())
+        browser.execute_script("document.getElementById('voices-redo')?.focus()")
+        keys(browser, Keys.ENTER)
+        wait_for(browser, lambda b: b.execute_script(focused) == "redo-voices-2", 5)
+        press(browser, "redo-voices-3")
+        press(browser, "redo-voices-do")
+        more = wait_for(browser, lambda b: b.execute_script(whos) == ["You", "Voice 1", "You", "Voice 2", "Voice 3"], 15)
+        check("nobody named, « Tell the voices apart again » still changes their number, and their names are looked for again", more
+              and json.loads((meetings / nobody / "voices.json").read_text())["hint"] == 3 and until(lambda: len(runs()) == before_it + 1, 15)
+              and wait_for(browser, lambda b: (b.execute_script(line) or "").startswith("No name is said clearly."), 15),
+              [browser.execute_script(whos), runs(), browser.execute_script(line)])
         page(browser, fails)
         told(browser, fails)
         failed = wait_for(browser, lambda b: b.execute_script(line) == "The search for names didn’t finish.", 15)
