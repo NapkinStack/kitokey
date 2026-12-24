@@ -143,3 +143,4 @@ meeting_renamed 26.8
 trial_over 20.4
 trial_left 3.5
 zoomed_with_keys 4.4
+last_report_read 45.0
