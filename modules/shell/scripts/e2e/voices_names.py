@@ -27,6 +27,7 @@ NAMER, SEARCHES, GATE, ANSWERS = (WORK / name for name in ("kitokey-summary-name
 NAMER.write_text(
     f"""#!/usr/bin/env python3
 import json, os, sys, time, urllib.request
+from pathlib import Path
 if sys.argv[1] != "--names":
     os.execv("{SUMMARY}", ["{SUMMARY}", *sys.argv[1:]])
 meeting, provider = Path(sys.argv[2]).name, sys.argv[sys.argv.index("--provider") + 1]
