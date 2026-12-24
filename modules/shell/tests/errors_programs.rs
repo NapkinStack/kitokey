@@ -272,9 +272,26 @@ fn a_step_that_fails_is_reported_by_the_code_it_says_or_the_shells_own() {
     last(&events);
     ended("kitokey-summary", "minutes.unwritable", "exit 1");
     drop(alone);
+    // Ended well, and no minutes written.
+    let alone = Alone::new();
+    let (_making, events) = Summarising::start(
+        &alone.script("exit 0"),
+        &alone.meeting(),
+        "https://marguerite.example/v1",
+        "m",
+        None,
+    )
+    .unwrap();
+    last(&events);
+    ended("kitokey-summary", "step.failed", "exit 0");
+    drop(alone);
     let alone = Alone::new();
     last(&told(&alone, &Steps::new(alone.script("exit 0"))).unwrap().unwrap());
     ended("kitokey-voices", "step.failed", "exit 0");
+    drop(alone);
+    let alone = Alone::new();
+    last(&told(&alone, &Steps::new(alone.script(&fails("provider.failed")))).unwrap().unwrap());
+    ended("kitokey-voices", "provider.failed", "exit 1");
     drop(alone);
     let alone = Alone::new();
     exported(&alone, &alone.script(&format!("cat > /dev/null; {}", fails("file.unwritable")))).unwrap_err();
