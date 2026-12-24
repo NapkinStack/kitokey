@@ -28,7 +28,11 @@ pub fn watch() {
     let watching = unsafe { CrashHandler::attach(crash_handler::make_crash_event(on_fault)) };
     match watching {
         // Watched to its last instruction: dropped, it would stop here.
-        Ok(handler) => std::mem::forget(handler),
+        Ok(handler) => {
+            std::mem::forget(handler);
+            #[cfg(target_os = "macos")]
+            system::end_on_abort();
+        }
         Err(why) => tracing::warn!(detail = %why, "fault.unwatched"),
     }
     // whisper.cpp's own abort writes a sentence that names the folder it was built in, and starts a debugger.

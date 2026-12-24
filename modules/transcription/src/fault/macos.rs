@@ -3,7 +3,7 @@
 //! stack of the thread that faulted is read through the kernel, which refuses a wrong address.
 
 use std::{
-    ffi::{CStr, c_char, c_void},
+    ffi::{CStr, c_char, c_int, c_void},
     sync::atomic::{AtomicPtr, AtomicUsize, Ordering::Relaxed},
 };
 
@@ -27,6 +27,34 @@ pub fn prepare() {
         _dyld_register_func_for_add_image(added);
         // An exception of C++ nobody caught is an abort, without the library's sentence, which may name a file.
         set_terminate(uncaught);
+    }
+}
+
+/// What crash-handler answers an abort's signal with.
+static HEARD: AtomicUsize = AtomicUsize::new(0);
+
+/// Has an abort's signal end the program, whoever sent it. crash-handler's answer, here, has the fault said then goes
+/// back to the program: C's `abort` ends it by itself, but one sent from outside would be swallowed.
+pub fn end_on_abort() {
+    // SAFETY: the system's calls, on an action it fills; the function given lives as long as the program.
+    unsafe {
+        let mut action: libc::sigaction = std::mem::zeroed();
+        if libc::sigaction(libc::SIGABRT, std::ptr::null(), &mut action) == 0 {
+            HEARD.store(action.sa_sigaction, Relaxed);
+            action.sa_sigaction = aborted as *const () as usize;
+            libc::sigaction(libc::SIGABRT, &action, std::ptr::null_mut());
+        }
+    }
+}
+
+unsafe extern "C" fn aborted(signal: c_int, info: *mut libc::siginfo_t, context: *mut c_void) {
+    type Answer = unsafe extern "C" fn(c_int, *mut libc::siginfo_t, *mut c_void);
+    // SAFETY: crash-handler's own function, kept before this one took its place, given what it was to be given. The
+    // signal sent again waits for this function's end, then ends the program: calls a signal's handler may make.
+    unsafe {
+        std::mem::transmute::<usize, Answer>(HEARD.load(Relaxed))(signal, info, context);
+        libc::signal(signal, libc::SIG_DFL);
+        libc::raise(signal);
     }
 }
 
