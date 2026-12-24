@@ -4,7 +4,7 @@
   "editing": "code",
   "createdOnFiles": {
     "v": 1,
-    "at": "2026-12-24T12:54:24+01:00"
+    "at": "2026-12-24T14:51:22+01:00"
   },
   "title": "Kitokey",
   "namespace": "Kitokey",
@@ -18,8 +18,8 @@
     "sections": []
   },
   "lastChange": {
-    "at": "2026-12-24T12:54:24+01:00",
-    "via": "local · 1b65eb38a9f6049bff852f3e3be61e2512cefb68",
+    "at": "2026-12-24T14:51:22+01:00",
+    "via": "local · 086529b42018387279531f1b3a77ce97cc2dc4d7",
     "note": "Exported from ui/tokens.css and ui/components.css by scripts/design-export.py."
   }
 }

@@ -316,6 +316,7 @@ function whoPanel(card, read, segment, who, words, session, names) {
         const shown = lines[index]?.querySelector(".who");
         if (shown) sayWho(shown, one, words, names);
       });
+      peoplePainted(read, words, names);
       close();
     } catch (why) {
       said.textContent = fill(words.who_failed, why);
@@ -391,6 +392,7 @@ function speakersButton(card, names, read, words, session) {
           const who = lines[index]?.querySelector(".who");
           if (who) sayWho(who, segment, words, names);
         });
+        peoplePainted(read, words, names);
         close();
       } catch {
         said.textContent = words.speakers_not_saved;
@@ -406,10 +408,12 @@ function speakersButton(card, names, read, words, session) {
   return tipped(open, words.speakers_open);
 }
 
+const namesHeld = (speakers, voices) => (speakers ? { ...speakers, voices: { ...(voices ?? {}) } } : null);
+
 function transcriptCard(read, words, session, previous, speakers, voices, voicesLost) {
   // The sides' names as kept (#1205), and the voices' a person gave lines (D131): none where the meeting cannot
   // hold them; renamed in place below.
-  const names = speakers ? { ...speakers, voices: { ...(voices ?? {}) } } : null;
+  const names = namesHeld(speakers, voices);
   const card = element("aside", "card transcript");
   card.setAttribute("aria-label", words.transcript_title);
   const top = element("div", "top");

@@ -3,8 +3,6 @@
 let trashedFocus = null;
 // The bar of actions of the meeting drawn (D121): `datesOffer` puts « Agenda (n) » in it, before « Plus ».
 let meetingBar = null;
-// The meeting whose « Détails » are open, while it is shown (D121 4b).
-let detailsOpen = null;
 
 // D121 4b: under 1400 px of window, the summary and the transcript are two tabs — D123's component, WAI-ARIA APG's
 // Tabs —, « Compte rendu » first, the summary being what a meeting is opened for; from 1400 px side by side, the tabs
@@ -603,18 +601,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     window.__TAURI__.core.invoke("open_folder", { name: nameOf(session) }).catch((why) => pageRefused(why));
   });
   const settings = contextCard(session, { context, transcript, minutes }, words, [spoken, folderOpen], [spokenSaid, gone]);
-  // « Détails de la réunion » (D121 4b): the context, the spoken language and the folder, a native disclosure folded
-  // each time a meeting is opened; open, kept so through each redraw of the same meeting.
-  const details = element("details", "meeting-details");
-  details.id = "meeting-details";
-  // A model the meeting chose and gone: « Détails » opened to say it, as a context unread (D67, D91).
-  details.open = (same && detailsOpen === nameOf(session)) || models_gone.length > 0;
-  const summary = element("summary", "", words.meeting_details);
-  summary.id = "meeting-details-summary";
-  // Lucide's chevron before its words, turned a quarter when open (mock-up v5, `details.adv`).
-  summary.prepend(disclosureGlyph());
-  details.append(summary, settings);
-  details.addEventListener("toggle", () => { detailsOpen = details.open ? nameOf(session) : null; });
+  const details = detailsCard(session, transcript, words, namesHeld(speakers, voices), settings);
   // The pill at the bar's end, as mock-up v5 draws it, in the bar's row (D172 1); off, an icon button at every width, its
   // lock alone, its word kept as its name (window.css).
   const privacy = element("div", "meeting-private");

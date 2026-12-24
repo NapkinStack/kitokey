@@ -153,9 +153,24 @@ pub struct Window {
     /// Shows: the « Dates mentionnées » panel, the label of the day the dates are read against. When: it is
     /// open. At most: about 20 characters. Placeholders: none.
     pub dates_day: &'static str,
-    /// Shows: the « Dates mentionnées » panel, a button. When: always, a confidential meeting's asked again first
-    /// (PDR-0007 §4). At most: about 28 characters. Placeholders: none.
-    pub dates_google: &'static str,
+    /// Shows: the « Dates mentionnées » panel, beside the meeting's day. When: dates fall after the two weeks drawn
+    /// under it, one, then several (D264). At most: about 20 characters. Placeholders: {} how many.
+    pub dates_later: [&'static str; 2],
+    /// Shows: the « Dates mentionnées » panel, above its cards. When: two dates at least (D264). At most: about 20
+    /// characters. Placeholders: {} how many.
+    pub dates_count: &'static str,
+    /// Shows: the « Dates mentionnées » panel, a button above its cards. When: one date at least is not chosen, then
+    /// every one is (D264). At most: about 20 characters. Placeholders: none.
+    pub dates_all: [&'static str; 2],
+    /// Shows: the « Dates mentionnées » panel, on a date's card, what opens the passage it was said in. When: the
+    /// transcript holds it (D264). At most: about 25 characters. Placeholders: none.
+    pub dates_heard: &'static str,
+    /// Shows: the « Dates mentionnées » panel, on a date's card, as a status. When: it was opened in Google Calendar,
+    /// then saved in a file (D264). At most: one line. Placeholders: none, then {} the file's name.
+    pub dates_done: [&'static str; 2],
+    /// Shows: the « Dates mentionnées » panel, a button. When: always, no date chosen, then one, then several (D264); a
+    /// confidential meeting's asked again first (PDR-0007 §4). At most: about 34 characters. Placeholders: {} how many.
+    pub dates_google: [&'static str; 3],
     /// Shows: the « Dates mentionnées » panel, the question asked when a confidential meeting's dates are to go to
     /// Google Calendar, before « Ouvrir » or « Annuler » (PDR-0007 §4, #1319): all that leaves (each date, its
     /// passage, the person it concerns, the meeting's title), and where. When: a confidential meeting, each time.
@@ -388,9 +403,18 @@ pub fn window(language: Language) -> Window {
             dates_counted: ["{} date mentioned", "{} dates mentioned"],
             dates_says: "Tick the ones to put in your calendar. Nothing leaves this computer until you choose where.",
             dates_day: "Meeting day",
-            dates_google: "Open in Google Calendar",
+            dates_later: ["and 1 later", "and {} later"],
+            dates_count: "{} dates",
+            dates_all: ["Select all", "Select none"],
+            dates_heard: "What was said",
+            dates_done: ["Opened in Google Calendar", "Saved in {}"],
+            dates_google: [
+                "Open in Google Calendar",
+                "Open 1 date in Google Calendar",
+                "Open {} dates in Google Calendar",
+            ],
             dates_confidential_ask: "This meeting is confidential: its dates, each with the words it was said in, the person it concerns and the meeting’s title, will leave this computer for Google Calendar.",
-            dates_ics: "Save as a calendar file (.ics)",
+            dates_ics: "Calendar file (.ics)",
             dates_saved: "Saved in {}.",
             minutes_format: "{} format",
             on_computer: "on this computer",
@@ -496,9 +520,18 @@ pub fn window(language: Language) -> Window {
             dates_counted: ["{} date mentionnée", "{} dates mentionnées"],
             dates_says: "Cochez celles à mettre dans votre agenda. Rien ne quitte cet ordinateur avant que vous choisissiez où.",
             dates_day: "Jour de la réunion",
-            dates_google: "Ouvrir dans Google Agenda",
+            dates_later: ["et 1 plus tard", "et {} plus tard"],
+            dates_count: "{} dates",
+            dates_all: ["Tout choisir", "Ne rien choisir"],
+            dates_heard: "Ce qui a été dit",
+            dates_done: ["Ouverte dans Google Agenda", "Enregistrée dans {}"],
+            dates_google: [
+                "Ouvrir dans Google Agenda",
+                "Ouvrir 1 date dans Google Agenda",
+                "Ouvrir {} dates dans Google Agenda",
+            ],
             dates_confidential_ask: "Cette réunion est confidentielle\u{a0}: ses échéances, avec la phrase où chacune a été dite, la personne concernée et le titre de la réunion, vont quitter cet ordinateur pour Google Agenda.",
-            dates_ics: "Enregistrer un fichier d’agenda (.ics)",
+            dates_ics: "Fichier d’agenda (.ics)",
             dates_saved: "Enregistré dans {}.",
             minutes_format: "Format «\u{a0}{}\u{a0}»",
             on_computer: "sur cet ordinateur",

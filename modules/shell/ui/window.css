@@ -644,8 +644,6 @@ details > summary { list-style: none; display: flex; align-items: center; gap: v
 details > summary::-webkit-details-marker { display: none; }
 details > summary > .disclosure { transition: transform var(--d-fast) var(--ease-out); }
 details[open] > summary > .disclosure { transform: rotate(90deg); }
-/* « Détails de la réunion » (D121 4b): its summary a quiet line, folded at each meeting opened. */
-.meeting-details > summary { font-weight: 600; color: var(--soft); gap: var(--sp-2); padding: var(--sp-3) 0; }
 .chip.locked { display: inline-flex; align-items: center; gap: 5px; color: var(--color-private); font-weight: 600; }
 .chip.locked .lock { color: inherit; }
 
@@ -819,13 +817,6 @@ html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
 .check-device { margin-left: auto; color: var(--soft); font-size: var(--fs-caption); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .check-track { height: 28px; gap: var(--sp-1); }
 .check-track > i { flex-basis: 6px; border-radius: var(--r-pill); }
-/* « Dates mentionnées » (D115): « Vérifier le son »'s panel, each date ticked or not, its passage under it. */
-.dates-day { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 13px; }
-.dates-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
-.dates-what { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 14px; }
-.dates-when { font-weight: 600; }
-.dates-passage { margin: 4px 0 0 26px; padding-left: 10px; border-left: 2px solid var(--line); color: var(--soft); font-size: 13px; white-space: pre-line; }
-.dates-goes { display: flex; gap: 8px; justify-content: flex-end; padding: 16px 0; }
 .check-said { display: flex; gap: var(--sp-2); align-items: flex-start; margin-top: calc(var(--sp-3) + 2px); font-size: var(--fs-small); line-height: 1.4; color: var(--soft); }
 .check-said .glyph { margin-top: 1px; }
 .check-said.okay { color: var(--ok); font-weight: 600; font-size: var(--fs-small); }
