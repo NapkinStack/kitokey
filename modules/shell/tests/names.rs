@@ -423,3 +423,26 @@ fn names_read_on_voices_told_again_meanwhile_are_looked_for_again() {
     assert_eq!(asked.lock().unwrap().len(), 2);
     assert_eq!(names::open(&file, &folder), Some(found()));
 }
+
+#[test]
+fn the_meeting_told_last_is_searched_first_and_a_meeting_deleted_leaves_no_name() {
+    let root = tempfile::tempdir().unwrap();
+    let (first, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+    let second = root.path().join("2026-12-15_11-00");
+    fs::create_dir(&second).unwrap();
+    for (name, bytes) in files(&first) {
+        fs::write(second.join(name), bytes).unwrap();
+    }
+    names::due(&file, &first).unwrap();
+    names::due(&file, &second).unwrap();
+    let asked = Mutex::new(Vec::new());
+    let ask = |folder: &Path, _: &Cancel| {
+        asked.lock().unwrap().push(folder.to_path_buf());
+        Ok(found())
+    };
+    Searches::default().take_up(&file, root.path(), &|| false, &ask);
+    assert_eq!(*asked.lock().unwrap(), [second.clone(), first.clone()]);
+    fs::remove_dir_all(&first).unwrap();
+    names::due(&file, &second).unwrap();
+    assert!(!fs::read_to_string(&file).unwrap().contains("Claire"));
+}

@@ -3,11 +3,14 @@
 //! aside. They hold for the voices they were read on: told again (`voices.json`'s `made`), they are forgotten.
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashMap},
     fs, io,
-    path::Path,
+    path::{Path, PathBuf},
     process::Stdio,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
     time::Duration,
 };
@@ -33,11 +36,12 @@ pub struct Proposed {
 /// The names found, by voice, keyed as `speakers.json` keys it (`<track>/<voice>`).
 pub type Found = BTreeMap<String, Proposed>;
 
-/// What is kept of a meeting: the names read on the voices made at `told`, and the voices whose name was set aside.
+/// What is kept of a meeting: the names read on the voices made at `told` — none while they are still to be looked for,
+/// a quit or not — and the voices whose name was set aside.
 #[derive(Serialize, Deserialize)]
 struct Kept {
     told: String,
-    voices: Found,
+    voices: Option<Found>,
     #[serde(default)]
     aside: BTreeSet<String>,
 }
@@ -59,11 +63,24 @@ fn kept(file: &Path, folder: &Path) -> Option<Kept> {
     all(file).remove(&meeting(folder)).filter(|kept| kept.told == told)
 }
 
-fn write(file: &Path, folder: &Path, kept: Kept) -> io::Result<()> {
-    // One at a time: two meetings' names are never written one over the other.
+fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Changes what is kept for the voices as they stand, one change at a time: none is written over another. What was kept of
+/// a meeting deleted since goes with it.
+fn change(file: &Path, folder: &Path, make: impl FnOnce(&mut Kept) -> io::Result<()>) -> io::Result<()> {
     static ONE: Mutex<()> = Mutex::new(());
-    let _one = ONE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _one = held(&ONE);
+    let told = telling::told_at(folder).ok_or_else(|| io::Error::other("the meeting's voices are not told"))?;
     let mut all = all(file);
+    let mut kept = all.remove(&meeting(folder)).filter(|kept| kept.told == told).unwrap_or(Kept {
+        told,
+        voices: None,
+        aside: BTreeSet::new(),
+    });
+    make(&mut kept)?;
+    all.retain(|name, _| folder.with_file_name(name).is_dir());
     all.insert(meeting(folder), kept);
     if let Some(parent) = file.parent() {
         fs::create_dir_all(parent)?;
@@ -73,50 +90,61 @@ fn write(file: &Path, folder: &Path, kept: Kept) -> io::Result<()> {
     fs::rename(&beside, file)
 }
 
+/// The meeting's voices were just told: their names are to be looked for. Never said of voices told before Kitokey
+/// proposed names: old meetings are not caught up.
+pub fn due(file: &Path, folder: &Path) -> io::Result<()> {
+    change(file, folder, |kept| {
+        kept.voices = None;
+        Ok(())
+    })
+}
+
 /// Keeps what a search found for the meeting's voices; a voice set aside since they were told stays so.
 pub fn keep(file: &Path, folder: &Path, found: &Found) -> io::Result<()> {
-    let told = telling::told_at(folder).ok_or_else(|| io::Error::other("the meeting's voices are not told"))?;
-    let aside = kept(file, folder).map(|kept| kept.aside).unwrap_or_default();
-    let voices = found.clone();
-    write(file, folder, Kept { told, voices, aside })
+    change(file, folder, |kept| {
+        kept.voices = Some(found.clone());
+        Ok(())
+    })
 }
 
 /// The name proposed for `voice` set aside, or back.
 pub fn set_aside(file: &Path, folder: &Path, voice: &str, aside: bool) -> io::Result<()> {
-    let mut kept = kept(file, folder).ok_or_else(|| io::Error::other("no name is proposed for these voices"))?;
-    if aside {
-        kept.aside.insert(voice.to_string());
-    } else {
-        kept.aside.remove(voice);
-    }
-    write(file, folder, kept)
+    change(file, folder, |kept| {
+        if kept.voices.is_none() {
+            return Err(io::Error::other("no name is proposed for these voices"));
+        }
+        if aside {
+            kept.aside.insert(voice.to_string());
+        } else {
+            kept.aside.remove(voice);
+        }
+        Ok(())
+    })
 }
 
-/// The meeting's voices no name is given to, the person's or their side's, by their key.
+/// The call's voices no name is given to, the person's or their side's, by their key.
 fn unnamed(folder: &Path) -> BTreeSet<String> {
     let crate::meeting::Read::Present(transcript) = telling::shown(folder) else {
         return BTreeSet::new();
     };
-    let (sides, voices) = (speakers::read(folder), speakers::voices(folder));
+    if speakers::read(folder).others.is_some() {
+        return BTreeSet::new();
+    }
+    let voices = speakers::voices(folder);
     transcript
         .segments
         .iter()
-        .filter(|segment| {
-            if segment.track == "local" {
-                sides.me.is_none()
-            } else {
-                sides.others.is_none()
-            }
-        })
-        .filter_map(|segment| Some(format!("{}/{}", segment.track, segment.voice.as_ref()?)))
+        .filter(|segment| segment.track == "remote")
+        .filter_map(|segment| Some(format!("remote/{}", segment.voice.as_ref()?)))
         .filter(|voice| !voices.contains_key(voice))
         .collect()
 }
 
 /// The names still to answer: of a voice nobody named, not set aside, whose line still holds the name. None: these voices'
-/// names were not asked for.
+/// names were not looked for.
 pub fn open(file: &Path, folder: &Path) -> Option<Found> {
     let kept = kept(file, folder)?;
+    let found = kept.voices?;
     let unnamed = unnamed(folder);
     let crate::meeting::Read::Present(transcript) = crate::meeting::transcript(folder) else {
         return Some(Found::new());
@@ -128,12 +156,130 @@ pub fn open(file: &Path, folder: &Path) -> Option<Found> {
         })
     };
     let still = |(voice, proposed): &(String, Proposed)| unnamed.contains(voice) && !kept.aside.contains(voice) && holds(proposed);
-    Some(kept.voices.into_iter().filter(still).collect())
+    Some(found.into_iter().filter(still).collect())
 }
 
-/// Whether names are to be asked for: voices told, one of the call's without a name, and nothing asked on them yet.
+/// Whether names are to be looked for: due, and a voice of the call still without a name.
 pub fn wanted(file: &Path, folder: &Path) -> bool {
-    telling::told_at(folder).is_some() && kept(file, folder).is_none() && unnamed(folder).iter().any(|voice| voice.starts_with("remote/"))
+    kept(file, folder).is_some_and(|kept| kept.voices.is_none()) && !unnamed(folder).is_empty()
+}
+
+/// The meetings whose names are to be looked for, the oldest first.
+pub fn all_wanted(file: &Path, meetings: &Path) -> Vec<PathBuf> {
+    let folders = all(file).into_keys().map(|name| meetings.join(name));
+    folders.filter(|folder| wanted(file, folder)).collect()
+}
+
+/// Whether the search found that nobody is named, while a voice is still without a name.
+pub fn nobody(file: &Path, folder: &Path) -> bool {
+    kept(file, folder)
+        .and_then(|kept| kept.voices)
+        .is_some_and(|found| found.is_empty())
+        && !unnamed(folder).is_empty()
+}
+
+const LOOK: Duration = Duration::from_millis(100);
+
+/// The searches for names, one at a time: each waits for everything the person asked for, gives way to it as soon as it
+/// is asked, and is taken up again after it. Due on disk (`due`), one left by a quit is taken up at the next start.
+#[derive(Default)]
+pub struct Searches {
+    one: Mutex<()>,
+    running: Mutex<Option<Cancel>>,
+    /// The voices each failed search was made on: not made again unasked.
+    failed: Mutex<HashMap<PathBuf, String>>,
+    /// How many searches of each meeting ended since the start: its page, drawn before, is drawn again.
+    told: Mutex<HashMap<PathBuf, u64>>,
+    ended: AtomicBool,
+}
+
+impl Searches {
+    /// Looks for the names of every meeting they are wanted of, the newest first, `busy` read all along.
+    pub fn take_up(
+        &self,
+        file: &Path,
+        meetings: &Path,
+        busy: &dyn Fn() -> bool,
+        ask: &(dyn Fn(&Path, &Cancel) -> Result<Found, String> + Sync),
+    ) {
+        let _one = held(&self.one);
+        while let Some(folder) = all_wanted(file, meetings).into_iter().rfind(|folder| !self.failed(folder)) {
+            // Free for half a second: between two steps of a meeting, nothing says one runs.
+            let mut free = 0;
+            while free < 5 {
+                if self.ended.load(Ordering::SeqCst) {
+                    return;
+                }
+                thread::sleep(LOOK);
+                free = if busy() { 0 } else { free + 1 };
+            }
+            // Read again: named, or told again, while it waited.
+            let Some(told) = telling::told_at(&folder).filter(|_| wanted(file, &folder)) else {
+                continue;
+            };
+            let cancel = Cancel::default();
+            *held(&self.running) = Some(cancel.clone());
+            // Ended before `end` could see it run.
+            if self.ended.load(Ordering::SeqCst) {
+                cancel.cancel();
+            }
+            let answer = thread::scope(|scope| {
+                let asking = scope.spawn(|| ask(&folder, &cancel));
+                while !asking.is_finished() {
+                    if busy() {
+                        cancel.cancel();
+                    }
+                    thread::sleep(LOOK);
+                }
+                asking.join().unwrap_or_else(|_| Err("the search stopped short".into()))
+            });
+            *held(&self.running) = None;
+            let kept = match answer {
+                Err(_) if cancel.cancelled() => continue,
+                Err(why) => Err(why),
+                Ok(found) => change(file, &folder, |kept| {
+                    // Voices told again meanwhile: these names are of others, still to be looked for.
+                    if kept.told == told {
+                        kept.voices = Some(found);
+                    }
+                    Ok(())
+                })
+                .map_err(|error| error.to_string()),
+            };
+            if let Err(why) = kept {
+                tracing::warn!(detail = %why, "shell.names_not_proposed");
+                held(&self.failed).insert(folder.clone(), told);
+            }
+            *held(&self.told).entry(folder).or_default() += 1;
+        }
+    }
+
+    /// Whether the search on the meeting's voices as they stand failed.
+    pub fn failed(&self, folder: &Path) -> bool {
+        let told = telling::told_at(folder);
+        told.is_some() && held(&self.failed).get(folder) == told.as_ref()
+    }
+
+    /// A failed search is to be made again, asked by the person.
+    pub fn again(&self, folder: &Path) {
+        held(&self.failed).remove(folder);
+    }
+
+    pub fn running(&self) -> bool {
+        held(&self.running).is_some()
+    }
+
+    pub fn told(&self, folder: &Path) -> u64 {
+        held(&self.told).get(folder).copied().unwrap_or_default()
+    }
+
+    /// Kitokey is quitting: the one running is stopped, still due, and none starts any more.
+    pub fn end(&self) {
+        self.ended.store(true, Ordering::SeqCst);
+        if let Some(running) = held(&self.running).as_ref() {
+            running.cancel();
+        }
+    }
 }
 
 /// Asks `kitokey-summary` who is called what, of the engine at `address`, to its end or until `cancel` is. Refused: its own
@@ -180,9 +326,6 @@ pub fn ask(program: &Path, folder: &Path, address: &str, model: &str, key: &str,
         thread::sleep(Duration::from_millis(100));
     };
     let (output, errors) = (output.join().unwrap_or_default(), errors.join().unwrap_or_default());
-    if cancel.cancelled() {
-        return Err("cancelled".into());
-    }
     let last: Value = output
         .lines()
         .next_back()
