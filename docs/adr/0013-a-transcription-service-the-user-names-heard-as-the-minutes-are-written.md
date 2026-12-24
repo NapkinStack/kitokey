@@ -6,6 +6,12 @@
   transcription de la même manière que pour les minutes", their choice "Le même choix que les
   minutes", and on criticality "Standard comme summary". Accepting it is the decider's.
 - **Date**: 2026-10-26
+- **Amended, 2026-12-24** (D248): a service whose own pages ask for the times otherwise than `verbose_json` is asked
+  as they say. The first is Mistral's: `timestamp_granularities=segment`, `segments` staying empty without it
+  ([its page](https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-files), read 2026-12-24), and the
+  context as one entry of `context_bias`
+  ([its page](https://docs.mistral.ai/studio/audio/speech-to-text/bias-context-and-vocabulary), read the same day).
+  Every other service is asked as before. Words answered with no segment are no times.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Scope**: module `transcription`; the shell consumes it
 - **Reversibility**: easy — one more engine behind ADR-0003's interface; Whisper and SpeechAnalyzer

@@ -73,6 +73,13 @@ got = named("linux", SHELL + b"kitokey-llm-tool\0", BESIDE)
 check("one that only starts as another does is refused too", got[0] == 1 and "kitokey-llm-tool" in got[1], got)
 got = named("linux", SHELL + b"/build/kitokey-wt/src/main.rs\0C:\\a\\kitokey-wt\\src\\main.rs\0", BESIDE)
 check("a folder in a path is no program", got == (0, ""), got)
+# Launchpad builds in a folder it draws at random, /build/kitokey-<6 letters and digits>: 1.1.0's was this one (#1880).
+DRAWN = b"/build/kitokey-kUG904/kitokey-1.1.0/vendor/tao-0.35.3/src/lib.rs\0"
+got = named("linux", SHELL + DRAWN, BESIDE)
+check("nor is the folder Launchpad draws at random to build in (#1880)", got == (0, ""), got)
+got = named("linux", SHELL + DRAWN + b"kitokey-absent\0", BESIDE)
+check("a program the package does not hold is still refused there, and it alone is named (#1880)",
+      got[0] == 1 and "names kitokey-absent, " in got[1], got)
 # What main's builds alone hold: the address of the worker that signs downloads (KITOKEY_SIGNER_URL), here invented.
 got = named("linux", SHELL + b"https://kitokey-signer.invented.workers.devlistening\0", BESIDE)
 check("the signing worker's address, which main's builds alone hold, is no program", got == (0, ""), got)
@@ -869,6 +876,17 @@ for recipe in ("ppa/source.sh", "copr/srpm.sh"):
     check(f"{recipe}: what each module fetches is inside, and the crates of every lock file, a module's second program among them (D245)",
           'for fetch in "$top"/modules/*/scripts/fetch.sh' in said and "find modules -name Cargo.lock" in said
           and "modules/install/scripts/programs.py" in said, said[-1500:])
+# A pull request changing a file the PPA's recipe uses builds the package on it (#1880): each file of the repository
+# source.sh takes, the modules' sources apart, and the version, are among the paths ppa.yml watches.
+with open(os.path.join(os.path.dirname(workflow_path), "ppa.yml"), encoding="utf-8") as file:
+    ppa_yml = file.read()
+watched = re.findall(r'^      - "(.+)"$', ppa_yml.split("  pull_request:\n", 1)[1].split("\npermissions:", 1)[0], re.M)
+taken = [path for line in re.findall(r'^git .* archive --format=tar "\$ref" (.*?)(?: \$\(| \|)', text(os.path.join(ppa, "source.sh")), re.M) for path in line.split()]
+versions = re.findall(r"jq -r \.version (\S+\.json)", ppa_yml)
+unwatched = [path for path in taken + ["modules/install/MANIFEST.yaml"] + versions
+             if path not in watched and f"{path}/**" not in watched and not any(w.endswith("/**") and path.startswith(w[:-2]) for w in watched)]
+check("a pull request changing a file the PPA's recipe uses, or the version, builds the package (#1880)",
+      len(taken) >= 7 and versions and not unwatched, (taken, versions, unwatched))
 ppa_scripts = [f for f in os.listdir(os.path.join(ppa, "debian")) if f in ("preinst", "postinst", "prerm", "postrm", "triggers")] if os.path.isdir(os.path.join(ppa, "debian")) else ["no ppa/debian"]
 check("no maintainer script in the PPA's package either", not ppa_scripts, ppa_scripts)
 # What the e2e judges a request's length by (#1805): never under Qwen3's own count, nor so far over that a request
