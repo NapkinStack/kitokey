@@ -147,6 +147,25 @@ fn a_failure_is_said_once_by_the_row_with_the_cause_named() {
     );
 }
 
+/// « Redo the voices » pressed, the shell says the step on its way before it says it running: read in between, the row
+/// stays, or the focus on it would be left to the page's start (WCAG 2.2 SC 2.4.3).
+#[test]
+fn the_voices_on_their_way_with_nothing_else_running_keep_the_row() {
+    let Some(said) = rows(
+        r#"[...row({ voices: "stale" }, { voices_next: ["m"] }), read({ voices: "stale" }, { voices_next: ["m"] }).shows],
+        [...row({ voices: "stale" }, { voices_next: ["m"], minutes: making }), true]"#,
+    ) else {
+        return;
+    };
+    assert_eq!(
+        said,
+        serde_json::json!([
+            ["done", "running", "done", "voices", "", false, true],
+            ["done", "next", "running", "minutes", "", false, true],
+        ])
+    );
+}
+
 /// The page is drawn again a moment after a step ends, later when someone types in it: until then, what was made since
 /// it was drawn counts.
 #[test]

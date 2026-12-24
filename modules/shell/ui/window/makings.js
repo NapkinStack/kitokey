@@ -616,7 +616,13 @@ function rowOf(name) {
   // Its summary written, or about to be: its transcript is there, drawn with the page or not yet (D92).
   if (states.minutes === "running" && states.transcript === "todo") states.transcript = "done";
   // The voices step runs beside the summary, never waited for (ADR-0023): the summary's line first, which has « Annuler ».
-  const on = ["transcript", "minutes", "voices"].find((step) => states[step] === "running") ?? null;
+  let on = ["transcript", "minutes", "voices"].find((step) => states[step] === "running") ?? null;
+  // On their way with nothing else running, the voices start: said running already, or the row pressed would go for a
+  // moment, the focus on it lost (WCAG 2.2 SC 2.4.3).
+  if (on === null && states.voices === "next") {
+    states.voices = "running";
+    on = "voices";
+  }
   const says = on ? "" : [
     states.transcript === "failed" && words.transcript_not_made,
     // The minutes kept (#772): the redo failed, the ones shown are those before it. Its cause and gesture, when named (D29).
