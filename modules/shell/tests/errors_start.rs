@@ -13,9 +13,15 @@ use std::{
 };
 
 fn started(home: &Path) -> std::process::Output {
+    started_in(home, "")
+}
+
+/// The same, in the login the system names so.
+fn started_in(home: &Path, login: &str) -> std::process::Output {
     let mut run = Command::new(env!("CARGO_BIN_EXE_kitokey"))
         .env_clear()
         .env("HOME", home)
+        .env("XDG_SESSION_ID", login)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -46,7 +52,27 @@ fn a_start_that_fails_before_the_window_is_one_report_counted_at_each_start() {
         assert_eq!(kept[0]["count"], count, "{text}");
         assert!(kept[0]["place"].as_str().unwrap().contains(".rs:"), "{text}");
         assert!(!text.contains("marguerite"), "{text}");
+        // What watched panics before still has its turn: Rust's own word.
+        let said = String::from_utf8_lossy(&output.stderr);
+        assert!(said.contains("panicked at "), "{said}");
     }
+}
+
+/// Two logins of one start of the computer are two sessions: what the end of one stopped is no error in the other.
+#[test]
+fn the_session_of_a_run_is_named_by_its_login_too() {
+    let home = tempfile::tempdir().unwrap();
+    let session = |login: &str| {
+        started_in(home.path(), login);
+        let left = fs::read_to_string(home.path().join(".local/state/kitokey/reports/running")).unwrap();
+        left.lines()
+            .find_map(|line| line.strip_prefix("session "))
+            .expect(&left)
+            .to_string()
+    };
+    let (first, again, other) = (session("c1"), session("c1"), session("c2"));
+    assert_eq!(first, again);
+    assert_ne!(first, other);
 }
 
 /// Another version was put in place of the one that stopped: its fault is reported as that one's.

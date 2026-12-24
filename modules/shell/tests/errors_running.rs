@@ -37,12 +37,42 @@ fn stopped_with_no_word_in_the_same_session_it_is_gone() {
 #[test]
 fn closed_or_ended_with_its_session_it_leaves_nothing() {
     assert_eq!(after(|run, _| run.leaves().unwrap(), Some("1 a"), Some("1 a")), None);
+    // Told to by the end of the session, then by the window's own.
+    let twice = |run: &mut Run, _: &Path| (0..2).for_each(|_| run.leaves().unwrap());
+    assert_eq!(after(twice, Some("1 a"), Some("1 a")), None);
     // Another login, the computer started again, another version in its place.
     assert_eq!(after(|_, _| {}, Some("1 a"), Some("1 b")), None);
     assert_eq!(after(|_, _| {}, Some("1 a"), Some("2 a")), None);
     // A system that does not tell its session.
     assert_eq!(after(|_, _| {}, None, None), None);
     assert_eq!(after(|_, _| {}, Some("1 a"), None), None);
+}
+
+#[test]
+fn a_fault_while_it_leaves_is_said_all_the_same() {
+    let faults = |run: &mut Run, file: &Path| {
+        run.leaves().unwrap();
+        leaves(LINUX.into())(run, file);
+    };
+    let seen = after(faults, Some("1 a"), Some("2 b")).unwrap();
+    assert_eq!(
+        (seen.code.as_str(), seen.place.as_deref()),
+        ("fault.abort", Some("a_driver.so+0x1010"))
+    );
+}
+
+#[test]
+fn what_stopped_a_run_is_said_at_one_start_alone() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("running");
+    let (mut run, _) = begin(&file, Some("1 a")).unwrap();
+    leaves(LINUX.into())(&mut run, &file);
+    drop(run);
+    let (mut run, before) = begin(&file, Some("1 a")).unwrap();
+    assert_eq!(code(before.map(|stopped| stopped.seen)).as_deref(), Some("fault.abort"));
+    run.leaves().unwrap();
+    drop(run);
+    assert_eq!(begin(&file, Some("1 a")).unwrap().1, None);
 }
 
 #[test]
@@ -69,7 +99,7 @@ stopped signal 6 at 0x5010 0x7010 0x7020 0x9011 0x5020
 const MAC: &str = "5000-6000 r-xp 0 0 0 /Applications/Kitokey.app/Contents/MacOS/kitokey
 9000-a000 r-xp 0 0 0 /usr/lib/system/libsystem_kernel.dylib
 7000-8000 r-xp 0 0 0 /usr/lib/system/libsystem_platform.dylib
-8000-9000 r-xp 0 0 0 /old/was-here.dylib
+8000-9000 r-xp 0 0 0 /usr/lib/was-here.dylib
 8000-9000 r-xp 0 0 0 /usr/lib/libobjc.A.dylib
 
 stopped signal 6 at 0x9010 0x5010 0x7010 0x9020 0x8021 0x5020
@@ -127,11 +157,43 @@ fn a_fault_is_said_whichever_the_session_by_the_version_it_stopped() {
     }
 }
 
+/// A meeting's sound is mapped in memory, and a program may go astray in it: its name, or its folder's, is never said.
+#[test]
+fn a_fault_in_a_file_that_is_no_program_nor_a_systems_library_never_gives_its_name() {
+    let long = format!("/usr/lib64/{}.so", "a".repeat(900));
+    for (path, place) in [
+        ("/home/marguerite/Kitokey/Point-Durand/local.wav", "other-file+0x10"),
+        ("/home/marguerite/Kitokey/Point-Durand.so", "other-file+0x10"),
+        ("/home/marguerite/usr/lib/libdurand.so", "other-file+0x10"),
+        (r"C:\Users\marguerite\Point-Durand.dll", "other-file+0x10"),
+        (r"C:\Users\Windows\Point-Durand.dll", "other-file+0x10"),
+        (&long, "other-file+0x10"),
+        ("/home/marguerite/bin/kitokey", "kitokey+0x10"),
+        ("/lib64/libc.so.6", "libc.so.6+0x10"),
+        ("/System/Library/Extensions/AGXMetalG16X.bundle/AGXMetalG16X", "AGXMetalG16X+0x10"),
+        ("/Library/Audio/Plug-Ins/HAL/Some.driver/Contents/MacOS/Some", "Some+0x10"),
+        (r"c:\WINDOWS\System32\DriverStore\nvwgf2umx.dll", "nvwgf2umx.dll+0x10"),
+    ] {
+        let left = format!("\nstopped signal 11 at 0x5010\n5000-6000 r-xp 0 fd:01 11 {path}\n");
+        let seen = after(leaves(left), Some("1 a"), Some("1 a")).unwrap();
+        assert_eq!(seen.place.as_deref(), Some(place), "{path}");
+    }
+}
+
 #[test]
 fn an_abort_a_panic_ended_in_is_one_error_reported_already() {
     let same = Some("1 a");
-    assert_eq!(after(leaves(format!("panic{LINUX}")), same, same), None);
-    assert_eq!(after(leaves(format!("panic main{LINUX}")), same, same), None);
+    // Rust aborts from Kitokey's own code.
+    let own = LINUX.replace("0x9011", "0x5030");
+    for how in ["panic", "panic main"] {
+        assert_eq!(after(leaves(format!("{how}{own}")), same, same), None, "{how}");
+        // Kitokey went on after that panic: a library's abort is another error.
+        let seen = after(leaves(format!("{how}{LINUX}")), same, same).unwrap();
+        assert_eq!(
+            (seen.code.as_str(), seen.place.as_deref()),
+            ("fault.abort", Some("a_driver.so+0x1010"))
+        );
+    }
     let other = "panic\nstopped signal 11 at 0x1\n";
     assert_eq!(code(after(leaves(other.into()), same, same)).as_deref(), Some("fault.memory"));
 }

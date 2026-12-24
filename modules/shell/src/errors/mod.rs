@@ -181,11 +181,16 @@ fn fault_said(said: &str) -> (Option<&'static str>, Option<String>) {
     )
 }
 
+/// Whether a module is one of Kitokey's programs, by its name.
+fn is_program(module: &str) -> bool {
+    let lower = module.to_ascii_lowercase();
+    PROGRAMS.contains(&lower.strip_suffix(".exe").unwrap_or(&lower))
+}
+
 /// A module's name as a report may hold it: one of Kitokey's programs, or a library by the form of its name, the
 /// folder being unsaid. Any other file mapped in memory may be a meeting's: a fixed word stands for it.
 fn known(module: &str) -> &str {
     let lower = module.to_ascii_lowercase();
-    let program = PROGRAMS.contains(&lower.strip_suffix(".exe").unwrap_or(&lower));
     let versioned = lower.split_once(".so.").is_some_and(|(name, version)| {
         !name.is_empty()
             && version
@@ -199,7 +204,7 @@ fn known(module: &str) -> &str {
     let driver = module
         .strip_prefix(MAC_DRIVER)
         .is_some_and(|family| family.bytes().all(|b| b.is_ascii_alphanumeric()));
-    if program || library || driver || FRAMEWORKS.contains(&module) {
+    if is_program(module) || library || driver || FRAMEWORKS.contains(&module) {
         module
     } else {
         OTHER_FILE

@@ -17,6 +17,7 @@ use kitokey_shell::errors::{
 /// Names the fault the process started again provokes, and the folder it runs in.
 const PROVOKED: &str = "KITOKEY_TEST_FAULT";
 const FOLDER: &str = "KITOKEY_TEST_FOLDER";
+const PROGRAM: &str = if cfg!(windows) { "kitokey.exe" } else { "kitokey" };
 /// It stands for what a person says, held in the memory of the program that faults.
 const MARK: &str = "zirconium-perroquet";
 
@@ -54,12 +55,18 @@ fn provoked() {
     let function = match fault.as_str() {
         "abort" => engine_aborts,
         "stack" => stack_filled,
+        "panic" => panics_with_no_way_out,
         _ => wrong_address,
     } as unsafe fn();
     fs::write(folder.join("function"), offset(function).to_string()).unwrap();
     BROKEN.store(true, SeqCst);
     match fault.as_str() {
         "memory" | "abort" | "stack" => unsafe { function() },
+        // Rust takes memory to say a panic, before anything is broken.
+        "panic" => {
+            BROKEN.store(false, SeqCst);
+            unsafe { function() }
+        }
         "thread" => {
             BROKEN.store(false, SeqCst);
             let faults = || {
@@ -89,6 +96,15 @@ unsafe fn engine_aborts() {
     unsafe { abort() }
 }
 
+/// Panics where C called it: Rust cannot unwind, and aborts.
+#[inline(never)]
+unsafe fn panics_with_no_way_out() {
+    extern "C" fn called_by_c() {
+        panic!("{MARK}");
+    }
+    called_by_c();
+}
+
 /// Calls itself until its stack is full.
 #[inline(never)]
 #[allow(unconditional_recursion)]
@@ -115,24 +131,32 @@ fn offset(function: unsafe fn()) -> usize {
     function as usize - unsafe { GetModuleHandleW(std::ptr::null()) }
 }
 
-/// What the next start says of a run that did `fault`, how that run ended, and whether its place is where it was made.
-fn faulted(fault: &str) -> (Seen, Output) {
-    let folder = tempfile::tempdir().unwrap();
-    let output = Command::new(std::env::current_exe().unwrap())
+/// A run that does `fault` in `folder`, under the name of Kitokey's own program: a report says no other's.
+fn provokes(fault: &str) -> (tempfile::TempDir, Output) {
+    let this = std::env::current_exe().unwrap();
+    let folder = tempfile::tempdir_in(this.parent().unwrap()).unwrap();
+    let program = folder.path().join(PROGRAM);
+    fs::hard_link(this, &program).unwrap();
+    let output = Command::new(program)
         .args(["provoked", "--exact", "--ignored", "--nocapture", "--test-threads=1"])
         .env(PROVOKED, fault)
         .env(FOLDER, folder.path())
         .output()
         .unwrap();
     assert_ne!(output.status.code(), Some(TOOK_MEMORY), "{fault}: the handler took memory");
+    (folder, output)
+}
+
+/// What the next start says of a run that did `fault`, how that run ended, and whether its place is where it was made.
+fn faulted(fault: &str) -> (Seen, Output) {
+    let (folder, output) = provokes(fault);
     let file = folder.path().join("running");
     let left = String::from_utf8_lossy(&fs::read(&file).unwrap()).into_owned();
     assert!(!left.contains(MARK), "{left}");
     let Stopped { version, seen } = Run::begin(&file, "another", None).unwrap().1.expect(&left);
     assert_eq!(version, kitokey_shell::VERSION);
-    let program = std::env::current_exe().unwrap();
     let (module, at) = seen.place.as_deref().expect(&left).rsplit_once("+0x").unwrap();
-    assert_eq!(module, program.file_name().unwrap().to_str().unwrap(), "{fault}");
+    assert_eq!(module, PROGRAM, "{fault}");
     let function: usize = fs::read_to_string(folder.path().join("function")).unwrap().parse().unwrap();
     let at = usize::from_str_radix(at, 16).unwrap();
     assert!(
@@ -156,6 +180,19 @@ fn an_abort_is_said_where_it_was_asked_not_in_the_systems_library() {
     let (seen, output) = faulted("abort");
     assert_eq!(seen.code, "fault.abort");
     ended(&seen, output.status, 6, 0xc000_0409);
+}
+
+/// Its panic was reported as it happened: the abort is no second error.
+#[test]
+fn a_panic_that_cannot_unwind_is_one_report_not_two() {
+    let (folder, output) = provokes("panic");
+    assert!(!output.status.success(), "{}", output.status);
+    let reports = fs::read_to_string(folder.path().join("reports.json")).unwrap();
+    assert!(reports.contains(r#""panic""#) && !reports.contains(MARK), "{reports}");
+    let file = folder.path().join("running");
+    let left = String::from_utf8_lossy(&fs::read(&file).unwrap()).into_owned();
+    assert!(left.contains("\nstopped "), "{left}");
+    assert_eq!(Run::begin(&file, "another", None).unwrap().1, None, "{left}");
 }
 
 /// What watched before still has its turn: Rust's own word of a full stack, and the abort it ends in.

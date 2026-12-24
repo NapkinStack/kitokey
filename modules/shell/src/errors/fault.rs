@@ -49,6 +49,9 @@ const CARRIERS: [&str; 14] = [
     "wow64",
 ];
 
+/// The folders of a system's own libraries, its drivers' among them: a person's files are in none.
+const SYSTEM: [&str; 6] = ["/usr/", "/lib/", "/lib64/", "/System/", "/Library/", ":\\windows\\"];
+
 static FILE: OnceLock<File> = OnceLock::new();
 /// One fault a run: what ends a program may fault in its turn.
 static SAID: AtomicBool = AtomicBool::new(false);
@@ -154,11 +157,38 @@ pub(super) fn left(text: &str) -> Option<(End, Option<String>)> {
     } else {
         places.next().and_then(|(module, call)| Some((module?, call)))
     };
-    let place = place.map(|((name, base), call)| format!("{name}+{:#x}", call.wrapping_sub(base)));
+    let place = place.map(|(module, call)| format!("{}+{:#x}", module.said(), call.wrapping_sub(module.base)));
     Some((end, place))
 }
 
-type Module = (String, usize);
+/// A file loaded in the program.
+struct Module {
+    name: String,
+    base: usize,
+    /// It is in a folder of the system's.
+    system: bool,
+}
+
+impl Module {
+    /// Its name as a report may hold it: Kitokey's own, or a library's of the system. Any other file mapped in
+    /// memory may be a meeting's: a fixed word stands for it.
+    fn said(&self) -> &str {
+        if super::is_program(&self.name) || self.system && super::is_name(&self.name, "._-+") {
+            &self.name
+        } else {
+            super::OTHER_FILE
+        }
+    }
+}
+
+/// Whether a file is in a folder of the system's, on whichever disk Windows is.
+fn is_system(path: &str) -> bool {
+    let path = path
+        .get(1..)
+        .filter(|rest| rest.starts_with(':'))
+        .map_or(path.into(), str::to_ascii_lowercase);
+    SYSTEM.iter().any(|folder| path.starts_with(folder))
+}
 
 /// Where an abort was asked: the first call met past the system's libraries. What comes before them is the handler's
 /// — on a Mac, down to the system's call of it, since the handler waits in one of them itself.
@@ -167,7 +197,7 @@ fn asked(calls: impl Iterator<Item = (Option<Module>, usize)>) -> Option<(Module
     let is = |module: &Option<Module>, start: &str| {
         module
             .as_ref()
-            .is_some_and(|(name, _)| name.to_ascii_lowercase().starts_with(start))
+            .is_some_and(|module| module.name.to_ascii_lowercase().starts_with(start))
     };
     if let Some(called) = calls.iter().position(|(module, _)| is(module, "libsystem_platform")) {
         calls.drain(..called);
@@ -205,7 +235,11 @@ fn module(text: &str, address: usize) -> Option<Module> {
             let path = path.strip_suffix(" (deleted)").unwrap_or(path);
             let name = path.rsplit(['/', '\\']).next().unwrap_or_default();
             let name = name.replace(|c: char| !c.is_ascii_graphic(), "_");
-            found = Some((name, base));
+            found = Some(Module {
+                name,
+                base,
+                system: is_system(path),
+            });
         }
     }
     found
