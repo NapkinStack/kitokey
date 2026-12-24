@@ -30,7 +30,7 @@ fn a_panic_on_another_thread_is_seen_though_the_program_goes_on_and_ends_well() 
 fn a_panics_place_holds_no_folder_of_the_computer_it_was_built_on() {
     for (place, kept) in [
         (
-            "/home/marguerite/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/hound-3.5.1/src/read.rs:5:2:",
+            "/srv/marguerite/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/hound-3.5.1/src/read.rs:5:2:",
             "hound-3.5.1/src/read.rs:5",
         ),
         (
@@ -38,7 +38,7 @@ fn a_panics_place_holds_no_folder_of_the_computer_it_was_built_on() {
             "hound-3.5.1/src/read.rs:5",
         ),
         ("/rustc/b940084d7aa/library/core/src/option.rs:5:2:", "library/core/src/option.rs:5"),
-        ("/home/marguerite/kitokey/src/step.rs:5:2:", "step.rs:5"),
+        ("/srv/marguerite/kitokey/src/step.rs:5:2:", "step.rs:5"),
         ("src\\step.rs:5:2:", "src/step.rs:5"),
     ] {
         let seen = seen(&format!("thread 'main' panicked at {place}\nx"), End::Code(101)).unwrap();
@@ -70,7 +70,7 @@ fn a_fault_gives_its_kind_its_module_and_its_offset() {
 #[test]
 fn a_fault_line_that_is_not_in_its_form_gives_nothing_it_holds() {
     let seen = seen(
-        "kitokey-fault: 1 kind=Marguerite code=12 module=/home/marguerite/x offset=ici",
+        "kitokey-fault: 1 kind=Marguerite code=12 module=/srv/marguerite/x offset=ici",
         End::Signal(11),
     )
     .unwrap();
