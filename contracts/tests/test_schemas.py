@@ -397,6 +397,15 @@ EXAMPLES = {
             {"event": "sending", "host": "local", "model": "mistral", "characters": 31},
             {"event": "written", "file": "<session-folder>/minutes.md"},
             {"event": "answered", "host": "local", "model": "mistral"},
+            {
+                "event": "proposed",
+                "voices": {"remote/1": {"name": "Claire", "line": {"speaker": "me", "start": 42.18}}},
+            },
+            {
+                "event": "proposed",
+                "voices": {"local/a/b": {"name": "É" * 60, "line": {"speaker": "others", "start": 0}}},
+            },
+            {"event": "proposed", "voices": {}},
             {"event": "failed", "code": "provider.refused_key"},
             {"event": "failed", "code": "settings.invalid"},
             {"event": "failed", "code": "a code of a later version"},
@@ -419,6 +428,33 @@ EXAMPLES = {
             {"event": "failed", "code": ""},
             {"event": "failed", "code": "provider.refused_key\n"},
             {"event": "failed", "code": 401},
+            # A name with no line, or half of one (D252): never proposed.
+            {"event": "proposed"},
+            {"event": "proposed", "voices": []},
+            {"event": "proposed", "voices": {"remote/1": None}},
+            {"event": "proposed", "voices": {"remote/1": "Claire"}},
+            *(
+                {"event": "proposed", "voices": {"remote/1": said}}
+                for said in (
+                    {"name": "Claire"},
+                    {"name": "Claire", "line": None},
+                    {"name": "Claire", "line": {}},
+                    {"name": "Claire", "line": {"speaker": "me"}},
+                    {"name": "Claire", "line": {"start": 42.18}},
+                    {"name": "Claire", "line": {"speaker": "Claire", "start": 42.18}},
+                    {"name": "Claire", "line": {"speaker": "me", "start": -0.01}},
+                    {"name": "Claire", "line": {"speaker": "me", "start": "42.18"}},
+                    {"line": {"speaker": "me", "start": 42.18}},
+                    {"name": "", "line": {"speaker": "me", "start": 42.18}},
+                    {"name": " ", "line": {"speaker": "me", "start": 42.18}},
+                    {"name": "a" * 61, "line": {"speaker": "me", "start": 42.18}},
+                    {"name": "Claire\n", "line": {"speaker": "me", "start": 42.18}},
+                )
+            ),
+            *(
+                {"event": "proposed", "voices": {voice: {"name": "Claire", "line": {"speaker": "me", "start": 42.18}}}}
+                for voice in ("1", "others/1", "remote/", "remote", "remote/1\n2")
+            ),
         ],
     ),
     "exporting/v1/input.schema.json": (
