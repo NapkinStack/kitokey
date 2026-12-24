@@ -66,6 +66,26 @@ fn a_command_that_fails_is_reported_by_its_code_and_the_systems_number() {
 }
 
 #[test]
+fn each_number_of_a_full_disk_or_a_missing_right_has_that_name() {
+    let _alone = alone();
+    let (full, refused): (&[i32], &[i32]) = if cfg!(windows) {
+        (&[112, 39], &[5, 19, 1314])
+    } else if cfg!(target_os = "macos") {
+        (&[28, 69], &[13, 1, 30])
+    } else {
+        (&[28, 122], &[13, 1, 30])
+    };
+    for number in full.iter().chain(refused) {
+        steps::command(Failure::MeetingFile, &system(*number));
+    }
+    let named = |numbers: &[i32], code: &str| -> Vec<_> {
+        let one = |number: &i32| (code.to_string(), format!("error {number}"));
+        numbers.iter().map(one).collect()
+    };
+    assert_eq!(said(), [named(full, "disk.full"), named(refused, "right.missing")].concat());
+}
+
+#[test]
 fn what_the_person_ends_or_a_program_reports_makes_none() {
     let _alone = alone();
     for failure in [

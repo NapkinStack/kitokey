@@ -39,6 +39,11 @@ fn an_error_of_the_page_is_reported_by_its_file_and_its_line_alone() {
     // Its process lost: the engine, and the reason the system gives, when it gives one.
     assert!(page::lost("webkitgtk", "crashed"));
     assert!(page::lost("wkwebview", ""));
+    assert!(page::lost("wkwebview", ""));
+    assert!(
+        !page::lost("wkwebview", ""),
+        "a fourth time in a minute: reported, and left as it is"
+    );
     page::frozen();
     let kept: Vec<_> = reports::kept()
         .into_iter()
