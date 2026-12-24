@@ -3,9 +3,9 @@ name: Voices bench
 # D199's criteria 1 and 5, ADR-0023's success criterion: the voices step, built for the processor, on one
 # draw of the bench's call (modules/platform's bench.render, its Piper voices pinned by SHA-256 in
 # voices/scripts/piper-voices.sha256), with the registry's first voices entry (D200) — three runs, the
-# same turns each time, every segment of the call told, the truth's voices found, the median run at most
-# 11 % of the call's length on GitHub's Ubuntu runner. The table goes to the run's summary and the pull
-# request. Run on a change to the step, the registry or the bench, and on demand.
+# same turns each time, every segment of the call told, the truth's voices found. The time of a run and its
+# share of the call's length, on GitHub's Ubuntu runner, are reported and never fail it. The table goes to
+# the run's summary and the pull request. Run on a change to the step, the registry or the bench, and on demand.
 
 on:
   pull_request:

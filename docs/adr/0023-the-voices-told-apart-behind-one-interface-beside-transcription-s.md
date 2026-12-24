@@ -11,6 +11,12 @@
   conversation with the coordinator: the online engine is any service that answers transcription's route with voices, not
   one diarization provider (cycle 19's D240, which replaces D238's pyannoteAI). The interface, the alignment and
   `voices/v1` do not change. The row *When it runs* follows it for a service (framer, to confirm).
+- **Amended, 2026-12-24**: the voices' threshold loses its limit on the processor's time (11 % of the length), in *Constraints*
+  and in the *Success criterion*, decided by the decider: the time a team machine takes admits and excludes no model
+  ([`rules/always.md`](../project/rules/always.md), 4). What a model must meet is quality and licence: at least 80 % of the
+  meetings with the exact number of voices on every set, a median DER of at most 20 % on Simsamu, and a licence the GPL
+  accepts. The times D191 measured stay below as what was read that day. The first entry met the threshold with
+  and without that limit: no model changes.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Scope**: module `transcription` (the voices step, its interface, its engines, the alignment); a new contract
   `voices/v1` (`contracts/`); the shell starts the step and reads its file, as it does for transcription (ADR-0013);
@@ -91,8 +97,8 @@ after the call, costs the diarization alone and not a second transcription?
 - No voice embedding written to disk (#1230). No name sent to an engine (PDR-0011, decision 5).
 - A confidential meeting is made on this computer alone (D60). A service is reached only after the person agreed
   to its host, its key from the keyring (ADR-0013).
-- The processor's time of the diarization stays within D191's threshold: ≤ 11 % of the meeting's length, read as
-  the median of the runs.
+- ~~The processor's time of the diarization stays within D191's threshold: ≤ 11 % of the meeting's length, read as
+  the median of the runs.~~ *(Removed 2026-12-24.)*
 
 ---
 
@@ -184,8 +190,9 @@ the alignment and its file are the product's own, and the convention leaves them
 
 > We will consider this was the right call if **a second diarization engine (a service, or a second local model)
 > is added with no change to the step, the alignment, `transcript/v1` or `voices/v1` — a registry entry or one type
-> behind `Diarizer` — and a number of voices given after a call of the bench writes its `voices.json` within D191's
-> threshold (≤ 11 % of the call's length on the processor, the median), the transcript untouched** before **2027-03-31**.
+> behind `Diarizer` — and a number of voices given after a call of the bench writes its `voices.json`, the transcript
+> untouched** before **2027-03-31**. *(Amended 2026-12-24: it also asked for at most 11 % of the call's length on the
+> processor.)*
 
 How it is observed: the diff of the pull request that adds the second engine; the contracts' tests; the shell's
 e2e on the bench's call (the transcript's bytes before and after).

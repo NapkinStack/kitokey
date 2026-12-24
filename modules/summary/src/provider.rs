@@ -303,23 +303,80 @@ impl Provider {
         }
     }
 
+    fn agent(&self) -> ureq::Agent {
+        ureq::Agent::config_builder()
+            .max_redirects(0)
+            .proxy(None)
+            .http_status_as_error(false)
+            // A host that answers nothing at all is not reached, rather than slow (summarising/v1).
+            .timeout_connect(Some(CONNECT.min(self.patience)))
+            .tls_config(tls())
+            .build()
+            .into()
+    }
+
+    /// Whether the model runs where the address says, asked before `sending` is said; [`Self::ask`] asks it again,
+    /// whoever calls it.
+    pub fn runs_where_it_says(&self) -> Result<(), Refused> {
+        self.ollama(&self.agent()).map(drop)
+    }
+
     /// Where Ollama takes a request with its window, when it is Ollama that listens at this
     /// address: an address of OpenAI's form, no key, and its own answer to its own question.
-    /// Whatever else answers, the address is asked as it was given.
-    fn ollama(&self, agent: &ureq::Agent) -> Option<Uri> {
-        let root = self.uri.to_string();
-        let root = root.strip_suffix("/v1/chat/completions").filter(|_| self.key.is_none())?;
-        let mut response = agent
+    /// Whatever else answers, the address is asked as it was given. At an address of this computer, key or not, an
+    /// Ollama whose model is not here is refused.
+    fn ollama(&self, agent: &ureq::Agent) -> Result<Option<Uri>, Refused> {
+        let here = self.host() == "local";
+        let asked = self.uri.to_string();
+        let Some(root) = asked.strip_suffix("/v1/chat/completions").filter(|_| here || self.key.is_none()) else {
+            return Ok(None);
+        };
+        let version = agent
             .get(format!("{root}/api/version"))
             .config()
             .timeout_global(Some(CONNECT.min(self.patience)))
             .build()
-            .call()
-            .ok()?;
-        let said = response.body_mut().read_json::<serde_json::Value>().ok()?;
-        (response.status() == 200 && said["version"].is_string())
-            .then(|| format!("{root}/api/chat").parse().ok())
-            .flatten()
+            .call();
+        if !json_of(version).is_some_and(|said| said["version"].is_string()) {
+            return Ok(None);
+        }
+        if here {
+            self.held_here(agent, root)?;
+        }
+        Ok(format!("{root}/api/chat").parse().ok().filter(|_| self.key.is_none()))
+    }
+
+    /// Refuses a model that Ollama does not say is on this computer: it computes some online, and passes them the
+    /// request from this very address (docs.ollama.com/cloud). One it was given names `remote_model` and `remote_host`;
+    /// one it was never given is described by the service itself, with neither, but with no file's format (Ollama
+    /// 0.40.25, read 2026-12-24). A model here always has one: `gguf`, `safetensors`.
+    fn held_here(&self, agent: &ureq::Agent, root: &str) -> Result<(), Refused> {
+        let host = self.named();
+        let shown = agent
+            .post(format!("{root}/api/show"))
+            .config()
+            .timeout_global(Some(CONNECT.min(self.patience)))
+            .build()
+            .header("Content-Type", "application/json")
+            .send(serde_json::json!({ "model": self.model }).to_string());
+        if shown.as_ref().is_ok_and(|response| response.status() == 404) {
+            return refused("provider.unknown_model", format!("{host} does not know this model (HTTP 404)"));
+        }
+        let Some(said) = json_of(shown) else {
+            return refused(
+                "provider.failed",
+                format!("{host} did not say where this model runs: nothing was sent to it"),
+            );
+        };
+        let given = |value: &serde_json::Value| !value.is_null() && value != "";
+        if given(&said["remote_model"]) || given(&said["remote_host"]) || !given(&said["details"]["format"]) {
+            return refused(
+                "settings.invalid",
+                "this model is computed online by Ollama, not on this computer: nothing was sent to it; an online service is chosen \
+                 by its own address",
+            );
+        }
+        Ok(())
     }
 
     /// Whether an engine silent for long is still there: any answer at all to a small question on a connection of its
@@ -340,16 +397,8 @@ impl Provider {
     /// longer there, so that no computer is too slow for a meeting. Anything else ends within that patience.
     pub fn ask(&self, request: &str) -> Result<Answer, Refused> {
         let host = self.named();
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .max_redirects(0)
-            .proxy(None)
-            .http_status_as_error(false)
-            // A host that answers nothing at all is not reached, rather than slow (summarising/v1).
-            .timeout_connect(Some(CONNECT.min(self.patience)))
-            .tls_config(tls())
-            .build()
-            .into();
-        let ollama = self.ollama(&agent);
+        let agent = self.agent();
+        let ollama = self.ollama(&agent)?;
         // An Ollama that did not say what it is goes the cut way: the logs say which way it went.
         tracing::info!(ollama = ollama.is_some(), "summary.route");
         // An engine: in the minutes' shape, its answer bounded, a Qwen3 as Qwen says.
@@ -516,6 +565,12 @@ impl Provider {
             _ => refused("provider.failed", format!("{host} answered without any text")),
         }
     }
+}
+
+/// What a small question was answered, in JSON; nothing else than a 200 is an answer.
+fn json_of(answered: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Option<serde_json::Value> {
+    let mut response = answered.ok().filter(|response| response.status() == 200)?;
+    response.body_mut().read_json().ok()
 }
 
 /// The connection's TLS: rustls with its own roots, but on the Mac the system's TLS and roots, so that the
