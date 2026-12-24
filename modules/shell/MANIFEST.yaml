@@ -486,6 +486,36 @@ evidence:
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-voices")(?=.*"code":"step\.failed")'
       level: warning
       scenario: DW
+    # Kitokey killed while it records (C, S2), said at its next start; no recorder, then one that opens nothing (D; the
+    # window's AO, its list unread); a trash that cannot be made (L).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"gone")'
+      level: warning
+      scenario: C
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-capture")(?=.*"code":"not_started\.missing")'
+      level: warning
+      scenario: D
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-capture")(?=.*"code":"step\.failed")'
+      level: warning
+      scenario: D
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"audio\.not_trashed")'
+      level: warning
+      scenario: L
+    # The window's: a summary's program that fails and names no code (K, N); the transcription's, its right to run taken
+    # away (BN).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-summary")(?=.*"code":"step\.failed")'
+      level: warning
+      scenario: K
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"kitokey-transcription")(?=.*"code":"not_started\.refused")'
+      level: warning
+      scenario: BN
+    # Asked past the page, refused and reported: a confidential meeting's date not confirmed again (CM), an address of
+    # the page's own (DA); a context over its 400 characters (BB).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"opening\.refused")'
+      level: warning
+      scenario: CM
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"meeting\.unwritable")'
+      level: warning
+      scenario: BB
     # The window's EK: a confidential meeting, a service not agreed to, sent past the page: refused, reported (D268).
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"command\.unexpected")'
       level: warning
