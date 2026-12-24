@@ -431,11 +431,16 @@ function minutesRow(minutes, words, locked, hereChosen) {
   const listed = (id, text) => guidedList(id, text, locked);
   const option = guidedOption;
   const button = (id, text) => guidedButton(id, text, locked);
+  // Come from one meeting's « Refaire… »: its form saved, the service is that meeting's alone (D250).
+  const awaiting = redoAwaits?.step === "minutes" ? redoAwaits : null;
   // Saved or not, the page is drawn again from what the shell holds; a failure stays said.
   const save = async (provider, model, key, keyId) => {
     let failed = null;
+    const one = keyId ? awaiting : null;
     try {
-      const notKept = await settingsSaved(() => window.__TAURI__.core.invoke("minutes_saved", { provider, model, key }));
+      const notKept = one ? await redoKeeps(words, one, provider, model, key)
+        : await settingsSaved(() => window.__TAURI__.core.invoke("minutes_saved", { provider, model, key }));
+      if (notKept === undefined) return;
       if (notKept !== null) failed = fill(words.key_not_kept, notKept);
     } catch (why) {
       failed = fill(words.not_saved, why);
@@ -446,7 +451,7 @@ function minutesRow(minutes, words, locked, hereChosen) {
     }
     notSaved = failed;
     await refresh();
-    if (failed === null && provider !== minutes.llm_provider) redoBack("minutes");
+    if (failed === null && one) redoBack("minutes");
   };
   // A service: named, its key tested at once — its models asked with it —, then one of them (D95).
   const [serviceWrap, servicePick] = listed("minutes-service", words.service_name);
@@ -520,13 +525,7 @@ function minutesRow(minutes, words, locked, hereChosen) {
   });
   const away = element("div", "fields");
   away.id = "minutes-away";
-  // Come from one meeting's « Refaire… »: saved, the service is every meeting's, said before the form (D225).
-  if (redoAwaits?.step === "minutes") {
-    const forAll = element("p", "says", words.place_for_all);
-    forAll.id = "minutes-for-all";
-    servicePick.setAttribute("aria-describedby", forAll.id);
-    away.append(forAll);
-  }
+  if (awaiting) away.append(redoForOne(words, "minutes", servicePick));
   away.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, onlineSave, toggle, advanced);
   // The model Kitokey's own engine writes the minutes with (D143, D219): offered while it is not here; one that is here
   // is deleted from its card, in « Changer de modèle » (D222, D224). The one in use left the signed list: the newer one,

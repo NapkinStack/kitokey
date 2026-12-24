@@ -30,6 +30,11 @@ const SILENT: &[(&str, usize, &str)] = &[
         1,
         "Settings' engine cards (D122, D223): not read, both cards are still drawn, without the size of the minutes' model nor the recommended model's mark; the next drawing reads again",
     ),
+    (
+        "transcription_model_gone",
+        1,
+        "whether a service still offers the model chosen (D251): not known, nothing is claimed of it, and it is asked again after an hour",
+    ),
     ("makings", 2, "returns no `Result`: it cannot fail"),
     (
         "formats_offered",

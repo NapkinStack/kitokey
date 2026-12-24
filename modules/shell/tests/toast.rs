@@ -16,6 +16,8 @@ const SUCCESSES: &[&str] = &[
     // The diagnostic copied, nothing in it: the copy succeeded, there was nothing to copy.
     "diagnostic_empty",
     "version_back_said",
+    // A service kept for a meeting, forgotten from Settings (D250); not forgotten, it is said under its list.
+    "kept_forgotten",
     // A making ended while another screen was shown (criterion 4).
     "minutes_ready_here",
     "transcript_ready_here",

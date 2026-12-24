@@ -100,6 +100,56 @@ pub(crate) async fn transcription_saved(
     Ok(key_not_kept(&shell, transcription::key_account(&host), key).await)
 }
 
+/// A service set up from a meeting's « Refaire… » (D250), its warning accepted (`agreed`): kept for the meetings that
+/// choose it, Settings' own choice untouched, its key in the keyring as Settings' are. Nothing is sent here.
+#[tauri::command]
+pub(crate) async fn meeting_service_kept(
+    shell: State<'_, Shell>,
+    name: String,
+    step: meeting_models::Step,
+    provider: String,
+    model: String,
+    key: Option<String>,
+    agreed: bool,
+) -> Result<Option<Told>, Told> {
+    let folder = session_folder(&shell, &name)?;
+    if confidential::marked(&folder) {
+        return Err(shell.told(Failure::Unexpected, "a meeting said confidential is sent to no service"));
+    }
+    let (host, key) = {
+        let _saving = shell.saving.lock().unwrap();
+        let mut settings = shell.read_or_told()?;
+        let host = services_kept::keep(&mut settings.meeting_services, step, &provider, &model, agreed)
+            .map_err(|refused| service_refused(&shell, refused))?;
+        services_kept::agree(&mut settings.meeting_services, step, &provider, &name);
+        let key = key_to_keep(&shell, key)?;
+        shell.write_or_told(&settings)?;
+        *shell.settings.lock().unwrap() = settings;
+        tracing::info!(host = %host, step = step.as_str(), "shell.meeting_service_kept");
+        (host, key)
+    };
+    Ok(key_not_kept(&shell, services_kept::account(step, &host), key).await)
+}
+
+/// A service kept for a meeting, forgotten from Settings (D250): its key first, off the window's thread, then the file.
+#[tauri::command]
+pub(crate) async fn meeting_service_forgotten(app: AppHandle, step: meeting_models::Step, address: String) -> Result<(), Told> {
+    let forgetting = app.clone();
+    let forgotten = tauri::async_runtime::spawn_blocking(move || {
+        let shell = forgetting.state::<Shell>();
+        let _saving = shell.saving.lock().unwrap();
+        let mut settings = shell.read_or_told()?;
+        services_kept::forget(&mut settings, step, &address).map_err(|why| shell.told(Failure::Keyring, why))?;
+        shell.write_or_told(&settings)?;
+        *shell.settings.lock().unwrap() = settings;
+        tracing::info!(step = step.as_str(), "shell.meeting_service_forgotten");
+        Ok(())
+    });
+    forgotten
+        .await
+        .map_err(|error| app.state::<Shell>().told(Failure::Unexpected, error))?
+}
+
 /// Why a service named is not saved, as the page says it.
 pub(crate) fn service_refused(shell: &Shell, refused: transcription::Refused) -> Told {
     match refused {
@@ -168,6 +218,31 @@ pub(crate) async fn transcription_models(shell: State<'_, Shell>, index: usize, 
         tracing::warn!(cause = ?cause, "shell.models_refused");
         words::test_caused(cause, "", shell.language(), shell.settings().developer)
     })
+}
+
+/// A transcription model its service offers no more (D251): that service's name, and the model proposed in its place.
+#[derive(serde::Serialize)]
+pub(crate) struct ModelGone {
+    service: String,
+    instead: String,
+}
+
+/// The service's name and the model proposed in place of the one chosen there, which it offers no more (D251); none
+/// otherwise, nor at an address of one's own. Its public list alone is read: no key, nothing of a meeting.
+#[tauri::command]
+pub(crate) async fn transcription_model_gone(shell: State<'_, Shell>, provider: String, model: String) -> Result<Option<ModelGone>, Told> {
+    let Some(service) = providers::hearing().into_iter().find(|service| service.address == provider) else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let instead = providers::hearing_replacement(&service, &model)?;
+        Some(ModelGone {
+            service: service.name.to_string(),
+            instead,
+        })
+    })
+    .await
+    .map_err(|error| shell.told(Failure::Unexpected, error))
 }
 
 /// *Tester* for who hears: `kitokey-transcription --test` sends a sound of its own to the service

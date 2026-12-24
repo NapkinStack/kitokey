@@ -103,7 +103,7 @@ def minutes_model_cards(now: dt.datetime) -> None:
             loose = browser.execute_script(
                 "return [...document.querySelectorAll('dialog.model-choice .said > .chip')].map((c) => { const r = document.createRange(); r.selectNodeContents(c);"
                 " return Math.round(c.getBoundingClientRect().right - r.getBoundingClientRect().right); })")
-            check("each card's state is a chip as wide as its words, as D218 drew it", len(loose) == 3 and all(0 <= gap <= 13 for gap in loose), loose)
+            check("each card's state is a chip as wide as its words, as D218 drew it", len(loose) == len(MINUTES_MODELS) and all(0 <= gap <= 13 for gap in loose), loose)
             check("nothing else on this computer: no « Autres modèles », no step said", got.get("buttons") == ["Annuler", "Utiliser ce modèle"] and got.get("steps") is None, got)
             check("no file's name in the dialog", ".gguf" not in (got.get("said") or ".gguf"), got)
             found = axe_violations(browser)

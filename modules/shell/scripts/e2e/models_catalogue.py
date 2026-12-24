@@ -12,10 +12,10 @@ import wave
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.expected_conditions import staleness_of
 from selenium.webdriver.support.select import Select
-from e2e.look import buttons_fit, fetch_measured, measured_where_asked, shot_themed
+from e2e.look import axe_themed, buttons_fit, fetch_measured, measured_where_asked, shot_themed
 from e2e.page import TOAST_WATCH, choose, face_plain, press, readings_held, readings_released, toast_said
 from e2e.report import check
-from e2e.standins import TEST_CAUSES, WORK, ListServed, list_served
+from e2e.standins import TEST_CAUSES, WORK, ListServed, list_served, transcribing
 from e2e.window import Window, session, tray_labels, wait_for
 
 # The state on this computer's card for the transcription (D223).
@@ -684,8 +684,10 @@ def transcription_guided(now: dt.datetime) -> None:
                 status, body = 401, {"error": {"message": "Invalid credentials, HTTP 401 from the stand-in", "code": 401}}
             elif self.path.endswith("/key"):
                 status, body = 200, {"data": {"label": "stand-in"}}
-            elif self.path.endswith("/models?output_modalities=transcription"):
-                status, body = 200, {"data": [{"id": "openai/whisper-large-v3-turbo"}, {"id": "openai/whisper-large-v3"}]}
+            elif self.path.endswith("/audio/transcriptions/models"):
+                status, body = 200, transcribing("openai/whisper-large-v3-turbo", "openai/whisper-large-v3")
+            elif self.path.endswith("/mistral/v1/models"):
+                status, body = (200, {"data": [{"id": "mistral-large"}]}) if key == good else (401, {"message": "Unauthorized"})
             else:
                 status, body = 404, {}
             raw = json.dumps(body).encode()
@@ -703,7 +705,8 @@ def transcription_guided(now: dt.datetime) -> None:
     guided = WORK / "guided-hearing"
     guided.mkdir()
     window = Window(guided, "fr_FR.UTF-8")
-    window.env.update(KITOKEY_HEARING=stand)
+    mistral = stand.replace("/api/v1", "/mistral/v1")
+    window.env.update(KITOKEY_HEARING=stand, KITOKEY_HEARING_MISTRAL=mistral)
     said = "return document.getElementById('transcription-key-said')?.textContent || ''"
     options = "return [...document.querySelectorAll(`#${arguments[0]} option`)].filter(o => !o.disabled).map(o => o.textContent)"
     addresses = "return [...document.querySelectorAll('#settings input[type=url]')].filter(i => i.getClientRects().length > 0).map(i => i.id)"
@@ -720,8 +723,8 @@ def transcription_guided(now: dt.datetime) -> None:
             check("on this computer: the models said by name — no file, no path, no service among them",
                   here and local != [] and not any("/" in o or ".bin" in o or "ggml" in o or o in ("OpenRouter", "OpenAI") for o in local), local)
             press(browser, "transcription-online")
-            named = wait_for(browser, lambda b: b.execute_script(options, "transcription-service") == ["OpenRouter"], 5)
-            check("a service: OpenRouter, by name", named, browser.execute_script(options, "transcription-service"))
+            named = wait_for(browser, lambda b: b.execute_script(options, "transcription-service") == ["OpenRouter", "Mistral"], 5)
+            check("a service: OpenRouter or Mistral, by name (D251)", named, browser.execute_script(options, "transcription-service"))
             check("a service, the common case: no address asked, « Avancé » folded (E5)",
                   browser.execute_script(addresses) == [] and browser.find_element(By.ID, "transcription-advanced").get_attribute("aria-expanded") == "false",
                   browser.execute_script(addresses))
@@ -805,5 +808,52 @@ def transcription_guided(now: dt.datetime) -> None:
             browser.execute_script("document.getElementById('engine-cards-transcribe').scrollIntoView({block: 'start'})")
             shot_themed(browser, "d95-transcription-service-light", "light")
             shot_themed(browser, "d95-transcription-service-dark", "dark")
+            # Mistral (D251): its key tried before it is kept, then the two models it names.
+            press(browser, "transcription-advanced")
+            choose(browser, "transcription-service", "1")
+            before = window.file.read_text()
+            key = browser.find_element(By.ID, "transcription-key")
+            key.send_keys(false)
+            press(browser, "transcription-key-test")
+            refused = wait_for(browser, lambda b: b.execute_script(said) == TEST_CAUSES[0][1], 10)
+            check("Mistral, a false key: refused with its cause, no model offered, nothing saved",
+                  refused and ["/mistral/v1/models", false] in asked and not browser.find_element(By.ID, "transcription-models").is_displayed()
+                  and window.file.read_text() == before, [browser.execute_script(said), asked[-1:]])
+            key.clear()
+            key.send_keys(good)
+            press(browser, "transcription-key-test")
+            wait_for(browser, lambda b: b.find_element(By.ID, "transcription-models").is_displayed(), 10)
+            offered = browser.execute_script(options, "transcription-models")
+            check("Mistral, the good key: its two models that give times, as people say them", offered == ["Voxtral Mini Transcribe 3", "Voxtral Small Transcribe 3"], offered)
+            press(browser, "transcription-save")
+            saved = wait_for(browser, lambda b: f'transcription_provider = "{mistral}"' in window.file.read_text(), 5)
+            check("Mistral saved: its address and its model, the key in no file of Settings",
+                  saved and 'transcription_model = "voxtral-mini-transcribe-3"' in window.file.read_text() and "sk-stand-in" not in window.file.read_text(), window.file.read_text())
+            # A model chosen before, no longer offered (D251): said and another proposed, nothing replaced without a press.
+            old = window.file.read_text().replace(mistral, stand).replace("voxtral-mini-transcribe-3", "openai/whisper-1")
+            window.file.write_text(old)
+            del asked[:]
+            browser.execute_script("refresh()")
+            told = "return document.querySelector('#transcription-gone [role=status]')?.textContent ?? null"
+            says = "Whisper 1 n’est plus proposé par OpenRouter\u00a0: Whisper Large V3 Turbo peut prendre sa place."
+            wait_for(browser, lambda b: b.execute_script(told) == says, 10)
+            check("the model chosen no longer offered: said, another proposed; its service's public list alone read, with no key; the file as it was",
+                  browser.execute_script(told) == says and asked == [["/api/v1/audio/transcriptions/models", ""]] and window.file.read_text() == old,
+                  [browser.execute_script(told), asked, window.file.read_text()])
+            for theme in ("light", "dark"):
+                browser.execute_script("document.getElementById('transcription-gone').scrollIntoView({block: 'center'})")
+                shot_themed(browser, f"d251-gone-fr-{theme}", theme)
+                found = axe_themed(browser, theme)
+                check(f"{theme}: Settings with a model no longer offered, axe's WCAG 2.2 A and AA rules: no violation", found == [], found)
+            choose(browser, "transcription-service", "0")  # the form still shows Mistral, the last one picked in it
+            press(browser, "transcription-key-test")
+            wait_for(browser, lambda b: len(b.execute_script(options, "transcription-models")) == 2, 10)
+            shown = browser.execute_script("const p = document.getElementById('transcription-models'), o = p.selectedOptions[0]; return [p.value, o?.disabled, p.options.length]")
+            check("the service's list read: the model saved still the one shown, not to be chosen again, never another in its place", shown == ["openai/whisper-1", True, 3], shown)
+            press(browser, "transcription-gone-seen")
+            taken = wait_for(browser, lambda b: 'transcription_model = "openai/whisper-large-v3-turbo"' in window.file.read_text() and not b.execute_script(told), 10)
+            focus = browser.execute_script("return document.activeElement?.id")
+            check("« Choisir … » pressed: the model proposed saved at its service, said no more, the focus on the service's card",
+                  taken and focus == "transcription-online" and f'transcription_provider = "{stand}"' in window.file.read_text(), [browser.execute_script(told), focus, window.file.read_text()])
     finally:
         server.shutdown()

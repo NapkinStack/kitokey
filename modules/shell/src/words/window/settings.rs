@@ -54,6 +54,10 @@ pub struct Window {
     /// Shows: Settings, « Transcription », above its cards, as a status, then the button that puts it away. When: the
     /// service chosen transcribes no more (#1802). At most: two lines. Placeholders: {} the service, {} the model.
     pub transcription_withdrawn: [&'static str; 2],
+    /// Shows: Settings, « Transcription », above its cards, and « Refaire… » above its own, as a status, then the button
+    /// that chooses the model proposed. When: the service chosen no longer offers the model chosen (D251). At most: two
+    /// lines. Placeholders: {} the model, {} the service, {} the model proposed; the button: {} the model proposed.
+    pub model_gone: [&'static str; 2],
     /// Shows: Settings, « Modèles », the transcription's step, the Whisper model chosen, in the
     /// list. When: it is not on this computer yet (D37). At most: one line. Placeholders: {} the
     /// model, as people say it.
@@ -258,10 +262,37 @@ pub struct Window {
     /// Opens Settings at the engine, then comes back (D225). Shows: « Refaire… »'s online card, as a button. When: no
     /// service is set up. At most: about 25 characters. Placeholders: none.
     pub place_add_service: &'static str,
-    /// What a service saved from one meeting's « Refaire… » is for, said before it is saved (D225). Shows: Settings ›
-    /// Engines, above the summary service's form. When: opened by « Ajouter un service… ». At most: about 100 characters.
+    /// What a service saved from one meeting's « Refaire… » is for, said before it is saved (D250). Shows: Settings ›
+    /// Engines, above the service's form. When: opened by « Ajouter un service… ». At most: about 100 characters.
     /// Placeholders: none.
-    pub place_for_all: &'static str,
+    pub place_for_one: &'static str,
+    /// Shows: the warning's title, before a meeting is first sent to a service kept for a meeting alone (D250). When: that
+    /// service saved, or chosen for another meeting, its host elsewhere. At most: two lines. Placeholders: {} the host.
+    pub redo_warn_title: &'static str,
+    /// Shows: that warning, its last paragraph, after what leaves. When: always. At most: no limit. Placeholders: none.
+    pub redo_warn_terms: &'static str,
+    /// Shows: that warning, the button that accepts and makes the meeting again. When: from « Refaire… ». At most: one
+    /// line. Placeholders: none.
+    pub redo_warn_accept: &'static str,
+    /// The services set up for a meeting alone (D250), a list under a step's cards. Shows: Settings › Engines, a sub-heading.
+    /// When: one is kept that the step does not use. At most: a few words. Placeholders: none.
+    pub kept_title: &'static str,
+    /// Shows: that list, each line's button. When: always. At most: one word. Placeholders: none.
+    pub kept_forget: &'static str,
+    /// Shows: that button's name for a screen reader. When: always. At most: one line. Placeholders: {} the service.
+    pub kept_forget_name: &'static str,
+    /// Shows: the question asked first, its title. When: that button pressed. At most: two lines. Placeholders: {} the service.
+    pub kept_forget_title: &'static str,
+    /// Shows: that question, first paragraph: 0 the key is erased, 1 it stays, another choice of the step using it. When:
+    /// always. At most: no limit. Placeholders: none.
+    pub kept_forget_key: [&'static str; 2],
+    /// Shows: that question, last paragraph. When: always. At most: one line. Placeholders: none.
+    pub kept_forget_past: &'static str,
+    /// Shows: a toast: 0 the key erased, 1 the key kept. When: the service is forgotten. At most: one line. Placeholders: {}
+    /// the service.
+    pub kept_forgotten: [&'static str; 2],
+    /// Shows: under that list. When: the service was not forgotten. At most: no limit. Placeholders: {} the service, {} why.
+    pub kept_not_forgotten: &'static str,
     /// Why no service can be chosen (D225, D60). Shows: « Refaire… »'s online card, under its name. When: the meeting is
     /// confidential. At most: about 60 characters. Placeholders: none.
     pub place_confidential: &'static str,
@@ -482,6 +513,7 @@ pub fn window(language: Language) -> Window {
                 "{} is no longer offered for transcription. {} takes its place, on this computer.",
                 "OK",
             ],
+            model_gone: ["{} is no longer offered by {}. {} can take its place.", "Choose {}"],
             model_chosen_missing: "{} (not downloaded yet)",
             offered_llm_good: "For summaries, on this computer",
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
@@ -563,7 +595,21 @@ pub fn window(language: Language) -> Window {
             voices_warn_accept: "Accept and save",
             place_set_up: "Set up…",
             place_add_service: "Add a service…",
-            place_for_all: "This service will write the summaries of all your meetings, not just this one.",
+            place_for_one: "This service is for this meeting only. Your other meetings follow Settings.",
+            redo_warn_title: "Send this meeting to {}?",
+            redo_warn_terms: "How long it’s kept and what it’s used for depend on the service’s own terms. Kitokey can’t promise anything about them.",
+            redo_warn_accept: "Accept and write again",
+            kept_title: "Kept for your meetings",
+            kept_forget: "Remove",
+            kept_forget_name: "Remove {}",
+            kept_forget_title: "Remove {}?",
+            kept_forget_key: [
+                "Its key will be erased from this computer, and Kitokey can’t get it back. To use it again, you’ll have to enter the key.",
+                "It will no longer be offered for this step. Its key stays, because another choice for this step uses it.",
+            ],
+            kept_forget_past: "Meetings already made don’t change.",
+            kept_forgotten: ["{} removed, its key is erased.", "{} removed. Its key stays."],
+            kept_not_forgotten: "{} wasn’t removed: {}",
             place_confidential: "Confidential meeting: nothing leaves this computer.",
             place_change: "Change model",
             place_recommended: "Recommended · {}",
@@ -670,6 +716,7 @@ pub fn window(language: Language) -> Window {
                 "{} n’est plus proposé pour la transcription\u{a0}: {} le remplace, sur cet ordinateur.",
                 "OK",
             ],
+            model_gone: ["{} n’est plus proposé par {}\u{a0}: {} peut prendre sa place.", "Choisir {}"],
             model_chosen_missing: "{} (pas encore téléchargé)",
             offered_llm_good: "Pour le compte rendu, sur cet ordinateur",
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",
@@ -754,7 +801,21 @@ pub fn window(language: Language) -> Window {
             voices_warn_accept: "Accepter et enregistrer",
             place_set_up: "Configurer…",
             place_add_service: "Ajouter un service…",
-            place_for_all: "Ce service rédigera les comptes rendus de toutes vos réunions, pas seulement de celle-ci.",
+            place_for_one: "Ce service sert à cette réunion seulement. Les autres suivent les Réglages.",
+            redo_warn_title: "Envoyer cette réunion à {}\u{202f}?",
+            redo_warn_terms: "La durée de conservation et l’usage de ce qui est envoyé dépendent des conditions du service. Kitokey ne peut rien promettre à ce sujet.",
+            redo_warn_accept: "Accepter et refaire",
+            kept_title: "Gardés pour vos réunions",
+            kept_forget: "Supprimer",
+            kept_forget_name: "Supprimer {}",
+            kept_forget_title: "Supprimer {}\u{202f}?",
+            kept_forget_key: [
+                "Sa clé sera effacée de cet ordinateur, et Kitokey ne pourra pas la retrouver. Pour l’utiliser de nouveau, il faudra la saisir.",
+                "Il ne sera plus proposé pour cette étape. Sa clé reste, car un autre choix de cette étape s’en sert.",
+            ],
+            kept_forget_past: "Vos réunions déjà faites ne changent pas.",
+            kept_forgotten: ["{} supprimé, sa clé est effacée.", "{} supprimé. Sa clé reste."],
+            kept_not_forgotten: "{} n’a pas été supprimé\u{a0}: {}",
             place_confidential: "Réunion confidentielle\u{a0}: rien ne quitte cet ordinateur.",
             place_change: "Changer de modèle",
             place_recommended: "Recommandé · {}",
