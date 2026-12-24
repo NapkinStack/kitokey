@@ -11,7 +11,7 @@ from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_themed, shot_themed
 from e2e.page import PAGE_SETTLED, REDO_DIALOG, choose, chosen, face_plain, model_said, model_used, press, redo_choose, redo_closed, redo_open, typed
 from e2e.report import check, page_said
-from e2e.standins import LLM_MARKER, LLM_MODEL, OTHER_MODEL, SMALLER_MODEL, WORK, own_engine
+from e2e.standins import LLM_MARKER, LLM_MODEL, MINUTES_MODELS, OTHER_MODEL, SMALLER_MODEL, WORK, own_engine
 from e2e.window import Window, session, wait_for
 
 
@@ -796,8 +796,8 @@ def redo_changes_the_model(now: dt.datetime) -> None:
         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{written.name}")
         first = redo_open(browser, "minutes") or {}
         got = offered(browser)
-        check("this computer's models for the minutes: the one not here shown and never chosen, none deleted from here",
-              got.get("free") == {LLM_MODEL: True, other: True, absent: False} and got["buttons"] == 0, got)
+        check("this computer's models for the minutes: those not here shown and never chosen, none deleted from here",
+              got.get("free") == {model: model in (LLM_MODEL, other) for model in MINUTES_MODELS} and got["buttons"] == 0, got)
         model_used(browser, "redo-here-change", other)
         got = browser.execute_script(REDO_DIALOG) or {}
         focus = browser.execute_script("return document.activeElement?.id")
