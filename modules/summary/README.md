@@ -43,6 +43,10 @@ kitokey-summary <session-folder> --provider http://localhost:11434/v1 --model mi
 # `sending` then `answered` said, or why not in one sentence. What the settings' Tester runs.
 kitokey-summary --test --provider http://localhost:11434/v1 --model mistral
 
+# A name for each voice nobody named, with the line it was read in (D253): asked of this computer alone,
+# `sending` then `proposed` said, nothing written.
+kitokey-summary --names <session-folder> --provider http://localhost:11434/v1 --model mistral
+
 # Its version, the package's (D78): nothing else is done.
 kitokey-summary --version
 ```
@@ -73,6 +77,11 @@ or its voices (#1205): each line of the request says its voice's name, else its 
 transcript's word, `others (Hugo)`, and one rule says it is the name to write: that side's, or, where a line
 takes a voice's, that of whoever says the line. A meeting without a
 name on any line sends the request sent before.
+
+**Names proposed** — `--names` (D253): the model is given each line with its number and its voice, and answers
+names, each with a voice and a line. The program keeps one only when the voice was asked about, the line is there
+and holds the name as whole words, capitals as they are. It cannot tell whose name it is: the line is shown to the
+person, who decides. How often a model is right is not measured.
 
 On the bench's meeting, four of the engine's transcripts, three answers each from the model of
 the example: told of the errors and given a context, the minutes give the support rota — said

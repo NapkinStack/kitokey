@@ -7,6 +7,7 @@
 use std::{collections::BTreeMap, fs, io, path::Path};
 
 pub mod log;
+pub mod naming;
 pub mod provider;
 
 /// The contract this module reads, as the transcript's first line names it.
