@@ -105,12 +105,9 @@ fn an_end_that_is_no_crash_makes_nothing() {
         End::Signal(1),
         End::Signal(2),
         End::Exception(0xC000_013A),
-        End::Stopped,
     ] {
         assert_eq!(seen("kitokey-transcription: no model there", end), None, "{end:?}");
     }
-    // What Kitokey stopped itself, whatever it wrote as it went.
-    assert_eq!(seen("thread 'main' panicked at src/a.rs:1:1:\nx", End::Stopped), None);
 }
 
 #[test]

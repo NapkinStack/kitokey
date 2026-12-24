@@ -4,7 +4,14 @@
 //! `kitokey-gpu`. The sentence of an error is never taken: it may quote a meeting's words.
 //! A code is the same on the three systems; what the system itself said is beside it, in `ended`.
 
+pub mod reports;
+mod watch;
+
+use std::io;
+
 use serde::{Deserialize, Serialize};
+
+pub use watch::Watch;
 
 /// The line a program writes when it is stopped by a native fault, the version of its form after it.
 const FAULT: &str = "kitokey-fault:";
@@ -21,8 +28,6 @@ pub enum End {
     Signal(i32),
     /// Windows' exception, which is the program's exit code.
     Exception(u32),
-    /// Kitokey stopped it itself: never an error, whatever it wrote as it went.
-    Stopped,
 }
 
 /// The card a program computed on, as its driver names both.
@@ -77,14 +82,11 @@ impl Witness {
 
     /// The error this program's end is, once its stream is read; none when it is no error of Kitokey's.
     pub fn at_the_end(self, end: End) -> Option<Seen> {
-        if end == End::Stopped {
-            return None;
-        }
         let by_status = match end {
             End::Signal(signal) => signal_code(signal),
             End::Exception(exception) => exception_code(exception),
             End::Code(101) => Some("panic"),
-            End::Code(_) | End::Stopped => None,
+            End::Code(_) => None,
         };
         let (code, place) = match (self.fault, self.panicked) {
             // A panic that could not unwind ends in an abort: where it panicked says more.
@@ -101,11 +103,29 @@ impl Witness {
                 End::Code(code) => format!("exit {code}"),
                 End::Signal(signal) => format!("signal {signal}"),
                 End::Exception(exception) => format!("exception {exception:#x}"),
-                End::Stopped => String::new(),
             },
             place,
             graphics: self.graphics,
         })
+    }
+}
+
+/// The error a program that could not be started is, by what the system answered.
+pub fn not_started(error: &io::Error) -> Seen {
+    let number = error.raw_os_error();
+    // Windows' own refusals: its protection's, then a policy's.
+    let refused = cfg!(windows) && matches!(number, Some(225 | 1260));
+    let code = match error.kind() {
+        io::ErrorKind::NotFound => "not_started.missing",
+        io::ErrorKind::PermissionDenied => "not_started.refused",
+        _ if refused => "not_started.refused",
+        _ => "not_started.other",
+    };
+    Seen {
+        code: code.into(),
+        ended: number.map(|number| format!("error {number}")).unwrap_or_default(),
+        place: None,
+        graphics: None,
     }
 }
 
