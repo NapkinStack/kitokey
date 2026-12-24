@@ -25,7 +25,7 @@ use std::{io::Write, path::Path, process::ExitCode, time::Instant};
 mod loader;
 
 use kitokey_transcription::{
-    log,
+    fault, log,
     online::{Refused, Service, key},
     speech::SpeechAnalyzer,
     step::{Engine, hear_since, read},
@@ -65,6 +65,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let _run = log::start("transcription");
+    fault::watch();
     let args: Vec<String> = std::env::args_os().skip(1).filter_map(|arg| arg.into_string().ok()).collect();
     let all_text = args.len() + 1 == std::env::args_os().count();
     let outcome = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
