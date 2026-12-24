@@ -433,6 +433,8 @@ the signed list of models.
 - #1437, what is left of the long meetings' tasks since #1864 and #1873.
 - #1215, a meeting left as WAV; #1454, the search heard by a screen reader on Linux; #1798, an 8 GB computer.
 - #1841 and #1442, two tests of the shell.
+- A transcription service's refusal other than HTTP 400 (a 422): `transcript/v1` names it `provider.failed`, so Settings' test
+  says « Try again later » while the log has the true cause. A change of the contract, found in D248 on 2026-12-24.
 - #1756, one shared helper for Settings' switch rows: left D251 on 2026-12-24 for lot B's size, and nothing waits for it.
 - **Parakeet v3 through transcribe.cpp**, and the voices with it: a study, D249, taken out of this cycle on 2026-12-24. It changes no product code. The library lists both [1] and moves fast: 14 releases from 2026-08-17 to 2026-12-07,
   v0.6.0 the last [2]. Then the engine it would choose.
