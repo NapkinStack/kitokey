@@ -222,7 +222,8 @@ fn propose(folder: &Path, address: &str, model: &str) -> Result<(), Refused> {
             Some("settings.invalid"),
         ));
     }
-    let segments = read_transcript(&transcript_of(folder)?)?;
+    let transcript = transcript_of(folder)?;
+    let segments = naming::told(read_transcript(&transcript)?, &transcript, folder);
     let voices = naming::Voices::of(&segments, &speakers(folder));
     info!(segments = segments.len(), voices = voices.unnamed(), "summary.read");
     let requests: Vec<_> = parts(&segments, None).into_iter().filter_map(|part| voices.request(part)).collect();

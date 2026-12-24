@@ -8,7 +8,7 @@ Writes the minutes of a transcript.
 
 ```mermaid
 flowchart LR
-    T["transcript.jsonl<br/>context.txt<br/>speakers.json"]:::file --> P["kitokey-summary<br/>a program, no window"]:::mod
+    T["transcript.jsonl<br/>context.txt<br/>speakers.json<br/>voices.json"]:::file --> P["kitokey-summary<br/>a program, no window"]:::mod
     P -->|"one request, three for a long meeting on an engine"| V["The provider the user configured:<br/>a model on the machine, or online"]:::ext
     V --> P
     P -->|"minutes/v4, whole or not at all"| M["minutes.md"]:::file
@@ -78,7 +78,8 @@ transcript's word, `others (Hugo)`, and one rule says it is the name to write: t
 takes a voice's, that of whoever says the line. A meeting without a
 name on any line sends the request sent before.
 
-**Names proposed** — `--names` (D253): the model is given each line with its number and its voice, and answers
+**Names proposed** — `--names` (D253): a line's voice is the one a person gave it, else the one `voices.json` tells when
+it was made on this transcript, else the transcript's own; minutes do not read `voices.json`. The model is given each line with its number and its voice, and answers
 names, each with a voice and a line. The program keeps one only when the voice was asked about, the line is there
 and holds the name as whole words, capitals as they are. It cannot tell whose name it is: the line is shown to the
 person, who decides. How often a model is right is not measured.
@@ -179,7 +180,7 @@ commands that make it again.
 ## Contracts
 
 - Provided: [`minutes/v4`](../../contracts/minutes/v4/README.md) — written, how long the making took said (D97) —, and [`minutes/v3`](../../contracts/minutes/v3/README.md), [`minutes/v2`](../../contracts/minutes/v2/README.md) and [`minutes/v1`](../../contracts/minutes/v1/README.md) — written before, still read —, `experimental`; [`summarising/v1`](../../contracts/summarising/v1/README.md) — how it is started and what it says, `experimental`
-- Consumed: [`transcript/v1`](../../contracts/transcript/v1/README.md)
+- Consumed: [`transcript/v1`](../../contracts/transcript/v1/README.md); [`voices/v1`](../../contracts/voices/v1/README.md), for the names proposed
 
 ## Decisions
 

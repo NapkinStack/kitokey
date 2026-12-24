@@ -1,11 +1,14 @@
 //! Who is called what (D253): a model on this computer reads it, this program checks it. A name is proposed only with
 //! the line of the transcript that holds it, and only for a voice the person left without a name.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, fs, path::Path};
 
 use serde_json::{Value, json};
 
 use crate::{Names, Refused, Segment, allowed, refused, without_thought};
+
+/// The contract of the voices told apart, as `voices.json` names it.
+const VOICES: &str = "voices/v1";
 
 /// The meeting's voices, in the order they are first heard, each with whether it is asked about. A model reads the n-th
 /// as `Vn`: a label of the transcript's may be any line of text.
@@ -22,6 +25,41 @@ pub struct Asked<'a> {
 
 /// The names read for the voices, each with its line.
 pub type Read<'a> = BTreeMap<&'a str, (String, &'a Segment)>;
+
+/// The lines, each with its voice in `voices/v1`'s order: the one a person gave, else the one the folder's `voices.json`
+/// tells when it was made on this transcript, else the transcript's own. A `voices.json` absent, unreadable or of another
+/// form tells none.
+pub fn told(mut segments: Vec<Segment>, transcript: &str, folder: &Path) -> Vec<Segment> {
+    let mut lines = transcript.lines().filter_map(|line| serde_json::from_str::<Value>(line).ok());
+    let made = lines.find(|line| line["type"] == "complete").map(|line| line["made"].clone());
+    let kept: Value = fs::read(folder.join("voices.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default();
+    if kept["contract"] != VOICES || !kept["aligned_on"].is_string() || made.as_ref() != Some(&kept["aligned_on"]) {
+        return segments;
+    }
+    // To the hundredth, as the transcript holds a start.
+    let at = |start: f64| (start * 100.0).round() as i64;
+    let voices: BTreeMap<i64, &str> = kept["told"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|told| told["track"] == "remote")
+        .filter_map(|told| Some((at(told["start"].as_f64()?), told["voice"].as_str().filter(|voice| numbered(voice))?)))
+        .collect();
+    for line in segments.iter_mut().filter(|line| line.speaker == "others" && !line.given) {
+        if let Some(voice) = voices.get(&at(line.start)) {
+            line.voice = Some(format!("remote/{voice}"));
+        }
+    }
+    segments
+}
+
+/// Whether a label is one the voices step writes: a number counted from 1.
+fn numbered(voice: &str) -> bool {
+    !voice.starts_with('0') && !voice.is_empty() && voice.bytes().all(|byte| byte.is_ascii_digit())
+}
 
 /// Whether `speakers.json` could name this voice (`session-audio/v3`): its track, then its label on one line.
 fn nameable(voice: &str) -> bool {
