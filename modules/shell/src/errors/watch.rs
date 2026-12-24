@@ -2,6 +2,7 @@
 
 use std::{
     io,
+    path::{Path, PathBuf},
     process::{ExitStatus, Output},
     sync::{Arc, Mutex, MutexGuard},
 };
@@ -19,18 +20,25 @@ struct Watched {
     model: Option<String>,
     /// None once its end was read, or once Kitokey stopped it: nothing it does then is an error.
     witness: Mutex<Option<Witness>>,
-    /// The programs the system had ended for want of memory, as it started.
+    /// Where the system counts the programs it ended for want of memory, and how many as this one started.
+    memory: Option<PathBuf>,
     memory_kills: Option<u64>,
 }
 
 impl Watch {
     /// Before `program` is started with `model`.
     pub fn of(program: &'static str, model: Option<&str>) -> Self {
+        Self::counting(program, model, memory_events())
+    }
+
+    /// The same, the system's count of the programs it ended for want of memory read in `memory`.
+    pub fn counting(program: &'static str, model: Option<&str>, memory: Option<PathBuf>) -> Self {
         Self(Arc::new(Watched {
             program,
             model: model.map(str::to_string),
             witness: Mutex::new(Some(Witness::default())),
-            memory_kills: memory_kills(),
+            memory_kills: memory_kills(memory.as_deref()),
+            memory,
         }))
     }
 
@@ -63,7 +71,7 @@ impl Watch {
         let witness = self.witness().take();
         if let Some(mut seen) = witness.and_then(|witness| witness.at_the_end(end_of(status))) {
             if seen.code == "killed" {
-                seen.code = super::killed(self.0.memory_kills, memory_kills()).into();
+                seen.code = super::killed(self.0.memory_kills, memory_kills(self.0.memory.as_deref())).into();
             }
             self.report(seen);
         }
@@ -107,17 +115,15 @@ fn end_of(status: ExitStatus) -> End {
     }
 }
 
-/// The programs of this one's group the system ended for want of memory (cgroup v2, `memory.events`,
-/// `oom_kill`); none where it does not say.
-#[cfg(target_os = "linux")]
-fn memory_kills() -> Option<u64> {
-    let groups = std::fs::read_to_string("/proc/self/cgroup").ok()?;
-    let group = groups.lines().find_map(|line| line.strip_prefix("0::/"))?;
-    let events = std::fs::read_to_string(std::path::Path::new("/sys/fs/cgroup").join(group).join("memory.events")).ok()?;
+/// How many programs the system ended for want of memory, as `events` counts them (cgroup v2, `oom_kill`).
+fn memory_kills(events: Option<&Path>) -> Option<u64> {
+    let events = std::fs::read_to_string(events?).ok()?;
     events.lines().find_map(|line| line.strip_prefix("oom_kill "))?.trim().parse().ok()
 }
 
-#[cfg(not(target_os = "linux"))]
-fn memory_kills() -> Option<u64> {
-    None
+/// Where Linux counts them for this program's group; none on a system that does not say.
+fn memory_events() -> Option<PathBuf> {
+    let groups = std::fs::read_to_string("/proc/self/cgroup").ok()?;
+    let group = groups.lines().find_map(|line| line.strip_prefix("0::/"))?;
+    Some(Path::new("/sys/fs/cgroup").join(group).join("memory.events"))
 }
