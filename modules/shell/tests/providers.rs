@@ -7,7 +7,9 @@ use std::{
     thread,
 };
 
-use kitokey_shell::providers::{ONLINE, hearing, hearing_listed, hearing_withdrawn, host, local, service_models};
+use kitokey_shell::providers::{
+    Hearing, ONLINE, hearing, hearing_listed, hearing_replacement, hearing_withdrawn, host, local, service_models,
+};
 
 /// A server that answers each request with `body`, as many times as asked.
 fn answering(body: &'static str, times: usize) -> String {
@@ -129,9 +131,12 @@ fn the_services_that_hear_are_the_minutes_own_offered_by_name_with_their_publish
     let offered = hearing();
     let names: Vec<_> = offered.iter().map(|service| service.name).collect();
     // OpenAI's only model with segments stops on 2027-02-26: it writes the minutes, and transcribes no more (#1802).
-    assert_eq!(names, ["OpenRouter"]);
+    assert_eq!(names, ["OpenRouter", "Mistral"]);
     assert_eq!(offered[0].address, ONLINE[0].address);
-    assert!(offered[0].listed);
+    assert_eq!(offered[1].address, ONLINE[2].address);
+    // Mistral's own list does not say which transcribe: its page's two are named, once D248's program asks for the times.
+    assert_eq!(offered[1].models, ["voxtral-mini-transcribe-3", "voxtral-small-transcribe-3"]);
+    assert!(offered[0].listed && !offered[1].listed);
     assert!(ONLINE.iter().any(|service| service.name == "OpenAI"));
 }
 
@@ -150,17 +155,70 @@ fn openai_is_withdrawn_from_transcription_by_its_host_and_no_other_is() {
     }
 }
 
+/// OpenRouter's list as `audio/transcriptions/models` gave it on 2026-12-24, no key asked: 40 models, cut to what is read.
+const FORTY: &str = include_str!("kept/openrouter-transcription-models-2026-12-24.json");
+
+fn openrouter(address: String) -> Hearing {
+    Hearing {
+        name: "OpenRouter",
+        address,
+        listed: true,
+        models: &["openai/whisper-large-v3-turbo", "openai/whisper-large-v3"],
+    }
+}
+
 #[test]
-fn the_transcription_models_a_service_lists_are_offered_by_name_and_none_when_it_does_not_list() {
-    let listing = answering(
-        r#"{"data":[{"id":"openai/whisper-large-v3"},{"id":"vendor/scribe","name":"Scribe"},{"name":"no id"},{"id":""},{"id":"a\u0000b"}]}"#,
-        1,
-    );
-    assert_eq!(hearing_listed(&listing).unwrap(), ["openai/whisper-large-v3", "vendor/scribe"]);
-    // Not answering, not a list, an empty one: none — the models published are offered then.
-    assert_eq!(hearing_listed("http://127.0.0.1:9"), None);
-    assert_eq!(hearing_listed(&answering("not json", 1)), None);
-    assert_eq!(hearing_listed(&answering(r#"{"data":[]}"#, 1)), None);
+fn only_the_transcription_models_whose_every_endpoint_gives_segments_times_are_offered_and_whisper_1_is_not() {
+    let every: serde_json::Value = serde_json::from_str(FORTY).unwrap();
+    assert_eq!(every["data"].as_array().unwrap().len(), 40);
+    let listed = hearing_listed(&answering(FORTY, 1)).unwrap();
+    assert_eq!(listed.len(), 24, "{listed:?}");
+    for given in [
+        "openai/whisper-large-v3-turbo",
+        "openai/whisper-large-v3",
+        "mistralai/voxtral-mini-transcribe-3-1",
+    ] {
+        assert!(listed.iter().any(|one| one == given), "{given}");
+    }
+    for refused in [
+        "openai/whisper-1",
+        "openai/gpt-transcribe",
+        "openai/gpt-4o-transcribe",
+        "openai/gpt-4o-mini-transcribe",
+        "deepgram/nova-3",
+        // One of its two endpoints alone gives them: which one answers is OpenRouter's to choose.
+        "nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b",
+    ] {
+        assert!(!listed.iter().any(|one| one == refused), "{refused}");
+    }
+}
+
+#[test]
+fn a_list_not_read_or_with_no_model_to_offer_says_so_and_a_name_the_step_would_refuse_is_left_out() {
+    assert!(hearing_listed("http://127.0.0.1:9").is_err());
+    assert!(hearing_listed(&answering("not json", 1)).is_err());
+    let odd = r#"{"data":[{"id":"a\u0000b","endpoints":[{"output_modalities":[{"supported_parameters":{"timestamp_granularities":{"items":{"values":["segment"]}}}}]}]},
+        {"id":"words/alone","endpoints":[{"output_modalities":[{"supported_parameters":{"timestamp_granularities":{"items":{"values":["word"]}}}}]}]},{"id":"no-endpoint"}]}"#;
+    assert_eq!(hearing_listed(&answering(odd, 1)).unwrap(), Vec::<String>::new());
+}
+
+#[test]
+fn a_model_no_longer_offered_has_one_proposed_in_its_place_and_one_offered_or_unknown_has_none() {
+    let asked = |model: &str| hearing_replacement(&openrouter(answering(FORTY, 1)), model);
+    let turbo = Some("openai/whisper-large-v3-turbo".to_string());
+    assert_eq!(asked("openai/whisper-1"), turbo);
+    assert_eq!(asked("openai/gpt-4o-transcribe"), turbo);
+    assert_eq!(asked("elevenlabs/scribe-v3"), None);
+    // The list not read: whisper-1 alone is known to stop; of any other, nothing is said.
+    let unread = |model: &str| hearing_replacement(&openrouter("http://127.0.0.1:9/v1".into()), model);
+    assert_eq!(unread("openai/whisper-1"), turbo);
+    assert_eq!(unread("openai/gpt-4o-transcribe"), None);
+    // Mistral lists none by what it does: a model named by hand there is the person's.
+    let mistral = Hearing {
+        listed: false,
+        ..openrouter("http://127.0.0.1:9/v1".into())
+    };
+    assert_eq!(hearing_replacement(&mistral, "voxtral-mini-latest"), None);
 }
 
 /// A service that answers each path with its status and body, and keeps what it was asked:
@@ -293,7 +351,7 @@ fn a_hearing_service_s_key_is_tested_at_once_then_its_transcription_models_liste
     let (refusing, asked) = serving(
         &[
             ("/api/v1/key", 401, r#"{"error":{"message":"Invalid credentials","code":401}}"#),
-            ("/api/v1/models?output_modalities=transcription", 200, r#"{"data":[{"id":"a/b"}]}"#),
+            ("/api/v1/audio/transcriptions/models", 200, r#"{"data":[{"id":"a/b"}]}"#),
         ],
         2,
     );
@@ -306,24 +364,24 @@ fn a_hearing_service_s_key_is_tested_at_once_then_its_transcription_models_liste
         &[
             ("/api/v1/key", 200, r#"{"data":{"label":"x"}}"#),
             (
-                "/api/v1/models?output_modalities=transcription",
+                "/api/v1/audio/transcriptions/models",
                 200,
-                r#"{"data":[{"id":"openai/whisper-large-v3"},{"id":""},{"id":"vendor/scribe"}]}"#,
+                r#"{"data":[{"id":"openai/whisper-large-v3","endpoints":[{"output_modalities":[{"supported_parameters":{"timestamp_granularities":{"items":{"values":["segment"]}}}}]}]},{"id":""},{"id":"vendor/scribe"}]}"#,
             ),
         ],
         2,
     );
     assert_eq!(
         hearing_models(&openrouter(good), Some("sk-good")).unwrap(),
-        ["openai/whisper-large-v3", "vendor/scribe"]
+        ["openai/whisper-large-v3"]
     );
     assert_eq!(asked.recv().unwrap().0, "/api/v1/key");
-    assert_eq!(asked.recv().unwrap().0, "/api/v1/models?output_modalities=transcription");
+    assert_eq!(asked.recv().unwrap().0, "/api/v1/audio/transcriptions/models");
     // Taken, its list unread or empty: the models it publishes.
     let (silent, _) = serving(
         &[
             ("/api/v1/key", 200, "{}"),
-            ("/api/v1/models?output_modalities=transcription", 200, r#"{"data":[]}"#),
+            ("/api/v1/audio/transcriptions/models", 200, r#"{"data":[]}"#),
         ],
         2,
     );
@@ -334,6 +392,18 @@ fn a_hearing_service_s_key_is_tested_at_once_then_its_transcription_models_liste
     // Every other refusal its own cause, as the summary's services' are.
     let (credit, _) = serving(&[("/api/v1/key", 402, "{}")], 1);
     assert_eq!(hearing_models(&openrouter(credit), Some("k")), Err(Cause::NoCredit));
+    // Mistral has no `/key`: its models, which ask for the key, test it; the two its page names are offered.
+    let mistral = |address: String| Hearing {
+        name: "Mistral",
+        address,
+        listed: false,
+        models: &["voxtral-mini-transcribe-3"],
+    };
+    let (refusing, asked) = serving(&[("/api/v1/models", 401, "{}")], 1);
+    assert_eq!(hearing_models(&mistral(refusing), Some("false")), Err(Cause::RefusedKey));
+    assert_eq!(asked.recv().unwrap(), ("/api/v1/models".to_string(), "Bearer false".to_string()));
+    let (good, _) = serving(&[("/api/v1/models", 200, r#"{"data":[{"id":"mistral-large"}]}"#)], 1);
+    assert_eq!(hearing_models(&mistral(good), Some("good")).unwrap(), ["voxtral-mini-transcribe-3"]);
 }
 
 #[test]

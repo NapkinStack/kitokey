@@ -438,6 +438,7 @@ fn main() {
             app::services::meeting_service_forgotten,
             app::services::transcription_tested,
             app::services::transcription_models,
+            app::services::transcription_model_gone,
             app::models::speech_installed,
             app::models::llm_fetch,
             app::listing::header,

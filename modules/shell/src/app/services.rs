@@ -219,6 +219,18 @@ pub(crate) async fn transcription_models(shell: State<'_, Shell>, index: usize, 
     })
 }
 
+/// The model proposed in place of the one chosen at a service offered by name, which it offers no more (D251); none
+/// otherwise. Its public list alone is read: no key, nothing of a meeting.
+#[tauri::command]
+pub(crate) async fn transcription_model_gone(shell: State<'_, Shell>, provider: String, model: String) -> Result<Option<String>, Told> {
+    let Some(service) = providers::hearing().into_iter().find(|service| service.address == provider) else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || providers::hearing_replacement(&service, &model))
+        .await
+        .map_err(|error| shell.told(Failure::Unexpected, error))
+}
+
 /// *Tester* for who hears: `kitokey-transcription --test` sends a sound of its own to the service
 /// saved, its key in the environment; refused, the program's own sentence.
 #[tauri::command]
