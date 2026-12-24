@@ -49,17 +49,17 @@ NAMER.chmod(0o755)
 
 def voices_names_proposed(now: dt.datetime) -> None:
     """EO. D255, D247's boards 5 and 6: once a meeting's voices are told, their names are looked for on this computer
-    alone, though an online service writes the minutes. The search gives way to a summary asked and to Kitokey being
-    quit, and is taken up again; a meeting told before is never searched. The names found wait folded in the line that
+    alone, though an online service writes the minutes. The search gives way to a summary asked, a recording, a transcript
+    and Kitokey being quit, and is taken up again; a meeting told before is never searched. The names found wait folded in the line that
     said they were sought, then show with the line each was read in; one gesture gives a name to every line of its voice
     or sets it aside, and « Annuler » takes either back. Nobody named, or a search that failed, is said. By keyboard,
     axe in French light and English dark, the layout audit (D157)."""
     print("EO. the names proposed for a meeting's voices, with their line, accepted or set aside (D255)")
     meetings, data = WORK / "voices-names", WORK / "data-voices-names"
-    called, nobody, fails, before = ("2026-12-05_10-00", "2026-12-05_11-00", "2026-12-05_12-00", "2026-12-05_13-00")
+    called, nobody, fails, before, heard = (f"2026-12-05_1{hour}-00" for hour in range(5))
     lines = (("local", "Hugo, où en sont les tests ?"), ("remote", "Tout passe depuis hier."), ("local", "Et toi Camille, tu prends les notes ?"),
              ("remote", "Oui, pour mercredi."), ("remote", "On a fini."))
-    for at, name in enumerate((called, nobody, fails, before)):
+    for at, name in enumerate((called, nobody, fails, before, heard)):
         folder = meetings / name
         session(folder, now - dt.timedelta(hours=5 - at), 1, {}, form="v3")
         playable(folder)
@@ -73,6 +73,8 @@ def voices_names_proposed(now: dt.datetime) -> None:
     own = own_engine(data)
     for file in ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"):
         (data / "kitokey" / "models" / file).write_bytes(b"\0" * 16)
+    tiny = data / "kitokey" / "models" / "ggml-tiny-a.bin"
+    tiny.write_bytes(b"\0" * 16)
     found = {"remote/1": {"name": "Hugo", "line": {"speaker": "me", "start": 0.0}}, "remote/2": {"name": "Camille", "line": {"speaker": "me", "start": 2.0}}}
     ANSWERS.write_text(json.dumps({called: found, nobody: {}, fails: None, before: found}))
     asked: list[str] = []
@@ -157,6 +159,20 @@ def voices_names_proposed(now: dt.datetime) -> None:
             (WORK / "gate-minutes").unlink(missing_ok=True)
             again = until(lambda: (meetings / called / "minutes.md").is_file() and len(runs()) == 2, 15)
             check("the summary written, the search is taken up again", again, [runs(), asked])
+            # A recording started, then a transcript made again: each goes first too, for as long as it lasts.
+            invoke = lambda command, **given: browser.execute_script("window.__TAURI__.core.invoke(arguments[0], arguments[1])", command, given)
+            hearing = WORK / "gate-hearing"
+            hearing.touch()
+            for what, begin, end in (("a recording", lambda: invoke("record"), lambda: invoke("record")),
+                                     ("a transcript", lambda: invoke("transcript_redo", name=heard, model=str(tiny)), hearing.unlink)):
+                before_it, running = len(runs()), runs()[-1][2] if runs() else 0
+                begin()
+                gave = until(lambda: bool(running) and not living(running))
+                time.sleep(1.5)
+                alone = len(runs()) == before_it
+                end()
+                check(f"{what} started while they are looked for: the search stops at once and none runs beside it; ended, it is taken up again",
+                      gave and alone and until(lambda: len(runs()) == before_it + 1, 15), [gave, alone, before_it, runs()])
             second = runs()[-1][2] if runs() else 0
             for kitokey in instances():
                 os.kill(kitokey, signal.SIGTERM)

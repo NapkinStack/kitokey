@@ -170,6 +170,12 @@ pub fn all_wanted(file: &Path, meetings: &Path) -> Vec<PathBuf> {
     folders.filter(|folder| wanted(file, folder)).collect()
 }
 
+/// The call's voices still without a name in which the search read none, by their key.
+pub fn unheard(file: &Path, folder: &Path) -> BTreeSet<String> {
+    let found = kept(file, folder).and_then(|kept| kept.voices).unwrap_or_default();
+    unnamed(folder).into_iter().filter(|voice| !found.contains_key(voice)).collect()
+}
+
 /// Whether the search found that nobody is named, while a voice is still without a name.
 pub fn nobody(file: &Path, folder: &Path) -> bool {
     kept(file, folder)
@@ -188,12 +194,19 @@ pub struct Searches {
     running: Mutex<Option<Cancel>>,
     /// The voices each failed search was made on: not made again unasked.
     failed: Mutex<HashMap<PathBuf, String>>,
-    /// How many searches of each meeting ended since the start: its page, drawn before, is drawn again.
+    /// How many times a search of each meeting was due, or ended, since the start: its page, drawn before, is drawn again.
     told: Mutex<HashMap<PathBuf, u64>>,
     ended: AtomicBool,
 }
 
 impl Searches {
+    /// `due`, its page drawn again to say it.
+    pub fn due(&self, file: &Path, folder: &Path) -> io::Result<()> {
+        due(file, folder)?;
+        *held(&self.told).entry(folder.to_path_buf()).or_default() += 1;
+        Ok(())
+    }
+
     /// Looks for the names of every meeting they are wanted of, the newest first, `busy` read all along.
     pub fn take_up(
         &self,
@@ -271,6 +284,10 @@ impl Searches {
 
     pub fn told(&self, folder: &Path) -> u64 {
         held(&self.told).get(folder).copied().unwrap_or_default()
+    }
+
+    pub fn all_told(&self) -> HashMap<PathBuf, u64> {
+        held(&self.told).clone()
     }
 
     /// Kitokey is quitting: the one running is stopped, still due, and none starts any more.

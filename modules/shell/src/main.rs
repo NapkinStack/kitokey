@@ -47,7 +47,7 @@ use kitokey_shell::{
     meeting_models, migrate,
     minutes::{self, Minutes},
     model::{self, Published},
-    named, player,
+    named, names, player,
     providers::{self, OnlineOffered},
     recording::{self, Recording, Said, Source},
     registry, search, sending, services_kept,
@@ -244,6 +244,8 @@ struct Shell {
     /// The meetings whose voices step is on its way — its run not started yet —: said « next » on
     /// the page, never « done » (D232, #1770 F1).
     voices_coming: Mutex<std::collections::HashSet<PathBuf>>,
+    /// The searches for the names of a meeting's voices (D255).
+    names: names::Searches,
     /// The meetings the person said « On this computer » for after a service failed: theirs alone, until Kitokey quits (D239).
     voices_told_here: Mutex<std::collections::HashSet<PathBuf>>,
 }
@@ -481,6 +483,9 @@ fn main() {
             app::transcripts::transcript_corrected,
             app::meetings::line_named,
             app::meetings::voice_named,
+            app::names::names_again,
+            app::names::name_set_aside,
+            app::names::voice_unnamed,
             app::transcripts::transcript_asked,
             app::transcripts::example_tried,
             app::transcripts::transcript_again,
@@ -633,6 +638,7 @@ fn main() {
                 llm: llm::Engine::new(llm_launch()),
                 voices: telling::Steps::new(program(telling::PROGRAM, "KITOKEY_VOICES")),
                 voices_coming: Mutex::default(),
+                names: names::Searches::default(),
                 voices_told_here: Mutex::default(),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
@@ -733,6 +739,7 @@ fn main() {
             ends_on_sigterm(app.handle());
             first_resumed(app.handle());
             voices_caught_up(app.handle());
+            names_taken_up(app.handle());
             // The audio kept longer than the settings say goes to the trash, now and every hour.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -764,6 +771,7 @@ fn main() {
             RunEvent::Exit => {
                 let shell = app.state::<Shell>();
                 shell.voices.end();
+                shell.names.end();
                 shell.llm.stop_within(Duration::from_millis(500));
             }
             _ => {}
@@ -794,6 +802,7 @@ fn ends_on_sigterm(app: &AppHandle) {
         // ends the process at once, RunEvent::Exit never reached (D143, the release run of 2026-12-07).
         shell.llm.stop_within(Duration::from_millis(500));
         shell.voices.end();
+        shell.names.end();
         tracing::info!("shell.terminated");
         let tokens: Vec<Cancel> = [&shell.transcript_token, &shell.minutes_token]
             .into_iter()

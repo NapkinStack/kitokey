@@ -299,6 +299,18 @@ fn nobody_named_is_said_only_while_a_voice_is_unnamed() {
     let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
     names::keep(&file, &folder, &names::Found::new()).unwrap();
     assert!(names::nobody(&file, &folder));
+    assert_eq!(
+        names::unheard(&file, &folder),
+        ["remote/1".to_string(), "remote/2".to_string()].into()
+    );
+    names::keep(&file, &folder, &[("remote/2".to_string(), found()["remote/2"].clone())].into()).unwrap();
+    names::set_aside(&file, &folder, "remote/2", true).unwrap();
+    assert_eq!(
+        names::unheard(&file, &folder),
+        ["remote/1".to_string()].into(),
+        "set aside is not unheard"
+    );
+    names::keep(&file, &folder, &names::Found::new()).unwrap();
     fs::write(folder.join("speakers.json"), r#"{"others":"L'équipe"}"#).unwrap();
     assert!(!names::nobody(&file, &folder));
 }
@@ -386,8 +398,8 @@ fn a_quit_stops_the_search_and_leaves_it_due() {
 fn a_search_that_failed_is_said_and_not_made_again_unasked() {
     let root = tempfile::tempdir().unwrap();
     let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
-    names::due(&file, &folder).unwrap();
     let (searches, asked) = (Searches::default(), AtomicUsize::new(0));
+    searches.due(&file, &folder).unwrap();
     let ask = |_: &Path, _: &Cancel| {
         asked.fetch_add(1, Ordering::SeqCst);
         Err("no".to_string())
@@ -395,7 +407,12 @@ fn a_search_that_failed_is_said_and_not_made_again_unasked() {
     let take_up = || searches.take_up(&file, root.path(), &|| false, &ask);
     take_up();
     take_up();
-    assert_eq!((asked.load(Ordering::SeqCst), searches.told(&folder)), (1, 1));
+    assert_eq!(
+        (asked.load(Ordering::SeqCst), searches.told(&folder)),
+        (1, 2),
+        "due, then failed: drawn again twice"
+    );
+    assert_eq!(searches.all_told(), [(folder.clone(), 2)].into());
     assert!(searches.failed(&folder));
     searches.again(&folder);
     assert!(!searches.failed(&folder));
