@@ -44,11 +44,14 @@ tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "json", "env-filter", "std"] }
 minisign-verify = "0.3.0"
+# Calls src/errors/fault.rs when a fault stops Kitokey, on the three systems; writes no dump (ADR-0026).
+crash-handler = "0.8.1"
 
 [build-dependencies]
 tauri-build = "2.7.2"
 
-# A transcript ended with whatever it started: its process group (src/transcription.rs).
+# The system's calls: a transcript ended with whatever it started, its process group (src/transcription.rs); a fault's
+# place (src/errors/fault/).
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.190"
 
@@ -77,6 +80,8 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 # Opened at login (#642): SMAppService, Apple's API since macOS 13.
 objc2-service-management = { version = "0.3.2", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CALayer", "objc2-core-foundation"] }
+# Where a fault stopped Kitokey, asked of the kernel (src/errors/fault/macos.rs).
+mach2 = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 windows-native-keyring-store = "1.1.0"

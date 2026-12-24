@@ -9,25 +9,33 @@ use std::{
     sync::{Mutex, MutexGuard, OnceLock},
 };
 
-use super::{End, Seen, Witness, reports};
+use super::{Seen, Witness, fault, reports};
 
 /// The program's name in a report.
 const PROGRAM: &str = "kitokey";
-/// What a run writes first: which version it is, in which session.
+/// What a run writes first: which version it is, then in which session.
 const RUN: &str = "run ";
+const SESSION: &str = "session ";
 /// A panic on the thread the window lives on: the program ends of it.
 const ENDS: &str = "panic main";
 /// One on another thread: Kitokey goes on, or aborts of it.
 const GOES_ON: &str = "panic";
+
+/// What stopped a run, and the version it was: another may have been put in its place since.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Stopped {
+    pub version: String,
+    pub seen: Seen,
+}
 
 /// A run of Kitokey, its file held locked.
 #[derive(Debug)]
 pub struct Run(File);
 
 impl Run {
-    /// Begins a run of `session` in `file`, and what the one before ended of. None: another Kitokey runs, or the
-    /// file cannot be held — then nothing is known of the end of this one.
-    pub fn begin(file: &Path, session: Option<&str>) -> Option<(Self, Option<Seen>)> {
+    /// Begins a run of `version` in `session` in `file`, and what stopped the one before. None: another Kitokey runs,
+    /// or the file cannot be held — then nothing is known of the end of this one.
+    pub fn begin(file: &Path, version: &str, session: Option<&str>) -> Option<(Self, Option<Stopped>)> {
         if let Some(folder) = file.parent() {
             fs::create_dir_all(folder).ok()?;
         }
@@ -43,14 +51,15 @@ impl Run {
         held.read_to_end(&mut left).ok()?;
         let mut run = Self(held);
         run.leaves().ok()?;
+        run.writes(&format!("{RUN}{version}")).ok()?;
         // A session not known is written as none: its end would be taken for a crash.
         if let Some(session) = session {
-            run.writes(&format!("{RUN}{session}")).ok()?;
+            run.writes(&format!("{SESSION}{session}")).ok()?;
         }
-        Some((run, ended_of(&String::from_utf8_lossy(&left), session)))
+        Some((run, stopped(&String::from_utf8_lossy(&left), version, session)))
     }
 
-    /// Kitokey leaves by itself, or is told to: from now on its end is no error.
+    /// Kitokey leaves by itself, or is told to: from now on its end is no error, but for a fault.
     pub fn leaves(&mut self) -> io::Result<()> {
         self.0.set_len(0)?;
         self.0.rewind()
@@ -66,27 +75,31 @@ impl Run {
     }
 }
 
-/// What a run ended of, by what it left in its file, read in `session`.
-fn ended_of(left: &str, session: Option<&str>) -> Option<Seen> {
-    let mut witness = Witness::default();
-    let faulted = left.lines().filter(|line| witness.hears(line)).count() > 0;
-    let panicked = left.lines().any(|line| line == ENDS || line == GOES_ON);
-    if faulted {
-        let fault = witness.at_the_end(End::Code(0))?;
+/// What stopped a run, by what it left in its file, read by `version` in `session`.
+fn stopped(left: &str, version: &str, session: Option<&str>) -> Option<Stopped> {
+    let said = |start: &str| left.lines().find_map(|line| line.strip_prefix(start));
+    let panicked = |how: &str| left.lines().any(|line| line == how);
+    let before = said(RUN)?;
+    let seen = if let Some((end, place)) = fault::left(left) {
+        let seen = Seen {
+            place,
+            ..Witness::default().at_the_end(end)?
+        };
         // A panic that could not unwind aborts: it is reported already.
-        return (fault.code != "fault.abort" || !panicked).then(|| Seen {
+        (seen.code != "fault.abort" || !panicked(ENDS) && !panicked(GOES_ON)).then_some(seen)
+    } else {
+        // Another session, or another version put in its place: it was closed with it.
+        let gone = before == version && session.is_some() && said(SESSION) == session && !panicked(ENDS);
+        gone.then(|| Seen {
+            code: "gone".into(),
             ended: String::new(),
-            ..fault
-        });
-    }
-    let before = left.lines().find_map(|line| line.strip_prefix(RUN))?;
-    // Another session, or another version put in its place: it was closed with it.
-    let gone = Some(before) == session && !left.lines().any(|line| line == ENDS);
-    gone.then(|| Seen {
-        code: "gone".into(),
-        ended: String::new(),
-        place: None,
-        graphics: None,
+            place: None,
+            graphics: None,
+        })
+    };
+    seen.map(|seen| Stopped {
+        version: before.into(),
+        seen,
     })
 }
 
@@ -118,11 +131,13 @@ pub fn watch(folder: &Path) {
         }
         before(panic);
     }));
-    let session = session().map(|session| format!("{} {session}", crate::VERSION));
-    if let Some((run, ended)) = Run::begin(&folder.join("running"), session.as_deref()) {
+    if let Some((run, before)) = Run::begin(&folder.join("running"), crate::VERSION, session().as_deref()) {
+        if let Err(why) = run.0.try_clone().and_then(fault::watch) {
+            tracing::warn!(why = ?why.kind(), "shell.faults_not_watched");
+        }
         let _ = RUNNING.set(Mutex::new(run));
-        if let Some(seen) = ended {
-            reports::report(PROGRAM, seen, None);
+        if let Some(Stopped { version, seen }) = before {
+            reports::report_of(&version, PROGRAM, seen, None);
         }
     }
 }

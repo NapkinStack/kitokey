@@ -3,17 +3,26 @@
 
 use std::{fs, path::Path};
 
-use kitokey_shell::errors::{Seen, running::Run};
+use kitokey_shell::errors::{
+    Seen,
+    running::{Run, Stopped},
+};
+
+/// Begins a run of `version session`, or of a system that does not tell its session.
+fn begin(file: &Path, run: Option<&str>) -> Option<(Run, Option<Stopped>)> {
+    let (version, session) = run.map_or(("1", None), |run| run.split_once(' ').map(|(v, s)| (v, Some(s))).unwrap());
+    Run::begin(file, version, session)
+}
 
 /// What the start after says, when a run of `session` did `then` and stopped there.
 fn after(then: impl FnOnce(&mut Run, &Path), session: Option<&str>, next: Option<&str>) -> Option<Seen> {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("reports").join("running");
-    let (mut run, before) = Run::begin(&file, session).unwrap();
+    let (mut run, before) = begin(&file, session).unwrap();
     assert_eq!(before, None, "a first start");
     then(&mut run, &file);
     drop(run);
-    Run::begin(&file, next).unwrap().1
+    begin(&file, next).unwrap().1.map(|stopped| stopped.seen)
 }
 
 fn code(seen: Option<Seen>) -> Option<String> {
@@ -46,42 +55,97 @@ fn a_panic_reported_as_it_happened_is_not_said_again_at_the_next_start() {
     );
 }
 
+/// What a fault leaves on each system, the modules as Linux lists them, then as the Mac and Windows write them.
+const LINUX: &str = "
+stopped signal 6 at 0x5010 0x7010 0x7020 0x9011 0x5020
+4000-5000 r--p 00000000 fd:01 11       /opt/zirconium/kitokey
+5000-6000 r-xp 00001000 fd:01 11       /opt/zirconium/kitokey
+6000-7000 rw-p 00000000 00:00 0
+7000-8000 r-xp 00000000 fd:01 12       /usr/lib64/libc.so.6
+8000-9000 r--p 00000000 fd:01 13       /usr/lib64/a driver.so (deleted)
+9000-a000 r-xp 00001000 fd:01 13       /usr/lib64/a driver.so (deleted)
+";
+const MAC: &str = "5000-6000 r-xp 0 0 0 /Applications/Kitokey.app/Contents/MacOS/kitokey
+9000-a000 r-xp 0 0 0 /usr/lib/system/libsystem_kernel.dylib
+7000-8000 r-xp 0 0 0 /usr/lib/system/libsystem_platform.dylib
+8000-9000 r-xp 0 0 0 /old/was-here.dylib
+8000-9000 r-xp 0 0 0 /usr/lib/libobjc.A.dylib
+
+stopped signal 6 at 0x9010 0x5010 0x7010 0x9020 0x8021 0x5020
+";
+const WINDOWS: &str = r"
+stopped exception 3221226505 at 0x5010 0x7010 0x8010 0x9021
+5000-5011 r-xp 0 0 0 D:\zirconium\kitokey.exe
+7000-7011 r-xp 0 0 0 C:\Windows\System32\KERNELBASE.dll
+8000-8011 r-xp 0 0 0 C:\Windows\System32\ntdll.dll
+9000-9022 r-xp 0 0 0 C:\Windows\System32\nvwgf2umx.dll
+";
+
+fn leaves(text: String) -> impl FnOnce(&mut Run, &Path) {
+    move |_, file| {
+        let kept = fs::read_to_string(file).unwrap();
+        fs::write(file, kept + &text).unwrap();
+    }
+}
+
 #[test]
-fn a_fault_left_in_its_file_is_said_at_the_next_start_whichever_the_session() {
-    let faults = |line: &'static str| {
-        move |_: &mut Run, file: &Path| {
-            let kept = fs::read_to_string(file).unwrap();
-            fs::write(file, format!("{kept}{line}\n")).unwrap();
-        }
-    };
-    let memory = "kitokey-fault: 1 kind=memory code=0xb module=libwebkit.so offset=0x2a";
-    for next in ["1 a", "2 b"] {
-        let seen = after(faults(memory), Some("1 a"), Some(next)).unwrap();
+fn an_abort_is_placed_past_the_handler_and_the_systems_libraries_on_each_system() {
+    for (left, ended, place) in [
+        (LINUX, "signal 6", "a_driver.so+0x1010"),
+        (MAC, "signal 6", "libobjc.A.dylib+0x20"),
+        (WINDOWS, "exception 0xc0000409", "nvwgf2umx.dll+0x20"),
+    ] {
+        let seen = after(leaves(left.into()), Some("1 a"), Some("1 a")).unwrap();
         assert_eq!(
-            (seen.code.as_str(), seen.place.as_deref()),
-            ("fault.memory", Some("libwebkit.so+0x2a"))
+            (seen.code.as_str(), seen.ended.as_str(), seen.place.as_deref()),
+            ("fault.abort", ended, Some(place))
         );
     }
-    // A panic that could not unwind ends in an abort: one error, reported already.
-    let abort = "panic\nkitokey-fault: 1 kind=abort code=0x6 module=kitokey offset=0x1";
-    assert_eq!(after(faults(abort), Some("1 a"), Some("1 a")), None);
-    let alone = "kitokey-fault: 1 kind=abort code=0x6 module=kitokey offset=0x1";
-    assert_eq!(code(after(faults(alone), Some("1 a"), Some("1 a"))).as_deref(), Some("fault.abort"));
-    let other = "panic\nkitokey-fault: 1 kind=memory code=0xb module=kitokey offset=0x1";
-    assert_eq!(
-        code(after(faults(other), Some("1 a"), Some("1 a"))).as_deref(),
-        Some("fault.memory")
-    );
+}
+
+#[test]
+fn a_fault_is_said_whichever_the_session_by_the_version_it_stopped() {
+    let modules = LINUX.split_once("0x5020").unwrap().1;
+    let memory = |at: &str| format!("\nstopped signal 11 at {at}{modules}");
+    for next in [Some("1 a"), Some("2 b"), None] {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("running");
+        let (mut run, _) = begin(&file, Some("1 a")).unwrap();
+        leaves(memory("0x5123"))(&mut run, &file);
+        drop(run);
+        let Stopped { version, seen } = begin(&file, next).unwrap().1.unwrap();
+        assert_eq!(
+            (version.as_str(), seen.code.as_str(), seen.place.as_deref()),
+            ("1", "fault.memory", Some("kitokey+0x1123"))
+        );
+    }
+    // In no file: a place is never guessed.
+    for nowhere in ["0x6010", "0xb000", ""] {
+        let seen = after(leaves(memory(nowhere)), Some("1 a"), Some("1 a")).unwrap();
+        assert_eq!((seen.code.as_str(), seen.place), ("fault.memory", None), "{nowhere}");
+    }
+}
+
+#[test]
+fn an_abort_a_panic_ended_in_is_one_error_reported_already() {
+    let same = Some("1 a");
+    assert_eq!(after(leaves(format!("panic{LINUX}")), same, same), None);
+    assert_eq!(after(leaves(format!("panic main{LINUX}")), same, same), None);
+    let other = "panic\nstopped signal 11 at 0x1\n";
+    assert_eq!(code(after(leaves(other.into()), same, same)).as_deref(), Some("fault.memory"));
 }
 
 #[test]
 fn a_second_kitokey_started_beside_the_first_changes_nothing() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("running");
-    let (run, _) = Run::begin(&file, Some("1 a")).unwrap();
-    assert!(Run::begin(&file, Some("1 a")).is_none());
+    let (run, _) = begin(&file, Some("1 a")).unwrap();
+    assert!(begin(&file, Some("1 a")).is_none());
     drop(run);
-    assert_eq!(code(Run::begin(&file, Some("1 a")).unwrap().1).as_deref(), Some("gone"));
+    assert_eq!(
+        code(begin(&file, Some("1 a")).unwrap().1.map(|stopped| stopped.seen)).as_deref(),
+        Some("gone")
+    );
 }
 
 #[test]
@@ -89,5 +153,5 @@ fn a_folder_that_cannot_be_written_stops_nothing() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("a-file");
     fs::write(&file, "").unwrap();
-    assert!(Run::begin(&file.join("running"), Some("1 a")).is_none());
+    assert!(begin(&file.join("running"), Some("1 a")).is_none());
 }

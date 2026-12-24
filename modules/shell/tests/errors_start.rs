@@ -63,3 +63,31 @@ fn a_folder_that_cannot_hold_reports_changes_nothing_of_how_it_ends() {
     let said: String = logs.collect();
     assert_eq!(said.matches("shell.error_not_reported").count(), 1, "{said}");
 }
+
+/// The kernel gives nothing of Kitokey's memory to the program that keeps what stopped: it may hold a meeting. Read
+/// while the program waits on the file of its run, before it starts any other, which takes it after itself.
+#[test]
+fn the_system_is_given_no_memory_of_kitokey_nor_of_what_it_starts() {
+    let home = tempfile::tempdir().unwrap();
+    let reports = home.path().join(".local/state/kitokey/reports");
+    fs::create_dir_all(&reports).unwrap();
+    // A pipe nothing is written in: its reader waits.
+    let pipe = std::ffi::CString::new(reports.join("running").to_str().unwrap()).unwrap();
+    assert_eq!(unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) }, 0);
+    let mut run = Command::new(env!("CARGO_BIN_EXE_kitokey"))
+        .env_clear()
+        .env("HOME", home.path())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let filter = format!("/proc/{}/coredump_filter", run.id());
+    let until = Instant::now() + Duration::from_secs(5);
+    let mut said = String::new();
+    while said.trim() != "00000000" && Instant::now() < until {
+        thread::sleep(Duration::from_millis(10));
+        said = fs::read_to_string(&filter).unwrap();
+    }
+    let _ = run.kill();
+    let _ = run.wait();
+    assert_eq!(said.trim(), "00000000");
+}

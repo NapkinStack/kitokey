@@ -22,7 +22,7 @@ pub const MOST: usize = 20;
 pub struct Report {
     /// When it was last seen, in universal time: this computer's own would say where it is.
     pub time: String,
-    /// Kitokey's.
+    /// Kitokey's, when it was seen.
     pub version: String,
     pub system: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -48,10 +48,10 @@ pub struct Report {
 }
 
 impl Report {
-    fn of(program: &str, seen: Seen, model: Option<&str>) -> Self {
+    fn of(version: &str, program: &str, seen: Seen, model: Option<&str>) -> Self {
         Self {
             time: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
-            version: crate::VERSION.into(),
+            version: version.into(),
             system: std::env::consts::OS.into(),
             system_version: system_version(),
             memory_gb: registry::this_computer_memory().map(|bytes| (bytes + (1 << 29)) >> 30),
@@ -114,7 +114,11 @@ impl Reports {
 
     /// Keeps an error seen in `program`, which ran with `model`.
     pub fn add(&self, program: &str, seen: Seen, model: Option<&str>) -> io::Result<()> {
-        let mut report = Report::of(program, seen, model);
+        self.add_of(crate::VERSION, program, seen, model)
+    }
+
+    fn add_of(&self, version: &str, program: &str, seen: Seen, model: Option<&str>) -> io::Result<()> {
+        let mut report = Report::of(version, program, seen, model);
         let _changing = self.changing.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut kept = self.kept();
         if let Some(before) = kept.iter().position(|before| before.same(&report)) {
@@ -150,12 +154,17 @@ pub fn kept() -> Vec<Report> {
 /// Reports an error seen in `program`, which ran with `model`. A report that cannot be made or written is one
 /// line of the log, without the path it could not write, and changes nothing else.
 pub fn report(program: &str, seen: Seen, model: Option<&str>) {
+    report_of(crate::VERSION, program, seen, model);
+}
+
+/// The same, of a Kitokey of `version`, which this one may have taken the place of.
+pub fn report_of(version: &str, program: &str, seen: Seen, model: Option<&str>) {
     let Some(reports) = REPORTS.get() else { return };
     if MAKING.replace(true) {
         return;
     }
     let code = seen.code.clone();
-    match reports.add(program, seen, model) {
+    match reports.add_of(version, program, seen, model) {
         Ok(()) => tracing::warn!(program, code, "shell.error_reported"),
         Err(error) => tracing::error!(program, code, why = ?error.kind(), "shell.error_not_reported"),
     }

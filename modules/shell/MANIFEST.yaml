@@ -164,9 +164,23 @@ dependencies:
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: One function, bound, in src/main.rs; elsewhere tauri-plugin-global-shortcut does it.
   - name: libc
-    purpose: Ends a transcript with what its program started, by signalling its process group, on Linux and macOS
+    purpose: >
+      The system's calls, on Linux and macOS: ends a transcript with what its program started, by signalling its
+      process group; reads where a fault stopped Kitokey (D261)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
-    exit_strategy: One call in src/transcription.rs; the `kill` command, or nix, replaces it.
+    exit_strategy: >
+      One call in src/transcription.rs, which the `kill` command, or nix, replaces; those of src/errors/fault/,
+      declared by hand in their place.
+  - name: crash-handler
+    purpose: Calls src/errors/fault.rs when a fault stops Kitokey, on the three systems; writes no dump (D261)
+    adr: docs/adr/0026-a-native-fault-is-said-in-one-line-by-crash-handler-never-in-a-dump.md
+    exit_strategy: >
+      One call, in `watch` in src/errors/fault.rs, held by tests/errors_fault.rs, which provokes the faults; a
+      handler of our own for each system replaces it.
+  - name: mach2
+    purpose: The registers and the stack a fault's place is read from on macOS, asked of the kernel (D261)
+    adr: docs/adr/0026-a-native-fault-is-said-in-one-line-by-crash-handler-never-in-a-dump.md
+    exit_strategy: The calls of src/errors/fault/macos.rs, declared by hand in their place.
   - name: notify-rust
     purpose: A notification whose click opens the session's folder, under Linux; the toolkit's plugin tells no click
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md

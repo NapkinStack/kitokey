@@ -1,0 +1,162 @@
+//! A native fault of Kitokey itself (D261): its place is read at the next start, nothing of its memory is written, and
+//! it ends as it would have. Each fault is provoked in a process of its own: this file's, started again.
+
+use std::{
+    alloc::{GlobalAlloc, Layout, System},
+    fs,
+    path::Path,
+    process::{Command, ExitStatus},
+    sync::atomic::{AtomicBool, Ordering::SeqCst},
+};
+
+use kitokey_shell::errors::{
+    Seen,
+    running::{self, Run, Stopped},
+};
+
+/// Names the fault the process started again provokes, and the folder it runs in.
+const PROVOKED: &str = "KITOKEY_TEST_FAULT";
+const FOLDER: &str = "KITOKEY_TEST_FOLDER";
+/// It stands for what a person says, held in the memory of the program that faults.
+const MARK: &str = "zirconium-perroquet";
+
+/// From here on the program is broken: a handler that takes memory ends it with this code.
+static BROKEN: AtomicBool = AtomicBool::new(false);
+const TOOK_MEMORY: i32 = 77;
+
+struct Watched;
+
+#[global_allocator]
+static MEMORY: Watched = Watched;
+
+// SAFETY: the system's own allocator, but for a program that is ending.
+unsafe impl GlobalAlloc for Watched {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        if BROKEN.swap(false, SeqCst) {
+            std::process::exit(TOOK_MEMORY);
+        }
+        unsafe { System.alloc(layout) }
+    }
+    unsafe fn dealloc(&self, memory: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(memory, layout) }
+    }
+}
+
+#[test]
+#[ignore = "faults: started by the tests of this file, in a process of its own"]
+fn provoked() {
+    let (Ok(fault), Ok(folder)) = (std::env::var(PROVOKED), std::env::var(FOLDER)) else {
+        return;
+    };
+    let folder = Path::new(&folder);
+    let held = std::hint::black_box(format!("{MARK} {}", std::process::id()));
+    running::watch(folder);
+    let function = if fault == "abort" { engine_aborts } else { wrong_address } as unsafe fn();
+    fs::write(folder.join("function"), offset(function).to_string()).unwrap();
+    BROKEN.store(true, SeqCst);
+    match fault.as_str() {
+        "memory" | "abort" => unsafe { function() },
+        "thread" => {
+            BROKEN.store(false, SeqCst);
+            let faults = || {
+                BROKEN.store(true, SeqCst);
+                unsafe { wrong_address() }
+            };
+            std::thread::spawn(faults).join().unwrap();
+        }
+        other => panic!("no such fault: {other}"),
+    }
+    std::hint::black_box(held);
+}
+
+/// Reads an address no program holds, as a driver would.
+#[inline(never)]
+unsafe fn wrong_address() {
+    let nowhere = std::hint::black_box(16 as *const u64);
+    std::hint::black_box(unsafe { nowhere.read_volatile() });
+}
+
+/// Aborts as a C++ library does, by C's own `abort`.
+#[inline(never)]
+unsafe fn engine_aborts() {
+    unsafe extern "C" {
+        fn abort() -> !;
+    }
+    unsafe { abort() }
+}
+
+/// Where a function of this program is from the start of its file.
+#[cfg(unix)]
+fn offset(function: unsafe fn()) -> usize {
+    let mut found: libc::Dl_info = unsafe { std::mem::zeroed() };
+    assert_ne!(unsafe { libc::dladdr(function as *const _, &mut found) }, 0);
+    function as usize - found.dli_fbase as usize
+}
+
+#[cfg(windows)]
+fn offset(function: unsafe fn()) -> usize {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetModuleHandleW(name: *const u16) -> usize;
+    }
+    function as usize - unsafe { GetModuleHandleW(std::ptr::null()) }
+}
+
+/// What the next start says of a run that did `fault`, how that run ended, and whether its place is where it was made.
+fn faulted(fault: &str) -> (Seen, ExitStatus) {
+    let folder = tempfile::tempdir().unwrap();
+    let status = Command::new(std::env::current_exe().unwrap())
+        .args(["provoked", "--exact", "--ignored", "--nocapture", "--test-threads=1"])
+        .env(PROVOKED, fault)
+        .env(FOLDER, folder.path())
+        .status()
+        .unwrap();
+    assert_ne!(status.code(), Some(TOOK_MEMORY), "{fault}: the handler took memory");
+    let file = folder.path().join("running");
+    let left = String::from_utf8_lossy(&fs::read(&file).unwrap()).into_owned();
+    assert!(!left.contains(MARK), "{left}");
+    let Stopped { version, seen } = Run::begin(&file, "another", None).unwrap().1.expect(&left);
+    assert_eq!(version, kitokey_shell::VERSION);
+    let program = std::env::current_exe().unwrap();
+    let (module, at) = seen.place.as_deref().expect(&left).rsplit_once("+0x").unwrap();
+    assert_eq!(module, program.file_name().unwrap().to_str().unwrap(), "{fault}");
+    let function: usize = fs::read_to_string(folder.path().join("function")).unwrap().parse().unwrap();
+    let at = usize::from_str_radix(at, 16).unwrap();
+    assert!(
+        (function..function + 512).contains(&at),
+        "{fault}: {at:#x} is not in the function at {function:#x}"
+    );
+    (seen, status)
+}
+
+#[test]
+fn a_wrong_address_is_said_at_the_next_start_with_its_place() {
+    for fault in ["memory", "thread"] {
+        let (seen, status) = faulted(fault);
+        assert_eq!(seen.code, "fault.memory", "{fault}");
+        ended(&seen, status, 11, 0xc000_0005);
+    }
+}
+
+#[test]
+fn an_abort_is_said_where_it_was_asked_not_in_the_systems_library() {
+    let (seen, status) = faulted("abort");
+    assert_eq!(seen.code, "fault.abort");
+    ended(&seen, status, 6, 0xc000_0409);
+}
+
+/// It ended as it would have, unwatched, and the report says so.
+fn ended(seen: &Seen, status: ExitStatus, signal: i32, exception: u32) {
+    #[cfg(unix)]
+    {
+        let _ = exception;
+        assert_eq!(std::os::unix::process::ExitStatusExt::signal(&status), Some(signal), "{status}");
+        assert_eq!(seen.ended, format!("signal {signal}"));
+    }
+    #[cfg(windows)]
+    {
+        let _ = signal;
+        assert_eq!(status.code().unwrap() as u32, exception, "{status}");
+        assert_eq!(seen.ended, format!("exception {exception:#x}"));
+    }
+}
