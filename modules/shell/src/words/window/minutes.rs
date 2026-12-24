@@ -139,9 +139,9 @@ pub struct Window {
     /// Shows: « Vérifier le son », as a name for a screen reader. When: icon button (tooltip):
     /// close panel. At most: no limit. Placeholders: none.
     pub check_close: &'static str,
-    /// « Dates mentionnées » (D115): the dates a summary's actions name, offered to the user's calendar.
-    /// Shows: a meeting's page, a button under its actions, and the panel's title. When: an action's by when
-    /// names a date. At most: one line. Placeholders: none.
+    /// « Dates mentionnées » (D115, D260): the dates a summary's lines name, offered to the user's calendar.
+    /// Shows: a meeting's page, a button under its actions, and the panel's title. When: an action's by when,
+    /// or a line of another section, names a date. At most: one line. Placeholders: none.
     pub dates_open: &'static str,
     /// Shows: « Dates mentionnées »'s name and tooltip once it shows its count (#1239), the count first — what the
     /// button shows is where its name begins (WCAG 2.5.3, axe's label-content-name-mismatch). When: one date, then

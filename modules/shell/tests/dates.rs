@@ -5,7 +5,7 @@
 
 use chrono::NaiveDate;
 use kitokey_shell::{
-    dates::{reference_day, resolve},
+    dates::{Line, offered, reference_day, resolve},
     example, sessions,
     words::Language,
 };
@@ -309,4 +309,131 @@ fn a_google_link_ends_the_next_day_across_a_year_and_says_no_one_unnamed() {
     {
         assert!(value.chars().all(|c| c.is_ascii_alphanumeric() || "-._~%/".contains(c)), "{value}");
     }
+}
+
+const MADE: Option<&str> = Some("2026-11-24T23:55:00+01:00");
+
+fn action(place: usize, what: &str, who: &str, when: &str) -> Line {
+    Line {
+        what: what.into(),
+        who: Some(who.into()),
+        when: when.into(),
+        place,
+        action: true,
+    }
+}
+
+/// A line of a section that is not the actions' (D260).
+fn line(place: usize, said: &str) -> Line {
+    Line {
+        what: said.into(),
+        who: None,
+        when: said.into(),
+        place,
+        action: false,
+    }
+}
+
+fn days(lines: &[Line]) -> Vec<Option<NaiveDate>> {
+    offered(lines, MADE, tuesday())
+        .into_iter()
+        .map(|offer| offer.map(|offer| offer.date))
+        .collect()
+}
+
+#[test]
+fn a_line_of_any_section_offers_its_one_clear_date_and_nothing_otherwise() {
+    let said = [
+        line(1, "Réunion de suivi : lundi prochain"),
+        line(2, "Follow-up meeting: next Monday, room 4"),
+        line(3, "Point budget : mardi ou jeudi"),
+        line(4, "Livraison le 12 décembre, bilan le 15 janvier"),
+        line(5, "Les tickets baissent de 15 % ce mois-ci."),
+        line(6, "Point d’équipe chaque lundi"),
+        line(7, "Stand-up every Monday"),
+    ];
+    let monday = Some(day(2026, 11, 30));
+    // The second names the first's event in other words: what is not told the same is offered, never dropped.
+    assert_eq!(days(&said), [monday, monday, None, None, None, None, None]);
+}
+
+#[test]
+fn an_event_named_by_an_action_and_by_another_section_is_offered_once_by_the_action() {
+    let test = "Ouvrir une version de test aux deux clients";
+    // In whichever order they come.
+    assert_eq!(
+        days(&[line(1, "Version de test : vendredi"), action(1, test, "Camille", "vendredi")]),
+        [None, Some(day(2026, 11, 27))]
+    );
+    // Said twice outside the actions: once, by the first.
+    assert_eq!(
+        days(&[
+            line(1, "Réunion de suivi : lundi prochain"),
+            line(2, "La réunion de suivi aura lieu lundi.")
+        ]),
+        [Some(day(2026, 11, 30)), None]
+    );
+    // The one who does it is told as its words are.
+    assert_eq!(
+        days(&[
+            action(1, "Prévenir le support", "Hugo", "demain"),
+            line(1, "Hugo parle au support demain")
+        ]),
+        [Some(day(2026, 11, 25)), None]
+    );
+}
+
+#[test]
+fn another_day_another_event_or_two_actions_are_each_offered() {
+    let friday = Some(day(2026, 11, 27));
+    let test = "Ouvrir une version de test";
+    // The same words another day; other words the same day; one word shared is not the same event.
+    assert_eq!(
+        days(&[
+            action(1, test, "Camille", "vendredi"),
+            line(1, "Version de test : jeudi"),
+            line(2, "Comité budget vendredi"),
+            line(3, "Version finale vendredi")
+        ]),
+        [friday, Some(day(2026, 11, 26)), friday, friday]
+    );
+    // Two actions are two things to do, whatever their words.
+    assert_eq!(
+        days(&[action(1, test, "Camille", "vendredi"), action(2, test, "Hugo", "vendredi")]),
+        [friday, friday]
+    );
+    // A date alone has no words to tell it by.
+    assert_eq!(days(&[line(1, "Vendredi"), line(2, "Vendredi")]), [friday, friday]);
+}
+
+#[test]
+fn no_event_takes_the_identity_of_another_line_whatever_changed_in_the_minutes() {
+    let ids = |lines: &[Line], made| -> Vec<String> {
+        offered(lines, made, tuesday())
+            .into_iter()
+            .flatten()
+            .map(|offer| offer.id)
+            .collect()
+    };
+    let said = [action(1, "Envoyer le devis", "Inès", "jeudi"), line(1, "Comité budget vendredi")];
+    let first = ids(&said, MADE);
+    // Saved twice, the same events; an action's is the one D115's files already hold.
+    assert_eq!(first, ids(&said, MADE));
+    assert_eq!(first[0], "a1-1795560900000");
+    // The minutes made again: the same places, other events.
+    let again = ids(
+        &[action(1, "Relire le contrat", "Marc", "jeudi"), line(1, "Point produit vendredi")],
+        Some("2026-12-01T09:00:00+01:00"),
+    );
+    let mut every = [first, again].concat();
+    // `exporting/v1`: unique, `[a-z0-9][a-z0-9-]*`, 64 characters at most.
+    assert!(
+        every
+            .iter()
+            .all(|id| id.len() <= 64 && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')),
+        "{every:?}"
+    );
+    every.sort();
+    every.dedup();
+    assert_eq!(every.len(), 4, "{every:?}");
 }

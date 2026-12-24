@@ -111,15 +111,16 @@ function minutesCard(read, words, session, transcript, onPage, previous) {
   const body = element("div", "body");
   body.innerHTML = read.body;
   sectionsSaid(body, words);
-  const mentioned = actionRows(body, words, read.actions);
+  const rows = actionRows(body, words, read.actions);
+  const mentioned = [...rows, ...otherLines(body, read.actions)];
   lineTimes(body, session, transcript, words);
   card.append(body);
   datesOffer(card, mentioned, read.made, session, transcript, words);
   return card;
 }
 
-// « Dates mentionnées » (D115): the dates the actions' by when name, read by the shell against the meeting's day,
-// offered to the user's calendar. Offered only when one names a date. Nothing is ticked, and nothing leaves this
+// « Dates mentionnées » (D115): the dates the actions' by when and any other line (D260) name, read by the shell
+// against the meeting's day, offered to the user's calendar. Offered only when one names a date. Nothing is ticked, and nothing leaves this
 // computer before an item is ticked and a destination chosen; a confidential meeting is offered no link (PDR-0007).
 // Granola, Otter and Fireflies list actions and leave their dates as words; Gmail and Apple Mail detect a date
 // in a message and offer to make an event of it, one at a time: here the same, the date said in full, its passage
@@ -133,7 +134,7 @@ function datesOffer(card, mentioned, made, session, transcript, words) {
   if (more) more.before(button);
   else card.append(button);
   window.__TAURI__.core
-    .invoke("dates_resolved", { name: nameOf(session), whens: mentioned.map((m) => m.when), day: null })
+    .invoke("dates_resolved", { name: nameOf(session), lines: mentioned, made, day: null })
     .then((resolved) => {
       // Its count beside the calendar (#1239), as a mail app counts what waits: how many dates, at a glance; its name
       // and tooltip begin with what it shows — « 2 dates mentionnées » (WCAG 2.5.3, Label in Name).
@@ -166,9 +167,6 @@ const datesDone = new Map();
 // how many. The weeks and the leaves are drawn for the eye: each card's name says its date in full.
 function datesPanel(mentioned, made, session, transcript, words, back) {
   const name = nameOf(session);
-  // The action's row and when its summary was made (#1860): saved twice, the same event; the summary made again, its
-  // rows are other actions, and none takes the event — nor what was done with it — of one before.
-  const making = Date.parse(made ?? "") || 0;
   const button = (id, label, family) => {
     const one = element("button", `button ${family}`, label);
     one.type = "button";
@@ -230,14 +228,15 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
     for (const item of shown) item.box.checked = !every;
     painted();
   });
-  const doneOf = (action) => `${name}/${action.place}-${making}`;
-  const donePainted = ({ action, done }) => {
-    const sentence = datesDone.get(doneOf(action));
+  // By the event's identity, the shell's (`dates::offered`): the summary made again, none takes what was done with one before.
+  const doneOf = (id) => `${name}/${id}`;
+  const donePainted = ({ id, done }) => {
+    const sentence = datesDone.get(doneOf(id));
     done.replaceChildren(...(sentence ? [icon("check"), element("span", "", sentence)] : []));
   };
   // Done with: said on its card, its tick taken off, so that a second press sends nothing twice.
   const mark = (item, sentence) => {
-    datesDone.set(doneOf(item.action), sentence);
+    datesDone.set(doneOf(item.id), sentence);
     item.box.checked = false;
     donePainted(item);
   };
@@ -246,7 +245,7 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
   const isoOf = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
   const full = longDay(words);
   const narrow = new Intl.DateTimeFormat(words.locale, { weekday: "narrow" });
-  const cardOf = (date, action, at) => {
+  const cardOf = ({ id, date }, action, at) => {
     const box = element("input");
     box.type = "checkbox";
     box.id = `dates-box-${at}`;
@@ -269,15 +268,15 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
     const done = element("p", "dates-done");
     done.setAttribute("role", "status");
     card.append(done);
-    const item = { box, date, action, passage, card, done };
+    const item = { box, id, date, action, passage, card, done };
     donePainted(item);
     return item;
   };
   const draw = async (asked) => {
-    const resolved = await window.__TAURI__.core.invoke("dates_resolved", { name, whens: mentioned.map((m) => m.when), day: asked }).catch(() => null);
+    const resolved = await window.__TAURI__.core.invoke("dates_resolved", { name, lines: mentioned, made, day: asked }).catch(() => null);
     if (!resolved) return;
     day.value = resolved.day;
-    const found = resolved.dates.map((date, index) => ({ date, action: mentioned[index] })).filter((one) => one.date).sort((one, other) => one.date.localeCompare(other.date));
+    const found = resolved.dates.map((offer, index) => ({ ...offer, action: mentioned[index] })).filter((one) => one.date).sort((one, other) => one.date.localeCompare(other.date));
     // From the Monday of the meeting's week: what is said in a meeting falls there most of the time.
     const monday = weekOf(dayAt(resolved.day));
     strip.replaceChildren(...Array.from({ length: 14 }, (_, at) => {
@@ -293,7 +292,7 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
     later.textContent = after ? fill(words.dates_later[after === 1 ? 0 : 1], after) : "";
     count.textContent = fill(words.dates_count, found.length);
     listHead.hidden = found.length < 2;
-    shown = found.map(({ date, action }, at) => cardOf(date, action, at));
+    shown = found.map((one, at) => cardOf(one, one.action, at));
     list.replaceChildren(...shown.map((item) => item.card));
     painted();
   };
@@ -311,7 +310,7 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
     const chosen = ticked();
     const file = to.split(/[\\/]/).pop();
     try {
-      await window.__TAURI__.core.invoke("dates_ics", { name, to, dates: chosen.map(({ date, action, passage }) => ({ id: `a${action.place}-${making}`, date, what: action.what, who: action.who, passage })) });
+      await window.__TAURI__.core.invoke("dates_ics", { name, to, dates: chosen.map(({ id, date, action, passage }) => ({ id, date, what: action.what, who: action.who, passage })) });
       for (const item of chosen) mark(item, fill(words.dates_done[1], file));
       // A file written elsewhere (#1472's rule): the dialog closed, its work done, then said by the toast — a modal's
       // backdrop would hide it, its inert page keep it from being read (WCAG 4.1.3; GNOME's export: closed, then a toast).

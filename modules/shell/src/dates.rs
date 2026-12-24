@@ -1,10 +1,13 @@
-//! The dates a summary's actions mention (D115): an action's *by when* read against the meeting's day.
+//! The dates a summary mentions: an action's *by when* (D115), a line of any other section (D260), read against the
+//! meeting's day.
 //!
 //! An absolute date only for what names one without a guess — an explicit date, a weekday, « mardi prochain »
 //! (#1860), « demain », « dans N jours|semaines » and their English forms —; anything else is « not said »
 //! (`None`): a month's end, a season, « bientôt », « la semaine prochaine », a weekday said on that very weekday, a numeric date
 //! that reads two ways. No procedural rule moves a date (no weekend, no holiday): the user ticks what they
 //! keep. Days are calendar days, so a change of daylight saving time moves nothing.
+
+use std::collections::BTreeSet;
 
 use chrono::{Datelike, Days, NaiveDate};
 
@@ -91,8 +94,8 @@ const NUMBERS: [(&str, i64); 34] = [
 
 /// Words that make a date a guess, a past, a range or a rule of its own — « pas demain », « jeudi dernier »,
 /// « la semaine prochaine » (« vendredi prochain » is read before: `said_next`), « lundi ou mardi »,
-/// « après demain », « jours ouvrés » (a working-day rule): with one of them, nothing is said.
-const GUESSES: [&str; 26] = [
+/// « après demain », « jours ouvrés » (a working-day rule), « chaque lundi » (no one date): with one of them, nothing is said.
+const GUESSES: [&str; 28] = [
     "pas",
     "not",
     "dernier",
@@ -119,6 +122,8 @@ const GUESSES: [&str; 26] = [
     "around",
     "about",
     "vers",
+    "chaque",
+    "every",
 ];
 
 /// The meeting's day, as its folder names it (session-audio/v3, *The folder*: `2026-10-14_14-05`, then
@@ -335,6 +340,73 @@ fn said_next<'a>(words: &[&'a str], day: NaiveDate) -> (Vec<Option<NaiveDate>>, 
         }
     }
     (found, left)
+}
+
+/// What the minutes say on one line: an action's what, who and by when, or a line of another section, its `when` the
+/// line itself (D260). `place` counts it from one among the actions, or among the other lines.
+#[derive(serde::Deserialize)]
+pub struct Line {
+    pub what: String,
+    pub who: Option<String>,
+    pub when: String,
+    pub place: usize,
+    pub action: bool,
+}
+
+/// A date offered to the calendar, and its event's identity within the meeting (`exporting/v1`, `id`).
+#[derive(Debug, PartialEq)]
+pub struct Offer {
+    pub id: String,
+    pub date: NaiveDate,
+}
+
+/// What each line offers: the date `resolve` reads in it, once per event — a line of another section that names the
+/// event of an action, or of a line before it, offers nothing; two actions are always two. The identity holds the
+/// line's place and when the minutes were made (#1860), so that no line's event replaces another's.
+pub fn offered(lines: &[Line], made: Option<&str>, day: NaiveDate) -> Vec<Option<Offer>> {
+    let making = made
+        .and_then(|made| chrono::DateTime::parse_from_rfc3339(made).ok())
+        .map_or(0, |made| made.timestamp_millis());
+    let mut offers: Vec<Option<Offer>> = lines.iter().map(|_| None).collect();
+    let mut events: Vec<(NaiveDate, BTreeSet<String>)> = Vec::new();
+    for action in [true, false] {
+        for (line, offer) in lines.iter().zip(&mut offers).filter(|(line, _)| line.action == action) {
+            let Some(date) = resolve(&line.when, day) else { continue };
+            let words = telling(line);
+            if !action && events.iter().any(|(on, known)| *on == date && same_event(known, &words)) {
+                continue;
+            }
+            events.push((date, words));
+            let kind = if action { 'a' } else { 'l' };
+            *offer = Some(Offer {
+                id: format!("{kind}{}-{making}", line.place),
+                date,
+            });
+        }
+    }
+    offers
+}
+
+/// The words that tell a line's event: its own and who does it, without its date nor the words any sentence holds,
+/// each by its first five letters (« réunion », « réunions »).
+fn telling(line: &Line) -> BTreeSet<String> {
+    const SAID_ANYWHERE: [&str; 24] = [
+        "demain", "tomorrow", "dans", "jour", "jours", "days", "semaine", "semaines", "week", "weeks", "prochain", "next", "avec", "pour",
+        "cette", "sera", "leur", "nous", "vous", "with", "from", "this", "that", "will",
+    ];
+    plain(&format!("{} {}", line.what, line.who.as_deref().unwrap_or_default()))
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| word.chars().count() >= 4 && word.chars().any(char::is_alphabetic))
+        .filter(|word| month(word).is_none() && weekday(word).is_none() && !SAID_ANYWHERE.contains(word))
+        .map(|word| word.chars().take(5).collect())
+        .collect()
+}
+
+/// Whether two lines of one day name one event: two words shared at least, more than half of the shorter's; or the same
+/// words. Short of that both are offered: one card too many is seen, a date left out is not.
+fn same_event(one: &BTreeSet<String>, other: &BTreeSet<String>) -> bool {
+    let shared = one.intersection(other).count();
+    (shared >= 2 && shared * 2 > one.len().min(other.len())) || (shared > 0 && one == other)
 }
 
 /// One ticked item, as a calendar shows it: its day, all day long; its title the action's what, then « — who »

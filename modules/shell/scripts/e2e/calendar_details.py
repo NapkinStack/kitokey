@@ -84,6 +84,47 @@ def meeting(folder: Path, transcript: str | None, voices: dict | None = None, mi
     return folder
 
 
+# D260, D247's board 11: a format with a section of the person's own, « Date », after the actions: a clear date, the event of
+# an action in other words, two dates; the first section's sentence names none.
+OTHER_SECTION = ("---\ncontract: minutes/v5\nmade: 2026-12-14T11:30:00+01:00\nprovider: \"local\"\nmodel: \"m\"\ncontext: null\nstructure: point_produit\n"
+                 'sections: [{"id": "resume", "about": "Résumé"}, {"id": "actions", "about": "Actions"}, {"id": "date", "about": "Date"}]\nactions: actions\n---\n\n'
+                 "## Résumé\n\nLe support compte moins de demandes.\n\n## Actions\n\n- Ouvrir une version de test aux deux clients — Camille — vendredi [00:08]\n\n"
+                 "## Date\n\n- Réunion de suivi : lundi prochain [00:04]\n- Version de test : vendredi [00:08]\n- Point budget : mardi ou jeudi\n")
+
+
+def any_section(browser, folder: Path, where: str, short: str, theme: str) -> None:
+    """D260: a clear date of any section offered in the same panel; an event named twice, once; a file's events told apart."""
+    offered = "const b = document.getElementById('dates-open'); return b && !b.hidden ? b.querySelector('.count')?.textContent : null"
+    browser.execute_script("location.hash = '#/meeting/' + arguments[0]", folder.name)
+    wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name === arguments[0]", folder.name) and b.execute_script(offered), 10)
+    count = browser.execute_script(offered)
+    cards = []
+    if count:
+        press(browser, "dates-open")
+        wait_for(browser, lambda b: (b.execute_script(PANEL) or {}).get("cards"), 5)
+        cards = (browser.execute_script(PANEL) or {}).get("cards") or []
+    full = {"fr": "lundi 21 décembre 2026", "en": "Monday, December 21, 2026"}[short]
+    check(f"{where}: a section of the person's own names one clear date: counted by « Agenda », its line, its date in full, its passage, nothing ticked; "
+          "the event an action names too, once, the action's; two dates in one line, nothing (D260)",
+          count == "2" and [[c["what"], c["who"], c["ticked"]] for c in cards] == [["Ouvrir une version de test aux deux clients", "Camille", False], ["Réunion de suivi : lundi prochain", None, False]]
+          and cards[1]["when"].startswith(full) and "Hugo prévient le support" in (cards[1]["passage"] or ""), [count, cards])
+    if len(cards) != 2:
+        return
+    layout_audit(browser, f"d260-dates-{short}-{theme}")
+    shot_themed(browser, f"d260-dates-{short}-{theme}", theme)
+    ics = WORK / f"any-section-{short}.ics"
+    ics.unlink(missing_ok=True)
+    browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
+                           " asked === 'dates_file_chosen' ? Promise.resolve(arguments[0]) : real.invoke(asked, ...rest)}", str(ics))
+    press(browser, "dates-all")
+    press(browser, "dates-ics")
+    wait_for(browser, lambda b: ics.is_file() and not b.find_elements(By.ID, "dates"), 10)
+    written = ics.read_text().replace("\r\n ", "") if ics.is_file() else ""
+    held = re.findall(r"^UID:([a-z])\d+-\d+-.*?^SUMMARY:([^\r\n]*)", written, re.M | re.S)
+    check(f"{where}: both saved in one file, each its own event, the action's and the line's (D260, exporting/v1 `id`)",
+          held == [("a", "Ouvrir une version de test aux deux clients — Camille"), ("l", "Réunion de suivi : lundi prochain")], [held, written[:900]])
+
+
 def measured(browser, box: str, where: str, theme: str) -> None:
     """The box read as it is shown: each word and icon's contrast, then axe."""
     rgb = lambda colour: [float(x) for x in re.findall(r"[\d.]+", colour)[:3]]
@@ -98,7 +139,7 @@ def calendar_and_details(now: dt.datetime) -> None:
     """EQ. D264, D247's boards 10 and 16: « Détails de la réunion » always shown, the day as a calendar's leaf, start to end,
     who spoke from the voices heard, its three controls under; « Agenda »'s panel, the two weeks of the meeting at a glance,
     a card per date pressed whole, its passage folded under it, the buttons that say how many, what was done said on the
-    card. Nothing ticked in advance; measured in both themes and languages at 420, 1100 and 1440 px, axe; by the keyboard."""
+    card; a date any other section names offered there too (D260). Nothing ticked in advance; measured in both themes and languages at 420, 1100 and 1440 px, axe; by the keyboard."""
     print("EQ. « Agenda » and « Détails de la réunion » as the accepted boards draw them, nothing lost (D264)")
     browsed = WORK / "browsed.txt"
     for language, short, theme in (("fr_FR.UTF-8", "fr", "light"), ("en_US.UTF-8", "en", "dark")):
@@ -108,6 +149,8 @@ def calendar_and_details(now: dt.datetime) -> None:
         untold = meeting(meetings / "2026-12-14_10-01", lines(("1", None)))
         alone = meeting(meetings / "2026-12-14_10-02", lines((None, None), remote=False))
         cut = meeting(meetings / "2026-12-14_10-03", None, minutes=None)
+        other = meeting(meetings / "2026-12-14_10-04", lines(("1", "2")), {"remote/1": "Hugo", "remote/2": "Camille"})
+        (other / "minutes.md").write_text(OTHER_SECTION)
         browsed.unlink(missing_ok=True)
         window = Window(meetings, language, 'after = "nothing"\nreminder = false\n')
         if theme == "dark":
@@ -224,3 +267,4 @@ def calendar_and_details(now: dt.datetime) -> None:
             gone = wait_for(browser, lambda b: not b.find_elements(By.ID, "dates"), 5)
             check(f"{where}: Escape closes it, the focus back on « Agenda »", gone and browser.execute_script("return document.activeElement.id") == "dates-open",
                   [gone, browser.execute_script("return document.activeElement?.id")])
+            any_section(browser, other, where, short, theme)

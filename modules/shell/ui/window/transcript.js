@@ -79,7 +79,7 @@ function actionRows(body, words, at) {
     if (parts.length === 3 && parts.every((part) => part !== "")) {
       const [what, who, when] = parts;
       // `place`, the action's row in the minutes from one: part of its event's identity in an `.ics` (D115, #1860).
-      if (!unsettled(when)) mentioned.push({ what, who: unsettled(who) ? null : who, when, second: time ? Number(time.dataset.second) : null, place: rows.children.length + 1 });
+      if (!unsettled(when)) mentioned.push({ what, who: unsettled(who) ? null : who, when, second: time ? Number(time.dataset.second) : null, place: rows.children.length + 1, action: true });
       for (const [text, kind] of [[who, "who"], [what, "what"], [when, "when"]]) {
         // Short, on one line; long, back to the line between words, never pushing the card wider.
         const long = kind !== "what" && text.length > 18 ? " long" : "";
@@ -99,6 +99,25 @@ function actionRows(body, words, at) {
   table.append(head, rows);
   list.replaceWith(table);
   return mentioned;
+}
+
+// The lines of every other section, for the dates they name (D260): each paragraph and each item, on one line, without
+// the items under it nor its times. `at` as in `actionRows`; the shell reads which offer a date.
+function otherLines(body, at) {
+  const titles = body.querySelectorAll("h2");
+  const from = at ? titles[at - 1] : null, to = at ? titles[at] : null;
+  const after = (one, title) => Boolean(title && title.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING);
+  return [...body.querySelectorAll("p, li")]
+    .filter((one) => !(after(one, from) && !after(one, to)))
+    .map((one) => {
+      const own = one.cloneNode(true);
+      const time = one.querySelector("time");
+      for (const under of own.querySelectorAll("p, ul, ol, time")) under.remove();
+      const said = own.textContent.replace(/\s+/g, " ").trim();
+      return { what: said, who: null, when: said, second: time?.closest("p, li") === one ? Number(time.dataset.second) : null, action: false };
+    })
+    .filter((line) => line.what)
+    .map((line, index) => ({ ...line, place: index + 1 }));
 }
 
 const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
