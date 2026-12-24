@@ -157,6 +157,19 @@ fn a_fault_is_said_whichever_the_session_by_the_version_it_stopped() {
     }
 }
 
+/// An abort in no file known, once a panic was survived and reported, may be that panic's own: it makes no second report.
+#[test]
+fn an_abort_in_no_known_file_is_said_but_after_a_panic_survived() {
+    let nowhere = "\nstopped signal 6 at 0xb000\n";
+    let seen = after(leaves(nowhere.into()), Some("1 a"), Some("1 a")).unwrap();
+    assert_eq!((seen.code.as_str(), seen.place), ("fault.abort", None));
+    let survived = |run: &mut Run, file: &Path| {
+        run.panicked(false).unwrap();
+        leaves(nowhere.into())(run, file);
+    };
+    assert_eq!(after(survived, Some("1 a"), Some("1 a")), None);
+}
+
 /// A meeting's sound is mapped in memory, and a program may go astray in it: its name, or its folder's, is never said.
 #[test]
 fn a_fault_in_a_file_that_is_no_program_nor_a_systems_library_never_gives_its_name() {
