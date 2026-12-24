@@ -47,7 +47,7 @@
   `source.sh` makes the Debian source package of a git ref — the same tree as `srpm.sh`, crates
   vendored, llama.cpp's tarball in it, `ppa/debian` as its recipe, the version `<v>-1~noble1` —;
   `build.sh` builds it offline from Ubuntu's archive alone, as Launchpad does, and installs the
-  result (`ppa.yml` on a pull request changing the recipe); `upload.sh` signs it with
+  result (`ppa.yml` on a pull request changing what the recipe uses, or the version); `upload.sh` signs it with
   `LAUNCHPAD_GPG_KEY`, a secret of the environment `linux-packages` (a key without passphrase), and sends it to
   `napkinstack/kitokey`, the PPA of the Launchpad team ~napkinstack, written in `ppa.yml`; `wait.sh` asks Launchpad's API until it is published;
   `check.sh` holds the acceptance against the PPA (install, then upgrade with the settings kept).
