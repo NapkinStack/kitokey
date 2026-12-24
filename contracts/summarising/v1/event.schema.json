@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "A line of the summarising program's output",
-  "description": "summarising/v1 — one JSON object a line. What a schema cannot say is on the contract's page: the order of the events, that `sending` comes first and once, `written`, `answered` or `failed` last — `failed` the only line when the program fails before `sending`.",
+  "description": "summarising/v1 — one JSON object a line. What a schema cannot say is on the contract's page: the order of the events, that `sending` comes first and once, `written`, `answered`, `proposed` or `failed` last — `failed` the only line when the program fails before `sending`, `proposed` when there was no voice to ask about — and that the line `proposed` names is the transcript's, and holds the name.",
   "oneOf": [
     {
       "type": "object",
@@ -70,6 +70,64 @@
       "type": "object",
       "properties": {
         "event": {
+          "const": "proposed"
+        },
+        "voices": {
+          "description": "The names proposed, keyed as session-audio/v3's speakers.json keys a voice: its track and its label. A voice that nothing names is absent.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^(local|remote)/[^\\n\\r]+$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "description": "One that speakers.json takes as it is.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "pattern": "\\S",
+                "not": {
+                  "pattern": "[\\n\\r]"
+                }
+              },
+              "line": {
+                "description": "The segment of the transcript the name was read in, by what transcript/v1 knows it by.",
+                "type": "object",
+                "properties": {
+                  "speaker": {
+                    "enum": [
+                      "me",
+                      "others"
+                    ]
+                  },
+                  "start": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "speaker",
+                  "start"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "line"
+            ]
+          }
+        }
+      },
+      "required": [
+        "event",
+        "voices"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event": {
           "const": "failed"
         },
         "code": {
@@ -96,6 +154,7 @@
               "sending",
               "written",
               "answered",
+              "proposed",
               "failed"
             ]
           }
