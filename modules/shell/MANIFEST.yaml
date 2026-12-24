@@ -469,6 +469,27 @@ evidence:
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"right\.missing")'
       level: warning
       scenario: AH
+    # What the scenarios above provoke, reported too (D268): no room for a model, an answer that is no minutes, a folder
+    # that refuses an export, a service and the voices' program that fail.
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"download\.no_room")'
+      level: warning
+      scenario: DR
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-summary")(?=.*"code":"answer\.not_minutes")'
+      level: warning
+      scenario: N
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-export")(?=.*"code":"file\.unwritable")'
+      level: warning
+      scenario: CF
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-transcription")(?=.*"code":"step\.failed")'
+      level: warning
+      scenario: Z
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-voices")(?=.*"code":"step\.failed")'
+      level: warning
+      scenario: DW
+    # The window's EK: a confidential meeting, a service not agreed to, sent past the page: refused, reported (D268).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"command\.unexpected")'
+      level: warning
+      scenario: EK
     # The window's ER: an error of the page's thrown, a promise refused, then its process lost (D268).
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"page\.(failed|lost)")'
       level: warning
