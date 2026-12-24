@@ -1,5 +1,5 @@
 ---
-goal: "Everything the stores' listing shows is finished, and Kitokey is there: a meeting's page helps to read it again (its voices, their names, its title, its dates), an online service can be chosen for one meeting alone, the screenshots are made once, a crash can be told to us, and testers on the Mac install from TestFlight"
+goal: "Everything the stores' listing shows is finished, and Kitokey is there: a meeting's page helps to read it again (its voices, their names, its title, its dates), an online service can be chosen for one meeting alone, the screenshots are made once, a crash can be told to us through an address of our own, and testers on the Mac install from TestFlight"
 status: proposed          # accepted by the decider on 2026-12-24; cycle 19's closure starts it (C5)
 appetite_weeks: 2         # confirmed by the decider, 2026-12-24
 start: 2026-12-24         # moves to the day cycle 19 is closed
@@ -11,8 +11,9 @@ deliverables:
     module: null
     state: ready
     acceptance:
-      - "Given D218's boards and the page as it is, when the drawing is made, then `docs/project/drawings/D247-a-meeting-read-again/` holds, dated and frozen, in French and English and in light and dark: « Redo the voices » with each reason it is not offered, a name proposed for a voice beside the line it was read in, accepted or set aside, the button that proposes a title and what it says with no minutes, the player's speed, and, in the calendar's panel as it is, a line that comes from another section than the actions, and D261's crash report: offered at the start, read in full, and opened from Settings; with no new token nor colour"
+      - "Given D218's boards and the page as it is, when the drawing is made, then `docs/project/drawings/D247-a-meeting-read-again/` holds, dated and frozen, in French and English and in light and dark: « Redo the voices » with each reason it is not offered, a name proposed for a voice beside the line it was read in, accepted or set aside, the button that proposes a title and what it says with no minutes, the player's speed, and, in the calendar's panel, a line that comes from another section than the actions, and D261's crash report: offered at the start, read in full, and opened from Settings; with no new token nor colour"
       - "Given the drawing, when the decider reads it in its pull request, then their answer is recorded there: accepted, or what to change; nothing of D254 to D257, nor of D261, that draws a screen is built before"
+      - "Given the decider's reading of 2026-12-24, when the second boards are made, then they show, in the same folder and under the same limits: the whole row of steps in its four states and when it is shown (D263), « Calendar » and « Meeting details » drawn again, richer (D264), and « Send » and the switch of the automatic sending with the address they name (D265); nothing of these three that draws a screen is built before the decider's answer"
   - id: D248
     title: "A meeting can be transcribed by Mistral's own service: the program asks for the times it needs"
     module: transcription
@@ -22,14 +23,6 @@ deliverables:
       - "Given OpenRouter or a server of the person's own, when it is asked, then its transcript is made as before, a server that ignores the field included; held by the module's tests"
       - "Given the voices' bench (`.github/workflows/voices-bench.yml`, `modules/transcription/voices/scripts/bench.py`), when a run takes more than 11 % of the call's length, then the time and its share are reported and the run does not fail for it, `--most` gone; its other failures stay (turns that differ from one run to the next, a segment or a voice missed, under 80 % of the segments on the right voice); held by the bench's own run and the sheet reading the diff"
       - "Given a service that still gives no times, when it is tested or asked, then the failure is `provider.no_times`, as today; held by the module's tests"
-  - id: D249
-    title: "Spike: can transcribe.cpp hear with Parakeet v3, and tell the voices, on the graphics card of the computers Kitokey supports?"
-    module: null
-    state: ready
-    acceptance:
-      - "Given the question, when the study starts, then its thresholds are written in #129 before the first run: it builds and runs on Linux, Windows and macOS; it falls back to the processor when no graphics card answers; it gives a time for each segment, or what a segment can be made from; its licence and its models' are ones the GPL accepts; and published measurements, each with its source and date, put its French and its English no lower than the Whisper model Kitokey recommends"
-      - "Given those thresholds, when the study ends, then #129 answers yes or no to each, for the transcription and for the voices apart, beside the same reading of sherpa-onnx, which Kitokey already ships; what could not be run here is said « not run here » and never counts as a no (`rules/always.md`, 4)"
-      - "Given a yes, when it is recorded, then an ADR is proposed for the engine; given a no, then one line of #129 closes the question with its reason; in both cases no product code changes"
   - id: D250
     title: "An online service can be chosen for one meeting alone, and the next ones stay as Settings say"
     module: shell
@@ -62,6 +55,17 @@ deliverables:
       - "Given Settings, when the report is asked for, then the same report opens, with or without a crash; held by the e2e"
       - "Given a meeting whose words, title, names, folder and service are marked, when any report is made, then none of the marks is in it, nor a key; held by the shell's tests"
       - "Given the report, offered or opened from Settings, when axe-core reads it and the keyboard alone is used, then no violation is found and every action is reached; held by the e2e"
+  - id: D265
+    title: "A crash report can be sent to us from Kitokey, by one press or by itself once the person turned it on"
+    module: shell
+    state: ready          # observability complete in this cycle, decided by the decider, 2026-12-24
+    acceptance:
+      - "Given a Kitokey built with no address, when a crash is reported and Settings are read, then neither « Send » nor the switch is shown, D261's message to the assistance stays, and no connection is opened; held by the shell's tests and the e2e"
+      - "Given a Kitokey built with an address, when a report is offered, then it names the host it would go to, and « Send » sends that report once and nothing else; what the server receives is what was shown, field for field; held by the e2e on a fake server, red on main today"
+      - "Given the switch, when Settings are read, then it is off, on a fresh install as after an update, and shows the host and an example of what would be sent; turned on, the next crash's report leaves without a press; turned off, nothing leaves any more, a report already waiting included; held by the shell's tests and the e2e"
+      - "Given a meeting, a folder, a service, a key and a computer's name that are all marked, when a report is sent, then none of the marks is in the bytes the server receives, headers included, nor an error's sentence; held by the shell's tests"
+      - "Given a server that never answers, refuses, or is not there, when Kitokey starts and sends, then its window is ready as fast as without a report, the sending gives up after a written time, at most a written number of reports wait on the disk and leave in a day, and a press that failed says so with the message to the assistance still offered; held by the shell's tests"
+      - "Given « Send » and the switch, when axe-core reads them and the keyboard alone is used, then no violation is found and every action is reached; held by the e2e"
   - id: D252
     title: "The contract of the minutes' program says how a name is proposed for a voice, with the line that shows it"
     module: contracts
@@ -119,12 +123,29 @@ deliverables:
       - "Given the same event named by an action and by another section, when the panel opens, then it is offered once; held by the shell's tests and the e2e"
       - "Given a line with no clear date, or with two, when the minutes are read, then it offers nothing; held by the shell's tests"
       - "Given a calendar file saved again after the minutes changed, when a calendar reads it, then no event replaces the event of another line (`contracts/exporting/v1`, `id`); held by the shell's tests"
+  - id: D263
+    title: "The whole row of a meeting's steps says where each one is: to do, running, done, or no longer matching"
+    module: shell
+    state: ready          # asked by the decider, 2026-12-24
+    acceptance:
+      - "Given a meeting of which one step runs, when its page is drawn, then every step is in the row, each in one of four states: to do (grey), running (blue), done (green), no longer matching (orange); held by the e2e, red on main today"
+      - "Given minutes made on another version of the transcript or before its last correction, or voices told on another transcript, when nothing runs, then the row is shown with that step no longer matching, a sentence says why, and the gesture that makes it again is beside it; nothing is made again without it; held by the shell's tests and the e2e, red on main today"
+      - "Given a meeting whose steps are all done and match, when its page is drawn, then the row is not shown, as today; held by the e2e"
+      - "Given each state, when it is read without its colour, by a screen reader or with the system's animations reduced, then a word or a shape says it, and nothing moves; held by the e2e with axe-core and by the tests of the styles"
+  - id: D264
+    title: "« Calendar » and « Meeting details » are warmer and show more at a glance, in Kitokey's own look"
+    module: shell
+    state: ready          # the first board found too plain by the decider, 2026-12-24
+    acceptance:
+      - "Given the board the decider accepted, when the calendar's panel and the meeting's details are drawn, then they are as on it, in French and English, in light and dark, at 420, 1100 and 1440 pixels wide, with no new token nor colour; held by the sheet, beside the board"
+      - "Given what both do today, when they are used, then nothing is lost: a date is offered with its passage and never ticked in advance, and each detail is read and changed as before; held by the e2e's scenarios that reach them"
+      - "Given both, when axe-core reads them and the keyboard alone is used, then no violation is found and every action is reached; held by the e2e"
   - id: D258
     title: "The stores show Kitokey as it is: the screenshots made once, on the finished screens"
     module: install
     state: ready          # cycle 19's D246, criterion 4, made a deliverable on the decider's word, 2026-12-24
     acceptance:
-      - "Given the stores' four shots, when the screens of D250, D251 and D254 to D257, and D260's, are merged, or cut, then they are made once, in French and English, for Windows and the Mac, from an invented meeting, at the sizes each store asks for; until then a pull request makes one again only when a test of the shots fails; held by the sheet, and the decider's approval of `docs/store/`"
+      - "Given the stores' four shots, when the screens of D250, D251, D254 to D257, D260, D263 and D264 are merged, or cut, then they are made once, in French and English, for Windows and the Mac, from an invented meeting, at the sizes each store asks for; until then a pull request makes one again only when a test of the shots fails; held by the sheet, and the decider's approval of `docs/store/`"
       - "Given the listings, when their files are read, then every shot they name exists at its size, in both languages, and no sentence promises what the shots do not show; held by the test of the listings' files and the sheet"
   - id: D140
     title: "The macOS app is submitted to the Mac App Store from CI: its package, its listing and its review notes, on TestFlight first"
@@ -150,6 +171,17 @@ deliverables:
       - "Given the Microsoft Store, when its upload file is made, then it is an `.msixupload` that holds the package and its symbols (`.appxsym`); held by a test that opens the file"
       - "Given the Mac's package, made without Xcode, when it is sent to App Store Connect, then its symbols go with it if App Store Connect takes them that way; if it does not, or if no upload could be made in this cycle, they are kept beside it and the page of the third criterion says so; held by the sheet"
       - "Given a crash seen in a store, when the written procedure is followed, then it says where each store shows it, what the person must have agreed to, and how the kept symbols give the names back; it is tried on a crash made on purpose with a published version's program, and what was not seen on a store's own report is written « not verified »; held by the sheet"
+  - id: D266
+    title: "Crash reports reach us through an address of our own, and the server that reads them is changed by one setting"
+    module: site
+    state: ready          # observability complete in this cycle, the server chosen later, decided by the decider, 2026-12-24
+    acceptance:
+      - "Given a report in Sentry's format sent to the address on kitokey.com, when the relay receives it, then the server that its one setting names receives it, under that server's own project and key; the setting changed, the next report reaches the other server and nothing else changes, Kitokey included; held by the module's tests on two fake servers, red on main today"
+      - "Given GlitchTip and Bugsink, each in a container, when the same report is sent through the relay and the setting is changed between the two, then each shows it with its version, its program and its place in the code; held by the sheet"
+      - "Given a report with a field that is not on the list, another kind of envelope, a body too large or not in the format, when the relay reads it, then the field is dropped or the whole refused, and nothing of it is in the relay's log; held by the module's tests"
+      - "Given a sender's address, when a report is relayed, then the relay neither logs it nor passes it on; held by the module's tests, which read what the server receives, headers included"
+      - "Given no setting, when a report is sent, then the relay refuses it and calls nobody; a server that does not answer is given up after a written time and is not asked twice; held by the module's tests"
+      - "Given the relay, when it is merged, then an ADR is proposed for the format and the relay, and the text the privacy policy and each store's declaration need before the address is given to a version is written in it; held by the sheet"
 ---
 
 # Cycle 20 — Kitokey complete for the stores
@@ -162,69 +194,86 @@ Cycle 19 made Kitokey ready by itself. The stores will show a meeting's page: wh
 is photographed. Three things are missing there. The voices cannot be told again, and nothing says why. A name is typed
 by hand although someone said it aloud. A meeting can go to an online service only by sending every meeting there. This
 cycle finishes them, then makes the screenshots once and puts Kitokey in the hands of testers on the Mac. Once it is
-sold, nobody can be asked what went wrong: a crash must be able to reach us, and only if the person sends it.
+sold, nobody can be asked what went wrong: a crash must be able to reach us, and only if the person sends it or asked for it
+to be sent.
 
 ```mermaid
 flowchart LR
-    Z["0 · Drawing<br/>D247"]:::free --> D
-    A["A · Transcription<br/>D248, D249"]:::free --> B["B · Services, crashes<br/>D250, D251, D261"]:::shell
-    Z -. "D261 alone" .-> B
-    C["C · Names<br/>D252, then D253"]:::free --> D["D · The meeting's page<br/>D254, D255, D256, D257, D260"]:::shell
-    B --> D
-    D --> E2["E · Screenshots<br/>D258"]:::store
+    Z["0 · Drawings<br/>D247"]:::free -.-> G
+    A["A · Transcription<br/>D248"]:::free --> B["B · Services<br/>D250, D251"]:::shell
+    B --> G["G · Crash reports<br/>D261, D265"]:::shell
+    G --> D["D · The meeting's page<br/>D254, D255, D256, D257, D260"]:::shell
+    C["C · Names<br/>D252, then D253"]:::free --> D
+    D --> F["F · Steps, calendar, details<br/>D263, D264"]:::shell
+    Z -.-> F
+    F --> E2["E · Screenshots<br/>D258"]:::store
     E1["E · Secrets, TestFlight, symbols<br/>D259, D140, D262"]:::free --> E2
+    H["H · The relay<br/>D266"]:::free
     classDef free fill:#065f46,color:#fff
     classDef shell fill:#1e3a8a,color:#fff
     classDef store fill:#7c2d12,color:#fff
 ```
 
 **Legend** — green: starts the first day · blue: the shell, one lot after the other · red-brown: last · an arrow: must
-be merged, or answered, before · dotted: holds one deliverable of the lot, not the lot.
+be merged before · dotted: the decider's answer to the boards.
 
 ## Lots
 
-One lot, one pull request, one sheet; lot C is two, a contract being merged before what uses it. Sizes are the framer's
-estimates, in written lines.
+One lot, one pull request, one sheet, one module; lot C is two, a contract being merged before what uses it. Sizes are the
+framer's estimates, in written lines; lot B's counts the 833 lines D250 already has.
 
 | Lot | Deliverables | Module | Size | Main risk |
 |---|---|---|---|---|
-| 0 | D247 | none | a drawing | A late answer holds lot D, and D261's screens |
-| A | D248, D249 | transcription; none | 200, and a proposed ADR | No real call without the decider's key; the bench's workflow is a path the decider approves |
-| B | D250, D251, D261 | shell | 1,600 | What may leave the computer: nothing without a gesture; about 100 lines over the limit |
+| 0 | D247 | none | drawings | A late answer to the second boards holds D265's screens, then F |
+| A | D248 | transcription | 200 | No real call without the decider's key; the bench's workflow is a path the decider approves |
+| B | D250, D251 | shell | 1,450 | What may leave the computer: nothing without a gesture; 50 lines left |
 | C | D252, then D253 | contracts, then summary | 150, then 500 | A right name on the wrong voice: hence the line shown |
-| D | D254, D255, D256, D257, D260 | shell | 1,400 | It waits for the drawing, B and C; about 100 lines left |
+| G | D261, D265 | shell | 1,000 | A word of a meeting in a report: hence a list of what may leave, and marked meetings in the tests |
+| D | D254, D255, D256, D257, D260 | shell | 1,400 | It waits for B, G and C; about 100 lines left |
+| F | D263, D264 | shell | 1,300 | The last of the shell's lots: a late one takes its days |
 | E | D258, D140, D259, D262 | install | 600, the shots apart | Gestures of the decider's, and Apple |
+| H | D266 | site | 350 | None on the path: Kitokey ships without the address |
 
 **A lot holds six deliverables at most** (`lot_size`, four until this pull request; decided by the decider, 2026-12-24). What
-is read again stays the limit: 1,500 lines and 60 files. **Lot B's estimate passes it by about 100 lines**: if the count
-confirms it, #1756, the switch rows' shared helper (about 100 lines, nothing waits for it), leaves the lot first.
-D260 took the place of #1578 and #1326, about 350 lines, which are in *Later*.
-**D261's screens are coded only once the decider has answered D247**; what it logs is not held. If the answer is late, D261
-leaves lot B for a lot of its own, with a third whole run: it is not cut.
+is read again stays the limit: 1,500 lines and 60 files. If lot B's count passes it, #1756, the switch rows' shared helper
+(about 100 lines, nothing waits for it), leaves the lot first.
 
-**Whole end-to-end runs: two**, one for B and one for D. A, C and E need none.
+**Whole end-to-end runs: four**, one for each of the shell's lots, B, G, D and F. A, C, E and H need none.
 
-**The appetite, counted again**: about 4,450 written lines against 3,750 before D261 and D262, 19 % more, with the same runs.
-The two weeks still hold *(the framer's estimate)*, with no room left: a lot late is answered by the order of the cuts.
+**The appetite, counted again on 2026-12-24**, after D263 to D266 came in and D249 went out:
+
+| | Before | Now |
+|---|---|---|
+| Written lines | 4,450 | about 6,950, 56 % more |
+| Of which the shell, one lot after the other | 3,000 | about 5,150, 72 % more |
+| Whole end-to-end runs | 2 | 4 |
+
+The lines alone fit: from 2026-12-21 to 23, seventeen pull requests that add 600 lines or more were merged, nine of them the
+shell's, each within seven hours of being opened *(the forge's dates; the writing before is not counted)*. What binds is
+the chain B, G, D, F, then the shots. At two to three days a lot, F is merged on the eleventh day and the shots on the thirteenth: **the
+two weeks hold with one day left, over two public holidays, and only if no lot is late and no answer waits**. The framer does
+not promise it, and proposes one of two *(the decider's choice, in this pull request)*:
+
+- **every deliverable, and three weeks: 2027-01-14**, which leaves room for one lot made again *(recommended)*;
+- **two weeks, 2027-01-07, without lot F**: 1,300 lines and one whole run less.
+
+Until then `appetite_weeks` and `end` stay as the decider confirmed them.
 
 ## Deliverables
 
 ### D247
 
-The screens are drawn once, from D218's components. D260 changes no screen: a board shows, in the calendar's panel as it is,
-a line that comes from another section. The fourth reason a meeting has no voices, that nobody gave their number, is the
-question the page already asks.
+The screens are drawn from D218's components. On 2026-12-24 the decider accepted the first boards, D261's report and the line
+that removes a kept service (D250) among them, but for the calendar and the meeting's details, too plain: they are drawn again
+(D264), with the steps (D263) and the sending (D265). D260 changes what the calendar offers, not its look. The fourth
+reason a meeting has no voices, that nobody gave their number, is the question the page already asks.
 
-### D248, D249
+### D248
 
 D248 is small and comes first: `src/online.rs` asks for `verbose_json` alone, and the shell does not offer Mistral for that
 reason (`src/providers.rs`, `hearing`). A call to the real service is the decider's (*What needs a person*). Its pull request
 also takes the 11 % out of the voices' bench, a limit ADR-0023 no longer sets: decided on 2026-12-24, the time is reported and
 never fails a run.
-
-D249 answers one question for two steps, because one library covers both. transcribe.cpp runs Parakeet v3 and has models
-that tell voices [1]. It moves fast: 14 releases from 2026-08-17 to 2026-12-07, v0.6.0 the last [2]. The engine a « yes »
-would choose is built in a later cycle.
 
 ### D250, D251
 
@@ -233,7 +282,7 @@ PDR-0012: a service is still set up in one form, its warning read before its fir
 OpenRouter publishes with what each model declares [3]: 40 models on 2026-12-24. The four Voxtral Transcribe 3.0 and 3.1
 declare the times of segments; `gpt-transcribe`, `gpt-4o-transcribe` and `gpt-4o-mini-transcribe` declare `json` alone.
 
-### D261, D262
+### D261, D262, D265, D266
 
 Asked by the decider on 2026-12-24, before the publication: free, and reliable. Read on main at 224de239: the log says each
 step and never a meeting's words (ADR-0007), but no line is written when Kitokey itself crashes, and the only diagnostic is a
@@ -241,7 +290,32 @@ meeting's, in developer mode. No symbols are kept, on any system.
 
 - **The error's sentence is never kept.** Rust's own may quote the text it failed on: a meeting's words. Its place in the code
   is enough, as for the page's errors today (`src/log.rs`, `page_failed`).
-- **Nothing is sent by Kitokey**, so PDR-0003 is not opened: the person's own mail program sends, or nothing does.
+- **D261 alone sends nothing**: the person's own mail program does. D265 adds the sending, and Kitokey ships without it as long
+  as no address is given to its build.
+
+**One format, one address, the server chosen later** (decided by the decider, 2026-12-24). Read at the source the same day:
+
+| Question | Answer | Where it was read |
+|---|---|---|
+| Does GlitchTip take Sentry's format? | Yes: a Sentry SDK set with a DSN, and the route `api/<project>/envelope/` | [its guide](https://glitchtip.com/sdkdocs/all-sdks), [`glitchtip/urls.py`](https://gitlab.com/glitchtip/glitchtip-backend/-/blob/master/glitchtip/urls.py) |
+| Does Bugsink? | Yes: the same, `<project>/envelope/` | [its page](https://www.bugsink.com/sentry-sdk-compatible/), [`ingest/urls.py`](https://github.com/bugsink/bugsink/blob/main/ingest/urls.py) |
+| Can a report leave without the error's sentence? | Yes: an exception needs a `type` or a `value`, not both | [Sentry's errors](https://develop.sentry.dev/sdk/telemetry/errors/) |
+| Can Sentry's Rust SDK collect nothing by itself? | By reading, yes: with `default_integrations` off, what prepares an event adds an identifier, the SDK's name, the platform and the options given. Left on, it adds the computer's name, the system and the panic's sentence | [`client/mod.rs`](https://github.com/getsentry/sentry-rust/blob/master/sentry-core/src/client/mod.rs), [`integration.rs`](https://github.com/getsentry/sentry-rust/blob/master/sentry-contexts/src/integration.rs) |
+| Do they keep the sender's address? | Both have a field for it; GlitchTip shortens it by default, no setting of Bugsink's was found | [`projects/models.py`](https://gitlab.com/glitchtip/glitchtip-backend/-/blob/master/apps/projects/models.py), [`events/models.py`](https://github.com/bugsink/bugsink/blob/main/events/models.py) |
+
+*Not verified*: that either server shows a report with no sentence as it should (D266's second criterion plays it), and what
+Cloudflare adds to a request a function sends (its fourth reads it).
+
+- **No SDK** *(the framer's choice)*: a report is one JSON document sent by one request, and the shell already has its HTTP
+  client. An SDK would bring a second one, and defaults to keep off at each update.
+- **The relay is in `site`, not in `install`**: kitokey.com already runs one function of this kind, tested in the repository
+  (`functions/notify.js`, ADR-0021), and `install` holds no server's code. So D266 is a lot of its own. It goes live as the site
+  does, on the decider's word.
+- **The relay is why a version already installed never needs to change**: it knows kitokey.com alone. As the server then sees
+  the relay and not the person, the sender's address stops there.
+- **PDR-0003 stands and is amended in this pull request** *(the framer's text, to confirm)*, on three points it did not foresee:
+  one report sent by a press is not a sending turned on; the place in our code and how a program ended may be sent; and the
+  server behind our address is named in the privacy policy, before it receives anything. Nothing is on by default, as before.
 
 What the stores give, read on 2026-12-24:
 
@@ -282,6 +356,14 @@ No model and no contract: the minutes' title stays in `minutes.md`, the person's
 D257 takes up what is left of #936. D260 entered on 2026-12-24; its causes are in #1878. The example meeting's missing day
 (#1877) is a separate defect, corrected outside this cycle.
 
+### D263, D264
+
+Asked by the decider on 2026-12-24. D263 invents no state: the shell already knows minutes made on another version of the
+transcript (`minutes_other_version`, `src/app/meetings.rs`) or before a correction (`ui/window/minutes.js`), and `voices/v1` says
+which transcript the voices were aligned on. Today the row is hidden as soon as nothing runs (`ui/window/makings.js`). In the dark
+theme, amber is also the others' voice (PDR-0008): the board settles how the two are told apart, and a word or a shape always
+says the state. D264 changes the look, not what is offered: D260, merged before it, does that.
+
 ### D258, D140, D259
 
 D258 is what was left of D246. It comes last, so that no screen is photographed twice. D140 goes as far as TestFlight:
@@ -295,8 +377,8 @@ Rule 1 of [the framing's rules](../rules/framing.md), read on 2026-12-24 against
 | Step | What was read | What follows |
 |---|---|---|
 | Transcription, online | Voxtral Transcribe 3.1, Mini [4] and Small [5], is out, in public preview; the name `latest` is given on the pages of 3.0 [6] [7] | Offered through D251. OpenAI's `whisper-1` leaves OpenRouter's offer before 2027-02-26 |
-| Transcription, on this computer | transcribe.cpp v0.6.0 runs Parakeet v3 [1] | D249 |
-| Voices, on this computer | transcribe.cpp lists two models that tell voices [1]. **No published comparison was read** | D249 reads them |
+| Transcription, on this computer | transcribe.cpp v0.6.0 runs Parakeet v3 [1] | Studied later (*Later*) |
+| Voices, on this computer | transcribe.cpp lists two models that tell voices [1]. **No published comparison was read** | Studied with it |
 | Minutes, on this computer | Qwen4: a reported defect, wrong grammar and foreign words in French and in Polish, is open, with no answer from a maintainer [8]. Vectara's figures are those of 2026-11-30, unchanged. **EuroEval's date was not read again** | Nothing: Qwen4 stays out on cycle 19's two conditions |
 
 Sources, read 2026-12-24: [1] [transcribe.cpp's README at v0.6.0](https://github.com/handy-computer/transcribe.cpp/blob/v0.6.0/README.md) ·
@@ -312,8 +394,10 @@ Sources, read 2026-12-24: [1] [transcribe.cpp's README at v0.6.0](https://github
 
 | Deliverable | Who | The literal gesture |
 |---|---|---|
-| this cycle | the decider | approve, on the forge, the pull request that closes cycle 19 and starts this one; it also amends PDR-0011 and ADR-0023 |
-| D247 | the decider | read the boards in the drawing's pull request and answer there: accepted, or what to change |
+| this cycle | the decider | approve, on the forge, the pull request that closes cycle 19 and starts this one; it also amends PDR-0003, PDR-0011, ADR-0023 and rule 1 of `rules/security.md` |
+| D247 | the decider | read the second boards (steps, calendar, details, sending) and answer in the drawing's pull request: accepted, or what to change |
+| the end date | the decider | answer in this pull request: three weeks with every deliverable, or two without lot F |
+| D266 | the decider | say « publie » for the site once the relay is merged; before a version is given the address: choose the server, then in Cloudflare, *Workers & Pages* → the site's project → *Settings*, give the relay the setting its pull request names, and approve the privacy policy that names that server |
 | D248, D251 | the decider | once both are in a test build: *Settings* → *Engines* → *Transcription* → « Online service or your server », choose Mistral, paste your key, read the warning and accept it; transcribe a meeting whose people agreed, and say to the coordinator whether the lines carry their times |
 | D259 | the decider | in the repository's *Settings* → *Environments*, create the environments the pull request names, limit each to `main` and to `v*` tags, and move into them the secrets it lists |
 | D140 | the decider | say to the coordinator whether Apple validated the developer account; once it is: in App Store Connect, *Users and Access* → *Integrations* → *App Store Connect API* → generate a key (role App Manager), and give the key, the distribution certificate and the provisioning profile as the repository secrets D134 names; then *TestFlight* → a group of internal testers |
@@ -329,9 +413,10 @@ None of these is a deliverable; the cycle does not wait for them.
 
 | Risk or dependency | Who | What it blocks | Date |
 |---|---|---|---|
-| D247's answer comes late | the decider | lot D, then the screenshots; D261 leaves lot B | the cycle's third day |
+| The answer to D247's second boards comes late | the decider | D265's screens, then lot F and the screenshots | the cycle's third day for the sending, the eighth for the rest |
 | Apple's validation of the developer account | Apple | D140's upload; the rest of lot E goes on | none given; D140 deferred again if not by the cycle's tenth day |
-| Lot B is late | the team | lot D, which changes the same files | the cycle's sixth day |
+| Lot B is late | the team | G, D and F, which follow it | the cycle's fourth day |
+| No server is chosen | the decider | nothing: Kitokey ships with no address, and the report goes by mail | none |
 | Few names are said aloud in a meeting | — | nothing: a voice without a name stays « Voice 1 » | none |
 | OpenAI stops `whisper-1` | OpenAI | nothing once D251 is released | 2027-02-26 |
 
@@ -349,19 +434,21 @@ the signed list of models.
 - #1437, what is left of the long meetings' tasks since #1864 and #1873.
 - #1215, a meeting left as WAV; #1454, the search heard by a screen reader on Linux; #1798, an 8 GB computer.
 - #1841 and #1442, two tests of the shell.
-- The engine D249 would choose. Qwen4, on cycle 19's two conditions.
-- **A crash report sent by itself**: after the publication, off unless the person turns it on (PDR-0003), and only if D261 and
-  D262 are not enough. Candidates: GlitchTip, Bugsink, Sentry.
+- **Parakeet v3 through transcribe.cpp**, and the voices with it: a study, D249, taken out of this cycle on 2026-12-24. It changes no product code. The library lists both [1] and moves fast: 14 releases from 2026-08-17 to 2026-12-07,
+  v0.6.0 the last [2]. Then the engine it would choose.
+- Qwen4, on cycle 19's two conditions.
+- **The server that reads the crash reports**, chosen before a version is given the address: GlitchTip, Bugsink or Sentry.
 - The design backlog, but for what D247 draws again.
 
 ## Open questions
 
 **Blocking:** none.
 
-**Not blocking:** none.
+**Not blocking:** the end date, 2027-01-14 with every deliverable or 2027-01-07 without lot F (*Lots*).
 
-**If the cycle runs short**, cut in this order, settled on 2026-12-24: D257, D249, D260, then D255 with D252 and D253.
-D261 and D262 are not cut.
+**If the cycle runs short**, cut in this order: D257, then D260, as settled on 2026-12-24; then D264, D263 *(their place is the
+framer's, to confirm)*; then D255 with D252 and D253. D261, D262, D265 and D266 are not cut. If F alone is left when the time
+is short, F goes first: the shots wait for it.
 
 ## Closure
 

@@ -5,6 +5,9 @@
   opt-in, while the repository is private" now that the repository is public, they chose
   "Possible si l'utilisateur l'accepte".
 - **Date**: 2026-10-26
+- **Amended, 2026-12-24** *(the framer's text, for the decider to confirm in cycle 20's pull request)*: decisions 1, 2 and 4 and
+  one criterion, for crash reports (cycle 20's D261, D265 and D266), asked by the decider the same day. Nothing is on by
+  default, as before.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Modules affected**: none for now. Nothing is built by this record.
 - **Amends**: the charter's *Out of scope* (the framer's line on telemetry);
@@ -74,15 +77,20 @@ Wholeheard keeps against a bot (charter, *Risks*). Sending anything by default w
 1. **Telemetry is possible, never on by default.** It is sent only after the user turned it on,
    in a place where they see what would be sent and to which host. They can turn it off at any
    time. An update never turns it on.
+   *(Amended 2026-12-24)* One crash report may also be sent by a press on that report, shown whole with the host it goes to:
+   that press sends this one and turns nothing on. The host is Kitokey's own address; the service that reads the reports
+   behind it is named in the privacy policy, which the screen opens, before it receives anything.
 2. **What it may carry**: part of what ADR-0007 lets a log carry — events, durations, sizes,
    counts, model names, error codes — and the system and Wholeheard's version. Not the hosts
    nor an error's technical detail, which a log may hold: they can name the user's provider or
    folder. **Never anything of a meeting**
-   (*Out of scope*).
+   (*Out of scope*). *(Amended 2026-12-24)* A crash report also carries which of Kitokey's programs stopped, how it ended and
+   the place in Kitokey's own code; never the error's sentence, a folder, a host or the computer's name.
 3. **Rule 1 of `docs/project/rules/security.md` stays, reworded**: "no telemetry" becomes "no
    telemetry the user did not turn on". A host the user did not configure is still refused,
    unless the user turned on the sending that names it.
-4. **Nothing is built now.** This record lifts an exclusion; it orders nothing.
+4. **Nothing is built now.** This record lifts an exclusion; it orders nothing. *(2026-12-24: cycle 20 builds the crash report
+   and its sending, and no other telemetry.)*
 
 ---
 
@@ -96,6 +104,8 @@ Wholeheard keeps against a bot (charter, *Risks*). Sending anything by default w
       and an example of what would be sent
 - [ ] Given the sending turned on, when a meeting is recorded, then nothing sent holds a word,
       a title, a name or a sample of it
+- [ ] Given a crash report, when it is sent by a press, then what the host receives is what was shown, and the next crash sends
+      nothing without a press or the setting (added 2026-12-24)
 
 ---
 
