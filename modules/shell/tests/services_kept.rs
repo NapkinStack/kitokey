@@ -157,14 +157,16 @@ fn a_service_is_chosen_for_another_meeting_only_once_its_warning_is_accepted() {
     for _ in 0..2 {
         services_kept::agree(&mut settings.meeting_services, Step::Minutes, WRITES, "third");
     }
-    let names_it = |step| {
+    services_kept::agree(&mut settings.meeting_services, Step::Transcription, WRITES, "fourth");
+    let names_it = |step, meeting: &str| {
         let mut at = settings
             .meeting_services
             .iter()
             .filter(|one| one.step == step && one.address == WRITES);
-        at.next().unwrap().meetings.iter().filter(|one| *one == "third").count()
+        at.next().unwrap().meetings.iter().filter(|one| *one == meeting).count()
     };
-    assert_eq!((names_it(Step::Minutes), names_it(Step::Transcription)), (1, 0));
+    let both = |meeting| (names_it(Step::Minutes, meeting), names_it(Step::Transcription, meeting));
+    assert_eq!((both("third"), both("fourth")), ((1, 0), (0, 1)));
     // Settings' own service has its own agreement, and this computer needs none.
     let named = Settings {
         minutes_provider: Some(WRITES.into()),
@@ -322,6 +324,15 @@ fn forgotten_its_key_goes_unless_settings_or_another_still_use_it() {
     // The transcription's is another account, left as it is.
     assert_eq!(settings.meeting_services.len(), 1);
     assert_eq!(meeting_models::applied(&settings, &minutes(WRITES), &[]).gone, vec![Step::Minutes]);
+    // Kept for both steps at one address: forgotten for one, still kept for the other.
+    let mut settings = kept();
+    services_kept::keep(&mut settings.meeting_services, Step::Transcription, WRITES, "ear", true).unwrap();
+    services_kept::forget(&mut settings, Step::Minutes, WRITES).unwrap();
+    let left = settings.meeting_services.iter().map(|one| (one.step, one.address.as_str()));
+    assert_eq!(
+        left.collect::<Vec<_>>(),
+        [(Step::Transcription, HEARS), (Step::Transcription, WRITES)]
+    );
     // Settings' own service at that host: its key stays.
     let mut settings = Settings {
         minutes_provider: Some(WRITES.into()),

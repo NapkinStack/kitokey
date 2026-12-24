@@ -92,6 +92,8 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
             if not form(browser, "minutes", "https://writes.example/v1", "gpt-4.1-mini") or not typed(browser, "minutes-key", "sk-declined"):
                 return
             press(browser, "minutes-own-save")
+            # Drawn whole, not as it fades in.
+            wait_for(browser, lambda b: b.execute_script("const d = document.getElementById('ask-title')?.closest('dialog[open]'); return !!d && !d.getAnimations().length"), 5)
             for theme in ("light", "dark"):
                 shot_themed(browser, f"d250-warning-fr-{theme}", theme)
             asked = redo_warned(browser, accept=False)
@@ -261,7 +263,7 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
             for step, asked_of, first_one, args in (("minutes", "https://second.example/v1", "https://writes.example/v1", "summary-args"),
                                                     ("transcription", "https://other-ear.example/v1", "https://hears.example/v1", "hearing-args")):
                 redo_closed(browser)
-                got = shown(browser, first, step)
+                got, chosen = shown(browser, first, step), own(first)
                 if not form(browser, step, asked_of, "second-model"):
                     return
                 press(browser, f"{step}-own-save")
@@ -273,5 +275,11 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
                       and all(f'"{one}"' in window.file.read_text() for one in (asked_of, first_one)), [got, after, window.file.read_text()])
                 press(browser, "redo-dialog-do")
                 check(f"« Refaire »: made by the second one ({step})", made(browser, args, f"--provider {asked_of} --model second-model"), said(WORK / args))
+                # The first one the meeting's choice again: « Refaire… » shows it, not the last one added.
+                (first / "models.json").write_text(json.dumps(chosen))
+                after = shown(browser, first, step)
+                check(f"two services kept, the meeting's choice the first ({step}): the one its card shows",
+                      after.get("checked") == "online" and after["models"]["online"] == got["models"]["online"] != "Second Model", [got, after])
+                cancelled(browser)
     finally:
         server.shutdown()
