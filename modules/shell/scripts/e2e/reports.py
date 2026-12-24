@@ -34,10 +34,10 @@ READ = {
            "Model in use: Qwen3-8B-Q4_K_M"],
 }
 SAID = {
-    "fr": {"card": "Rapports d’erreur", "none": "Dernier rapport Aucun problème ces 14 derniers jours.", "see": "Voir le rapport",
+    "fr": {"card": "Rapports d’erreur", "none": "Dernier rapport Aucun problème constaté.", "see": "Voir le rapport",
            "hint": "Kitokey n’envoie pas ce rapport. Vous pouvez le copier.", "copied": "Rapport copié.",
            "refused": "La copie n’a pas abouti. Le texte est sélectionné : copiez-le au clavier."},
-    "en": {"card": "Error reports", "none": "Last report No problem in the last 14 days.", "see": "View the report",
+    "en": {"card": "Error reports", "none": "Last report No problem seen.", "see": "View the report",
            "hint": "Kitokey doesn’t send this report. You can copy it.", "copied": "Report copied.",
            "refused": "The copy didn’t work. The text is selected: copy it with the keyboard."},
 }
