@@ -107,7 +107,8 @@ impl Witness {
                 End::Exception(exception) => format!("exception {exception:#x}"),
             },
             place,
-            graphics: self.graphics,
+            // Only of a program that was stopped: one that went on, or said its failure and left, says no card.
+            graphics: self.graphics.filter(|_| by_status.is_some()),
         })
     }
 }
