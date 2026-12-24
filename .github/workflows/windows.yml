@@ -45,6 +45,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The commit before too: what the change touches is read from it.
+          fetch-depth: 2
 
       # What this module's check and tests last built on main.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -62,3 +64,34 @@ jobs:
       - name: cargo test
         working-directory: modules/${{ matrix.module }}
         run: cargo test --locked --no-fail-fast
+
+      # Compared with the first parent: a pull request's base, or main before the merge. On demand, always.
+      - name: Whether this change touches transcription
+        id: touched
+        if: ${{ !cancelled() && matrix.module == 'transcription' }}
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] ||
+            ! git diff --quiet HEAD^1 HEAD -- modules/transcription .github/workflows/windows.yml; then
+            echo "faults=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Native faults as shipped: not run — transcription unchanged (Run workflow runs it)"
+          fi
+
+      # D267's first criterion, in both programs built as windows-app.yml ships them: under `+crt-static` C's own
+      # `abort` is inside the program, which src/fault/windows.rs tells apart, and `cargo test` above is built
+      # without it. In the short folder release.sh builds in (#1634). A file that plays no test fails.
+      - name: Native faults, provoked in both programs as shipped
+        if: ${{ !cancelled() && steps.touched.outputs.faults == 'true' }}
+        working-directory: modules/transcription
+        shell: bash
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          CARGO_TARGET_DIR=C:/kt/transcription cargo test --locked --release --test fault |
+            tee "$RUNNER_TEMP/faults.txt"
+          cd voices
+          bash scripts/fetch-sherpa-onnx.sh
+          CARGO_TARGET_DIR=C:/kt/voices cargo test --locked --release --test fault | tee -a "$RUNNER_TEMP/faults.txt"
+          [ "$(grep -c '^test result: ok\. [1-9]' "$RUNNER_TEMP/faults.txt")" = 2 ] ||
+            { echo "::error::a program's fault tests were not played"; exit 1; }
