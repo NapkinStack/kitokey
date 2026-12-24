@@ -6,7 +6,7 @@ use std::{collections::BTreeSet, fs, io};
 use kitokey_shell::{
     errors::{
         Graphics, Seen, not_started,
-        reports::{MOST, Reports, released},
+        reports::{self, MOST, Reports, released},
     },
     model, registry,
 };
@@ -151,6 +151,16 @@ fn a_program_that_does_not_start_says_why_by_the_systems_number() {
         (other.code.as_str(), other.ended.as_str(), other.place),
         ("not_started.other", "", None)
     );
+}
+
+#[test]
+fn reports_are_kept_beside_the_logs_not_among_them() {
+    let named = if cfg!(target_os = "linux") {
+        "kitokey/reports"
+    } else {
+        "Kitokey/reports"
+    };
+    assert!(reports::folder().unwrap().ends_with(named));
 }
 
 #[test]

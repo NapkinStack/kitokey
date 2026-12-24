@@ -2,7 +2,7 @@
 //! real programs, on the systems that have a shell to write them in.
 #![cfg(unix)]
 
-use std::{path::Path, process::Command, sync::OnceLock};
+use std::{cell::Cell, fs, path::Path, process::Command, sync::OnceLock};
 
 use kitokey_shell::errors::{
     Watch, not_started,
@@ -17,7 +17,12 @@ fn of(program: &str) -> Vec<Report> {
 
 fn here() -> &'static Path {
     static FOLDER: OnceLock<tempfile::TempDir> = OnceLock::new();
-    let folder = FOLDER.get_or_init(|| tempfile::tempdir().unwrap()).path();
+    let folder = FOLDER.get_or_init(|| {
+        // For every thread: one alone would not hear a line another thread logged first.
+        tracing_subscriber::registry().with(Fails).init();
+        tempfile::tempdir().unwrap()
+    });
+    let folder = folder.path();
     keep_in(folder);
     folder
 }
@@ -85,22 +90,42 @@ fn a_program_kitokey_stopped_makes_no_report_whatever_it_says_then() {
     assert_eq!(of("stopped"), []);
 }
 
-/// Meets an error each time a line is logged, the line that says a report was made among them.
+thread_local! {
+    /// The next line this thread logs meets an error.
+    static FAILS: Cell<bool> = const { Cell::new(false) };
+}
+
 struct Fails;
 
 impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Fails {
     fn on_event(&self, _: &tracing::Event<'_>, _: Context<'_, S>) {
-        report("log", not_started(&std::io::Error::other("full")), None);
+        if FAILS.take() {
+            report("log", not_started(&std::io::Error::other("full")), None);
+        }
     }
 }
 
 #[test]
 fn an_error_met_while_a_report_is_made_makes_none() {
     here();
-    let _logged = tracing_subscriber::registry().with(Fails).set_default();
+    FAILS.set(true);
     ran("logged", "kill -ABRT $$");
+    assert!(!FAILS.get(), "the line that says the report was made met no error");
     assert_eq!(of("logged").len(), 1);
     assert_eq!(of("log"), []);
+}
+
+#[test]
+fn a_killed_program_is_memorys_when_the_systems_own_count_grew_since_its_start() {
+    let events = here().join("memory.events");
+    let counted = |kills: u32| fs::write(&events, format!("oom 9\noom_kill {kills}\n")).unwrap();
+    for (program, kills, code) in [("starved", 3, "killed.memory"), ("ended", 2, "killed")] {
+        counted(2);
+        let watch = Watch::counting(program, None, Some(events.clone()));
+        counted(kills);
+        watch.ended(Command::new("sh").args(["-c", "kill -KILL $$"]).status().unwrap());
+        assert_eq!(of(program)[0].code, code);
+    }
 }
 
 #[test]

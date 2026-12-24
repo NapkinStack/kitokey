@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-use kitokey_shell::registry;
+use kitokey_shell::{model, registry};
 use minisign::KeyPair;
 
 /// A pair made for this run of the tests, never the decider's: its public key as the shell holds
@@ -117,7 +117,7 @@ fn a_list_signed_by_the_key_is_taken_whole() {
     let listed = registry::fetch(&served.address, Some(&key.public), 0).unwrap().listed;
     assert_eq!(listed.len(), registry::shipped().listed.len() + 1);
     assert_eq!(listed[..listed.len() - 1], registry::shipped().listed[..]);
-    assert_eq!(kitokey_shell::model::file(&listed.last().unwrap().published), "ggml-base-q8_0.bin");
+    assert_eq!(model::file(&listed.last().unwrap().published), "ggml-base-q8_0.bin");
     assert_eq!(*served.asked.lock().unwrap(), ["/models.json", "/models.json.minisig"]);
 }
 
@@ -810,6 +810,7 @@ fn what_earlier_lists_said_is_bounded() {
     let file = folder.path().join("models.list");
     for round in 0..15u64 {
         let list = with_all_others().replace("/minutes-", &format!("/round-{round}-"));
+        let list = list.replace(model::file(&registry::shipped().voices.embedding), "other.onnx");
         assert_eq!(
             taken_into(&file, &key, &list, after_the_shipped() + round),
             registry::ReadAgain::Taken
@@ -817,6 +818,11 @@ fn what_earlier_lists_said_is_bounded() {
     }
     let list = registry::Held::kept(&file, Some(&key.public)).list();
     let left = list.left.clone();
+    let voices = model::file(&registry::shipped().voices.embedding);
+    assert!(
+        model::file(&list.voices.embedding) == "other.onnx" && list.lists(voices),
+        "voices that left too"
+    );
     let ruling = registry::shipped().places[0].models.len();
     assert_eq!(left.minutes.len(), 32 - ruling);
     assert!(
