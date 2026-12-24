@@ -2466,7 +2466,7 @@ dependencies = [
 
 [[package]]
 name = "kitokey-shell"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "apple-native-keyring-store",
  "ashpd",
