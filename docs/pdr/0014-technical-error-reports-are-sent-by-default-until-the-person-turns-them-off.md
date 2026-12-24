@@ -41,7 +41,7 @@ days would be reported by the few who did.
 
 ## Goal
 
-A technical error of Kitokey, a crash or a step that failed, reaches the people who can correct it, with
+A technical error of Kitokey, a crash, a step that failed or a result that cannot be right, reaches the people who can correct it, with
 technical facts alone and never anything of a meeting. The person can read what is sent, and stop it for good.
 
 ## Out of scope
@@ -95,7 +95,9 @@ closed list of technical fields, tests on the bytes received, and one switch.
      and its line, or a module and its offset), and how many times it happened;
    - the model in use, only if it is in Kitokey's signed list: a model named by the person or by a service is left out;
    - the graphics card's name and its driver's name and version, only when a program that computes on it stopped: such stops
-     often come from the driver, and cannot be made again without knowing it.
+     often come from the driver, and cannot be made again without knowing it;
+   - for a result that is wrong without an error: the step it concerns and that step's model, under the same rule; and, when the
+     person signals it (decision 8), the reasons they ticked.
 
    Never a memory dump, which may hold a meeting; never the error's sentence, the language, the last steps and their durations,
    a word, a title, a name, a folder, a service, a key or the computer's name. What the sending's format itself requires is
@@ -108,6 +110,10 @@ closed list of technical fields, tests on the bytes received, and one switch.
    off.
 7. **Kitokey no longer says that nothing leaves the computer.** On its screens, in the stores, on its site, in its README and in
    the system's requests for the microphone and the sound, what it promises is said of the meetings.
+8. **A result that is plausible and wrong is signalled by the person**, from the meeting's page, « Report a problem » (decided by
+   the decider, 2026-12-24). They tick one or several reasons in a closed list, see exactly what leaves and to which host, then
+   send. There is no field to write in, and nothing of the meeting: neither its content, its title nor a name. The press sends
+   that signal alone and leaves the switch as it is, on or off. A version with no address has no such button.
 
 ---
 
@@ -116,7 +122,7 @@ closed list of technical fields, tests on the bytes received, and one switch.
 **Business rules:** the same error has the same name and code on Linux, Windows and macOS; repeated, it is one report with its
 count, and the number of reports is bounded; a failed sending is silent, tried again within written limits, and never delays the window.
 
-**Acceptance criteria** *(cycle 20 holds them: D258, D261, D265 to D268)*:
+**Acceptance criteria** *(cycle 20 holds them: D258, D261, D265 to D269)*:
 
 - [ ] Given a version with an address and a switch never touched, when Kitokey meets an error, or starts after a crash, then the report leaves by
   itself, nothing is shown, and what the server receives is what Settings show as the last report
@@ -125,6 +131,8 @@ count, and the number of reports is bounded; a failed sending is silent, tried a
   in the bytes received
 - [ ] Given a report, when its fields are read, then they are those of decision 4 and no other, and a model that is not in
   Kitokey's signed list is not named
+- [ ] Given a problem signalled from a meeting's page, when it is sent, then what leaves is what was shown before the press, the
+  reasons are those ticked, and the switch is as it was
 - [ ] Given the version that first receives the address, when it is published, then the privacy policy, each store's
   declaration and the release notes say decision 6, and no text of Kitokey's says that nothing leaves the computer
 
