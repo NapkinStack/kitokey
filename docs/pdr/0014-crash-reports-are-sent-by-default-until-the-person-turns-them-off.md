@@ -1,0 +1,145 @@
+# PDR-0014 — Crash reports are sent by default, until the person turns them off
+
+> The framework's words: `.nstack/handbook/glossary.md`.
+
+- **Status**: Proposed — decided by the decider on 2026-12-24, in their conversation with the coordinator, and written by the
+  framer of cycle 20. The decider's approval, on the forge, of the pull request that carries it accepts it.
+- **Date**: 2026-12-24
+- **Decision makers**: the decider, `@napkinstack-admin`
+- **Supersedes, for crash reports alone**: [PDR-0003](./0003-telemetry-only-if-the-user-turns-it-on.md), where it says that
+  telemetry is never on by default, that an update never turns it on, and that nothing is sent that the user did not turn on
+  (its decisions 1 to 4, its criteria, its success criterion and its removal condition). Every other telemetry stays under
+  PDR-0003: off, unless the person turns it on.
+- **Modules affected**: `shell` (the report, the sending, the switch, its words), `site` (the relay, its words), `install`
+  (the words of the system's requests, the screenshots).
+
+> The PDR describes **what the product must do and why**, never its implementation.
+
+```mermaid
+flowchart LR
+    C["Kitokey crashed"]:::start --> S{"Sending<br/>on? (default)"}:::ask
+    S -- "on" --> A["The report leaves by itself,<br/>nothing is shown"]:::sent
+    S -- "turned off" --> B["A banner proposes:<br/>send this one, or turn it on again"]:::ask
+    B -- "a press" --> A
+    B -- "no press" --> N["Nothing leaves"]:::kept
+    classDef start fill:#374151,color:#fff
+    classDef ask fill:#1e3a8a,color:#fff
+    classDef sent fill:#92400e,color:#fff
+    classDef kept fill:#065f46,color:#fff
+```
+
+**Legend** — grey: the crash, read at the next start · blue: the person's choice · amber: a report leaves · green: nothing
+leaves.
+
+---
+
+## User problem
+
+Once Kitokey is sold, nobody can be asked what went wrong. A crash on a computer we do not know stays unseen, and is met again
+by the next person. PDR-0003 allows a sending only once the person turned it on: a crash of the first days would be reported by
+the few who did.
+
+## Goal
+
+A crash of Kitokey reaches the people who can correct it, with technical facts alone and never anything of a meeting. The
+person can read what is sent, and stop it for good.
+
+## Out of scope
+
+- Any other telemetry, audience measure or usage figure: PDR-0003 stands, and none is built.
+- Anything of a meeting: its audio, its words, its minutes, its title, its participants.
+- A version built with no address: it sends nothing, and shows neither the switch nor the proposal.
+
+---
+
+## Prior art
+
+| Product / reference | Solution chosen | What we keep from it |
+|---|---|---|
+| Audacity 3, [privacy notice](https://www.audacityteam.org/desktop-privacy-notice/) (archived page, read 2026-12-24) | « We always ask your permission before sending an error report » | The question for each crash, for a person who turned the sending off |
+| Visual Studio Code, [telemetry](https://code.visualstudio.com/docs/configure/telemetry) (read 2026-12-24) | Crash reports are one level of its telemetry, sent to Microsoft; one setting silences all. *The page read does not state the default* | One switch, which stops everything |
+| Homebrew, [analytics](https://docs.brew.sh/Analytics) (read 2026-12-24) | A notice before the first event; « Build-error events do not include build logs or exception details » | The error's own sentence is never sent |
+| Obsidian, [privacy](https://obsidian.md/privacy) (read 2026-12-24) | « We do not collect any telemetry data » | Nothing: a crash would stay unseen |
+
+**The convention the user already knows** is not one: some tools ask at each crash, some send until told not to. **Why depart from
+those that ask first**: the user value named is a defect corrected before the next person meets it. The deviation is bounded: a
+closed list of technical fields, tests on the bytes received, and one switch.
+
+---
+
+## Options considered
+
+| Option | What the user experiences | Cost | Chosen? |
+|---|---|---|---|
+| Do nothing | A crash is known only if the person writes to the assistance | 0 | No |
+| Off by default, proposed after each crash | One question at the start that follows a crash | M | Not now: wanted for a later version, for more transparency (cycle 20, *Later*) |
+| **On by default, one switch to turn it off** | Nothing to do; the switch, the host, an example and the last report are in Settings | M | **Yes** |
+
+## Decision
+
+1. **In a version built with an address, the sending of crash reports is on by default**, on a fresh install as after an update
+   from a version that did not have it. After a crash, the report leaves by itself as soon as the network answers, and nothing
+   is shown.
+2. **The person turns it off in Settings, « Privacy »**, where the host, an example and the last report are. Off, nothing leaves
+   without a press, a report already waiting included. Their choice, on or off, is kept by every update.
+3. **Off, each crash is met by one banner**, which blocks nothing. It says what would leave and to which host, and proposes to
+   send that report or to turn the sending on again. With no press, nothing leaves.
+4. **What a report carries is a closed list**: the time, Kitokey's version, the system, which of Kitokey's programs stopped, how
+   it ended and the place in Kitokey's own code. Never the error's sentence, a word, a title, a name, a folder, a service, a key
+   or the computer's name.
+5. **It goes to Kitokey's own address**, which passes on neither the sender's address nor a field that is not on the list. The
+   service that reads the reports behind it is named in the privacy policy before it receives anything.
+6. **People are told before a version is given the address**: the privacy policy, each store's declaration and the version's
+   release notes say that crash reports are sent by default, what leaves, to whom, for how long it is kept, and how to turn it
+   off.
+7. **Kitokey no longer says that nothing leaves the computer.** On its screens, in the stores, on its site, in its README and in
+   the system's requests for the microphone and the sound, what it promises is said of the meetings.
+
+---
+
+## Expected behaviour
+
+**Business rules:** a failed sending is silent, tried again within written limits, and never delays the window.
+
+**Acceptance criteria** *(cycle 20 holds them: D258, D261, D265, D266)*:
+
+- [ ] Given a version with an address and a switch never touched, when Kitokey starts after a crash, then the report leaves by
+  itself, nothing is shown, and what the server receives is what Settings show as the last report
+- [ ] Given the sending turned off, when Kitokey crashes, starts again or is updated, then nothing leaves without a press
+- [ ] Given a meeting whose words, title, names, folder and service are marked, when a report is sent, then none of the marks is
+  in the bytes received
+- [ ] Given the version that first receives the address, when it is published, then the privacy policy, each store's
+  declaration and the release notes say decision 6, and no text of Kitokey's says that nothing leaves the computer
+
+---
+
+## Success criterion
+
+> We will consider this was the right call if, **by 2027-06-30**, at least one crash known from a report alone has been corrected
+> in a published version, and nothing of a meeting has been found in any report.
+
+How it is observed: the reports received, the issues they opened, and the release notes.
+
+If the criterion is not met: the sending goes back to off by default, by a new PDR.
+
+---
+
+## Removal condition
+
+> The default goes back to off **the first time a report is found to hold anything of a meeting, or to have left while the
+> sending was turned off**, whatever the cause.
+
+---
+
+## Impacts
+
+- **Existing users**: an update to the first version with an address turns the sending on for them; its release notes say so.
+- **PDR-0003**: its status points here for crash reports. **The charter**'s *Out of scope*, **rule 1** of
+  `docs/project/rules/security.md` and **ADR-0007**'s constraint on telemetry name the exception, in this record's pull request.
+- **PDR-0001, ADR-0017 and ADR-0022 stand**: Kitokey works, and checks what was bought, with no server of ours. The address
+  receives crash reports alone, and Kitokey never needs it to work.
+- **Data**: the time a report is kept depends on the server, not chosen yet; it is written in the privacy policy before a
+  version is given the address.
+- **Not verified**: what Microsoft's and Apple's declarations ask for such a report. Microsoft's Store Policies, read on
+  2026-12-24, ask in 10.5.1 that the privacy policy inform of the personal information transmitted, its use, its disclosure and
+  the person's controls; Apple's page on privacy details was not read. Both are read before the address is given to a version.
