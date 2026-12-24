@@ -137,9 +137,8 @@ pub fn asked(
     }
 }
 
-/// What a status that is no success means, the service's own sentence kept when it refused the
-/// request itself (HTTP 400) and said why.
-pub fn refusal(host: &str, status: u16, answer: &Value) -> Refused {
+/// What a status that is no success means by itself.
+pub fn refusal(host: &str, status: u16) -> Refused {
     let (code, why) = match status {
         401 | 403 => ("provider.refused_key", format!("{host} refused the key (HTTP {status})")),
         402 => ("provider.no_credit", format!("{host} refused for lack of credit (HTTP 402)")),
@@ -151,13 +150,6 @@ pub fn refusal(host: &str, status: u16, answer: &Value) -> Refused {
             "provider.too_many",
             format!("{host} refused for too many requests or a quota (HTTP 429)"),
         ),
-        400 if let Some(said) = said(answer) => {
-            // In its own words: no code, a sentence is never read for a cause.
-            return Refused {
-                code: None,
-                why: format!("{host} refused the request (HTTP 400): {said}"),
-            };
-        }
         300 | 301 | 302 | 303 | 307 | 308 => (
             "provider.redirected",
             format!("{host} sent the request elsewhere, and it was not followed (HTTP {status})"),
@@ -250,21 +242,29 @@ impl Service {
         let (status, answer) = asked(&self.uri, host, self.key.as_deref(), &form, &body, patience)?;
         if status != 200 {
             let answer = answer.unwrap_or_default();
-            // Mistral's, said in our own words: nothing the service wrote is repeated beside the context.
-            if status == 400 && answer["type"] == "invalid_request_prompt_too_long" {
-                return Err(Refused {
-                    code: None,
-                    why: format!("{host} refused the request (HTTP 400): the context is too long for this model, shorten it"),
-                });
+            let refusal = refusal(host, status);
+            // Another status says its cause by itself.
+            if refusal.code != Some("provider.failed") || !(400..500).contains(&status) {
+                return Err(refusal);
             }
-            // Refused without saying why: the likeliest cause, a model without times.
-            if status == 400 && said(&answer).is_none() {
-                return refused(
+            // In a sentence: no code at HTTP 400, as `transcript/v1` has it; none is ever read from the words.
+            let because = |why: &str| Refused {
+                code: refusal.code.filter(|_| status != 400),
+                why: format!("{host} refused the request (HTTP {status}): {why}"),
+            };
+            // Mistral's, said in our own words: nothing the service wrote is repeated beside the context.
+            if answer["type"] == "invalid_request_prompt_too_long" {
+                return Err(because("the context is too long for this model, shorten it"));
+            }
+            return match said(&answer, self.key.as_deref(), context) {
+                Some(said) => Err(because(&said)),
+                // Refused without saying why: the likeliest cause, a model without times.
+                None if status == 400 => refused(
                     "provider.no_times",
                     format!("{host} refused the request (HTTP 400): choose a model that gives each segment's times"),
-                );
-            }
-            return Err(refusal(host, status, &answer));
+                ),
+                None => Err(refusal),
+            };
         }
         let answer = answer.filter(Value::is_object).ok_or_else(|| unreadable(host))?;
         // Words, and no segment at all: their times were left out, not nothing heard.
@@ -292,12 +292,20 @@ impl Service {
     }
 }
 
-/// The service's own sentence of a refusal (`error.message`), made fit for one line of a log and of
-/// the window: its controls and spaces collapsed, the marks that reorder or hide text (bidi
-/// overrides and isolates, zero widths) taken out, at most 200 characters — it is the service's
-/// text, never trusted to be short or plain.
-pub fn said(answer: &Value) -> Option<String> {
-    let message = answer["error"]["message"].as_str().or_else(|| answer["error"].as_str())?;
+/// The service's own sentence of a refusal, wherever services write it (`error.message`, `error`, and as Mistral's pages
+/// say, `message`, `detail` or `detail[].msg`), made fit for one line of a log and of the window: its controls and spaces
+/// collapsed, the marks that reorder or hide text (bidi overrides and isolates, zero widths) taken out, at most 200
+/// characters — it is the service's text, never trusted to be short or plain. One that repeats the `key` or the
+/// `context` it was sent is left out, and said to be.
+pub fn said(answer: &Value, key: Option<&str>, context: Option<&str>) -> Option<String> {
+    let (error, detail) = (&answer["error"], &answer["detail"]);
+    [&error["message"], error, &answer["message"], detail, &detail[0]["msg"]]
+        .into_iter()
+        .filter_map(Value::as_str)
+        .find_map(|message| plain(message, key, context))
+}
+
+fn plain(message: &str, key: Option<&str>, context: Option<&str>) -> Option<String> {
     let hidden = |c: &char| matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}');
     let message: String = message.chars().filter(|c| !hidden(c)).collect();
     let words: Vec<&str> = message
@@ -305,11 +313,31 @@ pub fn said(answer: &Value) -> Option<String> {
         .filter(|w| !w.is_empty())
         .collect();
     let line = words.join(" ");
+    // Before the cut, which could leave a part of either.
+    if key.is_some_and(|key| line.contains(key)) || context.is_some_and(|context| repeats(&line, context)) {
+        return Some("its words repeat what it was sent, and are left out".into());
+    }
     let line = match line.char_indices().nth(200) {
         Some((cut, _)) => format!("{}…", &line[..cut]),
         None => line,
     };
     (!line.is_empty()).then_some(line)
+}
+
+/// Whether `line` has a name or a figure of `context`, or two of its words in a row: an ordinary word alone (« long »,
+/// « model ») is any refusal's.
+fn repeats(line: &str, context: &str) -> bool {
+    let words = |text: &str| -> Vec<String> {
+        text.split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(String::from)
+            .collect()
+    };
+    let lower = |words: &[String]| -> Vec<String> { words.iter().map(|word| word.to_lowercase()).collect() };
+    let (line, sent) = (lower(&words(line)), words(context));
+    let telling = |word: &&String| sent.len() == 1 || word.chars().any(|c| c.is_uppercase() || c.is_numeric());
+    sent.iter().filter(telling).any(|word| line.contains(&word.to_lowercase()))
+        || lower(&sent).windows(2).any(|pair| line.windows(2).any(|two| two == pair))
 }
 
 impl Engine for Service {

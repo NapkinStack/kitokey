@@ -173,6 +173,69 @@ fn a_context_too_long_for_mistral_is_said_so_and_never_repeated() {
     );
 }
 
+/// What a service answering `status` and `body` has said of a span, the key and the context sent with it.
+fn refused(status: u16, body: String, context: &str) -> String {
+    let (address, _asked) = served(status, Box::leak(body.into_boxed_str()));
+    Service::new(&address, "a-model", Some("a-key-of-the-test"))
+        .unwrap()
+        .hear(&vec![0.25f32; RATE], Some("fr"), Some(context))
+        .unwrap_err()
+        .to_string()
+}
+
+/// The shapes of https://docs.mistral.ai/resources/error-glossary (`message`, `detail` a sentence or a list) and of
+/// https://docs.mistral.ai/openapi.yaml (`HTTPValidationError`), read 2026-12-24.
+#[test]
+fn a_refusal_is_said_with_its_true_cause_wherever_the_service_writes_it() {
+    let cause = "Invalid model: a-model";
+    for status in [400, 413, 422] {
+        for body in [
+            format!(r#"{{"object":"error","message":"{cause}","type":"invalid_model","param":null,"code":"1500"}}"#),
+            format!(r#"{{"detail":"{cause}"}}"#),
+            format!(r#"{{"detail":[{{"type":"value_error","loc":["body","model"],"msg":"{cause}","input":"Le budget"}}]}}"#),
+            format!(r#"{{"error":{{"message":"{cause}"}}}}"#),
+        ] {
+            let error = refused(status, body.clone(), "Le budget secret.");
+            assert!(
+                error.ends_with(&format!("refused the request (HTTP {status}): {cause}")),
+                "{body} {error}"
+            );
+        }
+    }
+    // A status that says its cause keeps it.
+    let error = refused(401, r#"{"detail":"Invalid API Key"}"#.into(), "Le budget secret.");
+    assert!(error.ends_with("refused the key (HTTP 401)"), "{error}");
+}
+
+#[test]
+fn a_refusal_that_repeats_the_context_or_the_key_is_said_without_its_words() {
+    let filler = "x ".repeat(95);
+    for (said, context) in [
+        ("unreadable: LE BUDGET, secret", "Ordre du jour : le budget secret."),
+        ("no such word: dupont", "Avec Dupont"),
+        ("cannot read 4210", "un prix de 4210 euros"),
+        ("no a-key-of-the-test here", "Avec Dupont"),
+        // Cut in the middle of what it repeats.
+        (&format!("{filler} a-key-of-the-test"), "Avec Dupont"),
+        (&format!("{filler} le budget secret"), "le budget secret"),
+    ] {
+        for status in [400, 422] {
+            for body in [
+                format!(r#"{{"message":"{said}"}}"#),
+                format!(r#"{{"error":{{"message":"{said}"}}}}"#),
+            ] {
+                let error = refused(status, body, context);
+                assert!(
+                    error.ends_with(&format!(
+                        "refused the request (HTTP {status}): its words repeat what it was sent, and are left out"
+                    )),
+                    "{error}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn only_mistral_s_own_host_is_asked_its_way_and_every_other_as_before() {
     for address in ["https://api.mistral.ai/v1", "https://API.Mistral.ai:443/v1/"] {
@@ -505,6 +568,8 @@ fn a_test_that_fails_says_its_cause_on_the_output_s_last_line() {
         (200, r#"{"segments":[{"start":0.0,"end":1.0}]}"#, "provider.failed"),
         (200, r#"{"segments":[{"text":"sans temps"}]}"#, "provider.no_times"),
         (400, "{}", "provider.no_times"),
+        // The contract's code, whatever the sentence says.
+        (422, r#"{"detail":[{"msg":"no such model"}]}"#, "provider.failed"),
         (200, r#"{"text":"no times"}"#, "provider.no_times"),
         (200, r#"{"text":"no times","segments":[]}"#, "provider.no_times"),
         (200, "not json", "provider.failed"),
