@@ -456,6 +456,11 @@ pub(crate) fn freed(shell: State<'_, Shell>, names: Vec<String>, whole: bool) ->
     if gone.is_empty() {
         return Ok(());
     }
+    if whole {
+        for folder in &gone {
+            named::leaving(&meetings::titles_file(), folder).map_err(|error| shell.told(Failure::MeetingFile, error))?;
+        }
+    }
     // Its reason alone: the system's own wording names a file.
     trash::delete_all(&gone).map_err(|error| shell.told(Failure::Trash(refusal(&error)), "the system's trash refused"))
 }

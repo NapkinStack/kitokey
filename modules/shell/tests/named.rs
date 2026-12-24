@@ -3,7 +3,7 @@
 use std::{fs, io::ErrorKind};
 
 use kitokey_shell::{
-    named::{FILE, MOST, kept, offered, read, suggest, take_back, typed, within, write},
+    named::{FILE, MOST, kept, leaving, offered, read, suggest, take_back, typed, within, write},
     sessions,
 };
 
@@ -239,7 +239,35 @@ fn a_title_kept_is_of_its_meeting_alone_and_a_name_typed_since_ends_it() {
     assert_eq!(kept(&file, &dirs[2]).as_deref(), Some("Trois"), "another's, still kept");
 }
 
-/// The meetings' folder changed in Settings, or a meeting in the trash: both come back, and the person's title with them.
+/// D256: a meeting on its way to the trash takes its title with it: none stays beside the settings.
+#[test]
+fn a_meeting_trashed_leaves_with_the_persons_title() {
+    let (_held, all) = folder("trashed");
+    let file = all.join("titles-kept.json");
+    let dirs = ["2026-10-28_14-00", "2026-10-28_15-00", "2026-10-28_16-00"].map(|name| all.join(name));
+    for (dir, name) in dirs.iter().zip(["Un", "Deux", "Trois"]) {
+        fs::create_dir(dir).unwrap();
+        session(dir);
+        minutes(dir, "Refait");
+        write(dir, name).unwrap();
+        suggest(&file, dir).unwrap();
+    }
+    let left = || fs::read_to_string(&file).unwrap();
+    leaving(&file, &dirs[0]).unwrap();
+    assert_eq!(read(&dirs[0]).as_deref(), Some("Un"));
+    assert!(!left().contains("Un") && left().contains("Deux"), "its own alone: {}", left());
+    // Named since by another program: that name stays, the one set aside goes.
+    write(&dirs[1], "Quatre").unwrap();
+    leaving(&file, &dirs[1]).unwrap();
+    assert_eq!(read(&dirs[1]).as_deref(), Some("Quatre"));
+    assert!(!left().contains("Deux") && left().contains("Trois"), "{}", left());
+    // None set aside: nothing changes.
+    let before = left();
+    leaving(&file, &dirs[0]).unwrap();
+    assert_eq!((read(&dirs[0]).as_deref(), left()), (Some("Un"), before));
+}
+
+/// The meetings' folder changed in Settings, or its disk away: both come back, and the person's title with them.
 #[test]
 fn a_title_kept_outlives_its_meetings_absence() {
     let (_held, all) = folder("elsewhere");

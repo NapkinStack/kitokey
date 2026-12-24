@@ -72,7 +72,7 @@ pub fn offered(folder: &Path) -> bool {
 }
 
 /// The person's title set aside for the minutes' (D256): kept in `file` first, so that it is never lost — nor is one of a
-/// meeting not there now, in the trash or in the folder used before.
+/// meeting not there now, in the folder used before or on a disk away.
 pub fn suggest(file: &Path, folder: &Path) -> io::Result<()> {
     let mine = read(folder).filter(|_| offered(folder));
     let mine = mine.ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "the minutes hold no other title"))?;
@@ -99,6 +99,15 @@ pub fn take_back(file: &Path, folder: &Path) -> io::Result<()> {
 pub fn typed(file: &Path, folder: &Path, text: &str) -> io::Result<()> {
     write(folder, text)?;
     forget(file, folder)
+}
+
+/// The meeting on its way to the trash: the person's title goes with it, back in its place, and none stays in `file`.
+pub fn leaving(file: &Path, folder: &Path) -> io::Result<()> {
+    if kept(file, folder).is_some() {
+        take_back(file, folder)
+    } else {
+        forget(file, folder)
+    }
 }
 
 fn forget(file: &Path, folder: &Path) -> io::Result<()> {

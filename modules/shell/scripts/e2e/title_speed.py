@@ -178,6 +178,15 @@ def title_proposed(now: dt.datetime) -> None:
         check("pressed again, it is back", wait_for(browser, lambda b: b.execute_script(head) == "Point du lundi", 3) and title(named) == "Point du lundi"
               and browser.execute_script(said) == "", [browser.execute_script(head), title(named), browser.execute_script(said)])
         seen(browser, "ES", "a title can be suggested, English dark", "d256-offered-en-dark", "dark")
+        press(browser, "title-propose")
+        aside = wait_for(browser, lambda b: b.execute_script(head) == "Revue produit" and named in window.file.with_name("titles-kept.json").read_text(), 3)
+        browser.execute_script("window.__TAURI__.core.invoke('freed', { names: [arguments[0]], whole: true })", named)
+        trashed = WORK / "data" / "Trash" / "files" / named
+        gone = wait_for(None, lambda _: trashed.is_dir() and not (meetings / named).exists(), 10)
+        own = (trashed / "title.txt").read_text().strip() if (trashed / "title.txt").is_file() else None
+        left = window.file.with_name("titles-kept.json").read_text()
+        check("moved to the trash, the meeting takes the person's title with it: none stays beside the settings",
+              aside and gone and own == "Point du lundi" and named not in left, [aside, gone, own, left])
 
 
 def speed_chosen(now: dt.datetime) -> None:

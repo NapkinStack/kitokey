@@ -585,7 +585,7 @@ pub(crate) fn title_saved(shell: State<'_, Shell>, name: String, title: String) 
 }
 
 /// Where the titles set aside for the minutes' are kept: `titles-kept.json` beside the settings, the shell's own (D256).
-fn titles_file() -> PathBuf {
+pub(crate) fn titles_file() -> PathBuf {
     settings::file().map_or_else(|| PathBuf::from("titles-kept.json"), |file| file.with_file_name("titles-kept.json"))
 }
 
