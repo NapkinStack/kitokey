@@ -24,7 +24,7 @@ use std::{
 };
 
 use kitokey_summary::{
-    JOINED, Made, Refused, Segment, Structure, TEST, format, half, halves, in_language, joined, language_of, log, minutes_in,
+    JOINED, Made, Refused, Segment, Structure, TEST, format, half, in_language, joined, language_of, log, minutes_in, parts,
     provider::{Answer, Provider},
     read_transcript, reported, request_joined, request_named, request_shaped, shape, speakers, structure, write_minutes,
 };
@@ -231,12 +231,13 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
         // The language the header names, said to the model by its name (#1473); none, the request as before.
         in_language(asked, language.as_deref())
     };
-    // An engine's answer is bounded: a long meeting is asked in two halves, then one summary of the two (#1437).
-    let halves = halves(&segments, structure).filter(|_| provider.is_engine());
-    let requests: Vec<(&[Segment], String)> = match halves {
-        Some((first, second)) => [first, second].map(|half| (half, asked_for(half))).into(),
-        None => vec![(&segments, asked_for(&segments))],
+    // An engine's answer is bounded: a long meeting is asked in parts, then one summary of each two (#1437).
+    let parts = if provider.is_engine() {
+        parts(&segments, structure)
+    } else {
+        vec![&segments[..]]
     };
+    let requests: Vec<(&[Segment], String)> = parts.into_iter().map(|part| (part, asked_for(part))).collect();
     let characters: usize = requests.iter().map(|(_, asked)| asked.chars().count()).sum();
     let provider = provider.shaped(schema);
     // Said before anything leaves, and after the address was read: where it goes, and how much.
@@ -244,7 +245,7 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     if writeln!(std::io::stdout(), "{sending}").is_err() {
         return Err(Refused("nothing was sent: what is sent could not be said first".into(), None));
     }
-    info!(host = %provider.host(), model, key = key.is_some(), characters, halves = halves.is_some(), "summary.sending");
+    info!(host = %provider.host(), model, key = key.is_some(), characters, parts = requests.len(), "summary.sending");
     let finished = |answer: &str, usage: &serde_json::Value| {
         let cost = reported(&provider.host(), usage);
         let made = Made {
@@ -258,26 +259,41 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
         };
         Ok((minutes_in(answer, &made, structure)?, cost))
     };
-    let (written, cost, removed) = match &requests[..] {
-        [(first, asked_first), (second, asked_second)] => {
-            let first = answered(&provider, key.as_deref(), asked_first, |answer| {
-                half(&answer.text, first, structure)
-            })?;
-            let second = answered(&provider, key.as_deref(), asked_second, |answer| {
-                half(&answer.text, second, structure)
-            })?;
-            let asked = request_joined(&first, &second, language.as_deref());
-            let joining = Provider::new(address, model, key.as_deref(), PATIENCE)?.shaped(JOINED.into());
-            let (written, cost) = answered(&joining, key.as_deref(), &asked, |answer| {
-                finished(&joined(&first, &second, &answer.text)?, &answer.usage)
-            })?;
-            (written, cost, first.removed + second.removed)
+    let (written, cost, removed) = if let [(_, asked)] = &requests[..] {
+        let (written, cost) = answered(&provider, key.as_deref(), asked, |answer| finished(&answer.text, &answer.usage))?;
+        (written, cost, 0)
+    } else {
+        let mut held = Vec::new();
+        for (part, asked) in &requests {
+            held.push(answered(&provider, key.as_deref(), asked, |answer| {
+                half(&answer.text, part, structure)
+            })?);
         }
-        [(_, asked), ..] => {
-            let (written, cost) = answered(&provider, key.as_deref(), asked, |answer| finished(&answer.text, &answer.usage))?;
-            (written, cost, 0)
+        let mut removed: usize = held.iter().map(|half| half.removed).sum();
+        let joining = Provider::new(address, model, key.as_deref(), PATIENCE)?.shaped(JOINED.into());
+        // Neighbours, two by two, until two are left: what they hold is the meeting's, and its summary is written.
+        while held.len() > 2 {
+            let mut fewer = Vec::new();
+            let mut left = held.into_iter();
+            while let Some(first) = left.next() {
+                let Some(second) = left.next() else {
+                    fewer.push(first);
+                    break;
+                };
+                let asked = request_joined(&first, &second, language.as_deref());
+                let both = answered(&joining, key.as_deref(), &asked, |answer| {
+                    half(&joined(&first, &second, &answer.text)?, &segments, structure)
+                })?;
+                removed += both.removed;
+                fewer.push(both);
+            }
+            held = fewer;
         }
-        [] => unreachable!("a meeting is asked at least once"),
+        let asked = request_joined(&held[0], &held[1], language.as_deref());
+        let (written, cost) = answered(&joining, key.as_deref(), &asked, |answer| {
+            finished(&joined(&held[0], &held[1], &answer.text)?, &answer.usage)
+        })?;
+        (written, cost, removed)
     };
     // Nor when the title, its marks read, spells it (D48): what is judged is what is written.
     if key.as_deref().is_some_and(|key| !key.is_empty() && written.as_str().contains(key)) {

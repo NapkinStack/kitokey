@@ -51,7 +51,8 @@ Turns the audio of a session into a timestamped transcript.
   context, nor a session's path beyond its folder's name (`tests/log.rs`, `tests/program.rs`).
 - **On the Mac, the system's TLS**: ureq's native-tls with the system's roots, `tls()` in `src/online.rs`;
   neither rustls nor ring is linked there (`tests/tls.rs`, D140: the Mac App Store's export compliance).
-  `voices/Cargo.lock` follows `Cargo.toml`: the voices program builds this library.
+  `voices/Cargo.lock` follows `Cargo.toml`: the voices program builds this library. Its ureq and rustls are
+  held at `Cargo.lock`'s versions, for both programs to link ring and never aws-lc-rs on Linux and Windows (#1785).
 
 ## Known traps
 
