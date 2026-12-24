@@ -1,9 +1,9 @@
 ---
 goal: "Everything the stores' listing shows is finished, and Kitokey is there: a meeting's page helps to read it again (its voices, their names, its title, its dates), an online service can be chosen for one meeting alone, the screenshots are made once, a crash can be told to us through an address of our own, and testers on the Mac install from TestFlight"
 status: proposed          # accepted by the decider on 2026-12-24; cycle 19's closure starts it (C5)
-appetite_weeks: 2         # confirmed by the decider, 2026-12-24
+appetite_weeks: 3         # two weeks at first; three, with every deliverable, decided by the decider, 2026-12-24
 start: 2026-12-24         # moves to the day cycle 19 is closed
-end: 2027-01-07           # start + appetite: the circuit breaker; moves with the start
+end: 2027-01-14           # start + appetite: the circuit breaker; moves with the start
 accepted_on: 2026-12-24   # the decider accepted the proposal, its appetite, its lots and the framer's three recommendations, in their conversation with the coordinator
 deliverables:
   - id: D247
@@ -214,7 +214,7 @@ flowchart LR
 ```
 
 **Legend** — green: starts the first day · blue: the shell, one lot after the other · red-brown: last · an arrow: must
-be merged before · dotted: the decider's answer to the boards.
+be merged before · dotted: the decider's answer to the boards, given on 2026-12-24.
 
 ## Lots
 
@@ -223,9 +223,9 @@ framer's estimates, in written lines; lot B's is measured, written on 2026-12-24
 
 | Lot | Deliverables | Module | Size | Main risk |
 |---|---|---|---|---|
-| 0 | D247 | none | drawings | A late answer to the second boards holds D265's screens, then F |
+| 0 | D247 | none | drawings | None left: both sets of boards are accepted (2026-12-24) |
 | A | D248 | transcription | 200 | No real call without the decider's key; the bench's workflow is a path the decider approves |
-| B | D250, D251 | shell | 2,021 | What may leave the computer: nothing without a gesture; over the limit, the decider's answer awaited |
+| B | D250, D251 | shell | 2,021 | What may leave the computer: nothing without a gesture; over the limit, accepted as one pull request by the decider (2026-12-24) |
 | C | D252, then D253 | contracts, then summary | 150, then 500 | A right name on the wrong voice: hence the line shown |
 | G | D261, D265 | shell | 1,000 | A word of a meeting in a report: hence a list of what may leave, and marked meetings in the tests |
 | D | D254, D255, D256, D257, D260 | shell | 1,400 | It waits for B, G and C; about 100 lines left |
@@ -235,7 +235,8 @@ framer's estimates, in written lines; lot B's is measured, written on 2026-12-24
 
 **A lot holds six deliverables at most** (`lot_size`, four until this pull request; decided by the decider, 2026-12-24). What
 is read again stays the limit: 1,500 lines and 60 files. Lot B passes it at 2,021 lines
-in 41 files, #1756 already out of it (*Later*).
+in 41 files, #1756 already out of it (*Later*): on 2026-12-24 the decider accepted it as one pull request at that size. It
+carries the `over-budget` label, and its description the reason and this decision.
 
 **Whole end-to-end runs: four**, one for each of the shell's lots, B, G, D and F. A, C, E and H need none.
 
@@ -249,14 +250,12 @@ in 41 files, #1756 already out of it (*Later*).
 
 The lines alone fit: from 2026-12-21 to 23, seventeen pull requests that add 600 lines or more were merged, nine of them the
 shell's, each within seven hours of being opened *(the forge's dates; the writing before is not counted)*. What binds is
-the chain B, G, D, F, then the shots. At two to three days a lot, F is merged on the eleventh day and the shots on the thirteenth: **the
-two weeks hold with one day left, over two public holidays, and only if no lot is late and no answer waits**. The framer does
-not promise it, and proposes one of two *(the decider's choice, in this pull request)*:
+the chain B, G, D, F, then the shots. At two to three days a lot, F is merged on the eleventh day and the shots on the
+thirteenth: two weeks would have left one day, over two public holidays.
 
-- **every deliverable, and three weeks: 2027-01-14**, which leaves room for one lot made again *(recommended)*;
-- **two weeks, 2027-01-07, without lot F**: 1,300 lines and one whole run less.
-
-Until then `appetite_weeks` and `end` stay as the decider confirmed them.
+**Decided by the decider on 2026-12-24: three weeks, to 2027-01-14, with every deliverable, lot F included.** The third week
+leaves room for one lot made again. Two weeks without lot F, to 2027-01-07, was the other choice, and is set aside.
+Should cycle 19 close on another day than 2026-12-24, the decider is asked the end again.
 
 ## Deliverables
 
@@ -264,8 +263,11 @@ Until then `appetite_weeks` and `end` stay as the decider confirmed them.
 
 The screens are drawn from D218's components. On 2026-12-24 the decider accepted the first boards, D261's report and the line
 that removes a kept service (D250) among them, but for the calendar and the meeting's details, too plain: they are drawn again
-(D264), with the steps (D263) and the sending (D265). D260 changes what the calendar offers, not its look. The fourth
-reason a meeting has no voices, that nobody gave their number, is the question the page already asks.
+(D264), with the steps (D263) and the sending (D265). The same day the decider accepted these second boards as they are, the
+light theme's orange included: a brown text on a pale amber ground, the warning colour Kitokey already has, since a real
+orange would need a new colour. No screen waits for the boards any more; the drawing's pull request records both answers.
+D260 changes what the calendar offers, not its look. The fourth reason a meeting has no voices, that nobody gave their
+number, is the question the page already asks.
 
 ### D248
 
@@ -360,8 +362,9 @@ D257 takes up what is left of #936. D260 entered on 2026-12-24; its causes are i
 Asked by the decider on 2026-12-24. D263 invents no state: the shell already knows minutes made on another version of the
 transcript (`minutes_other_version`, `src/app/meetings.rs`) or before a correction (`ui/window/minutes.js`), and `voices/v1` says
 which transcript the voices were aligned on. Today the row is hidden as soon as nothing runs (`ui/window/makings.js`). In the dark
-theme, amber is also the others' voice (PDR-0008): the board settles how the two are told apart, and a word or a shape always
-says the state. D264 changes the look, not what is offered: D260, merged before it, does that.
+theme, amber is also the others' voice (PDR-0008): the accepted board settles how the two are told apart, and a word or a
+shape always says the state. « Orange » is, in the light theme, the board's brown text on pale amber (*D247*). D264 changes
+the look, not what is offered: D260, merged before it, does that.
 
 ### D258, D140, D259
 
@@ -394,8 +397,7 @@ Sources, read 2026-12-24: [1] [transcribe.cpp's README at v0.6.0](https://github
 | Deliverable | Who | The literal gesture |
 |---|---|---|
 | this cycle | the decider | approve, on the forge, the pull request that closes cycle 19 and starts this one; it also amends PDR-0003, PDR-0011, ADR-0023 and rule 1 of `rules/security.md` |
-| D247 | the decider | read the second boards (steps, calendar, details, sending) and answer in the drawing's pull request: accepted, or what to change |
-| the end date | the decider | answer in this pull request: three weeks with every deliverable, or two without lot F |
+| D247 | the decider | approve, on the forge, the drawing's pull request: it records both answers of 2026-12-24, the first boards' and the second's |
 | D266 | the decider | say « publie » for the site once the relay is merged; before a version is given the address: choose the server, then in Cloudflare, *Workers & Pages* → the site's project → *Settings*, give the relay the setting its pull request names, and approve the privacy policy that names that server |
 | D248, D251 | the decider | once both are in a test build: *Settings* → *Engines* → *Transcription* → « Online service or your server », choose Mistral, paste your key, read the warning and accept it; transcribe a meeting whose people agreed, and say to the coordinator whether the lines carry their times |
 | D259 | the decider | in the repository's *Settings* → *Environments*, create the environments the pull request names, limit each to `main` and to `v*` tags, and move into them the secrets it lists |
@@ -412,7 +414,6 @@ None of these is a deliverable; the cycle does not wait for them.
 
 | Risk or dependency | Who | What it blocks | Date |
 |---|---|---|---|
-| The answer to D247's second boards comes late | the decider | D265's screens, then lot F and the screenshots | the cycle's third day for the sending, the eighth for the rest |
 | Apple's validation of the developer account | Apple | D140's upload; the rest of lot E goes on | none given; D140 deferred again if not by the cycle's tenth day |
 | Lot B is late | the team | G, D and F, which follow it | the cycle's fourth day |
 | No server is chosen | the decider | nothing: Kitokey ships with no address, and the report goes by mail | none |
@@ -446,7 +447,8 @@ the signed list of models.
 
 **Blocking:** none.
 
-**Not blocking:** the end date, 2027-01-14 with every deliverable or 2027-01-07 without lot F (*Lots*).
+**Not blocking:** none. The end date, the second boards and lot B's size were settled by the decider on 2026-12-24 (*Lots*,
+*D247*).
 
 **If the cycle runs short**, cut in this order: D257, then D260, as settled on 2026-12-24; then D264, D263 *(their place is the
 framer's, to confirm)*; then D255 with D252 and D253. D261, D262, D265 and D266 are not cut. If F alone is left when the time
