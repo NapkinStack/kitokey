@@ -144,3 +144,4 @@ trial_over 20.4
 trial_left 3.5
 zoomed_with_keys 4.4
 last_report_read 21.7
+page_lost_drawn_again 20.0

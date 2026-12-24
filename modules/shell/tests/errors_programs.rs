@@ -288,7 +288,7 @@ fn what_only_the_person_or_their_service_can_end_makes_no_report_unless_kitokey_
         written(&alone, code, "https://marguerite.example/v1", llm::model());
     }
     // The person's own engine on this computer, and what Kitokey's cannot end either.
-    written(&alone, "provider.down", "http://127.0.0.1:11434/v1", MARK);
+    written(&alone, "provider.down", "http://127.0.0.1:4343/v1", MARK);
     written(&alone, "transcript.no_speech", "http://127.0.0.1:4242/v1", llm::model());
     exported(&alone, &alone.script(&format!("cat > /dev/null; {}", fails("meeting.empty")))).unwrap_err();
     assert_eq!(kept(), []);
