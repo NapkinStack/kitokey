@@ -304,10 +304,10 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .tab[aria-selected="true"] { border-bottom-color: var(--color-accent); color: var(--color-text); }
 .tab-panel { padding-top: var(--sp-4); }
 .tab-panel[hidden] { display: none; }
-/* Beside their panels (D246, D218's board 1), where the pane holds both, a panel's two engine cards still side by side: 800 px,
-   the window's first size (1,100 px) and a scrollbar included; narrower, the row above. The chosen one on the tint, as
+/* Beside their panels (D246, D218's board 1), where the pane holds both, a panel's two engine cards still side by side: 796 px,
+   the window's first size (1,100 px) and a scrollbar included, 21 px in WebKitGTK (#1876); narrower, the row above. The chosen one on the tint, as
    the board draws it, its accent line kept, turned with the list: the tint alone is under 3:1 (WCAG 1.4.11). */
-@container pane (min-width: 800px) {
+@container pane (min-width: 796px) {
   .tabs-beside { display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: var(--sp-6); align-items: start; }
   /* In sight while a long panel scrolls, as GNOME's and the Mac's settings keep theirs. */
   .tabs-beside > .tabs { flex-flow: column nowrap; display: flex; position: sticky; top: var(--sp-6); gap: 2px; border-bottom: 0; }
