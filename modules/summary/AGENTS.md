@@ -35,6 +35,8 @@ Writes the minutes of a transcript.
 - **On the Mac, the system's TLS**: ureq's native-tls with the system's roots, `tls()` in
   `src/provider.rs`; neither rustls nor ring is linked there (`tests/tls.rs`, D140: the Mac App Store's
   export compliance).
+- `local` is true: at an address of this computer, a model Ollama does not say is here is refused before `sending`
+  (`held_here()`): its silence on `remote_host` proves nothing, the format of the model's file does.
 - The minutes name the host that answered, or `local` — never a key, a path or a full address.
 - A key the provider sends back in its answer is never written; nothing leaves before `sending`.
 - What the meeting did not settle is asked to be said, never guessed.

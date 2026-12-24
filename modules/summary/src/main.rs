@@ -89,10 +89,7 @@ fn test(address: &str, model: &str) -> Result<(), Refused> {
     let key = key()?;
     let provider = Provider::new(address, model, key.as_deref(), Duration::from_secs(60))?;
     info!(host = %provider.host(), model, key = key.is_some(), "summary.testing");
-    let sending = json!({ "event": "sending", "host": provider.host(), "model": provider.model(), "characters": TEST.chars().count() });
-    if writeln!(std::io::stdout(), "{sending}").is_err() {
-        return Err(Refused("nothing was sent: what is sent could not be said first".into(), None));
-    }
+    say_sending(&provider, TEST.chars().count())?;
     let asked = Instant::now();
     provider.ask(TEST)?;
     info!(milliseconds = asked.elapsed().as_millis() as u64, "summary.answered");
@@ -101,6 +98,17 @@ fn test(address: &str, model: &str) -> Result<(), Refused> {
         "{}",
         json!({ "event": "answered", "host": provider.host(), "model": provider.model() })
     );
+    Ok(())
+}
+
+/// Said before anything leaves, and after the address was read: where it goes, and how much. A model that does not run
+/// where its address says is refused before.
+fn say_sending(provider: &Provider, characters: usize) -> Result<(), Refused> {
+    provider.runs_where_it_says()?;
+    let sending = json!({ "event": "sending", "host": provider.host(), "model": provider.model(), "characters": characters });
+    if writeln!(std::io::stdout(), "{sending}").is_err() {
+        return Err(Refused("nothing was sent: what is sent could not be said first".into(), None));
+    }
     Ok(())
 }
 
@@ -180,21 +188,26 @@ fn answered<T>(provider: &Provider, key: Option<&str>, asked: &str, read: impl F
     }
 }
 
-fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Structure>) -> Result<(), Refused> {
-    // The making's start, for how long it took (D97): the minutes are written right after.
-    let began = Instant::now();
+/// The session's transcript, as it is written.
+fn transcript_of(folder: &Path) -> Result<String, Refused> {
     // The folder's name, never its path: the path says whose meetings and where.
     let named = folder
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
     info!(session = %named, "summary.started");
-    let transcript = fs::read_to_string(folder.join("transcript.jsonl")).map_err(|error| {
+    fs::read_to_string(folder.join("transcript.jsonl")).map_err(|error| {
         Refused(
             format!("this session has no transcript to read ({error})"),
             Some("transcript.unusable"),
         )
-    })?;
+    })
+}
+
+fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Structure>) -> Result<(), Refused> {
+    // The making's start, for how long it took (D97): the minutes are written right after.
+    let began = Instant::now();
+    let transcript = transcript_of(folder)?;
     let segments = read_transcript(&transcript)?;
     // A context that is there and is not text is said: sent without it, the minutes would
     // claim a context they did not have.
@@ -240,11 +253,7 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     let requests: Vec<(&[Segment], String)> = parts.into_iter().map(|part| (part, asked_for(part))).collect();
     let characters: usize = requests.iter().map(|(_, asked)| asked.chars().count()).sum();
     let provider = provider.shaped(schema);
-    // Said before anything leaves, and after the address was read: where it goes, and how much.
-    let sending = json!({ "event": "sending", "host": provider.host(), "model": provider.model(), "characters": characters });
-    if writeln!(std::io::stdout(), "{sending}").is_err() {
-        return Err(Refused("nothing was sent: what is sent could not be said first".into(), None));
-    }
+    say_sending(&provider, characters)?;
     info!(host = %provider.host(), model, key = key.is_some(), characters, parts = requests.len(), "summary.sending");
     let finished = |answer: &str, usage: &serde_json::Value| {
         let cost = reported(&provider.host(), usage);

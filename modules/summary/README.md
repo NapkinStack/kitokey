@@ -91,6 +91,12 @@ longer than its window without a word; it says how many tokens it read. Fewer th
 bytes of the request, or exactly what its cut keeps (Ollama 0.40.16 keeps
 `num_ctx - (num_ctx - 4) / 2`), is refused as a meeting left partly out.
 
+Ollama also computes some models online, for a request sent to this computer's own address
+([docs.ollama.com/cloud](https://docs.ollama.com/cloud)). At such an address, key or not, it is asked `POST /api/show` before
+anything is sent, and a model it does not say is here is refused: one that names `remote_model` or `remote_host`, or whose
+file has no format. Ollama 0.40.25 gives neither field for an online model it was never asked to install, and
+`gguf` for one on this computer (read 2026-12-24). A server that does not say it is Ollama is asked as before.
+
 An engine is waited for as long as it works, whatever the computer: the minutes are asked in
 pieces, and it is given up only when 600 s bring nothing and it no longer answers `GET /models`
 either. Kitokey's own sends a comment every 30 s while it reads (llama.cpp b12774,

@@ -5,7 +5,7 @@ mod common;
 
 use std::{fs, path::Path, process::Output};
 
-use common::{MINUTES, answering, answering_natively_having_read, logged, ollama, program, provider, providing};
+use common::{MINUTES, ONLINE, answering, answering_natively_having_read, logged, ollama, ollama_showing, program, provider, providing};
 
 const TRANSCRIPT: &str = concat!(
     r#"{"type": "header", "contract": "transcript/v1", "engine": "an-engine", "model": "a-model", "language": "fr", "context": null}"#,
@@ -160,6 +160,29 @@ fn an_ollama_that_read_only_part_of_the_request_writes_no_minutes_and_says_so() 
         fs::read_to_string(folder.path().join("minutes.md")).unwrap(),
         "the minutes that were there\n"
     );
+}
+
+/// `sending` says `local`, and so would the minutes: neither is said of a meeting an online service would have read.
+#[test]
+fn a_model_ollama_computes_online_is_refused_before_anything_is_said_to_be_sent() {
+    for minutes in [true, false] {
+        let folder = session(None);
+        let (address, received) = ollama_showing(("200 OK", ONLINE), vec![("200 OK", answering(MINUTES, "stop"))]);
+        let output = if minutes {
+            run(folder.path(), &address, None)
+        } else {
+            tested(&address, None)
+        };
+        let (out, err) = said(&output);
+        assert_eq!(out, "{\"code\":\"settings.invalid\",\"event\":\"failed\"}\n");
+        assert!(
+            !output.status.success() && err.contains("computed online") && err.trim().lines().count() == 1,
+            "{err}"
+        );
+        let bodies: Vec<String> = received.try_iter().map(|(_, body)| body).collect();
+        assert_eq!(bodies, ["", r#"{"model":"a-model"}"#], "minutes: {minutes}");
+        assert!(!folder.path().join("minutes.md").exists());
+    }
 }
 
 #[test]
