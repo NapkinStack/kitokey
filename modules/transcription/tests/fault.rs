@@ -32,6 +32,7 @@ fn faulted(fault: &str) -> Output {
 /// The fields of the one line a fault leaves: its kind, code, module and offset.
 fn said(output: &Output) -> [String; 4] {
     let err = String::from_utf8_lossy(&output.stderr);
+    assert!(err.ends_with('\n'), "the line is not ended: {err}");
     let lines: Vec<_> = err.lines().filter(|line| !line.is_empty()).collect();
     let [line] = lines[..] else {
         panic!("one line was expected: {err}")
@@ -72,6 +73,9 @@ fn provoked() {
     match fault.as_str() {
         "memory" => unsafe { wrong_address() },
         "abort" => unsafe { engine_aborts() },
+        "check" => unsafe { engine_checks() },
+        #[cfg(unix)]
+        "uncaught" => unsafe { exception_uncaught() },
         "thread" => std::thread::spawn(|| unsafe { wrong_address() }).join().unwrap(),
         "none" => {}
         other => panic!("no such fault: {other}"),
@@ -92,6 +96,23 @@ unsafe fn engine_aborts() {
         fn abort() -> !;
     }
     unsafe { abort() }
+}
+
+/// Aborts as whisper.cpp does when a check of its own fails.
+#[inline(never)]
+unsafe fn engine_checks() {
+    unsafe { whisper_rs::whisper_rs_sys::ggml_abort(c"zirconium-perroquet.cpp".as_ptr(), 1, c"zirconium-perroquet".as_ptr()) }
+}
+
+/// Ends as C++ does on an exception nobody caught.
+#[cfg(unix)]
+#[inline(never)]
+unsafe fn exception_uncaught() {
+    unsafe extern "C" {
+        #[link_name = "_ZSt9terminatev"]
+        fn terminate() -> !;
+    }
+    unsafe { terminate() }
 }
 
 /// Whether an offset lies in a function of this program, where the fault was made.
@@ -128,11 +149,19 @@ fn a_wrong_address_is_said_with_its_module_and_offset() {
 
 #[test]
 fn an_abort_is_said_where_it_was_asked_not_in_the_systems_library() {
-    let output = faulted("abort");
-    let [kind, _code, module, offset] = said(&output);
-    assert_eq!((kind.as_str(), module), ("abort", this()));
-    assert!(within(&offset, engine_aborts), "{offset} is not in the function that aborted");
-    aborted(output.status);
+    let aborts: &[(&str, unsafe fn())] = &[
+        ("abort", engine_aborts),
+        ("check", engine_checks),
+        #[cfg(unix)]
+        ("uncaught", exception_uncaught),
+    ];
+    for (fault, function) in aborts {
+        let output = faulted(fault);
+        let [kind, _code, module, offset] = said(&output);
+        assert_eq!((kind.as_str(), module), ("abort", this()), "{fault}");
+        assert!(within(&offset, *function), "{fault}: {offset} is not in the function that aborted");
+        aborted(output.status);
+    }
 }
 
 /// How a program that aborts ends, watched or not.

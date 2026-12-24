@@ -1,7 +1,9 @@
 //! What a native fault leaves (D267, ADR-0026): when an engine written in C++, or a graphics driver,
 //! stops the program on a wrong address or an abort, one line on the error stream says where —
 //!
-//!     kitokey-fault: 1 kind=memory code=0xb module=libvulkan_radeon.so offset=0x1f3a2
+//! ```text
+//! kitokey-fault: 1 kind=memory code=0xb module=libvulkan_radeon.so offset=0x1f3a2
+//! ```
 //!
 //! — then the program ends as it would have. No memory is written anywhere: it may hold a meeting.
 //! The shell reads that line; `1` is its form's number, `?` what could not be told. `kind` is the
@@ -164,8 +166,8 @@ mod tests {
     #[test]
     fn a_module_is_a_files_name_without_its_folder_a_space_or_a_letter_that_is_not_ascii() {
         for (path, name) in [
-            ("/home/zirconium/lib/libggml.so.1", "libggml.so.1"),
-            (r"C:\Users\zirconium\Kitokey\kitokey-voices.exe", "kitokey-voices.exe"),
+            ("/opt/zirconium/lib/libggml.so.1", "libggml.so.1"),
+            (r"D:\zirconium\Kitokey\kitokey-voices.exe", "kitokey-voices.exe"),
             ("/opt/a driver é.so", "a_driver___.so"),
             ("alone", "alone"),
         ] {
