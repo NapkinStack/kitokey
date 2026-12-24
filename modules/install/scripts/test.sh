@@ -78,6 +78,12 @@ check("nor is the folder Launchpad draws at random to build in (#1880)", got == 
 got = named("linux", SHELL + DRAWN + b"kitokey-absent\0", BESIDE)
 check("a program the package does not hold is still refused there, and it alone is named (#1880)",
       got[0] == 1 and "names kitokey-absent, " in got[1], got)
+got = named("linux", SHELL + b"/build/kitokey-k.2_G/src/main.rs\0", BESIDE)
+check("a folder's name may hold a dot or an underscore (#1880)", got == (0, ""), got)
+got = named("linux", SHELL + b"//127.0.0.1/kitokey-absent\0", BESIDE)
+check("a name after a slash, with none behind it, is no folder: refused (#1880)", got[0] == 1 and "names kitokey-absent, " in got[1], got)
+got = named("linux", SHELL + b"kitokey-absent/said\0", BESIDE)
+check("nor is a name before a slash, with none in front of it: refused (#1880)", got[0] == 1 and "names kitokey-absent, " in got[1], got)
 # What main's builds alone hold: the address of the worker that signs downloads (KITOKEY_SIGNER_URL), here invented.
 got = named("linux", SHELL + b"https://kitokey-signer.invented.workers.devlistening\0", BESIDE)
 check("the signing worker's address, which main's builds alone hold, is no program", got == (0, ""), got)
@@ -885,6 +891,14 @@ unwatched = [path for path in taken + ["modules/install/MANIFEST.yaml"] + versio
              if path not in watched and f"{path}/**" not in watched and not any(w.endswith("/**") and path.startswith(w[:-2]) for w in watched)]
 check("a pull request changing a file the PPA's recipe uses, or the version, builds the package (#1880)",
       len(taken) >= 7 and versions and not unwatched, (taken, versions, unwatched))
+built = ["modules/*/MANIFEST.yaml", "modules/*/scripts/release.sh", "modules/**/scripts/fetch*.sh", "modules/**/Cargo.lock",
+         "modules/**/Cargo.toml", "modules/**/build.rs", ".github/workflows/ppa.yml"]
+check("so does one changing how a module inside is built, or this workflow (#1880)", set(built) <= set(watched), set(built) - set(watched))
+ppa_build = text(os.path.join(ppa, "build.sh"))
+drawn = re.search(r"^drawn=(\S+)$", ppa_build, re.M)
+check("the pull request's build is in a folder named as Launchpad draws it (#1880)",
+      drawn and re.fullmatch(r"/build/kitokey-[a-z]+[A-Z][A-Za-z0-9]*", drawn[1]) and "\ntree=$drawn/" in ppa_build
+      and '-w "$tree" ' in ppa_build and "/build/kitokey " not in ppa_build, drawn and drawn[0])
 ppa_scripts = [f for f in os.listdir(os.path.join(ppa, "debian")) if f in ("preinst", "postinst", "prerm", "postrm", "triggers")] if os.path.isdir(os.path.join(ppa, "debian")) else ["no ppa/debian"]
 check("no maintainer script in the PPA's package either", not ppa_scripts, ppa_scripts)
 # What the e2e judges a request's length by (#1805): never under Qwen3's own count, nor so far over that a request
