@@ -102,7 +102,7 @@ read, an output that closed, and a provider that sends the key back in its answe
 | `answer.not_minutes` | The provider answered, and what it wrote is not minutes (`minutes/v1`) | Try again, or choose another model |
 | `transcript.unusable` | The session has no transcript this version reads | Make the transcript again |
 | `transcript.no_speech` | The transcript holds no speech: there is nothing to write minutes of | Nothing: check the recording |
-| `settings.invalid` | The address, the model's name or the key cannot be used as given; the address is one of this computer and Ollama, which answers there, computes this model online; for names, the address is not one of this computer | Correct them where they were chosen; an online service is chosen by its own address |
+| `settings.invalid` | The address, the model's name or the key cannot be used as given; for names, the address is not one of this computer | Correct them where they were chosen |
 | `minutes.unwritable` | The minutes could not be written in the session's folder | Free space, or check the folder |
 
 A consumer reads a code this page does not list as no code: a later code is added here, never

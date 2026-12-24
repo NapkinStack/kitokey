@@ -83,9 +83,8 @@ def test_the_page_tells_a_meeting_that_names_nobody_from_one_that_could_not_be_a
     assert "for names, an answer that is not in the form asked" in code("provider.failed")
 
 
-def test_what_is_computed_elsewhere_is_a_setting_to_correct():
+def test_an_address_elsewhere_is_a_setting_to_correct():
     assert "for names, the address is not one of this computer" in code("settings.invalid")
-    assert "Ollama, which answers there, computes this model online" in code("settings.invalid")
 
 
 def test_the_names_proposed_are_never_in_the_log():
