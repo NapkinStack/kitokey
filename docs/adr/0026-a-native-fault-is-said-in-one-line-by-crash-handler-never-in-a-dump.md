@@ -104,13 +104,28 @@ that do only that. What is left to us is small and tested.
 | libc | 0.2 | MIT or Apache-2.0 | The system's calls, Linux and macOS | not read |
 | mach2 | 0.6 | BSD-2-Clause, MIT or Apache-2.0 | The same, macOS | not read |
 
-Each can be used in a GPL-3.0 program; their texts are in both `THIRD-PARTY-NOTICES.html`.
+Each can be used in a GPL-3.0 program; their texts are in both `THIRD-PARTY-NOTICES.html`, but for ash's, in the
+transcription's alone: the voices do not ship it.
 
 - **ash links nothing by itself**: its features `linked` and `loaded` are off. It is given the `vkGetInstanceProcAddr`
   whisper.cpp's build already links, delayed on Windows (`src/loader.rs`). It is asked only once whisper.cpp says it runs
   on the card, and `vkCreateInstance` is looked for before ash is, since ash stops the program on a function that is missing.
 - **On a Mac** the driver is Metal, a part of the system: its version is the system's.
 - **What cannot be told is `?`**, two cards of one name with two drivers included: never a guess.
+
+**The system is given no memory either** (the coordinator, 2026-12-24: the criterion is read in its strong sense). What each
+system keeps by itself of a program that stopped:
+
+| System | By default | What is done |
+|---|---|---|
+| Linux | The kernel hands the memory to systemd-coredump or Apport, which keep it | `PR_SET_DUMPABLE` at 0 when each program starts, before a model is loaded: the kernel stops before it calls them ([`coredump_skip`](https://github.com/torvalds/linux/blob/v6.17/fs/coredump.c)). Measured with systemd-coredump: nothing kept, the same signal. Apport: read in its source, not run |
+| Windows | No local dump: [`LocalDumps`](https://learn.microsoft.com/en-us/windows/win32/wer/collecting-user-mode-dumps) « is not enabled by default ». Windows Error Reporting may send one: none at the *Required* level of diagnostic data, the default; at *Optional*, chosen by the person, the memory, « which may unintentionally contain user content » ([Microsoft](https://learn.microsoft.com/en-us/windows/privacy/configure-windows-diagnostic-data-in-your-organization)) | Nothing: said here |
+| macOS | Not verified: Apple's page on what a crash report holds could not be read | Nothing: said here |
+
+*(all read 2026-12-24)* A limit of 0 on the size of a dump (`RLIMIT_CORE`) was tried and left out: the kernel does not enforce
+it for a dump handed to a program (`core(5)`). systemd-coredump follows it; [Apport](https://github.com/canonical/apport/blob/main/data/apport)
+puts the memory in its report whatever it is. The price of `PR_SET_DUMPABLE`: a debugger attaches to either
+program, once it runs, only with the administrator's rights.
 
 ### Deviation from the convention
 
@@ -138,6 +153,9 @@ system alone.
 **Negative and accepted debt:**
 
 - A module and an offset are not a function's name: a command finds it from the version's symbols (D262).
+- Two sentences that are not ours may stand beside the line, as before it: glibc's on a damaged heap (« free(): invalid
+  size »), before; Rust's on a full stack, after. Neither holds a word of the meeting. The shell looks for the line by its
+  name, never for the last one (D261).
 - An abort's caller is found by the unwinder, which the list of calls a signal's handler may make does not hold: used for an
   abort alone, which the program asked for itself, never for a wrong address.
 - Not seen yet: a real card through the whole program; on Windows and macOS, only the types are checked until CI runs the tests.

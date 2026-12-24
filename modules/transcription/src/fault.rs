@@ -5,7 +5,8 @@
 //! kitokey-fault: 1 kind=memory code=0xb module=libvulkan_radeon.so offset=0x1f3a2
 //! ```
 //!
-//! — then the program ends as it would have. No memory is written anywhere: it may hold a meeting.
+//! — then the program ends as it would have. No memory is written anywhere: it may hold a meeting. On Linux the
+//! system, too, is given none; what Windows and macOS keep of a program that stopped is ADR-0026's to say.
 //! The shell reads that line; `1` is its form's number, `?` what could not be told. `kind` is the
 //! same on the three systems — `memory`, `abort`, `instruction`, `arithmetic`, `trap`, `other` —,
 //! `code` the system's own: a signal, a Windows exception, a Mach exception. A module is a file's

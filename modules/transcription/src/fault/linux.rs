@@ -13,6 +13,12 @@ pub fn prepare() {
         #[link_name = "_ZSt13set_terminatePFvvE"]
         fn set_terminate(handler: extern "C" fn()) -> *const c_void;
     }
+    // The kernel gives this program's memory to nobody, a file or systemd-coredump and Apport: it may hold a meeting.
+    // A limit of 0 (`RLIMIT_CORE`) leaves the choice to the program that receives it, and Apport keeps it.
+    // SAFETY: an attribute of this program's own.
+    if unsafe { libc::prctl(libc::PR_SET_DUMPABLE, 0) } != 0 {
+        tracing::warn!("fault.memory_not_withheld");
+    }
     // An exception of C++ nobody caught is an abort, without the library's sentence, which may name a file.
     // SAFETY: the function given lives as long as the program.
     unsafe { set_terminate(uncaught) };

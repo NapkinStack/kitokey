@@ -35,4 +35,6 @@ fn a_signal_that_stops_the_voices_program_is_said_in_one_line() {
     assert!(line.starts_with("kitokey-fault: 1 kind=abort code=0x6 module="), "{line}");
     assert!(!line.contains("zirconium") && !line.contains('/'), "{line}");
     assert_eq!(output.status.signal(), Some(6));
+    #[cfg(target_os = "linux")]
+    assert!(!output.status.core_dumped(), "the system took the program's memory");
 }
