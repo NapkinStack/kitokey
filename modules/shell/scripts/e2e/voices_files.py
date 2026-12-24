@@ -38,8 +38,10 @@ lines = [json.loads(line) for line in (folder / "transcript.jsonl").read_text().
 made = next(line["made"] for line in lines if line["type"] == "complete")
 told = [{"track": "remote", "start": line["start"], "voice": "1"} for line in lines if line.get("track") == "remote"]
 kept = json.loads((folder / "voices.json").read_text())
-(folder / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": kept["hint"], "aligned_on": made, "engine": "e",
-                                                "model": "m", "made": made, "told": told}))
+# Beside, then renamed, as the program does: never read half written.
+(folder / "voices.json.part").write_text(json.dumps({"contract": "voices/v1", "hint": kept["hint"], "aligned_on": made, "engine": "e",
+                                                     "model": "m", "made": made, "told": told}))
+(folder / "voices.json.part").replace(folder / "voices.json")
 said("ended")
 """
 )

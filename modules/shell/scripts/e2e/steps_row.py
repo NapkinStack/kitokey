@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, contrast, layout_audit, shot_themed
 from e2e.meeting_page import VOICES
 from e2e.page import press
@@ -35,6 +36,13 @@ DRAWN = ("const m = document.getElementById('making'), box = (e) => e.getBoundin
          "  out: [...m.querySelectorAll('*')].filter((e) => e.getClientRects().length && box(e).right > box(m).right + 0.5).length,"
          "  sides: [...m.querySelectorAll('.stage + .stage')].map((s) => { const b = getComputedStyle(s, '::before');"
          "   return ['Top', 'Right', 'Bottom', 'Left'].filter((side) => parseFloat(b[`border${side}Width`]) > 0).length; })}")
+# The row that has the focus: its name, then its ring as computed, and that ring against the card inside it and the page outside.
+FOCUSED = ("const m = document.activeElement, s = getComputedStyle(m), probe = document.createElement('i'); probe.style.color = 'var(--color-accent)';"
+           " document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove();"
+           " const ground = (e) => { for (let x = e; x; x = x.parentElement) { const b = getComputedStyle(x).backgroundColor;"
+           "  if (b !== 'rgba(0, 0, 0, 0)' && b !== 'transparent') return b; } return 'rgb(255, 255, 255)'; };"
+           " const named = (m.getAttribute('aria-labelledby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ').trim();"
+           " return {id: m.id, name: named, ring: [s.outlineStyle, s.outlineWidth, s.outlineOffset, s.outlineColor === accent], colours: [s.outlineColor, ground(m), ground(m.parentElement)]}")
 MOVING = ("const m = document.getElementById('making');"
           " return document.getAnimations().filter((a) => a.effect?.target && m.contains(a.effect.target)).length")
 VOICES_FILES = ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx")
@@ -169,13 +177,20 @@ def steps_no_longer_matching(now: dt.datetime) -> None:
                     (models / name).write_bytes(b"\0" * 16)
                 wait_for(browser, lambda b: (row(b) or {}).get("tone") == "stale" and not b.find_elements(By.ID, "voices-fetch"), 10)
                 waits_for_voices.touch()
+                # By the keyboard, whose focus is ringed.
                 browser.execute_script("document.getElementById('step-again-voices')?.focus()")
-                again(browser, "voices")
+                ActionChains(browser).send_keys(Keys.ENTER).perform()
                 runs = wait_for(browser, lambda b: (row(b) or {}).get("busy") == "true", 10)
                 time.sleep(2)
                 got = [browser.execute_script("return document.activeElement.id"), [s[0] for s in (row(browser) or {"steps": []})["steps"]]]
                 check(f"{short}: the voices told again on the press: the row that says them running has the focus (WCAG 2.2 SC 2.4.3, D101, D263)",
                       runs and got == ["making", ["done", "running", "done"]], [runs, got])
+                held = browser.execute_script(FOCUSED)
+                ratios = [round(contrast(rgb(held["colours"][0]), rgb(ground)), 2) for ground in held["colours"][1:]]
+                check(f"{short}, {theme}: that row has the design system's ring, 3:1 at least on the card and on the page (D162, WCAG 2.2 SC 1.4.11, 2.4.7)",
+                      held["id"] == "making" and held["ring"] == ["solid", "2px", "-2px", True] and min(ratios) >= 3, [held, ratios])
+                check(f"{short}: that row is named by the step it says (WCAG 2.2 SC 4.1.2)",
+                      held["name"] != "" and held["name"] == (row(browser) or {}).get("says"), [held["name"], row(browser)])
                 violations = axe_violations(browser)
                 check(f"{short}, {theme}: the voices running, the row focused, axe finds no violation of WCAG 2.2 A and AA", violations == [], violations)
                 shot_themed(browser, f"d263-voices-running-{short}-{theme}", theme)
