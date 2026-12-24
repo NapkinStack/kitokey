@@ -10,7 +10,16 @@ function sectionsSaid(body, words) {
   }
 }
 
-function minutesCard(read, words, session, transcript, onPage, previous, otherVersion = false) {
+// Why a summary no longer matches the transcript shown, for the row of steps (D263): made on another version of it
+// (#1070), or before its last correction (D62); null, it does.
+function minutesStale(read, transcript, otherVersion) {
+  if (read.state !== "present") return null;
+  if (otherVersion) return "version";
+  const corrected = transcript.state === "present" ? Math.max(0, ...transcript.segments.map((segment) => Date.parse(segment.edited ?? "") || 0)) : 0;
+  return corrected > (Date.parse(read.made ?? "") || 0) ? "corrected" : null;
+}
+
+function minutesCard(read, words, session, transcript, onPage, previous) {
   const card = element("article", "card minutes");
   // Its title, and Refaire… beside it: the state below them never sits under a button.
   const top = element("div", "top");
@@ -98,30 +107,6 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   const written = element("p", "note", words.minutes_ai);
   written.id = "minutes-ai";
   card.append(written);
-  // Made on the other version of the transcript, not the one shown (#1070): said, never passed off as its own.
-  if (otherVersion) {
-    const other = element("p", "note", words.minutes_other_version);
-    other.id = "minutes-other-version";
-    card.append(other);
-  }
-  // The transcript corrected after they were written (D62): said, and made again only on a click.
-  const corrected = transcript.state === "present" ? Math.max(0, ...transcript.segments.map((segment) => Date.parse(segment.edited ?? "") || 0)) : 0;
-  if (corrected > (Date.parse(read.made ?? "") || 0)) {
-    const since = element("div", "corrected-since");
-    since.id = "corrected-since";
-    const again = element("button", "button secondary", words.redo_corrections);
-    again.type = "button";
-    again.id = "redo-corrections";
-    again.addEventListener("click", async () => {
-      waiting(again, true);
-      await window.__TAURI__.core.invoke("minutes_redo", { name: nameOf(session), provider: null, model: null }).catch((why) => {
-        since.append(element("p", "note warn", fill(words.not_saved, why)));
-      });
-      readMakings();
-    });
-    since.append(element("p", "note", words.corrected_since), again);
-    card.append(since);
-  }
   // The minutes as written, rendered by the shell: raw HTML in them is text there, a link its words.
   const body = element("div", "body");
   body.innerHTML = read.body;

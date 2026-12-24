@@ -359,8 +359,6 @@ select:hover { border-color: var(--edge); }
 .lines .edit:hover { background: var(--raised); color: var(--ink); }
 .lines .edited { margin-left: 8px; font-size: 12px; color: var(--soft); }
 .lines .correcting { width: 100%; min-height: 32px; padding: 4px 8px; border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; }
-.corrected-since { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 4px 0 8px; }
-.corrected-since .note { margin: 0; }
 .maker, .make-with { font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
 .minutes > .button.primary, .transcript > .button.primary { align-self: flex-start; }
 /* The first summary's offer (D227): its words small, at the text's edge, on one line at 420 px, clear of the toast (D161). */
@@ -521,18 +519,16 @@ body.small-window .check-sound::backdrop { background: transparent; }
 .making-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-md); background: var(--raised); }
 .making-state .what { font-weight: 600; }
 .making-state .by { color: var(--soft); font-size: 14px; }
-.making-state.failed { background: transparent; border: 1px solid var(--edge); }
-.making-state .detail { flex-basis: 100%; color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
+#making .detail { flex-basis: 100%; color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
 /* D165: Settings' model, its caption on a line of its own under the button, the button at the row's end — the box
    the fetch is measured in moves with no word around it. */
 #model-state { flex-wrap: wrap; }
 /* D165: a row of Settings' list holds its button at its top, never centred — the bytes said under its progress make the
    row taller, and a centred button moved up 6 px as its fetch began (green6 at 7c7d467c). */
 #settings .offered > .row { align-items: flex-start; }
-.making-state.failed .what { color: var(--ink); font-weight: 600; }
 @keyframes travel { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
-/* D92, D153, D232: a meeting's making, the design system's progress card (components.css's `.progress`): its task line —
-   the step running, what is left, « Annuler » at its end —, then its steps, each named with its state. */
+/* D92, D153, D232, D263: a meeting's steps, the design system's progress card (components.css's `.progress`): its task line
+   — the step running, what is left, « Annuler » at its end, or what no longer matches —, then the row of its steps. */
 #making .task { flex-wrap: wrap; }
 #making .cancel { margin-left: auto; }
 /* D202 (PDR-0011 4, D201's board 1-2): the question after a call, a card under the making — its legend, its hint, the

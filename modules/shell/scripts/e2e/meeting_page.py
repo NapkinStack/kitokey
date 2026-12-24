@@ -80,7 +80,7 @@ def steps_named(now: dt.datetime) -> None:
         (models / name).write_bytes(b"\0" * 16)
     probe = ("const m = document.getElementById('making'); if (!m || !m.getClientRects().length) return null;"
              " const t = m.querySelector('.task'), l = m.querySelector('.left'), c = document.getElementById('making-cancel');"
-             " const own = (e) => e ? [...e.querySelectorAll('svg')].filter((g) => !g.closest('button')).map((g) => g.getAttribute('data-icon')) : null;"
+             " const own = (e) => e ? [...e.querySelectorAll('svg[data-icon]')].filter((g) => !g.closest('button')).map((g) => g.getAttribute('data-icon')) : null;"
              " return {step: document.getElementById('making-step')?.textContent ?? null, icons: own(t),"
              "  left: l && l.getClientRects().length ? l.textContent : '', cancel: !!c && !!t && t.contains(c) && c.getClientRects().length > 0,"
              "  steps: [...m.querySelectorAll('ol.steps > li.stage')].map((s) => [s.dataset.step, s.dataset.state,"
@@ -89,15 +89,16 @@ def steps_named(now: dt.datetime) -> None:
              "  logo: !!m.querySelector('.wait-mark'), clock: !!m.querySelector('.by'), bars: !!m.querySelector('.bars')}")
     colours = ("const ground = (e) => { for (let x = e; x; x = x.parentElement) { const b = getComputedStyle(x).backgroundColor;"
                "  if (b !== 'rgba(0, 0, 0, 0)' && b !== 'transparent') return b; } return 'rgb(255, 255, 255)'; };"
-               " return [...document.querySelectorAll('#making ol.steps > li.stage')].map((s) => [s.dataset.state, ground(s),"
-               "  ...[s.querySelector('.name'), s.querySelector('.state'), s.querySelector('svg')].map((e) => e ? getComputedStyle(e).color : null)])")
-    # #1770 c2: each step's ground and colour as computed, beside the tokens D218's screen 11 draws them with, resolved
-    # in the same theme by an element of the card.
+               " return [...document.querySelectorAll('#making ol.steps > li.stage')].map((s) => [s.dataset.state,"
+               "  ...['.name', '.state', '.disc > .glyph'].map((one) => s.querySelector(one)).map((e) => e ? [getComputedStyle(e).color, ground(e)] : null)])")
+    # #1770 c2: each step's grounds and colour as computed — its disc's, its tile's, its state's —, beside the tokens D247's
+    # board 12 draws them with, resolved in the same theme by an element of the card.
     painted = ("const tok = (v) => { const e = document.createElement('span'); e.style.color = 'var(' + v + ')';"
                " document.getElementById('making').append(e); const c = getComputedStyle(e).color; e.remove(); return c; };"
                " return {steps: [...document.querySelectorAll('#making ol.steps > li.stage')].map((s) => [s.dataset.state,"
-               "  getComputedStyle(s).backgroundColor, getComputedStyle(s).color]),"
-               " done: [tok('--color-success-ground'), tok('--color-success')], running: [tok('--color-tint'), tok('--color-accent')]}")
+               "  getComputedStyle(s.querySelector('.disc')).backgroundColor, getComputedStyle(s.querySelector('.tile')).backgroundColor,"
+               "  getComputedStyle(s.querySelector('.state')).color]),"
+               " done: [tok('--color-success'), 'rgba(0, 0, 0, 0)', tok('--color-success')], running: [tok('--color-surface'), tok('--color-tint'), tok('--color-accent')]}")
     rgb = lambda colour: [float(x) for x in re.findall(r"[\d.]+", colour)[:3]]
     states = lambda b: [s[1] for s in (b.execute_script(probe) or {}).get("steps", [])]
     gates = [WORK / name for name in ("gate-hearing", "gate-minutes", "gate-voices")]
@@ -148,14 +149,14 @@ def steps_named(now: dt.datetime) -> None:
                                                 ["voices", "running", names[1], running, ["audio-lines"]],
                                                 ["minutes", "running", names[2], running, ["notebook-pen"]]]
                       and got["step"] == said["writing"] and got["icons"] == ["notebook-pen"] and got["cancel"], got)
-                seen = [(state, round(min(contrast(rgb(c), rgb(behind)) for c in (name, word, glyph) if c), 2))
-                        for state, behind, name, word, glyph in browser.execute_script(colours)]
+                seen = [(state, round(min(contrast(rgb(c), rgb(behind)) for c, behind in parts), 2))
+                        for state, *parts in browser.execute_script(colours) if all(parts)]
                 check(f"{short}, {theme}: each step's name, state and pictogram at 4.5:1 at least on its ground (WCAG 2.2 SC 1.4.3, 1.4.11)",
                       len(seen) == 3 and all(ratio >= 4.5 for _, ratio in seen), seen)
                 print(f"        {short}, {theme}, measured: {seen}")
                 tint = browser.execute_script(painted)
-                check(f"{short}, {theme}: a step done drawn on the success ground in the success colour, a step running on the tint"
-                      " in the accent, as D218's screen 11 draws them (#1770 c2)",
+                check(f"{short}, {theme}: a step done a disc in the success colour, a step running a tile on the tint,"
+                      " its state in the accent, as D247's board 12 draws them (#1770 c2, D263)",
                       tint["done"][0] != tint["running"][0]
                       and [s[1:] for s in tint["steps"] if s[0] == "done"] == [tint["done"]]
                       and [s[1:] for s in tint["steps"] if s[0] == "running"] == [tint["running"]] * 2, tint)
@@ -173,17 +174,18 @@ def steps_named(now: dt.datetime) -> None:
                       and got["step"] == said["telling"] and got["icons"] == ["audio-lines"] and not got["cancel"], got)
                 gates[2].unlink()
                 gone = wait_for(browser, lambda b: b.execute_script(probe) is None, 15)
-                check(f"{short}, {theme}: its voices told apart, the card gone (D232)", gone, browser.execute_script(probe))
+                check(f"{short}, {theme}: its voices told apart, everything matching, the card gone once it said so (D232, D263)", gone, browser.execute_script(probe))
                 # #1770 w9: the number given once the transcript is written, the voices step starts at once, never said
                 # « next » before: the card shows it running, after its transcript done.
                 gates[2].touch()
                 browser.execute_script("window.__TAURI__.core.invoke('voices_given', {name: arguments[0], hint: 3})", meeting.name)
-                given = wait_for(browser, lambda b: states(b) == ["done", "running"], 15)
+                given = wait_for(browser, lambda b: states(b) == ["done", "running", "done"], 15)
                 got = browser.execute_script(probe)
                 check(f"{short}, {theme}: the number given after its transcript is written, the voices step starts at once:"
                       f" « {names[0]} {done[0]} » with a check, « {names[1]} {running} »; the task line the voices', no « Annuler » (#1770 w9)",
                       given and got["steps"] == [["transcript", "done", names[0], done[0], ["check"]],
-                                                 ["voices", "running", names[1], running, ["audio-lines"]]]
+                                                 ["voices", "running", names[1], running, ["audio-lines"]],
+                                                 ["minutes", "done", names[2], done[2], ["check"]]]
                       and got["step"] == said["telling"] and got["icons"] == ["audio-lines"] and not got["cancel"], got)
                 gates[2].unlink()
                 wait_for(browser, lambda b: b.execute_script(probe) is None, 15)
@@ -196,21 +198,21 @@ def steps_named(now: dt.datetime) -> None:
                 browser.execute_script("window.__TAURI__.core.invoke('transcript_asked', {name: arguments[0]})", meeting.name)
                 wait_for(browser, lambda b: (b.execute_script(probe) or {}).get("step") == said["hearing"], 10)
                 gates[0].unlink()
-                seen = []
+                seen, after = [], "failed"
                 def ended(b):
                     got = b.execute_script(probe) or {}
                     seen.append([s[:2] for s in got.get("steps", [])])
-                    return got.get("steps") is not None and [s[:2] for s in got["steps"]] == [["transcript", "done"], ["minutes", "running"]]
+                    return got.get("steps") is not None and [s[:2] for s in got["steps"]] == [["transcript", "done"], ["voices", after], ["minutes", "running"]]
                 left = wait_for(browser, ended, 15)
                 voices_seen = sorted({state for steps in seen for step, state in steps if step == "voices"})
                 got = browser.execute_script(probe)
                 check(f"{short}, {theme}: a voices step that fails while the summary is written is never « {names[1]} {done[1]} » nor"
-                      " checked: it leaves the card, the summary still running (#1770 F1)",
+                      " checked: it says it failed, the summary still running (#1770 F1, D263)",
                       left and "done" not in voices_seen
                       and not any("check" in (s[4] or []) for s in got["steps"] if s[0] == "voices"), {"voices": voices_seen, "now": got})
                 # #1795: the voices' files not on disk, nothing fetches them: no voices step follows, none is promised.
                 gates[1].unlink()
-                wait_for(browser, lambda b: b.execute_script(probe) is None, 15)
+                wait_for(browser, lambda b: states(b) == ["done", "failed", "done"], 15)
                 (WORK / "fail-voices").unlink()
                 (meeting / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": 2}) + "\n")
                 for name in ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"):
@@ -219,11 +221,11 @@ def steps_named(now: dt.datetime) -> None:
                 gates[1].touch()
                 browser.execute_script("window.__TAURI__.core.invoke('transcript_asked', {name: arguments[0]})", meeting.name)
                 wait_for(browser, lambda b: (b.execute_script(probe) or {}).get("step") == said["hearing"], 10)
-                seen = [[s[:2] for s in (browser.execute_script(probe) or {}).get("steps", [])]]
+                seen, after = [[s[:2] for s in (browser.execute_script(probe) or {}).get("steps", [])]], "todo"
                 gates[0].unlink()
                 left = wait_for(browser, ended, 20)
-                check(f"{short}, {theme}: the voices' files not on this computer, the card names the transcript and the summary alone,"
-                      f" never « {names[1]} » (#1795)", left and seen[0] and not any(step == "voices" for steps in seen for step, _ in steps),
+                check(f"{short}, {theme}: the voices' files not on this computer, « {names[1]} » stays to do, never said to follow"
+                      f" nor running (#1795, D263)", left and seen[0] and {state for steps in seen for step, state in steps if step == "voices"} == {"todo"},
                       {"seen": seen[-3:], "now": browser.execute_script(probe)})
             finally:
                 for gate in gates:
@@ -264,9 +266,9 @@ def page_one_bar(now: dt.datetime) -> None:
            " cancel: !!c && m.contains(c) && c.getClientRects().length > 0,"
            " cards: [...document.querySelectorAll('.making-state.making')].filter(e => e.getClientRects().length).length}")
     gates = [WORK / "gate-hearing", WORK / "gate-minutes"]
-    for language, short, theme, hearing, writing in (
-        ("fr_FR.UTF-8", "fr", "light", "Transcription en cours", "Rédaction du compte rendu"),
-        ("en_US.UTF-8", "en", "dark", "Transcribing", "Writing summary"),
+    for language, short, theme, hearing, writing, ready in (
+        ("fr_FR.UTF-8", "fr", "light", "Transcription en cours", "Rédaction du compte rendu", "Tout est à jour."),
+        ("en_US.UTF-8", "en", "dark", "Transcribing", "Writing summary", "Everything is up to date."),
     ):
         meetings = WORK / f"one-bar-{short}"
         meeting = meetings / "2026-10-18_12-00"
@@ -283,9 +285,9 @@ def page_one_bar(now: dt.datetime) -> None:
                 browser.execute_script("window.__TAURI__.core.invoke('transcript_asked', {name: arguments[0]})", meeting.name)
                 first = wait_for(browser, lambda b: (b.execute_script(bar) or {}).get("step") == hearing, 10)
                 got = browser.execute_script(bar)
-                check(f"{short}: while its transcript is made, the page's card shows both steps, the transcript running, the summary next,"
+                check(f"{short}: while its transcript is made, the page's card shows every step, the transcript running, the voices to do, the summary next,"
                       " the step named in a polite live region, « Annuler » in it, no card's line of its own, no clock (D92, D232)",
-                      first and got["segments"] == ["running", "next"] and got["live"] == "polite" and got["cancel"] and got["cards"] == 0
+                      first and got["segments"] == ["running", "todo", "next"] and got["live"] == "polite" and got["cancel"] and got["cards"] == 0
                       and not got["clock"], got)
                 shot_themed(browser, f"d92-page-bar-{short}-{theme}", theme)
                 # The design system's progress card (D153, D232): padded, no border; « Annuler » a ghost button; no model id
@@ -315,7 +317,7 @@ def page_one_bar(now: dt.datetime) -> None:
                 got = browser.execute_script(bar)
                 browser.execute_script("window.restoreCore()")
                 check(f"{short}: between the two steps, as the shell says it, the bar stays: the summary's step, the transcript's part full (D92)",
-                      got is not None and got["step"] == writing and got["segments"] == ["done", "running"], got)
+                      got is not None and got["step"] == writing and got["segments"] == ["done", "todo", "running"], got)
                 wait_for(browser, lambda b: (b.execute_script(bar) or {}).get("step") == hearing, 5)
                 # The card a status, busy, not read whole on each change (ines on #1576); no logo (D232).
                 card = browser.execute_script("const m = document.getElementById('making');"
@@ -335,7 +337,7 @@ def page_one_bar(now: dt.datetime) -> None:
                 second = wait_for(browser, lambda b: (b.execute_script(bar) or {}).get("step") == writing, 15)
                 got = browser.execute_script(bar)
                 check(f"{short}: then its summary: the same card, the transcript done, the summary running, « Annuler » in it (D92, D232)",
-                      second and got["segments"] == ["done", "running"] and got["cancel"] and got["cards"] == 0 and not got["clock"], got)
+                      second and got["segments"] in (["done", "todo", "running"], ["done", "alone", "running"]) and got["cancel"] and got["cards"] == 0 and not got["clock"], got)
                 # Reached by the keyboard, « Annuler » stays the same node while its step runs: the bar's
                 # readings, two of them at least, never take its focus away (#938, ines' mutant I).
                 reached = browser.execute_script("const c = document.getElementById('making-cancel'); c.focus(); window.cancelNode = c; return document.activeElement === c")
@@ -400,19 +402,21 @@ def page_one_bar(now: dt.datetime) -> None:
                 tip = browser.execute_script(CANCEL_TIP)
                 check(f"{short}: « {cancel_name} » reached by the keyboard: its tooltip at once; Escape hides it, the focus kept (D165, WCAG 1.4.13)",
                       keyed and hidden and tip["focused"], [keyed, hidden, tip])
+                # Neither pointed nor focused: it would stay (D263).
+                browser.execute_script("document.activeElement?.blur()")
                 gates[1].unlink()
                 gone = wait_for(browser, lambda b: b.execute_script(bar) is None and (meeting / "minutes.md").is_file(), 15)
                 time.sleep(0.3)
                 seen = browser.execute_script("clearInterval(window.barTick); return window.barSeen")
                 # Never back: running, then done, for each part; the bar gone only at the end, once.
-                order = {"next": 0, "running": 1, "done": 2}
+                order = {"todo": 0, "next": 0, "running": 1, "done": 2, "alone": 2}
                 shown = [s for s in seen if s != "gone"]
                 parts = [[order[p] for p in s.split(",")] for s in shown]
                 forward = all(b >= a for x, y in zip(parts, parts[1:]) for a, b in zip(x, y))
                 first_gone = seen.index("gone") if "gone" in seen else len(seen)
                 ended = bool(shown) and all(s == "gone" for s in seen[first_gone:])
-                check(f"{short}: made, the bar is gone; it never moved back, nor went away between the two steps, the step said once each (D92)",
-                      gone and forward and ended and browser.execute_script("return window.barSaid") == [writing],
+                check(f"{short}: made, the bar is gone; it never moved back, nor went away between the two steps, the step said once each, then that everything is up to date (D92, D263)",
+                      gone and forward and ended and browser.execute_script("return window.barSaid") == [writing, ready],
                       [gone, sorted(set(seen)), browser.execute_script("return window.barSaid")])
                 busy = browser.execute_script("const m = document.getElementById('making'); return m && [m.getAttribute('role'), m.getAttribute('aria-busy')]")
                 check(f"{short}: made, the card a status no longer busy (D165)", busy == ["status", "false"], busy)
@@ -423,7 +427,7 @@ def page_one_bar(now: dt.datetime) -> None:
                 got = browser.execute_script(bar)
                 gates[1].unlink()
                 done = wait_for(browser, lambda b: b.execute_script(bar) is None, 15)
-                check(f"{short}: its summary made again alone: one part, running, then gone (D92)", alone and got["segments"] == ["running"] and done, got)
+                check(f"{short}: its summary made again alone: its step running, the transcript's done, then gone (D92, D263)", alone and got["segments"] == ["done", "alone", "running"] and done, got)
                 # Its transcript made again, its summary following (Refaire avec ce contexte): from its start, both
                 # parts — never a step that appears on the way (#938, ines' mutant L).
                 gates[0].touch()
@@ -432,8 +436,8 @@ def page_one_bar(now: dt.datetime) -> None:
                 got = browser.execute_script(bar)
                 gates[0].unlink()
                 done = wait_for(browser, lambda b: b.execute_script(bar) is None, 15)
-                check(f"{short}: its transcript made again, its summary following: both parts from its start, the summary next, then gone (D92)",
-                      again and got["segments"] == ["running", "next"] and done, got)
+                check(f"{short}: its transcript made again, its summary following: both steps from its start, the summary next, then gone (D92)",
+                      again and got["segments"] == ["running", "alone", "next"] and done, got)
             finally:
                 for gate in gates:
                     gate.unlink(missing_ok=True)
@@ -451,7 +455,7 @@ def page_one_bar(now: dt.datetime) -> None:
                 browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
                 wait_for(browser, lambda b: b.find_element(By.ID, "meeting").is_displayed(), 10)
                 browser.execute_script("window.__TAURI__.core.invoke('transcript_asked', {name: arguments[0]})", meeting.name)
-                shown = wait_for(browser, lambda b: (b.execute_script(bar) or {}).get("segments") == ["running", "next"], 10)
+                shown = wait_for(browser, lambda b: (b.execute_script(bar) or {}).get("segments") == ["running", "todo", "next"], 10)
                 still = browser.execute_script("return matchMedia('(prefers-reduced-motion: reduce)').matches")
                 moving = browser.execute_script("const m = document.getElementById('making');"
                                                 " return document.getAnimations().filter((a) => a.effect?.target && m.contains(a.effect.target)).length")
@@ -493,8 +497,8 @@ def page_one_bar(now: dt.datetime) -> None:
             got = browser.execute_script(bar)
             gates[0].unlink()
             done = wait_for(browser, lambda b: b.execute_script(bar) is None and (meeting / "transcript.jsonl").is_file(), 15)
-            check("fr: a transcript with no summary following: one part, running, then gone (D92)",
-                  heard and got["segments"] == ["running"] and done and not (meeting / "minutes.md").exists(), got)
+            check("fr: a transcript with no summary following: running, the others to do, never next, then gone (D92, D263)",
+                  heard and got["segments"] == ["running", "todo", "todo"] and done and not (meeting / "minutes.md").exists(), got)
         finally:
             gates[0].unlink(missing_ok=True)
 

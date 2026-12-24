@@ -569,9 +569,8 @@ pub(crate) struct Makings {
     /// number kept, the step on (D232, ADR-0023).
     voices: Vec<String>,
     voices_next: Vec<String>,
-    /// Among the meetings whose summary is written or waits for it, those whose voices step made its voices on this
-    /// very transcript: only they say it « done » (#1770 F1).
-    voices_told: Vec<String>,
+    /// The meetings whose voices were not told, until their step starts again (D263).
+    voices_failed: Vec<String>,
     /// How many times each meeting's voices were made since the start, or a service failed to tell them, by its name:
     /// its page drawn before shows it.
     voices_made: HashMap<String, u64>,
@@ -698,16 +697,6 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
         let writing = shell.writing_minutes.lock().unwrap();
         (writing.clone(), shell.minutes_by.lock().unwrap().clone())
     };
-    let voices_told = shell
-        .between
-        .lock()
-        .unwrap()
-        .iter()
-        .cloned()
-        .chain(writing.clone())
-        .filter(|folder| telling::told(folder))
-        .map(|folder| named(&folder))
-        .collect();
     let settings = shell.settings();
     let (voices_newer, voices_offer) = if voices_here().is_some() {
         // A service tells the voices: no newer model is offered beside it (D239).
@@ -754,7 +743,7 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .into_iter()
             .chain(shell.voices_coming.lock().unwrap().iter().map(|folder| named(folder)))
             .collect(),
-        voices_told,
+        voices_failed: shell.voices.failures().iter().map(|folder| named(folder)).collect(),
         voices_made: shell.voices.made().iter().map(|(folder, times)| (named(folder), *times)).collect(),
         voices_offer,
         voices_newer,

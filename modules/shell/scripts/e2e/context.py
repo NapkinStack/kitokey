@@ -411,11 +411,11 @@ def context_written(now: dt.datetime) -> None:
         (WORK / "fail-hearing").touch()
         try:
             press(browser, "context-redo")
-            failed = wait_for(browser, lambda b: b.find_elements(By.ID, "transcript-again"), 10)
+            failed = wait_for(browser, lambda b: b.find_elements(By.ID, "step-again-transcript"), 10)
         finally:
             (WORK / "fail-hearing").unlink()
-        retry_said = browser.execute_script("return document.getElementById('transcript-again')?.textContent ?? null")
-        check("the transcript's retry names what it starts: « Réessayer la transcription » (#933)", retry_said == "Réessayer la transcription", retry_said)
+        retry_said = browser.execute_script("const a = document.getElementById('step-again-transcript'); return a && [a.textContent, a.getAttribute('aria-label')]")
+        check("the transcript's retry names what it starts: « Réessayer la transcription » (#933)", retry_said == ["Réessayer", "Réessayer la transcription"], retry_said)
         check("failing, the transcript and the minutes made with the earlier context are put back",
               failed and ((meeting / "transcript.jsonl").read_text(), (meeting / "minutes.md").read_text()) == before
               and not list(meeting.glob("transcript-before-*")), sorted(p.name for p in meeting.iterdir()))

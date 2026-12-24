@@ -445,3 +445,57 @@ fn a_number_given_without_the_models_files_is_kept_and_starts_nothing() {
     thread::sleep(Duration::from_millis(300));
     assert!(runs(root.path()).is_empty());
 }
+
+/// D263: where a meeting's voices stand, from its files alone (`voices/v1`): told on this very transcript, told on
+/// another, still to tell, nobody to tell apart, or off in Settings.
+#[test]
+fn a_meetings_voices_say_where_they_stand_on_its_transcript() {
+    use telling::{Stage, stage};
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), None);
+    assert_eq!(stage(&folder, true), Stage::Todo, "no transcript whole yet");
+    assert_eq!(stage(&folder, false), Stage::Off);
+    meeting(root.path(), Some(MADE));
+    assert_eq!(stage(&folder, true), Stage::Todo, "the number not given");
+    telling::keep(&folder, 2).unwrap();
+    assert_eq!(stage(&folder, true), Stage::Todo, "given, not told yet: never no longer matching");
+    let _one = one_at_a_time();
+    let steps = program(root.path(), WRITES);
+    assert_eq!(end(&steps.written(&folder, &model(), true).unwrap().unwrap()), Told::Made);
+    assert_eq!(stage(&folder, true), Stage::Done);
+    assert_eq!(
+        stage(&folder, false),
+        Stage::Done,
+        "told already: turned off since, they are still there"
+    );
+    // The transcript made again: the voices are those of another.
+    meeting(root.path(), Some("2026-12-16T09:00:00+01:00"));
+    assert_eq!(stage(&folder, true), Stage::Stale);
+    assert_eq!(stage(&folder, false), Stage::Off, "off, nothing offers to tell them again");
+    telling::keep(&folder, 1).unwrap();
+    assert_eq!(stage(&folder, true), Stage::Alone, "one person: nobody to tell apart");
+    telling::keep(&folder, 2).unwrap();
+    let transcript = folder.join("transcript.jsonl");
+    let mine = fs::read_to_string(&transcript).unwrap();
+    let mine: Vec<&str> = mine.lines().filter(|line| !line.contains("remote")).collect();
+    fs::write(&transcript, mine.join("\n")).unwrap();
+    assert_eq!(stage(&folder, true), Stage::Alone, "nobody spoke on the call");
+}
+
+/// D263: a step on this computer that failed is said too, until it starts again.
+#[test]
+fn the_voices_not_told_are_said_by_their_meeting_until_the_step_starts_again() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    telling::keep(&folder, 2).unwrap();
+    let _one = one_at_a_time();
+    let steps = program(root.path(), "exit 1");
+    assert!(steps.failures().is_empty());
+    assert!(matches!(
+        end(&steps.written(&folder, &model(), true).unwrap().unwrap()),
+        Told::Failed(_)
+    ));
+    assert_eq!(steps.failures(), [folder.clone()]);
+    steps.gesture(&folder, None);
+    assert!(steps.failures().is_empty());
+}

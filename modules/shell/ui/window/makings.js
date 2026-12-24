@@ -84,7 +84,7 @@ function cancelButton(said, id, look = "button secondary", glyph = null) {
 }
 
 // One card's state, said where its content is: what makes it and for how long, its place in
-// line, the word it waits for, or why it was not made, with Try again (D25).
+// line, or the word it waits for (D25).
 function paintState(said, shown, of) {
   said.hidden = shown === null;
   said.className = `making-state ${shown?.kind ?? ""}`;
@@ -111,8 +111,8 @@ function paintState(said, shown, of) {
 }
 function drawState(said, shown, of, offered) {
   if (shown === null) return said.replaceChildren();
-  // Being made: said by the page's one bar across both steps, not by its card (D92, `paintBar`).
-  if (shown.kind === "making") {
+  // Being made, or failed: said by the page's one row of steps, not by its card (D92, D263, `paintBar`).
+  if (shown.kind === "making" || shown.kind === "failed") {
     said.hidden = true;
     said.replaceChildren();
   } else if (shown.kind === "waiting") {
@@ -148,16 +148,6 @@ function drawState(said, shown, of, offered) {
     agree.id = "minutes-agree";
     agree.href = `#/agree/${said.dataset.name}`;
     said.replaceChildren(element("span", "what", fill(words.minutes_awaiting, shown.host)), agree);
-  } else {
-    const again = element("button", "button secondary", of.try_again);
-    again.type = "button";
-    again.id = of.again;
-    again.addEventListener("click", () => askAgain(of, said, again));
-    // What the program said, only in developer mode: the shell sends nothing else (D29).
-    const detail = shown.why ? [element("code", "detail", fill(words.program_said, shown.why))] : [];
-    // Its cause and gesture, when the program named one (D29): else the step's sentence alone.
-    const what = shown.said ? `${of.not_made} ${shown.said}` : of.not_made;
-    said.replaceChildren(element("span", "what", what), again, ...detail);
   }
 }
 
@@ -519,7 +509,7 @@ function paintMakings() {
     const transcript = chipped(transcriptState(chip_.dataset.name));
     const state = minutes ?? transcript;
     // Said once: on its page, by the bar while it shows, never by the header's chip as well (D153).
-    chip_.hidden = state === null || (chip_.closest("#meeting") !== null && barOf(chip_.dataset.name) !== null);
+    chip_.hidden = state === null || (chip_.closest("#meeting") !== null && rowOf(chip_.dataset.name)?.shows);
     if (state === null) continue;
     if (minutes && chip_.dataset.first === "true") chipsMaking.add(chip_.dataset.name);
     // On a row, minutes being written: a ring, not words (D159 3), as Linear's status icons; its name in its label
@@ -556,11 +546,7 @@ function paintMakings() {
   }
   const minutes = document.getElementById("minutes-state");
   if (minutes) {
-    paintState(minutes, minutesState(minutes.dataset.name), {
-      offer: "make-minutes", again: "minutes-again", try_again: words.minutes_try_again, ask: "minutes_again", making: words.minutes_making, stopped: words.minutes_stopped,
-      // The minutes kept (#772): the redo failed, the ones shown are those before it.
-      not_made: minutes.dataset.kept === "true" ? words.minutes_redo_failed : words.minutes_not_made,
-    });
+    paintState(minutes, minutesState(minutes.dataset.name), { offer: "make-minutes", stopped: words.minutes_stopped });
   }
   // The summary not written to the export folder, or a confidential meeting's never (D109, D60).
   const exported = document.getElementById("export-said");
@@ -580,134 +566,204 @@ function paintMakings() {
   }
   const transcript = document.getElementById("transcript-state");
   if (transcript) {
-    paintState(transcript, transcriptState(transcript.dataset.name), {
-      offer: "make-transcript", again: "transcript-again", try_again: words.transcript_try_again, ask: "transcript_again", making: words.transcript_making, not_made: words.transcript_not_made, stopped: words.transcript_stopped,
-    });
+    paintState(transcript, transcriptState(transcript.dataset.name), { offer: "make-transcript", stopped: words.transcript_stopped });
   }
   paintVoicesOffer();
   paintContext();
-  // A meeting's steps all ended — its page shown or not —: its summary made again alone later is one part.
-  const allEnded = (name) => transcriptState(name)?.kind !== "making" && !makings?.between.includes(name)
-    && minutesState(name)?.kind !== "making" && !(makings?.voices ?? []).includes(name);
-  for (const name of barChained) if (allEnded(name)) barChained.delete(name);
-  for (const name of barTold) if (allEnded(name)) barTold.delete(name);
   paintBar();
 }
 
-// A meeting's page while it is made (D92, D232, D218's screen 11): its steps in order — its transcript, its voices when
-// their step follows it, its summary when one follows —, each done, running or to come, never moving back; the task
-// line the step running, « Annuler » in it for a step that has one. The voices step runs beside the summary, never
-// waited for (ADR-0023): each step says its own state.
-const barChained = new Set();
-// The meetings whose voices step the card has shown: kept among its steps, done once it ends, while another runs.
-const barTold = new Set();
+// The row of a meeting's steps (D92, D232, D263; D247's boards 12 to 15): its transcript, its voices, its summary, always
+// the three, each saying where it stands. While one runs, its name, what is left and « Annuler »; at rest, a step that
+// failed or no longer matches its transcript, why, and the gesture that makes it again beside it — nothing is made
+// again without it. All made and matching, nothing is shown.
+const ROW = ["transcript", "voices", "minutes"];
 const STEP_ICONS = { transcript: "file-text", voices: "audio-lines", minutes: "notebook-pen" };
+// Where the steps of the meeting shown stood when its page was drawn, and how many times each had been made then.
+let stepsDrawn = null;
+function stepsRead(name, transcript, voices, minutes, why) {
+  const times = (counts) => counts?.[name] ?? 0;
+  stepsDrawn = { name, transcript: transcript.state === "present" && transcript.complete ? "done" : "todo", voices, minutes: minutes.state !== "present" ? "todo" : why ? "stale" : "done", why,
+    made: { transcript: times(makings?.transcripts_made), voices: times(makings?.voices_made), minutes: times(makings?.made) } };
+}
 
-function barOf(name) {
-  if (makings === null) return null;
-  const heard = transcriptState(name);
-  const minutes = minutesState(name);
-  const telling = (makings.voices ?? []).includes(name);
-  if (heard?.kind === "making") {
-    if (heard.then) barChained.add(name);
-    const next = (makings.voices_next ?? []).includes(name);
-    if (next) barTold.add(name);
-    return { step: "transcript", shown: heard,
-      steps: [["transcript", "running"], ...(next ? [["voices", "next"]] : []), ...(heard.then ? [["minutes", "next"]] : [])] };
+function rowOf(name) {
+  if (makings === null || stepsDrawn?.name !== name) return null;
+  const { made, transcript, voices, minutes } = stepsDrawn;
+  const states = { transcript, voices, minutes };
+  let { why } = stepsDrawn;
+  // Made since the page was drawn, which is drawn again only once nothing is typed in it: what was made before it
+  // no longer matches.
+  if ((makings.transcripts_made[name] ?? 0) > made.transcript) {
+    states.transcript = "done";
+    for (const step of ["voices", "minutes"]) if (states[step] === "done") states[step] = "stale";
+    why = "version";
   }
-  if (telling) barTold.add(name);
-  const between = makings.between.includes(name);
-  const writing = minutes?.kind === "making" || between;
-  if (!writing && !telling) return null;
-  const chained = between || barChained.has(name);
-  const told = barTold.has(name);
-  // A voices step comes after a transcript: its transcript done, as a summary that follows one.
-  const steps = [
-    ...(chained || told ? [["transcript", "done"]] : []),
-    // « done » only once the step made its voices on this transcript (#1770 F1): failed, or not
-    // started yet, never; on its way, « next »; else the step is not shown.
-    ...(told ? [voicesStage(name, telling)].filter(Boolean) : []),
-    ...(writing || chained ? [["minutes", writing ? "running" : "done"]] : []),
-  ];
-  if (writing) return { step: "minutes", steps, shown: minutes?.kind === "making" ? minutes : null };
-  return { step: "voices", steps, shown: null };
+  if ((makings.voices_made[name] ?? 0) > made.voices) states.voices = "done";
+  if ((makings.made[name] ?? 0) > made.minutes) states.minutes = "done";
+  // A step that waits — its turn, an agreement, a model — says for what in its card.
+  const now = (state) => (state === null || state.kind === "stopped" ? null : state.kind === "making" ? "running" : state.kind === "failed" ? "failed" : "next");
+  const heard = transcriptState(name);
+  const writing = minutesState(name);
+  states.transcript = now(heard) ?? states.transcript;
+  // « next » only for a step that will follow: none is promised with nothing to tell the voices with (#1795, D239).
+  if (makings.voices.includes(name)) states.voices = "running";
+  else if (makings.voices_next.includes(name)) states.voices = "next";
+  else if (makings.voices_failed.includes(name)) states.voices = "failed";
+  states.minutes = makings.between.includes(name) ? "running" : now(writing) ?? (heard?.kind === "making" && heard.then ? "next" : states.minutes);
+  // Its summary written, or about to be: its transcript is there, drawn with the page or not yet (D92).
+  if (states.minutes === "running" && states.transcript === "todo") states.transcript = "done";
+  // The voices step runs beside the summary, never waited for (ADR-0023): the summary's line first, which has « Annuler ».
+  const on = ["transcript", "minutes", "voices"].find((step) => states[step] === "running") ?? null;
+  const says = on ? "" : [
+    states.transcript === "failed" && words.transcript_not_made,
+    // The minutes kept (#772): the redo failed, the ones shown are those before it. Its cause and gesture, when named (D29).
+    states.minutes === "failed" && [minutes === "todo" ? words.minutes_not_made : words.minutes_redo_failed, writing.said].filter(Boolean).join(" "),
+    states.voices === "failed" && words.voices_not_told,
+    ...(states.voices === "stale" && states.minutes === "stale" && why === "version" ? [words.both_other_version]
+      : [states.voices === "stale" && words.voices_other_version, states.minutes === "stale" && (why === "corrected" ? words.corrected_since : words.minutes_other_version)]),
+  ].filter(Boolean).join(" ");
+  const ready = ROW.every((step) => ["done", "off", "alone"].includes(states[step]));
+  return { states, on, says, ready, shows: on !== null || says !== "", shown: { transcript: heard, minutes: writing }[on] ?? null };
 }
 
-// The voices step among the card's, once shown: running, done on this transcript, still on its way, or none.
-function voicesStage(name, telling) {
-  if (telling) return ["voices", "running"];
-  if ((makings.voices_told ?? []).includes(name)) return ["voices", "done"];
-  if ((makings.voices_next ?? []).includes(name)) return ["voices", "next"];
-  return null;
-}
-
-// A step among the card's: its pictogram, a check once done; its name; its state in words, never by a shade alone
-// (WCAG 2.2 SC 1.4.1).
-function stageOf(name, now) {
-  const at = ["transcript", "voices", "minutes"].indexOf(name);
+// A step in the row: a disc — its pictogram, a check once done —, its name, its state in words, never by a shade alone
+// (WCAG 2.2 SC 1.4.1), and what makes it again.
+function stageOf(step, now, again = null) {
+  const at = ROW.indexOf(step);
   const stage = element("li", "stage");
-  stage.dataset.step = name;
+  stage.dataset.step = step;
   stage.dataset.state = now;
-  const said = now === "done" ? words.step_done[at] : now === "running" ? words.step_running : words.step_next;
-  stage.append(icon(now === "done" ? "check" : STEP_ICONS[name]), element("span", "name", [words.transcript, words.step_voices, words.minutes][at]),
-    element("small", "state", said));
+  const said = now === "done" ? words.step_done[at]
+    : { todo: words.step_todo, next: words.step_next, running: words.step_running, stale: words.step_stale, failed: words.step_failed, off: words.step_off, alone: words.step_alone }[now];
+  const disc = element("span", "disc");
+  disc.append(icon({ done: "check", stale: "rotate-ccw", failed: "triangle-alert" }[now] ?? STEP_ICONS[step]));
+  if (now === "running") disc.append(makingRing());
+  const told = element("span", "told");
+  told.append(element("span", "name", [words.transcript, words.step_voices, words.minutes][at]), element("small", "state", said));
+  const tile = element("span", "tile");
+  tile.append(disc, told, ...(again ? [again] : []));
+  stage.append(tile);
   return stage;
+}
+
+// « Refaire » beside a step no longer matching, « Réessayer » beside one that failed: its whole name says which.
+function stepAgain(name, step, now) {
+  const failed = now === "failed";
+  const again = element("button", "button secondary small", failed ? words.try_again : words.step_again);
+  again.type = "button";
+  again.id = `step-again-${step}`;
+  again.setAttribute("aria-label", failed ? { transcript: words.transcript_try_again, voices: words.voices_try_again, minutes: words.minutes_try_again }[step]
+    : words.step_again_named[step === "voices" ? 0 : 1]);
+  again.addEventListener("click", async () => {
+    // Its voices ask something first — a service, named there, or a model to fetch: the person answers there, nothing
+    // leaves nor comes on this press.
+    const asks = step === "voices" && document.querySelector("#voices-asked :is(.voices-does, .voices-offer) button");
+    if (asks) return asks.focus();
+    waiting(again, true);
+    pageRefused("");
+    const [command, choice] = step === "transcript" ? ["transcript_again"] : step === "voices" ? ["voices_again"]
+      : failed ? ["minutes_again"] : ["minutes_redo", { provider: null, model: null }];
+    // Refused only when the meeting is gone, said there (D67); a later failure is in the row.
+    await window.__TAURI__.core.invoke(command, { name, ...choice }).catch((why) => {
+      pageRefused(fill(words.again_refused, why));
+      waiting(again, false);
+    });
+    await readMakings();
+  });
+  return again;
+}
+
+// The row seen at work or with something to say, by its meeting: only then is it said ready, for four seconds.
+let rowSeen = null;
+let rowFolds = null;
+const ROW_READY = 4000;
+function foldRow() {
+  const bar = document.getElementById("making");
+  // Read or used: it waits.
+  if (bar?.matches(":hover") || bar?.contains(document.activeElement)) return void (rowFolds = setTimeout(foldRow, 1000));
+  rowSeen = rowFolds = null;
+  if (!bar) return;
+  // Scrolled past, what is read stays under the eyes: nothing animated, the page moved by what left.
+  const past = bar.getBoundingClientRect().bottom < 0;
+  const after = bar.nextElementSibling;
+  const top = after.getBoundingClientRect().top;
+  if (past || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    bar.hidden = true;
+    if (past) scrollBy(0, after.getBoundingClientRect().top - top);
+    return;
+  }
+  const folding = bar.animate([{ height: `${bar.offsetHeight}px`, opacity: 1, overflow: "hidden" }, { height: 0, opacity: 0, paddingBlock: 0, overflow: "hidden" }], { duration: 200, easing: "ease-out" });
+  folding.onfinish = folding.oncancel = () => paintBar();
 }
 
 function paintBar() {
   const bar = document.getElementById("making");
   if (!bar || document.getElementById("meeting").hidden) return;
-  const state = barOf(bar.dataset.name);
-  bar.hidden = state === null;
-  // Being made, said busy; done, not (D165).
-  bar.setAttribute("aria-busy", String(state !== null));
+  const name = bar.dataset.name;
+  const row = rowOf(name);
+  if (row?.shows) rowSeen = name;
+  const ready = !row?.shows && row?.ready && rowSeen === name;
+  if (!ready) {
+    clearTimeout(rowFolds);
+    rowFolds = null;
+  } else rowFolds ??= setTimeout(foldRow, ROW_READY);
+  // Folding: its own animation hides it at its end.
+  if (!row?.shows && !ready && bar.getAnimations().length) return;
+  bar.hidden = !row?.shows && !ready;
+  // Being made, said busy; at rest, not (D165).
+  bar.setAttribute("aria-busy", String(!!row?.on));
+  const holder = bar.querySelector(".cancel");
   // Nothing made: « Annuler » goes with its step, so the next making of the same meeting has a button of its own (#1502).
-  if (state === null) {
-    bar.querySelector(".cancel").replaceChildren();
+  if (bar.hidden) {
+    rowSeen = null;
+    holder.replaceChildren();
     return;
   }
-  // The step running, its pictogram and its name, said by a polite live region: its text changes only when the step does.
+  // The control pressed goes with its step's state: the focus on what takes its place, never the page's start (D101).
+  const place = bar.contains(document.activeElement) ? placeOf() : null;
+  const any = (state) => ROW.some((step) => row.states[step] === state);
+  bar.dataset.tone = ready ? "ready" : row.on ? "running" : any("failed") ? "failed" : "stale";
+  // The step running, its pictogram and its name, or the row's sentence, said by a polite live region: its text changes
+  // only when what it says does.
   const step = document.getElementById("making-step");
-  const said = { transcript: words.transcript_making, voices: words.voices_making, minutes: state.shown?.loading ? words.minutes_loading : words.minutes_making }[state.step];
+  const said = ready ? words.steps_ready : row.on
+    ? { transcript: words.transcript_making, voices: words.voices_making, minutes: row.shown?.loading ? words.minutes_loading : words.minutes_making }[row.on] : row.says;
   if (step.textContent !== said) step.textContent = said;
   const glyph = bar.querySelector(".task > .glyph");
-  if (glyph && glyph.getAttribute("data-icon") !== STEP_ICONS[state.step]) glyph.replaceWith(icon(STEP_ICONS[state.step]));
+  const leads = row.on ? STEP_ICONS[row.on] : { ready: "check", failed: "triangle-alert", stale: "rotate-ccw" }[bar.dataset.tone];
+  if (glyph && glyph.getAttribute("data-icon") !== leads) glyph.replaceWith(icon(leads));
   // What is left, from the speeds measured here, once the step has run 10 s (D232; NN/g, progress indicators): none
   // known, nothing said — never a number made up (D92).
-  const minutesLeft = makings.left?.[bar.dataset.name];
+  const minutesLeft = makings.left?.[name];
   const left = bar.querySelector(".left");
-  const known = minutesLeft !== undefined && (state.shown?.seconds ?? 0) >= 10 && !state.shown?.loading;
+  const known = row.on !== null && minutesLeft !== undefined && (row.shown?.seconds ?? 0) >= 10 && !row.shown?.loading;
   left.textContent = known ? fill(words.making_left, minutesLeft) : "";
   left.hidden = !known;
-  // Each step drawn again only when one changes.
+  // Each step drawn again only when one changes. Nothing is made again under a transcript being made.
   const list = bar.querySelector(".steps");
-  const key = state.steps.map((one) => one.join(":")).join();
+  const offers = !["running", "next"].includes(row.states.transcript);
+  const key = JSON.stringify([row.states, offers]);
   if (list.dataset.key !== key) {
     list.dataset.key = key;
-    list.replaceChildren(...state.steps.map(([name, now]) => stageOf(name, now)));
+    list.replaceChildren(...ROW.map((one) => {
+      const now = row.states[one];
+      return stageOf(one, now, offers && ["stale", "failed"].includes(now) ? stepAgain(name, one, now) : null);
+    }));
   }
+  // What the programs said, only in developer mode: the shell sends nothing else (D29).
+  const details = [["transcript", makings.transcripts_failed[name]], ["minutes", makings.failed[name]]]
+    .filter(([one, why]) => why && row.states[one] === "failed").map(([, why]) => fill(words.program_said, why)).join("\n");
+  const detail = bar.querySelector(".detail");
+  if (detail.textContent !== details) detail.textContent = details;
+  detail.hidden = details === "";
   // « Annuler » for the step running, its card's: cancelled, said there, as before (D92, criterion 4). The voices step
   // has none: its `shown` is null.
-  const card = document.getElementById(state.step === "transcript" ? "transcript-state" : "minutes-state");
-  const holder = bar.querySelector(".cancel");
-  if (state.shown === null || !card) holder.replaceChildren();
-  else if (holder.dataset.for !== state.step || !holder.firstChild) {
-    holder.dataset.for = state.step;
+  const card = document.getElementById(row.on === "transcript" ? "transcript-state" : "minutes-state");
+  if (!row.shown || !card) holder.replaceChildren();
+  else if (holder.dataset.for !== row.on || !holder.firstChild) {
+    holder.dataset.for = row.on;
     holder.replaceChildren(tipped(cancelButton(card, "making-cancel", "button ghost icon", "x"), words.making_cancel));
   }
+  if (place) placeBack(place);
 }
-
-// *Réessayer*: fails only when the meeting is gone, said there (D67); a later failure is on this page.
-async function askAgain(of, said, again) {
-  waiting(again, true);
-  try {
-    await window.__TAURI__.core.invoke(of.ask, { name: said.dataset.name });
-  } catch (why) {
-    said.replaceChildren(element("span", "what", fill(words.again_refused, why)));
-    return;
-  }
-  // Failing again for the same reason is said again: the state drawn anew.
-  said.dataset.key = "";
-  readMakings();
-}
-

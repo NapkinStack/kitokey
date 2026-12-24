@@ -787,7 +787,7 @@ def models_advanced(now: dt.datetime) -> None:
         redo_closed(browser)
         (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}}))
         # Its own model fails: the page names it, and where to choose another — « Refaire › Refaire le compte rendu », not Settings.
-        failure = "const w = document.querySelector('#minutes-state .what'); return w ? w.textContent : ''"
+        failure = "const m = document.getElementById('making'); return m?.getClientRects().length ? document.getElementById('making-step').textContent : ''"
         # The notification, read before the page: the same sentence.
         notified = WORK / "notified-own-minutes"
         monitor = subprocess.Popen(["dbus-monitor", "--session", "interface='org.freedesktop.Notifications',member='Notify'"],

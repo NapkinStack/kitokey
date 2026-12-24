@@ -2599,24 +2599,15 @@ fn under_forced_colours_a_voices_mark_keeps_its_fill() {
     );
 }
 
-/// #1770 F3: a step of the progress card is a pill drawn by its ground, linked to the next by a line drawn by its
-/// background. Forced colours drop both (CSS Color Adjust 1 §3.1): the pill keeps an edge and the link a line, each in the
-/// system's text colour; the states stay said by their words and the check (WCAG 2.2 SC 1.4.1).
+/// #1770 F3, D263: a step's state is drawn by its disc's ground. Forced colours drop it (CSS Color Adjust 1 §3.1): the
+/// disc keeps an edge in the system's text colour, the line between two is a border, which they keep; the states stay
+/// said by their words and their pictograms (WCAG 2.2 SC 1.4.1).
 #[test]
-fn under_forced_colours_each_step_keeps_its_pill_and_its_link() {
+fn under_forced_colours_each_step_keeps_its_disc() {
     let forced = under_forced_colours(STYLE);
     assert!(
-        forced_gives(&forced, ".progress .stage", &["border", "border-color"], &["canvastext"]),
-        ".progress .stage: no border in CanvasText under forced colours"
-    );
-    assert!(
-        forced_gives(
-            &forced,
-            ".progress .stage + .stage::before",
-            &["border-top", "border"],
-            &["canvastext"]
-        ),
-        ".progress .stage + .stage::before: no line in CanvasText under forced colours"
+        forced_gives(&forced, ".progress .disc", &["border", "border-color"], &["canvastext"]),
+        ".progress .disc: no border in CanvasText under forced colours"
     );
 }
 

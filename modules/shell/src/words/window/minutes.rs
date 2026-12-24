@@ -174,8 +174,8 @@ pub struct Window {
     /// of minutes this computer wrote (#1080). When: appended to a local model's name. At most:
     /// about 20 characters. Placeholders: none.
     pub on_computer: &'static str,
-    /// Shows: a meeting's page, under its summary's line (#1070). When: the summary shown was made on the
-    /// other version of the transcript — gone back to without its own summary. At most: one line.
+    /// Shows: a meeting's progress card, its sentence (#1070, D263). When: the summary shown was made on the
+    /// other version of the transcript — gone back to without its own summary. At most: no limit.
     /// Placeholders: none.
     pub minutes_other_version: &'static str,
     /// What a meeting lacks, offered on its page; what is said once asked; where a step ran.
@@ -207,11 +207,11 @@ pub struct Window {
     /// Shows: a meeting's page, as a link. When: opens the consent page. At most: about 24
     /// characters. Placeholders: none.
     pub agree_open: &'static str,
-    /// Shows: a meeting's page, its transcript's card, as a button (#933). When: the transcript was not made.
-    /// At most: one line in the card. Placeholders: none.
+    /// Shows: a meeting's progress card, « Try again »'s whole name, read aloud (#933, D263). When: the transcript was
+    /// not made. At most: no limit. Placeholders: none.
     pub transcript_try_again: &'static str,
-    /// Shows: a meeting's page, its summary's card, as a button (#933). When: the summary was not made.
-    /// At most: one line in the card. Placeholders: none.
+    /// Shows: a meeting's progress card, « Try again »'s whole name, read aloud (#933, D263). When: the summary was
+    /// not made. At most: no limit. Placeholders: none.
     pub minutes_try_again: &'static str,
     /// Shows: a meeting's page, its transcript's card, as a button (#933), its size and host in the caption
     /// under it (D145, D165). When: the model is missing; once fetched, the transcript is made. At most: 28
@@ -280,12 +280,41 @@ pub struct Window {
     /// Shows: a meeting's page, where its minutes are. When: the user cancelled its minutes.
     /// At most: no limit. Placeholders: none.
     pub minutes_stopped: &'static str,
-    /// Shows: a meeting's page, as a help line. When: minutes older than transcript corrections.
+    /// A step's other states, after its name (D263): to do, no longer matching the transcript, failed, off in
+    /// Settings, one person alone on the call. Shows: a meeting's progress card. When: that step stands there. At
+    /// most: about 25 characters. Placeholders: none.
+    pub step_todo: &'static str,
+    pub step_stale: &'static str,
+    pub step_failed: &'static str,
+    pub step_off: &'static str,
+    pub step_alone: &'static str,
+    /// The steps' list, named for assistive technologies (D263). Shows: a meeting's progress card, read aloud. When: the
+    /// card is there. At most: as written. Placeholders: none.
+    pub steps_named: &'static str,
+    /// Shows: a meeting's progress card, its sentence (D263). When: every step ended and matches, for four seconds.
+    /// At most: no limit. Placeholders: none.
+    pub steps_ready: &'static str,
+    /// Shows: a meeting's progress card, its sentence (D62, D263). When: minutes older than transcript corrections.
     /// At most: no limit. Placeholders: none.
     pub corrected_since: &'static str,
-    /// Shows: a meeting's page, as a button naming what it starts, the summary (D113). When: redo minutes
-    /// with corrections. At most: about 45 characters. Placeholders: none.
-    pub redo_corrections: &'static str,
+    /// Shows: a meeting's progress card, its sentence (D263). When: the voices were told on another transcript. At
+    /// most: no limit. Placeholders: none.
+    pub voices_other_version: &'static str,
+    /// Shows: a meeting's progress card, its sentence (D263). When: neither the voices nor the summary were made on the
+    /// transcript shown. At most: no limit. Placeholders: none.
+    pub both_other_version: &'static str,
+    /// Shows: a meeting's progress card, its sentence (D263). When: the voices step failed. At most: no limit.
+    /// Placeholders: none.
+    pub voices_not_told: &'static str,
+    /// Shows: a meeting's progress card, the button beside a step no longer matching (D263). When: nothing makes its
+    /// transcript. At most: about 10 characters. Placeholders: none.
+    pub step_again: &'static str,
+    /// That button's whole name, which begins with its word (WCAG 2.2, 2.5.3): the voices', the summary's (D263).
+    /// Shows: the same button, read aloud. When: the same. At most: no limit. Placeholders: none.
+    pub step_again_named: [&'static str; 2],
+    /// Shows: a meeting's progress card, « Try again »'s whole name, which begins with its word (D263). When: the voices
+    /// step failed. At most: no limit. Placeholders: none.
+    pub voices_try_again: &'static str,
     /// Shows: a meeting's page, as an error. When: copy failed. At most: no limit. Placeholders:
     /// none.
     pub minutes_not_copied: &'static str,
@@ -358,7 +387,7 @@ pub fn window(language: Language) -> Window {
             dates_saved: "Saved in {}.",
             minutes_format: "{} format",
             on_computer: "on this computer",
-            minutes_other_version: "Summary made from the other version",
+            minutes_other_version: "The summary was made from another version of the transcript.",
             make_minutes: "Write summary",
             make_minutes_with: "Write summary with {}",
             section_empty: "Nothing noted",
@@ -367,8 +396,8 @@ pub fn window(language: Language) -> Window {
             minutes_waiting: "Queued · {} ahead",
             minutes_awaiting: "Waiting for your OK to send to {}",
             agree_open: "Review",
-            transcript_try_again: "Try the transcript again",
-            minutes_try_again: "Try the summary again",
+            transcript_try_again: "Try again: the transcript",
+            minutes_try_again: "Try again: the summary",
             transcript_fetch_then: "Set up transcription",
             chip_making: "Summary…",
             ring_making: "Summary in progress",
@@ -389,8 +418,20 @@ pub fn window(language: Language) -> Window {
             step_next: "next",
             transcript_stopped: "Transcription stopped. You can start it again, with another model if you like.",
             minutes_stopped: "Minutes stopped. You can start them again, with another model if you like.",
-            corrected_since: "The transcript was edited after this summary was written.",
-            redo_corrections: "Write the summary again with your edits",
+            step_todo: "to do",
+            step_stale: "out of date",
+            step_failed: "failed",
+            step_off: "off in Settings",
+            step_alone: "nobody to tell apart",
+            steps_named: "The meeting’s steps",
+            steps_ready: "Everything is up to date.",
+            corrected_since: "The transcript was edited after the summary was written.",
+            voices_other_version: "The voices were told apart on another version of the transcript.",
+            both_other_version: "The voices and the summary were made from another version of the transcript.",
+            voices_not_told: "The voices couldn’t be told apart. The transcript is unchanged.",
+            step_again: "Redo",
+            step_again_named: ["Redo the voices", "Redo the summary"],
+            voices_try_again: "Try again: the voices",
             minutes_not_copied: "Couldn’t copy the summary.",
             confidential_engine_missing: "The summary engine is missing, so the summary will wait.",
             after_offer: "Change what happens after a recording",
@@ -454,7 +495,7 @@ pub fn window(language: Language) -> Window {
             dates_saved: "Enregistré dans {}.",
             minutes_format: "Format «\u{a0}{}\u{a0}»",
             on_computer: "sur cet ordinateur",
-            minutes_other_version: "Compte rendu fait sur l’autre version",
+            minutes_other_version: "Le compte rendu a été fait sur une autre version de la transcription.",
             make_minutes: "Rédiger le compte rendu",
             make_minutes_with: "Rédiger le compte rendu avec {}",
             section_empty: "Rien de noté",
@@ -485,8 +526,20 @@ pub fn window(language: Language) -> Window {
             step_next: "ensuite",
             transcript_stopped: "Transcription arrêtée. Vous pouvez la relancer, avec un autre modèle si besoin.",
             minutes_stopped: "Compte rendu arrêté. Vous pouvez le relancer, avec un autre modèle si besoin.",
-            corrected_since: "La transcription a été corrigée depuis la rédaction de ce compte rendu.",
-            redo_corrections: "Refaire le compte rendu avec les corrections",
+            step_todo: "à faire",
+            step_stale: "à refaire",
+            step_failed: "échec",
+            step_off: "coupées dans les Réglages",
+            step_alone: "personne à distinguer",
+            steps_named: "Étapes de la réunion",
+            steps_ready: "Tout est à jour.",
+            corrected_since: "La transcription a été corrigée après le compte rendu.",
+            voices_other_version: "Les voix ont été distinguées sur une autre version de la transcription.",
+            both_other_version: "Les voix et le compte rendu ont été faits sur une autre version de la transcription.",
+            voices_not_told: "Les voix n’ont pas pu être distinguées. La transcription n’a pas changé.",
+            step_again: "Refaire",
+            step_again_named: ["Refaire les voix", "Refaire le compte rendu"],
+            voices_try_again: "Réessayer les voix",
             minutes_not_copied: "Impossible de copier le compte rendu.",
             confidential_engine_missing: "Il manque le moteur de rédaction\u{a0}: le compte rendu attendra.",
             after_offer: "Modifier ce qui se passe après un enregistrement",
