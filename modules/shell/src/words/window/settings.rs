@@ -54,6 +54,10 @@ pub struct Window {
     /// Shows: Settings, « Transcription », above its cards, as a status, then the button that puts it away. When: the
     /// service chosen transcribes no more (#1802). At most: two lines. Placeholders: {} the service, {} the model.
     pub transcription_withdrawn: [&'static str; 2],
+    /// Shows: Settings, « Transcription », above its cards, and « Refaire… » above its own, as a status, then the button
+    /// that chooses the model proposed. When: the service chosen no longer offers the model chosen (D251). At most: two
+    /// lines. Placeholders: {} the model, {} the service, {} the model proposed; the button: {} the model proposed.
+    pub model_gone: [&'static str; 2],
     /// Shows: Settings, « Modèles », the transcription's step, the Whisper model chosen, in the
     /// list. When: it is not on this computer yet (D37). At most: one line. Placeholders: {} the
     /// model, as people say it.
@@ -509,6 +513,7 @@ pub fn window(language: Language) -> Window {
                 "{} is no longer offered for transcription. {} takes its place, on this computer.",
                 "OK",
             ],
+            model_gone: ["{} is no longer offered by {}. {} can take its place.", "Choose {}"],
             model_chosen_missing: "{} (not downloaded yet)",
             offered_llm_good: "For summaries, on this computer",
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
@@ -711,6 +716,7 @@ pub fn window(language: Language) -> Window {
                 "{} n’est plus proposé pour la transcription\u{a0}: {} le remplace, sur cet ordinateur.",
                 "OK",
             ],
+            model_gone: ["{} n’est plus proposé par {}\u{a0}: {} peut prendre sa place.", "Choisir {}"],
             model_chosen_missing: "{} (pas encore téléchargé)",
             offered_llm_good: "Pour le compte rendu, sur cet ordinateur",
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",

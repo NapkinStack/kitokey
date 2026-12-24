@@ -11,7 +11,7 @@ from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_themed, shot_themed
 from e2e.page import PAGE_SETTLED, REDO_DIALOG, choose, chosen, face_plain, model_said, model_used, press, redo_choose, redo_closed, redo_open, redo_warned, typed
 from e2e.report import check, page_said
-from e2e.standins import LLM_MARKER, LLM_MODEL, OTHER_MODEL, SMALLER_MODEL, WORK, own_engine
+from e2e.standins import LLM_MARKER, LLM_MODEL, OTHER_MODEL, SMALLER_MODEL, WORK, own_engine, transcribing
 from e2e.window import Window, session, wait_for
 
 
@@ -26,8 +26,8 @@ class ServiceAnswer(http.server.BaseHTTPRequestHandler):
             status, body = 401, {"error": {"message": "Invalid credentials", "code": 401}}
         elif self.path.endswith("/key"):
             status, body = 200, {"data": {"label": "stand-in"}}
-        elif self.path.endswith("/models?output_modalities=transcription"):
-            status, body = 200, {"data": [{"id": "openai/whisper-large-v3-turbo"}, {"id": "openai/whisper-large-v3"}]}
+        elif self.path.endswith("/audio/transcriptions/models"):
+            status, body = 200, transcribing("openai/whisper-large-v3-turbo", "openai/whisper-large-v3")
         elif self.path.endswith("/models"):
             status, body = 200, {"data": [{"id": "anthropic/claude-sonnet-4-5"}, {"id": "openai/gpt-4o-mini"}, {"id": "mistralai/mistral-7b-instruct:free"}]}
         else:
@@ -554,6 +554,31 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
                   after["models"]["online"] == "Whisper Large V3" and after.get("go") == ["Annuler", "Refaire la transcription"], after)
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
+            # Settings' model no longer offered by its service (D251): said, another proposed, chosen for this making alone.
+            kept = window.file.read_text()
+            window.file.write_text(kept.replace('transcription_model = "openai/whisper-large-v3-turbo"', 'transcription_model = "openai/whisper-1"'))
+            gone = window.file.read_text()
+            redo_open(browser, "transcription")
+            told = "return document.querySelector('#redo-model-gone [role=status]')?.textContent ?? null"
+            says = "Whisper 1 n’est plus proposé par OpenRouter\u00a0: Whisper Large V3 Turbo peut prendre sa place."
+            wait_for(browser, lambda b: b.execute_script(told) == says, 10)
+            got = browser.execute_script(REDO_DIALOG) or {}
+            check("Refaire, the model chosen no longer offered: said, another proposed, the card still on the one chosen (D251)",
+                  gone != kept and browser.execute_script(told) == says and got["models"]["online"] == "Whisper 1", [browser.execute_script(told), got])
+            for theme in ("light", "dark"):
+                shot_themed(browser, f"d251-redo-gone-fr-{theme}", theme)
+                found = axe_themed(browser, theme)
+                check(f"{theme}: Refaire with a model no longer offered, axe's WCAG 2.2 A and AA rules: no violation", found == [], found)
+            press(browser, "redo-model-gone-seen")
+            wait_for(browser, lambda b: b.execute_script(told) == "", 5)
+            got = browser.execute_script(REDO_DIALOG) or {}
+            focus = browser.execute_script("return document.activeElement?.id")
+            check("« Choisir … » pressed: the model proposed on the card, said no more, the focus on its button, nothing written before « Refaire »",
+                  got["models"]["online"] == "Whisper Large V3 Turbo" and got["checked"] == "online" and browser.execute_script(told) == "" and focus == "redo-online-change"
+                  and window.file.read_text() == gone and not (meetings / "2026-10-18_12-00" / "models.json").exists(), [got, focus, window.file.read_text()])
+            press(browser, "redo-dialog-cancel")
+            redo_closed(browser)
+            window.file.write_text(kept)
             # Confidential: this computer's models alone.
             browser.execute_script("location.hash = '#/meeting/2026-10-18_14-00'")
             local = redo_open(browser, "minutes") or {}

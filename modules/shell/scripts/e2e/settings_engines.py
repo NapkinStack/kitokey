@@ -320,8 +320,9 @@ def settings_engine_cards(now: dt.datetime) -> None:
         check("models_offered refused: each step's two cards still offered", bare, [checked(browser, job) for job in ("transcribe", "write")])
 
     # A service chosen by name in the file stays chosen, and leaves only on a deliberate gesture (#1592).
-    service = "https://openrouter.ai/api/v1"
-    chosen = (f'engine = "service"\ntranscription_provider = "{service}"\ntranscription_model = "openai/whisper-1"\ntranscription_agreed = "openrouter.ai"\n'
+    # Mistral lists no model by what it does: Settings ask it nothing as they open (D251), and nothing leaves the run.
+    service = "https://api.mistral.ai/v1"
+    chosen = (f'engine = "service"\ntranscription_provider = "{service}"\ntranscription_model = "voxtral-mini-transcribe-3"\ntranscription_agreed = "api.mistral.ai"\n'
               f'minutes_provider = "{service}"\nminutes_model = "mistralai/mistral-small"\n')
     window = Window(meetings, "en_GB.UTF-8", "reminder = false\n" + chosen, env=engine)
     with window as browser:
@@ -388,7 +389,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
             held(browser, f"#engine-cards-{job} [data-where=here] label .where")
             gone = wait_for(browser, lambda b: not kept() and checked(b, job) == [True, False], 5)
             check(f"{path}: ← to « On this computer », then its card pressed: saved", again and waits and gone, written())
-        check("what was agreed to is kept", 'transcription_agreed = "openrouter.ai"' in written(), written())
+        check("what was agreed to is kept", 'transcription_agreed = "api.mistral.ai"' in written(), written())
 
     # The card's promise follows the host, never the card: a server of the person's own on this computer sends nothing
     # out; one whose name only starts as this computer's does (`providers::local`, #859).

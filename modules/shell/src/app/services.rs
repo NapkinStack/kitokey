@@ -219,16 +219,29 @@ pub(crate) async fn transcription_models(shell: State<'_, Shell>, index: usize, 
     })
 }
 
-/// The model proposed in place of the one chosen at a service offered by name, which it offers no more (D251); none
-/// otherwise. Its public list alone is read: no key, nothing of a meeting.
+/// A transcription model its service offers no more (D251): that service's name, and the model proposed in its place.
+#[derive(serde::Serialize)]
+pub(crate) struct ModelGone {
+    service: String,
+    instead: String,
+}
+
+/// The service's name and the model proposed in place of the one chosen there, which it offers no more (D251); none
+/// otherwise, nor at an address of one's own. Its public list alone is read: no key, nothing of a meeting.
 #[tauri::command]
-pub(crate) async fn transcription_model_gone(shell: State<'_, Shell>, provider: String, model: String) -> Result<Option<String>, Told> {
+pub(crate) async fn transcription_model_gone(shell: State<'_, Shell>, provider: String, model: String) -> Result<Option<ModelGone>, Told> {
     let Some(service) = providers::hearing().into_iter().find(|service| service.address == provider) else {
         return Ok(None);
     };
-    tauri::async_runtime::spawn_blocking(move || providers::hearing_replacement(&service, &model))
-        .await
-        .map_err(|error| shell.told(Failure::Unexpected, error))
+    tauri::async_runtime::spawn_blocking(move || {
+        let instead = providers::hearing_replacement(&service, &model)?;
+        Some(ModelGone {
+            service: service.name.to_string(),
+            instead,
+        })
+    })
+    .await
+    .map_err(|error| shell.told(Failure::Unexpected, error))
 }
 
 /// *Tester* for who hears: `kitokey-transcription --test` sends a sound of its own to the service

@@ -116,7 +116,7 @@ pub fn for_code(id: &str) -> bool {
 pub struct Hearing {
     pub name: &'static str,
     pub address: String,
-    /// It lists its transcription models itself (`models?output_modalities=transcription`).
+    /// It lists its transcription models itself (`audio/transcriptions/models`).
     pub listed: bool,
     pub models: &'static [&'static str],
 }

@@ -185,23 +185,6 @@ function showSettings(shown, minutes, words, engines = null) {
       ? { state: "ready", model: modelSaid(shown.transcription_model), button: setup, leaves: !isHere(hostOf(shown.transcription_provider)) }
       : { state: "setup", button: setup },
   });
-  // The service chosen transcribes no more (#1802): what hears in its place, said until the person chooses or puts it away.
-  const withdrawn = element("div", "row");
-  withdrawn.id = "transcription-withdrawn";
-  withdrawn.hidden = !shown.transcription_withdrawn;
-  if (shown.transcription_withdrawn) {
-    const [says, seen] = words.transcription_withdrawn;
-    const withdrawnSaid = element("div", "said");
-    withdrawnSaid.append(element("span", "says", fill(says, shown.transcription_withdrawn, spoken(file))));
-    withdrawnSaid.setAttribute("role", "status");
-    const withdrawnSeen = guidedButton("transcription-withdrawn-seen", seen, locked);
-    withdrawnSeen.classList.add("small");
-    withdrawnSeen.addEventListener("click", () => {
-      hereRadio.focus();
-      save({ here: "transcribe" });
-    });
-    withdrawn.append(withdrawnSaid, withdrawnSeen);
-  }
   const row = element("div", "row");
   const label = element("label", "name", words.model_name);
   label.htmlFor = "model";
@@ -268,6 +251,14 @@ function showSettings(shown, minutes, words, engines = null) {
   // A service (D43): nothing sent of a meeting before the user agreed to its host; a host on this computer needs no
   // agreement. Come from one meeting's « Refaire… », that meeting's own warning asks it instead (D250).
   const awaiting = redoAwaits?.step === "transcription" ? redoAwaits : null;
+  // Said above the cards until the person chooses: the service chosen transcribes no more, and what hears in its place
+  // (#1802); or that service no longer offers the model chosen (D251).
+  const noLonger = shown.transcription_withdrawn
+    ? noLongerRow("transcription-withdrawn", fill(words.transcription_withdrawn[0], shown.transcription_withdrawn, spoken(file)), words.transcription_withdrawn[1], locked, () => {
+      hereRadio.focus();
+      save({ here: "transcribe" });
+    })
+    : hearingGone(shown, words, preset >= 0 && !awaiting, locked);
   const agreement = (id) => {
     const wrap = element("label", "row");
     const box = element("input");
@@ -315,10 +306,15 @@ function showSettings(shown, minutes, words, engines = null) {
     saveService.hidden = !listedShown || open;
     agreeShown(listedShown && !open);
   };
+  // The model saved with the service the form shows.
+  const savedThere = () => (preset >= 0 && Number(servicePick.value) === preset ? shown.transcription_model : null);
   // The models listed with its key, the one saved chosen.
   const shownListed = (models) => {
     serviceModels.replaceChildren();
-    for (const id of models) guidedOption(serviceModels, id, modelSaid(id));
+    // The one saved there, no longer in its list: shown still, not to be chosen again, never another in its place (D251).
+    const gone = savedThere() && !models.includes(savedThere()) ? [savedThere()] : [];
+    for (const id of [...gone, ...models]) guidedOption(serviceModels, id, modelSaid(id));
+    if (gone.length) serviceModels.options[0].disabled = true;
     chosenKept("transcription", serviceModels, servicePick.value, shown.transcription_model);
     modelsWrap.hidden = models.length === 0;
     listedShown = models.length > 0;
@@ -326,7 +322,7 @@ function showSettings(shown, minutes, words, engines = null) {
   };
   // This service's last answer, said again; else the model saved with it — the others come with its key.
   const shownSaved = () => {
-    const saved = preset >= 0 && Number(servicePick.value) === preset && shown.transcription_model;
+    const saved = savedThere();
     agreeHost(hostOf(hearing().address));
     const answer = guided.transcription.answers.get(servicePick.value);
     keySaid.textContent = answer?.said ?? "";
@@ -391,7 +387,7 @@ function showSettings(shown, minutes, words, engines = null) {
       : invoke("transcription_saved", { provider, model, key: key || null, agreed: box.checked })).then((notKept) => {
       if (notKept === undefined) return null;
       // Another service hears, its key kept or not: the one withdrawn is said no more (#1802).
-      if (!awaiting) withdrawn.hidden = true;
+      if (!awaiting) noLonger.hidden = true;
       if (notKept !== null) return fill(words.key_not_kept, notKept);
       // Saved: the key no longer kept in the page (#964). A setting: it applies at once and says nothing (#1487).
       keyed.forget(keyId);
@@ -584,7 +580,7 @@ function showSettings(shown, minutes, words, engines = null) {
   minutesBlock.append(element("p", "says", words.models_note), ...servicesKept("minutes", shown, minutes.online, words, locked));
   // A block for each step (D223): who hears, who tells the voices apart — their question under their card —, who writes.
   const engineBlocks = [
-    placeBlock("transcription", words.transcription, words.transcription_says, withdrawn, hearWay, state, hereBox, service, spokenToggle, spokenPanel, ...servicesKept("transcription", shown, shown.hearing, words, locked)),
+    placeBlock("transcription", words.transcription, words.transcription_says, noLonger, hearWay, state, hereBox, service, spokenToggle, spokenPanel, ...servicesKept("transcription", shown, shown.hearing, words, locked)),
     placeBlock("voices", words.voices_step, words.voices_step_says, voicesCards, voicesFailed, voicesForm, voicesLeft(voicesGone, voicesModel), told),
     minutesBlock,
   ];

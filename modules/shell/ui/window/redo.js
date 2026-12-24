@@ -228,7 +228,14 @@ async function redoDialog(session, words, step, corrected = false) {
     });
     cards.id = "redo-engine-cards";
     for (const radio of radios) radio?.addEventListener("change", () => { way = radio.value; });
-    engine.replaceChildren(engineName, cards);
+    // Its service no longer offers the model of the online card (D251): another proposed, this making's once chosen.
+    const gone = online?.engine === "service" ? [modelGone("redo-model-gone", words, online.provider, online.model, false, (model) => {
+      picks.online = { ...online, model };
+      way = "online";
+      draw();
+      document.getElementById("redo-online-change").focus();
+    })] : [];
+    engine.replaceChildren(engineName, ...gone, cards);
   };
   draw();
   const cancel = element("button", "button secondary", words.send_cancel);
