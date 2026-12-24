@@ -409,6 +409,21 @@ def redo_closed(browser) -> bool:
     return bool(wait_for(browser, lambda b: b.execute_script(REDO_DIALOG) is None, 5))
 
 
+def redo_warned(browser, accept: bool) -> dict | None:
+    """The warning before a meeting is first sent to a service (D250), awaited, read, then accepted or declined: its title,
+    its paragraphs, its buttons and which has the focus; None when it does not come."""
+    warning = "const d = document.getElementById('ask-title')?.closest('dialog[open]')"
+    if not wait_for(browser, lambda b: b.execute_script(f"{warning}; return !!d"), 5):
+        return None
+    read = browser.execute_script(
+        f"{warning}; const no = d.querySelector('[data-role=cancel]'), yes = no.nextElementSibling;"
+        " const read = { title: d.querySelector('h2').textContent, says: [...d.querySelectorAll('#ask-says p')].map((p) => p.textContent),"
+        " buttons: [no.textContent, yes.textContent], focus: document.activeElement.textContent };"
+        " (arguments[0] ? yes : no).click(); return read", accept)
+    wait_for(browser, lambda b: b.execute_script(f"{warning}; return !d"), 3)
+    return read
+
+
 def rows(browser) -> list[tuple[str, str, str]]:
     """Each listed session: its group's heading, its first line, and what it holds — a mark by its name."""
     return browser.execute_script(

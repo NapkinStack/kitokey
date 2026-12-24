@@ -60,11 +60,16 @@ pub enum Refused {
 /// A service named to hear, checked before anything is saved: its host, and the host the user
 /// agreed to — none for this computer's own, where nothing of a meeting leaves it (ADR-0013).
 pub fn service_named(provider: &str, model: &str, agreed: bool) -> Result<(String, Option<String>), Refused> {
-    let provider = provider.trim();
-    let host = crate::providers::host(provider).ok_or(Refused::Address)?;
-    if let Some(name) = crate::providers::hearing_withdrawn(provider) {
+    if let Some(name) = crate::providers::hearing_withdrawn(provider.trim()) {
         return Err(Refused::Withdrawn(name));
     }
+    named_service(provider, model, agreed)
+}
+
+/// `service_named`, whatever the service is for: one that transcribes no more still writes the minutes.
+pub fn named_service(provider: &str, model: &str, agreed: bool) -> Result<(String, Option<String>), Refused> {
+    let provider = provider.trim();
+    let host = crate::providers::host(provider).ok_or(Refused::Address)?;
     if model.trim().is_empty() {
         return Err(Refused::Model);
     }

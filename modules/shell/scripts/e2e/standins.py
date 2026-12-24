@@ -402,6 +402,12 @@ app.run([])
 """
 
 
+def transcribing(*models: str) -> dict:
+    """OpenRouter's public list of transcription models, stood in: each of `models` gives its segments their times (D251)."""
+    takes = {"timestamp_granularities": {"items": {"values": ["segment"]}}}
+    return {"data": [{"id": model, "endpoints": [{"output_modalities": [{"supported_parameters": takes}]}]} for model in models]}
+
+
 def gone(pid: int) -> bool:
     """A process ended: none by that number, or one ended and not yet waited for."""
     try:

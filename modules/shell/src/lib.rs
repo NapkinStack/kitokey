@@ -40,6 +40,7 @@ pub mod recording;
 pub mod registry;
 pub mod search;
 pub mod sending;
+pub mod services_kept;
 pub mod sessions;
 pub mod settings;
 pub mod sound_check;

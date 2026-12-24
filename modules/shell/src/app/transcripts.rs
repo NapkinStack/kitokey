@@ -340,8 +340,7 @@ fn retranscribed(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel)
 /// Settings as a meeting is made with them: its own models where it chose some (D91), Settings'
 /// choice for the rest and where its own is gone — logged, and said on its page.
 pub(crate) fn own(settings: &Settings, folder: &Path) -> Settings {
-    let chosen = meeting_models::read(folder);
-    let applied = meeting_models::applied(settings, &chosen, &settings::whisper_models(&models_folder(), settings));
+    let applied = meeting_models::applied_to(settings, folder, &settings::whisper_models(&models_folder(), settings));
     if !applied.gone.is_empty() {
         tracing::info!(gone = ?applied.gone, "shell.meeting_model_gone");
     }

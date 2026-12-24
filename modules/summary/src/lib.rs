@@ -7,6 +7,7 @@
 use std::{collections::BTreeMap, fs, io, path::Path};
 
 pub mod log;
+pub mod naming;
 pub mod provider;
 
 /// The contract this module reads, as the transcript's first line names it.
@@ -23,6 +24,8 @@ pub struct Segment {
     pub text: String,
     /// Its voice, told or given, as `speakers.json` keys it: `<track>/<voice>`; none, not known.
     pub voice: Option<String>,
+    /// Whether a person gave it that voice, or said it is not known (`transcript/v1`, `given`).
+    pub given: bool,
 }
 
 /// Why something a file or a provider gave was refused: one sentence, for the user — and,
@@ -102,6 +105,7 @@ pub fn read_transcript(text: &str) -> Result<Vec<Segment>, Refused> {
                 end,
                 text: text.into(),
                 voice: value["voice"].as_str().map(|voice| format!("{track}/{voice}")),
+                given: value["given"].is_string(),
             });
         }
     }

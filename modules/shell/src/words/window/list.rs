@@ -273,10 +273,10 @@ pub struct Window {
     /// A meeting's own model gone (D91): Settings' choice stands in, as Auto does for a microphone.
     /// By where the one in Settings runs (D225, #969): this computer, a service, any other server.
     /// Shows: a meeting's page and Redo…, as a status. When: per-meeting transcription model
-    /// missing. At most: no limit. Placeholders: {} Settings' model; the second, {} the service's name.
+    /// missing, or its service not agreed to for this meeting (D250). At most: no limit. Placeholders: {} Settings' model; the second, {} the service's name.
     pub models_gone_transcription: [&'static str; 3],
     /// Shows: a meeting's page and Redo…, as a status. When: per-meeting minutes model's provider
-    /// no longer configured. At most: no limit. Placeholders: {} Settings' model; the second, {} the service's name.
+    /// no longer set up, or not agreed to for this meeting (D250). At most: no limit. Placeholders: {} Settings' model; the second, {} the service's name.
     pub models_gone_minutes: [&'static str; 3],
     /// A service the meeting chose, not used while it is said confidential (D60).
     /// Shows: the recording bar and Redo…, as a status. When: online service ignored: meeting
@@ -500,14 +500,14 @@ pub fn window(language: Language) -> Window {
             engine_to_set_up: "To set up",
             models_not_read: "Couldn’t load the models: {}",
             models_gone_transcription: [
-                "The transcription engine chosen for this meeting is no longer available. {} takes its place, on this computer.",
-                "The transcription engine chosen for this meeting is no longer available. {} takes its place online, through {}.",
-                "The transcription engine chosen for this meeting is no longer available. {} takes its place, on the server chosen in Settings.",
+                "The transcription engine chosen for this meeting can’t be used. {} takes its place, on this computer.",
+                "The transcription engine chosen for this meeting can’t be used. {} takes its place online, through {}.",
+                "The transcription engine chosen for this meeting can’t be used. {} takes its place, on the server chosen in Settings.",
             ],
             models_gone_minutes: [
-                "The summary service chosen for this meeting is no longer set up. {} takes its place, on this computer.",
-                "The summary service chosen for this meeting is no longer set up. {} takes its place online, through {}.",
-                "The summary service chosen for this meeting is no longer set up. {} takes its place, on the server chosen in Settings.",
+                "The summary service chosen for this meeting can’t be used. {} takes its place, on this computer.",
+                "The summary service chosen for this meeting can’t be used. {} takes its place online, through {}.",
+                "The summary service chosen for this meeting can’t be used. {} takes its place, on the server chosen in Settings.",
             ],
             models_unused_confidential: "Confidential meeting: the online service isn’t used. Everything stays on this computer.",
             redo_title: "Write the summary again",
@@ -659,14 +659,14 @@ pub fn window(language: Language) -> Window {
             engine_to_set_up: "À configurer",
             models_not_read: "Impossible de lire les modèles\u{a0}: {}",
             models_gone_transcription: [
-                "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u{a0}: {} le remplace, sur cet ordinateur.",
-                "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u{a0}: {} le remplace en ligne, par {}.",
-                "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u{a0}: {} le remplace, sur le serveur choisi dans les Réglages.",
+                "Le moteur de transcription choisi pour cette réunion ne peut pas être utilisé\u{a0}: {} le remplace, sur cet ordinateur.",
+                "Le moteur de transcription choisi pour cette réunion ne peut pas être utilisé\u{a0}: {} le remplace en ligne, par {}.",
+                "Le moteur de transcription choisi pour cette réunion ne peut pas être utilisé\u{a0}: {} le remplace, sur le serveur choisi dans les Réglages.",
             ],
             models_gone_minutes: [
-                "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u{a0}: {} le remplace, sur cet ordinateur.",
-                "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u{a0}: {} le remplace en ligne, par {}.",
-                "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u{a0}: {} le remplace, sur le serveur choisi dans les Réglages.",
+                "Le service choisi pour le compte rendu de cette réunion ne peut pas être utilisé\u{a0}: {} le remplace, sur cet ordinateur.",
+                "Le service choisi pour le compte rendu de cette réunion ne peut pas être utilisé\u{a0}: {} le remplace en ligne, par {}.",
+                "Le service choisi pour le compte rendu de cette réunion ne peut pas être utilisé\u{a0}: {} le remplace, sur le serveur choisi dans les Réglages.",
             ],
             models_unused_confidential: "Réunion confidentielle\u{a0}: le service en ligne choisi n’est pas utilisé, tout se fait sur cet ordinateur.",
             redo_title: "Refaire le compte rendu",
