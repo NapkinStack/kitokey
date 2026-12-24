@@ -9,7 +9,7 @@
 
 use std::collections::BTreeSet;
 
-use chrono::{Datelike, Days, NaiveDate};
+use chrono::{Datelike, Days, Months, NaiveDate};
 
 const MONTHS: [(&str, u32); 24] = [
     ("janvier", 1),
@@ -145,10 +145,7 @@ pub fn reference_day(folder: &str) -> Option<NaiveDate> {
 /// explicit date and the weekday it falls on; never a word of `GUESSES`.
 pub fn resolve(when: &str, day: NaiveDate) -> Option<NaiveDate> {
     let text = plain(when);
-    let words: Vec<&str> = text
-        .split(|c: char| !c.is_alphanumeric() && c != '/' && c != '-')
-        .filter(|w| !w.is_empty())
-        .collect();
+    let words = split(&text);
     let (nexts, words) = said_next(&words, day);
     let guessed = |w: &&str| w.split('-').any(|part| GUESSES.contains(&part));
     if words.iter().any(guessed) {
@@ -177,6 +174,57 @@ pub fn resolve(when: &str, day: NaiveDate) -> Option<NaiveDate> {
     }
 }
 
+/// The date a line outside the actions tells, or `None`: a sentence, not a by when, so nothing for a day gone, for a day
+/// and month whose year is not said more than six months ahead (« signé le 12 novembre », told in November), for
+/// « du 12 au 15 décembre », nor for a « 7/7 » or a « 24/7 » nothing says is a day.
+fn told(line: &str, day: NaiveDate) -> Option<NaiveDate> {
+    let text = plain(line);
+    let words = split(&text);
+    let slashed = |at: usize| words[at].contains('/');
+    let said_a_day = |at: usize| {
+        words[at].matches('/').count() > 1
+            || at
+                .checked_sub(1)
+                .is_some_and(|i| weekday(words[i]).is_some() || ["le", "au", "du", "on", "the", "by"].contains(&words[i]))
+    };
+    let months = named_days(&words);
+    let ranged = months
+        .iter()
+        .any(|said| ends_a_range(&words, said.day) || (said.day > said.month && starts_a_range(&words, said.day)))
+        || (0..words.len()).any(|at| slashed(at) && ends_a_range(&words, at));
+    if ranged || (0..words.len()).any(|at| slashed(at) && !said_a_day(at)) {
+        return None;
+    }
+    let yearless =
+        months.iter().any(|said| year(words.get(said.year)).is_none()) || (0..words.len()).any(|at| words[at].matches('/').count() == 1);
+    let reach = day.checked_add_months(Months::new(6))?;
+    resolve(line, day).filter(|date| *date >= day && (!yearless || *date <= reach))
+}
+
+/// Whether the day said at `at` ends a range, a bare day before it: « 12 au 15 », « 12 et le 15 », « 12 to 15 ».
+fn ends_a_range(words: &[&str], at: usize) -> bool {
+    let before: Vec<&str> = words[..at]
+        .iter()
+        .rev()
+        .filter(|w| !matches!(**w, "le" | "the") && weekday(w).is_none())
+        .take(2)
+        .copied()
+        .collect();
+    matches!(before[..], ["au" | "a" | "et" | "and" | "to" | "until" | "-", day] if ordinal(day).is_some())
+}
+
+/// Whether the day said at `at`, its month before it, starts a range: « December 12 to 15 ».
+fn starts_a_range(words: &[&str], at: usize) -> bool {
+    matches!(words[at + 1..], ["to" | "until" | "-", day, ..] if ordinal(day).is_some())
+}
+
+/// The words of a `plain` text, a date's own signs kept in them.
+fn split(text: &str) -> Vec<&str> {
+    text.split(|c: char| !c.is_alphanumeric() && c != '/' && c != '-')
+        .filter(|w| !w.is_empty())
+        .collect()
+}
+
 /// Lower case, no accent, French elisions split off (« d'ici » is « d ici »).
 fn plain(text: &str) -> String {
     text.to_lowercase()
@@ -189,6 +237,7 @@ fn plain(text: &str) -> String {
             'ù' | 'û' | 'ü' => 'u',
             'ç' => 'c',
             '\'' | '’' => ' ',
+            '–' => '-',
             other => other,
         })
         .collect()
@@ -232,25 +281,49 @@ fn iso(words: &[&str]) -> Vec<Option<NaiveDate>> {
         .collect()
 }
 
+/// Where a day and its month are said, and where their year would be.
+struct NamedDay {
+    day: usize,
+    month: usize,
+    year: usize,
+}
+
 /// « 12 décembre [2026] », « le 1er décembre », « December 12[, 2026] », « 3rd of March »; a month named
 /// with no day is no date.
-fn named_month(words: &[&str], day: NaiveDate) -> Vec<Option<NaiveDate>> {
+fn named_days(words: &[&str]) -> Vec<NamedDay> {
+    let day_at = |at: usize| words.get(at).is_some_and(|w| ordinal(w).is_some());
     let mut found = Vec::new();
-    for (at, word) in words.iter().enumerate() {
-        let Some(m) = month(word) else { continue };
-        let before = at.checked_sub(1).and_then(|i| words.get(i)).copied();
-        let before = if before == Some("of") {
-            at.checked_sub(2).and_then(|i| words.get(i)).copied()
-        } else {
-            before
-        };
-        if let Some(d) = before.and_then(ordinal) {
-            found.push(dated(d, m, year(words.get(at + 1)), day));
-        } else if let Some(d) = words.get(at + 1).and_then(|w| ordinal(w)) {
-            found.push(dated(d, m, year(words.get(at + 2)), day));
+    for at in (0..words.len()).filter(|at| month(words[*at]).is_some()) {
+        let of = at > 0 && words[at - 1] == "of";
+        match at.checked_sub(if of { 2 } else { 1 }).filter(|before| day_at(*before)) {
+            Some(day) => found.push(NamedDay {
+                day,
+                month: at,
+                year: at + 1,
+            }),
+            None if day_at(at + 1) => found.push(NamedDay {
+                day: at + 1,
+                month: at,
+                year: at + 2,
+            }),
+            None => {}
         }
     }
     found
+}
+
+fn named_month(words: &[&str], day: NaiveDate) -> Vec<Option<NaiveDate>> {
+    named_days(words)
+        .iter()
+        .map(|said| {
+            dated(
+                ordinal(words[said.day])?,
+                month(words[said.month])?,
+                year(words.get(said.year)),
+                day,
+            )
+        })
+        .collect()
 }
 
 /// « 12/12 », « 15/01[/2027] »: day then month, read only when it cannot be month then day.
@@ -360,7 +433,7 @@ pub struct Offer {
     pub date: NaiveDate,
 }
 
-/// What each line offers: the date `resolve` reads in it, once per event — a line of another section that names the
+/// What each line offers: the date read in it, once per event — a line of another section that names the
 /// event of an action, or of a line before it, offers nothing; two actions are always two. The identity holds the
 /// line's place and when the minutes were made (#1860), so that no line's event replaces another's.
 pub fn offered(lines: &[Line], made: Option<&str>, day: NaiveDate) -> Vec<Option<Offer>> {
@@ -368,15 +441,17 @@ pub fn offered(lines: &[Line], made: Option<&str>, day: NaiveDate) -> Vec<Option
         .and_then(|made| chrono::DateTime::parse_from_rfc3339(made).ok())
         .map_or(0, |made| made.timestamp_millis());
     let mut offers: Vec<Option<Offer>> = lines.iter().map(|_| None).collect();
-    let mut events: Vec<(NaiveDate, BTreeSet<String>)> = Vec::new();
+    let mut events: Vec<(NaiveDate, bool, BTreeSet<String>)> = Vec::new();
     for action in [true, false] {
         for (line, offer) in lines.iter().zip(&mut offers).filter(|(line, _)| line.action == action) {
-            let Some(date) = resolve(&line.when, day) else { continue };
+            let read = if action { resolve(&line.when, day) } else { told(&line.when, day) };
+            let Some(date) = read else { continue };
             let words = telling(line);
-            if !action && events.iter().any(|(on, known)| *on == date && same_event(known, &words)) {
+            let named = |(on, by_action, known): &(NaiveDate, bool, BTreeSet<String>)| *on == date && same_event(known, *by_action, &words);
+            if !action && events.iter().any(named) {
                 continue;
             }
-            events.push((date, words));
+            events.push((date, action, words));
             let kind = if action { 'a' } else { 'l' };
             *offer = Some(Offer {
                 id: format!("{kind}{}-{making}", line.place),
@@ -387,26 +462,73 @@ pub fn offered(lines: &[Line], made: Option<&str>, day: NaiveDate) -> Vec<Option
     offers
 }
 
-/// The words that tell a line's event: its own and who does it, without its date nor the words any sentence holds,
-/// each by its first five letters (« réunion », « réunions »).
+/// The words that tell a line's event: its own and who does it, without its date nor the words that only join others,
+/// a plural as its singular. A number or a two-letter name is one of them: « Sprint 12 », « Point RH ».
 fn telling(line: &Line) -> BTreeSet<String> {
-    const SAID_ANYWHERE: [&str; 24] = [
-        "demain", "tomorrow", "dans", "jour", "jours", "days", "semaine", "semaines", "week", "weeks", "prochain", "next", "avec", "pour",
-        "cette", "sera", "leur", "nous", "vous", "with", "from", "this", "that", "will",
+    const JOINING: [&str; 47] = [
+        "le", "la", "les", "un", "une", "des", "du", "de", "au", "aux", "en", "et", "ce", "cet", "cette", "ces", "son", "sa", "ses",
+        "leur", "nos", "notre", "pour", "par", "avec", "sur", "dans", "chez", "est", "sera", "aura", "lieu", "the", "an", "of", "to",
+        "for", "with", "on", "in", "at", "by", "and", "is", "will", "be", "our",
     ];
-    plain(&format!("{} {}", line.what, line.who.as_deref().unwrap_or_default()))
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| word.chars().count() >= 4 && word.chars().any(char::is_alphabetic))
-        .filter(|word| month(word).is_none() && weekday(word).is_none() && !SAID_ANYWHERE.contains(word))
-        .map(|word| word.chars().take(5).collect())
+    let said = format!("{} {}", line.what, line.who.as_deref().unwrap_or_default()).to_lowercase();
+    // « à » and an elision (« l’équipe ») join; the « A » of « équipe A » tells.
+    let said: Vec<&str> = said
+        .split_whitespace()
+        .filter(|word| *word != "à")
+        .map(|word| match word.split_once(['\'', '’']) {
+            Some((elided, rest)) if elided.chars().count() <= 2 => rest,
+            _ => word,
+        })
+        .collect();
+    let text = plain(&said.join(" "));
+    let words = split(&text);
+    let dates = date_words(&words);
+    (0..words.len())
+        .filter(|at| !dates.contains(at))
+        .flat_map(|at| words[at].split(['/', '-']))
+        .filter(|word| !word.is_empty() && !JOINING.contains(word))
+        .map(|word| match word.strip_suffix(['s', 'x']) {
+            Some(one) if one.chars().count() >= 3 => one.to_string(),
+            _ => word.to_string(),
+        })
         .collect()
 }
 
-/// Whether two lines of one day name one event: two words shared at least, more than half of the shorter's; or the same
-/// words. Short of that both are offered: one card too many is seen, a date left out is not.
-fn same_event(one: &BTreeSet<String>, other: &BTreeSet<String>) -> bool {
-    let shared = one.intersection(other).count();
-    (shared >= 2 && shared * 2 > one.len().min(other.len())) || (shared > 0 && one == other)
+/// Where the words that say a date are: nothing of them tells the event.
+fn date_words(words: &[&str]) -> BTreeSet<usize> {
+    let mut found = BTreeSet::new();
+    for said in named_days(words) {
+        found.extend([said.day, said.month]);
+        found.extend(year(words.get(said.year)).map(|_| said.year));
+    }
+    for (at, word) in words.iter().enumerate() {
+        let digits = word.contains(['/', '-']) && word.chars().all(|c| c.is_ascii_digit() || c == '/' || c == '-');
+        if digits || matches!(*word, "demain" | "tomorrow") {
+            found.insert(at);
+        }
+        if weekday(word).is_some() {
+            found.insert(at);
+            found.extend((words.get(at + 1) == Some(&"prochain")).then_some(at + 1));
+            found.extend(at.checked_sub(1).filter(|before| words[*before] == "next"));
+        }
+        if let [
+            "dans" | "in",
+            _,
+            "jour" | "jours" | "day" | "days" | "semaine" | "semaines" | "week" | "weeks",
+            ..,
+        ] = words[at..]
+        {
+            found.extend(at..at + 3);
+        }
+    }
+    found
+}
+
+/// Whether a line outside the actions names an event already offered: an action's when each of the line's words is one of
+/// the action's, two at least; another line's when both hold the same words. Short of that both are offered: one card too
+/// many is seen, a date left out is not.
+fn same_event(known: &BTreeSet<String>, by_action: bool, words: &BTreeSet<String>) -> bool {
+    !words.is_empty() && (known == words || (by_action && words.len() >= 2 && words.is_subset(known)))
 }
 
 /// One ticked item, as a calendar shows it: its day, all day long; its title the action's what, then « — who »

@@ -373,14 +373,89 @@ fn an_event_named_by_an_action_and_by_another_section_is_offered_once_by_the_act
         ]),
         [Some(day(2026, 11, 30)), None]
     );
-    // The one who does it is told as its words are.
+    // Who does it is told as the words are.
     assert_eq!(
         days(&[
             action(1, "Prévenir le support", "Hugo", "demain"),
-            line(1, "Hugo parle au support demain")
+            line(1, "Hugo : prévenir le support demain")
         ]),
         [Some(day(2026, 11, 25)), None]
     );
+    // The date's own numbers and an article tell no event.
+    assert_eq!(
+        days(&[
+            action(1, "Ouvrir la version de test", "Camille", "12 décembre"),
+            line(1, "Comité budget le 12 décembre"),
+            line(2, "Tests de la version : samedi 12 décembre"),
+        ])[2],
+        None
+    );
+}
+
+#[test]
+fn two_events_of_one_day_that_differ_by_one_word_are_both_offered() {
+    let friday = Some(day(2026, 11, 27));
+    for (one, other) in [
+        ("Point RH : vendredi", "Point IT : vendredi"),
+        ("Réunion équipe Nord vendredi", "Réunion équipe Sud vendredi"),
+        ("Réunion équipe vendredi", "Réunion équipe Sud vendredi"),
+        ("Point équipe A vendredi", "Point équipe B vendredi"),
+        ("Appel client Dupont vendredi", "Appel client Durand vendredi"),
+        ("Appel client Martin vendredi", "Appel client Martinez vendredi"),
+        ("Sprint 12 : revue vendredi", "Sprint 13 : revue vendredi"),
+        ("Call with client Acme on Friday", "Call with client Zeta on Friday"),
+    ] {
+        assert_eq!(days(&[line(1, one), line(2, other)]), [friday, friday], "{one:?}, {other:?}");
+    }
+    for (what, said) in [
+        ("Envoyer le devis au client Dupont", "Démo au client Dupont vendredi"),
+        ("Préparer le point équipe B", "Point équipe A vendredi"),
+        ("Préparer la revue du sprint 12", "Revue du sprint 13 vendredi"),
+        ("Envoyer le devis", "Devis vendredi"),
+    ] {
+        assert_eq!(
+            days(&[action(1, what, "Hugo", "vendredi"), line(1, said)]),
+            [friday, friday],
+            "{what:?}, {said:?}"
+        );
+    }
+}
+
+#[test]
+fn a_line_that_tells_a_past_a_range_or_a_score_offers_nothing() {
+    for said in [
+        "Le bail a commencé le 3 mars 2025",
+        "Livré le 2026-11-23",
+        "Le contrat signé le 12 novembre",
+        "Lancement le 25 mai",
+        "Réunion du 12 au 15 décembre",
+        "Salon du 12 au vendredi 15 décembre",
+        "Salon entre le 12 et le 15 décembre",
+        "Salon les 12 – 15 décembre",
+        "Salon 12-15 décembre",
+        "Salon du 12 au 15/12",
+        "Fair from 12 to 15 December",
+        "Fair on December 12 to 15",
+        "Note de 7/7",
+        "Support 24/7",
+    ] {
+        assert_eq!(days(&[line(1, said)]), [None], "{said:?}");
+    }
+    let clear = [
+        ("Livraison le 24 mai", day(2027, 5, 24)),
+        ("Lancement le 25 mai 2027", day(2027, 5, 25)),
+        ("Livraison le 15/12", day(2026, 12, 15)),
+        ("Livraison le 15 décembre à 14 h", day(2026, 12, 15)),
+        ("Revue du sprint 12 le 15 décembre", day(2026, 12, 15)),
+        ("Bilan aujourd’hui même, le 24 novembre", day(2026, 11, 24)),
+        ("Bilan dans 40 semaines", day(2027, 8, 31)),
+    ];
+    for (said, date) in clear {
+        assert_eq!(days(&[line(1, said)]), [Some(date)], "{said:?}");
+    }
+    // An action's by when is a due date: read as before.
+    assert_eq!(days(&[action(1, "Relire", "Inès", "12 novembre")]), [Some(day(2027, 11, 12))]);
+    assert_eq!(days(&[action(1, "Relire", "Inès", "15/12")]), [Some(day(2026, 12, 15))]);
 }
 
 #[test]
