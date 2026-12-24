@@ -13,14 +13,17 @@ import tempfile
 
 program, symbols = (os.path.abspath(path) for path in sys.argv[1:3])
 # A sound with nothing in it: its sizes unknown, as a file still being written.
-EMPTY = b"RIFF\xff\xff\xff\xffWAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 16000, 32000, 2, 16) + b"data\xff\xff\xff\xff"
+EMPTY = b"RIFF\xff\xff\xff\xffWAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 2, 48000, 288000, 6, 24) + b"data\xff\xff\xff\xff"
 # A model's header, ggml's, whose last number names a form of numbers whisper.cpp does not know: it stops on its own check.
 HEADER = (0x67676D6C, 51865, 1500, 384, 6, 4, 448, 384, 6, 4, 80, 999)
+# A meeting as capture leaves one (contract session-audio/v2).
+SESSION = {"contract": "session-audio/v2", "started": "2026-12-24T10:00:00+01:00", "stopped": "2026-12-24T10:01:00+01:00",
+           "tracks": {"local": {"device": "Mic"}, "remote": {"device": "Speakers"}}}
 
 with tempfile.TemporaryDirectory() as folder:
     model = os.path.join(folder, "model.bin")
-    for name, content in (("session.json", json.dumps({"contract": "session-audio/v1"}).encode()), ("me.wav", EMPTY),
-                          ("others.wav", EMPTY), ("model.bin", struct.pack("<12i", *HEADER))):
+    for name, content in (("session.json", json.dumps(SESSION).encode()), ("local.wav", EMPTY), ("remote.wav", EMPTY), ("clock.jsonl", b""),
+                          ("model.bin", struct.pack("<12i", *HEADER))):
         with open(os.path.join(folder, name), "wb") as file:
             file.write(content)
     ended = subprocess.run([program, folder, "--model", model], capture_output=True, timeout=120,

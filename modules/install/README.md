@@ -223,4 +223,5 @@ state of Kitokey's startup task as Windows holds it (`shell.startup_task`, D84),
 failed test named in the run), and keeps it 7 days with the public certificate and the kit's report,
 `appcert-report.xml`: a colleague runs, as
 administrator, `Import-Certificate .\Kitokey-this-run.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople`,
-then opens the package. What certification reads: [`windows/certification.md`](./windows/certification.md).
+then opens the package. For a release, the package is also laid with its symbols in `Kitokey-<version>-x64.msixupload`,
+the file to give Partner Center (D262). What certification reads: [`windows/certification.md`](./windows/certification.md).

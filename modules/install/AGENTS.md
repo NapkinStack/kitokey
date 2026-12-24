@@ -83,6 +83,9 @@
 - dpkg-shlibdeps finds a library's package only if it is installed where it runs: a new library
   linked by a program → add its runtime package to `deb/build.sh`'s `apt-get install`.
 
+- A published version's symbols are kept with its release (D262, [`symbols.md`](./symbols.md)): a program added to a
+  recipe is stripped there and its symbols found by `scripts/symbols.py`, or no package is made.
+
 ## Non-standard commands
 
 - `e2e` needs `podman` and the network; for the system `KITOKEY_TARGET` names (unset: the
