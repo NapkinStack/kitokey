@@ -3,8 +3,8 @@
 - **Status**: Accepted — the decider's word, 2026-10-26 ("j'accepte PDR-0003"). Written by the
   framer from their answer of the same day: asked what becomes of the charter's "telemetry, even
   opt-in, while the repository is private" now that the repository is public, they chose
-  "Possible si l'utilisateur l'accepte". For crash reports alone, superseded by
-  [PDR-0014](./0014-crash-reports-are-sent-by-default-until-the-person-turns-them-off.md) (proposed
+  "Possible si l'utilisateur l'accepte". For technical error reports alone, superseded by
+  [PDR-0014](./0014-technical-error-reports-are-sent-by-default-until-the-person-turns-them-off.md) (proposed
   2026-12-24): on by default, until the person turns them off. The rest stands.
 - **Date**: 2026-10-26
 - **Decision makers**: the decider, `@napkinstack-admin`

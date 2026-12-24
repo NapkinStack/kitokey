@@ -1,5 +1,5 @@
 ---
-goal: "Everything the stores' listing shows is finished, and Kitokey is there: a meeting's page helps to read it again (its voices, their names, its title, its dates), an online service can be chosen for one meeting alone, the screenshots are made once, a crash can be told to us through an address of our own, and testers on the Mac install from TestFlight"
+goal: "Everything the stores' listing shows is finished, and Kitokey is there: a meeting's page helps to read it again (its voices, their names, its title, its dates), an online service can be chosen for one meeting alone, the screenshots are made once, a technical error can be told to us through an address of our own, and testers on the Mac install from TestFlight"
 status: proposed          # accepted by the decider on 2026-12-24; cycle 19's closure starts it (C5)
 appetite_weeks: 3         # two weeks at first; three, with every deliverable, decided by the decider, 2026-12-24
 start: 2026-12-24         # moves to the day cycle 19 is closed
@@ -14,7 +14,7 @@ deliverables:
       - "Given D218's boards and the page as it is, when the drawing is made, then `docs/project/drawings/D247-a-meeting-read-again/` holds, dated and frozen, in French and English and in light and dark: « Redo the voices » with each reason it is not offered, a name proposed for a voice beside the line it was read in, accepted or set aside, the button that proposes a title and what it says with no minutes, the player's speed, and, in the calendar's panel, a line that comes from another section than the actions, and D261's crash report, opened from Settings and read in full; with no new token nor colour"
       - "Given the drawing, when the decider reads it in its pull request, then their answer is recorded there: accepted, or what to change; nothing of D254 to D257 that draws a screen is built before"
       - "Given the decider's reading of 2026-12-24, when the second boards are made, then they show, in the same folder and under the same limits: the whole row of steps in its four states and when it is shown (D263), « Calendar » and « Meeting details » drawn again, richer (D264); nothing of these two that draws a screen is built before the decider's answer"
-      - "Given the way to the crash reports the decider changed on 2026-12-24, when their boards are retouched, then they show, in the same folder and under the same limits: Settings' « Privacy » with the switch, on by default, the host, the example and the last report; the banner a crash brings once the person turned the sending off, which says what would leave and to which host and proposes to send this report or to turn the sending on again; and the quiet banner of a version with no address (D261, D265); beside them, the table of the sentences that say nothing leaves, each with its place, its new words in both languages and whether it is false or only too wide once the sending exists; nothing of these two that draws a screen is built before the decider's answer"
+      - "Given the way to the technical error reports the decider settled on 2026-12-24, when their boards are retouched, then they show, in the same folder and under the same limits: Settings' « Privacy » with the switch, on by default, the host, the list, an example and the last report with « Send » and « Copy »; the banner an error brings once the person turned the sending off, with « Send the reports » and « Not this time », which says before the press that this report, those that wait and the next ones leave; and « Privacy » in a version with no address, where the last report is only copied (D261, D265); beside them, the table of the sentences that say nothing leaves, each with its place, its new words in both languages and whether it is false or only too wide once the sending exists; nothing of these two that draws a screen is built before the decider's answer"
   - id: D248
     title: "A meeting can be transcribed by Mistral's own service: the program asks for the times it needs"
     module: transcription
@@ -24,6 +24,14 @@ deliverables:
       - "Given OpenRouter or a server of the person's own, when it is asked, then its transcript is made as before, a server that ignores the field included; held by the module's tests"
       - "Given the voices' bench (`.github/workflows/voices-bench.yml`, `modules/transcription/voices/scripts/bench.py`), when a run takes more than 11 % of the call's length, then the time and its share are reported and the run does not fail for it, `--most` gone; its other failures stay (turns that differ from one run to the next, a segment or a voice missed, under 80 % of the segments on the right voice); held by the bench's own run and the sheet reading the diff"
       - "Given a service that still gives no times, when it is tested or asked, then the failure is `provider.no_times`, as today; held by the module's tests"
+  - id: D267
+    title: "When the engines of the transcript or of the voices stop on a native fault, their program says where"
+    module: transcription
+    state: ready          # observability complete, asked by the decider, 2026-12-24
+    acceptance:
+      - "Given `kitokey-transcription` or `kitokey-voices` stopped by a memory fault, or by the abort of a C++ engine or of a graphics library, when it ends, then its error stream holds one line with the kind, the module and the offset, and nothing else of the fault; it ends as it would have, and no memory dump is written; held by the module's tests, which provoke each fault, run by CI on the three systems, red on main today"
+      - "Given a program that computes on the graphics card, when it stops this way, then it has said the card's name and the driver's name and version, and nothing else of the computer; held by the module's tests"
+      - "Given a run that ends well, when its time is compared, then what is added takes no more than the bench's own spread; held by the voices' bench"
   - id: D250
     title: "An online service can be chosen for one meeting alone, and the next ones stay as Settings say"
     module: shell
@@ -44,33 +52,45 @@ deliverables:
       - "Given a person who had chosen a model no longer offered, when Settings or a meeting's « Redo… » opens, then it says that this model is no longer offered and proposes one that is; nothing is replaced nor sent without their gesture; held by the shell's tests and the e2e"
       - "Given the services offered for the transcription, when the list is drawn, then Mistral is among them with its models, and a key is tested before it is kept; held by the e2e on a fake service, once D248 is merged"
   - id: D261
-    title: "When Kitokey crashes, it says so at the next start, and its report is in Settings, to copy or to write to us"
+    title: "A technical error of Kitokey is seen and written as one report, the same on Linux, Windows and the Mac"
     module: shell
-    state: ready          # observability, asked by the decider before the publication, 2026-12-24
+    state: ready          # observability, asked by the decider before the publication; the three systems and every kind of error, 2026-12-24
     acceptance:
-      - "Given Kitokey stopped by an error of its own, when the local log is read, then one line says the time, the version, the system and the place in the code, and never the error's sentence, which may quote a meeting; held by the shell's tests, which stop it on a sentence holding a marked word, red on main today"
-      - "Given Kitokey gone without closing, by a fault no code of ours could log, when it starts again, then it counts as a crash and has its report; closed by the person, by the end of the session or by the computer switched off, it does not; held by the shell's tests and the e2e"
-      - "Given a crash and a version built with no address, when Kitokey starts again, then a quiet banner, which blocks nothing, says so and leads to the report in Settings; no window opens by itself, it is shown once for that crash, one gesture sets it aside, and Kitokey opens no connection; held by the e2e, red on main today"
-      - "Given the program of the transcription, of the voices or of the minutes stopped abruptly, when the log and the report are read, then they name that program and how it ended, and the meeting's page says its failure as today; held by the shell's tests on programs that stop themselves"
-      - "Given Settings, « Privacy », when the last report is opened, then it is shown in full; the person copies it, or opens it in their own mail program, addressed to `support@kitokey.com`; with no crash yet, Settings say so; held by the e2e, red on main today"
-      - "Given any report, when its fields are read, then they are PDR-0014's list and no other: the time, Kitokey's version, the system and its version, the computer's memory, the program that stopped, how it ended, the place in our code, and the model in use if Kitokey's signed list has it; a model that is not in it, named by the person or by a service, is not named; held by the shell's tests, with a model of each kind"
+      - "Given the matrix of this page (*What is detected*), when each of its rows is provoked, but for those it says « not covered », then one report is written, with the same kind and the same code on the three systems; held by the shell's tests, run by CI on the three, by the e2e on Linux and, for what neither can provoke, by the sheet on that system; red on main today"
+      - "Given a Rust panic in any program of Kitokey's, a secondary thread's included, when it is reported, then the report gives its file and line and never its sentence; held by the shell's tests on programs that stop on a sentence holding a marked word, red on main today"
+      - "Given Kitokey stopped by a native fault, or by the system, or before its window was there, when it starts again, then the report is written; closed by the person, by the end of the session or by the computer switched off, there is none; held by the shell's tests and the e2e"
+      - "Given a native fault, when it is caught, then the report holds the module and the offset, no memory dump is written by us nor read from the system or the page's engine, and the program ends as it would have; held by the shell's tests, which look for a dump in the folders"
+      - "Given the same error ten times, when the reports are read, then there is one with its count, and at most a written number are kept; a cancellation, and a network that is absent, make none; held by the shell's tests"
+      - "Given a report that cannot be made or written, when that happens, then Kitokey goes on or ends as it would have, one line of the local log says so if it can, and no report is made of it; held by the shell's tests"
+      - "Given any report, when its fields are read, then they are PDR-0014's list and no other; a model that is not in Kitokey's signed list, named by the person or by a service, is not named; the graphics card and its driver are there only when a program that computes on it stopped; held by the shell's tests, with a model of each kind"
       - "Given a meeting whose words, title, names, folder and service are marked, when any report is made, then none of the marks is in it, nor a key; held by the shell's tests"
-      - "Given the banner and the report, when axe-core reads them and the keyboard alone is used, then no violation is found and every action is reached; held by the e2e"
+      - "Given Settings, « Privacy », when the last report is opened, then it is shown in full and copied by one press; with none yet, Settings say so; axe-core finds no violation and the keyboard alone reaches it; held by the e2e, red on main today"
+      - "Given the library that catches native faults, when it is added, then an ADR is proposed with what was compared, and its licence is one the GPL accepts; held by the sheet"
+  - id: D268
+    title: "The errors that leave Kitokey running are reported too: the page, a step that failed, a program or a window that hangs"
+    module: shell
+    state: ready          # observability complete, asked by the decider, 2026-12-24
+    acceptance:
+      - "Given an error of the page's script, or a promise refused, when it is reported, then the report gives the file and the line, never the sentence; held by the shell's tests and the e2e"
+      - "Given the page's process lost (WebKitGTK, WebView2, WKWebView), when it happens, then the report says which engine and the reason the system gives, and the page is drawn again; held by the e2e on Linux, and by the sheet on Windows and the Mac"
+      - "Given a step that failed (sound, transcript, voices, minutes, export, share, download, a disk that is full, a right that is missing), when it is reported, then the report gives the stable code its contract already names, or one the shell names where there is none, the same on the three systems, and never the sentence; held by a test that refuses a code absent from the written list, red on main today"
+      - "Given a failure only the person or their service can end (a key refused, no credit, a destination that is busy, a meeting with no speech), when it happens, then it is not an error of Kitokey's and makes no report; held by the same list, which marks them"
+      - "Given a program that says nothing for a written time, or a window that no longer answers, when that time is passed, then it is reported once as frozen and nothing is stopped for it; a computer that slept is not counted; held by the shell's tests on a program that hangs"
   - id: D265
-    title: "A crash report reaches us by itself, technical facts alone, until the person turns the sending off"
+    title: "A technical error report reaches us by itself, until the person turns the sending off"
     module: shell
     state: ready          # observability complete in this cycle; on by default, decided by the decider, 2026-12-24 (PDR-0014)
     acceptance:
-      - "Given a Kitokey built with no address, when it starts after a crash and Settings are read, then neither the proposal nor the switch is shown, D261's banner and report stand alone, and no connection is opened; held by the shell's tests and the e2e"
-      - "Given a Kitokey built with an address and a switch never touched, on a fresh install as after an update, when it starts after a crash, then the report leaves by itself and nothing is shown; what the server receives is what Settings show as the last report, field for field, D261's list and nothing else; held by the e2e on a fake server, red on main today"
-      - "Given the switch turned off, when Kitokey starts, crashes or is updated, then nothing leaves without a press, a report already waiting included; an update keeps the person's choice, on or off; held by the shell's tests and the e2e"
-      - "Given the switch turned off, when Kitokey starts after a crash, then a banner, which blocks nothing, says before any press what would leave and to which host, and proposes to send this report or to turn the sending on again; it is shown once for that crash; the first sends this report alone, the second this one and the next; without a press, nothing leaves; held by the e2e on a fake server, red on main today"
-      - "Given Settings, « Privacy », when they are read, then the switch, the host, an example of what is sent and the last report are there; held by the e2e"
+      - "Given a Kitokey built with no address, when an error happens and Settings are read, then there is no banner, no switch and no « Send », and no connection is opened; held by the shell's tests and the e2e"
+      - "Given a Kitokey built with an address and a switch never touched, on a fresh install as after an update, when an error happens, or when it starts after a crash, then the report leaves by itself and nothing is shown; what the server receives is what Settings show as the last report, field for field, D261's list and nothing else; held by the e2e on a fake server, red on main today"
+      - "Given the switch turned off, when Kitokey starts, fails or is updated, then nothing leaves without a press, a report already waiting included; an update keeps the person's choice, on or off; held by the shell's tests and the e2e"
+      - "Given the switch turned off, when an error happens, then a banner, which blocks nothing, says before any press that this report, those that wait and the next ones leave, and to which host; « Send the reports » sends them and turns the sending on again; « Not this time », or no press, sends nothing; it is shown once for that error, and at most once a start; held by the e2e on a fake server, red on main today"
+      - "Given Settings, « Privacy », when they are read, then the switch, the host, the list of what is sent, an example and the last report are there; « Send » sends that report alone and leaves the switch as it is; held by the e2e"
       - "Given a meeting, a folder, a service, a key and a computer's name that are all marked, when a report is sent, then none of the marks is in the bytes the server receives, headers included, nor an error's sentence; held by the shell's tests"
       - "Given a report to send and no network, or a server that never answers, refuses, or is not there, when Kitokey starts, then its window is ready as fast as without a report and nothing is said of the failure; each try gives up after a written time, at most a written number of reports wait on the disk and leave in a day, and a report that waits leaves without another gesture once the server answers; held by the shell's tests"
       - "Given the banner and the switch, when axe-core reads them and the keyboard alone is used, then no violation is found and every action is reached; held by the e2e"
       - "Given Kitokey's screens and the stores' written listings, when they are read in both languages, then what they promise is said of the meetings, and none of the old sentences D247's table marks is left, « Rien ne quitte cet ordinateur » and « Nothing leaves this computer » first; held by a test that refuses them in `modules/shell/ui`, in the shell's words (`modules/shell/src`) and in `docs/store/`, but for the shots' own text until D258, red on main today"
-      - "Given the version that first receives the address, when it is built, then `docs/privacy.md` in both languages, each store's declaration and the release notes say that crash reports are sent by default, what leaves, to whom, how long it is kept and how to turn it off, and D258's and D266's criteria on the words are met; the build refuses an address whose host the privacy policy does not name in both languages; held by a test of that refusal, and by the sheet of the pull request that gives the address"
+      - "Given the version that first receives the address, when it is built, then `docs/privacy.md` in both languages, each store's declaration and the release notes say that technical error reports are sent by default, what leaves, to whom, how long it is kept and how to turn it off, and D258's and D266's criteria on the words are met; the build refuses an address whose host the privacy policy does not name in both languages; held by a test of that refusal, and by the sheet of the pull request that gives the address"
   - id: D252
     title: "The contract of the minutes' program says how a name is proposed for a voice, with the line that shows it"
     module: contracts
@@ -169,7 +189,7 @@ deliverables:
       - "Given each workflow that reads a secret to sign, upload or publish (Apple, Launchpad, Copr, Windows), when it is read, then the job that uses the secret names a GitHub environment and no other job reads it; held by a test that reads the workflows, red on main today"
       - "Given those environments, limited to `main` and to `v*` tags, when a run starts from another branch, then it receives none of these secrets, and a run on `main` still publishes; held by the sheet, which links a run of each"
   - id: D262
-    title: "A crash reported by a store can be read: each published version's symbols are kept and given to the stores"
+    title: "A native fault can be read: each published version's symbols are kept, given to the stores, and give a report's offset its name"
     module: install
     state: ready          # observability, asked by the decider before the publication, 2026-12-24
     acceptance:
@@ -177,8 +197,9 @@ deliverables:
       - "Given the Microsoft Store, when its upload file is made, then it is an `.msixupload` that holds the package and its symbols (`.appxsym`); held by a test that opens the file"
       - "Given the Mac's package, made without Xcode, when it is sent to App Store Connect, then its symbols go with it if App Store Connect takes them that way; if it does not, or if no upload could be made in this cycle, they are kept beside it and the page of the third criterion says so; held by the sheet"
       - "Given a crash seen in a store, when the written procedure is followed, then it says where each store shows it, what the person must have agreed to, and how the kept symbols give the names back; it is tried on a crash made on purpose with a published version's program, and what was not seen on a store's own report is written « not verified »; held by the sheet"
+      - "Given a report that holds a module and an offset, when the written command is run with the symbols of that version and system, then it gives the function, the file and the line; held by a test on a fault made on purpose, on each system"
   - id: D266
-    title: "Crash reports reach us through an address of our own, and the server that reads them is changed by one setting"
+    title: "Technical error reports reach us through an address of our own, and the server that reads them is changed by one setting"
     module: site
     state: ready          # observability complete in this cycle, the server chosen later, decided by the decider, 2026-12-24
     acceptance:
@@ -201,15 +222,18 @@ Cycle 19 made Kitokey ready by itself. The stores will show a meeting's page: wh
 is photographed. Three things are missing there. The voices cannot be told again, and nothing says why. A name is typed
 by hand although someone said it aloud. A meeting can go to an online service only by sending every meeting there. This
 cycle finishes them, then makes the screenshots once and puts Kitokey in the hands of testers on the Mac. Once it is
-sold, nobody can be asked what went wrong: a crash must be able to reach us, with nothing of a
+sold, nobody can be asked what went wrong: a technical error must be able to reach us, with nothing of a
 meeting, until the person turns that sending off.
 
 ```mermaid
 flowchart LR
     Z["0 · Drawings<br/>D247"]:::free -.-> G
-    A["A · Transcription<br/>D248"]:::free --> B["B · Services<br/>D250, D251"]:::shell
-    B --> G["G · Crash reports<br/>D261, D265"]:::shell
-    G --> D["D · The meeting's page<br/>D254, D255, D256, D257, D260"]:::shell
+    A["A · Transcription<br/>D248"]:::free --> T
+    A --> B["B · Services<br/>D250, D251"]:::shell
+    B --> G["G · Errors seen<br/>D261, D268"]:::shell
+    T["T · Native faults<br/>D267"]:::free --> G
+    G --> S["S · Reports sent<br/>D265"]:::shell
+    S --> D["D · The meeting's page<br/>D254, D255, D256, D257, D260"]:::shell
     C["C · Names<br/>D252, then D253"]:::free --> D
     D --> F["F · Steps, calendar, details<br/>D263, D264"]:::shell
     Z -.-> F
@@ -232,39 +256,42 @@ framer's estimates, in written lines; lot B's is measured, written on 2026-12-24
 
 | Lot | Deliverables | Module | Size | Main risk |
 |---|---|---|---|---|
-| 0 | D247 | none | drawings | A late answer to the retouched boards of the crash reports holds G's screens; the others are accepted (2026-12-24) |
+| 0 | D247 | none | drawings | A late answer to the retouched boards of the error reports holds G's and S's screens; the others are accepted (2026-12-24) |
 | A | D248 | transcription | 200 | No real call without the decider's key; the bench's workflow is a path the decider approves |
 | B | D250, D251 | shell | 2,021 | What may leave the computer: nothing without a gesture; over the limit, accepted as one pull request by the decider (2026-12-24) |
 | C | D252, then D253 | contracts, then summary | 150, then 500 | A right name on the wrong voice: hence the line shown |
-| G | D261, D265 | shell | 1,300 | A word of a meeting in a report: hence a list of what may leave, and marked meetings in the tests |
-| D | D254, D255, D256, D257, D260 | shell | 1,400 | It waits for B, G and C; about 100 lines left |
+| T | D267 | transcription | 300 | A handler that runs in a program already broken: it writes one line, and nothing more |
+| G | D261, D268 | shell | 1,450 | A word of a meeting in a report: hence a closed list, and marked meetings in the tests; close to the limit, D268 leaves first |
+| S | D265 | shell | 850 | A report that leaves against the person's choice: hence the bytes read on a fake server |
+| D | D254, D255, D256, D257, D260 | shell | 1,400 | It waits for B, G, S and C; about 100 lines left |
 | F | D263, D264 | shell | 1,300 | The last of the shell's lots: a late one takes its days |
-| E | D258, D140, D259, D262 | install | 600, the shots apart | Gestures of the decider's, and Apple |
-| H | D266 | site | 420 | None on the path: Kitokey ships without the address |
+| E | D258, D140, D259, D262 | install | 700, the shots apart | Gestures of the decider's, and Apple |
+| H | D266 | site | 450 | None on the path: Kitokey ships without the address |
 
 **A lot holds six deliverables at most** (`lot_size`, four until this pull request; decided by the decider, 2026-12-24). What
 is read again stays the limit: 1,500 lines and 60 files. Lot B passes it at 2,021 lines
 in 41 files, #1756 already out of it (*Later*): on 2026-12-24 the decider accepted it as one pull request at that size. It
 carries the `over-budget` label, and its description the reason and this decision.
 
-**Whole end-to-end runs: four**, one for each of the shell's lots, B, G, D and F. A, C, E and H need none.
+**Whole end-to-end runs: five**, one for each of the shell's lots, B, G, S, D and F. A, C, E, H and T need none.
 
-**The appetite, counted again on 2026-12-24**, after D263 to D266 came in and D249 went out:
+**The appetite, counted again on 2026-12-24**, after D263 to D268 came in and D249 went out:
 
 | | Before | Now |
 |---|---|---|
-| Written lines | 4,450 | about 7,800, 75 % more |
-| Of which the shell, one lot after the other | 3,000 | about 6,000, twice as many |
-| Whole end-to-end runs | 2 | 4 |
+| Written lines | 4,450 | about 9,300, twice as many |
+| Of which the shell, one lot after the other | 3,000 | about 7,000, 2.3 times as many |
+| Whole end-to-end runs | 2 | 5 |
 
 The lines alone fit: from 2026-12-21 to 23, seventeen pull requests that add 600 lines or more were merged, nine of them the
 shell's, each within seven hours of being opened *(the forge's dates; the writing before is not counted)*. What binds is
-the chain B, G, D, F, then the shots. At two to three days a lot, F is merged on the eleventh day and the shots on the
-thirteenth: two weeks would have left one day, over two public holidays.
+the chain B, G, S, D, F, then the shots. At two to three days a lot, F is merged between the tenth and the fifteenth day, the
+shots two days later: **at the slowest, the seventeenth day of twenty-one**, over two public holidays.
 
-**Decided by the decider on 2026-12-24: three weeks, to 2027-01-14, with every deliverable, lot F included.** The third week
-leaves room for one lot made again. Two weeks without lot F, to 2027-01-07, was the other choice, and is set aside.
-Should cycle 19 close on another day than 2026-12-24, the decider is asked the end again.
+**Decided by the decider on 2026-12-24: three weeks, to 2027-01-14, with every deliverable, lot F included.** The complete
+observability came in after that answer and takes one lot more from the chain. The end still holds: four days are left at the
+slowest, enough for one lot made again, not for two. Two weeks without lot F, to 2027-01-07, was the other choice, and is set
+aside. Should cycle 19 close on another day than 2026-12-24, the decider is asked the end again.
 
 ## Deliverables
 
@@ -276,8 +303,8 @@ that removes a kept service (D250) among them, but for the calendar and the meet
 light theme's orange included: a brown text on a pale amber ground, the warning colour Kitokey already has, since a real
 orange would need a new colour.
 
-The boards of the crash reports are the exception: accepted first, they no longer hold since the decider changed the way the
-same day (*D261, D262, D265, D266*). They are retouched, and D261's and D265's screens wait for the answer; the log does not.
+The boards of the error reports are the exception: accepted first, they no longer hold since the decider changed the way the
+same day (*D261, D262, D265 to D268*). They are retouched, and D261's and D265's screens wait for the answer; the log does not.
 The drawing's pull request records every answer.
 
 D260 changes what the calendar offers, not its look. The fourth reason a meeting has no voices, that nobody gave their
@@ -297,7 +324,7 @@ PDR-0012: a service is still set up in one form, its warning read before its fir
 OpenRouter publishes with what each model declares [3]: 40 models on 2026-12-24. The four Voxtral Transcribe 3.0 and 3.1
 declare the times of segments; `gpt-transcribe`, `gpt-4o-transcribe` and `gpt-4o-mini-transcribe` declare `json` alone.
 
-### D261, D262, D265, D266
+### D261, D262, D265 to D268
 
 Asked by the decider on 2026-12-24, before the publication: free, and reliable. Read on main at 224de239: the log says each
 step and never a meeting's words (ADR-0007), but no line is written when Kitokey itself crashes, and the only diagnostic is a
@@ -305,17 +332,54 @@ meeting's, in developer mode. No symbols are kept, on any system.
 
 - **The error's sentence is never kept.** Rust's own may quote the text it failed on: a meeting's words. Its place in the code
   is enough, as for the page's errors today (`src/log.rs`, `page_failed`).
-- **On by default** (decided by the decider, 2026-12-24; [PDR-0014](../../pdr/0014-crash-reports-are-sent-by-default-until-the-person-turns-them-off.md), proposed in
-  this pull request): in a version with an address, a report leaves by itself after a crash. Turned off, nothing leaves without
-  a press, and each crash brings one banner.
+- **On by default** (decided by the decider, 2026-12-24; [PDR-0014](../../pdr/0014-technical-error-reports-are-sent-by-default-until-the-person-turns-them-off.md),
+  proposed in this pull request): in a version with an address, a report leaves by itself. Turned off, nothing leaves without a
+  press, and an error brings one banner with one action, which turns the sending on again.
 - **One closed list of fields**, PDR-0014's decision 4, for the report shown, the bytes sent and the relay's filter; settled on
-  2026-12-24. The language and the last steps with their durations are not in it. Sentry's format adds an identifier, drawn at
+  2026-12-24. The language and the last steps with their durations are not in it.
+  The graphics card and its driver are, only when a program that computes on it stopped. Sentry's format adds an identifier, drawn at
   random for each report and kept nowhere else.
 - **A version is given the address last**: after the words of the screens, the stores, the site, the README and the Mac's
   requests are merged, and once the privacy policy, the stores' declarations and the release notes say the sending. *Not
-  verified*: what each store's declaration asks for a crash report; read before that version.
-- **D261 alone sends nothing**: the person's own mail program does. D265 adds the sending, and Kitokey ships without it as long
-  as no address is given to its build.
+  verified*: what each store's declaration asks for such a report; read before that version.
+- **D261 and D268 send nothing**: a report is written, shown and copied. D265 adds the sending, and Kitokey ships without it as
+  long as no address is given to its build. Nothing opens the person's mail program *(the decider, 2026-12-24)*.
+
+**What is detected** *(the framer's matrix, read on main at 84bbd1c7 on 2026-12-24; D261 and D268 hold it)*. The shell starts every
+other program as a child and reads its error stream and its end: most rows are read there, alike on the three systems.
+
+| Kind of error | Linux | Windows | macOS | What the report says | What provokes it |
+|---|---|---|---|---|---|
+| 1. Rust panic, any program, any thread | A hook in the shell. For the others, the line Rust writes on the error stream, « panicked at file:line »; the sentence is on the next lines, never read | The same | The same | `panic`, the program, file and line | A test program that panics, on its main thread, then on another |
+| 2. Native fault: memory, C++ abort, graphics library or driver | crash-handler in the shell, `kitokey-transcription` and `kitokey-voices`; the signal for any child | crash-handler; the exit code, which is the exception's | crash-handler, by exception ports; the signal | `fault`, the signal or exception, module and offset, card and driver | A test program that reads a wrong address, then one that aborts |
+| 2b. The same in `kitokey-llm` | The signal | The exit code | The signal | `fault`, how it ended; **module and offset not covered**: the program is llama.cpp's own server | The test's child, killed by that signal |
+| 3. Memory exhausted, or killed by the system | A SIGKILL we did not send; « memory » only if the group's `oom_kill` count rose | An allocation refused ends in 1 or 2; **« memory » not covered** as such: nothing read says it | A SIGKILL we did not send; **« memory » not covered**, for the same reason | `killed`, the program, the computer's memory | A child killed from outside |
+| 4. A program absent, blocked or that does not start | The start's error | The same, a refusal by the system's protection included | The same, a refusal by Gatekeeper included | `not_started`, the program, the system's error number | A program removed, then one with no right to run |
+| 5. A program frozen, or a time limit passed | No word for a written time; the limits that exist (export 60 s, share 45 s, microphones 5 s) | The same | The same | `frozen` or `too_slow`, the program | A test program that hangs |
+| 5b. The window frozen | The main loop no longer answers a call | The same | The same | `frozen`, the shell | A test that holds the loop |
+| 6. The page: script error, promise refused | `page_failed`, which exists | The same | The same | `page`, file and line | A script that throws, in the e2e |
+| 6b. The page's process lost | WebKitGTK's `web-process-terminated` | WebView2's `ProcessFailed` | Tauri's `on_web_content_process_terminate` | `page_lost`, the engine, the system's reason | Linux: the process killed, in the e2e. Windows, macOS: the sheet |
+| 7. A failure before the window | A marker written first, removed at a clean end; the hook and the handler set first | The same | The same | 1 or 2, or `gone` when nothing else is known | A test that fails at each step of the start |
+| 7b. Kitokey not loaded at all (a system library missing) | **Not covered**: no code of ours runs | **Not covered**: the store's reports (D262) | **Not covered**: the same | — | — |
+| 8. A step that failed and was handled | The contract's code | The same | The same | `step`, the step, the code | Each code, by the test's stand-in programs |
+| 9. The report itself fails | A second fault in the handler ends the program; a write that fails is one line of the local log | The same | The same | Nothing, so that it never turns in a loop | A folder that cannot be written; a fault in the handler |
+
+Three limits are written, not hidden: a computer that loses its power looks like `gone` unless the system tells a session's end; a
+hang is said, never its cause; a driver that stops the whole computer leaves only `gone`.
+
+**What exists was read first**:
+
+| Tool | What it does | Taken? |
+|---|---|---|
+| [crash-handler](https://github.com/EmbarkStudios/crash-handling) 0.8.1, MIT or Apache-2.0 | Calls our own code on a fault, on the three systems (Linux signals, Windows exceptions, macOS exception ports); the dump is another crate's | **Yes**, alone: it is the only one read that needs no dump |
+| [Crashpad](https://github.com/chromium/crashpad/blob/main/doc/overview_design.md) | A second process photographs the one that failed and writes a minidump | No: a dump may hold a meeting |
+| [Sentry's native reporting for Rust](https://docs.sentry.io/platforms/rust/native-crash-reporting/) | « captures these native crashes as minidumps and sends them » | No: the same |
+| [Windows Error Reporting's local dumps](https://learn.microsoft.com/en-us/windows/win32/wer/collecting-user-mode-dumps) | Dumps, off by default, asked by a registry key | No: the same |
+
+*Not verified*: that crash-handler lives with WebKitGTK, WebView2 and WKWebView in the shell, and with the Vulkan and Metal
+libraries (D261's and D267's first criteria play it); that the line Rust writes keeps its form, which a test pins at each
+toolchain; WebView2's own dumps, in the user's folder, are never read by Kitokey, and whether they can be turned off is read in
+D268. Neither GlitchTip nor Bugsink documents a name found from a module and an offset without a dump: D262's command does it.
 
 **One format, one address, the server chosen later** (decided by the decider, 2026-12-24). Read at the source the same day:
 
@@ -338,7 +402,7 @@ Cloudflare adds to a request a function sends (its fourth reads it).
 - **The relay is why a version already installed never needs to change**: it knows kitokey.com alone. As the server then sees
   the relay and not the person, the sender's IP address stops there: it reaches the relay, which neither keeps it nor passes it
   on, and the privacy policy says it so.
-- **PDR-0014 supersedes PDR-0003 for crash reports alone**; every other telemetry stays off. Rule 1 of `rules/security.md`,
+- **PDR-0014 supersedes PDR-0003 for technical error reports alone**; every other telemetry stays off. Rule 1 of `rules/security.md`,
   the charter and ADR-0007 name the exception.
 
 What the stores give, read on 2026-12-24:
@@ -419,8 +483,8 @@ Sources, read 2026-12-24: [1] [transcribe.cpp's README at v0.6.0](https://github
 
 | Deliverable | Who | The literal gesture |
 |---|---|---|
-| this cycle | the decider | approve, on the forge, the pull request that closes cycle 19 and starts this one; it also accepts PDR-0014, which supersedes PDR-0003 for crash reports, and amends PDR-0011, ADR-0007, ADR-0023, the charter and rule 1 of `rules/security.md` |
-| D247 | the decider | approve, on the forge, the drawing's pull request: it records the answers of 2026-12-24; before that, read the retouched boards of the crash reports (D261, D265) and answer: accepted, or what to change |
+| this cycle | the decider | approve, on the forge, the pull request that closes cycle 19 and starts this one; it also accepts PDR-0014, which supersedes PDR-0003 for technical error reports, and amends PDR-0011, ADR-0007, ADR-0023, the charter and rule 1 of `rules/security.md` |
+| D247 | the decider | approve, on the forge, the drawing's pull request: it records the answers of 2026-12-24; before that, read the retouched boards of the error reports (D261, D265) and answer: accepted, or what to change |
 | D266 | the decider | say « publie » for the site once the relay is merged; before a version is given the address: choose the server, then in Cloudflare, *Workers & Pages* → the site's project → *Settings*, give the relay the setting its pull request names, and approve the privacy policy that names that server |
 | D248, D251 | the decider | once both are in a test build: *Settings* → *Engines* → *Transcription* → « Online service or your server », choose Mistral, paste your key, read the warning and accept it; transcribe a meeting whose people agreed, and say to the coordinator whether the lines carry their times |
 | D259 | the decider | in the repository's *Settings* → *Environments*, create the environments the pull request names, limit each to `main` and to `v*` tags, and move into them the secrets it lists |
@@ -437,10 +501,10 @@ None of these is a deliverable; the cycle does not wait for them.
 
 | Risk or dependency | Who | What it blocks | Date |
 |---|---|---|---|
-| The answer to the crash reports' retouched boards comes late | the decider | the screens of D261 and D265, then D, F and the screenshots | the cycle's third day |
+| The answer to the error reports' retouched boards comes late | the decider | the screens of D261 and D265, then D, F and the screenshots | the cycle's third day |
 | Apple's validation of the developer account | Apple | D140's upload; the rest of lot E goes on | none given; D140 deferred again if not by the cycle's tenth day |
-| Lot B is late | the team | G, D and F, which follow it | the cycle's fourth day |
-| No server is chosen | the decider | nothing: Kitokey ships with no address, and the report goes by mail | none |
+| Lot B is late | the team | G, S, D and F, which follow it | the cycle's fourth day |
+| No server is chosen | the decider | nothing: Kitokey ships with no address, and the last report is copied from Settings | none |
 | Few names are said aloud in a meeting | — | nothing: a voice without a name stays « Voice 1 » | none |
 | OpenAI stops `whisper-1` | OpenAI | nothing once D251 is released | 2027-02-26 |
 
@@ -464,21 +528,21 @@ the signed list of models.
 - **Parakeet v3 through transcribe.cpp**, and the voices with it: a study, D249, taken out of this cycle on 2026-12-24. It changes no product code. The library lists both [1] and moves fast: 14 releases from 2026-08-17 to 2026-12-07,
   v0.6.0 the last [2]. Then the engine it would choose.
 - Qwen4, on cycle 19's two conditions.
-- **The server that reads the crash reports**, chosen before a version is given the address: GlitchTip, Bugsink or Sentry.
-- **The crash reports' sending off by default**, in a later version: wanted by the decider for more transparency (2026-12-24).
+- **The server that reads the error reports**, chosen before a version is given the address: GlitchTip, Bugsink or Sentry.
+- **The error reports' sending off by default**, in a later version: wanted by the decider for more transparency (2026-12-24).
 - The design backlog, but for what D247 draws again.
 
 ## Open questions
 
 **Blocking:** none.
 
-**Not blocking:** « Zero trackers » on the site, once a crash report leaves by default: kept, or replaced by a sentence on the
+**Not blocking:** « Zero trackers » on the site, once an error report leaves by default: kept, or replaced by a sentence on the
 meetings (« Your meetings never read by us », the design's proposal and the framer's recommendation). The decider answers in the
 pull request of D266. The end date, the boards of D263 and D264 and lot B's size were settled by the decider on 2026-12-24 (*Lots*,
 *D247*).
 
 **If the cycle runs short**, cut in this order: D257, then D260, as settled on 2026-12-24; then D264, D263 *(their place is the
-framer's, to confirm)*; then D255 with D252 and D253. D261, D262, D265 and D266 are not cut. If F alone is left when the time
+framer's, to confirm)*; then D255 with D252 and D253. D261, D262 and D265 to D268 are not cut *(D267 and D268: the framer's, to confirm)*. If F alone is left when the time
 is short, F goes first: the shots wait for it.
 
 ## Closure
