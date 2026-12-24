@@ -206,8 +206,8 @@ impl Transcription {
         thread::spawn(move || {
             let _making = making.enter();
             // Its end told to its watch: an error, unless Kitokey stopped it (D261).
-            let end = |heard: &Heard, status: Option<std::process::ExitStatus>| match status {
-                Some(status) if !halted.load(Ordering::SeqCst) => heard.watch.ended(status),
+            let end = |heard: &Heard, status: Option<std::process::ExitStatus>, written: bool| match status {
+                Some(status) if !halted.load(Ordering::SeqCst) => heard.watch.ended_with(status, written),
                 _ => heard.watch.stopped(),
             };
             let (status, why) = loop {
@@ -222,8 +222,8 @@ impl Transcription {
                 // A second for what it wrote last to be read; then what was read is what it said.
                 let until = Instant::now() + Duration::from_secs(1);
                 let why = heard.said(until);
-                end(&heard, status);
                 let written = status.is_some_and(|status| status.success()) && transcript.is_file();
+                end(&heard, status, written);
                 if written || !again {
                     break (status, why);
                 }
@@ -361,9 +361,9 @@ impl Started {
         });
         // Its output is read to its end, so that it never fills and holds the program up; where it
         // runs is kept from it (`ran_on`, D203).
-        let told = Arc::clone(&place);
+        let (told, says) = (Arc::clone(&place), watch.clone());
         thread::spawn(move || {
-            ran_on(output, &told);
+            ran_on(output, &told, &says);
             let _ = output_done.send(());
         });
         Ok((
@@ -379,9 +379,11 @@ impl Started {
     }
 }
 
-/// Reads the program's output to its end, keeping the last place it said it runs on.
-fn ran_on(stream: impl Read, place: &Mutex<Option<String>>) {
+/// Reads the program's output to its end, keeping the last place it said it runs on, and for `watch` the code it
+/// said its failure by.
+fn ran_on(stream: impl Read, place: &Mutex<Option<String>>, watch: &Watch) {
     for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
+        watch.says(&String::from_utf8_lossy(&line));
         let Ok(said) = serde_json::from_slice::<serde_json::Value>(&line) else {
             continue;
         };

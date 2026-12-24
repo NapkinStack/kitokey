@@ -255,6 +255,9 @@ fn freed(shell: &Shell, file: &str, outcome: &Result<(), model::Failed>) {
     // No more cancelled from here on: a cancel left after its fetch ended would stop the next one.
     *shell.fetched.lock().unwrap() = None;
     model::ended(&models_folder().join(file), outcome);
+    if let Err(why) = outcome {
+        errors::steps::fetch(file, why);
+    }
     *shell.fetching.lock().unwrap() = false;
 }
 

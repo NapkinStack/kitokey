@@ -311,6 +311,7 @@ impl Shell {
     /// nothing of a meeting, no key and no path (`tests/log.rs`).
     fn told(&self, failure: Failure, detail: impl std::fmt::Display) -> Told {
         let detail = log::command_failed(&failure, &detail.to_string(), settings::file().as_deref());
+        errors::steps::command(failure, &detail);
         self.said(failure, &detail)
     }
 

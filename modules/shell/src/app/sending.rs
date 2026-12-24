@@ -257,8 +257,10 @@ pub(crate) fn sent(folder: &Path, kind: &str, address: &str, meeting: &str, conf
     }
     match child.wait_with_output() {
         Ok(output) => {
+            let said = String::from_utf8_lossy(&output.stdout);
+            said.lines().for_each(|line| watch.says(line));
             watch.read(&output.stderr, output.status);
-            sending::read(&String::from_utf8_lossy(&output.stdout))
+            sending::read(&said)
         }
         Err(_) => none,
     }

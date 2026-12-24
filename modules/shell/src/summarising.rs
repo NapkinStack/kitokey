@@ -142,7 +142,7 @@ impl Summarising {
         // A group of its own, as the transcript's: cancelled, whatever it started ends with it (D92).
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
-        let watch = Watch::of("kitokey-summary", Some(model));
+        let watch = Watch::asking("kitokey-summary", model, provider);
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -157,6 +157,7 @@ impl Summarising {
         let (tell, events) = mpsc::channel();
         // Its output, read to its end: `sending` passed on as it comes; the rest is said at the end.
         let (said, (read, all_read)) = (tell.clone(), mpsc::channel());
+        let says = watch.clone();
         let written = Arc::new(AtomicBool::new(false));
         let heard_written = Arc::clone(&written);
         let cause = Arc::new(Mutex::new(None));
@@ -168,6 +169,7 @@ impl Summarising {
                 } else if event(&line).as_deref() == Some("written") {
                     heard_written.store(true, Ordering::SeqCst);
                 } else if let Some(code) = failed(&line) {
+                    says.says(&line);
                     *heard_cause.lock().unwrap() = Cause::of(&code);
                 }
             }
@@ -194,13 +196,14 @@ impl Summarising {
             // A second for what it said last to be read.
             let _ = all_read.recv_timeout(Duration::from_secs(1));
             let _ = errors_all.recv_timeout(Duration::from_secs(1));
-            if let Some(status) = status {
-                watched.ended(status);
-            }
             let ended_well = status.is_some_and(|status| status.success());
             // Written: said so, by a program that ended well, the file there — minutes of before
             // standing alone are not the new ones.
-            let made = if ended_well && written.load(Ordering::SeqCst) && folder.join("minutes.md").is_file() {
+            let there = ended_well && written.load(Ordering::SeqCst) && folder.join("minutes.md").is_file();
+            if let Some(status) = status {
+                watched.ended_with(status, there);
+            }
+            let made = if there {
                 Made::Written(folder)
             } else {
                 let said = last.lock().map(|said| said.clone()).unwrap_or_default();

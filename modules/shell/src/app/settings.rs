@@ -639,6 +639,9 @@ pub(crate) fn expire(app: &AppHandle, refused: &mut Option<Refusal>) {
     let said_already = matches!((outcome, *refused), (Err(why), Some(said)) if why == said);
     *refused = outcome.err();
     if !said_already {
+        if let Err(why) = outcome {
+            errors::steps::command(Failure::Trash(why), "");
+        }
         tell(app, &words::audio_trashed(shell.language(), &outcome));
     }
 }
@@ -855,12 +858,10 @@ pub(crate) fn judged(address: &str, name: &str) -> Judged {
     let Ok(output) = child.wait_with_output() else {
         return Judged::Failed("kitokey-send could not be waited for".into());
     };
+    let answer = String::from_utf8_lossy(&output.stdout);
+    answer.lines().for_each(|line| watch.says(line));
     let said = watch.read(&output.stderr, output.status);
-    let last = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .last()
-        .unwrap_or_default()
-        .to_string();
+    let last = answer.lines().last().unwrap_or_default().to_string();
     let event: serde_json::Value = serde_json::from_str(&last).unwrap_or_default();
     match (event["event"].as_str(), event["code"].as_str()) {
         (Some("checked"), _) if output.status.success() => Judged::Checked,

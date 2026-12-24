@@ -15,7 +15,12 @@ pub enum Whose {
 
 use Whose::{Kitokey, Person, Service};
 
+/// The shell's own code, where a program named none.
+pub const FAILED: &str = "step.failed";
+
 pub const LIST: &[(&str, Whose)] = &[
+    // A program that ended without what was asked of it, and said no code of this list.
+    (FAILED, Kitokey),
     // The window's page.
     ("page.failed", Kitokey),
     // A service that transcribes, tells the voices or writes the minutes (`transcript/v1`, `summarising/v1`).
@@ -60,6 +65,18 @@ pub const LIST: &[(&str, Whose)] = &[
     ("key.restricted", Person),
     ("database.unshared", Person),
     ("database.several", Person),
+    // What the page asked of Kitokey, and the system's refusals of it.
+    ("command.unexpected", Kitokey),
+    ("meeting.unwritable", Kitokey),
+    ("meetings.unwritable", Kitokey),
+    ("settings.unreadable", Kitokey),
+    ("settings.unwritable", Kitokey),
+    ("keyring.refused", Kitokey),
+    ("opening.refused", Kitokey),
+    ("autostart.refused", Kitokey),
+    ("audio.not_trashed", Kitokey),
+    ("disk.full", Kitokey),
+    ("right.missing", Kitokey),
     // A model fetched.
     ("download.no_room", Kitokey),
     ("download.not_published", Kitokey),

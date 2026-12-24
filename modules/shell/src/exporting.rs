@@ -149,6 +149,7 @@ fn exported(program: &Path, folder: &Path, args: &[&str], input: &Input) -> Resu
     let (mut out, mut err) = (String::new(), String::new());
     child.stdout.take().map(|mut stdout| stdout.read_to_string(&mut out));
     child.stderr.take().map(|mut stderr| stderr.read_to_string(&mut err));
+    out.lines().for_each(|line| watch.says(line));
     let err = watch.read(err.as_bytes(), status);
     let last = out
         .lines()

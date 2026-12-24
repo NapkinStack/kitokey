@@ -1,6 +1,6 @@
 //! Each of Kitokey's programs, started as the shell starts it, that stops on an error (D261): one report, its
-//! program and its place, and nothing of what it wrote. Stopped by Kitokey, or ended by itself after a failure it
-//! said, it makes none. Played with scripts and marked meetings.
+//! program and its place, or the code of the step it failed (D268), and nothing of what it wrote. Stopped by
+//! Kitokey, or failed for what only the person or their service can end, it makes none. Played with scripts and marked meetings.
 #![cfg(unix)]
 
 use std::{
@@ -183,7 +183,7 @@ fn voices_whose_program_panics_or_faults_are_reported() {
 }
 
 #[test]
-fn a_step_kitokey_stopped_or_that_said_its_failure_makes_no_report() {
+fn a_step_kitokey_stopped_makes_no_report() {
     // It dies of the signal it is stopped with, or panics as it is told to leave.
     let leaves = format!(
         "trap '{}' TERM; echo > \"$1/began\"; while :; do sleep 0.05; done",
@@ -224,9 +224,80 @@ fn a_step_kitokey_stopped_or_that_said_its_failure_makes_no_report() {
     began(&meeting);
     steps.end();
     assert_eq!(last(&told), Told::Stopped);
-    let (_making, made) = Transcription::start(&alone.script("echo 'no model there' >&2; exit 1"), &meeting, &hearer).unwrap();
-    last(&made);
     assert_eq!(kept(), []);
+}
+
+/// What a program says of its failure, then ends by.
+fn fails(code: &str) -> String {
+    format!("echo '{{\"event\":\"failed\",\"code\":\"{code}\"}}'; echo 'marguerite said it' >&2; exit 1")
+}
+
+#[test]
+fn a_step_that_fails_is_reported_by_the_code_it_says_or_the_shells_own() {
+    let ended = |program: &str, code: &str, ended: &str| {
+        let report = reported();
+        assert_eq!(
+            (report.program.as_str(), report.code.as_str(), report.ended.as_str(), report.place),
+            (program, code, ended, None)
+        );
+    };
+    for (script, code, end) in [
+        ("echo 'no model there: marguerite' >&2; exit 1".to_string(), "step.failed", "exit 1"),
+        // Ended well, and nothing written.
+        ("exit 0".into(), "step.failed", "exit 0"),
+        // A code no list names is not passed on.
+        (fails("marguerite.said"), "step.failed", "exit 1"),
+        (fails("provider.failed"), "provider.failed", "exit 1"),
+    ] {
+        let alone = Alone::new();
+        let meeting = alone.path().join("2026-12-24_10-00");
+        fs::create_dir_all(&meeting).unwrap();
+        let hearer = Hearer::Model(alone.path().join(whisper()));
+        let (_making, made) = Transcription::start(&alone.script(&script), &meeting, &hearer).unwrap();
+        last(&made);
+        ended("kitokey-transcription", code, end);
+    }
+    let alone = Alone::new();
+    let (program, meeting) = (alone.script(&fails("minutes.unwritable")), alone.meeting());
+    let (_making, events) = Summarising::start(&program, &meeting, "https://marguerite.example/v1", "m", None).unwrap();
+    last(&events);
+    ended("kitokey-summary", "minutes.unwritable", "exit 1");
+    drop(alone);
+    let alone = Alone::new();
+    last(&told(&alone, &Steps::new(alone.script("exit 0"))).unwrap().unwrap());
+    ended("kitokey-voices", "step.failed", "exit 0");
+    drop(alone);
+    let alone = Alone::new();
+    exported(&alone, &alone.script(&format!("cat > /dev/null; {}", fails("file.unwritable")))).unwrap_err();
+    ended("kitokey-export", "file.unwritable", "exit 1");
+}
+
+#[test]
+fn what_only_the_person_or_their_service_can_end_makes_no_report_unless_kitokey_is_the_service() {
+    let written = |alone: &Alone, code: &str, provider: &str, model: &str| {
+        let (_making, events) = Summarising::start(&alone.script(&fails(code)), &alone.meeting(), provider, model, None).unwrap();
+        last(&events);
+    };
+    let alone = Alone::new();
+    for code in [
+        "provider.refused_key",
+        "provider.no_credit",
+        "provider.unreachable",
+        "transcript.no_speech",
+    ] {
+        written(&alone, code, "https://marguerite.example/v1", llm::model());
+    }
+    // The person's own engine on this computer, and what Kitokey's cannot end either.
+    written(&alone, "provider.down", "http://127.0.0.1:11434/v1", MARK);
+    written(&alone, "transcript.no_speech", "http://127.0.0.1:4242/v1", llm::model());
+    exported(&alone, &alone.script(&format!("cat > /dev/null; {}", fails("meeting.empty")))).unwrap_err();
+    assert_eq!(kept(), []);
+    written(&alone, "provider.down", "http://127.0.0.1:4242/v1", llm::model());
+    let report = reported();
+    assert_eq!(
+        (report.code.as_str(), report.model.as_deref()),
+        ("provider.down", Some(llm::model()))
+    );
 }
 
 /// The transcript of a meeting of `alone`, exported by `program`.
