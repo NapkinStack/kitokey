@@ -132,6 +132,17 @@ loaded — is one sentence on the error stream, before anything is said to be he
 transcript is created or changed. What only shows once the model is there — a transcript
 another language or model made, a folder that cannot be written to — is said after `hearing`. Leave `--language` out to have the language detected.
 
+**One line of the error stream is for a program to read** (D267, ADR-0026); `1` is its form's number, `?` what could
+not be told:
+
+```
+kitokey-fault: 1 kind=memory code=0xb module=libvulkan_radeon.so offset=0x1f3a2
+```
+
+It is the last thing
+`kitokey-transcription` or `kitokey-voices` says when an engine or a driver stops it on a wrong address or an abort: the
+module is a file's name, never its folder. The program then ends as it would have, and no memory dump is written.
+
 What it does is logged — the tracks' lengths, the echo found, each span heard with how long it
 took and how many segments it gave, each failure with its detail; never a word heard, the
 context, nor the session's path (ADR-0007): one JSON line per step in

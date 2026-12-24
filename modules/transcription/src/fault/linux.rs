@@ -202,8 +202,8 @@ mod tests {
     #[test]
     fn an_address_is_found_in_the_file_mapped_there_from_where_that_file_starts() {
         let maps = "\
-            10000000-10001000 r--p 00000000 fd:01 11     /home/zirconium/kitokey-voices\n\
-            10001000-10005000 r-xp 00001000 fd:01 11     /home/zirconium/kitokey-voices\n\
+            10000000-10001000 r--p 00000000 fd:01 11     /opt/zirconium/kitokey-voices\n\
+            10001000-10005000 r-xp 00001000 fd:01 11     /opt/zirconium/kitokey-voices\n\
             10005000-10006000 rw-p 00000000 00:00 0 \n\
             7f0000000000-7f0000002000 r--p 00000000 fd:01 12   /usr/lib/a driver.so (deleted)\n\
             7f0000002000-7f0000009000 r-xp 00002000 fd:01 12   /usr/lib/a driver.so (deleted)\n";

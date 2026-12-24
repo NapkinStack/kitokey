@@ -126,8 +126,9 @@ extern "C" fn uncaught() {
 /// ggml's abort calls this in place of writing its own sentence, then aborts: its own frame is the one kept.
 #[cfg(feature = "whisper")]
 pub unsafe extern "C" fn engine_aborts(_sentence: *const c_char) {
+    let frame = frame!();
     // SAFETY: a frame starts with where its caller's is.
-    ASKED_UNDER.store(unsafe { *frame!() }, Relaxed);
+    ASKED_UNDER.store(unsafe { *frame }, Relaxed);
 }
 
 pub fn cause(context: &CrashContext) -> (&'static str, u64) {
