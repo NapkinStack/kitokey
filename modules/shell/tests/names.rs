@@ -401,6 +401,23 @@ fn a_search_gives_way_to_what_the_person_asks_and_is_taken_up_again() {
 }
 
 #[test]
+fn voices_named_while_the_search_waits_are_not_asked_about() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+    names::due(&file, &folder).unwrap();
+    let (searches, looked) = (Searches::default(), AtomicUsize::new(0));
+    // The person names their side while something else goes first.
+    let busy = || {
+        if looked.fetch_add(1, Ordering::SeqCst) == 0 {
+            fs::write(folder.join("speakers.json"), r#"{"others":"L'équipe"}"#).unwrap();
+        }
+        false
+    };
+    searches.take_up(&file, root.path(), &busy, &|_, _| panic!("nobody is left to ask about"));
+    assert!(looked.load(Ordering::SeqCst) > 0 && !searches.failed(&folder));
+}
+
+#[test]
 fn a_quit_stops_the_search_and_leaves_it_due() {
     let root = tempfile::tempdir().unwrap();
     let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
