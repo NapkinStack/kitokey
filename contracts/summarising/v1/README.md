@@ -55,9 +55,13 @@ order of the events, and what each means, are said here and nowhere else.
 - **Names proposed** (D252): `kitokey-summary --names <session-folder> --provider <address> --model <name>`, the
   options in either order. It reads the folder's `transcript.jsonl` and its `speakers.json`, asks who is called what, and
   answers `proposed`. It writes nothing in the folder: a name is the person's to give (PDR-0011, decision 5). The
-  address must be one of this computer: any other is refused as `settings.invalid`, and nothing is sent. A voice
-  `speakers.json` names is not asked about; with no voice left to ask about, `proposed` is the only line, and nothing is
-  sent.
+  address must be one of this computer: any other is refused as `settings.invalid`, and nothing is sent. A voice whose
+  lines already take a name from `speakers.json` — its own, else its side's, `me` or `others` — is not asked about: a
+  name the person gave is neither replaced nor questioned. With no voice left to ask about, every `voice` of the
+  transcript `null` among the reasons, `proposed` is the only line, its `voices` empty, and nothing is sent. A
+  transcript that holds no speech is no such case: it is `transcript.no_speech`, as for minutes. A model that fails is
+  never told as a meeting that names nobody: an answer cut at its length limit is `answer.cut_short`, one that is not
+  in the form asked is `provider.failed`; `proposed` with no name says that the answer was read.
 - **The key**, when the provider wants one, is in its environment as `KITOKEY_PROVIDER_KEY`,
   never in its arguments. It is sent to the provider's host and written nowhere: not on the
   output, not on the error stream, not in the minutes.
@@ -93,12 +97,12 @@ read, an output that closed, and a provider that sends the key back in its answe
 | `provider.down` | The provider answered that it is failing (HTTP 500 to 599), a model too large for this machine's memory among the reasons | Try again later, or choose a smaller model |
 | `provider.unknown_model` | The provider does not know this model or this address (HTTP 404) | Choose the model or the address again |
 | `provider.redirected` | The provider sent the request elsewhere (HTTP 300, 301, 302, 303, 307 or 308: RFC 9110 §15.4), which is not followed | Check the address, or give the one it sends to |
-| `provider.failed` | Any other refusal by the provider (another HTTP status), or an answer it left unreadable, stopped, or empty | Try again later |
-| `answer.cut_short` | The model stopped at its length limit: the minutes would be incomplete | Choose a model that writes longer answers |
+| `provider.failed` | Any other refusal by the provider (another HTTP status), or an answer it left unreadable, stopped, or empty; for names, an answer that is not in the form asked | Try again later |
+| `answer.cut_short` | The model stopped at its length limit: the minutes, or the names, would be incomplete | Choose a model that writes longer answers |
 | `answer.not_minutes` | The provider answered, and what it wrote is not minutes (`minutes/v1`) | Try again, or choose another model |
 | `transcript.unusable` | The session has no transcript this version reads | Make the transcript again |
 | `transcript.no_speech` | The transcript holds no speech: there is nothing to write minutes of | Nothing: check the recording |
-| `settings.invalid` | The address, the model's name or the key cannot be used as given; for names, the address is not one of this computer | Correct them where they were chosen |
+| `settings.invalid` | The address, the model's name or the key cannot be used as given; the address is one of this computer and Ollama, which answers there, computes this model online; for names, the address is not one of this computer | Correct them where they were chosen; an online service is chosen by its own address |
 | `minutes.unwritable` | The minutes could not be written in the session's folder | Free space, or check the folder |
 
 A consumer reads a code this page does not list as no code: a later code is added here, never

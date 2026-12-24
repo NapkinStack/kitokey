@@ -45,6 +45,11 @@ def test_the_six_structures_and_no_structure_are_as_before():
     assert "The six structures keep their names: a format never takes one" in FLAT
 
 
+def code(name):
+    """The row of the page's table that says a failure's code."""
+    return next(line for line in PAGE.splitlines() if line.startswith(f"| `{name}` |"))
+
+
 def proposed():
     return next(kind for kind in EVENT["oneOf"] if kind["properties"]["event"].get("const") == "proposed")
 
@@ -54,10 +59,40 @@ def test_the_page_says_how_names_are_asked_for_and_what_is_answered():
     assert "`kitokey-summary --names <session-folder> --provider <address> --model <name>`" in bullet
     assert "It writes nothing in the folder" in bullet
     assert "of this computer: any other is refused as `settings.invalid`, and nothing is sent" in bullet
-    assert "A voice `speakers.json` names is not asked about" in bullet
+    assert (
+        "take a name from `speakers.json` — its own, else its side's, `me` or `others` — is not asked about" in bullet
+    )
     row = next(line for line in PAGE.splitlines() if line.startswith("| `proposed` |"))
     assert "a voice that nothing names is absent" in row
     assert "the line holds the name" in row
+    assert "whose name it is, it did not: « Thank you, Claire » is said to Claire" in row
+    assert "the only line when there was no voice to ask about" in row
+
+
+def test_the_page_tells_a_meeting_that_names_nobody_from_one_that_could_not_be_asked():
+    bullet = FLAT.split("**Names proposed** (D252)", 1)[1].split(" - **", 1)[0]
+    assert (
+        "every `voice` of the transcript `null` among the reasons, `proposed` is the only line, its `voices` empty"
+        in bullet
+    )
+    assert "A transcript that holds no speech is no such case: it is `transcript.no_speech`" in bullet
+    assert (
+        "cut at its length limit is `answer.cut_short`, one that is not in the form asked is `provider.failed`"
+        in bullet
+    )
+    assert "for names, an answer that is not in the form asked" in code("provider.failed")
+
+
+def test_what_is_computed_elsewhere_is_a_setting_to_correct():
+    assert "for names, the address is not one of this computer" in code("settings.invalid")
+    assert "Ollama, which answers there, computes this model online" in code("settings.invalid")
+
+
+def test_the_names_proposed_are_never_in_the_log():
+    never = FLAT.split("## What it never does", 1)[1]
+    assert (
+        "the names it proposes, each checked against its line; they are on the output alone, never in its log" in never
+    )
 
 
 def test_the_page_shows_a_name_with_its_line_and_no_name_at_all():
