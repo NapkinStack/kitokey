@@ -845,6 +845,7 @@ def transcription_guided(now: dt.datetime) -> None:
                 shot_themed(browser, f"d251-gone-fr-{theme}", theme)
                 found = axe_themed(browser, theme)
                 check(f"{theme}: Settings with a model no longer offered, axe's WCAG 2.2 A and AA rules: no violation", found == [], found)
+            choose(browser, "transcription-service", "0")  # the form still shows Mistral, the last one picked in it
             press(browser, "transcription-key-test")
             wait_for(browser, lambda b: len(b.execute_script(options, "transcription-models")) == 2, 10)
             shown = browser.execute_script("const p = document.getElementById('transcription-models'), o = p.selectedOptions[0]; return [p.value, o?.disabled, p.options.length]")
