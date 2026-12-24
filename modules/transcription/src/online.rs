@@ -181,8 +181,8 @@ pub fn unreadable(host: &str) -> Refused {
 pub struct Asks {
     /// The form's field that has the segments come with their times.
     pub times: (&'static str, &'static str),
-    /// It takes the meeting's context, as `prompt`.
-    pub context: bool,
+    /// The field that takes the meeting's context.
+    pub context: &'static str,
 }
 
 /// How the service at `host` is asked: by its own pages where they were read, or else as OpenAI's route is — a field a
@@ -190,14 +190,14 @@ pub struct Asks {
 pub fn asks(host: &str) -> Asks {
     match host.to_ascii_lowercase().as_str() {
         // https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-files, read 2026-12-24: `segments` stays empty
-        // without this field; neither `response_format` nor `prompt` is named there.
+        // without this field. The context, one entry of free text: …/speech-to-text/bias-context-and-vocabulary.
         "api.mistral.ai" => Asks {
             times: ("timestamp_granularities", "segment"),
-            context: false,
+            context: "context_bias",
         },
         _ => Asks {
             times: ("response_format", "verbose_json"),
-            context: true,
+            context: "prompt",
         },
     }
 }
@@ -243,13 +243,20 @@ impl Service {
         })?;
         let mut fields = vec![("model", self.model.as_str()), self.asks.times];
         fields.extend(language.map(|language| ("language", language)));
-        fields.extend(context.filter(|_| self.asks.context).map(|context| ("prompt", context)));
+        fields.extend(context.map(|context| (self.asks.context, context)));
         let (form, body) = form(&fields, "span.wav", "audio/wav", &audio);
         // A minute beyond twice the span's length: a service hears faster than the meeting lasted.
         let patience = Duration::from_secs(60) + Duration::from_secs_f64(2.0 * sound.len() as f64 / RATE as f64);
         let (status, answer) = asked(&self.uri, host, self.key.as_deref(), &form, &body, patience)?;
         if status != 200 {
             let answer = answer.unwrap_or_default();
+            // Mistral's, said in our own words: nothing the service wrote is repeated beside the context.
+            if status == 400 && answer["type"] == "invalid_request_prompt_too_long" {
+                return Err(Refused {
+                    code: None,
+                    why: format!("{host} refused the request (HTTP 400): the context is too long for this model, shorten it"),
+                });
+            }
             // Refused without saying why: the likeliest cause, a model without times.
             if status == 400 && said(&answer).is_none() {
                 return refused(

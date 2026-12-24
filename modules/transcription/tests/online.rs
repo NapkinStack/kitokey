@@ -145,7 +145,31 @@ fn mistral_is_asked_for_the_segments_times_by_its_own_field_and_nothing_its_page
     assert_eq!(said, [(0.5, 1.75, "Bonjour à tous."), (2.0, 3.5, "On commence ?")]);
     assert_eq!(
         fields(&asked.recv().unwrap().1),
-        ["model", "timestamp_granularities", "language", "file"]
+        ["model", "timestamp_granularities", "language", "context_bias", "file"]
+    );
+}
+
+/// The body of https://docs.mistral.ai/resources/error-glossary (read 2026-12-24), its message made to repeat the context.
+#[test]
+fn a_context_too_long_for_mistral_is_said_so_and_never_repeated() {
+    let (address, asked) = served(
+        400,
+        r#"{"object":"error","message":"Prompt 70000 > 65536 maximum context length: Le budget secret.","type":"invalid_request_prompt_too_long","param":null,"code":"3059","raw_status_code":400}"#,
+    );
+    let mut service = Service::new(&address, "voxtral-mini-transcribe-3", None).unwrap();
+    service.asks = asks("api.mistral.ai");
+    let error = service
+        .hear(&vec![0.25f32; RATE], Some("fr"), Some("Le budget secret."))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.ends_with("(HTTP 400): the context is too long for this model, shorten it"),
+        "{error}"
+    );
+    let sent = String::from_utf8_lossy(&asked.recv().unwrap().1).into_owned();
+    assert!(
+        sent.contains("name=\"context_bias\"\r\n\r\nLe budget secret.\r\n"),
+        "the context, one entry"
     );
 }
 
