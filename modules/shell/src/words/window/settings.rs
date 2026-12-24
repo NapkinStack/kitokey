@@ -258,10 +258,18 @@ pub struct Window {
     /// Opens Settings at the engine, then comes back (D225). Shows: « Refaire… »'s online card, as a button. When: no
     /// service is set up. At most: about 25 characters. Placeholders: none.
     pub place_add_service: &'static str,
-    /// What a service saved from one meeting's « Refaire… » is for, said before it is saved (D225). Shows: Settings ›
-    /// Engines, above the summary service's form. When: opened by « Ajouter un service… ». At most: about 100 characters.
+    /// What a service saved from one meeting's « Refaire… » is for, said before it is saved (D250). Shows: Settings ›
+    /// Engines, above the service's form. When: opened by « Ajouter un service… ». At most: about 100 characters.
     /// Placeholders: none.
-    pub place_for_all: &'static str,
+    pub place_for_one: &'static str,
+    /// Shows: the warning's title, before a meeting is first sent to a service kept for a meeting alone (D250). When: that
+    /// service saved, or chosen for another meeting, its host elsewhere. At most: two lines. Placeholders: {} the host.
+    pub redo_warn_title: &'static str,
+    /// Shows: that warning, its last paragraph, after what leaves. When: always. At most: no limit. Placeholders: none.
+    pub redo_warn_terms: &'static str,
+    /// Shows: that warning, the button that accepts and makes the meeting again. When: from « Refaire… ». At most: one
+    /// line. Placeholders: none.
+    pub redo_warn_accept: &'static str,
     /// Why no service can be chosen (D225, D60). Shows: « Refaire… »'s online card, under its name. When: the meeting is
     /// confidential. At most: about 60 characters. Placeholders: none.
     pub place_confidential: &'static str,
@@ -563,7 +571,10 @@ pub fn window(language: Language) -> Window {
             voices_warn_accept: "Accept and save",
             place_set_up: "Set up…",
             place_add_service: "Add a service…",
-            place_for_all: "This service will write the summaries of all your meetings, not just this one.",
+            place_for_one: "This service is for this meeting only. Your other meetings follow Settings.",
+            redo_warn_title: "Send this meeting to {}?",
+            redo_warn_terms: "How long it’s kept and what it’s used for depend on the service’s own terms. Kitokey can’t promise anything about them.",
+            redo_warn_accept: "Accept and write again",
             place_confidential: "Confidential meeting: nothing leaves this computer.",
             place_change: "Change model",
             place_recommended: "Recommended · {}",
@@ -754,7 +765,10 @@ pub fn window(language: Language) -> Window {
             voices_warn_accept: "Accepter et enregistrer",
             place_set_up: "Configurer…",
             place_add_service: "Ajouter un service…",
-            place_for_all: "Ce service rédigera les comptes rendus de toutes vos réunions, pas seulement de celle-ci.",
+            place_for_one: "Ce service sert à cette réunion seulement. Les autres suivent les Réglages.",
+            redo_warn_title: "Envoyer cette réunion à {}\u{202f}?",
+            redo_warn_terms: "La durée de conservation et l’usage de ce qui est envoyé dépendent des conditions du service. Kitokey ne peut rien promettre à ce sujet.",
+            redo_warn_accept: "Accepter et refaire",
             place_confidential: "Réunion confidentielle\u{a0}: rien ne quitte cet ordinateur.",
             place_change: "Changer de modèle",
             place_recommended: "Recommandé · {}",

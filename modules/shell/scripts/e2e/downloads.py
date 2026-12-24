@@ -90,7 +90,7 @@ def own_models(now: dt.datetime) -> None:
                   refused != "kept" and json.loads((meeting / "models.json").read_text()) == chosen, refused)
         # Another host than Settings' to write: Settings' writes it, and it is said gone.
         other = {**chosen, "minutes": {"provider": "https://other.example/v1", "model": "m"}}
-        browser.execute_script("return window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: arguments[1]})", meeting.name, other)
+        browser.execute_script("return window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: arguments[1], agreed: true})", meeting.name, other)
         said = browser.execute_script(shown, meeting.name)
         check("a host to write that Settings do not name: said gone", said["gone"] == ["minutes"], said)
         # Its page names what stands in and where it runs (D225, #969): here, Settings' server on this computer.

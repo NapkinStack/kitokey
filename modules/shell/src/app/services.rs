@@ -100,6 +100,36 @@ pub(crate) async fn transcription_saved(
     Ok(key_not_kept(&shell, transcription::key_account(&host), key).await)
 }
 
+/// A service set up from a meeting's « Refaire… » (D250), its warning accepted (`agreed`): kept for the meetings that
+/// choose it, Settings' own choice untouched, its key in the keyring as Settings' are. Nothing is sent here.
+#[tauri::command]
+pub(crate) async fn meeting_service_kept(
+    shell: State<'_, Shell>,
+    name: String,
+    step: meeting_models::Step,
+    provider: String,
+    model: String,
+    key: Option<String>,
+    agreed: bool,
+) -> Result<Option<Told>, Told> {
+    let folder = session_folder(&shell, &name)?;
+    if confidential::marked(&folder) {
+        return Err(shell.told(Failure::Unexpected, "a meeting said confidential is sent to no service"));
+    }
+    let (host, key) = {
+        let _saving = shell.saving.lock().unwrap();
+        let mut settings = shell.read_or_told()?;
+        let host = services_kept::keep(&mut settings.meeting_services, step, &provider, &model, agreed)
+            .map_err(|refused| service_refused(&shell, refused))?;
+        let key = key_to_keep(&shell, key)?;
+        shell.write_or_told(&settings)?;
+        *shell.settings.lock().unwrap() = settings;
+        tracing::info!(host = %host, step = step.as_str(), "shell.meeting_service_kept");
+        (host, key)
+    };
+    Ok(key_not_kept(&shell, services_kept::account(step, &host), key).await)
+}
+
 /// Why a service named is not saved, as the page says it.
 pub(crate) fn service_refused(shell: &Shell, refused: transcription::Refused) -> Told {
     match refused {

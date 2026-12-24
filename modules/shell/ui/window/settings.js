@@ -265,8 +265,9 @@ function showSettings(shown, minutes, words, engines = null) {
     fetchApple.focus();
   };
   pick.addEventListener("change", chooseHere);
-  // A service (D43): nothing sent of a meeting before the user agreed to its host; a host on this
-  // computer needs no agreement.
+  // A service (D43): nothing sent of a meeting before the user agreed to its host; a host on this computer needs no
+  // agreement. Come from one meeting's « Refaire… », that meeting's own warning asks it instead (D250).
+  const awaiting = redoAwaits?.step === "transcription" ? redoAwaits : null;
   const agreement = (id) => {
     const wrap = element("label", "row");
     const box = element("input");
@@ -280,7 +281,7 @@ function showSettings(shown, minutes, words, engines = null) {
     // Shown where the form asks for it, and only for a host elsewhere: none is owed on this computer (#859).
     let wanted = true;
     let here = false;
-    const paint = () => { wrap.hidden = !wanted || here; };
+    const paint = () => { wrap.hidden = !wanted || here || awaiting !== null; };
     // Ticked only for the host already agreed to.
     const hostIs = (host) => {
       said.textContent = fill(words.service_agree, host || "—");
@@ -382,15 +383,15 @@ function showSettings(shown, minutes, words, engines = null) {
       serviceSaid.textContent = words.service_model_named;
       return modelField.focus();
     }
-    if (!box.checked && !isHere(hostOf(provider))) {
+    if (!awaiting && !box.checked && !isHere(hostOf(provider))) {
       serviceSaid.textContent = fill(words.service_agree_first, hostOf(provider) || "—");
       return box.focus();
     }
-    const saved = await invoke("transcription_saved", {
-      provider, model, key: key || null, agreed: box.checked,
-    }).then((notKept) => {
+    const saved = await (awaiting ? redoKeeps(words, awaiting, provider, model, key)
+      : invoke("transcription_saved", { provider, model, key: key || null, agreed: box.checked })).then((notKept) => {
+      if (notKept === undefined) return null;
       // Another service hears, its key kept or not: the one withdrawn is said no more (#1802).
-      withdrawn.hidden = true;
+      if (!awaiting) withdrawn.hidden = true;
       if (notKept !== null) return fill(words.key_not_kept, notKept);
       // Saved: the key no longer kept in the page (#964). A setting: it applies at once and says nothing (#1487).
       keyed.forget(keyId);
@@ -399,8 +400,7 @@ function showSettings(shown, minutes, words, engines = null) {
     }, (why) => fill(words.not_saved, why));
     // A Tester still asking stays: its answer comes after this, the button its own.
     serviceAnswer ??= { said: "", asking: false };
-    serviceAnswer.said = saved;
-    serviceSaid.textContent = saved;
+    serviceAnswer.said = serviceSaid.textContent = saved ?? "";
     if (saved === "") redoBack("transcription");
   };
   const serviceKeyId = () => `service:${servicePick.value}`;
@@ -457,7 +457,7 @@ function showSettings(shown, minutes, words, engines = null) {
   });
   const service = element("div", "fields");
   service.id = "transcription-away";
-  service.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, agreeWrap, saveService, hearToggle, hearAdvanced, testService, serviceSaid);
+  service.append(...(awaiting ? [redoForOne(words, "transcription", servicePick)] : []), serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, agreeWrap, saveService, hearToggle, hearAdvanced, testService, serviceSaid);
   row.append(label, pick);
   // The language meetings are spoken in, unless one says its own (D65): detected by default.
   const spokenRow = element("div", "row");

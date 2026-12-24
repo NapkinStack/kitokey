@@ -1,0 +1,241 @@
+//! A service set up for one meeting alone (D250): kept beside Settings' own choice, never in its place, once what leaves
+//! was read and accepted; its key in the keyring under the service's host, in no file; offered to another meeting, which
+//! asks again; forgotten with its key.
+
+use std::{fs, path::PathBuf, sync::Mutex};
+
+use kitokey_shell::{
+    keys,
+    meeting_models::{self, Hearing, Models, Step, Writer},
+    services_kept::{self, Kept},
+    settings::{self, Engine, Settings},
+    transcription::{Hearer, Refused, key_account},
+};
+
+/// The keyring's store is the process's own, and cargo runs a binary's tests side by side.
+static KEYRING: Mutex<()> = Mutex::new(());
+
+const WRITES: &str = "https://writes.example/v1";
+const HEARS: &str = "https://hears.example/v1";
+
+fn minutes(provider: &str) -> Models {
+    Models {
+        transcription: None,
+        minutes: Some(Writer {
+            provider: provider.into(),
+            model: "writer".into(),
+        }),
+    }
+}
+
+fn hearing(provider: &str) -> Models {
+    Models {
+        transcription: Some(Hearing::Service {
+            provider: provider.into(),
+            model: "hearer".into(),
+        }),
+        minutes: None,
+    }
+}
+
+/// Settings that keep every step on this computer, a service kept for each step.
+fn kept() -> Settings {
+    let mut settings = Settings::default();
+    services_kept::keep(&mut settings.meeting_services, Step::Minutes, WRITES, "writer", true).unwrap();
+    services_kept::keep(&mut settings.meeting_services, Step::Transcription, HEARS, "hearer", true).unwrap();
+    settings
+}
+
+#[test]
+fn the_meeting_alone_is_made_by_the_service_and_the_next_one_on_this_computer() {
+    let settings = kept();
+    let none: [PathBuf; 0] = [];
+    let written = meeting_models::applied(&settings, &minutes(WRITES), &none);
+    assert_eq!(written.gone, vec![]);
+    assert_eq!(written.settings.minutes_provider.as_deref(), Some(WRITES));
+    assert_eq!(written.settings.minutes_agreed.as_deref(), Some("writes.example"));
+    let heard = meeting_models::applied(&settings, &hearing(HEARS), &none);
+    assert_eq!(heard.gone, vec![]);
+    assert_eq!(
+        Hearer::of(&heard.settings, "fr", || false),
+        Hearer::Service {
+            provider: HEARS.into(),
+            model: "hearer".into()
+        }
+    );
+    // The next meeting chose nothing: Settings as they were, on this computer.
+    let next = meeting_models::applied(&settings, &Models::default(), &none);
+    assert_eq!(next.settings, settings);
+    assert_eq!(
+        (settings.engine, &settings.minutes_provider, &settings.transcription_provider),
+        (Engine::Whisper, &None, &None)
+    );
+    assert_eq!((&settings.minutes_agreed, &settings.transcription_agreed), (&None, &None));
+    // Kept for a step, a service does nothing of the other.
+    assert_eq!(meeting_models::applied(&settings, &minutes(HEARS), &none).gone, vec![Step::Minutes]);
+    assert_eq!(
+        meeting_models::applied(&settings, &hearing(WRITES), &none).gone,
+        vec![Step::Transcription]
+    );
+}
+
+#[test]
+fn settings_own_service_is_agreed_to_by_settings_alone() {
+    // Settings name the same service since, not agreed to yet: a meeting's own agreement does not stand for theirs.
+    let settings = Settings {
+        minutes_provider: Some(WRITES.into()),
+        minutes_model: Some("another".into()),
+        ..kept()
+    };
+    let made = meeting_models::applied(&settings, &minutes(WRITES), &[]);
+    assert_eq!((made.settings.minutes_agreed, made.gone), (None, vec![]));
+}
+
+#[test]
+fn nothing_is_kept_of_a_service_elsewhere_whose_warning_was_not_accepted() {
+    let mut services = Vec::new();
+    for step in [Step::Minutes, Step::Transcription] {
+        assert_eq!(
+            services_kept::keep(&mut services, step, WRITES, "m", false),
+            Err(Refused::NotAgreed("writes.example".into()))
+        );
+        assert_eq!(services_kept::keep(&mut services, step, "writes", "m", true), Err(Refused::Address));
+        assert_eq!(services_kept::keep(&mut services, step, WRITES, " ", true), Err(Refused::Model));
+    }
+    // One that transcribes no more is not kept to hear; it still writes.
+    let openai = "https://api.openai.com/v1";
+    assert!(matches!(
+        services_kept::keep(&mut services, Step::Transcription, openai, "m", true),
+        Err(Refused::Withdrawn(_))
+    ));
+    assert_eq!(services, vec![]);
+    assert_eq!(
+        services_kept::keep(&mut services, Step::Minutes, openai, "m", true),
+        Ok("api.openai.com".into())
+    );
+    // On this computer nothing leaves: no warning is owed.
+    assert_eq!(
+        services_kept::keep(&mut services, Step::Minutes, "http://localhost:8000/v1", "m", false),
+        Ok("localhost:8000".into())
+    );
+}
+
+#[test]
+fn a_service_kept_again_takes_its_new_model_and_is_kept_once() {
+    let mut services = Vec::new();
+    for (step, model) in [(Step::Minutes, "one"), (Step::Transcription, "ear"), (Step::Minutes, " two ")] {
+        services_kept::keep(&mut services, step, &format!(" {WRITES} "), model, true).unwrap();
+    }
+    let kept = |step, model: &str| Kept {
+        step,
+        address: WRITES.into(),
+        model: model.into(),
+    };
+    assert_eq!(services, vec![kept(Step::Transcription, "ear"), kept(Step::Minutes, "two")]);
+}
+
+#[test]
+fn a_service_is_chosen_for_another_meeting_only_once_its_warning_is_accepted() {
+    let settings = kept();
+    let elsewhere = |before: &Models, chosen: &Models| services_kept::not_agreed(&settings, before, chosen);
+    let none = Models::default();
+    assert_eq!(elsewhere(&none, &minutes(WRITES)).as_deref(), Some("writes.example"));
+    assert_eq!(elsewhere(&none, &hearing(HEARS)).as_deref(), Some("hears.example"));
+    // Already this meeting's, it was accepted for it; its other step was not.
+    assert_eq!(elsewhere(&minutes(WRITES), &minutes(WRITES)), None);
+    assert_eq!(elsewhere(&minutes(WRITES), &hearing(WRITES)).as_deref(), Some("writes.example"));
+    // Settings' own service has its own agreement, and this computer needs none.
+    let named = Settings {
+        minutes_provider: Some(WRITES.into()),
+        transcription_provider: Some(HEARS.into()),
+        ..Settings::default()
+    };
+    assert_eq!(services_kept::not_agreed(&named, &none, &minutes(WRITES)), None);
+    assert_eq!(services_kept::not_agreed(&named, &none, &hearing(HEARS)), None);
+    assert_eq!(elsewhere(&none, &minutes("http://localhost:8000/v1")), None);
+    let whisper = Models {
+        transcription: Some(Hearing::Whisper { model: "a.bin".into() }),
+        minutes: None,
+    };
+    assert_eq!(elsewhere(&none, &whisper), None);
+}
+
+#[test]
+fn it_is_read_back_from_the_settings_file_which_never_holds_its_key() {
+    let _keyring = KEYRING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    keyring_core::set_default_store(keyring_core::mock::Store::new().unwrap());
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settings.toml");
+    fs::write(&path, "# mine\nreminder = false\n").unwrap();
+    let mut settings = settings::read(&path).unwrap();
+    settings.meeting_services = kept().meeting_services;
+    settings::write(&path, &settings).unwrap();
+    keys::keep(&services_kept::account(Step::Minutes, "writes.example"), "sk-secret").unwrap();
+    assert_eq!(settings::read(&path).unwrap(), settings);
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.starts_with("# mine\nreminder = false\n"), "{text}");
+    assert!(!text.contains("sk-secret") && !text.contains("minutes_provider"), "{text}");
+    // As Settings' keys are: the host alone for the minutes, the transcription's own account for it.
+    assert_eq!(keys::key("writes.example").unwrap().as_deref(), Some("sk-secret"));
+    assert_eq!(
+        services_kept::account(Step::Transcription, "hears.example"),
+        key_account("hears.example")
+    );
+    settings.meeting_services.clear();
+    settings::write(&path, &settings).unwrap();
+    assert!(!fs::read_to_string(&path).unwrap().contains("meeting_services"));
+}
+
+#[test]
+fn an_entry_written_by_hand_that_names_no_service_is_left_aside() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settings.toml");
+    let entry = |step: &str, address: &str, model: &str| {
+        format!("[[meeting_services]]\nstep = \"{step}\"\naddress = \"{address}\"\nmodel = \"{model}\"\n")
+    };
+    let text = [
+        entry("minutes", "nowhere", "m"),
+        entry("minutes", WRITES, " "),
+        entry("transcription", "https://api.openai.com/v1", "whisper-1"),
+        entry("minutes", WRITES, "writer"),
+    ]
+    .concat();
+    fs::write(&path, text).unwrap();
+    let read = settings::read(&path).unwrap().meeting_services;
+    assert_eq!(read.iter().map(|one| one.model.as_str()).collect::<Vec<_>>(), ["writer"]);
+}
+
+#[test]
+fn forgotten_its_key_goes_unless_settings_or_another_still_use_it() {
+    let _keyring = KEYRING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    keyring_core::set_default_store(keyring_core::mock::Store::new().unwrap());
+    let account = "writes.example";
+    let key = || keys::key(account).unwrap();
+    // Another address of the same host, still kept: its key stays.
+    let mut settings = kept();
+    let other = "https://writes.example/v2";
+    services_kept::keep(&mut settings.meeting_services, Step::Minutes, other, "m", true).unwrap();
+    keys::keep(account, "sk-1").unwrap();
+    services_kept::forget(&mut settings, Step::Minutes, WRITES).unwrap();
+    assert_eq!(key().as_deref(), Some("sk-1"));
+    services_kept::forget(&mut settings, Step::Minutes, other).unwrap();
+    assert_eq!(key(), None);
+    // The transcription's is another account, left as it is.
+    assert_eq!(settings.meeting_services.len(), 1);
+    assert_eq!(meeting_models::applied(&settings, &minutes(WRITES), &[]).gone, vec![Step::Minutes]);
+    // Settings' own service at that host: its key stays.
+    let mut settings = Settings {
+        minutes_provider: Some(WRITES.into()),
+        ..kept()
+    };
+    keys::keep(account, "sk-2").unwrap();
+    services_kept::forget(&mut settings, Step::Minutes, WRITES).unwrap();
+    assert_eq!(key().as_deref(), Some("sk-2"));
+    // The keyring refusing, it stays listed, to be forgotten again: no secret left unseen.
+    let mut settings = kept();
+    let stuck = keyring_core::Entry::new("com.napkinstack.Kitokey", account).unwrap();
+    let mock: &keyring_core::mock::Cred = stuck.as_any().downcast_ref().unwrap();
+    mock.set_error(keyring_core::Error::NoStorageAccess("locked".into()));
+    assert!(services_kept::forget(&mut settings, Step::Minutes, WRITES).is_err());
+    assert_eq!(settings.meeting_services.len(), 2);
+}

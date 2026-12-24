@@ -191,9 +191,11 @@ it once the folder holds `session.json`, removed when none is left (`meeting_mod
 transcript, its minutes, *Réessayer*, *Refaire la transcription et le compte rendu* —; Settings are never written. A
 Whisper model is found by its file's name among the models this computer lists
 (`settings::whisper_models`), never joined to a folder; a service to hear only if it is the one
-Settings set; a provider to write only Settings' own — another of its models — or one on this
-computer, which sends nothing away: the agreement to send a meeting is never asked for a host
-Settings do not name. One gone — removed, a service no longer set, another host — gives way to
+Settings set, or one kept for a meeting; a provider to write only one of those — another of its models — or one on this
+computer, which sends nothing away. A service **kept for a meeting** (D250, `src/services_kept.rs`) is set up from its
+*Refaire…* and written in the settings' `meeting_services`, never in place of Settings' own choice, its key in the keyring
+as Settings' are (`meeting_service_kept`). Its address and what leaves are read and accepted first, once for each meeting
+that chooses it: `meeting_models_chosen` refuses it otherwise, and nothing is kept of one declined. One gone — removed, a service neither set nor kept, another host — gives way to
 Settings' choice and is said (`meeting_models_shown`'s `gone`), as a microphone chosen and absent
 gives way to Auto (D74). A part the contract refuses reads as absent, and is never written. `confidential` is read after: whatever the file names, a
 confidential meeting is heard and written on this computer alone.
@@ -202,7 +204,7 @@ They are chosen in **« Avancé »** ([board 6](../../docs/project/drawings/d89-
 closed by default, in each *Refaire…* — the compact bar chooses no engine (D122, D125) —: two lists, the transcription's
 model and the minutes', under « Pour cette réunion seule ; les Réglages ne changent pas. », each
 « Réglages : … » first — Settings' model never offered a second time —, then the Whisper models listed,
-SpeechAnalyzer where Settings hear by it, and the service Settings set (`models_offered`). A native list never wraps: a chosen name wider than its list is said whole under
+SpeechAnalyzer where Settings hear by it, and the service Settings set or, in *Refaire…*, one kept for a meeting (`models_offered`). A native list never wraps: a chosen name wider than its list is said whole under
 it, at 12 px, measured again whenever the list's width changes (a `ResizeObserver`) or a choice is made. A confidential meeting is offered no service: Settings' entry says who makes it here
 — Whisper, Kitokey's own engine on this computer —, a service it chose is said unused, never shown chosen, and
 `meeting_models_chosen` refuses one. Settings unreadable, it is offered from those last read, and said. In *Refaire…* it is kept once

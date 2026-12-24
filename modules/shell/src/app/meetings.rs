@@ -369,6 +369,8 @@ pub(crate) struct ModelsOffered {
     whisper: Vec<String>,
     apple: bool,
     service: Option<(String, String)>,
+    /// The services kept for a meeting (D250), which this one may choose too; none while it is confidential.
+    services_kept: Vec<KeptShown>,
     confidential: bool,
     chosen: meeting_models::Models,
     gone: Vec<meeting_models::StandIn>,
@@ -379,6 +381,14 @@ pub(crate) struct ModelsOffered {
     /// What « Auto » is, for each job, whatever is chosen: the engine card says it (D122).
     auto_hearing: engines::Hearing,
     auto_writing: engines::Writing,
+}
+
+/// A service kept, and whether it is this machine: nothing leaves then.
+#[derive(serde::Serialize)]
+pub(crate) struct KeptShown {
+    #[serde(flatten)]
+    service: services_kept::Kept,
+    local: bool,
 }
 
 /// Read off the window's thread: a meeting's page asks it as it opens (D93) — never the window
@@ -451,6 +461,15 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
         whisper,
         apple: settings.engine == Engine::SpeechAnalyzer,
         service: hearing,
+        services_kept: settings
+            .meeting_services
+            .iter()
+            .filter(|_| !confidential)
+            .map(|service| KeptShown {
+                local: providers::local(&service.address),
+                service: service.clone(),
+            })
+            .collect(),
         transcription_provider,
         transcription_model,
         minutes_here: minutes_cards().remove("here").unwrap_or_default(),
@@ -466,15 +485,25 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
 }
 
 /// The models a meeting is made with from now on, chosen in « Avancé » (D91): written whole, a
-/// part none being Settings' choice — none at all, the file removed. Settings are not touched.
+/// part none being Settings' choice — none at all, the file removed. Settings are not touched. `agreed`: the warning of a
+/// service this meeting was never sent to was accepted (D250); without it, such a service is refused.
 #[tauri::command]
-pub(crate) fn meeting_models_chosen(shell: State<'_, Shell>, name: String, chosen: meeting_models::Models) -> Result<(), Told> {
+pub(crate) fn meeting_models_chosen(
+    shell: State<'_, Shell>,
+    name: String,
+    chosen: meeting_models::Models,
+    agreed: Option<bool>,
+) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
     // Said confidential: made here alone, so no service is ever chosen for it (D60).
     let service = matches!(chosen.transcription, Some(meeting_models::Hearing::Service { .. }))
         || chosen.minutes.as_ref().is_some_and(|writer| !providers::local(&writer.provider));
     if service && confidential::marked(&folder) {
         return Err(shell.told(Failure::Unexpected, "a meeting said confidential is sent to no service"));
+    }
+    let elsewhere = services_kept::not_agreed(&shell.read_or_told()?, &meeting_models::read(&folder), &chosen);
+    if let Some(host) = elsewhere.filter(|_| agreed != Some(true)) {
+        return Err(shell.told(Failure::Unexpected, format!("{host} is not agreed to for this meeting")));
     }
     meeting_models::write(&folder, &chosen).map_err(|error| {
         // A choice the contract refuses, which « Avancé » never offers; else the folder.

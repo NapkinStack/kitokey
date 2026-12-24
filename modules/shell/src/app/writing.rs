@@ -135,7 +135,9 @@ pub(crate) fn write_minutes_from(
         refused(why);
         return told(words::minutes(&words::Minutes::NoProvider(provider), shell.language()));
     };
-    if agreed_now != Some(host.as_str()) && !providers::local(&provider) && settings.minutes_agreed.as_deref() != Some(host.as_str()) {
+    // Agreed to for every meeting, in Settings, or for this one, as its service was kept (D250).
+    let agreed = [settings.minutes_agreed.clone(), own(&settings, &folder).minutes_agreed].contains(&Some(host.clone()));
+    if agreed_now != Some(host.as_str()) && !providers::local(&provider) && !agreed {
         let mut awaiting = shell.awaiting.lock().unwrap();
         awaiting.retain(|(aside, _)| *aside != folder);
         awaiting.push((folder.clone(), host.clone()));
