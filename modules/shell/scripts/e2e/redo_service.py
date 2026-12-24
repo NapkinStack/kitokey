@@ -39,14 +39,16 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
     model = WORK / "one-online-settings.bin"
     model.write_bytes(b"\0" * 16)
     meetings = WORK / "one-online"
-    first, following, secret = (meetings / f"2026-10-18_{hour}-00" for hour in (12, 13, 14))
-    for meeting in (first, following, secret):
+    first, following, secret, declined = (meetings / f"2026-10-18_{hour}-00" for hour in (12, 13, 14, 15))
+    for meeting in (first, following, secret, declined):
         session(meeting, now - dt.timedelta(hours=2), 3, {"local.wav": 1000})
         (meeting / "transcript.jsonl").write_text(
             '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
             '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
         (meeting / "minutes.md").write_text("---\ncontract: minutes/v1\nmodel: m\ncontext: null\n---\n\n## A\n\n## B\n\n## C\n")
     (secret / "confidential").write_bytes(b"")
+    # As the agreement's page leaves a meeting that declined it: the service named, nothing agreed.
+    (declined / "models.json").write_text('{"minutes": {"provider": "https://writes.example/v1", "model": "gpt-4.1-mini"}}')
     window = Window(meetings, "fr_FR.UTF-8", f'after = "nothing"\nreminder = false\nmodel = "{model}"\n', env=own_engine(WORK / "data-one-online"))
     window.env.update(STANDIN=f"http://127.0.0.1:{server.server_port}")
     own = lambda meeting: json.loads((meeting / "models.json").read_text()) if (meeting / "models.json").is_file() else None
@@ -162,6 +164,26 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
             got = shown(browser, following, "transcription")
             check("the next meeting's transcription: this computer checked and « Par défaut »", got.get("checked") == "here" and got.get("marked") == ["here"], got)
             cancelled(browser)
+            # A meeting that declined that service, kept since for another: named in its models.json is no agreement.
+            sent = counted["write"]
+            invoked = "const done = arguments[1]; window.__TAURI__.core.invoke('minutes_redo', arguments[0]).then(() => done('asked'), (why) => done(String(why)))"
+            shown(browser, declined, "minutes")
+            cancelled(browser)
+            browser.execute_async_script(invoked, {"name": declined.name, "provider": None, "model": None, "format": None})
+            done = made(browser, "summary-args", "--provider http://127.0.0.1")
+            check("a meeting that declined the service kept for another: made again whatever the page asks, on this computer, nothing sent",
+                  done and counted["write"] == sent, [counted, said(WORK / "summary-args")])
+            got = shown(browser, declined, "minutes")
+            redo_choose(browser, "online")
+            press(browser, "redo-dialog-do")
+            asked = redo_warned(browser, accept=False)
+            check("the service checked for it: its warning again; declined, nothing sent",
+                  got.get("checked") == "here" and asked and asked["buttons"][1] == "Accepter et refaire" and counted["write"] == sent, [got, asked, counted])
+            if browser.execute_script(REDO_DIALOG) is not None:
+                press(browser, "redo-dialog-do")
+                redo_warned(browser, accept=True)
+            done = made(browser, "summary-args", "--provider https://writes.example/v1")
+            check("accepted for it: made by the service, once", done and counted["write"] == sent + 1, counted)
             # Confidential: no service offered, kept nor chosen, whatever is asked.
             got = shown(browser, secret, "minutes")
             check("a confidential meeting: this computer alone, no service to choose nor to add",

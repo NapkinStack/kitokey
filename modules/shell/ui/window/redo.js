@@ -227,15 +227,22 @@ async function redoDialog(session, words, step, corrected = false) {
       online: onlineCard,
     });
     cards.id = "redo-engine-cards";
-    for (const radio of radios) radio?.addEventListener("change", () => { way = radio.value; });
-    // Its service no longer offers the model of the online card (D251): another proposed, this making's once chosen.
-    const gone = online?.engine === "service" ? [modelGone("redo-model-gone", words, online.provider, online.model, false, (model) => {
-      picks.online = { ...online, model };
-      way = "online";
-      draw();
-      document.getElementById("redo-online-change").focus();
-    })] : [];
-    engine.replaceChildren(engineName, ...gone, cards);
+    for (const radio of radios) radio?.addEventListener("change", () => {
+      way = radio.value;
+      still();
+    });
+    engine.replaceChildren(engineName, cards);
+    // Its service no longer offers the model of the online card (D251): another proposed, this making's once chosen. Its
+    // list is asked once that card is the one checked: nothing is asked of a service while this computer transcribes.
+    const still = () => {
+      if (way !== "online" || online?.engine !== "service" || engine.querySelector("#redo-model-gone")) return;
+      cards.before(modelGone("redo-model-gone", words, online.provider, online.model, false, (model) => {
+        picks.online = { ...online, model };
+        draw();
+        document.getElementById("redo-online-change").focus();
+      }));
+    };
+    still();
   };
   draw();
   const cancel = element("button", "button secondary", words.send_cancel);
@@ -246,9 +253,9 @@ async function redoDialog(session, words, step, corrected = false) {
   go.type = "button";
   go.id = "redo-dialog-do";
   go.addEventListener("click", async () => {
-    // A service kept for another meeting: this one is sent to it once its own warning is accepted (D250).
+    // A service kept, not agreed to for this meeting: sent to it once its own warning is accepted (D250).
     const kept = way === "online" ? keptOnline() : undefined;
-    const asks = kept && !kept.local && !added && offered.chosen[step]?.provider !== kept.address;
+    const asks = kept !== undefined && !kept.agreed;
     if (asks && !(await redoWarned(words, step, kept.address, words.redo_warn_accept))) return;
     // Asked, the dialog stays until the shell answers: a refusal is said in it, never in a dialog gone.
     go.disabled = cancel.disabled = true;
@@ -256,8 +263,8 @@ async function redoDialog(session, words, step, corrected = false) {
       const own = { transcription: offered.chosen.transcription ?? null, minutes: offered.chosen.minutes ?? null };
       // Settings' own choice is no choice of the meeting's: it follows them.
       const chosen = { ...own, [step]: modelValue(step, picks[way]) === modelValue(step, settings) ? null : picks[way] };
-      if (JSON.stringify(chosen) !== JSON.stringify(own)) {
-        await window.__TAURI__.core.invoke("meeting_models_chosen", { name, chosen, agreed: kept !== undefined });
+      if (asks || JSON.stringify(chosen) !== JSON.stringify(own)) {
+        await window.__TAURI__.core.invoke("meeting_models_chosen", { name, chosen, agreed: asks });
         // The page's lists, still drawn, share this object: they keep this choice too, until the page is read anew.
         if (pageOffered?.name === name) Object.assign(pageOffered, { own: chosen, asked: null });
       }

@@ -199,8 +199,8 @@ fn whole(target: &Path, beside: &Path, models: &Models) -> io::Result<()> {
 /// Settings as the meeting is made with them: what it chose in place of Settings' choice, a
 /// Whisper model found by its name among `listed` — `settings::whisper_models` —, a service to hear
 /// only the one Settings set or one kept for a meeting (D250), a provider to write only one of those or
-/// one on this computer, which sends nothing away. A service kept brings the agreement given as it was
-/// kept, to this meeting alone. What cannot be used is Settings' choice, and named in `gone`: the
+/// one on this computer, which sends nothing away. A service kept brings its agreement: `settings` list those agreed to
+/// for this meeting alone (`applied_to`). What cannot be used is Settings' choice, and named in `gone`: the
 /// agreement to send a meeting is never asked for a host neither names.
 pub fn applied(settings: &Settings, models: &Models, listed: &[PathBuf]) -> Applied {
     let mut made = settings.clone();
@@ -248,6 +248,17 @@ pub fn applied(settings: &Settings, models: &Models, listed: &[PathBuf]) -> Appl
         }
     }
     Applied { settings: made, gone }
+}
+
+/// Settings as the meeting in `folder` is made with them (`applied`): a service kept that was not agreed to for it is none
+/// of its own, whatever its `models.json` names — written before the agreement is asked, it stays when that is refused.
+pub fn applied_to(settings: &Settings, folder: &Path, listed: &[PathBuf]) -> Applied {
+    let meeting = folder.file_name().unwrap_or_default().to_string_lossy();
+    let mut its = settings.clone();
+    its.meeting_services.retain(|one| one.agreed(&meeting));
+    let mut applied = applied(&its, &read(folder), listed);
+    applied.settings.meeting_services.clone_from(&settings.meeting_services);
+    applied
 }
 
 /// What makes `step` for a meeting whose own choice is gone: who hears and who writes are asked where a making asks

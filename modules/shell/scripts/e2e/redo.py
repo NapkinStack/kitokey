@@ -18,6 +18,8 @@ from e2e.window import Window, session, wait_for
 class ServiceAnswer(http.server.BaseHTTPRequestHandler):
     """An online service stood in: its public lists of models, and a key checked against `accepted`."""
     accepted = "sk-stand-in-good"
+    # The times its list of transcription models was asked.
+    listed: list[str] = []
 
     def do_GET(self):
         key = (self.headers.get("authorization") or "").removeprefix("Bearer ")
@@ -27,6 +29,7 @@ class ServiceAnswer(http.server.BaseHTTPRequestHandler):
         elif self.path.endswith("/key"):
             status, body = 200, {"data": {"label": "stand-in"}}
         elif self.path.endswith("/audio/transcriptions/models"):
+            self.listed.append(self.path)
             status, body = 200, transcribing("openai/whisper-large-v3-turbo", "openai/whisper-large-v3")
         elif self.path.endswith("/models"):
             status, body = 200, {"data": [{"id": "anthropic/claude-sonnet-4-5"}, {"id": "openai/gpt-4o-mini"}, {"id": "mistralai/mistral-7b-instruct:free"}]}
@@ -554,8 +557,25 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
                   after["models"]["online"] == "Whisper Large V3" and after.get("go") == ["Annuler", "Refaire la transcription"], after)
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
-            # Settings' model no longer offered by its service (D251): said, another proposed, chosen for this making alone.
+            # This computer transcribes, a service only named: its list is asked once its card is checked, never before (D251).
             kept = window.file.read_text()
+            row = "return document.querySelector('#redo-model-gone [role=status]')?.textContent ?? null"
+            window.file.write_text(kept.replace('engine = "service"', 'engine = "whisper"').replace('"openai/whisper-large-v3-turbo"', '"openai/whisper-2"'))
+            named, before = window.file.read_text(), len(ServiceAnswer.listed)
+            got = redo_open(browser, "transcription") or {}
+            time.sleep(1)
+            check("Refaire, this computer checked, a service named in Settings: its list not asked (D251)",
+                  named != kept and got.get("checked") == "here" and len(ServiceAnswer.listed) == before and browser.execute_script(row) is None,
+                  [got, ServiceAnswer.listed[before:], browser.execute_script(row)])
+            redo_choose(browser, "online")
+            wait_for(browser, lambda b: b.execute_script(row), 10)
+            check("its card checked: its list asked once, its model said no longer offered",
+                  len(ServiceAnswer.listed) == before + 1 and "n’est plus proposé par OpenRouter" in (browser.execute_script(row) or ""),
+                  [ServiceAnswer.listed[before:], browser.execute_script(row)])
+            press(browser, "redo-dialog-cancel")
+            redo_closed(browser)
+            window.file.write_text(kept)
+            # Settings' model no longer offered by its service (D251): said, another proposed, chosen for this making alone.
             window.file.write_text(kept.replace('transcription_model = "openai/whisper-large-v3-turbo"', 'transcription_model = "openai/whisper-1"'))
             gone = window.file.read_text()
             redo_open(browser, "transcription")

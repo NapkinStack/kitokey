@@ -7,6 +7,7 @@ use std::{fs, path::PathBuf, sync::Mutex};
 use kitokey_shell::{
     keys,
     meeting_models::{self, Hearing, Models, Step, Writer},
+    providers,
     services_kept::{self, Kept},
     settings::{self, Engine, Settings},
     transcription::{Hearer, Refused, key_account},
@@ -130,34 +131,81 @@ fn a_service_kept_again_takes_its_new_model_and_is_kept_once() {
         step,
         address: WRITES.into(),
         model: model.into(),
+        meetings: Vec::new(),
     };
     assert_eq!(services, vec![kept(Step::Transcription, "ear"), kept(Step::Minutes, "two")]);
 }
 
 #[test]
 fn a_service_is_chosen_for_another_meeting_only_once_its_warning_is_accepted() {
-    let settings = kept();
-    let elsewhere = |before: &Models, chosen: &Models| services_kept::not_agreed(&settings, before, chosen);
-    let none = Models::default();
-    assert_eq!(elsewhere(&none, &minutes(WRITES)).as_deref(), Some("writes.example"));
-    assert_eq!(elsewhere(&none, &hearing(HEARS)).as_deref(), Some("hears.example"));
-    // Already this meeting's, it was accepted for it; its other step was not.
-    assert_eq!(elsewhere(&minutes(WRITES), &minutes(WRITES)), None);
-    assert_eq!(elsewhere(&minutes(WRITES), &hearing(WRITES)).as_deref(), Some("writes.example"));
+    let mut settings = kept();
+    let elsewhere = |settings: &Settings, chosen: &Models| services_kept::not_agreed(settings, "first", chosen);
+    let (write, hear) = (
+        vec![(Step::Minutes, WRITES.to_string())],
+        vec![(Step::Transcription, HEARS.to_string())],
+    );
+    services_kept::agree(&mut settings.meeting_services, Step::Minutes, WRITES, "second");
+    assert_eq!(elsewhere(&settings, &minutes(WRITES)), write);
+    assert_eq!(elsewhere(&settings, &hearing(HEARS)), hear);
+    // Accepted for it, for that step alone; kept again with another model, it still is.
+    services_kept::agree(&mut settings.meeting_services, Step::Minutes, WRITES, "first");
+    services_kept::keep(&mut settings.meeting_services, Step::Minutes, WRITES, "another", true).unwrap();
+    assert_eq!(elsewhere(&settings, &minutes(WRITES)), []);
+    assert_eq!(elsewhere(&settings, &hearing(WRITES)), [(Step::Transcription, WRITES.to_string())]);
     // Settings' own service has its own agreement, and this computer needs none.
     let named = Settings {
         minutes_provider: Some(WRITES.into()),
         transcription_provider: Some(HEARS.into()),
         ..Settings::default()
     };
-    assert_eq!(services_kept::not_agreed(&named, &none, &minutes(WRITES)), None);
-    assert_eq!(services_kept::not_agreed(&named, &none, &hearing(HEARS)), None);
-    assert_eq!(elsewhere(&none, &minutes("http://localhost:8000/v1")), None);
+    assert_eq!(elsewhere(&named, &minutes(WRITES)), []);
+    assert_eq!(elsewhere(&named, &hearing(HEARS)), []);
+    assert_eq!(elsewhere(&settings, &minutes("http://localhost:8000/v1")), []);
     let whisper = Models {
         transcription: Some(Hearing::Whisper { model: "a.bin".into() }),
         minutes: None,
     };
-    assert_eq!(elsewhere(&none, &whisper), None);
+    assert_eq!(elsewhere(&settings, &whisper), []);
+}
+
+/// `models.json` is written before the agreement is asked: refused, it still names the service, set up since for another.
+#[test]
+fn a_meeting_that_names_a_service_it_never_agreed_to_is_not_made_by_it() {
+    let sessions = tempfile::tempdir().unwrap();
+    let named = |name: &str, step: Step| {
+        let folder = sessions.path().join(name);
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("session.json"), "{}").unwrap();
+        let models = if step == Step::Minutes { minutes(WRITES) } else { hearing(HEARS) };
+        meeting_models::write(&folder, &models).unwrap();
+        folder
+    };
+    for (step, address) in [(Step::Minutes, WRITES), (Step::Transcription, HEARS)] {
+        let mut settings = kept();
+        services_kept::agree(&mut settings.meeting_services, step, address, "accepted");
+        let refused = meeting_models::applied_to(&settings, &named("refused", step), &[]);
+        assert_eq!((refused.settings, refused.gone), (settings.clone(), vec![step]));
+        let accepted = meeting_models::applied_to(&settings, &named("accepted", step), &[]);
+        assert_eq!(accepted.gone, vec![]);
+        let agreed = [accepted.settings.minutes_agreed, accepted.settings.transcription_agreed];
+        assert!(agreed.contains(&providers::host(address)), "{agreed:?}");
+        assert_eq!(accepted.settings.meeting_services, settings.meeting_services);
+        // Forgotten then set up again, for another: the agreement went with it.
+        settings.meeting_services.clear();
+        services_kept::keep(&mut settings.meeting_services, step, address, "m", true).unwrap();
+        services_kept::agree(&mut settings.meeting_services, step, address, "another");
+        assert_eq!(
+            meeting_models::applied_to(&settings, &named("accepted", step), &[]).gone,
+            vec![step]
+        );
+    }
+    // One on this computer sends nothing away: no agreement is needed.
+    let mut settings = Settings::default();
+    let here = "http://localhost:8000/v1";
+    services_kept::keep(&mut settings.meeting_services, Step::Transcription, here, "m", false).unwrap();
+    let folder = named("here", Step::Transcription);
+    meeting_models::write(&folder, &hearing(here)).unwrap();
+    assert_eq!(meeting_models::applied_to(&settings, &folder, &[]).gone, vec![]);
 }
 
 #[test]
@@ -169,6 +217,7 @@ fn it_is_read_back_from_the_settings_file_which_never_holds_its_key() {
     fs::write(&path, "# mine\nreminder = false\n").unwrap();
     let mut settings = settings::read(&path).unwrap();
     settings.meeting_services = kept().meeting_services;
+    services_kept::agree(&mut settings.meeting_services, Step::Minutes, WRITES, "2026-10-18_12-00");
     settings::write(&path, &settings).unwrap();
     keys::keep(&services_kept::account(Step::Minutes, "writes.example"), "sk-secret").unwrap();
     assert_eq!(settings::read(&path).unwrap(), settings);

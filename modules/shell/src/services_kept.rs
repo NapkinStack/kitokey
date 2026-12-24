@@ -1,6 +1,6 @@
 //! The services set up for one meeting alone (D250): from its « Refaire… », beside Settings' own choice and never in its
 //! place. One is kept only once the warning that names its address and what is sent was accepted; another meeting may
-//! choose it, its own warning accepted (`not_agreed`). Its key is in the system's keyring, filed as Settings' own are.
+//! choose it, its own warning accepted (`agree`, `not_agreed`): named in its `models.json` is no agreement. Its key is in the system's keyring, filed as Settings' own are.
 
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +18,9 @@ pub struct Kept {
     pub step: Step,
     pub address: String,
     pub model: String,
+    /// The meetings whose warning was accepted, by their folder's name: nothing of another is ever sent to it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub meetings: Vec<String>,
 }
 
 /// The keyring's account of a service's key for `step`, the one Settings' own service at that host has.
@@ -37,20 +40,42 @@ pub fn keep(kept: &mut Vec<Kept>, step: Step, provider: &str, model: &str, agree
         Step::Minutes => transcription::named_service(provider, model, agreed),
     }?;
     let address = provider.trim();
-    kept.retain(|one| one.step != step || one.address != address);
+    let before = kept.iter().position(|one| one.step == step && one.address == address);
+    let meetings = before.map(|at| kept.remove(at).meetings).unwrap_or_default();
     kept.push(Kept {
         step,
         address: address.into(),
         model: model.trim().into(),
+        meetings,
     });
     Ok(host)
+}
+
+/// The warning accepted for `meeting`: the service kept for `step` at `address` may be sent it. None kept there: nothing.
+pub fn agree(kept: &mut [Kept], step: Step, address: &str, meeting: &str) {
+    let address = address.trim();
+    let one = kept.iter_mut().find(|one| one.step == step && one.address == address);
+    if let Some(one) = one.filter(|one| !one.agreed(meeting)) {
+        one.meetings.push(meeting.into());
+    }
+}
+
+impl Kept {
+    /// Whether `meeting` may be made by it: on this computer, or its warning accepted for that meeting.
+    pub fn agreed(&self, meeting: &str) -> bool {
+        providers::local(&self.address) || self.meetings.iter().any(|one| one == meeting)
+    }
 }
 
 /// Those the settings' file names, each checked as it was when it was kept: one written by hand otherwise is left aside.
 pub fn read(written: Vec<Kept>) -> Vec<Kept> {
     let mut kept = Vec::new();
     for one in written {
-        let _ = keep(&mut kept, one.step, &one.address, &one.model, true);
+        if keep(&mut kept, one.step, &one.address, &one.model, true).is_ok() {
+            for meeting in &one.meetings {
+                agree(&mut kept, one.step, &one.address, meeting);
+            }
+        }
     }
     kept
 }
@@ -61,25 +86,25 @@ pub fn host(kept: &[Kept], step: Step, address: &str) -> Option<String> {
     providers::host(&one.address)
 }
 
-/// The host a meeting would now be sent to with nobody's agreement: a service elsewhere in `chosen` that is neither the
-/// one Settings name, which has its own, nor already this meeting's for that step.
-pub fn not_agreed(settings: &Settings, before: &Models, chosen: &Models) -> Option<String> {
-    fn services(models: &Models) -> [Option<&str>; 2] {
-        let hearing = match &models.transcription {
-            Some(Hearing::Service { provider, .. }) => Some(provider.as_str()),
-            _ => None,
-        };
-        [hearing, models.minutes.as_ref().map(|writer| writer.provider.as_str())]
-    }
-    let named = [settings.transcription_provider.as_deref(), settings.minutes_provider.as_deref()];
-    services(chosen)
+/// The services elsewhere `chosen` names that `meeting` has no agreement for, by step and address: neither the one
+/// Settings name, which has its own, nor one kept whose warning was accepted for it.
+pub fn not_agreed(settings: &Settings, meeting: &str, chosen: &Models) -> Vec<(Step, String)> {
+    let hearing = match &chosen.transcription {
+        Some(Hearing::Service { provider, .. }) => Some((Step::Transcription, provider, &settings.transcription_provider)),
+        _ => None,
+    };
+    let writing = chosen.minutes.as_ref();
+    let writing = writing.map(|writer| (Step::Minutes, &writer.provider, &settings.minutes_provider));
+    let agreed = |step, address: &String| {
+        let mut kept = settings.meeting_services.iter();
+        kept.any(|one| one.step == step && one.address == *address && one.agreed(meeting))
+    };
+    [hearing, writing]
         .into_iter()
-        .zip(named)
-        .zip(services(before))
-        .filter(|((chosen, named), before)| chosen != named && chosen != before)
-        .filter_map(|((chosen, _), _)| chosen)
-        .find(|address| !providers::local(address))
-        .map(|address| providers::host(address).unwrap_or_else(|| address.to_string()))
+        .flatten()
+        .filter(|(step, address, named)| named.as_ref() != Some(address) && !providers::local(address) && !agreed(*step, address))
+        .map(|(step, address, _)| (step, address.clone()))
+        .collect()
 }
 
 /// A service forgotten: its key out of the keyring first, unless Settings' own service or another kept for that step is at

@@ -791,6 +791,9 @@ pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
             table["step"] = toml_edit::value(service.step.as_str());
             table["address"] = toml_edit::value(service.address.as_str());
             table["model"] = toml_edit::value(service.model.as_str());
+            if !service.meetings.is_empty() {
+                table["meetings"] = toml_edit::value(service.meetings.iter().collect::<toml_edit::Array>());
+            }
             tables.push(table);
         }
         if tables.is_empty() {

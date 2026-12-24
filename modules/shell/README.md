@@ -195,7 +195,8 @@ Settings set, or one kept for a meeting; a provider to write only one of those �
 computer, which sends nothing away. A service **kept for a meeting** (D250, `src/services_kept.rs`) is set up from its
 *Refaire…* and written in the settings' `meeting_services`, never in place of Settings' own choice, its key in the keyring
 as Settings' are (`meeting_service_kept`). Its address and what leaves are read and accepted first, once for each meeting
-that chooses it: `meeting_models_chosen` refuses it otherwise, and nothing is kept of one declined. Settings › Engines list it
+that chooses it, and that agreement is written with the service (`meetings`): `meeting_models_chosen` refuses it otherwise, and
+`applied_to` makes no meeting by a service not agreed to for it, whatever its `models.json` names. Nothing is kept of one declined. Settings › Engines list it
 under its step while that step does not use it, and forget it once asked, its key with it unless another choice of that step
 is at the same host (`meeting_service_forgotten`, `ui/window/services-kept.js`). One gone — removed, a service neither set nor kept, another host — gives way to
 Settings' choice and is said (`meeting_models_shown`'s `gone`), as a microphone chosen and absent

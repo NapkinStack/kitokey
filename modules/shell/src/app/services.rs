@@ -121,6 +121,7 @@ pub(crate) async fn meeting_service_kept(
         let mut settings = shell.read_or_told()?;
         let host = services_kept::keep(&mut settings.meeting_services, step, &provider, &model, agreed)
             .map_err(|refused| service_refused(&shell, refused))?;
+        services_kept::agree(&mut settings.meeting_services, step, &provider, &name);
         let key = key_to_keep(&shell, key)?;
         shell.write_or_told(&settings)?;
         *shell.settings.lock().unwrap() = settings;
