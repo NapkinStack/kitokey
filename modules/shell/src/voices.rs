@@ -75,6 +75,17 @@ impl Lines {
         }
     }
 
+    /// Segment `at` given no voice any more, every other field as it was.
+    fn unset(&mut self, at: usize) {
+        if let Some(value) = self.parsed[at].as_mut() {
+            value["voice"] = Value::Null;
+            if let Some(segment) = value.as_object_mut() {
+                segment.remove("given");
+            }
+            self.raw[at] = format!("{value}\n");
+        }
+    }
+
     fn write(&self, file: &Path) -> Result<(), Refused> {
         correction::replace(file, &self.raw.concat()).map_err(file_error)
     }
@@ -175,6 +186,33 @@ pub fn voice_named(folder: &Path, track: &str, start: f64, name: &str, when: &st
             }
             lines.write(&folder.join(TRANSCRIPT))
         }
+    }
+}
+
+/// The name given at `when` to the voice the step told as `voice`, taken back (D255): its lines given then are the step's
+/// again, and a label no line has any more loses its name. Lines the person gave otherwise stay theirs.
+pub fn voice_unnamed(folder: &Path, track: &str, voice: &str, when: &str) -> Result<(), Refused> {
+    let mut lines = Lines::read(&folder.join(TRANSCRIPT))?;
+    let read = telling::Read::of(folder);
+    let told = |segment: &Value| segment["start"].as_f64().and_then(|start| read.told(track, start)) == Some(voice);
+    let named: Vec<(usize, Value)> = lines
+        .segments()
+        .filter(|(_, segment)| track_of(segment) == track && segment["given"] == when && told(segment))
+        .map(|(at, segment)| (at, segment["voice"].clone()))
+        .collect();
+    let Some(label) = named.first().map(|(_, label)| label.clone()) else {
+        return Err(Refused::NoSuchLine);
+    };
+    for (at, _) in named {
+        lines.unset(at);
+    }
+    lines.write(&folder.join(TRANSCRIPT))?;
+    let kept = lines
+        .segments()
+        .any(|(_, segment)| track_of(segment) == track && segment["voice"] == label);
+    match label.as_str().filter(|_| !kept) {
+        Some(label) => speakers::voice_forgotten(folder, &format!("{track}/{label}")).map_err(file_error),
+        None => Ok(()),
     }
 }
 
