@@ -57,10 +57,11 @@ def unstopped(workflow):
         if not builds:
             continue
         # The runs its environment is named for, and a release's package started by hand, which no other step refuses.
-        runs = re.search(r"\{\{ \(?(.+?)\)? && '", " ".join(job["environment"].split())).group(1)
+        # Under an environment that every run has, the step has no condition.
+        some = re.search(r"\{\{ \(?(.+?)\)? && '", " ".join(job["environment"].split()))
         # YAML reads the key `on` as true.
         by_tag = "tag" in ((workflow[True].get("workflow_dispatch") or {}).get("inputs") or {})
-        runs += " || inputs.tag != ''" if by_tag else ""
+        runs = some and some.group(1) + (" || inputs.tag != ''" if by_tag else "")
         if not any(step.get("if") == runs and step.get("env") == steps[builds[0]]["env"] and stops(step["run"])
                    for step in steps[:builds[0]]):
             wrong.append(name)
@@ -101,6 +102,22 @@ for what, job, held in (
 ):
     got = ungiven({"jobs": {"job": job}})
     check(f"{what}: {'held' if held else 'refused'} (D259)", (not got) == held, got)
+GIVEN = {name: f"${{{{ {MAIN} && secrets.{name} || '' }}}}" for name in SIGNER}
+BUILD = {"run": "nstack release", "env": GIVEN}
+URL, SECRET = (f': "${{{name}:?}}"\n' for name in SIGNER)
+STOP = {"if": MAIN, "env": GIVEN, "run": URL + SECRET}
+for what, environment, steps, held in (
+    ("a build after its stop", ON_MAIN, [STOP, BUILD], True),
+    ("one whose environment every run has", "app-store", [{"env": GIVEN, "run": URL + SECRET}, BUILD], True),
+    ("one with no stop", ON_MAIN, [BUILD], False),
+    ("one before its stop", ON_MAIN, [BUILD, STOP], False),
+    ("a stop blind to the worker's address", ON_MAIN, [{**STOP, "run": SECRET}, BUILD], False),
+    ("a stop blind to its secret", ON_MAIN, [{**STOP, "run": URL}, BUILD], False),
+    ("a stop that stops every build", ON_MAIN, [{**STOP, "run": "false"}, BUILD], False),
+    ("a stop skipped in some of the runs", ON_MAIN, [{**STOP, "if": "false"}, BUILD], False),
+):
+    got = unstopped({True: {}, "jobs": {"job": {"environment": environment, "steps": steps}}})
+    check(f"{what}: {'held' if held else 'refused'} (D259)", (not got) == held, got)
 got = ungiven({"env": {"K": KEY}, "jobs": {}})
 check("one given to a whole workflow: refused (D259)", got, got)
 
@@ -109,12 +126,13 @@ check("the workflows are there to read", workflows, sys.argv[1])
 built = []
 for path in workflows:
     workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if any(name in path.read_text(encoding="utf-8") for name in SIGNER):
-        built.append(path.name)
-        got = unstopped(workflow)
-        check(f"{path.name}: a build that must ask the signing worker and lacks its secret stops (D259)", not got, got)
     got = ungiven(workflow)
     check(f"{path.name}: its secrets are an environment's (D259)", not got, got)
+    if any(name in path.read_text(encoding="utf-8") for name in SIGNER):
+        built.append(path.name)
+        # Which runs must be given the secret is read in the environment: judged once each job names its own.
+        got = got or unstopped(workflow)
+        check(f"{path.name}: a build that must ask the signing worker and lacks its secret stops (D259)", not got, got)
 check("the Mac's, Ubuntu's and Windows' builds ask the signing worker",
       built == ["macos-app.yml", "ubuntu-app.yml", "windows-app.yml"], built)
 sys.exit(failed)
