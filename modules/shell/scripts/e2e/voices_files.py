@@ -232,7 +232,8 @@ def voices_files_asked(now: dt.datetime) -> None:
             steps = "return [...document.querySelectorAll('#making:not([hidden]) .steps [data-step]')].map((s) => [s.dataset.step, s.dataset.state])"
             making = wait_for(browser, lambda b: ["transcript", "running"] in b.execute_script(steps), 10)
             got = browser.execute_script(steps)
-            check("made again, the voices' files not here: the steps' card promises no voices", making and "voices" not in [step for step, _ in got], got)
+            check("made again, the voices' files not here: the steps' card promises no voices, to do and never next nor running (D263)",
+                  making and dict(got).get("voices") == "todo", got)
             gate.unlink()
             made = wait_for(browser, lambda b: "On commence ?" in heard(again) and b.execute_script(idle), 20)
             time.sleep(3)
