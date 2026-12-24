@@ -339,7 +339,8 @@ fn complete(folder: &Path) -> bool {
 
 /// A meeting's voices, read in `voices/v1`'s order.
 pub struct Read {
-    given: HashMap<(String, i64), String>,
+    /// None: a voice the person says is not known (`transcript/v1`).
+    given: HashMap<(String, i64), Option<String>>,
     told: HashMap<(String, i64), String>,
 }
 
@@ -355,8 +356,8 @@ impl Read {
         let given = segments
             .filter(|segment| segment.get("given").is_some_and(Value::is_string))
             .filter_map(|segment| {
-                let voice = segment["voice"].as_str()?;
-                Some(((track_of(segment).to_string(), at(segment["start"].as_f64()?)), voice.to_string()))
+                let voice = segment["voice"].as_str().map(str::to_string);
+                Some(((track_of(segment).to_string(), at(segment["start"].as_f64()?)), voice))
             })
             .collect();
         let made = made_of(&lines);
@@ -378,7 +379,10 @@ impl Read {
     /// step's, then none.
     pub fn voice(&self, track: &str, start: f64) -> Option<String> {
         let key = (track.to_string(), at(start));
-        self.given.get(&key).or_else(|| self.told.get(&key)).cloned()
+        match self.given.get(&key) {
+            Some(given) => given.clone(),
+            None => self.told.get(&key).cloned(),
+        }
     }
 
     /// The voice the step told of that segment, whoever named it since.

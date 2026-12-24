@@ -346,6 +346,29 @@ fn a_voice_is_read_given_first_then_from_voices_json_of_the_same_transcript_then
     assert_eq!(telling::Read::of(&folder).voice("remote", 0.0), None);
 }
 
+/// `transcript/v1`: a voice given `null` is one the person says is not known; the step's never takes its place.
+#[test]
+fn a_voice_the_person_says_is_not_known_is_never_read_from_voices_json() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    let transcript = folder.join("transcript.jsonl");
+    let text = fs::read_to_string(&transcript).unwrap();
+    let unknown = text.replace("\"#Léa\"", "null");
+    assert_ne!(unknown, text);
+    fs::write(&transcript, unknown).unwrap();
+    let told = format!(
+        r#"{{"contract":"voices/v1","hint":2,"aligned_on":"{MADE}","engine":"e","model":"m","made":"{MADE}","told":[{{"track":"remote","start":0.0,"voice":"1"}},{{"track":"remote","start":6.0,"voice":"2"}}]}}"#
+    );
+    fs::write(folder.join(telling::FILE), told).unwrap();
+    let read = telling::Read::of(&folder);
+    assert_eq!(read.voice("remote", 0.0).as_deref(), Some("1"));
+    assert_eq!(read.voice("remote", 6.0), None);
+    let kitokey_shell::meeting::Read::Present(shown) = telling::shown(&folder) else {
+        panic!("the transcript is read");
+    };
+    assert_eq!(shown.segments[2].voice, None);
+}
+
 #[test]
 fn the_lines_shown_bear_the_voice_read_given_first_then_told_else_none() {
     let root = tempfile::tempdir().unwrap();
