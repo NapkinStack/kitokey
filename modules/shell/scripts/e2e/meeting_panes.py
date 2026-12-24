@@ -265,10 +265,10 @@ def two_panes(now: dt.datetime) -> None:
         for _ in range(45):
             ActionChains(browser).send_keys(Keys.TAB).perform()
             # Seen: its outline or its shadow — or, for a radio, the box that rings it (D157, S4: `.choice`, an engine or option
-            # card, a kind's tile) — differs from the same
+            # card, a kind's tile), for a setting's list its pill (D162) — differs from the same
             # element's at rest, measured blurred; an outline at rest, or a shadow it always has, is no focus.
             stops.append(browser.execute_script(
-                "const e = document.activeElement, n = e.closest('.choice') ?? ((e.type === 'radio' && e.closest('.engine-card, .option-card, .kinds .tile, .seg')) || e);"
+                "const e = document.activeElement, n = e.closest('.choice') ?? ((e.type === 'radio' && e.closest('.engine-card, .option-card, .kinds .tile, .seg')) || (e.matches('select') && e.closest('.setting')) || e);"
                 "const look = () => { const s = getComputedStyle(n); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow].join('|'); };"
                 "const focused = look(); e.blur(); const rest = look(); e.focus({focusVisible: true});"
                 "const s = getComputedStyle(n), drawn = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none';"
