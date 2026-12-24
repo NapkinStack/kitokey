@@ -51,7 +51,9 @@ def macho(data):
             identifier = data[at + 8:at + 24]
         elif command == 0x2:
             symbols, count = struct.unpack_from("<II", data, at + 8)
-            sizes["stabs"] = sum(1 for index in range(count) if data[symbols + 16 * index + 4] & 0xE0)
+            # Apple's strip leaves one, N_OPT (0x3c), « radr://5614542 », in a program it stripped (cctools, strip.c).
+            sizes["stabs"] = sum(1 for index in range(count) if data[symbols + 16 * index + 4] & 0xE0
+                                 and data[symbols + 16 * index + 4] != 0x3C)
         elif command == 0x19:
             if data[at + 8:at + 24].rstrip(b"\0") == b"__TEXT":
                 start, size = struct.unpack_from("<QQ", data, at + 24)

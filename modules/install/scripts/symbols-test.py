@@ -4,6 +4,7 @@ give an offset its name. The programs are tests/symbols/'s, made by its make.sh;
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -94,6 +95,23 @@ for system, whole in (("linux", "kitokey-linux.debug"), ("mac", "kitokey-mac.uns
         got = ran(SYMBOLS, "keep", os.path.join(work, "package"), os.path.join(work, "out.zip"), os.path.join(work, "build"))
         check(f"{system}: a package whose program still holds symbols is refused", got[0] == 1 and f"{program} still holds" in got[1], got)
 
+# Apple's strip leaves a mark of its own in a stripped program's table, of the kind a debugger's are.
+with tempfile.TemporaryDirectory() as work:
+    program, symbol, left, _, _ = SYSTEMS["mac"]
+    laid(os.path.join(work, "package"), (program, program))
+    laid(os.path.join(work, "build"), (symbol, left))
+    path = os.path.join(work, "package", program)
+    with open(path, "rb") as file:
+        data = bytearray(file.read())
+    at = 32
+    while struct.unpack_from("<I", data, at)[0] != 0x2:
+        at += struct.unpack_from("<I", data, at + 4)[0]
+    data[struct.unpack_from("<I", data, at + 8)[0] + 4] = 0x3C
+    with open(path, "wb") as file:
+        file.write(data)
+    got = ran(SYMBOLS, "keep", os.path.join(work, "package"), os.path.join(work, "out.zip"), os.path.join(work, "build"))
+    check("mac: the mark Apple's strip leaves is not taken for symbols", got[0] == 0, got)
+
 for system, (program, symbol, left, _, _) in SYSTEMS.items():
     with tempfile.TemporaryDirectory() as work:
         shipped = os.path.join("libraries", left)
@@ -130,6 +148,9 @@ for where, said in (("kitokey.spec", text(INSTALL, "kitokey.spec")), ("ppa/debia
                     ("windows-app.yml", text(FLOWS, "windows-app.yml")), ("macos-app.yml", text(FLOWS, "macos-app.yml"))):
     lost = [name for name, value in ASKED.items() if not re.search(rf"{name}(=| := |: ){value}\b", said)]
     check(f"{where}: every program is built with its lines, and not stripped by cargo", not lost, lost)
+    flag = "-Z7" if where == "windows-app.yml" else "-g1"
+    lost = [name for name in ("HOST_CFLAGS", "HOST_CXXFLAGS") if not re.search(rf"{name}(=| := |: ){flag}(?!\S)", said)]
+    check(f"{where}: the C and C++ in them too, whisper.cpp's first", not lost, lost)
 spec, rules = text(INSTALL, "kitokey.spec"), text(INSTALL, "ppa", "debian", "rules")
 check("Copr makes the package of symbols: the spec neither turns it off nor strips first when built from source",
       "debug_package" not in spec and re.search(r"^%if !0%\{\?from_source\}\n(?:#.*\n)*for program in .*strip", spec, re.M) is not None)

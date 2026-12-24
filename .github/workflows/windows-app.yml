@@ -67,6 +67,9 @@ jobs:
       # Each program with the lines of its code, in a .pdb beside it, never in it (D262).
       CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
       CARGO_PROFILE_RELEASE_STRIP: none
+      # whisper.cpp's too: cmake-rs drops cargo's word, and keeps this one.
+      HOST_CFLAGS: -Z7
+      HOST_CXXFLAGS: -Z7
       # D229: the release this run builds, if any: the published one's tag, or the one dispatch names.
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:

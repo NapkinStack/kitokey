@@ -44,6 +44,9 @@ jobs:
       # Each program with the lines of its code, which mac/build.sh takes off into the symbols kept (D262).
       CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
       CARGO_PROFILE_RELEASE_STRIP: none
+      # whisper.cpp's too: cmake-rs drops cargo's word, and keeps this one.
+      HOST_CFLAGS: -g1
+      HOST_CXXFLAGS: -g1
     outputs:
       uploaded: ${{ steps.store.outputs.uploaded }}
     steps:

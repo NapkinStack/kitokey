@@ -7,6 +7,9 @@ export CARGO_NET_OFFLINE := true
 # The lines of the programs' code, for the symbols kept (D262): dh_strip takes them off into kitokey-dbgsym.
 export CARGO_PROFILE_RELEASE_DEBUG := line-tables-only
 export CARGO_PROFILE_RELEASE_STRIP := none
+# whisper.cpp's too: cmake-rs drops cargo's word and a plain -g, and keeps this one.
+export HOST_CFLAGS := -g1
+export HOST_CXXFLAGS := -g1
 version := $(shell dpkg-parsechangelog -SVersion | sed 's/-[^-]*$$//')
 llm_tag := $(shell sed -n 's/^tag=//p' modules/install/llm/PIN)
 root := debian/kitokey
