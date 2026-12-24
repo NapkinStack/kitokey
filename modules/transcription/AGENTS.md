@@ -55,8 +55,8 @@ Turns the audio of a session into a timestamped transcript.
   held at `Cargo.lock`'s versions, for both programs to link ring and never aws-lc-rs on Linux and Windows (#1785).
 - **A native fault leaves one line and nothing else** (ADR-0026): no dump, not even the system's on Linux
   (`PR_SET_DUMPABLE`: a debugger attaches only as the administrator), no path, no sentence of an engine's. What
-  `src/fault.rs` runs in a program already broken takes no memory and no lock of ours, and never panics. The form of
-  `kitokey-fault:` is read by the shell: another form takes another number.
+  `src/fault.rs` runs in a program already broken takes no memory and no lock of ours, and never panics. The forms of
+  `kitokey-fault:` and `kitokey-gpu:` are read by the shell: another form takes another number.
 
 ## Known traps
 
