@@ -308,7 +308,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .dates > .dates-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-1) var(--sp-3); padding: var(--sp-4) var(--sp-3) 0 var(--sp-5); }
 .dates > .dates-head h2 { margin: 0; }
 .dates-head > .dates-says { grid-column: 1 / -1; padding-right: var(--sp-2); }
-.dates > .dates-body { flex: 1 1 auto; display: grid; align-content: start; gap: var(--sp-3); min-height: 0; overflow: auto; padding-block: var(--sp-4); scroll-padding-block: var(--sp-4); }
+.dates > .dates-body { flex: 1 1 auto; display: grid; align-content: start; gap: var(--sp-3); min-height: 0; overflow: auto; padding-block: var(--sp-4); }
 .dates .dates-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-3); }
 .dates .dates-line[hidden] { display: none; }
 .dates .dates-weeks { display: grid; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); }
