@@ -237,6 +237,7 @@ fn a_transcript_made_again_since_leaves_no_name_wanted() {
     let text = fs::read_to_string(&transcript).unwrap().replace(MADE, again);
     fs::write(&transcript, text).unwrap();
     assert!(!names::wanted(&file, &folder), "its voices were told on the one before");
+    assert!(names::due(&file, &folder).is_err(), "nor due again until they are told on this one");
 }
 
 #[test]

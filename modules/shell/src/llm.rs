@@ -325,11 +325,11 @@ impl Engine {
     /// it was is said: who gives it up waits no more. The count is held until the stop is asked: whoever asks next is behind it.
     fn give_up(&self) -> bool {
         let mut asking = self.asking();
-        let mut starting = self.starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        if starting.is_some() && *asking > 1 {
+        if *asking > 1 {
             *asking -= 1;
             return true;
         }
+        let mut starting = self.starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some((pid, _)) = starting.take() {
             // What a start given up answers waits for (`run`): asked before anyone else can ask for an engine.
             let _ = self.asks.send(Ask::Stop(mpsc::channel().0));
