@@ -224,7 +224,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .progress { container: progress / inline-size; display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-md); background: var(--color-surface); box-shadow: var(--e1); color: var(--color-text); font: var(--fs-body) var(--font-text); }
 .progress .task { display: flex; align-items: center; gap: var(--sp-3); }
 .progress .task > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--color-accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.progress .task .left { color: var(--color-text-soft); }
+.progress .task .left { flex: none; color: var(--color-text-soft); }
 .progress .task .button { margin-left: auto; }
 .progress:is([data-tone="failed"], [data-tone="stale"], [data-tone="ready"]) .task { min-height: var(--sp-8); }
 .progress[data-tone="failed"] .task > svg { stroke: var(--color-text); }
@@ -237,7 +237,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .progress .stage + .stage::before { content: ""; flex: 1 1 var(--sp-3); min-width: var(--sp-3); margin-inline: var(--sp-2); border-top: 2px solid var(--color-divider); }
 .progress .stage[data-state="done"]::before { border-color: var(--color-success); }
 .progress .stage[data-state="running"]::before { border-color: var(--color-accent); }
-.progress .stage:is([data-state="stale"], [data-state="failed"], [data-state="off"], [data-state="alone"])::before { border-style: dashed; border-color: var(--color-edge); }
+.progress .stage:is([data-state="stale"], [data-state="failed"], [data-state="off"], [data-state="alone"])::before { border-top-style: dashed; border-color: var(--color-edge); }
 .progress .stage > .tile { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; min-height: 52px; box-sizing: border-box; padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2); border-radius: var(--r-md); }
 .progress .stage[data-state="running"] > .tile { background: var(--color-tint); }
 .progress .stage[data-state="stale"] > .tile { background: var(--color-warning-ground); }
@@ -267,7 +267,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
   .progress .stage + .stage::before { position: absolute; left: 23px; top: -10px; height: 20px; min-width: 0; margin: 0; border-top: 0; border-left: 2px solid var(--color-divider); }
   .progress .stage[data-state="done"]::before { border-color: var(--color-success); }
   .progress .stage[data-state="running"]::before { border-color: var(--color-accent); }
-  .progress .stage:is([data-state="stale"], [data-state="failed"], [data-state="off"], [data-state="alone"])::before { border-left-style: dashed; border-color: var(--color-edge); }
+  .progress .stage:is([data-state="stale"], [data-state="failed"], [data-state="off"], [data-state="alone"])::before { border-top-style: none; border-left-style: dashed; border-color: var(--color-edge); }
   .progress .stage > .tile { flex: 1; }
   .progress .tile > .button { margin-left: auto; }
 }

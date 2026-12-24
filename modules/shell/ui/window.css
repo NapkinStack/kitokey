@@ -519,7 +519,7 @@ body.small-window .check-sound::backdrop { background: transparent; }
 .making-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-md); background: var(--raised); }
 .making-state .what { font-weight: 600; }
 .making-state .by { color: var(--soft); font-size: 14px; }
-#making .detail { flex-basis: 100%; color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
+#making .detail { color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
 /* D165: Settings' model, its caption on a line of its own under the button, the button at the row's end — the box
    the fetch is measured in moves with no word around it. */
 #model-state { flex-wrap: wrap; }
@@ -529,7 +529,6 @@ body.small-window .check-sound::backdrop { background: transparent; }
 @keyframes travel { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
 /* D92, D153, D232, D263: a meeting's steps, the design system's progress card (components.css's `.progress`): its task line
    — the step running, what is left, « Annuler » at its end, or what no longer matches —, then the row of its steps. */
-#making .task { flex-wrap: wrap; }
 #making .cancel { margin-left: auto; }
 /* D202 (PDR-0011 4, D201's board 1-2): the question after a call, a card under the making — its legend, its hint, the
    answers the design system's segmented control, each 44 px (WCAG 2.2 2.5.8); answered, one line and « Modifier ». */

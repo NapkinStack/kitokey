@@ -5,6 +5,7 @@ import json
 import re
 import time
 from pathlib import Path
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from e2e.look import axe_violations, contrast, layout_audit, shot_themed
 from e2e.meeting_page import VOICES
@@ -26,6 +27,14 @@ COLOURS = ("const ground = (e) => { for (let x = e; x; x = x.parentElement) { co
            "  if (b !== 'rgba(0, 0, 0, 0)' && b !== 'transparent') return b; } return 'rgb(255, 255, 255)'; };"
            " return [...document.querySelectorAll('#making :is(.what, .name, .state, .steps button)')].map((e) => [4.5, e.textContent, getComputedStyle(e).color, ground(e)])"
            "  .concat([...document.querySelectorAll('#making :is(.task > .glyph, .disc > .glyph)')].map((e) => [3, e.dataset.icon, getComputedStyle(e).stroke, ground(e)]))")
+# Drawn as the boards draw it: the sentence above the steps, never over them, nothing past the card; each line between
+# two steps one side alone.
+DRAWN = ("const m = document.getElementById('making'), box = (e) => e.getBoundingClientRect(), range = document.createRange();"
+         " range.selectNodeContents(document.getElementById('making-step'));"
+         " return {over: range.getBoundingClientRect().bottom > box(m.querySelector('.steps')).top, beside: range.getBoundingClientRect().left >= box(m.querySelector('.task > .glyph')).right,"
+         "  out: [...m.querySelectorAll('*')].filter((e) => e.getClientRects().length && box(e).right > box(m).right + 0.5).length,"
+         "  sides: [...m.querySelectorAll('.stage + .stage')].map((s) => { const b = getComputedStyle(s, '::before');"
+         "   return ['Top', 'Right', 'Bottom', 'Left'].filter((side) => parseFloat(b[`border${side}Width`]) > 0).length; })}")
 MOVING = ("const m = document.getElementById('making');"
           " return document.getAnimations().filter((a) => a.effect?.target && m.contains(a.effect.target)).length")
 WORDS = {
@@ -64,6 +73,19 @@ def meeting(folder: Path, now: dt.datetime, minutes: str, told_on: str, edited: 
     (folder / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": hint, "aligned_on": told_on, "engine": "sherpa-onnx", "model": "m",
                                                     "made": told_on, "told": [{"track": "remote", "start": 1.5, "voice": "1"}]}) + "\n")
     return folder
+
+
+def away(browser) -> None:
+    """The pointer off the row, on the meeting's title."""
+    ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
+
+
+def again(browser, step: str) -> bool:
+    """The gesture beside a step pressed; False when the row offers none, for the check after it to say so."""
+    offered = bool(browser.find_elements(By.ID, f"step-again-{step}"))
+    if offered:
+        press(browser, f"step-again-{step}")
+    return offered
 
 
 def steps_no_longer_matching(now: dt.datetime) -> None:
@@ -125,6 +147,9 @@ def steps_no_longer_matching(now: dt.datetime) -> None:
                     for width in (1440, 420):
                         browser.set_window_size(width, 800)
                         time.sleep(0.5)
+                        drawn = browser.execute_script(DRAWN)
+                        check(f"{short}, {theme}, {what}, {width} px: the sentence beside its glyph and above the steps, nothing past the card, one line between two steps (D263)",
+                              drawn == {"over": False, "beside": True, "out": 0, "sides": [1, 1]}, drawn)
                         layout_audit(browser, f"d263-{what}-{width}-{short}-{theme}")
                         shot_themed(browser, f"d263-{what}-{width}-{short}-{theme}", theme)
                     browser.set_window_size(size["width"], size["height"])
@@ -132,7 +157,7 @@ def steps_no_longer_matching(now: dt.datetime) -> None:
                 page(voices)
                 wait_for(browser, lambda b: b.find_elements(By.ID, "voices-fetch"), 5)
                 before = (voices / "voices.json").read_text()
-                press(browser, "step-again-voices")
+                again(browser, "voices")
                 time.sleep(1)
                 got = [browser.execute_script("return document.activeElement.id"), (voices / "voices.json").read_text() == before]
                 check(f"{short}: the voices' model not here: « {said['again_voices'][0]} » leads to what downloads it, nothing fetched nor made on that press (#1795)",
@@ -144,8 +169,8 @@ def steps_no_longer_matching(now: dt.datetime) -> None:
                 time.sleep(2)
                 check(f"{short}: nothing is made again without a press (D263)", (other / "minutes.md").read_text() == written)
                 gate.touch()
-                browser.execute_script("document.getElementById('step-again-minutes').focus()")
-                press(browser, "step-again-minutes")
+                browser.execute_script("document.getElementById('step-again-minutes')?.focus()")
+                again(browser, "minutes")
                 runs = wait_for(browser, lambda b: (row(b) or {}).get("says") == said["writing"], 10)
                 got = row(browser)
                 check(f"{short}: pressed, its summary is made: running, the others done, nothing left to press but « Annuler », which has the focus (D101, D263)",
@@ -158,13 +183,19 @@ def steps_no_longer_matching(now: dt.datetime) -> None:
                 check(f"{short}: made, every step done, said once: « {said['ready']} » (D263)",
                       ended and got == {"says": said["ready"], "tone": "ready", "busy": "false", "steps": fine}, got)
                 shot_themed(browser, f"d263-ready-{short}-{theme}", theme)
-                # Focused, it stays past its four seconds; left, it goes.
+                # Pointed — the pointer still where « Refaire » was —, it stays past its four seconds;
+                # focused alone, it stays too; left by both, it goes.
+                browser.execute_script("document.activeElement?.blur()")
+                time.sleep(5.5)
+                pointed = [browser.execute_script("return document.getElementById('making').matches(':hover')"), row(browser) is not None]
                 browser.execute_script("const m = document.getElementById('making'); m.tabIndex = -1; m.focus()")
-                time.sleep(6)
-                stayed = row(browser) is not None
+                away(browser)
+                time.sleep(3)
+                focused = [browser.execute_script("return document.getElementById('making').matches(':hover')"), row(browser) is not None]
                 browser.execute_script("document.activeElement.blur()")
                 gone = wait_for(browser, lambda b: row(b) is None, 4)
-                check(f"{short}: the row up to date stays while it is focused, then goes (D263, WCAG 2.2 SC 2.2.1)", stayed and gone, [stayed, gone])
+                check(f"{short}: the row up to date stays while it is pointed, then while it is focused, then goes (D263, WCAG 2.2 SC 2.2.1)",
+                      [pointed, focused, gone] == [[True, True], [False, True], True], [pointed, focused, gone])
                 page(fresh)
                 page(other)
                 time.sleep(2)
@@ -182,7 +213,7 @@ def steps_no_longer_matching(now: dt.datetime) -> None:
                 check(f"{short}, {theme}: a step failed, axe finds no violation of WCAG 2.2 A and AA", violations == [], violations)
                 shot_themed(browser, f"d263-failed-{short}-{theme}", theme)
                 (WORK / "fail-voices").unlink()
-                press(browser, "step-again-voices")
+                again(browser, "voices")
                 told = wait_for(browser, lambda b: "told" in json.loads((other / "voices.json").read_text()) and (row(b) or {}).get("says") == said["ready"], 10)
                 check(f"{short}: tried again, the voices are told, everything up to date (D263)", told, row(browser))
             finally:
@@ -199,10 +230,11 @@ def steps_no_longer_matching(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.find_elements(By.ID, "step-again-minutes"), 10)
             asked = browser.execute_script("return matchMedia('(prefers-reduced-motion: reduce)').matches")
             rest = browser.execute_script(MOVING)
-            press(browser, "step-again-minutes")
+            again(browser, "minutes")
             runs = wait_for(browser, lambda b: (row(b) or {}).get("busy") == "true", 10)
             running = browser.execute_script(MOVING)
             browser.execute_script("document.activeElement?.blur(); window.moved = 0; window.tick = setInterval(() => { window.moved += document.getElementById('making').getAnimations({subtree: true}).length; }, 20)")
+            away(browser)
             gate.unlink()
             gone = wait_for(browser, lambda b: row(b) is None, 15)
             moved = browser.execute_script("clearInterval(window.tick); return window.moved")
