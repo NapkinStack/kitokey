@@ -53,6 +53,8 @@ pub(crate) struct Opened {
     voices_given: Option<u32>,
     /// The number of voices a service told, when it is not the number given (D239).
     voices_told_other: Option<usize>,
+    /// The names proposed for its voices, or where their search stands (D255); none, nothing to say of them.
+    names: Option<NamesShown>,
     /// Every transcript kept, the same way (D113, D189).
     kept_transcripts: Vec<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -232,6 +234,7 @@ fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
         voices_blocked: telling::untold(&folder, shell.settings().voices),
         voices_given: telling::hint(&folder),
         voices_told_other: telling::told_other(&folder),
+        names: names_shown(shell, &folder),
         kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).meeting.minutes_sections).minutes_on_other(),
         after_offered,
@@ -260,10 +263,9 @@ pub(crate) fn speakers_named(
     Ok(SpeakersShown::from(kept))
 }
 
-/// Who spoke on one line of a meeting's transcript, named on the user's word (D131): that line alone given a voice
-/// of the person's own when `everywhere` is false, else every line of its voice. Once complete, never while it is
-/// made, waits to be made again or its minutes are written — as a correction (D62). No name is logged.
-pub(crate) fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, who: &str, everywhere: bool) -> Result<(), Told> {
+/// A change of who spoke in a meeting's transcript. Once complete, never while it is made, waits to be made again or its
+/// minutes are written — as a correction (D62).
+pub(crate) fn voice_changed<T>(shell: &Shell, name: &str, change: impl FnOnce(&Path) -> Result<T, voices::Refused>) -> Result<T, Told> {
     let folder = session_folder(shell, name)?;
     let running = shell.transcription.lock().unwrap();
     let hearing = shell.hearing.lock().unwrap().as_deref() == Some(folder.as_path());
@@ -274,31 +276,44 @@ pub(crate) fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, wh
     if shell.writing_minutes.lock().unwrap().as_deref() == Some(folder.as_path()) {
         return Err(shell.told(Failure::Busy, format!("the minutes of {name} are being written")));
     }
-    let when = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
-    let given = if everywhere {
-        voices::voice_named(&folder, track, start, who, &when)
-    } else {
-        voices::line_named(&folder, track, start, who, &when).map(|_| ())
-    };
-    given.map_err(|refused| match refused {
+    change(&folder).map_err(|refused| match refused {
         voices::Refused::NotComplete => shell.told(Failure::NotComplete, format!("the transcript of {name} is not complete")),
         voices::Refused::NoSuchLine => shell.told(Failure::Unexpected, "no line of the transcript starts there"),
         voices::Refused::Name | voices::Refused::NotOffered => shell.told(Failure::Unexpected, "a name or a meeting the page never offers"),
         voices::Refused::File(why) => shell.told(Failure::MeetingFile, why),
+    })
+}
+
+/// Who spoke on one line of a meeting's transcript, named on the user's word (D131): that line alone given a voice
+/// of the person's own when `everywhere` is false, else every line of its voice. When it was given is returned: what
+/// takes it back (D255). No name is logged.
+pub(crate) fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, who: &str, everywhere: bool) -> Result<String, Told> {
+    let when = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    voice_changed(shell, name, |folder| {
+        if everywhere {
+            voices::voice_named(folder, track, start, who, &when)
+        } else {
+            voices::line_named(folder, track, start, who, &when).map(drop)
+        }
     })?;
-    drop(running);
     tracing::info!(track, everywhere, "shell.voice_given");
-    Ok(())
+    Ok(when)
 }
 
 #[tauri::command]
 pub(crate) fn line_named(shell: State<'_, Shell>, name: String, track: String, start: f64, who: String) -> Result<(), Told> {
-    voice_given(&shell, &name, &track, start, &who, false)
+    voice_given(&shell, &name, &track, start, &who, false).map(drop)
+}
+
+/// A voice named: when, as `voice_unnamed` takes it back (D255).
+#[derive(serde::Serialize)]
+pub(crate) struct VoiceNamed {
+    when: String,
 }
 
 #[tauri::command]
-pub(crate) fn voice_named(shell: State<'_, Shell>, name: String, track: String, start: f64, who: String) -> Result<(), Told> {
-    voice_given(&shell, &name, &track, start, &who, true)
+pub(crate) fn voice_named(shell: State<'_, Shell>, name: String, track: String, start: f64, who: String) -> Result<VoiceNamed, Told> {
+    voice_given(&shell, &name, &track, start, &who, true).map(|when| VoiceNamed { when })
 }
 
 /// The steps whose own model a meeting chose and cannot have now (D91).

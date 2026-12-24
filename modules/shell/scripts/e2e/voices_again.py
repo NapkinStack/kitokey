@@ -18,6 +18,7 @@ TELLER, RUNS = WORK / "kitokey-voices-again", WORK / "voices-again-runs.jsonl"
 TELLER.write_text(
     f"""#!/usr/bin/env python3
 import json, sys
+from datetime import datetime
 from pathlib import Path
 folder, online = Path(sys.argv[1]), "--provider" in sys.argv
 kept = json.loads((folder / "voices.json").read_text())
@@ -27,7 +28,7 @@ lines = [json.loads(line) for line in (folder / "transcript.jsonl").read_text().
 starts = [line["start"] for line in lines if line.get("track") == "remote"]
 told = [{{"track": "remote", "start": start, "voice": str(at % kept["hint"] + 1)}} for at, start in enumerate(starts)]
 (folder / "voices.json").write_text(json.dumps({{"contract": "voices/v1", "hint": kept["hint"], "aligned_on": "{MADE}",
-    "engine": "{HOST}" if online else "sherpa-onnx", "model": "m", "made": "{MADE}", "told": told}}))
+    "engine": "{HOST}" if online else "sherpa-onnx", "model": "m", "made": datetime.now().astimezone().isoformat(), "told": told}}))
 """
 )
 TELLER.chmod(0o755)
