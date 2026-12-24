@@ -54,8 +54,8 @@ Turns the audio of a session into a timestamped transcript.
   `voices/Cargo.lock` follows `Cargo.toml`: the voices program builds this library. Its ureq and rustls are
   held at `Cargo.lock`'s versions, for both programs to link ring and never aws-lc-rs on Linux and Windows (#1785).
 - **A native fault leaves one line and nothing else** (ADR-0026): no dump, no path, no sentence of an engine's. What
-  `src/fault.rs` runs in a program already broken takes no memory and no lock of ours, and never panics. The form of
-  `kitokey-fault:` is read by the shell: another form takes another number.
+  `src/fault.rs` runs in a program already broken takes no memory and no lock of ours, and never panics. The forms of
+  `kitokey-fault:` and `kitokey-gpu:` are read by the shell: another form takes another number.
 
 ## Known traps
 

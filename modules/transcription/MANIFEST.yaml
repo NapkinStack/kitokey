@@ -151,10 +151,18 @@ dependencies:
     exit_strategy: >
       One call, in `watch` in src/fault.rs, held by both programs' tests/fault.rs, which provoke the faults;
       a handler of our own for each system replaces it.
+  - name: ash
+    purpose: >
+      Vulkan's declarations, to ask the graphics card's driver for its name and version;
+      links nothing by itself (D267)
+    adr: docs/adr/0026-a-native-fault-is-said-in-one-line-by-crash-handler-never-in-a-dump.md
+    exit_strategy: >
+      One function, `driver` in src/card.rs, held by its tests on a played loader; the same declarations
+      written by hand replace it.
   - name: libc
     purpose: The system's calls src/fault.rs makes on Linux and macOS, in a program already broken (D267)
     adr: docs/adr/0026-a-native-fault-is-said-in-one-line-by-crash-handler-never-in-a-dump.md
-    exit_strategy: The calls of src/fault/linux.rs and src/fault/macos.rs, declared by hand in their place.
+    exit_strategy: The calls of src/fault/linux.rs, src/fault/macos.rs and src/card.rs, declared by hand in their place.
   - name: mach2
     purpose: The registers and the memory a fault's place is read from on macOS, asked of the kernel (D267)
     adr: docs/adr/0026-a-native-fault-is-said-in-one-line-by-crash-handler-never-in-a-dump.md

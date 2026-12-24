@@ -132,14 +132,15 @@ loaded — is one sentence on the error stream, before anything is said to be he
 transcript is created or changed. What only shows once the model is there — a transcript
 another language or model made, a folder that cannot be written to — is said after `hearing`. Leave `--language` out to have the language detected.
 
-**One line of the error stream is for a program to read** (D267, ADR-0026); `1` is its form's number, `?` what could
+**Two lines of the error stream are for a program to read** (D267, ADR-0026); `1` is their form's number, `?` what could
 not be told:
 
 ```
+kitokey-gpu: 1 {"card":"AMD Radeon 890M","driver":"radv","version":"Mesa 25.1.4"}
 kitokey-fault: 1 kind=memory code=0xb module=libvulkan_radeon.so offset=0x1f3a2
 ```
 
-It is the last thing
+The first is said when whisper.cpp runs on the graphics card, before a segment is heard. The second is the last thing
 `kitokey-transcription` or `kitokey-voices` says when an engine or a driver stops it on a wrong address or an abort: the
 module is a file's name, never its folder. The program then ends as it would have, and no memory dump is written.
 
