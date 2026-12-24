@@ -110,6 +110,8 @@ def any_section(browser, folder: Path, where: str, short: str, theme: str) -> No
           and cards[1]["when"].startswith(full) and "Hugo prévient le support" in (cards[1]["passage"] or ""), [count, cards])
     if len(cards) != 2:
         return
+    # The panel opened, no longer opening.
+    wait_for(browser, lambda b: b.execute_script("return document.getAnimations().every((a) => a.playState !== 'running')"), 3)
     layout_audit(browser, f"d260-dates-{short}-{theme}")
     shot_themed(browser, f"d260-dates-{short}-{theme}", theme)
     ics = WORK / f"any-section-{short}.ics"
@@ -119,10 +121,13 @@ def any_section(browser, folder: Path, where: str, short: str, theme: str) -> No
     press(browser, "dates-all")
     press(browser, "dates-ics")
     wait_for(browser, lambda b: ics.is_file() and not b.find_elements(By.ID, "dates"), 10)
-    written = ics.read_text().replace("\r\n ", "") if ics.is_file() else ""
-    held = re.findall(r"^UID:([a-z])\d+-\d+-.*?^SUMMARY:([^\r\n]*)", written, re.M | re.S)
+    # What `kitokey-export` is given, which makes each event's UID of its `id`; the file itself is its stand-in's.
+    asked = WORK / "export-input"
+    given = json.loads(asked.read_text()).get("dates") if ics.is_file() and asked.is_file() else None
+    held = [[one["id"][:1], one["what"]] for one in given or []]
     check(f"{where}: both saved in one file, each its own event, the action's and the line's (D260, exporting/v1 `id`)",
-          held == [("a", "Ouvrir une version de test aux deux clients — Camille"), ("l", "Réunion de suivi : lundi prochain")], [held, written[:900]])
+          held == [["a", "Ouvrir une version de test aux deux clients"], ["l", "Réunion de suivi : lundi prochain"]]
+          and len({one["id"] for one in given}) == 2, given)
 
 
 def measured(browser, box: str, where: str, theme: str) -> None:
