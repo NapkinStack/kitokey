@@ -12,8 +12,11 @@
 %global programs modules/install/scripts/programs.py
 # kitokey-llm, built here from Source1 (ADR-0020); else built by scripts/release.sh, which defines it.
 %global llm dist/llm
-# Built in release mode, without symbols to gather: no debuginfo package.
-%global debug_package %{nil}
+# Its symbols, which rpmbuild takes off each program into kitokey-debuginfo (D262): not the sources, public already, nor a
+# short table of them or an index left in the package.
+%undefine _debugsource_packages
+%undefine _include_minidebuginfo
+%undefine _include_gdb_index
 %endif
 Name:           kitokey
 Version:        %{kitokey_version}
@@ -58,6 +61,8 @@ Whisper, and writes its minutes with the model you choose. Your meetings stay in
 %build
 # Each program as its module releases it (`commands.release`, as `nstack release` runs it), into
 # dist/<module>: assemble.sh, written by copr/srpm.sh. Each says the package's version (`--version`).
+# With the lines of their code, for the symbols kept (D262): the programs are the same without them.
+export CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=none
 KITOKEY_VERSION=%{version} CARGO_NET_OFFLINE=true bash assemble.sh
 # llama.cpp's server, as kitokey-llm (ADR-0020): no module's, built here.
 bash modules/install/llm/build.sh %{SOURCE1} %{llm}
@@ -74,8 +79,10 @@ install -Dm755 %{artefacts}/send/kitokey-send %{buildroot}%{_bindir}/kitokey-sen
 install -Dm755 %{llm}/kitokey-llm %{buildroot}%{_bindir}/kitokey-llm
 # No program the shell starts is missing (D245).
 python3 %{programs} linux %{buildroot}%{_bindir}
-# Lighter without their symbols; a program that is no binary is left as it is.
+%if !0%{?from_source}
+# Lighter without their symbols; a program that is no binary is left as it is. Built from source, rpmbuild does it (D262).
 for program in %{buildroot}%{_bindir}/*; do strip "$program" 2>/dev/null || :; done
+%endif
 install -Dm644 %{artefacts}/shell/com.napkinstack.Kitokey.desktop %{buildroot}%{_datadir}/applications/com.napkinstack.Kitokey.desktop
 install -Dm644 %{artefacts}/shell/com.napkinstack.Kitokey.png %{buildroot}%{_datadir}/icons/hicolor/512x512/apps/com.napkinstack.Kitokey.png
 # What the programs owe the authors of what they ship (D102), as windows/notices.py names it.

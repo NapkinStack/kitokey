@@ -64,6 +64,9 @@ jobs:
       # The C and C++ runtime built into each program, whisper.cpp's included: nothing for the
       # colleague to install beside them.
       RUSTFLAGS: -C target-feature=+crt-static
+      # Each program with the lines of its code, in a .pdb beside it, never in it (D262).
+      CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+      CARGO_PROFILE_RELEASE_STRIP: none
       # D229: the release this run builds, if any: the published one's tag, or the one dispatch names.
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
@@ -155,6 +158,17 @@ jobs:
           KITOKEY_SIGNER_SECRET: >-
             ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release')
             && secrets.KITOKEY_SIGNER_SECRET || '' }}
+
+      # D262: read on the programs the zip holds; C:/kt is where transcription builds (its scripts/release.sh).
+      - name: The programs' symbols, found by the identifier both hold
+        run: |
+          python -m zipfile -e dist/install/Kitokey-*-windows-x64.zip "$RUNNER_TEMP/packaged"
+          zip=$(basename dist/install/Kitokey-*-windows-x64.zip .zip)
+          python modules/install/scripts/symbols.py keep "$RUNNER_TEMP/packaged/Kitokey" \
+            "dist/install/$zip-symbols.zip" modules C:/kt
+          # A fault made on purpose, named with them.
+          python modules/install/scripts/fault-named.py "$RUNNER_TEMP/packaged/Kitokey/kitokey-transcription.exe" \
+            "dist/install/$zip-symbols.zip"
 
       # D53's first criterion, read on the zip a colleague downloads.
       - name: The zip, judged
@@ -323,6 +337,14 @@ jobs:
           fi
           python modules/transcription/scripts/where_it_ran.py "$program" "$model" --want processor --container "$image"
 
+      - name: The programs' symbols, kept with the zip
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kitokey-windows-x64-symbols
+          path: dist/install/Kitokey-*-symbols.zip
+          if-no-files-found: error
+          retention-days: 7
+
       - name: The zip, kept for the colleagues
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -338,6 +360,10 @@ jobs:
         run: |
           mkdir -p dist/store
           cp dist/install/Kitokey-*-x64.msix dist/store/
+          # With its symbols, for the Store to name a crash (D262): the file to give Partner Center.
+          python modules/install/windows/msixupload.py dist/store/Kitokey-*-x64.msix \
+            dist/install/Kitokey-*-symbols.zip dist/store
+          cp dist/install/Kitokey-*-symbols.zip dist/store/
           ls dist/store
 
       # D54's second criterion. The certificate is made in the script and thrown away with the runner.
@@ -373,6 +399,8 @@ jobs:
           name: kitokey-windows-x64-store
           path: |
             dist/store/Kitokey-*-x64.msix
+            dist/store/Kitokey-*-x64.msixupload
+            dist/store/Kitokey-*-symbols.zip
             dist/install/appcert-report.xml
           if-no-files-found: error
           retention-days: 1
@@ -398,7 +426,9 @@ jobs:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           find store -type f -print
-          # Kept under their common folder, dist/: store/Kitokey-<version>-x64.msix and install/appcert-report.xml.
-          gh release upload "$TAG" store/store/Kitokey-*-x64.msix store/install/appcert-report.xml \
+          # Kept under their common folder, dist/: store/Kitokey-<version>-x64.msix and install/appcert-report.xml;
+          # the package with its symbols for Partner Center, and the symbols (D262).
+          gh release upload "$TAG" store/store/Kitokey-*-x64.msix store/store/Kitokey-*-x64.msixupload \
+            store/store/Kitokey-*-symbols.zip store/install/appcert-report.xml \
             --repo "$GITHUB_REPOSITORY" --clobber
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
