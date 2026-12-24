@@ -15,7 +15,8 @@ from e2e.standins import WORK
 from e2e.window import Window, asking_less_motion, session, wait_for
 
 
-# The voices step played (D232): held while `gate-voices` is there, then its voices made, as the real step marks them.
+# The voices step played (D232): held while `gate-voices` is there, then its voices made, as the real step marks them:
+# beside, then renamed, so that no one reads them half written.
 VOICES = WORK / "kitokey-voices"
 
 
@@ -27,7 +28,8 @@ if [ -e "$(dirname "$0")/fail-voices" ]; then exit 1; fi
 python3 -c "import json, pathlib, sys; f = pathlib.Path(sys.argv[1], 'voices.json'); kept = json.loads(f.read_text());
 lines = [json.loads(l) for l in pathlib.Path(sys.argv[1], 'transcript.jsonl').read_text().splitlines()];
 made = [l.get('made') for l in lines if l.get('type') == 'complete'];
-kept.update(made='2026-12-14T10:31:00+01:00', aligned_on=made[0], told=[]); f.write_text(json.dumps(kept) + chr(10))" "$1"
+kept.update(made='2026-12-14T10:31:00+01:00', aligned_on=made[0], told=[]);
+part = f.with_name('voices.json.part'); part.write_text(json.dumps(kept) + chr(10)); part.replace(f)" "$1"
 """
 )
 
