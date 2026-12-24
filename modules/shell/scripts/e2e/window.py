@@ -383,12 +383,14 @@ class Window:
         raise RuntimeError(f"tauri-driver's ports taken three times, each on fresh ones (#943): {taken}")
 
     def __exit__(self, *_) -> None:
+        # Told to leave first: the driver's own quit stops it with no word, an error at its next start (D261).
         try:
-            self.browser.quit()
+            self.end_kitokey()
+            with contextlib.suppress(WebDriverException, HTTPError):
+                self.browser.quit()
         finally:
             self.driver_process.terminate()
             self.driver_process.wait(timeout=10)
-            self.end_kitokey()
 
     def end_kitokey(self) -> None:
         """A session that never answered leaves the Kitokey under test behind: ended, or it takes the next
