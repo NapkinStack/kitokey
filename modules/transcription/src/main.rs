@@ -148,12 +148,7 @@ fn run(folder: &Path, hearer: Hearer, language: Option<&str>) -> Result<(), Stri
             // a run that ends on the graphics device is then known to have taken it (D203, D204).
             let engine = Whisper::load(model, processor)
                 .map_err(|error| error.to_string())?
-                .telling(|place| {
-                    if let Some(card) = card::line(place) {
-                        let _ = writeln!(std::io::stderr(), "{card}");
-                    }
-                    let _ = writeln!(std::io::stdout(), "{}", json!({ "event": "ran_on", "place": place }));
-                });
+                .telling(card::tell);
             // A model whose alignment heads are not known has its segments where the engine put them.
             let times = if engine.times_words() { "words" } else { "segments" };
             (Box::new(engine), times)

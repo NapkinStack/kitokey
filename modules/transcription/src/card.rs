@@ -9,12 +9,20 @@
 //! `?` what could not be told. Nothing else of the computer is in it: no identifier, no memory, no other card.
 //! The card is ggml's word; the driver's version, which ggml never says, is asked of Vulkan itself.
 
-use std::ffi::CStr;
+use std::{ffi::CStr, io::Write};
 
 use whisper_rs::whisper_rs_sys::{ggml_backend_dev_by_name, ggml_backend_dev_description};
 
 /// A driver's name and its version, as the system gives them.
 type Driver = (String, String);
+
+/// Says where whisper.cpp runs, the moment it says it: its card on the error stream when it is one, then the event a shell reads.
+pub fn tell(place: &str) {
+    if let Some(card) = line(place) {
+        let _ = writeln!(std::io::stderr(), "{card}");
+    }
+    let _ = writeln!(std::io::stdout(), "{}", serde_json::json!({ "event": "ran_on", "place": place }));
+}
 
 /// The line that says the card whisper.cpp named, `Vulkan0` or `MTL0`; `None` where it is no card.
 pub fn line(place: &str) -> Option<String> {
