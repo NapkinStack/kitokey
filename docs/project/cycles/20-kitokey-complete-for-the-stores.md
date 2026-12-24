@@ -127,7 +127,7 @@ deliverables:
     state: ready
     acceptance:
       - "Given a meeting whose voices were told, when « Redo the voices » is pressed and a number given, then the voices alone are made again, the transcript's file is the same byte for byte, and the names the person gave are kept as PDR-0011 says; held by the e2e with a fake voices step"
-      - "Given a meeting whose voices cannot be told — the step is off, the transcript carries no date of its own making, or the call's side holds no speech —, when its page is drawn, then it says which of the three it is, in one sentence that says what to do when something can be done; held by the e2e for each of the three and by `tests/words.rs`, red on main today"
+      - "Given a meeting whose voices cannot be told — the step is off, the transcript carries no date of its own making, or the call's side holds no speech —, when « Redo the voices » is pressed, then the page says which of the three it is, in one sentence that says what to do when something can be done; held by the e2e for each of the three and by `tests/words.rs`, red on main today"
       - "Given each of these states, when axe-core reads the page and the keyboard alone is used, then no violation is found and every action is reached; held by the e2e"
   - id: D255
     title: "Kitokey proposes a name for a voice, shows the line it read it in, and the person confirms it"
