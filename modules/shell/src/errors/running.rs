@@ -1,6 +1,6 @@
 //! Kitokey itself, watched for a report (D261): a panic is reported as it happens; what leaves no time to — a
-//! kill, a fault, a start cut short — is read at the next start, in a file written first and emptied at a
-//! clean end. Its lock says whether its Kitokey still runs: a second start, which hands over, changes nothing.
+//! kill, a fault, a start cut short — is read at the next start, in a file written first, where a
+//! clean end is written too. Its lock says whether its Kitokey still runs: a second start, which hands over, changes nothing.
 
 use std::{
     fs::{self, File, OpenOptions},
@@ -20,6 +20,9 @@ const SESSION: &str = "session ";
 const ENDS: &str = "panic main";
 /// One on another thread: Kitokey goes on, or aborts of it.
 const GOES_ON: &str = "panic";
+
+/// It leaves by itself, or is told to.
+const LEAVES: &str = "leaves";
 
 /// What stopped a run, and the version it was: another may have been put in its place since.
 #[derive(Debug, PartialEq, Eq)]
@@ -50,7 +53,7 @@ impl Run {
         let mut left = Vec::new();
         held.read_to_end(&mut left).ok()?;
         let mut run = Self(held);
-        run.leaves().ok()?;
+        run.0.set_len(0).and_then(|()| run.0.rewind()).ok()?;
         run.writes(&format!("{RUN}{version}")).ok()?;
         // A session not known is written as none: its end would be taken for a crash.
         if let Some(session) = session {
@@ -61,8 +64,7 @@ impl Run {
 
     /// Kitokey leaves by itself, or is told to: from now on its end is no error, but for a fault.
     pub fn leaves(&mut self) -> io::Result<()> {
-        self.0.set_len(0)?;
-        self.0.rewind()
+        self.writes(LEAVES)
     }
 
     /// It panicked, and that is reported.
@@ -78,18 +80,24 @@ impl Run {
 /// What stopped a run, by what it left in its file, read by `version` in `session`.
 fn stopped(left: &str, version: &str, session: Option<&str>) -> Option<Stopped> {
     let said = |start: &str| left.lines().find_map(|line| line.strip_prefix(start));
-    let panicked = |how: &str| left.lines().any(|line| line == how);
+    let wrote = |what: &str| left.lines().any(|line| line == what);
     let before = said(RUN)?;
     let seen = if let Some((end, place)) = fault::left(left) {
         let seen = Seen {
             place,
             ..Witness::default().at_the_end(end)?
         };
-        // A panic that could not unwind aborts: it is reported already.
-        (seen.code != "fault.abort" || !panicked(ENDS) && !panicked(GOES_ON)).then_some(seen)
+        // A panic that could not unwind aborts, from Kitokey's own code, and is reported already. An abort of that code
+        // for another cause, memory refused, is not told from it once a panic was survived: it makes no report.
+        let own = seen
+            .place
+            .as_deref()
+            .is_none_or(|place| place.split('+').next().is_some_and(super::is_program));
+        let reported = seen.code == "fault.abort" && own && (wrote(ENDS) || wrote(GOES_ON));
+        (!reported).then_some(seen)
     } else {
         // Another session, or another version put in its place: it was closed with it.
-        let gone = before == version && session.is_some() && said(SESSION) == session && !panicked(ENDS);
+        let gone = before == version && session.is_some() && said(SESSION) == session && !wrote(ENDS) && !wrote(LEAVES);
         gone.then(|| Seen {
             code: "gone".into(),
             ended: String::new(),

@@ -400,6 +400,17 @@ fn capture_that_panics_is_reported_whatever_it_was_asked() {
     is_of("kitokey-capture", "panic");
 }
 
+#[test]
+fn a_sound_check_kitokey_has_to_kill_is_no_error() {
+    let alone = Alone::new();
+    // Deaf to the end of what it reads, as it is told to stop.
+    let check = SoundCheck::start(&alone.script("exec sleep 30"), None).unwrap();
+    let asked = Instant::now();
+    check.stop();
+    assert!(asked.elapsed() < Duration::from_secs(10), "it was not killed");
+    assert_eq!(kept(), []);
+}
+
 /// An engine that answers `/health`, as llama.cpp's server does.
 const SERVES: &str = r#"exec python3 -c '
 import http.server, sys
