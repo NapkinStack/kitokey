@@ -258,7 +258,12 @@ fn a_voice_the_person_named_itself_or_by_its_side_is_not_asked_about() {
 #[test]
 fn with_no_voice_to_ask_about_nothing_is_sent_and_no_name_is_proposed() {
     let untold = MEETING.map(|(track, _, start, said)| (track, None, start, said));
-    let odd = [("elsewhere", Some("1"), 0.0, "Ici Claire."), ("remote", Some(""), 3.0, "Ici Hugo.")];
+    let odd = [
+        ("elsewhere", Some("1"), 0.0, "Ici Claire."),
+        ("remote", Some(""), 3.0, "Ici Hugo."),
+        ("remote", Some("1\n2"), 6.0, "Ici Léa."),
+        ("local", Some("1\r2"), 9.0, "Ici Zoé."),
+    ];
     let both = r#"{"me":"Sarah","others":"L'équipe"}"#;
     for (folder, speakers) in [(meeting(&untold), "{}"), (meeting(&odd), "{}"), (meeting(&MEETING), both)] {
         fs::write(folder.path().join("speakers.json"), speakers).unwrap();

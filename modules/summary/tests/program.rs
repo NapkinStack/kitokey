@@ -5,7 +5,10 @@ mod common;
 
 use std::{fs, path::Path, process::Output};
 
-use common::{MINUTES, ONLINE, answering, answering_natively_having_read, logged, ollama, ollama_showing, program, provider, providing};
+use common::{
+    MINUTES, ONLINE, answering, answering_natively, answering_natively_having_read, logged, ollama, ollama_showing, program, provider,
+    providing,
+};
 
 const TRANSCRIPT: &str = concat!(
     r#"{"type": "header", "contract": "transcript/v1", "engine": "an-engine", "model": "a-model", "language": "fr", "context": null}"#,
@@ -183,6 +186,33 @@ fn a_model_ollama_computes_online_is_refused_before_anything_is_said_to_be_sent(
         assert_eq!(bodies, ["", r#"{"model":"a-model"}"#], "minutes: {minutes}");
         assert!(!folder.path().join("minutes.md").exists());
     }
+}
+
+/// Elsewhere on the person's network, the minutes name that host: what its Ollama does with a model is not said `local`.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_ollama_elsewhere_is_asked_whatever_it_says_of_its_model() {
+    let folder = session(None);
+    let (address, _received) = ollama_showing(("200 OK", ONLINE), vec![("200 OK", answering_natively(MINUTES, "stop"))]);
+    let output = common::program_reaching("unshare", "ollama.example.com", folder.path())
+        .arg(folder.path())
+        .args([
+            "--provider",
+            &address.replace("127.0.0.1", "ollama.example.com"),
+            "--model",
+            "a-model",
+        ])
+        .env("KITOKEY_LOG_DIR", folder.path().join("logs"))
+        .env_remove("KITOKEY_PROVIDER_KEY")
+        .output()
+        .unwrap();
+    let output = common::ran(output);
+    assert!(output.status.success(), "{}", said(&output).1);
+    assert!(
+        fs::read_to_string(folder.path().join("minutes.md"))
+            .unwrap()
+            .contains("ollama.example.com")
+    );
 }
 
 #[test]
