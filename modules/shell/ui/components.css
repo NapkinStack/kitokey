@@ -224,7 +224,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .progress { container: progress / inline-size; display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-md); background: var(--color-surface); box-shadow: var(--e1); color: var(--color-text); font: var(--fs-body) var(--font-text); }
 .progress .task { display: flex; align-items: center; gap: var(--sp-3); }
 .progress .task > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--color-accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.progress .task .left { flex: none; color: var(--color-text-soft); }
+.progress .task .left { color: var(--color-text-soft); }
 .progress .task .button { margin-left: auto; }
 .progress:is([data-tone="failed"], [data-tone="stale"], [data-tone="ready"]) .task { min-height: var(--sp-8); }
 .progress[data-tone="failed"] .task > svg { stroke: var(--color-text); }
