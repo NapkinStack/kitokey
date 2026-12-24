@@ -11,7 +11,7 @@ deliverables:
     module: null
     state: ready
     acceptance:
-      - "Given D218's boards and the page as it is, when the drawing is made, then `docs/project/drawings/D247-a-meeting-read-again/` holds, dated and frozen, in French and English and in light and dark: « Redo the voices » with each reason it is not offered, a name proposed for a voice beside the line it was read in, accepted or set aside, the button that proposes a title and what it says with no minutes, and the player's speed; with no new token nor colour"
+      - "Given D218's boards and the page as it is, when the drawing is made, then `docs/project/drawings/D247-a-meeting-read-again/` holds, dated and frozen, in French and English and in light and dark: « Redo the voices » with each reason it is not offered, a name proposed for a voice beside the line it was read in, accepted or set aside, the button that proposes a title and what it says with no minutes, the player's speed, and, in the calendar's panel as it is, a line that comes from another section than the actions; with no new token nor colour"
       - "Given the drawing, when the decider reads it in its pull request, then their answer is recorded there: accepted, or what to change; nothing of D254 to D257 that draws a screen is built before"
   - id: D248
     title: "A meeting can be transcribed by Mistral's own service: the program asks for the times it needs"
@@ -20,6 +20,7 @@ deliverables:
     acceptance:
       - "Given a service that gives segments only when `timestamp_granularities` asks for them, as Mistral's does, when `kitokey-transcription` sends it a span, then the request asks for the segments' times and the answer's segments are read with them; held by the module's tests on a fake service that refuses or leaves out the times without that field, red on main today"
       - "Given OpenRouter or a server of the person's own, when it is asked, then its transcript is made as before, a server that ignores the field included; held by the module's tests"
+      - "Given the voices' bench (`.github/workflows/voices-bench.yml`, `modules/transcription/voices/scripts/bench.py`), when a run takes more than 11 % of the call's length, then the time and its share are reported and the run does not fail for it, `--most` gone; its other failures stay (turns that differ from one run to the next, a segment or a voice missed, under 80 % of the segments on the right voice); held by the bench's own run and the sheet reading the diff"
       - "Given a service that still gives no times, when it is tested or asked, then the failure is `provider.no_times`, as today; held by the module's tests"
   - id: D249
     title: "Spike: can transcribe.cpp hear with Parakeet v3, and tell the voices, on the graphics card of the computers Kitokey supports?"
@@ -144,8 +145,9 @@ cycle finishes them, then makes the screenshots once and puts Kitokey in the han
 ```mermaid
 flowchart LR
     Z["0 · Drawing<br/>D247"]:::free --> D
-    A["A · Transcription<br/>D248, D249"]:::free --> B["B · Services<br/>D250, D251"]:::shell
-    C["C · Names<br/>D252, then D253"]:::free --> D["D · The meeting's page<br/>D254 to D257, D260"]:::shell
+    A["A · Transcription<br/>D248, D249"]:::free --> B["B · Services, speed<br/>D250, D251, D257"]:::shell
+    Z -. "D257 alone" .-> B
+    C["C · Names<br/>D252, then D253"]:::free --> D["D · The meeting's page<br/>D254, D255, D256, D260"]:::shell
     B --> D
     D --> E2["E · Screenshots<br/>D258"]:::store
     E1["E · Secrets, TestFlight<br/>D259, D140"]:::free --> E2
@@ -155,7 +157,7 @@ flowchart LR
 ```
 
 **Legend** — green: starts the first day · blue: the shell, one lot after the other · red-brown: last · an arrow: must
-be merged, or answered, before.
+be merged, or answered, before · dotted: holds one deliverable of the lot, not the lot.
 
 ## Lots
 
@@ -164,16 +166,16 @@ estimates, in written lines.
 
 | Lot | Deliverables | Module | Size | Main risk |
 |---|---|---|---|---|
-| 0 | D247 | none | a drawing | A late answer holds lot D alone |
-| A | D248, D249 | transcription; none | 200, and a proposed ADR | No real call without the decider's key |
-| B | D250, D251 | shell | 1,100 | What may leave the computer: nothing without a gesture |
+| 0 | D247 | none | a drawing | A late answer holds lot D, and D257 |
+| A | D248, D249 | transcription; none | 200, and a proposed ADR | No real call without the decider's key; the bench's workflow is a path the decider approves |
+| B | D250, D251, D257 | shell | 1,250 | What may leave the computer: nothing without a gesture |
 | C | D252, then D253 | contracts, then summary | 150, then 500 | A right name on the wrong voice: hence the line shown |
-| D | D254, D255, D256, D257, D260 | shell | 1,400 | Five deliverables and little room left |
+| D | D254, D255, D256, D260 | shell | 1,250 | It waits for the drawing, B and C |
 | E | D258, D140, D259 | install | 400, the shots apart | Gestures of the decider's, and Apple |
 
 **Lot D was made smaller to take D260** (about 300 lines): one way to write durations (#1578) and « Show » after an
-export (#1326) leave it for *Later*, about 350 lines. It still holds five deliverables where the team's practice is four
-at most: D257 is the smallest, and the first to leave.
+export (#1326) leave it for *Later*, about 350 lines, and D257 goes to lot B, a lot holding four deliverables at most.
+**D257 is coded only once the decider has answered D247**; if the answer is late, D257 leaves lot B, which goes on without it.
 
 **Whole end-to-end runs: two**, one for B and one for D. A, C and E need none.
 
@@ -181,13 +183,16 @@ at most: D257 is the smallest, and the first to leave.
 
 ### D247
 
-The screens are drawn once, from D218's components. D260 needs no board: it uses the calendar's panel as it is. The fourth
-reason a meeting has no voices, that nobody gave their number, is the question the page already asks.
+The screens are drawn once, from D218's components. D260 changes no screen: a board shows, in the calendar's panel as it is,
+a line that comes from another section. The fourth reason a meeting has no voices, that nobody gave their number, is the
+question the page already asks.
 
 ### D248, D249
 
 D248 is small and comes first: `src/online.rs` asks for `verbose_json` alone, and the shell does not offer Mistral for that
-reason (`src/providers.rs`, `hearing`). A call to the real service is the decider's (*What needs a person*).
+reason (`src/providers.rs`, `hearing`). A call to the real service is the decider's (*What needs a person*). Its pull request
+also takes the 11 % out of the voices' bench, a limit ADR-0023 no longer sets: decided on 2026-12-24, the time is reported and
+never fails a run.
 
 D249 answers one question for two steps, because one library covers both. transcribe.cpp runs Parakeet v3 and has models
 that tell voices [1]. It moves fast: 14 releases from 2026-08-17 to 2026-12-07, v0.6.0 the last [2]. The engine a « yes »
@@ -195,7 +200,7 @@ would choose is built in a later cycle.
 
 ### D250, D251
 
-They share `redo.js` and Settings with lot D, so they are merged before it. D250 changes neither what is the default nor
+They share `redo.js` with lot D, so they are merged before it. D250 changes neither what is the default nor
 PDR-0012: a service is still set up in one form, its warning read before its first sending. D251's list is the one
 OpenRouter publishes with what each model declares [3]: 40 models on 2026-12-24. The four Voxtral Transcribe 3.0 and 3.1
 declare the times of segments; `gpt-transcribe`, `gpt-4o-transcribe` and `gpt-4o-mini-transcribe` declare `json` alone.
@@ -272,7 +277,7 @@ None of these is a deliverable; the cycle does not wait for them.
 
 | Risk or dependency | Who | What it blocks | Date |
 |---|---|---|---|
-| D247's answer comes late | the decider | lot D, then the screenshots | the cycle's third day |
+| D247's answer comes late | the decider | lot D, then the screenshots; D257 leaves lot B | the cycle's third day |
 | Apple's validation of the developer account | Apple | D140's upload; the rest of lot E goes on | none given; D140 deferred again if not by the cycle's tenth day |
 | Lot B is late | the team | lot D, which changes the same files | the cycle's sixth day |
 | Few names are said aloud in a meeting | — | nothing: a voice without a name stays « Voice 1 » | none |
@@ -299,12 +304,9 @@ the signed list of models.
 
 **Blocking:** none.
 
-**Not blocking:**
-1. If the cycle runs short, cut in this order (the decider, 2026-12-24): D257, D249, then D255 with D252 and D253.
-2. D260's place in that order *(framer, to confirm)*: after D257, before D249.
-3. The voices' bench still fails above 11 % of the call's length (`.github/workflows/voices-bench.yml`,
-   `modules/transcription/voices/scripts/bench.py`, `--most`), a limit ADR-0023 no longer sets. Whether D248's pull request
-   makes it a time reported and never a failure *(the framer's proposal, to confirm)*.
+**Not blocking:** none.
+
+**If the cycle runs short**, cut in this order, settled on 2026-12-24: D257, D249, D260, then D255 with D252 and D253.
 
 ## Closure
 

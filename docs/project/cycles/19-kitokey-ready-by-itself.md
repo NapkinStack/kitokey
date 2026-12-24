@@ -949,8 +949,6 @@ pull request is their word for it.
 - [ ] `status`, `outcome`, `ended_on`; cycle 20's `status`, `start` and `end`
 - [ ] The sorting of the open issues, read again if one is opened or closed until then
 - [ ] The decisions due that day, by `nstack plan`: ADR-0014 and ADR-0020 are due on **2026-12-31**, if the cycle closes on that day or later
-- [ ] ADR-0025, PDR-0012 and PDR-0013, which `nstack plan` will call due because they name this cycle's testers: their own dates are
-  2027-01-31 and 2027-03-31, and no tester has answered yet. They are read on those dates *(the framer's proposal, to confirm)*
 
 **Delivered and accepted (31 of 34 on 2026-12-24)**, from their records (`nstack deliver --write-states`). Each line says only
 what the pull requests said was not proven; « a real Mac or Windows » means that nobody has looked at that screen there.
@@ -995,6 +993,10 @@ call and the bar's place, on Windows (#482) and on a Mac (#426).
 **The open issues**, sorted before cycle 20 was framed: none to close. Those kept are in cycle 20's deliverables or in its *Later*.
 
 **Success criteria moved**: none recorded.
+
+**Due at this closure, and read later**: `nstack plan` names ADR-0025, PDR-0012 and PDR-0013 because they mention this cycle's
+testers. No tester has answered yet, so they are read on their own dates, **2027-01-31** for ADR-0025 and **2027-03-31** for the
+two others: settled on 2026-12-24.
 
 **Decisions amended with this closure**: PDR-0011, decision 5 (a name proposed by Kitokey, confirmed by the person); ADR-0023,
 the voices' threshold without its limit on the processor's time.
