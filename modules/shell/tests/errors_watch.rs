@@ -5,9 +5,10 @@
 use std::{path::Path, process::Command, sync::OnceLock};
 
 use kitokey_shell::errors::{
-    Watch,
-    reports::{Report, keep_in, kept},
+    Watch, not_started,
+    reports::{Report, keep_in, kept, report},
 };
+use tracing_subscriber::{layer::Context, prelude::*};
 
 /// This test program's own reports: one folder for all, each test finding its own by its program's name.
 fn of(program: &str) -> Vec<Report> {
@@ -82,6 +83,24 @@ fn a_program_kitokey_stopped_makes_no_report_whatever_it_says_then() {
     assert!(watch.hears("kitokey-fault: 1 kind=abort code=0x6 module=? offset=?"));
     watch.ended(Command::new("sh").args(["-c", "kill -ABRT $$"]).status().unwrap());
     assert_eq!(of("stopped"), []);
+}
+
+/// Meets an error each time a line is logged, the line that says a report was made among them.
+struct Fails;
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Fails {
+    fn on_event(&self, _: &tracing::Event<'_>, _: Context<'_, S>) {
+        report("log", not_started(&std::io::Error::other("full")), None);
+    }
+}
+
+#[test]
+fn an_error_met_while_a_report_is_made_makes_none() {
+    here();
+    let _logged = tracing_subscriber::registry().with(Fails).set_default();
+    ran("logged", "kill -ABRT $$");
+    assert_eq!(of("logged").len(), 1);
+    assert_eq!(of("log"), []);
 }
 
 #[test]

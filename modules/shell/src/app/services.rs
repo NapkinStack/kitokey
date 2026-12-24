@@ -186,12 +186,13 @@ pub(crate) async fn key_not_kept(shell: &Shell, account: String, key: Option<Str
         .map(|why| shell.told(Failure::Keyring, why))
 }
 
-/// A step's program asked to try a service, with a sound of its own: `--test`, the key in its environment.
+/// A step's program asked to try a service with something of its own: `--test`, the key and the making's id in its environment.
 pub(crate) fn service_tried(
     (name, program): (&'static str, &Path),
     provider: &str,
     model: &str,
     key: Option<String>,
+    trace: Option<&str>,
 ) -> std::io::Result<std::process::Output> {
     let watch = Watch::of(name, Some(model));
     let mut command = kitokey_shell::background::command(program);
@@ -199,6 +200,9 @@ pub(crate) fn service_tried(
     command.env_remove("KITOKEY_PROVIDER_KEY");
     if let Some(key) = key {
         command.env("KITOKEY_PROVIDER_KEY", key);
+    }
+    if let Some(trace) = trace {
+        command.env("KITOKEY_TRACE", trace);
     }
     watch.output(command.output())
 }
@@ -265,7 +269,7 @@ pub(crate) async fn transcription_tested(shell: State<'_, Shell>) -> Result<(), 
         let host = providers::host(&provider).unwrap_or_default();
         let key = keys::key(&transcription::key_account(&host)).ok().flatten();
         tracing::info!(host = %host, model = %model, key = key.is_some(), "shell.transcription_testing");
-        service_tried(("kitokey-transcription", &hearing), &provider, &model, key)
+        service_tried(("kitokey-transcription", &hearing), &provider, &model, key, None)
     })
     .await
     .map_err(|error| failed(shell.told(Failure::Unexpected, error)))?
@@ -309,15 +313,7 @@ pub(crate) async fn minutes_tested(shell: State<'_, Shell>) -> Result<(), Told> 
             key = key.is_some(),
             "shell.testing"
         );
-        let mut command = kitokey_shell::background::command(&summary);
-        command
-            .args(["--test", "--provider", &provider, "--model", &model])
-            .env("KITOKEY_TRACE", &trace);
-        command.env_remove("KITOKEY_PROVIDER_KEY");
-        if let Some(key) = key {
-            command.env("KITOKEY_PROVIDER_KEY", key);
-        }
-        let output = Watch::of("kitokey-summary", Some(&model)).output(command.output());
+        let output = service_tried(("kitokey-summary", &summary), &provider, &model, key, Some(&trace));
         match &output {
             Ok(output) if output.status.success() => tracing::info!("shell.tested"),
             Ok(output) => {

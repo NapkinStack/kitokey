@@ -124,7 +124,8 @@ fn a_transcript_whose_program_panics_or_faults_is_reported_with_its_model() {
         let alone = Alone::new();
         let hearer = Hearer::Model(alone.path().join(whisper()));
         let (_making, made) = Transcription::start(&alone.script(script), &alone.meeting(), &hearer).unwrap();
-        last(&made);
+        let said = format!("{:?}", last(&made));
+        assert!(!said.contains("kitokey-fault"), "{said}");
         assert_eq!(is_of("kitokey-transcription", code).model, Some(whisper()));
     }
 }
@@ -219,12 +220,7 @@ fn a_step_kitokey_stopped_or_that_said_its_failure_makes_no_report() {
     }
     let _ = fs::remove_file(meeting.join("began"));
     let steps = Steps::new(program);
-    let teller = Teller::Here(Model {
-        segmentation: "/m/model.onnx".into(),
-        embedding: "/m/campplus.onnx".into(),
-        threshold: 0.5,
-    });
-    let told = steps.given(&meeting, 2, Some(&teller), true).unwrap().unwrap();
+    let told = told(&alone, &steps).unwrap().unwrap();
     began(&meeting);
     steps.end();
     assert_eq!(last(&told), Told::Stopped);
@@ -233,9 +229,8 @@ fn a_step_kitokey_stopped_or_that_said_its_failure_makes_no_report() {
     assert_eq!(kept(), []);
 }
 
-#[test]
-fn an_export_that_panics_is_reported() {
-    let alone = Alone::new();
+/// The transcript of a meeting of `alone`, exported by `program`.
+fn exported(alone: &Alone, program: &Path) -> Result<(), String> {
     let to = alone.path().join("marguerite.md");
     let input = Input {
         to: &to,
@@ -248,7 +243,23 @@ fn an_export_that_panics_is_reported() {
         text: "Text",
         dates: None,
     };
-    exporting::markdown(&alone.script(&format!("cat > /dev/null; {PANICS}")), &alone.meeting(), "en", &input).unwrap_err();
+    exporting::markdown(program, &alone.meeting(), "en", &input)
+}
+
+/// The voices of a meeting of `alone`, told by `steps`.
+fn told(alone: &Alone, steps: &Steps) -> std::io::Result<Option<Receiver<Told>>> {
+    let teller = Teller::Here(Model {
+        segmentation: "/m/model.onnx".into(),
+        embedding: "/m/campplus.onnx".into(),
+        threshold: 0.5,
+    });
+    steps.given(&alone.meeting(), 2, Some(&teller), true)
+}
+
+#[test]
+fn an_export_that_panics_is_reported() {
+    let alone = Alone::new();
+    exported(&alone, &alone.script(&format!("cat > /dev/null; {PANICS}"))).unwrap_err();
     is_of("kitokey-export", "panic");
 }
 
@@ -378,4 +389,17 @@ fn a_program_that_is_gone_is_reported_by_each_that_starts_one() {
     speech::install(nowhere, "en").unwrap_err();
     missing("kitokey-speech");
     drop(alone);
+    let alone = Alone::new();
+    exported(&alone, nowhere).unwrap_err();
+    missing("kitokey-export");
+    drop(alone);
+    let alone = Alone::new();
+    assert!(told(&alone, &Steps::new(nowhere.into())).is_err());
+    missing("kitokey-voices");
+    drop(alone);
+    let alone = Alone::new();
+    let engine = engine(&alone, "");
+    fs::remove_file(alone.path().join("program")).unwrap();
+    assert!(engine.address(llm::model(), 4096, &Cancel::default()).is_err());
+    missing("kitokey-llm");
 }

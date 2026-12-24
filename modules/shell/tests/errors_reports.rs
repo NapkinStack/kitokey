@@ -96,6 +96,12 @@ fn one_error_ten_times_is_one_report_with_its_count() {
     // Seen again, it is the last one seen.
     reports.add("kitokey-export", seen("src/a.rs:1"), None).unwrap();
     assert_eq!(reports.kept().last().unwrap().count, 11);
+    // Seen by another version, it is another error.
+    let file = folder.path().join("reports.json");
+    let older = fs::read_to_string(&file).unwrap().replace(kitokey_shell::VERSION, "0.0.1");
+    fs::write(&file, older).unwrap();
+    reports.add("kitokey-export", seen("src/a.rs:1"), None).unwrap();
+    assert_eq!(reports.kept().last().unwrap().count, 1);
 }
 
 #[test]

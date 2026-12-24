@@ -950,6 +950,34 @@ mod tests {
         assert_eq!(alone.paired(&file("t11")), None);
     }
 
+    /// Those the window itself starts and waits for (D261): not there, then stopped by a panic.
+    #[cfg(unix)]
+    #[test]
+    fn a_program_the_window_starts_is_reported_when_it_is_missing_and_when_it_panics() {
+        use kitokey_shell::errors::reports::{keep_in, kept};
+        let folder = tempfile::tempdir().unwrap();
+        keep_in(&folder.path().join("reports"));
+        let program = folder.path().join("program");
+        // SAFETY: no other test of this program reads or writes its environment.
+        unsafe { std::env::set_var("KITOKEY_SEND", &program) };
+        let tried = |code: &str| {
+            crate::app::sending::sent(folder.path(), "slack", "https://a.example", "m", false);
+            crate::app::settings::judged("https://a.example", "m");
+            let _ = crate::app::services::service_tried(("kitokey-summary", &program), "https://a.example/v1", "m", None, None);
+            let seen: Vec<_> = kept().into_iter().filter(|seen| seen.code == code).collect();
+            let seen: Vec<_> = seen.iter().map(|seen| (seen.program.as_str(), seen.count)).collect();
+            assert_eq!(seen, [("kitokey-send", 2), ("kitokey-summary", 1)], "{code}");
+        };
+        tried("not_started.missing");
+        std::fs::write(
+            &program,
+            "#!/bin/sh\necho \"thread 'main' panicked at src/a.rs:1:1:\" >&2; exit 101\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&program, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        tried("panic");
+    }
+
     #[test]
     fn the_system_is_dark_only_when_the_window_reads_it_dark() {
         assert!(system_dark(Ok(tauri::Theme::Dark)));
