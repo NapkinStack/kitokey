@@ -38,7 +38,7 @@ pub(crate) fn open_logs(shell: State<'_, Shell>) -> Result<(), Told> {
 }
 
 /// What a meeting's actions' *by when* name (D115): the day they are read against — the meeting's own, as its
-/// folder names it, or the one the user set — and each one's date, or none when it names none without a guess.
+/// folder or its session.json says it, or the one the user set — and each one's date, or none when it names none without a guess.
 #[derive(serde::Serialize)]
 pub(crate) struct Resolved {
     day: String,
@@ -46,10 +46,10 @@ pub(crate) struct Resolved {
 }
 
 #[tauri::command]
-pub(crate) fn dates_resolved(name: String, whens: Vec<String>, day: Option<String>) -> Option<Resolved> {
+pub(crate) fn dates_resolved(shell: State<'_, Shell>, name: String, whens: Vec<String>, day: Option<String>) -> Option<Resolved> {
     let day = match day {
         Some(day) => chrono::NaiveDate::parse_from_str(&day, "%Y-%m-%d").ok()?,
-        None => dates::reference_day(&name)?,
+        None => sessions::day(&shell.settings().sessions, &name)?,
     };
     let dated = |when: &String| dates::resolve(when, day).map(|date| date.format("%Y-%m-%d").to_string());
     Some(Resolved {

@@ -4,7 +4,11 @@
 //! folder names it (session-audio/v3, *The folder*), never UTC.
 
 use chrono::NaiveDate;
-use kitokey_shell::dates::{reference_day, resolve};
+use kitokey_shell::{
+    dates::{reference_day, resolve},
+    example, sessions,
+    words::Language,
+};
 
 fn day(y: i32, m: u32, d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, d).unwrap()
@@ -196,6 +200,59 @@ fn n_in_digits_is_taken_as_written() {
 #[test]
 fn the_next_29_february_is_the_next_one_that_exists() {
     assert_eq!(resolve("29 février", tuesday()), Some(day(2028, 2, 29)));
+}
+
+/// The example's folder names no day (#1877): the one it was tried on, by its own clock, is in its `session.json`.
+#[test]
+fn an_example_is_read_against_the_day_it_was_tried() {
+    let meetings = tempfile::tempdir().unwrap();
+    for (language, when) in [(Language::French, "lundi prochain"), (Language::English, "next Monday")] {
+        for _ in 0..2 {
+            // 23:30 on the Tuesday there, UTC already on the Wednesday; 00:30 on the Wednesday, UTC still on the Tuesday.
+            for (now, tried) in [
+                ("2026-11-24T23:30:00-05:00", tuesday()),
+                ("2026-11-25T00:30:00+01:00", day(2026, 11, 25)),
+            ] {
+                let folder = example::place(meetings.path(), language, now).unwrap();
+                let name = folder.file_name().unwrap().to_str().unwrap();
+                assert_eq!(reference_day(name), None, "{name}");
+                let read = sessions::day(meetings.path(), name);
+                assert_eq!(read, Some(tried), "{name}, tried at {now}");
+                assert_eq!(resolve(when, read.unwrap()), Some(day(2026, 11, 30)), "{name}: {when}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_folder_that_names_its_day_keeps_it_whatever_its_session_says() {
+    let meetings = tempfile::tempdir().unwrap();
+    let folder = meetings.path().join("2026-11-24_23-30");
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(
+        folder.join("session.json"),
+        r#"{"contract":"session-audio/v3","started":"2026-11-25T08:00:00+01:00"}"#,
+    )
+    .unwrap();
+    assert_eq!(sessions::day(meetings.path(), "2026-11-24_23-30"), Some(tuesday()));
+}
+
+#[test]
+fn a_folder_that_names_no_day_and_no_readable_start_has_none() {
+    let meetings = tempfile::tempdir().unwrap();
+    std::fs::create_dir(meetings.path().join("empty")).unwrap();
+    for (name, session) in [
+        ("unread", "not json"),
+        ("unsaid", r#"{"contract":"session-audio/v3"}"#),
+        ("no-instant", r#"{"contract":"session-audio/v3","started":"yesterday"}"#),
+        ("no-offset", r#"{"contract":"session-audio/v3","started":"2026-11-24T14:05:12"}"#),
+    ] {
+        std::fs::create_dir(meetings.path().join(name)).unwrap();
+        std::fs::write(meetings.path().join(name).join("session.json"), session).unwrap();
+        assert_eq!(sessions::day(meetings.path(), name), None, "{name}");
+    }
+    assert_eq!(sessions::day(meetings.path(), "empty"), None);
+    assert_eq!(sessions::day(meetings.path(), "gone"), None);
 }
 
 #[test]

@@ -241,7 +241,8 @@ class Window:
     """Kitokey with its window, for as long as the `with` lasts."""
 
     def __init__(self, sessions: Path, language: str, more: str = "", small: bool = False,
-                 welcomed: bool = True, args: tuple[str, ...] = ("--window",), env: dict[str, str] | None = None) -> None:
+                 welcomed: bool = True, args: tuple[str, ...] = ("--window",), env: dict[str, str] | None = None,
+                 scrollbars: bool = False) -> None:
         config = WORK / f"config-{language}-{sessions.name}"
         (config / "kitokey").mkdir(parents=True, exist_ok=True)
         self.file = config / "kitokey" / "settings.toml"
@@ -251,6 +252,7 @@ class Window:
         # Set up already (D58): a scenario with no meeting yet is not met by the first run's assistant.
         greeted = "welcomed = true\n" if welcomed else ""
         self.args = list(args)
+        self.scrollbars = scrollbars
         self.file.write_text(f'sessions = "{sessions}"\n{opened}{greeted}{more}')
         # Its home this run's folder: every folder of the scenarios is said from it (« Dossier personnel / … »), never
         # from the machine's root (#1297).
@@ -273,7 +275,12 @@ class Window:
         port = self.start_driver()
         options = ArgOptions()
         options.set_capability("browserName", "wry")
-        options.set_capability("tauri:options", {"application": str(BINARY), "args": self.args})
+        if self.scrollbars:
+            # Scrollbars that take a place, as a desktop that always shows them has: WebKitWebDriver lays them over the page
+            # whatever GNOME's setting, unless asked by its own option, which tauri-driver passes on as it is.
+            options.set_capability("webkitgtk:browserOptions", {"binary": str(BINARY), "args": self.args, "useOverlayScrollbars": False})
+        else:
+            options.set_capability("tauri:options", {"application": str(BINARY), "args": self.args})
         # The driver answers once it is up: until then, connections are refused or cut.
         # A command the driver never answers breaks off after a minute, on the line that sent it —
         # four minutes for a GET or a DELETE, which urllib3 tries again three times —, never the

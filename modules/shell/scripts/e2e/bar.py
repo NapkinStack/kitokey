@@ -10,7 +10,7 @@ from selenium.common.exceptions import NoSuchWindowException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import TOKEN_COLOUR, axe_violations, check_buttons_whole, contrast, rings_off, shot, shot_themed
+from e2e.look import TOKEN_COLOUR, axe_violations, check_buttons_whole, contrast, rings_off, shot, shot_themed, themed
 from e2e.page import BAR_H, BAR_W, TOAST_WATCH, press, said_in_place, toast_now
 from e2e.report import check
 from e2e.standins import WORK
@@ -165,10 +165,13 @@ def announced_on_page() -> None:
                 text = browser.execute_script("return window.copied_for_test")
                 check("its announcement copied from the keyboard (#780)", (text or "").startswith("J’enregistre cette réunion"), text)
                 # Read while the focus holds the line: a slow machine may be past the fifteen seconds.
-                violations = axe_violations(browser)
-                check("axe: the page of a meeting being recorded, its reminder shown, WCAG 2.2 A and AA, no violation (#780)", violations == [], violations)
                 for theme in ("light", "dark"):
-                    shot_themed(browser, f"i780-page-announce-{theme}", theme)
+                    with themed(browser, theme):
+                        violations = axe_violations(browser)
+                        shows = browser.execute_script(line) is not None
+                        check(f"axe, {theme}: the page of a meeting being recorded, its reminder shown, WCAG 2.2 A and AA, no violation (#780)",
+                              shows and violations == [], [shows, violations])
+                        shot(browser, f"i780-page-announce-{theme}")
                 before = browser.execute_script(place)
                 late = lambda b: b.execute_script("return document.getElementById('page-time')?.textContent ?? ''") >= "00:00:17"
                 wait_for(browser, late, 25)
