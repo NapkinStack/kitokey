@@ -1,5 +1,6 @@
 """The end-to-end scenario of the last error report, in Settings, « Privacy » (D261; the drawings 22 and 23 of D247)."""
 from __future__ import annotations
+import contextlib
 import datetime as dt
 import json
 import os
@@ -138,13 +139,20 @@ def last_report_read(now: dt.datetime) -> None:
 
     # Kitokey itself, stopped by a signal its own program is sent, as a wrong address sends it.
     state = WORK / "last-report-faulted" / "kitokey" / "reports" / "reports.json"
-    errors = lambda: [[one["program"], one["code"], one["ended"], one["count"]] for one in json.loads(state.read_text())] if state.exists() else []
+    errors = lambda: [[one["program"], one["code"], one.get("ended"), one["count"]] for one in json.loads(state.read_text())] if state.exists() else []
     try:
         with opened("fr_FR.UTF-8", "last-report-faulted") as browser:
             before, ours = errors(), instances()
-            for pid in ours:
-                os.kill(pid, signal.SIGSEGV)
-            gone = wait_for(None, lambda _: not instances(), 5)
+            asked = 0
+            # A signal sent does not come back as a wrong address does: once said, it is sent again for what is left to end of it.
+            while instances() and asked < 5:
+                for pid in ours:
+                    with contextlib.suppress(ProcessLookupError):
+                        os.kill(pid, signal.SIGSEGV)
+                asked += 1
+                wait_for(None, lambda _: not instances(), 1)
+            gone = not instances()
+            print(f"    (SIGSEGV sent {asked} time(s))")
             check("Kitokey faults: it ends, and nothing was said before (D261)", bool(ours) and gone and before == [], [ours, gone, before])
     except WebDriverException:
         pass
