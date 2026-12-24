@@ -1,6 +1,6 @@
 # Kitokey: privacy policy / politique de confidentialité
 
-Last changed / dernière modification: 2026-12-22. Publisher / éditeur: c12c (NapkinStack).
+Last changed / dernière modification: 2026-12-24. Publisher / éditeur: c12c (NapkinStack).
 [English](#english) · [Français](#français)
 
 ```mermaid
@@ -14,7 +14,7 @@ flowchart LR
     classDef out fill:#7c2d12,color:#fff
 ```
 
-**Legend.** Green: your computer · red: outside it, reached only on your choice, but for the list of models, read when Settings open, which carries nothing of a meeting.
+**Legend.** Green: your computer · red: outside it, reached only on your choice, but for the lists of models, read when Settings open, which carry nothing of a meeting.
 
 ## English
 
@@ -47,10 +47,11 @@ only when you do one of these:
 
 | Your choice | What is sent | To |
 |---|---|---|
-| A service to transcribe | The meeting's sound, and its context and language | The service you chose: `openrouter.ai`, or the address you typed |
+| A service to transcribe | The meeting's sound, and its context and language | The service you chose: `openrouter.ai`, `api.mistral.ai`, or the address you typed |
 | A service to write the minutes | The transcript, the names you gave its speakers and the context | The service you chose: `openrouter.ai`, `api.openai.com`, `api.mistral.ai`, or the address you typed |
 | A service to tell the voices apart | The call's sound, never your microphone's, once you said how many people were talking to you; that number too, when the service takes it (Together's address) | The service you chose: `openrouter.ai`, which passes it on to the company that runs the model, `api.mistral.ai`, or the address you typed |
 | Open that service's form in Settings, OpenRouter chosen | A request for its list of models, without your key | `openrouter.ai` |
+| OpenRouter chosen to transcribe: Settings opened, or a transcript made again (whether the model you chose is still offered, with no click) | A request for its list of transcription models, without your key, nothing from your meetings | `openrouter.ai` |
 | Check the service chosen for the voices (« Check and save », a click) | A few seconds of made-up speech, nothing from your meetings | That service |
 | Test the service chosen for the minutes (« Test », a click) | A short sentence, nothing from your meetings | That service |
 | At the first start, « Download (x GB) » on the first screen, its total size said first (a click) | A request for each default model's file: the transcription's, the summary engine's and the voices' two files; one that was cut (Kitokey quit, the network lost, an error from the server or the disk) is resumed at the next start, one you cancelled is not | The same hosts as a speech model's, below, in the same order |
@@ -153,10 +154,11 @@ part que si vous faites l'un de ces choix :
 
 | Votre choix | Ce qui est envoyé | Vers |
 |---|---|---|
-| Un service pour transcrire | Le son de la réunion, son contexte et sa langue | Le service choisi : `openrouter.ai`, ou l'adresse saisie |
+| Un service pour transcrire | Le son de la réunion, son contexte et sa langue | Le service choisi : `openrouter.ai`, `api.mistral.ai`, ou l'adresse saisie |
 | Un service pour écrire le compte rendu | La transcription, les noms que vous avez donnés aux intervenants et le contexte | Le service choisi : `openrouter.ai`, `api.openai.com`, `api.mistral.ai`, ou l'adresse saisie |
 | Un service pour distinguer les voix | Le son de l'appel, jamais celui de votre micro, une fois dit combien de personnes vous parlaient ; ce nombre aussi, quand le service le prend (l'adresse de Together) | Le service choisi : `openrouter.ai`, qui le transmet à l'entreprise qui fait fonctionner le modèle, `api.mistral.ai`, ou l'adresse saisie |
 | Ouvrir le formulaire de ce service dans les Réglages, OpenRouter choisi | La demande de sa liste de modèles, sans votre clé | `openrouter.ai` |
+| OpenRouter choisi pour transcrire : les Réglages ouverts, ou « Refaire la transcription » (savoir si le modèle choisi est toujours proposé, sans clic) | La demande de sa liste de modèles de transcription, sans votre clé, rien de vos réunions | `openrouter.ai` |
 | Vérifier le service choisi pour les voix (« Vérifier et enregistrer », un clic) | Quelques secondes de parole fabriquée, rien de vos réunions | Ce service |
 | Tester le service choisi pour le compte rendu (« Tester », un clic) | Une courte phrase, rien de vos réunions | Ce service |
 | Au premier démarrage, « Télécharger (x Go) » sur le premier écran, sa taille totale dite d'abord (un clic) | La demande du fichier de chaque modèle par défaut : celui de la transcription, celui du moteur de rédaction et les deux fichiers des voix ; un téléchargement interrompu (Kitokey quitté, réseau perdu, erreur du serveur ou du disque) reprend au démarrage suivant, un téléchargement annulé, non | Les mêmes hôtes que pour un modèle de parole, ci-dessous, dans le même ordre |
