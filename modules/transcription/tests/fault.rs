@@ -1,0 +1,186 @@
+//! A native fault (D267): the program says where on its error stream, in one line, and ends as it
+//! would have. Each fault is provoked in a process of its own: this file's, started again on the test
+//! that faults, or `kitokey-transcription` itself, given a model whisper.cpp stops on.
+
+use std::{
+    fs,
+    path::Path,
+    process::{Command, ExitStatus, Output},
+};
+
+use kitokey_transcription::fault;
+
+/// Names the fault the process started again provokes.
+const PROVOKED: &str = "KITOKEY_TEST_FAULT";
+/// A word no line may hold: it stands for what a person says, and names the folder a program runs in.
+const MARK: &str = "zirconium-perroquet";
+
+/// This file started again on `provoked`, in an empty folder, which it must leave empty.
+fn faulted(fault: &str) -> Output {
+    let folder = tempfile::Builder::new().prefix(MARK).tempdir().unwrap();
+    let output = Command::new(std::env::current_exe().unwrap())
+        .args(["provoked", "--exact", "--ignored", "--nocapture", "--test-threads=1"])
+        .env(PROVOKED, fault)
+        .current_dir(folder.path())
+        .output()
+        .unwrap();
+    let left: Vec<_> = fs::read_dir(folder.path()).unwrap().collect();
+    assert!(left.is_empty(), "{fault}: something was written, a dump perhaps: {left:?}");
+    output
+}
+
+/// The fields of the one line a fault leaves: its kind, code, module and offset.
+fn said(output: &Output) -> [String; 4] {
+    let err = String::from_utf8_lossy(&output.stderr);
+    let lines: Vec<_> = err.lines().filter(|line| !line.is_empty()).collect();
+    let [line] = lines[..] else {
+        panic!("one line was expected: {err}")
+    };
+    assert!(line.is_ascii() && !line.contains(MARK) && !line.contains(['/', '\\']), "{line}");
+    let fields: Vec<_> = line.split(' ').collect();
+    let ["kitokey-fault:", "1", kind, code, module, offset] = fields[..] else {
+        panic!("not the form the shell reads: {line}")
+    };
+    [("kind=", kind), ("code=", code), ("module=", module), ("offset=", offset)].map(|(name, field)| {
+        field
+            .strip_prefix(name)
+            .unwrap_or_else(|| panic!("no {name} in {line}"))
+            .to_string()
+    })
+}
+
+fn hex(field: &str) -> u64 {
+    u64::from_str_radix(field.strip_prefix("0x").unwrap(), 16).unwrap()
+}
+
+/// This program's file, as a fault names it.
+fn this() -> String {
+    let file = std::env::current_exe().unwrap();
+    file.file_name().unwrap().to_str().unwrap().to_string()
+}
+
+#[cfg(unix)]
+fn ended_by(status: ExitStatus) -> u64 {
+    std::os::unix::process::ExitStatusExt::signal(&status).unwrap() as u64
+}
+
+#[test]
+#[ignore = "faults: started by the tests of this file, in a process of its own"]
+fn provoked() {
+    let Ok(fault) = std::env::var(PROVOKED) else { return };
+    fault::watch();
+    match fault.as_str() {
+        "memory" => unsafe { wrong_address() },
+        "abort" => unsafe { engine_aborts() },
+        "thread" => std::thread::spawn(|| unsafe { wrong_address() }).join().unwrap(),
+        "none" => {}
+        other => panic!("no such fault: {other}"),
+    }
+}
+
+/// Reads an address no program holds, as a C++ engine or a driver would.
+#[inline(never)]
+unsafe fn wrong_address() {
+    let nowhere = std::hint::black_box(16 as *const u64);
+    std::hint::black_box(unsafe { nowhere.read_volatile() });
+}
+
+/// Aborts as a C++ library does, by C's own `abort`.
+#[inline(never)]
+unsafe fn engine_aborts() {
+    unsafe extern "C" {
+        fn abort() -> !;
+    }
+    unsafe { abort() }
+}
+
+/// Whether an offset lies in a function of this program, where the fault was made.
+fn within(offset: &str, function: unsafe fn()) -> bool {
+    // The process started again is loaded elsewhere: only the distance between two functions holds.
+    let here = fault::place(function as *const () as usize).expect("this program's own module");
+    assert_eq!(here.0, this());
+    (here.1 as u64..here.1 as u64 + 512).contains(&hex(offset))
+}
+
+#[test]
+fn a_wrong_address_is_said_with_its_module_and_offset() {
+    for fault in ["memory", "thread"] {
+        let output = faulted(fault);
+        let [kind, code, module, offset] = said(&output);
+        assert_eq!((kind.as_str(), module), ("memory", this()), "{fault}");
+        assert!(
+            within(&offset, wrong_address),
+            "{fault}: {offset} is not in the function that faulted"
+        );
+        assert_ne!(hex(&code), 0);
+        // It ends as it would have: by the system's signal, or by the exception's code.
+        #[cfg(target_os = "linux")]
+        assert_eq!((ended_by(output.status), hex(&code)), (libc::SIGSEGV as u64, libc::SIGSEGV as u64));
+        #[cfg(target_os = "macos")]
+        assert_eq!((ended_by(output.status), hex(&code)), (libc::SIGSEGV as u64, 1));
+        #[cfg(windows)]
+        assert_eq!(
+            (output.status.code().unwrap() as u32 as u64, hex(&code)),
+            (0xc000_0005, 0xc000_0005)
+        );
+    }
+}
+
+#[test]
+fn an_abort_is_said_where_it_was_asked_not_in_the_systems_library() {
+    let output = faulted("abort");
+    let [kind, _code, module, offset] = said(&output);
+    assert_eq!((kind.as_str(), module), ("abort", this()));
+    assert!(within(&offset, engine_aborts), "{offset} is not in the function that aborted");
+    aborted(output.status);
+}
+
+/// How a program that aborts ends, watched or not.
+fn aborted(status: ExitStatus) {
+    #[cfg(unix)]
+    assert_eq!(ended_by(status), libc::SIGABRT as u64);
+    #[cfg(windows)]
+    assert_eq!(status.code().unwrap() as u32, 0xc000_0409);
+}
+
+#[test]
+fn a_program_that_ends_well_says_nothing() {
+    let output = faulted("none");
+    assert!(output.status.success() && output.stderr.is_empty(), "{output:?}");
+}
+
+/// A session with no sound, and a model whose header names a form of numbers whisper.cpp does not
+/// know: ggml stops the program on it, by its own abort.
+fn engine_stopped(folder: &Path) -> Command {
+    let empty = b"RIFF\xff\xff\xff\xffWAVEfmt \x10\0\0\0\x01\0\x01\0\x80\x3e\0\0\0\x7d\0\0\x02\0\x10\0data\xff\xff\xff\xff";
+    fs::write(folder.join("session.json"), r#"{"contract":"session-audio/v1"}"#).unwrap();
+    fs::write(folder.join("me.wav"), empty).unwrap();
+    fs::write(folder.join("others.wav"), empty).unwrap();
+    let header = [0x6767_6d6c, 51865, 1500, 384, 6, 4, 448, 384, 6, 4, 80, 999];
+    let model = folder.join("model.bin");
+    fs::write(&model, header.map(i32::to_le_bytes).concat()).unwrap();
+    let mut program = Command::new(env!("CARGO_BIN_EXE_kitokey-transcription"));
+    program
+        .arg(folder)
+        .arg("--model")
+        .arg(model)
+        .env("KITOKEY_LOG_DIR", Path::new(env!("CARGO_TARGET_TMPDIR")).join("logs"));
+    program
+}
+
+/// The program itself, its engine stopping on its own check: neither ggml's sentence, which names
+/// the folder it was built in, nor the debugger ggml starts, nor the model's path.
+#[test]
+fn whisper_cpps_own_abort_is_said_by_the_program_in_one_line() {
+    let folder = tempfile::Builder::new().prefix(MARK).tempdir().unwrap();
+    let output = engine_stopped(folder.path()).output().unwrap();
+    let [kind, _code, module, offset] = said(&output);
+    let program = Path::new(env!("CARGO_BIN_EXE_kitokey-transcription"));
+    assert_eq!(
+        (kind.as_str(), module.as_str()),
+        ("abort", program.file_name().unwrap().to_str().unwrap())
+    );
+    assert_ne!(hex(&offset), 0);
+    assert!(output.stdout.is_empty(), "{output:?}");
+    aborted(output.status);
+}
