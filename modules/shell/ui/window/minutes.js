@@ -228,15 +228,16 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
     for (const item of shown) item.box.checked = !every;
     painted();
   });
-  // By the event's identity, the shell's (`dates::offered`): the summary made again, none takes what was done with one before.
-  const doneOf = (id) => `${name}/${id}`;
-  const donePainted = ({ id, done }) => {
-    const sentence = datesDone.get(doneOf(id));
-    done.replaceChildren(...(sentence ? [icon("check"), element("span", "", sentence)] : []));
+  // By the event's identity, the shell's (`dates::offered`): the summary made again, none takes what was done with one before;
+  // and by its date, which another day of the meeting moves.
+  const doneOf = ({ id, date }) => `${name}/${id}/${date}`;
+  const donePainted = (item) => {
+    const sentence = datesDone.get(doneOf(item));
+    item.done.replaceChildren(...(sentence ? [icon("check"), element("span", "", sentence)] : []));
   };
   // Done with: said on its card, its tick taken off, so that a second press sends nothing twice.
   const mark = (item, sentence) => {
-    datesDone.set(doneOf(item.id), sentence);
+    datesDone.set(doneOf(item), sentence);
     item.box.checked = false;
     donePainted(item);
   };

@@ -260,12 +260,12 @@ for (const f of focusables) {
   // A control its scroll box holds partly out of sight is scrolled in by its focus: its ring is judged there, as the
   // keyboard's user sees it (D264), the page then put back.
   const holders = [];
-  for (let p = owner.parentElement; p && p !== document.documentElement; p = p.parentElement) if (p.scrollHeight > p.clientHeight) holders.push([p, p.scrollTop]);
+  for (let p = owner.parentElement; p; p = p.parentElement) if (p.scrollHeight > p.clientHeight || p.scrollWidth > p.clientWidth) holders.push([p, p.scrollLeft, p.scrollTop]);
   const own = owner.getBoundingClientRect(), seen = meet(own, clipOf(owner));
   if (seen.bottom - seen.top < own.height - 0.5 || seen.bottom + reach > clipOf(owner).bottom || seen.top - reach < clipOf(owner).top) owner.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   const at = owner.getBoundingClientRect(), box = clipOf(owner);
   const cut = at.left - reach < box.left - 0.5 || at.top - reach < box.top - 0.5 || at.right + reach > box.right + 0.5 || at.bottom + reach > box.bottom + 0.5;
-  for (const [p, top] of holders) p.scrollTop = top;
+  for (const [p, left, top] of holders) p.scrollTo({ left, top, behavior: 'instant' });
   const o = owner.getBoundingClientRect();
   const ring = { left: o.left - reach, top: o.top - reach, right: o.right + reach, bottom: o.bottom + reach };
   if (cut)
@@ -353,6 +353,38 @@ def layout_audit(browser, name: str) -> None:
     faults = {kind: items for kind, items in faults.items() if items}
     check(f"{name}: nothing drawn over anything else — no overlap, no ring reaching a box or cut, one ring per focus, no glued"
           " label, a dialog's rows 12 px apart, sibling cards aligned (D157)", not faults, faults)
+
+
+# Three boxes of a page taller and wider than the window, a button in each: flush in a box that hides what passes it, half
+# out of a box that scrolls both ways, half under the window's foot. Its own layer, so that the page's boxes are not its.
+RING_WITNESS = """const w = document.createElement('div'); w.id = 'ring-witness';
+w.style.cssText = 'position:absolute;left:0;top:0;width:calc(100vw + 400px);height:calc(100vh + 400px)';
+const box = (id, style, inner) => { const b = document.createElement('div'); b.style.cssText = 'position:absolute;' + style;
+  const c = document.createElement('button'); c.id = id; c.style.cssText = 'position:absolute;margin:0;width:60px;height:30px;outline:2px solid;outline-offset:2px;scroll-margin:8px;' + inner; b.append(c); w.append(b); return b; };
+box('ring-cut', 'left:40px;top:40px;width:60px;height:30px;overflow:hidden', 'left:0;top:0');
+const s = box('ring-scrolled', 'left:200px;top:40px;width:120px;height:80px;overflow:auto', 'left:95px;top:65px');
+const room = document.createElement('div'); room.style.cssText = 'width:400px;height:400px'; s.append(room);
+box('ring-foot', 'left:40px;top:calc(100vh - 15px);width:200px;height:200px', 'left:20px;top:0');
+document.body.append(w); s.scrollTo({ left: 5, top: 3, behavior: 'instant' });"""
+
+
+def ring_audit_sees(browser, name: str) -> None:
+    """LAYOUT_AUDIT's own witness (D264): a ring its box really cuts is still flagged; one a scroll box or the window holds
+    partly out of sight is not, and every scroll is put back, the document's too."""
+    scrolls = ("const s = document.getElementById('ring-scrolled').parentElement, d = document.scrollingElement, at = document.getElementById(arguments[0]).getBoundingClientRect();"
+               " return [s.scrollLeft, s.scrollTop, d.scrollLeft, d.scrollTop, document.body.scrollLeft, document.body.scrollTop, at.left, at.top]")
+    got = {}
+    try:
+        browser.execute_script(RING_WITNESS)
+        for one in ("ring-cut", "ring-scrolled", "ring-foot"):
+            browser.execute_script("document.getElementById(arguments[0]).focus({ preventScroll: true })", one)
+            before = browser.execute_script(scrolls, one)
+            cut = [item for item in browser.execute_script(LAYOUT_AUDIT)["clipped"] if item[0].startswith(f"#{one} ")]
+            got[one] = [len(cut), browser.execute_script(scrolls, one) == before]
+    finally:
+        browser.execute_script("document.getElementById('ring-witness')?.remove()")
+    check(f"{name}: the audit of the rings sees one really cut, none that its focus scrolls into sight, and puts each scroll back (D264)",
+          got == {"ring-cut": [1, True], "ring-scrolled": [0, True], "ring-foot": [0, True]}, got)
 
 
 # D206 (#1236): the primary buttons a view shows — the top modal dialog's when one is open, else the page's outside any

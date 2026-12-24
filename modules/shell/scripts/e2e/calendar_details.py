@@ -8,7 +8,7 @@ from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import axe_violations, contrast, layout_audit, shot_themed
+from e2e.look import axe_violations, contrast, layout_audit, ring_audit_sees, shot_themed
 from e2e.page import press
 from e2e.report import check
 from e2e.standins import WORK
@@ -173,6 +173,7 @@ def calendar_and_details(now: dt.datetime) -> None:
                   got == {"name": said["details"], "folds": False, "leaf": said["leaf"], "day": said["day"], "when": said["when"], "spoke": said["spoke"],
                           "people": [said["me"], ["H", "Hugo"], ["C", "Camille"]], "controls": [True, True, True]}, got)
             measured(browser, "meeting-details", f"{where}, details", theme)
+            ring_audit_sees(browser, where)
             for width in (1440, 1100, 420):
                 browser.set_window_size(width, 800)
                 time.sleep(0.5)
@@ -252,6 +253,14 @@ def calendar_and_details(now: dt.datetime) -> None:
             check(f"{where}: opened there: said on its card, its tick taken off, the focus on the cards, never lost (D264, WCAG 2.2 SC 2.4.3)",
                   opened and got == [[False] * 4, [said["opened"], None, None, None], [said["google"][0], True], "dates-box-0"], got)
             measured(browser, "dates", f"{where}, panel, a date opened", theme)
+            # The meeting's day moved, then put back: what was opened is that date, not the one the line names now.
+            moved = []
+            for iso, first in (("2026-12-21", "22"), ("2026-12-14", "15")):
+                browser.execute_script("const d = document.getElementById('dates-day'); d.value = arguments[0]; d.dispatchEvent(new Event('change', {bubbles: true}))", iso)
+                wait_for(browser, lambda b: panel()["cards"] and panel()["cards"][0]["leaf"][1] == first, 5)
+                moved.append([[c["leaf"][1], c["done"]] for c in panel()["cards"][:1]])
+            check(f"{where}: another day of the meeting, another date: not said opened; its day put back, said again (D264)",
+                  moved == [[["22", None]], [["15", said["opened"]]]], moved)
             shot_themed(browser, f"d264-dates-opened-{short}-{theme}", theme)
             # Another saved in a file: said on its card once the panel is opened again.
             ics = WORK / f"calendar-details-{short}.ics"
