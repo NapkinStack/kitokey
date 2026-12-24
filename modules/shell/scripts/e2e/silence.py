@@ -25,12 +25,14 @@ def nothing_silent(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         wait_for(browser, lambda b: shown(b, "meeting"), 10)
         # The real commands on a meeting gone: what the user reads is the shell's own sentence.
-        for ask in ("minutes_again", "transcript_again"):
-            said = browser.execute_async_script(
-                "const done = arguments[arguments.length - 1], said = document.createElement('p'), again = document.createElement('button');"
-                "said.dataset.name = 'gone'; askAgain({ ask: arguments[0] }, said, again).then(() => done(said.textContent));", ask)
-            check(f"{ask} on a meeting gone says so, in French, never the command's raw text",
+        for step in ("minutes", "transcript"):
+            browser.execute_script("stepAgain('gone', arguments[0], 'failed').click()", step)
+            banner = lambda b: b.execute_script("const p = document.getElementById('page-said'); return p && !p.hidden ? p.querySelector('p').textContent : ''")
+            wait_for(browser, banner, 5)
+            said = banner(browser)
+            check(f"{step}: « Réessayer » on a meeting gone says so, in French, never the command's raw text",
                   said.startswith("Impossible de relancer") and "n’est plus dans le dossier" in said, said)
+        browser.execute_script("pageRefused('')")
         browser.execute_script(refuse, "agreement_shown")
         browser.execute_script("location.hash = '#/agree/2026-10-20_10-00'")
         refused = wait_for(browser, lambda b: shown(b, "pane-said"), 5)
