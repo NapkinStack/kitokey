@@ -9,7 +9,7 @@ from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import axe_themed, shot_themed
+from e2e.look import axe_themed, drawn_ring, shot_themed, themed
 from e2e.page import dialog_rounded, press
 from e2e.report import check
 from e2e.standins import WORK
@@ -126,6 +126,10 @@ def last_report_read(now: dt.datetime) -> None:
                   and [" ".join(line.split()) for line in selected[0].splitlines() if line.strip()] == lines, [browser.execute_script(STATUS), selected])
             for theme in ("light", "dark"):
                 shot_themed(browser, f"em-refused-{short}-{theme}", theme)
+                with themed(browser, theme):
+                    ring = drawn_ring(browser)
+                check(f"{short}, {theme}: the report focused, its ring as drawn 3:1 at least against both its neighbours (D261; WCAG 1.4.11)",
+                      ring.get("on_inside", 0) >= 3 and ring.get("on_outside", 0) >= 3, ring)
             key(browser, Keys.ESCAPE)
             closed = wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "dialog.report-dialog"), 5)
             check(f"{short}: Escape closes it, the focus back on « {said['see']} » (WAI-ARIA APG)",

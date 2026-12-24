@@ -9,28 +9,11 @@ from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import axe_violations, contrast, shot, shot_themed, tokens
+from e2e.look import axe_violations, contrast, drawn_ring, shot, shot_themed, tokens
 from e2e.page import TOAST_WATCH, press, said_in_place, toast_now, toast_said, version_back
 from e2e.report import check, page_said
 from e2e.standins import ELSEWHERE, HEARING, LLM_MARKER, LLM_MODEL, WORK
 from e2e.window import REVEAL, Window, session, wait_for
-
-
-def drawn_ring(browser) -> dict:
-    """The focused control's inside ring as the page draws it, read on a screenshot by ImageMagick, not from the computed
-    style (#1582: a style read was not what was drawn): at its middle height, the ring 1 px in from its box's left edge,
-    its neighbour inside 3.5 px in, its neighbour outside 1 px out, the ground beyond 3 px out; with the ring's contrast
-    against each neighbour — a ring inside the edge contrasts with both (WCAG 2.2 Understanding 1.4.11)."""
-    x, y, d = browser.execute_script("const r = document.activeElement.getBoundingClientRect(); return [r.left, r.top + r.height / 2, devicePixelRatio]")
-    png = WORK / "drawn-ring.png"
-    browser.save_screenshot(str(png))
-    channel = lambda at, c: f"%[fx:int(255*p{{{round(at * d)},{round(y * d)}}}.{c}+0.5)]"
-    said = {name: subprocess.run(["magick", str(png), "-format", ",".join(channel(at, c) for c in "rgb"), "info:"],
-                                 capture_output=True, text=True).stdout.strip() for name, at in (("ring", x + 1), ("inside", x + 3.5), ("outside", x - 1), ("ground", x - 3))}
-    rgb = {name: [float(n) for n in value.split(",")] if value.count(",") == 2 else None for name, value in said.items()}
-    if None in rgb.values():
-        return {"read": said}
-    return {"read": said, "on_inside": round(contrast(rgb["ring"], rgb["inside"]), 2), "on_outside": round(contrast(rgb["ring"], rgb["outside"]), 2)}
 
 
 def toasts_said(now: dt.datetime) -> None:
