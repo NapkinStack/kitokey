@@ -357,6 +357,19 @@ fn a_person_s_word_comes_before_voices_json_which_comes_before_the_transcript_s_
 }
 
 #[test]
+fn a_label_the_producer_never_writes_leaves_the_line_the_voice_it_had() {
+    for label in ["", "0", "01", "1a", "#1"] {
+        let mut voices: Value = serde_json::from_str(TOLD).unwrap();
+        voices["told"] = json!([{ "track": "remote", "start": 12.0, "voice": label }]);
+        let folder = told_apart(&voices.to_string(), |lines| lines[5]["voice"] = json!("7"));
+        assert!(
+            lines_sent(folder.path()).unwrap().ends_with("5. V1: À demain.\n"),
+            "« {label} » took the line's voice"
+        );
+    }
+}
+
+#[test]
 fn a_voices_json_not_of_this_transcript_or_not_one_tells_no_voice() {
     let without_made = told_apart(TOLD, |lines| {
         lines.last_mut().unwrap().as_object_mut().unwrap().remove("made");
