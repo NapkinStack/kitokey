@@ -26,6 +26,8 @@ fn faulted(fault: &str) -> Output {
         .unwrap();
     let left: Vec<_> = fs::read_dir(folder.path()).unwrap().collect();
     assert!(left.is_empty(), "{fault}: something was written, a dump perhaps: {left:?}");
+    #[cfg(target_os = "linux")]
+    not_kept(output.status);
     output
 }
 
@@ -60,6 +62,15 @@ fn this() -> String {
     file.file_name().unwrap().to_str().unwrap().to_string()
 }
 
+/// The system was given none of the memory to keep: neither a file nor a program of its own, systemd-coredump or Apport.
+#[cfg(target_os = "linux")]
+fn not_kept(status: ExitStatus) {
+    assert!(
+        !std::os::unix::process::ExitStatusExt::core_dumped(&status),
+        "the system took the program's memory: {status}"
+    );
+}
+
 #[cfg(unix)]
 fn ended_by(status: ExitStatus) -> u64 {
     std::os::unix::process::ExitStatusExt::signal(&status).unwrap() as u64
@@ -77,7 +88,13 @@ fn provoked() {
         #[cfg(unix)]
         "uncaught" => unsafe { exception_uncaught() },
         "thread" => std::thread::spawn(|| unsafe { wrong_address() }).join().unwrap(),
+        // Held where a system takes no dump of any program, too.
+        #[cfg(target_os = "linux")]
+        "none" => assert_eq!(unsafe { libc::prctl(libc::PR_GET_DUMPABLE) }, 0),
+        #[cfg(not(target_os = "linux"))]
         "none" => {}
+        #[cfg(target_os = "linux")]
+        "overflow" => assert_ne!(deep(1), 0),
         other => panic!("no such fault: {other}"),
     }
 }
@@ -87,6 +104,18 @@ fn provoked() {
 unsafe fn wrong_address() {
     let nowhere = std::hint::black_box(16 as *const u64);
     std::hint::black_box(unsafe { nowhere.read_volatile() });
+}
+
+/// Calls itself until its stack is full.
+#[cfg(target_os = "linux")]
+#[inline(never)]
+fn deep(call: u64) -> u64 {
+    let held = std::hint::black_box([call; 512]);
+    if call == 0 {
+        0
+    } else {
+        deep(call + 1) + held[(call % 512) as usize]
+    }
 }
 
 /// Aborts as a C++ library does, by C's own `abort`.
@@ -164,6 +193,19 @@ fn an_abort_is_said_where_it_was_asked_not_in_the_systems_library() {
     }
 }
 
+/// A full stack is a wrong address that Rust's own handler ends by an abort, after its own sentence: watched, it still
+/// has its turn.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_full_stack_is_said_then_ends_as_rust_ends_it() {
+    let output = faulted("overflow");
+    let err = String::from_utf8_lossy(&output.stderr);
+    let first = err.lines().find(|line| !line.is_empty()).unwrap_or_default();
+    assert!(first.starts_with("kitokey-fault: 1 kind=memory code=0xb module="), "{err}");
+    assert_eq!(err.matches("kitokey-fault:").count(), 1, "{err}");
+    assert_eq!(ended_by(output.status), libc::SIGABRT as u64, "{err}");
+}
+
 /// How a program that aborts ends, watched or not.
 fn aborted(status: ExitStatus) {
     #[cfg(unix)]
@@ -212,4 +254,6 @@ fn whisper_cpps_own_abort_is_said_by_the_program_in_one_line() {
     assert_ne!(hex(&offset), 0);
     assert!(output.stdout.is_empty(), "{output:?}");
     aborted(output.status);
+    #[cfg(target_os = "linux")]
+    not_kept(output.status);
 }
