@@ -1,0 +1,72 @@
+//! The written list of the codes a failure that leaves Kitokey running is reported by (D268): those its programs'
+//! contracts name, and the shell's own where there is none, the same on the three systems. A code is added here
+//! with whose failure it is.
+
+/// Who can end a failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Whose {
+    /// Kitokey, or the computer it runs on: reported.
+    Kitokey,
+    /// The person alone, or their network: never reported.
+    Person,
+    /// The service that was asked: reported only when that service is Kitokey's own engine.
+    Service,
+}
+
+use Whose::{Kitokey, Person, Service};
+
+pub const LIST: &[(&str, Whose)] = &[
+    // The window's page.
+    ("page.failed", Kitokey),
+    // A service that transcribes, tells the voices or writes the minutes (`transcript/v1`, `summarising/v1`).
+    ("provider.unreachable", Service),
+    ("provider.too_slow", Service),
+    ("provider.refused_key", Service),
+    ("provider.no_credit", Service),
+    ("provider.too_many", Service),
+    ("provider.down", Service),
+    ("provider.unknown_model", Service),
+    ("provider.no_times", Service),
+    ("provider.no_voices", Service),
+    ("provider.too_long", Service),
+    ("provider.redirected", Service),
+    // Refused with no cause known: the request may be what is wrong.
+    ("provider.refused_request", Kitokey),
+    ("provider.failed", Kitokey),
+    ("answer.cut_short", Kitokey),
+    ("answer.not_minutes", Kitokey),
+    ("transcript.unusable", Kitokey),
+    ("transcript.no_speech", Person),
+    ("settings.invalid", Person),
+    ("minutes.unwritable", Kitokey),
+    // An export (`exporting/v1`).
+    ("meeting.unreadable", Kitokey),
+    ("meeting.empty", Person),
+    ("file.unwritable", Kitokey),
+    ("pdf.no_font", Kitokey),
+    ("pdf.failed", Kitokey),
+    // A summary sent (`posting/v1`).
+    ("address.refused", Person),
+    ("meeting.confidential", Person),
+    ("meeting.no_summary", Person),
+    ("summary.too_large", Person),
+    ("network.unreachable", Person),
+    ("destination.silent", Service),
+    ("destination.gone", Service),
+    ("destination.busy", Service),
+    ("destination.refused", Service),
+    ("destination.failed", Service),
+    ("key.refused", Person),
+    ("key.restricted", Person),
+    ("database.unshared", Person),
+    ("database.several", Person),
+    // A model fetched.
+    ("download.no_room", Kitokey),
+    ("download.not_published", Kitokey),
+    ("download.cut", Person),
+];
+
+/// Whose failure `code` is; none for a code that is not on the list.
+pub fn whose(code: &str) -> Option<Whose> {
+    LIST.iter().find(|(listed, _)| *listed == code).map(|(_, whose)| *whose)
+}
