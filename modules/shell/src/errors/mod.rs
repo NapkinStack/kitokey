@@ -1,0 +1,176 @@
+//! The technical errors of Kitokey's programs, seen without anything of a meeting (D261, PDR-0014):
+//! what a program's end says is read from its status and from three kinds of line of its error
+//! stream — where Rust says it panicked, and the two it writes for this, `kitokey-fault` and
+//! `kitokey-gpu`. The sentence of an error is never taken: it may quote a meeting's words.
+//! A code is the same on the three systems; what the system itself said is beside it, in `ended`.
+
+use serde::{Deserialize, Serialize};
+
+/// The line a program writes when it is stopped by a native fault, the version of its form after it.
+const FAULT: &str = "kitokey-fault:";
+/// The line a program writes once it computes on a graphics card.
+const GRAPHICS: &str = "kitokey-gpu:";
+/// The faults named alike on the three systems.
+const KINDS: [&str; 6] = ["memory", "abort", "instruction", "arithmetic", "trap", "other"];
+
+/// How a program ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum End {
+    Code(i32),
+    /// A signal's number, on Linux and the Mac.
+    Signal(i32),
+    /// Windows' exception, which is the program's exit code.
+    Exception(u32),
+    /// Kitokey stopped it itself: never an error, whatever it wrote as it went.
+    Stopped,
+}
+
+/// The card a program computed on, as its driver names both.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Graphics {
+    pub card: String,
+    pub driver: String,
+    pub version: String,
+}
+
+/// An error seen in a program's end.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Seen {
+    pub code: String,
+    pub ended: String,
+    /// A file of the code and its line, or a module and its offset; never a folder of a computer.
+    pub place: Option<String>,
+    pub graphics: Option<Graphics>,
+}
+
+/// What a program's error stream said for a report, kept as its lines come.
+#[derive(Debug, Default)]
+pub struct Witness {
+    /// It panicked — and where, when that could be read.
+    panicked: Option<Option<String>>,
+    /// The fault it named, and its place.
+    fault: Option<(Option<&'static str>, Option<String>)>,
+    graphics: Option<Graphics>,
+}
+
+impl Witness {
+    /// Takes a line of the error stream. True for a line written for a report alone, which no one is shown.
+    pub fn hears(&mut self, line: &str) -> bool {
+        let line = line.trim();
+        if let Some(fault) = line.strip_prefix(FAULT) {
+            self.fault.get_or_insert_with(|| fault_said(fault));
+            return true;
+        }
+        if let Some(graphics) = line.strip_prefix(GRAPHICS) {
+            self.graphics = graphics
+                .trim_start()
+                .strip_prefix("1 ")
+                .and_then(|card| serde_json::from_str(card).ok())
+                .or(self.graphics.take());
+            return true;
+        }
+        if let Some((_, place)) = line.strip_prefix("thread '").and_then(|said| said.split_once("panicked at ")) {
+            self.panicked.get_or_insert_with(|| code_place(place));
+        }
+        false
+    }
+
+    /// The error this program's end is, once its stream is read; none when it is no error of Kitokey's.
+    pub fn at_the_end(self, end: End) -> Option<Seen> {
+        if end == End::Stopped {
+            return None;
+        }
+        let by_status = match end {
+            End::Signal(signal) => signal_code(signal),
+            End::Exception(exception) => exception_code(exception),
+            End::Code(101) => Some("panic"),
+            End::Code(_) | End::Stopped => None,
+        };
+        let (code, place) = match (self.fault, self.panicked) {
+            // A panic that could not unwind ends in an abort: where it panicked says more.
+            (_, Some(place)) => ("panic".to_string(), place),
+            (Some((kind, place)), None) => {
+                let named = kind.map(|kind| format!("fault.{kind}"));
+                (named.or(by_status.map(str::to_string)).unwrap_or("fault.other".into()), place)
+            }
+            (None, None) => (by_status?.to_string(), None),
+        };
+        Some(Seen {
+            code,
+            ended: match end {
+                End::Code(code) => format!("exit {code}"),
+                End::Signal(signal) => format!("signal {signal}"),
+                End::Exception(exception) => format!("exception {exception:#x}"),
+                End::Stopped => String::new(),
+            },
+            place,
+            graphics: self.graphics,
+        })
+    }
+}
+
+/// A fault's kind and place, each only in its form: a name of ours, a file's name and an offset.
+fn fault_said(said: &str) -> (Option<&'static str>, Option<String>) {
+    let field = |name: &str| said.split_whitespace().find_map(|part| part.strip_prefix(name)?.strip_prefix('='));
+    let kind = field("kind").and_then(|kind| KINDS.into_iter().find(|known| *known == kind));
+    let module = field("module").filter(|module| is_name(module, "._-+"));
+    let offset = field("offset").filter(|offset| {
+        let digits = offset.strip_prefix("0x").unwrap_or_default();
+        (1..=16).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_hexdigit())
+    });
+    (kind, module.zip(offset).map(|(module, offset)| format!("{module}+{offset}")))
+}
+
+/// A panic's `file:line:column:` as a report may hold it: from its library's name or from the
+/// program's own folder on — what is before says whose computer built it. None in any other form.
+fn code_place(said: &str) -> Option<String> {
+    let mut parts = said.trim_end_matches(':').rsplitn(3, ':');
+    let (column, line, file) = (parts.next()?, parts.next()?, parts.next()?.replace('\\', "/"));
+    let number = |text: &str| (1..=9).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_digit());
+    let absolute = file.starts_with('/') || file.as_bytes().get(1) == Some(&b':');
+    let kept = if let Some((_, library)) = file.split_once("/registry/src/").or(file.split_once("/rustc/")) {
+        library.split_once('/')?.1
+    } else if absolute {
+        file.rsplit('/').next()?
+    } else {
+        &file
+    };
+    (number(line) && number(column) && kept.ends_with(".rs") && is_name(kept, "._-+/")).then(|| format!("{kept}:{line}"))
+}
+
+/// A name of the code's own: short, plain letters and digits, and these marks.
+fn is_name(name: &str, marks: &str) -> bool {
+    (1..=128).contains(&name.len()) && name.chars().all(|c| c.is_ascii_alphanumeric() || marks.contains(c))
+}
+
+/// A signal that ends a program for its fault, or by the system's hand; none for one that asks it
+/// to leave — a session that ends. The bus's number is not the same on Linux and the Mac.
+fn signal_code(signal: i32) -> Option<&'static str> {
+    const BUS: i32 = if cfg!(target_os = "macos") { 10 } else { 7 };
+    const SYS: i32 = if cfg!(target_os = "macos") { 12 } else { 31 };
+    match signal {
+        11 | BUS => Some("fault.memory"),
+        6 => Some("fault.abort"),
+        4 => Some("fault.instruction"),
+        8 => Some("fault.arithmetic"),
+        5 => Some("fault.trap"),
+        SYS => Some("fault.other"),
+        9 => Some("killed"),
+        _ => None,
+    }
+}
+
+/// Windows' exception codes, named as the signals are; none for a session's end or Ctrl + C.
+fn exception_code(exception: u32) -> Option<&'static str> {
+    match exception {
+        0xC000_0005 | 0xC000_0006 | 0xC000_00FD | 0xC000_0374 => Some("fault.memory"),
+        0xC000_0409 => Some("fault.abort"),
+        0xC000_001D | 0xC000_0096 => Some("fault.instruction"),
+        0xC000_008C..=0xC000_0095 => Some("fault.arithmetic"),
+        0x8000_0003 | 0x8000_0004 => Some("fault.trap"),
+        // A library missing, or without what is asked of it, or that refused to start.
+        0xC000_0135 | 0xC000_0139 | 0xC000_0142 => Some("not_started.incomplete"),
+        0xC000_013A | 0..0xC000_0000 => None,
+        _ => Some("fault.other"),
+    }
+}

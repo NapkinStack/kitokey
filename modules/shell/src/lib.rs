@@ -13,6 +13,7 @@ pub mod dates;
 pub mod desktop;
 pub mod destinations;
 pub mod engines;
+pub mod errors;
 pub mod example;
 pub mod exporting;
 pub mod flac;
