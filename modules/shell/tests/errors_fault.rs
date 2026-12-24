@@ -5,7 +5,7 @@ use std::{
     alloc::{GlobalAlloc, Layout, System},
     fs,
     path::Path,
-    process::{Command, ExitStatus},
+    process::{Command, ExitStatus, Output},
     sync::atomic::{AtomicBool, Ordering::SeqCst},
 };
 
@@ -51,11 +51,15 @@ fn provoked() {
     let folder = Path::new(&folder);
     let held = std::hint::black_box(format!("{MARK} {}", std::process::id()));
     running::watch(folder);
-    let function = if fault == "abort" { engine_aborts } else { wrong_address } as unsafe fn();
+    let function = match fault.as_str() {
+        "abort" => engine_aborts,
+        "stack" => stack_filled,
+        _ => wrong_address,
+    } as unsafe fn();
     fs::write(folder.join("function"), offset(function).to_string()).unwrap();
     BROKEN.store(true, SeqCst);
     match fault.as_str() {
-        "memory" | "abort" => unsafe { function() },
+        "memory" | "abort" | "stack" => unsafe { function() },
         "thread" => {
             BROKEN.store(false, SeqCst);
             let faults = || {
@@ -85,6 +89,15 @@ unsafe fn engine_aborts() {
     unsafe { abort() }
 }
 
+/// Calls itself until its stack is full.
+#[inline(never)]
+#[allow(unconditional_recursion)]
+unsafe fn stack_filled() {
+    let held = std::hint::black_box([0u8; 256]);
+    unsafe { stack_filled() };
+    std::hint::black_box(held);
+}
+
 /// Where a function of this program is from the start of its file.
 #[cfg(unix)]
 fn offset(function: unsafe fn()) -> usize {
@@ -103,15 +116,15 @@ fn offset(function: unsafe fn()) -> usize {
 }
 
 /// What the next start says of a run that did `fault`, how that run ended, and whether its place is where it was made.
-fn faulted(fault: &str) -> (Seen, ExitStatus) {
+fn faulted(fault: &str) -> (Seen, Output) {
     let folder = tempfile::tempdir().unwrap();
-    let status = Command::new(std::env::current_exe().unwrap())
+    let output = Command::new(std::env::current_exe().unwrap())
         .args(["provoked", "--exact", "--ignored", "--nocapture", "--test-threads=1"])
         .env(PROVOKED, fault)
         .env(FOLDER, folder.path())
-        .status()
+        .output()
         .unwrap();
-    assert_ne!(status.code(), Some(TOOK_MEMORY), "{fault}: the handler took memory");
+    assert_ne!(output.status.code(), Some(TOOK_MEMORY), "{fault}: the handler took memory");
     let file = folder.path().join("running");
     let left = String::from_utf8_lossy(&fs::read(&file).unwrap()).into_owned();
     assert!(!left.contains(MARK), "{left}");
@@ -126,23 +139,34 @@ fn faulted(fault: &str) -> (Seen, ExitStatus) {
         (function..function + 512).contains(&at),
         "{fault}: {at:#x} is not in the function at {function:#x}"
     );
-    (seen, status)
+    (seen, output)
 }
 
 #[test]
 fn a_wrong_address_is_said_at_the_next_start_with_its_place() {
     for fault in ["memory", "thread"] {
-        let (seen, status) = faulted(fault);
+        let (seen, output) = faulted(fault);
         assert_eq!(seen.code, "fault.memory", "{fault}");
-        ended(&seen, status, 11, 0xc000_0005);
+        ended(&seen, output.status, 11, 0xc000_0005);
     }
 }
 
 #[test]
 fn an_abort_is_said_where_it_was_asked_not_in_the_systems_library() {
-    let (seen, status) = faulted("abort");
+    let (seen, output) = faulted("abort");
     assert_eq!(seen.code, "fault.abort");
-    ended(&seen, status, 6, 0xc000_0409);
+    ended(&seen, output.status, 6, 0xc000_0409);
+}
+
+/// What watched before still has its turn: Rust's own word of a full stack, and the abort it ends in.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_full_stack_is_said_with_its_place_and_ends_as_rust_ends_it() {
+    let (seen, output) = faulted("stack");
+    assert_eq!((seen.code.as_str(), seen.ended.as_str()), ("fault.memory", "signal 11"));
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(said.contains("has overflowed its stack"), "{said}");
+    assert_eq!(std::os::unix::process::ExitStatusExt::signal(&output.status), Some(6), "{said}");
 }
 
 /// It ended as it would have, unwatched, and the report says so.
