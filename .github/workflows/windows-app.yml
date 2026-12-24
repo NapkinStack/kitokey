@@ -103,9 +103,10 @@ jobs:
           # Saved on main alone, restored everywhere (#1664).
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      # D259: an environment that lost one would build a Kitokey that asks no worker, and say nothing.
+      # D259: an environment that lost one would build a Kitokey that asks no worker, and say nothing; so would a
+      # release's tag given by hand from another ref than main, whose package the job below attaches to the release.
       - name: The signing worker's address and its secret are given
-        if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+        if: github.ref == 'refs/heads/main' || github.event_name == 'release' || inputs.tag != ''
         env:
           KITOKEY_SIGNER_URL: >-
             ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release')
@@ -114,8 +115,8 @@ jobs:
             ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release')
             && secrets.KITOKEY_SIGNER_SECRET || '' }}
         run: |
-          : "${KITOKEY_SIGNER_URL:?is not among the secrets of the environment signing-worker}"
-          : "${KITOKEY_SIGNER_SECRET:?is not among the secrets of the environment signing-worker}"
+          : "${KITOKEY_SIGNER_URL:?not in the environment signing-worker, or not started from main}"
+          : "${KITOKEY_SIGNER_SECRET:?not in the environment signing-worker, or not started from main}"
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 

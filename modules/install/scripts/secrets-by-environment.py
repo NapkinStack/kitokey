@@ -2,12 +2,14 @@
 job that reads one names its environment, or names it for the very runs that read it, and nothing else reads one."""
 import pathlib
 import re
+import subprocess
 import sys
 
 import yaml
 
 # Each made by the decider with its limit (AGENTS.md): GitHub makes one it does not know at its first run, unlimited.
 ENVIRONMENTS = {"app-store", "linux-packages", "signing-worker"}
+SIGNER = ("KITOKEY_SIGNER_URL", "KITOKEY_SIGNER_SECRET")
 
 
 def texts(node):
@@ -22,7 +24,7 @@ def texts(node):
 def readings(node):
     """The expressions that read a secret; the run's own token, limited by `permissions`, aside."""
     said = [one.strip() for text in texts(node) for one in re.findall(r"\$\{\{(.*?)\}\}", text)]
-    return [one for one in said if re.search(r"\bsecrets\b", re.sub(r"\bsecrets\.GITHUB_TOKEN\b", "", one))]
+    return [one for one in said if re.search(r"(?i)\bsecrets\b", re.sub(r"(?i)\bsecrets\.GITHUB_TOKEN\b", "", one))]
 
 
 def ungiven(workflow):
@@ -45,6 +47,34 @@ def ungiven(workflow):
     return wrong
 
 
+def unstopped(workflow):
+    """Each job that builds with the signing worker's secret, unless an earlier step stops the runs that lack it."""
+    wrong = []
+    for name, job in workflow["jobs"].items():
+        steps = job.get("steps", [])
+        builds = [n for n, step in enumerate(steps)
+                  if "nstack release" in step.get("run", "") and set(SIGNER) <= set(step.get("env", {}))]
+        if not builds:
+            continue
+        # The runs its environment is named for, and a release's package started by hand, which no other step refuses.
+        runs = re.search(r"\{\{ \(?(.+?)\)? && '", " ".join(job["environment"].split())).group(1)
+        # YAML reads the key `on` as true.
+        by_tag = "tag" in ((workflow[True].get("workflow_dispatch") or {}).get("inputs") or {})
+        runs += " || inputs.tag != ''" if by_tag else ""
+        if not any(step.get("if") == runs and step.get("env") == steps[builds[0]]["env"] and stops(step["run"])
+                   for step in steps[:builds[0]]):
+            wrong.append(name)
+    return wrong
+
+
+def stops(script):
+    """Whether a step's script fails when either of the two is empty, and passes when both are given."""
+    def ran(*given):
+        done = subprocess.run(["bash", "-e", "-c", script], env=dict(zip(SIGNER, given)), capture_output=True)
+        return done.returncode
+    return ran("given", "given") == 0 and all(ran(*given) for given in (("", "given"), ("given", ""), ("", "")))
+
+
 failed = False
 
 
@@ -63,6 +93,7 @@ for what, job, held in (
     ("one read in the runs of its environment",
      {"environment": ON_MAIN, "env": {"K": f"${{{{ {MAIN} && secrets.KEY || '' }}}}"}}, True),
     ("one read under no environment", {"steps": [{"env": {"K": KEY}}]}, False),
+    ("one read under no environment, in capitals", {"env": {"K": "${{ SECRETS.KEY }}"}}, False),
     ("one read under an environment nobody limited", {"environment": "new", "env": {"K": KEY}}, False),
     ("one read in more runs than its environment's", {"environment": ON_MAIN, "env": {"K": KEY}}, False),
     ("every secret at once", {"env": {"K": "${{ toJSON(secrets) }}"}}, False),
@@ -75,7 +106,15 @@ check("one given to a whole workflow: refused (D259)", got, got)
 
 workflows = sorted(pathlib.Path(sys.argv[1]).glob("*.y*ml"))
 check("the workflows are there to read", workflows, sys.argv[1])
+built = []
 for path in workflows:
-    got = ungiven(yaml.safe_load(path.read_text(encoding="utf-8")))
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if any(name in path.read_text(encoding="utf-8") for name in SIGNER):
+        built.append(path.name)
+        got = unstopped(workflow)
+        check(f"{path.name}: a build that must ask the signing worker and lacks its secret stops (D259)", not got, got)
+    got = ungiven(workflow)
     check(f"{path.name}: its secrets are an environment's (D259)", not got, got)
+check("the Mac's, Ubuntu's and Windows' builds ask the signing worker",
+      built == ["macos-app.yml", "ubuntu-app.yml", "windows-app.yml"], built)
 sys.exit(failed)
