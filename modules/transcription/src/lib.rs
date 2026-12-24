@@ -10,7 +10,10 @@ use std::{
 
 use serde_json::{Value, json};
 
+#[cfg(feature = "whisper")]
+pub mod card;
 pub mod echo;
+pub mod fault;
 mod flac;
 pub mod log;
 pub mod online;

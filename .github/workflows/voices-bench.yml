@@ -54,10 +54,7 @@ jobs:
           # piper's onnxruntime has no wheel past Python 3.14; the runner's own is newer.
           UV_PYTHON: "3.14"
         run: |
-          (cd modules/platform && uv run python -m piper.download_voices fr_FR-siwis-medium fr_FR-tom-medium \
-            fr_FR-upmc-medium fr_FR-gilles-low --download-dir "$RUNNER_TEMP/voices")
-          pins=$GITHUB_WORKSPACE/modules/transcription/voices/scripts/piper-voices.sha256
-          (cd "$RUNNER_TEMP/voices" && sha256sum --check --strict "$pins")
+          bash modules/transcription/voices/scripts/fetch-piper-voices.sh "$RUNNER_TEMP/voices"
           (cd modules/platform && uv run python -m bench.render "$RUNNER_TEMP/voices" "$RUNNER_TEMP/bench" 1)
 
       - name: Three runs on the headset draw, timed
