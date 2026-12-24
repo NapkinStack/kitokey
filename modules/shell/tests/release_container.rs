@@ -13,7 +13,7 @@ use std::{
 
 /// podman, as far as release.sh asks it: `-e NAME` gives the variable as podman has it, or nothing when it has none.
 const PODMAN: &str = r#"#!/usr/bin/env bash
-printf '%s\n' "$@" >> "$NOTED/commands"
+printf '%s\n' "podman $1" "${@:2}" >> "$NOTED/commands"
 case "$1" in
 image) echo 0123456789abcdef ;;
 run)
@@ -82,8 +82,8 @@ fn the_container_is_given_the_worker_and_its_secret_by_name() {
     for wanted in [format!("KITOKEY_SIGNER_URL={WORKER}"), format!("KITOKEY_SIGNER_SECRET={SECRET}")] {
         assert!(given.contains(&wanted), "{wanted} not given to the container: {given:?}");
     }
-    for made in ["build", "run"] {
-        assert!(commands.lines().any(|word| word == made), "podman {made} not noted: {commands}");
+    for made in ["podman build", "podman run"] {
+        assert!(commands.lines().any(|word| word == made), "{made} not noted: {commands}");
     }
     for value in [WORKER, SECRET] {
         assert!(!commands.contains(value), "{value} is in a command: {commands}");
