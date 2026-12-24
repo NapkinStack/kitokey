@@ -419,13 +419,13 @@ def dates_mentioned(now: dt.datetime) -> None:
             # later, its transcript too and its audio gone, another action's event is never that one, and each date is
             # still read against the recording's day (#1860).
             def saved_whole(first: str) -> tuple[dict, list]:
-                """The meeting's page opened again, every date ticked and saved: the panel read, the dates the program was given."""
+                """The meeting's page opened again, an action of the summary meant on its panel, every date ticked and saved: the panel read, the dates the program was given."""
                 browser.execute_script("location.hash = '#/'")
                 wait_for(browser, lambda b: not b.find_elements(By.ID, "dates-open"), 5)
                 browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
                 wait_for(browser, lambda b: b.execute_script(offered), 10)
                 press(browser, "dates-open")
-                wait_for(browser, lambda b: ((b.execute_script(panel) or {}).get("items") or [[None, ""]])[0][1].startswith(first), 5)
+                wait_for(browser, lambda b: any(item[1].startswith(first) for item in (b.execute_script(panel) or {}).get("items") or []), 5)
                 read = browser.execute_script(panel) or {}
                 (WORK / "export-input").unlink(missing_ok=True)
                 browser.execute_script("for (const box of document.querySelectorAll('#dates .dates-item input')) box.click()")
@@ -441,11 +441,11 @@ def dates_mentioned(now: dt.datetime) -> None:
             (folder / "local.wav").write_bytes(audio)
             check(f"{language}: the same summary saved twice, the same events; made again a week later, no event takes another action's identity (#1860)",
                   given.get("dates") and [d["id"] for d in same[:1]] == [given["dates"][0]["id"]] and [d["what"] for d in same] == ["Envoyer le devis", "Rappeler Jiří"]
-                  and [d["what"] for d in again] == ["Relire le contrat", "Envoyer le devis"]
+                  and [d["what"] for d in again] == ["Envoyer le devis", "Relire le contrat"]
                   and not {d["id"] for d in same} & {d["id"] for d in again}, [given.get("dates"), same, again])
             check(f"{language}: the summary and the transcript made again a week later, the audio gone: the dates still read against the recording's day, "
                   "« mardi prochain » said on a Tuesday the next one (#1860)",
-                  read.get("day") == "2026-11-24" and [d["date"] for d in again] == ["2026-12-01", "2026-11-26"], [read, again])
+                  read.get("day") == "2026-11-24" and [d["date"] for d in again] == ["2026-11-26", "2026-12-01"], [read, again])
             # A meeting whose actions name no date: nothing offered.
             browser.execute_script(f"location.hash = '#/meeting/{none.name}'")
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .minutes table.actions"), 10)

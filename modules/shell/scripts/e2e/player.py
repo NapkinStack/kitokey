@@ -422,7 +422,7 @@ def clock_said(seconds: float) -> str:
 
 def player_when_it_plays(now: dt.datetime) -> None:
     """DM. A meeting's player shows only when its audio plays: freed, or there and not playable, no card — one muted line
-    says why, above the tabs; at 420 px, « Détails » folded, the player and the tabs in the first screen (D121 4b-2,
+    says why, above the tabs; at 420 px, « Détails » shown (D264), the player and the tabs in the first screen (D121 4b-2,
     criterion 5)."""
     print("DM. the player only when its audio plays, a muted line otherwise; at 420 px the player and the tabs in the first screen (D121 4b-2)")
     meetings = WORK / "playing"

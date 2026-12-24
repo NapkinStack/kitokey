@@ -257,10 +257,18 @@ for (const f of focusables) {
   if (s.outlineStyle === 'none' && !assumed) continue;
   const reach = assumed ? 4 : parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
   if (!(reach > 0)) continue;
+  // A control its scroll box holds partly out of sight is scrolled in by its focus: its ring is judged there, as the
+  // keyboard's user sees it (D264), the page then put back.
+  const holders = [];
+  for (let p = owner.parentElement; p && p !== document.documentElement; p = p.parentElement) if (p.scrollHeight > p.clientHeight) holders.push([p, p.scrollTop]);
+  const own = owner.getBoundingClientRect(), seen = meet(own, clipOf(owner));
+  if (seen.bottom - seen.top < own.height - 0.5 || seen.bottom + reach > clipOf(owner).bottom || seen.top - reach < clipOf(owner).top) owner.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  const at = owner.getBoundingClientRect(), box = clipOf(owner);
+  const cut = at.left - reach < box.left - 0.5 || at.top - reach < box.top - 0.5 || at.right + reach > box.right + 0.5 || at.bottom + reach > box.bottom + 0.5;
+  for (const [p, top] of holders) p.scrollTop = top;
   const o = owner.getBoundingClientRect();
   const ring = { left: o.left - reach, top: o.top - reach, right: o.right + reach, bottom: o.bottom + reach };
-  const clip = clipOf(owner);
-  if (ring.left < clip.left - 0.5 || ring.top < clip.top - 0.5 || ring.right > clip.right + 0.5 || ring.bottom > clip.bottom + 0.5)
+  if (cut)
     out.clipped.push([name(owner), 'ring ' + px(reach) + ' px cut by its scroll or overflow box']);
   for (const [b, rb] of boxes) {
     if (owner.contains(b) || b.contains(owner) || related(f, b) || layer(b) !== layer(owner)) continue;
@@ -287,8 +295,11 @@ for (const label of root.querySelectorAll('label')) {
 // Gaps: an open dialog's rows.
 if (dialog) {
   const rows = [...dialog.children].filter((e) => shown(e));
+  // A row with no ground of its own is seen from what it holds: its padding is space (D264, a dialog whose dates scroll
+  // between its head and its buttons).
+  const inside = (e, side) => { const s = getComputedStyle(e); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && parseFloat(s.borderLeftWidth) === 0 ? parseFloat(s[`padding${side}`]) : 0; };
   for (let i = 1; i < rows.length; i++) {
-    const gap = rows[i].getBoundingClientRect().top - rows[i - 1].getBoundingClientRect().bottom;
+    const gap = rows[i].getBoundingClientRect().top + inside(rows[i], 'Top') - rows[i - 1].getBoundingClientRect().bottom + inside(rows[i - 1], 'Bottom');
     out.gaps.push([name(rows[i - 1]), name(rows[i]), px(gap)]);
   }
   out.gaps = out.gaps.filter(([, , g]) => g < 12);
@@ -568,9 +579,9 @@ def axe_violations(browser) -> list:
     # destructive button). Every CSS animation and transition that ends is waited for; those that loop for ever
     # (a recording's beat) are not, nor a paused one, nor one on an element drawn nowhere: WebKitGTK leaves the
     # `finished` promise of a transition inside a closed <details> pending for ever, its time running past its end
-    # (D156: « Détails de la réunion »'s buttons, folded, their ground's 90 ms at 3049 ms, VE's axe timed out twice),
+    # (D156: « Détails de la réunion »'s buttons, then folded, their ground's 90 ms at 3049 ms, VE's axe timed out twice),
     # and what is not rendered cannot change what axe measures. Told by `checkVisibility()` (CSSOM View), not by a box:
-    # WebKitGTK gives those folded buttons a client rect all the same (D156's diag3: 1 rect, checkVisibility false).
+    # WebKitGTK gives buttons folded away a client rect all the same (D156's diag3: 1 rect, checkVisibility false).
     # #1357: what moved while axe ran, kept for the diagnosis below — each animation as its name, state, start and target.
     moving = ("document.getAnimations().map((a) => [a.animationName || a.transitionProperty || a.constructor.name, a.playState,"
               " Math.round(a.startTime ?? -1), a.effect?.target?.id || String(a.effect?.target?.className || a.effect?.target?.tagName || '')])")

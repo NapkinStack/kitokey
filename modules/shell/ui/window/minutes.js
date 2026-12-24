@@ -181,7 +181,7 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
   const head = element("div", "dates-head");
   const title = element("h2", "", words.dates_open);
   title.id = "dates-title";
-  head.append(title, tipped(iconButton("x", words.check_close, "dates-close"), words.check_close));
+  head.append(title, tipped(iconButton("x", words.check_close, "dates-close"), words.check_close), element("p", "note dates-says", words.dates_says));
   const day = element("input");
   day.type = "date";
   day.id = "dates-day";
@@ -215,7 +215,7 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
   asking.hidden = true;
   const goes = element("div", "actions");
   goes.append(ics, google);
-  dialog.append(head, element("p", "note dates-says", words.dates_says), body, asking, said, goes);
+  dialog.append(head, body, asking, said, goes);
   let shown = [];
   const ticked = () => shown.filter((item) => item.box.checked);
   const painted = () => {

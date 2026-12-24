@@ -212,6 +212,8 @@ def calendar_and_details(now: dt.datetime) -> None:
             got = [[c["done"] for c in panel()["cards"]], [c["ticked"] for c in panel()["cards"]]]
             check(f"{where}: opened again, each card says what was done with it, nothing ticked (D264)",
                   closed and focused == "dates-open" and got == [[said["opened"], said["saved"].replace("{}", ics.name), None, None], [False] * 4], [closed, focused, got])
-            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            # From a card: on the button to close, Escape first hides its tooltip (D165, WCAG 2.2 SC 1.4.13).
+            key("dates-box-0", Keys.ESCAPE)
             gone = wait_for(browser, lambda b: not b.find_elements(By.ID, "dates"), 5)
-            check(f"{where}: Escape closes it, the focus back on « Agenda »", gone and browser.execute_script("return document.activeElement.id") == "dates-open")
+            check(f"{where}: Escape closes it, the focus back on « Agenda »", gone and browser.execute_script("return document.activeElement.id") == "dates-open",
+                  [gone, browser.execute_script("return document.activeElement?.id")])
