@@ -35,6 +35,11 @@ PAIRS = ("const top = (e) => Math.round(e.getBoundingClientRect().top);"
          ".map((g) => [...g.querySelectorAll('.engine-card')].map(top)).filter((t) => t.length === 2)]")
 
 
+# What the page's scrollbar takes from the window, what stands beside the pane, and the pane.
+ROOM = ("const e = document.documentElement, p = document.querySelector('.pane').clientWidth;"
+        " return {bar: innerWidth - e.clientWidth, side: e.clientWidth - p, pane: p, inner: innerWidth, scrolls: e.scrollHeight > innerHeight}")
+
+
 # What a tab of Settings holds: the title of each of its cards, in order, read once the formats' own cards are drawn.
 HOLDS = ("const p = document.getElementById(`settings-panel-${arguments[0]}`); if (!p || p.hidden || !document.querySelector('#formats .format-card')) return null;"
          " return [...p.querySelectorAll('h2')].filter((t) => t.checkVisibility()).map((t) => t.textContent.trim())")
@@ -64,6 +69,32 @@ def pixels(png: bytes) -> list[list[tuple[int, int, int]]]:
         rows.append([tuple(line[x:x + 3]) for x in range(0, len(line), step)])
         above = line
     return rows
+
+
+def one_side_for_every_tab(browser, short: str, to) -> None:
+    """At one size of the window the menu is on one side, whatever the tab, long enough to scroll or not (#1876): read where
+    a scrollbar more or less moves the pane across the 800 px its column starts at."""
+    browser.set_window_size(1100, 800)
+    to(browser, "listening")
+    room = browser.execute_script(ROOM)
+    check(f"{short}: « listening » scrolls, and the scrollbar takes its width from the page: what the next checks need (#1876)",
+          room["scrolls"] and room["bar"] > 0, room)
+    for past in (0, room["bar"] // 2, room["bar"] - 1, room["bar"]):
+        width, seen = 800 + room["side"] + past, {}
+        browser.set_window_size(width, 800)
+        wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 5)
+        for key in ("recording", "listening", "after", "sharing", "storage", "general"):
+            to(browser, key)
+            menu, now = browser.execute_script(MENU), browser.execute_script(ROOM)
+            seen[key] = ["left" if menu["list"][2] <= menu["panel"][0] else "top", now["pane"], now["scrolls"], now["inner"]]
+        print(f"        {short}, {width} px: {seen}")
+        check(f"{short}, {width} px: the menu on one side for its six tabs, some scrolled and some not (#1876)",
+              {one[3] for one in seen.values()} == {width} and len({one[0] for one in seen.values()}) == 1
+              and {one[2] for one in seen.values()} == {True, False}, seen)
+        if past == room["bar"] // 2:
+            for key in ("listening", "general"):
+                to(browser, key)
+                shot_themed(browser, f"eh-one-side-{key}-{short}-dark", "dark")
 
 
 def settings_menu_beside(now: dt.datetime) -> None:
@@ -185,4 +216,5 @@ def settings_menu_beside(now: dt.datetime) -> None:
             check(f"{short}, in the row: → the next tab, ← back, ↓ nothing (WAI-ARIA APG)",
                   held(on, "sharing") and held(back, "after") and held(under, "after"), [[got["chosen"], got["focus"]] for got in (on, back, under)])
             held_apart(browser, short, 420)
+            one_side_for_every_tab(browser, short, to)
             browser.set_window_size(size["width"], size["height"])
