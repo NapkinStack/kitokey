@@ -566,6 +566,21 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         needed = browser.execute_script("return window.__TAURI__.core.invoke('makings').then(m => m.model_needed)")
         check("the minutes' model alone asked for and come, the transcription's never asked for: the sidebar's line goes, nothing said stopped (D222 3)",
               coming and came and needed and after is None, (coming, came, needed, after))
+    # One fetch at a time: the transcription's model, asked for while the minutes' comes, waits for its end, then starts by itself.
+    asked.clear()
+    pace["seconds"] = 1
+    window, folder = started("in-line", welcomed=True, more="voices = false\n")
+    with window as browser:
+        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch', {file: arguments[0]})", LLM_MODEL)
+        wait_for(browser, lambda _: asked, 10)
+        browser.execute_script("window.__TAURI__.core.invoke('first_fetch')")
+        # Time for it to be asked for, were it not to wait.
+        time.sleep(1)
+        waiting = [name for name, _ in asked]
+        pace["seconds"] = 0
+        came = wait_for(browser, lambda _: whole(folder, two), 10)
+        check("the transcription's model asked for while the minutes' comes: nothing of it asked until that one ends, then it comes whole, each once (D221)",
+              waiting == [LLM_MODEL] and came and asked == [(LLM_MODEL, None), ("model.bin", None)], (waiting, came, asked))
     # The transcription's model here already: whichever file stops, the sidebar says so and takes it up (#1828).
     minutes, voices = LLM_MODEL, ["seg.onnx", "emb.onnx"]
     for case, also, all_of_them in (("the minutes' model and the voices' files stopped by the sidebar's « Annuler »", voices, True),

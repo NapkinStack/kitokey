@@ -15,7 +15,7 @@ from selenium.webdriver.support.wait import WebDriverWait
 from e2e.look import shot, shot_themed
 from e2e.page import TOAST_WATCH, advanced_unfolded, choose, free, press, tester_click, toast_said
 from e2e.report import check, lines_seen
-from e2e.standins import TEST_CAUSES, WORK
+from e2e.standins import TEST_CAUSES, WORK, transcribing
 from e2e.window import Window, session, wait_for
 
 
@@ -36,7 +36,7 @@ def service_named(now: dt.datetime) -> None:
     class Listing(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             listed.append(self.path)
-            body = json.dumps({"data": [{"id": "openai/whisper-large-v3-turbo"}, {"id": "vendor/scribe"}]}).encode()
+            body = json.dumps(transcribing("openai/whisper-large-v3-turbo", "vendor/scribe")).encode()
             self.send_response(200)
             self.send_header("content-length", str(len(body)))
             self.end_headers()
@@ -195,7 +195,7 @@ def service_named(now: dt.datetime) -> None:
         # Offered by name, as the minutes' services are (D63).
         offered = lambda b, id_: b.execute_script("return [...document.querySelectorAll(arguments[0])].map(o => [o.value, o.textContent])", f"#{id_} option")
         names = [said_ for _, said_ in offered(browser, "transcription-service")]
-        check("the service that hears is offered by name, as the minutes' are: OpenRouter, never OpenAI (#1802)", names == ["OpenRouter"], names)
+        check("the service that hears is offered by name, as the minutes' are: OpenRouter and Mistral, never OpenAI (#1802, D251)", names == ["OpenRouter", "Mistral"], names)
         # The service chosen shows its mark beside the list (#1238): OpenRouter's glyph as given — Ink on light.
         mark = browser.execute_script("return document.getElementById('transcription-service')?.parentElement.querySelector('.service-mark img')?.getAttribute('src') ?? null")
         check("the service chosen shows its mark beside its list: OpenRouter's glyph (#1238)", mark == "brands/openrouter-glyph-ink.svg", mark)
@@ -206,7 +206,7 @@ def service_named(now: dt.datetime) -> None:
         press(browser, "transcription-key-test")
         models = wait_for(browser, lambda b: [s for _, s in offered(b, "transcription-models")] == ["Whisper Large V3 Turbo", "Scribe"], 5)
         check("OpenRouter chosen, its key taken: its transcription models listed from it, by name, its address filled and not asked",
-              models and listed == ["/api/v1/key", "/api/v1/models?output_modalities=transcription"] and not browser.find_element(By.ID, "transcription-provider").is_displayed(),
+              models and listed == ["/api/v1/key", "/api/v1/audio/transcriptions/models"] and not browser.find_element(By.ID, "transcription-provider").is_displayed(),
               (offered(browser, "transcription-models"), listed))
         Select(browser.find_element(By.ID, "transcription-models")).select_by_value("vendor/scribe")
         # Drawn anew before « Enregistrer » — another control saved, say —: the model chosen stays chosen (#948).
