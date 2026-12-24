@@ -8,7 +8,7 @@ use std::{
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::{
-        Mutex,
+        Mutex, MutexGuard,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     thread,
@@ -56,7 +56,14 @@ fn told(folder: &Path, made: &str) {
     fs::write(folder.join("voices.json"), voices.to_string()).unwrap();
 }
 
+/// As `telling.rs`'s: a script being written while another test forks cannot be run (ETXTBSY, #1772).
+fn one_at_a_time() -> MutexGuard<'static, ()> {
+    static ONE: Mutex<()> = Mutex::new(());
+    ONE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 fn asked(root: &Path, folder: &Path, script: &str, cancel: &Cancel) -> Result<names::Found, String> {
+    let _one = one_at_a_time();
     let program = root.join("kitokey-summary");
     fs::write(&program, format!("#!/bin/sh\n{script}\n")).unwrap();
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
@@ -218,6 +225,18 @@ fn nothing_is_wanted_of_a_meeting_whose_voices_are_not_told() {
     fs::remove_file(folder.join("voices.json")).unwrap();
     assert!(names::due(&file, &folder).is_err() && !names::wanted(&file, &folder));
     assert!(names::keep(&file, &folder, &found()).is_err() && !file.exists());
+}
+
+#[test]
+fn a_transcript_made_again_since_leaves_no_name_wanted() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, file) = (meeting(root.path()), root.path().join("names-proposed.json"));
+    names::due(&file, &folder).unwrap();
+    assert!(names::wanted(&file, &folder));
+    let (transcript, again) = (folder.join("transcript.jsonl"), "2026-12-15T12:00:00+01:00");
+    let text = fs::read_to_string(&transcript).unwrap().replace(MADE, again);
+    fs::write(&transcript, text).unwrap();
+    assert!(!names::wanted(&file, &folder), "its voices were told on the one before");
 }
 
 #[test]
@@ -487,6 +506,9 @@ fn a_search_that_failed_is_said_and_not_made_again_unasked() {
     assert!(!searches.failed(&folder));
     take_up();
     assert_eq!(asked.load(Ordering::SeqCst), 2);
+    assert!(searches.failed(&folder));
+    told(&folder, "2026-12-15T12:43:51+01:00");
+    assert!(!searches.failed(&folder), "that search was on the voices before");
 }
 
 #[test]
