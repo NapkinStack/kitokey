@@ -887,17 +887,10 @@ struct Ran {
     ran_on: String,
 }
 
-fn ran(file: &Path) -> std::collections::BTreeMap<String, Ran> {
-    fs::read_to_string(file)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
-}
-
 /// Keeps where the engine wrote a meeting's minutes, made at `made`, in place of what was kept for it:
 /// written whole, beside then in place.
 pub fn keep_ran(file: &Path, meeting: &str, made: &str, ran_on: &str) -> std::io::Result<()> {
-    let mut all = ran(file);
+    let mut all = crate::beside::read::<Ran>(file);
     all.insert(
         meeting.to_string(),
         Ran {
@@ -905,12 +898,7 @@ pub fn keep_ran(file: &Path, meeting: &str, made: &str, ran_on: &str) -> std::io
             ran_on: ran_on.to_string(),
         },
     );
-    if let Some(parent) = file.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let beside = file.with_extension("json.part");
-    fs::write(&beside, serde_json::to_string_pretty(&all).map_err(std::io::Error::other)?)?;
-    fs::rename(&beside, file)
+    crate::beside::write(file, &all)
 }
 
 /// Where the engine wrote the minutes made at `made`: only when those are the minutes kept for the
@@ -918,7 +906,7 @@ pub fn keep_ran(file: &Path, meeting: &str, made: &str, ran_on: &str) -> std::io
 /// control character, nothing.
 pub fn ran_on(file: &Path, meeting: &str, made: Option<&str>) -> Option<String> {
     let made = made?;
-    ran(file)
+    crate::beside::read::<Ran>(file)
         .remove(meeting)
         .filter(|kept| kept.made == made)
         .map(|kept| kept.ran_on)

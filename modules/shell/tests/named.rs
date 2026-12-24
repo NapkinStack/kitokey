@@ -3,7 +3,7 @@
 use std::{fs, io::ErrorKind};
 
 use kitokey_shell::{
-    named::{FILE, MOST, read, within, write},
+    named::{FILE, MOST, kept, offered, read, suggest, take_back, within, write},
     sessions,
 };
 
@@ -170,4 +170,85 @@ fn marks_that_show_nothing_take_the_name_away_as_an_empty_field_does() {
     write(&dir, "\u{feff}\u{200b} ").unwrap();
     assert!(!dir.join(FILE).exists());
     assert_eq!(write(&dir, "a\nb").unwrap_err().kind(), std::io::ErrorKind::InvalidInput);
+}
+
+/// D256: the title of the minutes takes the place of the person's, kept beside the settings until they take it back.
+#[test]
+fn the_persons_title_gives_way_to_the_minutes_and_comes_back_as_it_was() {
+    let (_held, all) = folder("suggested");
+    let (dir, file) = (all.join("2026-10-28_14-00"), all.join("config/titles-kept.json"));
+    fs::create_dir(&dir).unwrap();
+    session(&dir);
+    write(&dir, "Lundi 10 h").unwrap();
+    assert!(!offered(&dir), "no minutes: no title to suggest");
+    assert_eq!(suggest(&file, &dir).unwrap_err().kind(), ErrorKind::NotFound);
+    assert_eq!(
+        (read(&dir).as_deref(), kept(&file, &dir)),
+        (Some("Lundi 10 h"), None),
+        "nothing lost"
+    );
+    minutes(&dir, "Revue produit");
+    assert!(offered(&dir));
+    suggest(&file, &dir).unwrap();
+    assert_eq!(listed(&all).as_deref(), Some("Revue produit"));
+    assert!(!offered(&dir), "shown already");
+    assert_eq!(kept(&file, &dir).as_deref(), Some("Lundi 10 h"));
+    take_back(&file, &dir).unwrap();
+    assert_eq!(listed(&all).as_deref(), Some("Lundi 10 h"));
+    assert_eq!(kept(&file, &dir), None);
+    assert_eq!(take_back(&file, &dir).unwrap_err().kind(), ErrorKind::NotFound);
+    assert_eq!(read(&dir).as_deref(), Some("Lundi 10 h"));
+}
+
+#[test]
+fn a_title_the_minutes_do_not_change_is_not_offered() {
+    let (_held, all) = folder("same");
+    let dir = all.join("2026-10-28_14-00");
+    fs::create_dir(&dir).unwrap();
+    session(&dir);
+    minutes(&dir, "Revue produit");
+    write(&dir, "Revue produit").unwrap();
+    assert!(!offered(&dir));
+    // Minutes with no title of their own: their first highlight, as an unnamed meeting is named.
+    minutes(&dir, "null");
+    assert!(offered(&dir));
+}
+
+#[test]
+fn a_title_kept_is_of_its_meeting_alone_and_a_name_typed_since_ends_it() {
+    let (_held, all) = folder("beside");
+    let file = all.join("titles-kept.json");
+    let dirs = ["2026-10-28_14-00", "2026-10-28_15-00", "2026-10-28_16-00"].map(|name| all.join(name));
+    for (dir, name) in dirs.iter().zip(["Un", "Deux", "Trois"]) {
+        fs::create_dir(dir).unwrap();
+        session(dir);
+        minutes(dir, "Refait");
+        write(dir, name).unwrap();
+        suggest(&file, dir).unwrap();
+    }
+    write(&dirs[0], "Tapé").unwrap();
+    assert_eq!(kept(&file, &dirs[0]), None, "named by hand since: nothing to take back");
+    assert_eq!(take_back(&file, &dirs[0]).unwrap_err().kind(), ErrorKind::NotFound);
+    assert_eq!(read(&dirs[0]).as_deref(), Some("Tapé"));
+    assert_eq!(kept(&file, &dirs[1]).as_deref(), Some("Deux"));
+    fs::remove_dir_all(&dirs[2]).unwrap();
+    take_back(&file, &dirs[1]).unwrap();
+    assert!(
+        !fs::read_to_string(&file).unwrap().contains("Trois"),
+        "a meeting deleted leaves no title"
+    );
+}
+
+#[test]
+fn a_title_that_cannot_be_kept_is_not_taken_away() {
+    let (_held, all) = folder("unkept");
+    let dir = all.join("2026-10-28_14-00");
+    fs::create_dir(&dir).unwrap();
+    session(&dir);
+    minutes(&dir, "Refait");
+    write(&dir, "Le mien").unwrap();
+    // A file where the folder should be: nothing can be written there.
+    fs::write(all.join("config"), "").unwrap();
+    assert!(suggest(&all.join("config/titles-kept.json"), &dir).is_err());
+    assert_eq!(read(&dir).as_deref(), Some("Le mien"));
 }
