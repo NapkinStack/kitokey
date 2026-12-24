@@ -219,13 +219,13 @@ be merged before · dotted: the decider's answer to the boards.
 ## Lots
 
 One lot, one pull request, one sheet, one module; lot C is two, a contract being merged before what uses it. Sizes are the
-framer's estimates, in written lines; lot B's is measured, written on 2026-12-24: 1,535 lines added and 195 removed.
+framer's estimates, in written lines; lot B's is measured, written on 2026-12-24: 1,696 lines added and 203 removed.
 
 | Lot | Deliverables | Module | Size | Main risk |
 |---|---|---|---|---|
 | 0 | D247 | none | drawings | A late answer to the second boards holds D265's screens, then F |
 | A | D248 | transcription | 200 | No real call without the decider's key; the bench's workflow is a path the decider approves |
-| B | D250, D251 | shell | 1,730 | What may leave the computer: nothing without a gesture; over the limit, the decider's answer awaited |
+| B | D250, D251 | shell | 1,899 | What may leave the computer: nothing without a gesture; over the limit, the decider's answer awaited |
 | C | D252, then D253 | contracts, then summary | 150, then 500 | A right name on the wrong voice: hence the line shown |
 | G | D261, D265 | shell | 1,000 | A word of a meeting in a report: hence a list of what may leave, and marked meetings in the tests |
 | D | D254, D255, D256, D257, D260 | shell | 1,400 | It waits for B, G and C; about 100 lines left |
@@ -234,8 +234,8 @@ framer's estimates, in written lines; lot B's is measured, written on 2026-12-24
 | H | D266 | site | 350 | None on the path: Kitokey ships without the address |
 
 **A lot holds six deliverables at most** (`lot_size`, four until this pull request; decided by the decider, 2026-12-24). What
-is read again stays the limit: 1,500 lines and 60 files. Lot B passes it at 1,730 lines
-in 36 files, #1756 already out of it (*Later*).
+is read again stays the limit: 1,500 lines and 60 files. Lot B passes it at 1,899 lines
+in 38 files, #1756 already out of it (*Later*).
 
 **Whole end-to-end runs: four**, one for each of the shell's lots, B, G, D and F. A, C, E and H need none.
 
@@ -243,8 +243,8 @@ in 36 files, #1756 already out of it (*Later*).
 
 | | Before | Now |
 |---|---|---|
-| Written lines | 4,450 | about 7,230, 62 % more |
-| Of which the shell, one lot after the other | 3,000 | about 5,430, 81 % more |
+| Written lines | 4,450 | about 7,400, 66 % more |
+| Of which the shell, one lot after the other | 3,000 | about 5,600, 87 % more |
 | Whole end-to-end runs | 2 | 4 |
 
 The lines alone fit: from 2026-12-21 to 23, seventeen pull requests that add 600 lines or more were merged, nine of them the
