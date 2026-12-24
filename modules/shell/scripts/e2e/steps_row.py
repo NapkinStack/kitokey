@@ -89,12 +89,12 @@ def again(browser, step: str) -> bool:
 
 
 def steps_no_longer_matching(now: dt.datetime) -> None:
-    """EJ. D263, D247's boards 13 to 15: at rest, a meeting whose summary was made on another version of its transcript or
+    """EL. D263, D247's boards 13 to 15: at rest, a meeting whose summary was made on another version of its transcript or
     before its last correction, or whose voices were told on another transcript, shows the row of its steps: that step to
     make again, a sentence that says why, the gesture beside it. Nothing is made again without it. Made, the row says that
     everything is up to date, then goes, never while it is pointed or focused; a meeting up to date never shows it. Each
     state a word and a glyph beside its colour; measured, axe; less motion, nothing moves."""
-    print("EJ. a step that no longer matches its transcript: the row says which, why, and makes it again on a press (D263)")
+    print("EL. a step that no longer matches its transcript: the row says which, why, and makes it again on a press (D263)")
     model = WORK / "steps-row-model.bin"
     model.write_bytes(b"\0" * 16)
     settings = (f'after = "minutes"\nreminder = false\nmodel = "{model}"\n'
