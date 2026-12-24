@@ -500,7 +500,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     const time = element("span", "live-time", elapsed(0));
     time.id = "page-time";
     const now = element("div", "live-now");
-    now.append(time, pageLevels(nameOf(session), time, words));
+    now.append(time, ...pageLevels(nameOf(session), time, words));
     drawing.append(now);
   } else if (transcript.state === "present" && session.audio > 0) {
     // Its sound's own shape (#1201), read by the shell as its transcript began and kept (D188): drawn at once, as

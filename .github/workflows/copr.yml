@@ -4,7 +4,8 @@ name: Copr
 # source package made here — the four programs' sources, their crates vendored: Copr's builds run
 # without the network. Then, installed from Copr in clean containers, it holds D80's removal, and
 # the version Copr held before comes up to it with `dnf upgrade`. The project belongs to a Fedora
-# group, so that installing names no person; the token is COPR_CONFIG (cycle 07, *What needs a person*).
+# group, so that installing names no person; the token is COPR_CONFIG (cycle 07, *What needs a person*), a secret of
+# the environment linux-packages, which a tag v* alone may ask for (#1784).
 
 on:
   push:
@@ -24,6 +25,7 @@ jobs:
   copr:
     name: Copr — built, installed, upgraded
     runs-on: ubuntu-latest
+    environment: linux-packages
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

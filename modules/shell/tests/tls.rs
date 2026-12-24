@@ -3,6 +3,7 @@
 //! answered « no non-exempt encryption ». Neither rustls nor ring is linked into the program built for
 //! the Mac; Linux and Windows keep rustls.
 
+use std::path::Path;
 use std::process::Command;
 
 /// The crates linked into the program built for `target`, as `name` alone: the normal dependencies,
@@ -43,5 +44,108 @@ fn on_linux_and_windows_the_program_keeps_rustls() {
             !linked.iter().any(|name| name == "native-tls"),
             "{target}: native-tls in {linked:?}"
         );
+    }
+}
+
+/// What is wrong with the agents `source` makes: one built without the module's TLS, one given a second TLS, or made
+/// any other way than `Agent::config_builder()`: refused, never read.
+fn agents_without_the_tls(source: &str) -> Vec<String> {
+    // A whole name: `TlsConfig::default(` is not ureq's `Config::default(`.
+    let written = |name: &str| {
+        source
+            .match_indices(name)
+            .any(|(at, _)| !source[..at].ends_with(|before: char| before.is_alphanumeric() || before == '_'))
+    };
+    let mut wrong: Vec<String> = source
+        .split("config_builder()")
+        .skip(1)
+        .map(|chain| chain.split(".build()").next().unwrap())
+        .filter(|chain| !chain.contains(".tls_config(crate::tls::config())"))
+        .map(|chain| format!("an agent built without .tls_config(crate::tls::config()): {}", chain.trim()))
+        .collect();
+    let (agents, given) = (source.matches("config_builder()").count(), source.matches(".tls_config(").count());
+    if given > agents {
+        wrong.push(format!(
+            "{given} .tls_config(…) for {agents} agents: the last one given is the one used"
+        ));
+    }
+    for ready_made in [
+        "Config::builder(",
+        "Config::default(",
+        "new_agent(",
+        "Agent::from(",
+        "Agent::new_with_defaults(",
+        "Agent::new_with_config(",
+        "ureq::agent(",
+        "ureq::get(",
+        "ureq::post(",
+        "ureq::put(",
+        "ureq::delete(",
+        "ureq::head(",
+        "ureq::patch(",
+        "ureq::options(",
+        "ureq::connect(",
+        "ureq::trace(",
+        "ureq::run(",
+    ] {
+        if written(ready_made) {
+            wrong.push(format!("{ready_made}…): an agent made past Agent::config_builder()"));
+        }
+    }
+    wrong
+}
+
+fn sources(folder: &Path) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            found.extend(sources(&path));
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            found.push((path.display().to_string(), std::fs::read_to_string(&path).unwrap()));
+        }
+    }
+    found
+}
+
+/// Read in the sources (#1776): no test runs on the Mac, where an agent without it fails at its first request.
+#[test]
+fn every_agent_is_given_the_tls_that_takes_the_systems_on_macos() {
+    let sources = sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"));
+    let built: usize = sources.iter().map(|(_, text)| text.matches("config_builder()").count()).sum();
+    assert!(built > 0, "no agent found: this test reads nothing");
+    let wrong: Vec<_> = sources
+        .iter()
+        .flat_map(|(file, text)| agents_without_the_tls(text).into_iter().map(move |why| format!("{file}: {why}")))
+        .collect();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    // The reading itself: each way to miss the TLS is seen, the right one passes.
+    let right = "ureq::Agent::config_builder()\n    .tls_config(crate::tls::config())\n    .build()";
+    assert!(agents_without_the_tls(right).is_empty());
+    let without = "ureq::Agent::config_builder().build(); other().tls_config(crate::tls::config())";
+    assert_eq!(agents_without_the_tls(without).len(), 1);
+    assert!(agents_without_the_tls("TlsConfig::default(); OtherConfig::builder()").is_empty());
+    let twice = "ureq::Agent::config_builder().tls_config(crate::tls::config()).tls_config(TlsConfig::default()).build()";
+    assert_eq!(agents_without_the_tls(twice).len(), 1);
+    for past in [
+        "ureq::get(address).call()",
+        "ureq::connect(address).call()",
+        "ureq::trace(address).call()",
+        "ureq::Agent::from(config)",
+        "let config = Config::default();",
+        "let config = Config::builder();",
+        "config.new_agent()",
+    ] {
+        assert_eq!(agents_without_the_tls(past).len(), 1, "{past}");
+    }
+}
+
+#[test]
+fn on_macos_the_tls_is_the_systems_with_the_systems_roots() {
+    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tls.rs")).unwrap();
+    let mac = text.split_once("if cfg!(target_os = \"macos\") {").expect("the Mac's branch").1;
+    let mac = mac.split_once("} else {").expect("the others' branch").0;
+    for given in [".provider(TlsProvider::NativeTls)", ".root_certs(RootCerts::PlatformVerifier)"] {
+        assert!(mac.contains(given), "the Mac's TLS lacks {given}: {mac}");
     }
 }

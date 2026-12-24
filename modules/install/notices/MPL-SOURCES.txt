@@ -6,4 +6,10 @@ https://crates.io/crates/<name>/<version>, the name and version its page gives, 
 Public License 2.0 governs it: https://www.mozilla.org/MPL/2.0/. Whatever terms Kitokey's programs
 come under, they do not limit or alter your rights in that Source Code Form (MPL-2.0, §3.2).
 
+kitokey-voices also links Eigen, a C++ library under the same licence, compiled into sherpa-onnx and into
+ONNX Runtime. Its Source Code Form, at the version each was built with, is at:
+- sherpa-onnx 2.0.4: https://gitlab.com/libeigen/eigen/-/tree/5.0.1
+- ONNX Runtime 1.28.2: https://github.com/eigen-mirror/eigen/tree/1d8b82b0740839c0de7f1242a3585e3390ff5f33,
+  with the changes at https://github.com/microsoft/onnxruntime/tree/v1.28.2/cmake/patches/eigen
+
 Kitokey's own source is under the GNU General Public License, version 3 (LICENSE).

@@ -38,7 +38,7 @@ check() { if eval "$2"; then echo "  ok    $1"; else echo "  FAIL  $1"; failed=1
 export DEBIAN_FRONTEND=noninteractive
 check "installed with apt" "apt-get update -qq && apt-get install -y -qq /tmp/kitokey.deb >/tmp/add.log 2>&1 || { tail -5 /tmp/add.log; false; }"
 check "the desktop entry is there" "test -f /usr/share/applications/com.napkinstack.Kitokey.desktop"
-for program in kitokey kitokey-capture kitokey-transcription kitokey-summary kitokey-export kitokey-send; do
+for program in kitokey kitokey-capture kitokey-transcription kitokey-voices kitokey-summary kitokey-export kitokey-send; do
   check "$program says $version" "test \"\$($program --version)\" = \"$program $version\""
 done
 check "kitokey-llm runs" "kitokey-llm --version >/dev/null 2>&1"

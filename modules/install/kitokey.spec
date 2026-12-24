@@ -1,14 +1,15 @@
 # Kitokey's package for Fedora. Two ways, one header: given `artefacts`, it packs what each module's
-# release left in dist/ (scripts/release.sh); not given, it builds the six programs and kitokey-llm from the source
+# release left in dist/ (scripts/release.sh); not given, it builds the seven programs and kitokey-llm from the source
 # package copr/srpm.sh makes — the crates vendored in it, no network —, as Copr does (D78).
 # rpmbuild finds the libraries every program links and requires their packages itself.
 %if %{undefined artefacts}
 %global artefacts dist
 %global from_source 1
-# Kitokey's LICENSE and install's notices (D102): in the source package; else mounted by
-# scripts/release.sh, which defines both.
+# Kitokey's LICENSE, install's notices (D102) and its programs.py (D245): in the source package; else mounted by
+# scripts/release.sh, which defines the three.
 %global licence LICENSE
 %global owed modules/install/notices
+%global programs modules/install/scripts/programs.py
 # kitokey-llm, built here from Source1 (ADR-0020); else built by scripts/release.sh, which defines it.
 %global llm dist/llm
 # Built in release mode, without symbols to gather: no debuginfo package.
@@ -26,7 +27,7 @@ Obsoletes:      summit < 0.2.0
 Provides:       summit = %{version}-%{release}
 Summary:        Records a meeting, transcribes it and writes its minutes, on your machine
 License:        GPL-3.0-only
-ExclusiveArch:  x86_64 aarch64
+ExclusiveArch:  x86_64
 %if 0%{?from_source}
 Source0:        kitokey-%{version}.tar.xz
 # llama.cpp's source at llm/PIN's tag, its sum checked by copr/srpm.sh and again by llm/build.sh.
@@ -66,10 +67,13 @@ bash modules/install/llm/build.sh %{SOURCE1} %{llm}
 install -Dm755 %{artefacts}/shell/kitokey %{buildroot}%{_bindir}/kitokey
 install -Dm755 %{artefacts}/capture/kitokey-capture %{buildroot}%{_bindir}/kitokey-capture
 install -Dm755 %{artefacts}/transcription/kitokey-transcription %{buildroot}%{_bindir}/kitokey-transcription
+install -Dm755 %{artefacts}/transcription/kitokey-voices %{buildroot}%{_bindir}/kitokey-voices
 install -Dm755 %{artefacts}/summary/kitokey-summary %{buildroot}%{_bindir}/kitokey-summary
 install -Dm755 %{artefacts}/export/kitokey-export %{buildroot}%{_bindir}/kitokey-export
 install -Dm755 %{artefacts}/send/kitokey-send %{buildroot}%{_bindir}/kitokey-send
 install -Dm755 %{llm}/kitokey-llm %{buildroot}%{_bindir}/kitokey-llm
+# No program the shell starts is missing (D245).
+python3 %{programs} linux %{buildroot}%{_bindir}
 # Lighter without their symbols; a program that is no binary is left as it is.
 for program in %{buildroot}%{_bindir}/*; do strip "$program" 2>/dev/null || :; done
 install -Dm644 %{artefacts}/shell/com.napkinstack.Kitokey.desktop %{buildroot}%{_datadir}/applications/com.napkinstack.Kitokey.desktop
@@ -80,6 +84,7 @@ install -Dm644 %{owed}/MPL-SOURCES.txt %{buildroot}%{_datadir}/licenses/kitokey/
 install -Dm644 %{artefacts}/shell/THIRD-PARTY-NOTICES.html %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey.html
 install -Dm644 %{artefacts}/capture/THIRD-PARTY-NOTICES.html %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-capture.html
 install -Dm644 %{artefacts}/transcription/THIRD-PARTY-NOTICES.html %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-transcription.html
+install -Dm644 %{artefacts}/transcription/THIRD-PARTY-NOTICES-kitokey-voices.html %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-voices.html
 install -Dm644 %{artefacts}/summary/THIRD-PARTY-NOTICES.html %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-summary.html
 install -Dm644 %{artefacts}/export/THIRD-PARTY-NOTICES.html %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-export.html
 install -Dm644 %{artefacts}/send/THIRD-PARTY-NOTICES.html %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-send.html
@@ -91,6 +96,7 @@ install -Dm644 %{llm}/THIRD-PARTY-NOTICES-kitokey-llm.txt %{buildroot}%{_datadir
 %{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey.html
 %{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-capture.html
 %{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-transcription.html
+%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-voices.html
 %{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-summary.html
 %{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-export.html
 %{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-send.html
@@ -98,6 +104,7 @@ install -Dm644 %{llm}/THIRD-PARTY-NOTICES-kitokey-llm.txt %{buildroot}%{_datadir
 %{_bindir}/kitokey
 %{_bindir}/kitokey-capture
 %{_bindir}/kitokey-transcription
+%{_bindir}/kitokey-voices
 %{_bindir}/kitokey-summary
 %{_bindir}/kitokey-export
 %{_bindir}/kitokey-send
