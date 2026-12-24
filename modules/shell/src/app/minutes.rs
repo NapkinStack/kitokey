@@ -458,7 +458,7 @@ pub(crate) fn freed(shell: State<'_, Shell>, names: Vec<String>, whole: bool) ->
     }
     if whole {
         for folder in &gone {
-            named::leaving(&meetings::titles_file(), folder).map_err(|error| shell.told(Failure::MeetingFile, error))?;
+            named::leaving(&meetings::titles_file(), folder);
         }
     }
     // Its reason alone: the system's own wording names a file.

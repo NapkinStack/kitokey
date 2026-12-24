@@ -253,18 +253,47 @@ fn a_meeting_trashed_leaves_with_the_persons_title() {
         suggest(&file, dir).unwrap();
     }
     let left = || fs::read_to_string(&file).unwrap();
-    leaving(&file, &dirs[0]).unwrap();
+    leaving(&file, &dirs[0]);
     assert_eq!(read(&dirs[0]).as_deref(), Some("Un"));
     assert!(!left().contains("Un") && left().contains("Deux"), "its own alone: {}", left());
     // Named since by another program: that name stays, the one set aside goes.
     write(&dirs[1], "Quatre").unwrap();
-    leaving(&file, &dirs[1]).unwrap();
+    leaving(&file, &dirs[1]);
     assert_eq!(read(&dirs[1]).as_deref(), Some("Quatre"));
     assert!(!left().contains("Deux") && left().contains("Trois"), "{}", left());
     // None set aside: nothing changes.
     let before = left();
-    leaving(&file, &dirs[0]).unwrap();
+    leaving(&file, &dirs[0]);
     assert_eq!((read(&dirs[0]).as_deref(), left()), (Some("Un"), before));
+}
+
+/// D256: a title that cannot be written — the disk full, `session.json` gone — holds no meeting back from the trash,
+/// and is not lost: it stays set aside.
+#[test]
+fn a_title_that_cannot_be_written_never_holds_a_meeting_from_the_trash() {
+    let (_held, all) = folder("unwritten");
+    let file = all.join("titles-kept.json");
+    let dir = all.join("2026-10-28_14-00");
+    fs::create_dir(&dir).unwrap();
+    session(&dir);
+    minutes(&dir, "Refait");
+    write(&dir, "Un").unwrap();
+    suggest(&file, &dir).unwrap();
+    // Nothing to fail on in what it answers: the meeting goes whatever happens here.
+    let goes: fn(&std::path::Path, &std::path::Path) = leaving;
+    // `titles-kept.json` cannot be written: a folder is where it is written first.
+    let beside = file.with_extension("json.part");
+    fs::create_dir(&beside).unwrap();
+    goes(&file, &dir);
+    assert_eq!(read(&dir).as_deref(), Some("Un"), "its title goes with it all the same");
+    assert!(fs::read_to_string(&file).unwrap().contains("Un"));
+    // Nor the meeting's own title.
+    fs::remove_dir(&beside).unwrap();
+    fs::remove_file(dir.join(FILE)).unwrap();
+    fs::remove_file(dir.join("session.json")).unwrap();
+    goes(&file, &dir);
+    assert_eq!(read(&dir), None);
+    assert!(fs::read_to_string(&file).unwrap().contains("Un"), "still set aside");
 }
 
 /// The meetings' folder changed in Settings, or its disk away: both come back, and the person's title with them.

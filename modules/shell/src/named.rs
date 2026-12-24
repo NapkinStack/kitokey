@@ -102,11 +102,15 @@ pub fn typed(file: &Path, folder: &Path, text: &str) -> io::Result<()> {
 }
 
 /// The meeting on its way to the trash: the person's title goes with it, back in its place, and none stays in `file`.
-pub fn leaving(file: &Path, folder: &Path) -> io::Result<()> {
-    if kept(file, folder).is_some() {
+/// One that cannot be written — a full disk, which the trash is there to relieve — stays, and never holds the meeting.
+pub fn leaving(file: &Path, folder: &Path) {
+    let left = if kept(file, folder).is_some() {
         take_back(file, folder)
     } else {
         forget(file, folder)
+    };
+    if let Err(error) = left {
+        tracing::warn!(kind = ?error.kind(), "shell.title_not_trashed");
     }
 }
 
