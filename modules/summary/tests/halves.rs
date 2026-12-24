@@ -23,7 +23,7 @@ fn session(end: f64, language: Option<&str>) -> tempfile::TempDir {
     let mut lines = vec![header];
     for (speaker, start, end, text) in [
         ("me", 0.0, 4.0, "Hugo réserve la salle."),
-        ("others", 10.0, 14.0, "Le budget est de 40 euros."),
+        ("others", 10.0, (end - 21.0).max(14.0), "Le budget est de 40 euros."),
         ("me", end - 20.0, end - 15.0, "Léa appelle l'assureur."),
         ("others", end - 10.0, end, "On se revoit lundi."),
     ] {
@@ -154,6 +154,224 @@ fn a_long_meeting_is_asked_in_two_halves_then_one_summary_and_keeps_the_tasks_of
     assert_eq!(events[0]["event"], "sending");
     assert_eq!(events[0]["characters"], one.chars().count() + two.chars().count());
     assert_eq!(events[1]["event"], "written");
+}
+
+/// Halves are not enough from an hour on: each is again as long as a meeting that was cut or left tasks out. No request
+/// holds 30 minutes, whatever the meeting's length, and every part's tasks are written, in the meeting's order.
+#[test]
+fn a_two_hour_meeting_is_asked_in_parts_none_as_long_as_a_long_meeting_and_keeps_every_task() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut text = format!(
+        "{}\n",
+        json!({ "type": "header", "contract": "transcript/v1", "engine": "e", "model": "m", "language": "fr", "context": null })
+    );
+    // A line each five minutes, two hours: 24 lines, five parts of 24 minutes, each line where it starts.
+    for n in 0..24 {
+        let start = f64::from(n) * 300.0;
+        let line = json!({ "type": "segment", "speaker": "me", "start": start, "end": start + 300.0, "text": format!("Tâche {n}.") });
+        text.push_str(&format!("{line}\n"));
+    }
+    fs::write(folder.path().join("transcript.jsonl"), text).unwrap();
+    let part = |n: usize| {
+        minutes(
+            &format!("Partie {n}."),
+            &format!("- Tâche {} [{:02}:00]", n * 5, n * 25),
+            &format!("- Point {n} [{:02}:00]", n * 25),
+        )
+    };
+    let join = |name: &str| json!({ "title": name, "summary": format!("Résumé {name}.") }).to_string();
+    let mut answers: Vec<String> = (0..5).map(part).collect();
+    answers.extend(["a", "b", "c", "La réunion"].map(join));
+    let (address, received) = providing(whole(answers));
+    let output = run(folder.path(), &address, &[]);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let requests = sent(&received);
+    let parts: Vec<&str> = requests.iter().map(asked).filter(|asked| asked.contains("Transcript:")).collect();
+    let mut heard = Vec::new();
+    for part in &parts {
+        let lines: Vec<usize> = (0..24).filter(|n| part.contains(&format!("me: Tâche {n}.\n"))).collect();
+        assert!(lines.len() * 5 < 30, "a request holds {} minutes", lines.len() * 5);
+        heard.extend(lines);
+    }
+    assert_eq!(heard, (0..24).collect::<Vec<_>>(), "each line is asked once, in order");
+    assert_eq!(requests.len(), parts.len() * 2 - 1, "one joining for each two summaries");
+    // Joined two by two, neighbours alone, the last joining's words written.
+    let last = asked(requests.last().unwrap());
+    assert!(last.contains("First summary:\nRésumé c.\n\nSecond summary:\nPartie 4."), "{last}");
+    let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
+    assert!(
+        written.contains("title: \"La réunion\"\n") && written.contains("\n\nRésumé La réunion.\n\n"),
+        "{written}"
+    );
+    let at: Vec<_> = (0..5)
+        .map(|n| written.find(&format!("- Tâche {} [", n * 5)).expect("a task is lost"))
+        .collect();
+    assert!(at.is_sorted(), "{written}");
+    assert!((0..5).all(|n| written.contains(&format!("- Point {n} ["))), "{written}");
+}
+
+/// Of three parts, the one left alone is joined last,
+/// and a time a joining made up, where the structure checks its summary's, is taken out and counted each time.
+#[test]
+fn an_hour_is_asked_in_three_parts_and_a_made_up_time_of_any_joining_is_counted() {
+    let folder = session(LONG, Some("fr"));
+    let path = folder.path().join("transcript.jsonl");
+    let mut text = fs::read_to_string(&path).unwrap();
+    for (start, end) in [(1810.0, 2700.0), (2700.0, 3610.0)] {
+        let line = json!({ "type": "segment", "speaker": "me", "start": start, "end": end, "text": "Et après." });
+        text.push_str(&format!("{line}\n"));
+    }
+    fs::write(&path, text).unwrap();
+    let third = minutes("La fin.", "- Écrire la suite [45:00]", "- Fini [45:00]");
+    let join = |name: &str| json!({ "title": name, "summary": format!("- Résumé {name} [75:55]") }).to_string();
+    let (address, received) = providing(whole(vec![first(), second(), third, join("un"), join("deux")]));
+    let logs = tempfile::tempdir().unwrap();
+    let output = command(folder.path(), &address, &["--structure", "general"])
+        .env("KITOKEY_LOG_DIR", logs.path())
+        .env_remove("KITOKEY_LOG")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let requests = sent(&received);
+    assert_eq!(requests.len(), 5);
+    assert!(
+        asked(&requests[4]).contains("First summary:\n- Résumé un\n\nSecond summary:\nLa fin.\n"),
+        "{}",
+        asked(&requests[4])
+    );
+    let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
+    let at: Vec<_> = ["Réserver la salle", "Appeler l'assureur", "Écrire la suite"]
+        .map(|task| written.find(task).unwrap())
+        .into();
+    assert!(at.is_sorted() && !written.contains("75:55"), "{written}");
+    let removed: Vec<Value> = logged(logs.path()).into_iter().filter(|line| line["level"] == "WARN").collect();
+    assert!(removed.len() == 1 && removed[0]["removed"] == 2, "{removed:?}");
+}
+
+/// The fewest parts that keep each under 30 minutes, whatever the length: each line is asked once, in order.
+#[test]
+fn a_meeting_is_asked_in_the_fewest_parts_under_half_an_hour() {
+    for (seconds, expected) in [(1799, 1), (1800, 2), (3600, 3), (7200, 5)] {
+        let folder = tempfile::tempdir().unwrap();
+        let mut text = format!(
+            "{}\n",
+            json!({ "type": "header", "contract": "transcript/v1", "engine": "e", "model": "m", "language": "fr", "context": null })
+        );
+        let lines = (seconds + 5) / 6;
+        for n in 0..lines {
+            let line =
+                json!({ "type": "segment", "speaker": "me", "start": n * 6, "end": (n * 6 + 6).min(seconds), "text": format!("L{n}.") });
+            text.push_str(&format!("{line}\n"));
+        }
+        fs::write(folder.path().join("transcript.jsonl"), text).unwrap();
+        let mut answers = vec![minutes("La suite.", "- Avancer", "- On avance"); expected];
+        answers.extend(vec![joined(); expected - 1]);
+        let (address, received) = providing(whole(answers));
+        let output = run(folder.path(), &address, &[]);
+        assert!(output.status.success(), "{seconds} s: {}", String::from_utf8_lossy(&output.stderr));
+        let requests = sent(&received);
+        assert_eq!(requests.len(), expected * 2 - 1, "{seconds} s");
+        let heard: Vec<String> = requests[..expected]
+            .iter()
+            .flat_map(|request| asked(request).lines())
+            .filter_map(|line| line.split_once(" me: L"))
+            .map(|(_, said)| said.into())
+            .collect();
+        assert_eq!(heard, (0..lines).map(|n| format!("{n}.")).collect::<Vec<_>>(), "{seconds} s");
+    }
+}
+
+/// A recording left on: what is said decides, a silence cuts nothing more. Talk of a line every 12 s, then lines alone.
+#[test]
+fn a_silence_adds_no_part() {
+    for (talk, alone, requests) in [
+        (20, vec![120], 1),
+        (55, vec![90], 3),
+        (20, vec![120, 240, 360, 480], 1),
+        (0, (0..32).map(|n| n * 15).collect(), 3),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let mut text = format!(
+            "{}\n",
+            json!({ "type": "header", "contract": "transcript/v1", "engine": "e", "model": "m", "language": "fr", "context": null })
+        );
+        let said = (0..talk * 5)
+            .map(|n| (f64::from(n) * 12.0, 12.0))
+            .chain(alone.iter().map(|&at| (f64::from(at) * 60.0, 3.0)));
+        for (start, long) in said {
+            let line = json!({ "type": "segment", "speaker": "me", "start": start, "end": start + long, "text": "On avance." });
+            text.push_str(&format!("{line}\n"));
+        }
+        fs::write(folder.path().join("transcript.jsonl"), text).unwrap();
+        let part = minutes("La suite.", "- Avancer", "- On avance");
+        let answers = if requests == 1 {
+            vec![part]
+        } else {
+            vec![part.clone(), part, joined()]
+        };
+        let (address, received) = providing(whole(answers));
+        let output = run(folder.path(), &address, &[]);
+        assert!(
+            output.status.success(),
+            "{talk} min, then {alone:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(sent(&received).len(), requests, "{talk} min, then {alone:?}");
+    }
+}
+
+/// Both sides heard at once for 20 minutes are 20 minutes, not 40; and a word said during the other's line ends
+/// before it: what is left of that line is no silence.
+#[test]
+fn two_sides_at_once_are_counted_once() {
+    // When the other side starts and ends within each line of 12 seconds.
+    for (from, to) in [(0, 12), (1, 2)] {
+        let folder = tempfile::tempdir().unwrap();
+        let mut text = format!(
+            "{}\n",
+            json!({ "type": "header", "contract": "transcript/v1", "engine": "e", "model": "m", "language": "fr", "context": null })
+        );
+        for n in 0..100 {
+            for (speaker, start, end) in [("me", 0, 12), ("others", from, to)] {
+                let line =
+                    json!({ "type": "segment", "speaker": speaker, "start": n * 12 + start, "end": n * 12 + end, "text": "On avance." });
+                text.push_str(&format!("{line}\n"));
+            }
+        }
+        fs::write(folder.path().join("transcript.jsonl"), text).unwrap();
+        let (address, received) = providing(whole(vec![minutes("La suite.", "- Avancer", "- On avance")]));
+        let output = run(folder.path(), &address, &[]);
+        assert!(
+            output.status.success(),
+            "the other side from {from} to {to} s: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(sent(&received).len(), 1, "the other side from {from} to {to} s");
+    }
+}
+
+/// A joining in between fails as the last one does: nothing written, the minutes that were there kept.
+#[test]
+fn a_failure_of_a_joining_in_between_writes_nothing() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut text = format!(
+        "{}\n",
+        json!({ "type": "header", "contract": "transcript/v1", "engine": "e", "model": "m", "language": "fr", "context": null })
+    );
+    for n in 0..8 {
+        let start = f64::from(n) * 600.0;
+        let line = json!({ "type": "segment", "speaker": "me", "start": start, "end": start + 600.0, "text": "On avance." });
+        text.push_str(&format!("{line}\n"));
+    }
+    fs::write(folder.path().join("transcript.jsonl"), text).unwrap();
+    fs::write(folder.path().join("minutes.md"), "before").unwrap();
+    let part = minutes("La suite.", "- Avancer", "- On avance");
+    let mut answers = whole(vec![part.clone(), part.clone(), part]);
+    answers.push(("500 Internal Server Error", "oops".into()));
+    let (address, received) = providing(answers);
+    assert_eq!(code(&run(folder.path(), &address, &[])), "provider.down");
+    assert_eq!(sent(&received).len(), 4);
+    assert_eq!(fs::read_to_string(folder.path().join("minutes.md")).unwrap(), "before");
 }
 
 #[test]

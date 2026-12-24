@@ -575,15 +575,43 @@ pub fn request_named(segments: &[Segment], context: Option<&str>, structure: Opt
     asked
 }
 
-/// From how long a meeting, in seconds, an engine is asked its minutes in two halves (#1437): it wrote those of a
-/// 30-min meeting uncut (2026-11-26); of a 37-min one, it was cut or left out some nine tasks in ten (2026-12-05).
+/// From how long, in seconds, an engine is not asked a meeting's minutes at once (#1437): it wrote those of a 30-min
+/// meeting uncut (2026-11-26); of a 37-min one, it was cut or left out some nine tasks in ten (2026-12-05).
 const LONG: f64 = 30.0 * 60.0;
 
-/// The two halves a long meeting's minutes are asked in, by its lines; none, asked once. Only v4's sections and
-/// `general`'s: another structure's have no one summary to join.
-pub fn halves<'a>(segments: &'a [Segment], structure: Option<&Structure>) -> Option<(&'a [Segment], &'a [Segment])> {
-    let long = segments.len() > 1 && segments.last().is_some_and(|last| last.end >= LONG);
-    (long && structure.is_none_or(|structure| structure.name == STRUCTURES[0].name)).then(|| segments.split_at(segments.len() / 2))
+/// The most of a silence, in seconds, that counts in how long a part is: it holds nothing to write, and a recording
+/// left on would be cut around each line heard since.
+const SILENCE: f64 = 60.0;
+
+/// The parts a meeting's minutes are asked in, by its lines, in order: the fewest that each last less than [`LONG`], of
+/// equal time, a line in the part it starts in — one may end a line later —, a part without a line left out. One, asked
+/// once. Only v4's sections and `general`'s: another structure's have no one summary to join.
+pub fn parts<'a>(segments: &'a [Segment], structure: Option<&Structure>) -> Vec<&'a [Segment]> {
+    if structure.is_some_and(|structure| structure.name != STRUCTURES[0].name) {
+        return vec![segments];
+    }
+    // When each line starts, two said at once counted once and a silence for SILENCE at most.
+    let mut starts = Vec::new();
+    let (mut lasted, mut heard) = (0.0, segments.first().map_or(0.0, |first| first.start));
+    for segment in segments {
+        lasted += (segment.start - heard).clamp(0.0, SILENCE);
+        starts.push(lasted);
+        lasted += (segment.end - segment.start.max(heard)).max(0.0);
+        heard = heard.max(segment.end);
+    }
+    let count = (lasted / LONG).floor() + 1.0;
+    // A last line said wholly during another starts at the very end: it is the last part's.
+    let part = |line: usize| (starts[line] * count / lasted).min(count - 1.0) as usize;
+    let mut parts = Vec::new();
+    let mut from = 0;
+    for line in 1..segments.len() {
+        if part(line) != part(line - 1) {
+            parts.push(&segments[from..line]);
+            from = line;
+        }
+    }
+    parts.push(&segments[from..]);
+    parts
 }
 
 /// The minutes of one half, accepted: each section's title as it is written, and its content.
