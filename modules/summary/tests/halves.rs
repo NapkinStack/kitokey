@@ -320,25 +320,34 @@ fn a_silence_adds_no_part() {
     }
 }
 
-/// Both sides heard at once for 20 minutes are 20 minutes, not 40.
+/// Both sides heard at once for 20 minutes are 20 minutes, not 40; and a word said during the other's line ends
+/// before it: what is left of that line is no silence.
 #[test]
 fn two_sides_at_once_are_counted_once() {
-    let folder = tempfile::tempdir().unwrap();
-    let mut text = format!(
-        "{}\n",
-        json!({ "type": "header", "contract": "transcript/v1", "engine": "e", "model": "m", "language": "fr", "context": null })
-    );
-    for n in 0..100 {
-        for speaker in ["me", "others"] {
-            let line = json!({ "type": "segment", "speaker": speaker, "start": n * 12, "end": n * 12 + 12, "text": "On avance." });
-            text.push_str(&format!("{line}\n"));
+    // When the other side starts and ends within each line of 12 seconds.
+    for (from, to) in [(0, 12), (1, 2)] {
+        let folder = tempfile::tempdir().unwrap();
+        let mut text = format!(
+            "{}\n",
+            json!({ "type": "header", "contract": "transcript/v1", "engine": "e", "model": "m", "language": "fr", "context": null })
+        );
+        for n in 0..100 {
+            for (speaker, start, end) in [("me", 0, 12), ("others", from, to)] {
+                let line =
+                    json!({ "type": "segment", "speaker": speaker, "start": n * 12 + start, "end": n * 12 + end, "text": "On avance." });
+                text.push_str(&format!("{line}\n"));
+            }
         }
+        fs::write(folder.path().join("transcript.jsonl"), text).unwrap();
+        let (address, received) = providing(whole(vec![minutes("La suite.", "- Avancer", "- On avance")]));
+        let output = run(folder.path(), &address, &[]);
+        assert!(
+            output.status.success(),
+            "the other side from {from} to {to} s: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(sent(&received).len(), 1, "the other side from {from} to {to} s");
     }
-    fs::write(folder.path().join("transcript.jsonl"), text).unwrap();
-    let (address, received) = providing(whole(vec![minutes("La suite.", "- Avancer", "- On avance")]));
-    let output = run(folder.path(), &address, &[]);
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    assert_eq!(sent(&received).len(), 1);
 }
 
 /// A joining in between fails as the last one does: nothing written, the minutes that were there kept.
