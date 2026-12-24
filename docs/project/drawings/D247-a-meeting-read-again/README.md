@@ -19,8 +19,8 @@ flowchart LR
     B["20, 21 · the banner<br/>after a problem, D265"] --> E
 ```
 
-**Legend** — each box is a group of pictures, by their numbers, with the deliverables of cycle 20 that build it; an arrow is
-the person's way from one to the next.
+**Legend** — each box is a group of pictures, by their numbers, with the deliverables of
+[cycle 20](../../cycles/20-kitokey-complete-for-the-stores.md) that build it; an arrow is the person's way from one to the next.
 
 | # | Screen | Pictures | What it settles |
 |---|---|---|---|
@@ -65,7 +65,7 @@ Two lists are part of the drawing: [the sentences that say nothing leaves](sente
 |---|---|
 | Voices, names, title, speed, D261's report, D250's removal | Accepted; the calendar and the details were asked again, richer, and the steps were asked |
 | Steps (D263), calendar and details (D264) | Accepted as they are, the light theme's orange included: a brown on pale amber, the warning colour the tokens already hold |
-| Error reports (D265), drawn again after the sending became automatic | Accepted |
+| Error reports (D265), drawn again after the sending became automatic ([PDR-0014](../../../pdr/0014-technical-error-reports-are-sent-by-default-until-the-person-turns-them-off.md)) | Accepted |
 | « Report a problem » (D269) | Accepted |
 
 **Read before building**
