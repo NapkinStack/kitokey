@@ -3,7 +3,8 @@
 #![cfg(unix)]
 
 use std::{
-    process::Command,
+    os::unix::process::ExitStatusExt as _,
+    process::{Command, ExitStatus},
     sync::{
         OnceLock,
         atomic::{AtomicU64, Ordering},
@@ -82,6 +83,10 @@ fn a_program_that_hangs_is_reported_once_and_goes_on() {
         assert_eq!(of(program), [], "{program}");
     }
     assert!(child.try_wait().unwrap().is_none(), "stopped for it");
+    // It goes on being watched: what ends it later is reported too.
+    hangs.hears("thread 'main' (7) panicked at src/step.rs:12:5:");
+    hangs.read(b"", ExitStatus::from_raw(101 << 8));
+    assert_eq!(of("hangs").last().unwrap().code, "panic");
     child.kill().unwrap();
     child.wait().unwrap();
 }
