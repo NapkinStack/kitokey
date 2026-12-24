@@ -1,10 +1,12 @@
 ---
 goal: "Kitokey is ready by itself: its own engines and default models with no gesture and no Ollama, one way to choose an engine everywhere, a first run of three screens, all built once to a mock-up the decider accepted, and builds testers install from the Microsoft Store and TestFlight"
-status: accepted          # on the decider's word of 2026-12-18; started by cycle 18's early closure, 2026-12-18 (C5)
+status: closed            # on the decider's word of 2026-12-18; started by cycle 18's early closure, 2026-12-18 (C5); closed early on 2026-12-24
 appetite_weeks: 2         # the framer's proposal, to confirm
 start: 2026-12-18         # cycle 18's early closure
 end: 2027-01-01           # start + appetite: the circuit breaker
 accepted_on: 2026-12-18   # the decider's word in their conversation with the coordinator; cycle 18's closure starts it
+outcome: shipped          # closed early, 8 days before its end: what is delivered ships; D140 and D242 deferred into cycle 20 under their ids
+ended_on: 2026-12-24
 deliverables:
   - id: D202
     title: "After a call, one tap gives the number of people who spoke, and the meeting's lines show « Voix 1 », « Voix 2 »"
@@ -258,7 +260,7 @@ deliverables:
   - id: D242
     title: "The minutes on this computer are written by Qwen3-4B, Gemma 4 12B or Gemma 4 26B-A4B, by the computer's memory"
     module: shell
-    state: ready          # entered 2026-12-22, decided by the decider: models of the latest generation, chosen for the users' computers; by the list alone, after D241; amended 2026-12-23, decided by the decider: quality is read in published benchmarks, 8 GB keeps Qwen3-4B, French and English both count, and Qwen3-14B stays as a choice
+    state: deferred       # at the closure, 2026-12-24: written, waiting for the decider's gestures; back in cycle 20 under its id, criteria and gestures unchanged
     acceptance:
       - "Given the signed list, when it is read, then its minutes models on this computer are Qwen3-4B, Gemma 4 12B QAT and Gemma 4 26B-A4B QAT, each recommended, and Qwen3-14B, the person's own choice, never recommended, without Qwen3-8B; each with the bytes and the SHA-256 of its table row in this cycle, an address that names its revision and never `main`, and its row's `memory`; the pull request changes no file of `src/` nor `ui/`; held by the registry's tests, which refuse a minutes model whose address names no revision, red on main today, and the sheet reading the diff"
       - "Given a computer that reports 8, 16, 24 or 32 GB, when « Recommended » is read, then it is Qwen3-4B at 8 GB, Gemma 4 12B at 16 and 24 GB, and Gemma 4 26B-A4B at 32 GB, never Qwen3-14B; given a model file the store signs but does not hold (HTTP 404), then it comes from Hugging Face and no screen says so; held by the shell's tests, the memory and the hosts stood in"
@@ -291,7 +293,7 @@ deliverables:
   - id: D246
     title: "Settings' menu and the window's sidebar are drawn as D218's boards draw them: the menu in a column on the left, « Record » and « Settings » in words"
     module: shell
-    state: ready          # entered 2026-12-22, decided by the decider: the mock-up is followed for the window's frame too; after D225, before the stores' last shots; amended 2026-12-24, decided by the decider: its fourth criterion, the stores' shots made once, becomes cycle 20's D258
+    state: accepted       # on its three criteria; entered 2026-12-22, decided by the decider: the mock-up is followed for the window's frame too; after D225, before the stores' last shots; amended 2026-12-24, decided by the decider: its fourth criterion, the stores' shots made once, becomes cycle 20's D258
     acceptance:
       - "Given Settings in a window 1,280 px wide, when it opens, then its tabs are a column on the left of the pane, in the order of D218's board 1, the open one marked as there; given the window at its smallest width, 420 px, they are a row above the pane and none is cut; every tab, field and sentence of today is still reached; held by the e2e, which reads their places at both widths, red on main today"
       - "Given the sidebar, when it is drawn, then its button says « Record » (« Enregistrer ») with a microphone, its search « Search meetings » (« Chercher une réunion »), and Settings is named in words at its foot; the space used and the bar's button, which the boards do not draw, stay; while a recording runs the button stops it, as today; held by the e2e and `tests/words.rs`, red on main today"
@@ -937,20 +939,12 @@ Runtime built from their sources.
 
 ## Closure
 
-**Prepared on 2026-12-24, not closed yet**: the cycle stays `accepted` until D242 and #1870 are merged. Closed early, with the
-outcome **shipped**, under the decider's standing decision of 2026-10-29 that dates are estimates. The decider's approval of this
-pull request is their word for it.
+**Closed early, 2026-12-24**, 8 days before its end, with the outcome **shipped**, under the decider's standing decision of
+2026-10-29 that dates are estimates. What is left waits for gestures and for Apple, while cycle 20's lots are ready and wait for
+this closure. The decider's approval of this pull request is their word for it.
 
-**To write on the day it closes**, unknown today:
-
-- [ ] D242: its record, then its state and its row below
-- [ ] D246: its record on its three criteria, then its state and its row below
-- [ ] #1870: the pull request that corrects it, and the version it is released in
-- [ ] `status`, `outcome`, `ended_on`; cycle 20's `status`, `start` and `end`
-- [ ] The sorting of the open issues, read again if one is opened or closed until then
-- [ ] The decisions due that day, by `nstack plan`: ADR-0014 and ADR-0020 are due on **2026-12-31**, if the cycle closes on that day or later
-
-**Delivered and accepted (31 of 34 on 2026-12-24)**, from their records (`nstack deliver --write-states`). Each line says only
+**Accepted (32 of 34)**: 31 from their records (`nstack deliver --write-states`), and D246 on the three criteria it keeps, without
+a record: its two pull requests said it stayed open for its fourth. Each line says only
 what the pull requests said was not proven; « a real Mac or Windows » means that nobody has looked at that screen there.
 
 | | Deliverable | Its pull requests | Not proven |
@@ -976,21 +970,23 @@ what the pull requests said was not proven; « a real Mac or Windows » means th
 | D241 | A model changed by the list alone | #1855 (criteria 1 to 3), #1863 (4 to 6) | A real model run with an entry's own settings |
 | D243 | Qwen3's settings for Qwen3 alone | #1839 | Qwen3.5 was not run |
 | D245 | The voices' program in every package | #1858 | The voices told in the Mac's sandbox and from the installed MSIX; Copr's builders |
-| D242 | The minutes' models of the latest generation | *to write* | *to write* |
-| D246 | Settings' menu, the sidebar | #1855, #1865 | *to write*; #1876, found on 2026-12-24, is open |
+| D246 | Settings' menu, the sidebar: criteria 1 to 3 | #1855, #1865, #1879 (#1876) | A real Mac or Windows |
 
-**D241's record is to be corrected before the closure**: it names #1863 for its six criteria, and #1855 held the first three. The
-table above is right.
+**D241's record names #1863 for its six criteria**; #1855 held the first three. The record is not rewritten once made: the table
+above is right.
 
-**Deferred (1)**: D140, back in cycle 20 under its id, its criteria unchanged.
+**Deferred (2)**, both back in cycle 20 under their ids, their criteria unchanged: D140, which waits for Apple's account, and
+D242, written, whose list waits for the decider's gestures; it is merged first there.
 
 **Amended (1)**: D246. Its fourth criterion is cycle 20's D258.
 
 **The trials still owed by a person**, unless answered before the closure; none holds cycle 20: D202, a real call of three or
-more people; D239, a real service for the voices; D242, a 32 GB computer for Gemma 4 26B-A4B; D229 and D231, the testers' real
+more people; D239, a real service for the voices; D229 and D231, the testers' real
 call and the bar's place, on Windows (#482) and on a Mac (#426).
 
 **The open issues**, sorted before cycle 20 was framed: none to close. Those kept are in cycle 20's deliverables or in its *Later*.
+
+**Found and corrected before the closure**: the .deb built without the signing worker's address (#1870), by #1879, in version 1.1.1.
 
 **Success criteria moved**: none recorded.
 
@@ -1001,4 +997,5 @@ two others: settled on 2026-12-24.
 **Decisions amended with this closure**: PDR-0011, decision 5 (a name proposed by Kitokey, confirmed by the person); ADR-0023,
 the voices' threshold without its limit on the processor's time.
 
-**Documents brought current:** *to complete at the closure*. Cycle 20's file, PDR-0011 and ADR-0023, by this pull request.
+**Documents brought current:** cycle 20's file, PDR-0011 and ADR-0023, by this pull request. The documents that name the minutes'
+models follow D242, in cycle 20.

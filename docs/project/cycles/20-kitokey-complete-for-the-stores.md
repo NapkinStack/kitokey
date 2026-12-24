@@ -1,11 +1,20 @@
 ---
 goal: "Everything the stores' listing shows is finished, and Kitokey is there: a meeting's page helps to read it again (its voices, their names, its title, its dates), an online service can be chosen for one meeting alone, the screenshots are made once, a technical error can be told to us through an address of our own, and testers on the Mac install from TestFlight"
-status: proposed          # accepted by the decider on 2026-12-24; cycle 19's closure starts it (C5)
+status: accepted          # accepted by the decider on 2026-12-24; started by cycle 19's early closure, 2026-12-24 (C5)
 appetite_weeks: 4         # two weeks at first, then three; four at most, with every deliverable, decided by the decider, 2026-12-24
-start: 2026-12-24         # moves to the day cycle 19 is closed
-end: 2027-01-21           # start + appetite: the circuit breaker; moves with the start
+start: 2026-12-24         # cycle 19's early closure
+end: 2027-01-21           # start + appetite: the circuit breaker
 accepted_on: 2026-12-24   # the decider accepted the proposal, its appetite, its lots and the framer's three recommendations, in their conversation with the coordinator
 deliverables:
+  - id: D242
+    title: "The minutes on this computer are written by Qwen3-4B, Gemma 4 12B or Gemma 4 26B-A4B, by the computer's memory"
+    module: shell
+    state: ready          # back from cycle 19 (deferred at its closure) under its id, criteria unchanged: « this cycle » in them is cycle 19, whose notes hold the tables; first in the order of the merges
+    acceptance:
+      - "Given the signed list, when it is read, then its minutes models on this computer are Qwen3-4B, Gemma 4 12B QAT and Gemma 4 26B-A4B QAT, each recommended, and Qwen3-14B, the person's own choice, never recommended, without Qwen3-8B; each with the bytes and the SHA-256 of its table row in this cycle, an address that names its revision and never `main`, and its row's `memory`; the pull request changes no file of `src/` nor `ui/`; held by the registry's tests, which refuse a minutes model whose address names no revision, red on main today, and the sheet reading the diff"
+      - "Given a computer that reports 8, 16, 24 or 32 GB, when « Recommended » is read, then it is Qwen3-4B at 8 GB, Gemma 4 12B at 16 and 24 GB, and Gemma 4 26B-A4B at 32 GB, never Qwen3-14B; given a model file the store signs but does not hold (HTTP 404), then it comes from Hugging Face and no screen says so; held by the shell's tests, the memory and the hosts stood in"
+      - "Given the pull request, when it is read, then a table gives, for each model of the list and each it replaces, what published benchmarks say of its summaries, in French and in English, each figure with its source and date, and names each model a benchmark does not hold; and it shows each new model compatible with the llama.cpp `kitokey-llm` ships, read at the source at that build: the file is published for llama.cpp by the model's publisher, the engine knows its architecture, its loader expects every tensor of the exact file and finds every one it requires, and the engine reads its conversation template and the options the list gives; given the invented meeting `modules/platform/bench/meeting.txt` as a transcript, when `kitokey-llm` is started with Gemma 4 12B and `kitokey-summary` asks it once, then complete minutes in the form of `minutes/v4` are written, neither their quality nor the time taken judged; an engine that refuses the file, or minutes left incomplete, keeps a model out; a computer short of memory never does; Gemma 4 26B-A4B is said « not run here », with what the 12B does not prove; held by the sheet, read before the list is signed"
+      - "Given the merge, when the documents that name the minutes' model are read, then ADR-0020 carries the amendment said in this cycle's notes, the stores' listings, `docs/support.md` and `modules/install/README.md` say the new models and sizes, and the licences « À propos » opens name the new models' licence, Apache-2.0; held by the sheet's scenario that reads them"
   - id: D247
     title: "Spike: how does a meeting's page look when it helps to read the meeting again, before it is built?"
     module: null
@@ -242,6 +251,7 @@ meeting, until the person turns that sending off.
 ```mermaid
 flowchart LR
     Z["0 · Drawings<br/>D247"]:::free -.-> G
+    M["M · The minutes' models<br/>D242"]:::shell --> B
     A["A · Transcription<br/>D248"]:::free --> T
     A --> B["B · Services<br/>D250, D251"]:::shell
     B --> G["G · Errors seen<br/>D261, then D268"]:::shell
@@ -268,11 +278,13 @@ be merged before · dotted: the decider's answer to the boards, given on
 One lot, one pull request, one sheet, one module; lot C is two, a contract being merged before what uses it, and a lot that
 passes the limit is cut in two or three. Sizes are written lines, added and removed, generated files apart. *First estimate* is
 the framer's. *Now* is **measured** where the code is written, on 2026-12-24, and elsewhere the estimate times 1.8, the ratio
-measured on lots A (1.7) and B (1.8, on its first estimate); T and G passed theirs by far more.
+measured on lots A (1.7) and B (1.8, on its first estimate); T and G passed theirs by far more. **Lot M goes first**: cycle 19's D242, in
+its own pull request, written there.
 
 | Lot | Deliverables | Module | First estimate | Now | Pull requests | Main risk |
 |---|---|---|---|---|---|---|
 | 0 | D247 | none | drawings | drawn, accepted | 1 | None left |
+| M | D242 | shell | 350, in cycle 19 | **338** | 1 | The decider's gestures: the list is signed after them |
 | A | D248 | transcription | 200 | **344** | 1 | No real call without the decider's key; the bench's workflow is a path the decider approves |
 | B | D250, D251 | shell | 1,100 | **2,021** | 1 | What may leave the computer: nothing without a gesture; over the limit, accepted as one pull request by the decider (2026-12-24) |
 | C | D252, then D253 | contracts, then summary | 150, then 500 | about 1,200 | 2 | A right name on the wrong voice: hence the line shown |
@@ -294,28 +306,33 @@ is read again stays the limit: 1,500 lines and 60 files. Lot B passes it at 2,02
 in 41 files, #1756 already out of it (*Later*): on 2026-12-24 the decider accepted it as one pull request at that size. It
 carries the `over-budget` label, and its description the reason and this decision.
 
-**Whole end-to-end runs: ten**, one for each of the shell's pull requests: B, three for G, two each for S, D and F. A, C, E, H and
+**Whole end-to-end runs: eleven**, one for each of the shell's pull requests: M, B, three for G, two each for S, D and F. A, C, E, H and
 T need none.
 
 **The appetite, counted again on 2026-12-24 with the sizes measured**:
 
 | | First plan | After D263 to D269 came in | Now |
 |---|---|---|---|
-| Written lines | 4,450 | about 9,700 | about 17,800 |
-| Of which the shell, one pull request after the other | 3,000 | about 7,400 | about 12,600 |
-| Whole end-to-end runs | 2 | 5 | 10 |
+| Written lines | 4,450 | about 9,700 | about 18,150 |
+| Of which the shell, one pull request after the other | 3,000 | about 7,400 | about 12,950 |
+| Whole end-to-end runs | 2 | 5 | 11 |
 
-What binds is the chain B, G1, G2, G3, S, D, F, then the shots. Of its 12,600 lines, 3,900 are written; 8,700 are not. At the
+What binds is the chain M, B, G1, G2, G3, S, D, F, then the shots. Of its 12,950 lines, about 4,250 are written; 8,700 are not. At the
 rate this plan assumes, two to three days for 1,400 lines, those take 12 to 19 days *(an assumption: no lot of the cycle is
-merged yet)*. Two days merge B and G1, two more make the shots: the end comes between the seventeenth and the twenty-third
-day of twenty-eight. The count starts when the pull requests may be opened, which waits for version 1.1.1, then D242.
+merged yet)*. Two days merge M, B and G1, two more make the shots: the end comes between the seventeenth and the twenty-third
+day of twenty-eight. The count starts at cycle 19's closure, 2026-12-24.
 
 **Decided by the decider on 2026-12-24, on the sizes measured: every deliverable is kept, D257, D260 and D264 included, with no
 date to put any of them back.** 2027-01-21 is a limit, not a target: the cycle closes as soon as everything is delivered. Set
-aside: 2027-01-14 with these three written last and cut if lot S was late, and cutting them at once. Should cycle 19 close on
-another day than 2026-12-24, the end moves with the start.
+aside: 2027-01-14 with these three written last and cut if lot S was late, and cutting them at once.
 
 ## Deliverables
+
+### D242
+
+Back from cycle 19, where its notes stay: [the four models, their files, their memory and the published
+benchmarks](19-kitokey-ready-by-itself.md#d241-d242-d243). It is written, and goes first because the version that carries
+D241 is out: nothing else holds it but the decider's gestures (*What needs a person*).
 
 ### D247
 
@@ -500,7 +517,7 @@ selling on the Mac waits for the trial (D139), first in the next cycle. D259 and
 ## The models read against the market
 
 Rule 1 of [the framing's rules](../rules/framing.md), read on 2026-12-24 against D242's tables in
-[cycle 19](19-kitokey-ready-by-itself.md#d241-d242-d243). **The signed list does not change.**
+[cycle 19](19-kitokey-ready-by-itself.md#d241-d242-d243). **The signed list changes by D242 alone.**
 
 | Step | What was read | What follows |
 |---|---|---|
@@ -523,6 +540,8 @@ Sources, read 2026-12-24: [1] [transcribe.cpp's README at v0.6.0](https://github
 | Deliverable | Who | The literal gesture |
 |---|---|---|
 | this cycle | the decider | approve, on the forge, the pull request that closes cycle 19 and starts this one; it also accepts PDR-0014, which supersedes PDR-0003 for technical error reports, and amends PDR-0011, ADR-0007, ADR-0023, the charter and rule 1 of `rules/security.md` |
+| D242 | the decider | once a release carries D241 and the pull request shows the benchmarks' table, each new model's compatibility and the 12B's run, in this order: (1) in the signing worker, take the `Qwen3-` files off its list of files, Qwen3-4B's and Qwen3-14B's too: Hugging Face serves them; (2) in Cloudflare, *R2* → `kitokey-models`, delete those files, before anything is added; (3) upload `gemma-4-12b-it-qat-q4_0.gguf` alone, with the upload script the coordinator hands you; (4) add that name to the worker's list; (5) in your own terminal, at the pull request's head: `minisign -Sm modules/shell/registry/models.json -s ~/.minisign/kitokey-models.key`, and give the coordinator the `.minisig` file. Between (1) and (4), Hugging Face serves what is asked |
+| D242 | a tester with a computer of 32 GB | after the list is signed: in *Settings* → *Engines* → *Minutes*, take Gemma 4 26B-A4B, write the minutes of a meeting, and say to the coordinator whether they came whole |
 | D247 | the decider | approve, on the forge, the drawing's pull request: it records the answers of 2026-12-24, every board accepted |
 | D266 | the decider | say « publie » for the site once the relay is merged; before a version is given the address: choose the server, then in Cloudflare, *Workers & Pages* → the site's project → *Settings*, give the relay the setting its pull request names, and approve the privacy policy that names that server |
 | D248, D251 | the decider | once both are in a test build: *Settings* → *Engines* → *Transcription* → « Online service or your server », choose Mistral, paste your key, read the warning and accept it; transcribe a meeting whose people agreed, and say to the coordinator whether the lines carry their times |
@@ -542,6 +561,7 @@ None of these is a deliverable; the cycle does not wait for them.
 |---|---|---|---|
 | The shell's lots go at the slowest pace assumed | the team | the end: the twenty-third day of twenty-eight, five left (*Lots*) | 2027-01-21 |
 | Apple's validation of the developer account | Apple | D140's upload; the rest of lot E goes on | none given; D140 deferred again if not by the cycle's tenth day |
+| D242's gestures come late | the decider | D242 alone: the lots behind it then go first *(framer, to confirm)* | none |
 | Lot B is late | the team | G, S, D and F, which follow it | the cycle's fourth day |
 | No server is chosen | the decider | nothing: Kitokey ships with no address, and the last report is copied from Settings | none |
 | Few names are said aloud in a meeting | — | nothing: a voice without a name stays « Voice 1 » | none |
@@ -551,12 +571,13 @@ None of these is a deliverable; the cycle does not wait for them.
 
 The Mac App Store's sale and its trial (D139); a name proposed by an online service, from a calendar or from a call's
 platform; a voice remembered from one meeting to the next (#1230); a new transcription or voices engine built; a change of
-the signed list of models.
+the signed list of models other than D242's.
 
 ## Later
 
 - **D139, the Mac App Store's trial: first in cycle 21**, before the paid release on macOS.
 - #1578, one way to write durations, and #1326, « Show » after an export: left lot D for D260.
+- #1884, a slow export ended at 60 s and a slow Notion send at 45 s: found on 2026-12-24, for a lot of the shell's to name.
 - #1866 (*ring* deprecated, four modules) and #1155 (dependencies audited, six modules): one lot of dependencies.
 - #1437, what is left of the long meetings' tasks since #1864 and #1873.
 - #1215, a meeting left as WAV; #1454, the search heard by a screen reader on Linux; #1798, an 8 GB computer.
