@@ -278,6 +278,135 @@ fn with_no_voice_to_ask_about_nothing_is_sent_and_no_name_is_proposed() {
     assert_eq!(failed(&output), ("transcript.no_speech".into(), vec![]));
 }
 
+/// `voices/v1`'s own examples: what the voices step writes, never a form made here.
+const TOLD: &str = include_str!("../../../contracts/voices/v1/examples/told.json");
+const NUMBER_KEPT: &str = include_str!("../../../contracts/voices/v1/examples/number-kept.json");
+
+/// The meeting `TOLD` was made on, as a transcript is written: no voice told in it, its `complete` line's `made`.
+/// `changed` alters its lines: the header, `me` at 1.0, `others` at 0.0, 3.4, 9.1 and 12.0 — the last not in `TOLD` —, `complete`.
+fn told_apart(voices: &str, changed: impl Fn(&mut Vec<Value>)) -> tempfile::TempDir {
+    let folder = meeting(&[
+        ("local", None, 1.0, "Bonjour Claire."),
+        ("remote", None, 0.0, "Bonjour à tous."),
+        ("remote", None, 3.4, "Ici Hugo."),
+        ("remote", None, 9.1, "Le budget est voté."),
+        ("remote", None, 12.0, "À demain."),
+    ]);
+    let path = folder.path().join("transcript.jsonl");
+    let text = fs::read_to_string(&path).unwrap();
+    let mut lines: Vec<Value> = text.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    let made = serde_json::from_str::<Value>(TOLD).unwrap()["aligned_on"].clone();
+    lines.push(json!({ "type": "complete", "duration": 14.0, "made": made }));
+    changed(&mut lines);
+    let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
+    fs::write(path, text).unwrap();
+    fs::write(folder.path().join("voices.json"), voices).unwrap();
+    folder
+}
+
+/// The transcript's lines as the model is sent them; none, when nothing is sent.
+fn lines_sent(folder: &Path) -> Option<String> {
+    let (address, received) = provider("200 OK", answering(&naming(json!([])), "stop"));
+    assert_eq!(proposed(&run(folder, &address)), json!({}));
+    let body = sent(&received).pop()?;
+    Some(asked(&body).rsplit_once("Transcript:\n").unwrap().1.to_string())
+}
+
+#[test]
+fn the_voices_the_step_told_in_voices_json_are_asked_about() {
+    let folder = told_apart(TOLD, |_| ());
+    let answer = json!([
+        { "line": 2, "name": "Claire", "voice": "V1" },
+        { "line": 3, "name": "Hugo", "voice": "V2" },
+    ]);
+    let hugo = json!({ "name": "Hugo", "line": { "speaker": "others", "start": 3.4 } });
+    assert_eq!(
+        named(folder.path(), answer.clone()),
+        json!({ "remote/1": { "name": "Claire", "line": { "speaker": "me", "start": 1.0 } }, "remote/2": hugo })
+    );
+    assert_eq!(
+        lines_sent(folder.path()).unwrap(),
+        "1. V1: Bonjour à tous.\n2. ?: Bonjour Claire.\n3. V2: Ici Hugo.\n4. V1: Le budget est voté.\n5. ?: À demain.\n"
+    );
+    // A voice told there and named by the person is not asked about.
+    fs::write(folder.path().join("speakers.json"), r#"{"voices":{"remote/1":"Claire"}}"#).unwrap();
+    assert_eq!(named(folder.path(), answer), json!({ "remote/2": hugo }));
+}
+
+#[test]
+fn a_person_s_word_comes_before_voices_json_which_comes_before_the_transcript_s_own_voice() {
+    let given = "2026-12-15T11:00:00+01:00";
+    let folder = told_apart(TOLD, |lines| {
+        // `others` at 0.0 given a person's label, at 3.4 said not known; at 9.1 and 12.0 a voice of the producer's.
+        lines[2]["voice"] = json!("#a");
+        lines[2]["given"] = json!(given);
+        lines[3]["given"] = json!(given);
+        lines[4]["voice"] = json!("7");
+        lines[5]["voice"] = json!("7");
+    });
+    let answer = json!([{ "line": 2, "name": "Claire", "voice": "V1" }, { "line": 3, "name": "Hugo", "voice": "V2" }, { "line": 3, "name": "Hugo", "voice": "V3" }]);
+    assert_eq!(
+        lines_sent(folder.path()).unwrap(),
+        "1. V1: Bonjour à tous.\n2. ?: Bonjour Claire.\n3. ?: Ici Hugo.\n4. V2: Le budget est voté.\n5. V3: À demain.\n"
+    );
+    let voices = named(folder.path(), answer);
+    assert_eq!(
+        voices.as_object().unwrap().keys().collect::<Vec<_>>(),
+        ["remote/#a", "remote/1", "remote/7"]
+    );
+}
+
+#[test]
+fn a_voices_json_not_of_this_transcript_or_not_one_tells_no_voice() {
+    let without_made = told_apart(TOLD, |lines| {
+        lines.last_mut().unwrap().as_object_mut().unwrap().remove("made");
+    });
+    let not_complete = told_apart(TOLD, |lines| {
+        lines.pop();
+    });
+    let made_again = told_apart(TOLD, |lines| lines.last_mut().unwrap()["made"] = json!("2026-12-15T10:42:08+01:00"));
+    let changed = |change: &dyn Fn(&mut Value)| {
+        let mut voices: Value = serde_json::from_str(TOLD).unwrap();
+        change(&mut voices);
+        told_apart(&voices.to_string(), |_| ())
+    };
+    let folders = [
+        ("no made", without_made),
+        ("not complete", not_complete),
+        ("made again", made_again),
+        ("no made on either side", {
+            let folder = changed(&|voices| voices["aligned_on"] = Value::Null);
+            let path = folder.path().join("transcript.jsonl");
+            let text = fs::read_to_string(&path).unwrap().replace("\"made\"", "\"other\"");
+            fs::write(path, text).unwrap();
+            folder
+        }),
+        ("the number alone", told_apart(NUMBER_KEPT, |_| ())),
+        ("not JSON", told_apart("{", |_| ())),
+        ("another contract", changed(&|voices| voices["contract"] = json!("voices/v2"))),
+        (
+            "the microphone's track",
+            changed(&|voices| {
+                voices["told"] = json!([{ "track": "local", "start": 1.0, "voice": "1" }]);
+            }),
+        ),
+        (
+            "no label of a producer's",
+            changed(&|voices| {
+                voices["told"] = json!([
+                    { "track": "remote", "start": 0.0, "voice": "#1" },
+                    { "track": "remote", "start": 3.4, "voice": "01" },
+                    { "track": "remote", "start": 9.1, "voice": "" },
+                    { "track": "remote", "start": 12.0, "voice": "1a" },
+                ]);
+            }),
+        ),
+    ];
+    for (which, folder) in folders {
+        assert_eq!(lines_sent(folder.path()), None, "{which}");
+    }
+}
+
 #[test]
 fn a_provider_elsewhere_is_refused_before_the_meeting_is_read() {
     for address in [
