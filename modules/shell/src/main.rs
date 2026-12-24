@@ -40,7 +40,9 @@ use kitokey_shell::microphone;
 use kitokey_shell::{
     autostart, canvas,
     confidential::{self, Left, What},
-    context, correction, dates, desktop, engines, example, exporting, folders, formats, keys,
+    context, correction, dates, desktop, engines,
+    errors::Watch,
+    example, exporting, folders, formats, keys,
     licence::{self, Licence},
     llm, log,
     meeting::{self, Read, Transcript},

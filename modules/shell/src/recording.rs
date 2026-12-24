@@ -15,6 +15,11 @@ use std::{
 use serde_json::Value;
 use tracing::{error, info, warn};
 
+use crate::errors::Watch;
+
+/// The program that records, as its package names it.
+pub(crate) const PROGRAM: &str = "kitokey-capture";
+
 /// One of a session's two sources.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
@@ -258,12 +263,14 @@ const LISTED_WITHIN: Duration = Duration::from_secs(5);
 /// The microphones the system offers by name, as the program lists them (`recording/v1`); none, nothing
 /// to choose from. It reads the system and opens nothing. One that fails, or does not answer, is an error.
 pub fn microphones(program: &Path) -> io::Result<Vec<Listed>> {
+    let watch = Watch::of(PROGRAM, None);
     let mut asked = crate::background::command(program)
         .arg("microphones")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()?;
+        .stderr(Stdio::piped())
+        .spawn()
+        .inspect_err(|error| watch.not_started(error))?;
     let given = Instant::now();
     let done = loop {
         if let Some(status) = asked.try_wait()? {
@@ -276,6 +283,9 @@ pub fn microphones(program: &Path) -> io::Result<Vec<Listed>> {
         }
         thread::sleep(Duration::from_millis(10));
     };
+    let mut errors = Vec::new();
+    let _ = asked.stderr.take().map(|mut said| said.read_to_end(&mut errors));
+    watch.read(&errors, done);
     if !done.success() {
         return Err(io::Error::other("the program could not list the microphones"));
     }
@@ -304,7 +314,13 @@ pub struct Recording {
 /// How the shell holds the program that records.
 enum Held {
     /// Started here: its input and output are this shell's.
-    Started { program: Child, input: ChildStdin },
+    Started {
+        program: Child,
+        input: ChildStdin,
+        watch: Watch,
+        /// Its error stream was read to its end.
+        errors_read: Receiver<()>,
+    },
     /// Found running, started by a Kitokey ended since: only a signal reaches it (#773).
     Found(Kept),
 }
@@ -318,6 +334,7 @@ impl Recording {
         let (trace, making) = crate::log::making();
         let _making = making.enter();
         info!("shell.recording");
+        let watch = Watch::of(PROGRAM, None);
         let mut program = crate::background::command(program)
             .arg("record")
             .arg(sessions)
@@ -327,6 +344,7 @@ impl Recording {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
+            .inspect_err(|error| watch.not_started(error))
             .inspect_err(|error| error!(detail = %error, "shell.recording_failed"))?;
         let (input, output, errors) = (program.stdin.take(), program.stdout.take(), program.stderr.take());
         let (Some(input), Some(output), Some(errors)) = (input, output, errors) else {
@@ -334,7 +352,12 @@ impl Recording {
         };
         // Its error stream is read as it comes, so that it never fills: the last sentence is
         // what it says of a failure.
-        let complaint = thread::spawn(move || lines(errors).filter(|line| !line.trim().is_empty()).last().unwrap_or_default());
+        let (heard, (all_read, errors_read)) = (watch.clone(), mpsc::channel());
+        let complaint = thread::spawn(move || {
+            let said = lines(errors).filter(|line| !heard.hears(line) && !line.trim().is_empty()).last();
+            let _ = all_read.send(());
+            said.unwrap_or_default()
+        });
         let (tell, said) = mpsc::channel();
         let (making, sessions) = (making.clone(), sessions.to_path_buf());
         thread::spawn(move || {
@@ -367,7 +390,12 @@ impl Recording {
         });
         Ok((
             Self {
-                held: Held::Started { program, input },
+                held: Held::Started {
+                    program,
+                    input,
+                    watch,
+                    errors_read,
+                },
             },
             said,
         ))
@@ -408,8 +436,16 @@ impl Recording {
     /// Waits for the program to end, so that nothing of it is left in the system's table of
     /// programs: for whoever heard its output close. One found running is not this shell's to wait for.
     pub fn wait(self) {
-        if let Held::Started { mut program, .. } = self.held {
-            let _ = program.wait();
+        if let Held::Started {
+            mut program,
+            watch,
+            errors_read,
+            ..
+        } = self.held
+            && let Ok(status) = program.wait()
+        {
+            let _ = errors_read.recv_timeout(Duration::from_secs(1));
+            watch.ended(status);
         }
     }
 

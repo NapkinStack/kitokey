@@ -26,6 +26,7 @@ use tracing::{error, info};
 
 use crate::{
     confidential, correction,
+    errors::Watch,
     model::{self, Published},
     providers,
     registry::Voices,
@@ -592,13 +593,13 @@ impl Steps {
         }
         let mut command = crate::background::command(&self.program);
         command.arg(folder).env_remove("KITOKEY_PROVIDER_KEY");
-        let (host, service) = match teller {
+        let (host, service, model) = match teller {
             Teller::Here(model) => {
                 command.arg("--segmentation").arg(&model.segmentation);
                 command.arg("--embedding").arg(&model.embedding);
                 command.arg("--threshold").arg(model.threshold.to_string());
                 info!(session = %named(folder), model = %named(&model.embedding), "shell.voices");
-                (None, None)
+                (None, None, named(&model.embedding))
             }
             Teller::Service(service) => {
                 command.args(["--provider", &service.provider, "--model", &service.model]);
@@ -607,7 +608,7 @@ impl Steps {
                 }
                 let host = providers::host(&service.provider).unwrap_or_default();
                 info!(session = %named(folder), host, model = service.model, key = service.key.is_some(), "shell.voices");
-                (Some(host), Some(service.provider.clone()))
+                (Some(host), Some(service.provider.clone()), service.model.clone())
             }
         };
         // The gesture counts once: after a failure, nothing is sent again without another.
@@ -615,11 +616,14 @@ impl Steps {
         self.failed.lock().unwrap().remove(folder);
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let watch = Watch::of(PROGRAM, Some(&model));
+        let heard = watch.clone();
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
+            .inspect_err(|error| watch.not_started(error))
             .inspect_err(|error| error!(detail = %error, "shell.voices_failed"))?;
         let (Some(output), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
             return Err(io::Error::other("the voices step could not be listened to"));
@@ -640,7 +644,7 @@ impl Steps {
             let _ = read.send(());
         });
         thread::spawn(move || {
-            last_line(errors, &said);
+            last_line(errors, &said, &heard);
             let _ = done.send(());
         });
         let run = Run {
@@ -664,6 +668,10 @@ impl Steps {
             let until = Instant::now() + Duration::from_secs(1);
             for _ in 0..2 {
                 let _ = all_read.recv_timeout(until.saturating_duration_since(Instant::now()));
+            }
+            match status {
+                Some(status) if !stopped.load(Ordering::SeqCst) => watch.ended(status),
+                _ => watch.stopped(),
             }
             let made = status.is_some_and(|status| status.success()) && kept_file(&folder).is_some_and(|kept| kept["made"].is_string());
             let ended = if stopped.load(Ordering::SeqCst) {

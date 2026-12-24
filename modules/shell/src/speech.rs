@@ -43,12 +43,14 @@ pub fn install(program: &Path, language: &str) -> Result<(), String> {
 
 /// The program run with `args`, its output once it ended well — or its own sentence.
 fn run(program: &Path, args: &[&str], within: Duration) -> Result<String, String> {
+    let watch = crate::errors::Watch::of("kitokey-speech", None);
     let mut child = crate::background::command(program)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
+        .inspect_err(|error| watch.not_started(error))
         .map_err(|error| format!("{} could not be started ({error})", program.display()))?;
     let given = Instant::now();
     let status = loop {
@@ -70,10 +72,11 @@ fn run(program: &Path, args: &[&str], within: Duration) -> Result<String, String
         text
     };
     let out = read(child.stdout.as_mut().map(|out| out as &mut dyn std::io::Read));
+    let err = read(child.stderr.as_mut().map(|err| err as &mut dyn std::io::Read));
+    let err = watch.read(err.as_bytes(), status);
     if status.success() {
         return Ok(out);
     }
-    let err = read(child.stderr.as_mut().map(|err| err as &mut dyn std::io::Read));
     let said = err.lines().next().unwrap_or("it ended without saying why");
     Err(said.trim_start_matches("kitokey-speech: ").to_string())
 }
