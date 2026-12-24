@@ -7,6 +7,7 @@ it is asked whether a model answers: one line of text per event, for whoever sta
 flowchart LR
     S["shell — or a script,<br/>a terminal"]:::consumer -->|"starts: kitokey-summary <session-folder> --provider <address> --model <name> [--structure <name> | --format <file>]"| M["summary"]:::producer
     S -->|"or: kitokey-summary --test --provider <address> --model <name>"| M
+    S -->|"or: kitokey-summary --names <session-folder> --provider <address> --model <name>"| M
     S -.->|"its environment: KITOKEY_PROVIDER_KEY, when the provider wants a key; KITOKEY_TRACE, its log's id"| M
     M -->|"its output: one JSON object per line"| S
     M -.->|"its error stream: one sentence, when it fails"| S
@@ -51,6 +52,12 @@ order of the events, and what each means, are said here and nowhere else.
   and the error stream says so. The six structures keep their names: a format never takes one.
 - **A test**: `kitokey-summary --test --provider <address> --model <name>`, the options in either
   order. It sends one sentence of its own — nothing of a meeting — and writes nothing.
+- **Names proposed** (D252): `kitokey-summary --names <session-folder> --provider <address> --model <name>`, the
+  options in either order. It reads the folder's `transcript.jsonl` and its `speakers.json`, asks who is called what, and
+  answers `proposed`. It writes nothing in the folder: a name is the person's to give (PDR-0011, decision 5). The
+  address must be one of this computer: any other is refused as `settings.invalid`, and nothing is sent. A voice
+  `speakers.json` names is not asked about; with no voice left to ask about, `proposed` is the only line, and nothing is
+  sent.
 - **The key**, when the provider wants one, is in its environment as `KITOKEY_PROVIDER_KEY`,
   never in its arguments. It is sent to the provider's host and written nowhere: not on the
   output, not on the error stream, not in the minutes.
@@ -66,10 +73,11 @@ order of the events, and what each means, are said here and nowhere else.
 | `sending` | `host`: who receives the request, as the minutes name it — `local` for an address of this machine, else the host's name or address in lower case, without its port; `model`; `characters`: how many the request holds, a whole number | Said **before** anything leaves the machine, once, and first |
 | `written` | `file`: the minutes' path | The minutes are whole in the folder. **Last**, minutes only |
 | `answered` | `host`; `model` | The model answered the test's sentence. **Last**, a test only |
-| `failed` | `code`: the cause, one of the codes below, on one line | The program is ending in failure. **Last**, minutes or a test — and the only line when it fails before `sending` |
+| `proposed` | `voices`: an object, each voice with a name to propose, keyed as `speakers.json` keys it (`<track>/<voice>`); its value, the `name` and the `line` it was read in, by the `speaker` and the `start` that `transcript/v1` knows a segment by | At most one name a voice, and a voice that nothing names is absent. The program checked that the voice and the line are the transcript's, and that the line holds the name; whose name it is, it did not: « Thank you, Claire » is said to Claire. **Last**, names only — and the only line when there was no voice to ask about |
+| `failed` | `code`: the cause, one of the codes below, on one line | The program is ending in failure. **Last**, minutes, a test or names — and the only line when it fails before `sending` |
 
 **Failing**: the program ends in failure with one sentence on its error stream, starting
-`kitokey-summary: `, and no `written` or `answered`. When the cause is one a person acts on
+`kitokey-summary: `, and no `written`, `answered` or `proposed`. When the cause is one a person acts on
 differently, the output's last line names it as well: `failed`, with its `code` — the only line
 when nothing was sent, as in `{"event": "failed", "code": "settings.invalid"}`. Otherwise no
 line names it, and the sentence alone does: wrong arguments, a `context.txt` that cannot be
@@ -90,7 +98,7 @@ read, an output that closed, and a provider that sends the key back in its answe
 | `answer.not_minutes` | The provider answered, and what it wrote is not minutes (`minutes/v1`) | Try again, or choose another model |
 | `transcript.unusable` | The session has no transcript this version reads | Make the transcript again |
 | `transcript.no_speech` | The transcript holds no speech: there is nothing to write minutes of | Nothing: check the recording |
-| `settings.invalid` | The address, the model's name or the key cannot be used as given | Correct them where they were chosen |
+| `settings.invalid` | The address, the model's name or the key cannot be used as given; for names, the address is not one of this computer | Correct them where they were chosen |
 | `minutes.unwritable` | The minutes could not be written in the session's folder | Free space, or check the folder |
 
 A consumer reads a code this page does not list as no code: a later code is added here, never
@@ -121,7 +129,8 @@ contract: it is read by people, never by a consumer.
 
 ## What it never does
 
-- It never prints the key, nor the provider's answer, on its output or its error stream.
+- It never prints the key, nor the provider's answer, on its output or its error stream — but the names it proposes,
+  each checked against its line; they are on the output alone, never in its log.
 - It never prints anything but these lines on its output: a consumer may refuse a line that is
   not one — and must ignore a field or an `event` it does not know, so that a second version
   can add one.
@@ -146,4 +155,19 @@ Valid — a test of a model on this machine:
 {"event":"answered","host":"local","model":"mistral"}
 ```
 
-To refuse: a line that is not a JSON object with an `event`.
+Valid — a name proposed for a voice of the call, read in a line the person who records said:
+
+```text
+{"event":"sending","host":"local","model":"mistral","characters":9120}
+{"event":"proposed","voices":{"remote/1":{"name":"Claire","line":{"speaker":"me","start":42.18}}}}
+```
+
+Valid — no voice named by anything said:
+
+```text
+{"event":"sending","host":"local","model":"mistral","characters":9120}
+{"event":"proposed","voices":{}}
+```
+
+To refuse: a line that is not a JSON object with an `event`; a name proposed with no line, as in
+`{"event": "proposed", "voices": {"remote/1": {"name": "Claire"}}}`.
