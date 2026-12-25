@@ -69,15 +69,22 @@ pub(crate) fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option
     shell.voices_coming.lock().unwrap().insert(folder.to_path_buf());
     let started = voices_started(&shell, folder, given, on);
     shell.voices_coming.lock().unwrap().remove(folder);
-    if let Err(error) = started {
-        tracing::error!(detail = %error, "shell.voices_not_started");
+    match started {
+        Ok(Some(told)) if told.recv() == Ok(telling::Told::Made) => names_due(app, folder),
+        Ok(_) => {}
+        Err(error) => tracing::error!(detail = %error, "shell.voices_not_started"),
     }
 }
 
 /// The voices step's run started, a service chosen or its model here — registered among those running before it is no longer said on its
 /// way.
-pub(crate) fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, on: bool) -> std::io::Result<()> {
-    shell.voices.told_by(folder, given, || voices_teller(shell, folder), on).map(drop)
+pub(crate) fn voices_started(
+    shell: &Shell,
+    folder: &Path,
+    given: Option<u32>,
+    on: bool,
+) -> std::io::Result<Option<Receiver<telling::Told>>> {
+    shell.voices.told_by(folder, given, || voices_teller(shell, folder), on)
 }
 
 /// The voices of every meeting whose number is kept and whose voices are not made, newest first and one at a time:
@@ -111,7 +118,9 @@ pub(crate) fn voices_caught_up(app: &AppHandle) {
             match shell.voices.written(&listed.folder, &here, shell.settings().voices) {
                 Ok(Some(told)) => {
                     shell.voices_awaited.lock().unwrap().remove(&listed.folder);
-                    drop(told.recv());
+                    if told.recv() == Ok(telling::Told::Made) {
+                        names_due(&app, &listed.folder);
+                    }
                 }
                 Ok(None) => {}
                 Err(error) => tracing::error!(detail = %error, "shell.voices_not_started"),
@@ -122,7 +131,7 @@ pub(crate) fn voices_caught_up(app: &AppHandle) {
 
 /// What the voices caught up wait for: a recording, a transcript being made or whose turn comes, another voices step.
 /// A transcript that waits for its model's download holds nothing.
-fn voices_held(shell: &Shell) -> bool {
+pub(crate) fn voices_held(shell: &Shell) -> bool {
     let settings = shell.settings();
     shell.recording.lock().unwrap().is_some()
         || shell.hearing.lock().unwrap().is_some()
@@ -641,7 +650,8 @@ pub(crate) struct Makings {
     voices_next: Vec<String>,
     /// The meetings whose voices were not told, until their step starts again (D263).
     voices_untold: Vec<String>,
-    /// How many times each meeting's voices were made since the start, or a service failed to tell them, by its name:
+    /// How many times each meeting's voices were made since the start, or a service failed to tell them, and their names
+    /// were due or their search ended (D255), by its name:
     /// its page drawn before shows it.
     voices_made: HashMap<String, u64>,
     /// The voices' files, offered on a meeting's page while they are not here (#1795).
@@ -814,7 +824,13 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .chain(shell.voices_coming.lock().unwrap().iter().map(|folder| named(folder)))
             .collect(),
         voices_untold: shell.voices.failures().iter().map(|folder| named(folder)).collect(),
-        voices_made: shell.voices.made().iter().map(|(folder, times)| (named(folder), *times)).collect(),
+        voices_made: {
+            let mut made = shell.voices.made();
+            for (folder, times) in shell.names.all_told() {
+                *made.entry(folder).or_default() += times;
+            }
+            made.iter().map(|(folder, times)| (named(folder), *times)).collect()
+        },
         voices_offer,
         voices_newer,
         transcripts_waiting,

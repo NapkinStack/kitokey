@@ -26,6 +26,8 @@ SUMMARY.write_text(
 here=$(dirname "$0")
 printf '%s\\n' "$*" > "$here/summary-args"
 printf '%s' "${KITOKEY_PROVIDER_KEY:-none}" > "$here/summary-key"
+# The names of a meeting's voices (D255): none, where a scenario says nothing of them.
+[ "$1" = --names ] && { echo '{"event": "proposed", "voices": {}}'; exit 0; }
 if [ "$1" != --test ]; then
   provider=local
   case "$3" in http://127.0.0.1*|http://localhost*) ;; *) provider=$(python3 -c "$HOST" "$3"); [ -n "$STANDIN" ] && python3 -c "$SEND" "$STANDIN/write";; esac
