@@ -2,8 +2,8 @@
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-- **Status**: Proposed — a draft until the ten runs of its criterion are read
-- **Date**: 2026-12-23
+- **Status**: Proposed, until the ten runs of its criterion are read
+- **Date**: 2026-12-23, brought up to date on 2026-12-25
 - **Decision makers**: the decider, `@napkinstack-admin`; proposed by an agent (sam, session 2816e982-f49e-49db-afd7-da524c3a2757), at the coordinator's request
 - **Scope**: project — `.github/workflows/e2e.yml` and `modules/shell/scripts/`
 - **Reversibility**: easy — both places run the same scripts; going back is no longer putting a label
@@ -39,8 +39,8 @@ The shell's whole e2e is owed before each of its merges. It is played on the dec
 | Runs at once | one, under a lock | two: 7 jobs each, 20 at once for the account [R1] |
 | Checks at 333489ad | 5,638 | 5,638, the same ones (run 51271980846) |
 
-#1854 gave the means: the same shards, the same scripts, one container that lists the system's packages. #1856 gives
-the trigger, a label.
+#1854 gave the means: the same shards, the same scripts, one container that lists the system's packages. #1856 gave
+the trigger, a label. Both are on main since 2026-12-23.
 
 ## Problem
 
@@ -100,19 +100,37 @@ scripts give it at no cost of writing.
 
 ## Decision
 
-**Proposed, to be settled once the ten runs are read:** option 1. The whole e2e a merge owes is played on GitHub, at
-the head that will merge, by the label. The workstation plays it when GitHub cannot.
+| | What | State |
+|---|---|---|
+| In place | The shards on GitHub's runners (#1854), started by the label « e2e-github » (#1856) | On main since 2026-12-23 |
+| Added by this record | The question, the criterion, and the table where the ten runs are written | With its merge; what a merge requires is unchanged |
+| Proposed | Option 1: the whole e2e a merge owes is played on GitHub, at the head that will merge; the workstation plays it when GitHub cannot | Settled once the ten runs are read |
 
-What stays on the workstation:
+What would stay on the workstation:
 
 - the other checks `nstack attest` runs;
 - the partial runs, a few scenarios while a change is written;
 - a red played again;
 - what needs real sound, or a model that writes: the bench of `capture`, and the runs with Ollama.
 
-**Not settled here:** how the record takes GitHub's result in place of a run made on the workstation. `nstack attest`
-runs the checks where it is called. Until that has an answer, a run on GitHub is evidence beside the record, never in
-its place.
+### How the merge's record would take GitHub's result
+
+Read in nstack 0.49.0, whose code for this is 0.48.0's, the version used here [R6]:
+
+- `nstack attest` has no option that takes a result from elsewhere: it runs its fixed list of checks where it is called.
+- One of them, `Module checks`, runs the module's own `e2e` command from its `MANIFEST.yaml`. nstack judges that
+  command's exit code and the logs it leaves in `$NSTACK_EVIDENCE`, not where the scenarios were played.
+
+So the project can do it with no change to nstack: given a run's number, the shell's `e2e` command would refuse a run
+of another workflow or another commit, fetch its shards, and end with `e2e_sharded.sh judge`, which already refuses a
+shard of another commit. Its last line would name the run, because a long output is cut in the middle in the record.
+
+**Assumed, for nstack's maintainers to confirm:** that such a record may still be called *attested*. Their glossary
+defines the word as checks that ran "on a workstation and were recorded on the commit", and the record has no field
+that says where a run was played.
+
+This is built only if option 1 is accepted. Until then, a run on GitHub is evidence beside the record, never in its
+place.
 
 ## Success criterion
 
@@ -123,7 +141,9 @@ its place.
 
 What we do if it is not: the e2e stays on the workstation, and this record is abandoned with the figures.
 
-A run is counted once, by its first result: a label put on again to replay a red is written down, never counted.
+The count starts with the first pull request of the shell labelled after #1856. On 2026-12-25 it is at zero: the ten
+runs already on GitHub are those that built #1854 and #1856. A run is counted once, by its first result: a label put on
+again to replay a red is written down, never counted.
 
 | # | Pull request, commit | Run | GitHub | Workstation | Same checks | Length |
 |---|---|---|---|---|---|---|
@@ -141,7 +161,8 @@ red with nothing changed here; the workflow names its seven shards by hand; a ru
 
 **Context files this changes:** none before it is accepted.
 
-**Rule to automate:** none yet: `judge` already refuses shards of two commits, or one that does not say its own.
+**Rule to automate:** none yet: `judge` already refuses shards of two commits, or one that does not say its own. If
+option 1 is accepted: the `e2e` command's refusal of a run that is not this commit's.
 
 ---
 
@@ -155,10 +176,12 @@ red with nothing changed here; the workflow names its seven shards by hand; a ru
 
 ## References
 
-All read 2026-12-23.
+Read 2026-12-23, [R6] 2026-12-25.
 
 - [R1] GitHub Docs, *Actions limits*: https://docs.github.com/en/actions/reference/limits
 - [R2] Playwright, *Sharding*: https://playwright.dev/docs/test-sharding
 - [R3] Tauri, *WebDriver, Continuous Integration*: https://v2.tauri.app/develop/tests/webdriver/ci/
 - [R4] GitHub Docs, *GitHub-hosted runners reference*: https://docs.github.com/en/actions/reference/runners/github-hosted-runners
 - [R5] GitHub Docs, *GitHub Actions billing*: https://docs.github.com/en/billing/concepts/product-billing/github-actions
+- [R6] nstack v0.49.0: `src/napkinstack/attest.py` (`CHECKS`, `capped`), `modules.py` (`run_verb`), `evidence.py`
+  (`finish`), and the handbook's `07-governance.md` §7 and `glossary.md`: https://github.com/NapkinStack/engineering-os/tree/v0.49.0
