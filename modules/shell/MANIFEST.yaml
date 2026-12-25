@@ -365,8 +365,9 @@ commands:
   test: cargo test --locked && cargo test --locked --release --test licence
   run: cargo run --locked --release --bin kitokey
   release: bash scripts/release.sh
-  # In a GNOME of the run's own, never on the user's desktop (scripts/headless.sh, README).
-  e2e: bash scripts/headless.sh
+  # GitHub's run of this commit, judged (ADR-0028); KITOKEY_E2E=local plays it here, in a GNOME of the
+  # run's own, never on the user's desktop (scripts/headless.sh, README).
+  e2e: python3 -I scripts/e2e_on_github.py
   clean: cargo clean
 
 # Each warning or error a scenario of the e2e provokes on purpose, as its log line says it (D29).
