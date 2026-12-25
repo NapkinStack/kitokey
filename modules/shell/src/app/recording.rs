@@ -318,6 +318,7 @@ pub(crate) fn listen(app: &AppHandle, said: &Receiver<Said>, trial: Option<&Path
         started |= matches!(event, Said::Started(..));
         shell.devices.lock().unwrap().heard(&event);
         shell.checks.lock().unwrap().heard(&event);
+        errors::shorter::RECORDED.heard(&event, Instant::now());
         match &event {
             Said::MicrophoneGone => *shell.microphone_gone.lock().unwrap() = true,
             Said::MicrophoneBack => *shell.microphone_gone.lock().unwrap() = false,
@@ -456,6 +457,7 @@ pub(crate) fn heard(shell: &Shell, folder: &Path, made: &Made, cancelled: bool) 
     let by = shell.hearing_by.lock().unwrap().take();
     shell.hearing_host.lock().unwrap().take();
     if matches!(made, Made::Written(_)) {
+        errors::shorter::judged(folder, by.as_ref().map(|(model, _)| model.as_str()));
         measured(shell, Step::Transcript, folder, by);
     }
     let here = shell.heard_here.lock().unwrap().remove(folder);

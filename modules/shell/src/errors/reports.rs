@@ -34,6 +34,9 @@ pub struct Report {
     pub program: String,
     /// Its stable code: the kind of error, then, after a point, which one.
     pub code: String,
+    /// The step a result that is wrong comes from (D269); none for a failure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub ended: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -56,6 +59,7 @@ impl Report {
             system_version: system_version(),
             memory_gb: registry::this_computer_memory().map(|bytes| (bytes + (1 << 29)) >> 30),
             program: program.into(),
+            step: super::codes::step(&seen.code).map(str::to_string),
             code: seen.code,
             ended: seen.ended,
             place: seen.place,
@@ -344,7 +348,7 @@ pub fn this_run() -> Option<Arc<Reports>> {
     REPORTS.get().cloned()
 }
 
-/// What Settings show as an example: every line a report may hold.
+/// What Settings show as an example: every line the report of a failure may hold.
 pub fn example() -> Report {
     Report {
         time: "2026-12-24T09:12:41Z".into(),
@@ -354,6 +358,7 @@ pub fn example() -> Report {
         memory_gb: Some(16),
         program: "kitokey-transcription".into(),
         code: "fault.memory".into(),
+        step: None,
         ended: "signal 11".into(),
         place: Some("libggml-vulkan.so+0x1a2f40".into()),
         model: Some(crate::model::file(&crate::model::DEFAULT).into()),

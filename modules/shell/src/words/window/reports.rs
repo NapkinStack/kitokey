@@ -25,12 +25,13 @@ pub struct Window {
     /// Placeholders: none.
     pub report_heads: [&'static str; 2],
     /// Shows: the report, a line each: 0 the system, 1 the memory, 2 the type, 3 the code, 4 the program, 5 its end, 6 the
-    /// place, 7 how many times, 8 the card, 9 its driver, 10 the model. When: the report holds it. At most: one line.
+    /// place, 7 how many times, 8 the card, 9 its driver, 10 the model, 11 the step. When: the report holds it. At most: one line.
     /// Placeholders: {} what it holds.
-    pub report_lines: [&'static str; 11],
-    /// Shows: the report, its type: 0 an internal error, 1 a crash, 2 a step not completed. When: always. At most: a few
+    pub report_lines: [&'static str; 12],
+    /// Shows: the report, its type: 0 an internal error, 1 a crash, 2 a step not completed, 3 a
+    /// result that is not whole. When: always. At most: a few
     /// words. Placeholders: none.
-    pub report_kinds: [&'static str; 3],
+    pub report_kinds: [&'static str; 4],
     /// Shows: under the report. When: nothing was copied yet. At most: one line. Placeholders: none.
     pub report_hint: &'static str,
     /// Shows: the dialog's buttons. When: always. At most: one word. Placeholders: none.
@@ -118,8 +119,9 @@ pub fn window(language: Language) -> Window {
                 "Graphics card: {}",
                 "Driver: {}",
                 "Model in use: {}",
+                "Step: {}",
             ],
-            report_kinds: ["internal error", "crash", "step not completed"],
+            report_kinds: ["internal error", "crash", "step not completed", "incomplete result"],
             report_hint: "Kitokey doesn’t send this report. You can copy it.",
             report_close: "Close",
             report_copy: "Copy",
@@ -198,8 +200,9 @@ pub fn window(language: Language) -> Window {
                 "Carte graphique\u{a0}: {}",
                 "Pilote\u{a0}: {}",
                 "Modèle en cours\u{a0}: {}",
+                "Étape\u{a0}: {}",
             ],
-            report_kinds: ["erreur interne", "plantage", "étape non aboutie"],
+            report_kinds: ["erreur interne", "plantage", "étape non aboutie", "résultat incomplet"],
             report_hint: "Kitokey n’envoie pas ce rapport. Vous pouvez le copier.",
             report_close: "Fermer",
             report_copy: "Copier",

@@ -163,6 +163,7 @@ fn read_back(event: &Value) -> Report {
         memory_gb: number(&tags["memory_gb"]),
         program: said(&tags["program"]).unwrap(),
         code: said(&error["type"]).unwrap(),
+        step: said(&tags["step"]),
         ended: said(&error["value"]).unwrap(),
         place: said(&error["stacktrace"]["frames"][0]["filename"]),
         model: said(&tags["model"]),
@@ -258,7 +259,7 @@ fn a_report_leaves_by_itself_and_the_server_receives_it_field_for_field() {
     names(&event, &mut found);
     // The report's fields in the format's places, what the format itself asks for, and nothing else.
     let listed = "card contexts count driver driver_version event_id exception filename frames level memory_gb model \
-                  name os platform program release stacktrace tags timestamp type value values version";
+                  name os platform program release stacktrace step tags timestamp type value values version";
     let listed = listed.split_whitespace().map(str::to_string).collect::<BTreeSet<_>>();
     assert!(found.is_subset(&listed), "{:?}", found.difference(&listed));
     until(|| states(&reports) == [State::Sent]);

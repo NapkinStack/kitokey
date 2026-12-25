@@ -5,6 +5,7 @@
 // What a report's code is, said in a word, by its place in `report_kinds`: the code itself is under it.
 function reportKind(code) {
   if (/^(fault|killed|gone)/.test(code)) return 1;
+  if (code.startsWith("sound.")) return 3;
   return code.startsWith("not_started") ? 2 : 0;
 }
 
@@ -23,6 +24,7 @@ function reportParts(report, words) {
       when,
       ...line(2, words.report_kinds[reportKind(report.code)]),
       ...line(3, report.code),
+      ...line(11, report.step),
       ...line(4, report.program),
       ...line(5, report.ended),
       ...line(6, report.place),
