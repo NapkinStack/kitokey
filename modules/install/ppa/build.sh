@@ -31,7 +31,7 @@ podman rm -f "$name" >/dev/null
 start=$SECONDS
 podman run --rm --network=none --security-opt label=disable -v "$out:/out" -w "$tree" kitokey-ppa-build-deps \
   bash -euo pipefail -c 'dpkg-buildpackage -b -us -uc -j"$(nproc)" > /out/build.log 2>&1 || { tail -40 /out/build.log; exit 1; }
-cp ../kitokey_*.deb /out/'
+cp ../kitokey_*.deb ../kitokey-dbgsym_*deb /out/'
 echo "ppa: built offline in $((SECONDS - start)) s"
 deb=$(ls "$out"/kitokey_"${version#*:}"_*.deb)
 # Installed as a user would, in a clean container: what the acceptance reads.

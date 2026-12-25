@@ -15,6 +15,13 @@ for program in shell/kitokey capture/kitokey-capture transcription/kitokey-trans
   transcription/kitokey-speech summary/kitokey-summary export/kitokey-export send/kitokey-send llm/kitokey-llm; do
   install -m755 "$artefacts/$program" "$app/Contents/MacOS/${program#*/}"
 done
+# The symbols of each, gathered where the build left them, then taken off the programs (D262): before programs.py, which
+# would read a program's name in theirs, and before the signature.
+for program in "$app"/Contents/MacOS/*; do
+  case ${program##*/} in kitokey-llm) continue ;; esac
+  dsymutil "$program" -o "$work/symbols/${program##*/}.dSYM"
+  strip -S -x "$program"
+done
 # No program the shell starts is missing (D245).
 python3 "$here/../scripts/programs.py" macos "$app/Contents/MacOS"
 python3 "$here/info.py" "$app" "$version"
@@ -47,4 +54,5 @@ done
 codesign --force --sign - --entitlements "$here/Kitokey.entitlements" "$app"
 # What App Store Connect would refuse it for, said here, on a pull request too (D140).
 python3 "$here/accepted.py" "$app"
+python3 "$here/../scripts/symbols.py" keep "$app/Contents/MacOS" "$out/Kitokey-$version-macos-$(uname -m)-symbols.zip" "$work/symbols"
 ditto -c -k --keepParent "$app" "$out/Kitokey-$version-macos-$(uname -m).zip"
