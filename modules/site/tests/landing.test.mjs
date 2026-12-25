@@ -70,20 +70,21 @@ const needs = async () => {
   assert.ok(rows.length >= 2, "README.md's table of memory and free disk");
   const hour = Number(section.match(/About (\d+) GB free for each hour that records/)?.[1]);
   assert.ok(hour, "README.md's room for an hour");
-  return { memory: Math.min(...rows.map(([m]) => m)), disk: rows.map(([, d]) => d), hour };
+  return { memory: rows.map(([m]) => m), disk: rows.map(([, d]) => d), hour };
 };
 const SAID = {
-  fr: { memory: /avec (\d+) Go de mémoire/, disk: /De (\d+) à (\d+) Go de place libre/, hour: /Une heure d’enregistrement prend environ (\d+) Go/ },
-  en: { memory: /with (\d+) GB of memory/, disk: /(\d+) to (\d+) GB of free space/, hour: /An hour of recording takes about (\d+) GB/ },
+  fr: { memory: /avec (\d+) Go de mémoire/, more: /(\d+) Go ou plus si vos réunions sont longues/, disk: /De (\d+) à (\d+) Go de place libre/, hour: /Une heure d’enregistrement prend environ (\d+) Go/ },
+  en: { memory: /with (\d+) GB of memory/, more: /(\d+) GB or more if your meetings run long/, disk: /(\d+) to (\d+) GB of free space/, hour: /An hour of recording takes about (\d+) GB/ },
 };
 
 for (const lang of ["en", "fr"]) {
   const [own, online] = landing.hardware[lang].map(([, , sub, lines]) => [sub, ...lines].join("\n"));
   const line = landing.need[lang][0], answer = landing.faq[lang][2].at(-1)[1].join("\n");
 
-  test(`${lang}: the least memory said is README.md's table's, on the line, the card and the question`, async () => {
-    const { memory } = await needs();
-    for (const said of [line, own, answer]) assert.equal(Number(said.match(SAID[lang].memory)?.[1]), memory, said);
+  test(`${lang}: the least memory said is README.md's table's, on the line, the card and the question; for long meetings, its next line's`, async () => {
+    const { memory: [least, next] } = await needs();
+    for (const said of [line, own, answer]) assert.equal(Number(said.match(SAID[lang].memory)?.[1]), least, said);
+    assert.equal(Number(own.match(SAID[lang].more)?.[1]), next, own);
   });
 
   test(`${lang}: the free space said covers README.md's table, rounded up, and an hour recorded`, async () => {

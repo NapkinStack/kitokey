@@ -106,7 +106,8 @@ that holds the project and its public key. Where the sender must not reach that 
   is the code's, the card's or the system's own is held by the program that writes it, `shell` (D261, and D268 for the page).
 - **A model is named only if it is in Kitokey's signed list**, read as `models-list/v1` says, on GitHub, at most once an hour
   for each of Cloudflare's running copies and within 2 s. The list only lets a name through, so its signature is not checked
-  here. Unread, the relay uses the one it holds; with none, the report leaves without its model and the log says so. A model that left the list is not named.
+  here. Unread, or of a form that contract refuses, the relay uses the one it
+  holds and asks again at the next report; with none, the report leaves without its model and the log says so. A model that left the list is not named.
 - **The sender** is in the request's headers alone: none is passed on, none is logged. The log is one line, the outcome and
   the server's status. Cloudflare does not store the log of a Pages function
   ([its page](https://developers.cloudflare.com/pages/functions/debugging-and-logging/), by a search's extract).

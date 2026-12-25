@@ -24,6 +24,17 @@ async function fake() {
   return it;
 }
 
+// The signed list, as models-list/v1's example writes its files and its services' models.
+const LIST = { version: 1, whisper: [{ address: `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${MODEL}` }],
+  llm: [], voices: [], services: { OpenRouter: [{ id: "openai/gpt-6-luna" }] } };
+const HOUR = 60 * 60 * 1000;
+// The clock the relay reads, held where a test puts it.
+const clocked = (t) => {
+  const clock = { now: Date.now() };
+  t.mock.method(Date, "now", () => clock.now);
+  return clock;
+};
+
 let one, two, logs, listed, list, realFetch, realLog, realError, onRequestPost;
 before(async () => { [one, two] = [await fake(), await fake()]; });
 after(() => { for (const { server } of [one, two]) { server.closeAllConnections(); server.close(); } });
@@ -31,16 +42,14 @@ let fresh = 0;
 beforeEach(async () => {
   for (const server of [one, two]) { server.got = []; server.answer = (res) => res.writeHead(200).end("{}"); }
   [logs, listed] = [[], 0];
-  // The signed list, as models-list/v1's example writes its files and its services' models.
-  list = () => Response.json({ version: 1, whisper: [{ address: `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${MODEL}` }],
-    llm: [], voices: [], services: { OpenRouter: [{ id: "openai/gpt-6-luna" }] } });
+  list = () => Response.json(LIST);
   [realFetch, realLog, realError] = [globalThis.fetch, console.log, console.error];
   globalThis.fetch = async (url, init) => {
     if (new URL(url).hostname === "127.0.0.1") return realFetch(url, init);
     assert.match(String(url), /^https:\/\/raw\.githubusercontent\.com\/NapkinStack\/kitokey\/main\/.+\/models\.json$/);
     listed += 1;
     assert.ok(init.signal instanceof AbortSignal, "no timeout on the list");
-    return list();
+    return list(init.signal);
   };
   console.log = console.error = (...args) => logs.push(args.join(" "));
   // A module of its own for each test: the list it holds is no other test's.
@@ -248,8 +257,17 @@ test("a list that does not answer is asked once for a report, however many model
 
 for (const [why, answer] of [
   ["does not answer", () => { throw new TypeError("fetch failed"); }],
-  ["answers an error", () => new Response("{}", { status: 500 })],
+  ["answers an error", () => Response.json(LIST, { status: 500 })],
   ["is not JSON", () => new Response("<html>")],
+  // What models-list/v1 says to refuse.
+  ["is no object", () => Response.json([])],
+  ["is null", () => Response.json(null)],
+  ["is of another version", () => Response.json({ ...LIST, version: 2 })],
+  ...["version", "whisper", "llm", "voices", "services"].map((name) => [`has no ${name}`, () => Response.json({ ...LIST, [name]: undefined })]),
+  ["has an address that is not https", () => Response.json({ ...LIST, llm: [{ address: "http://a.example/b.gguf" }] })],
+  ["has an address that names no file", () => Response.json({ ...LIST, llm: [{ address: "https://a.example/b/" }] })],
+  ["has an id that is empty", () => Response.json({ ...LIST, services: { Mistral: [{ id: "" }] } })],
+  ["has an id of two lines", () => Response.json({ ...LIST, services: { Mistral: [{ id: "a\nb" }] } })],
 ]) {
   test(`the list ${why}: the report goes on without its model, the log says it, and the list is asked again by the next`, async () => {
     const good = list;
@@ -261,7 +279,40 @@ for (const [why, answer] of [
     await post(envelope(event()));
     assert.equal(received(one).tags.model, MODEL);
   });
+
+  test(`the list held is an hour old and the new one ${why}: the names held stay, and it is asked again by the next`, async (t) => {
+    const clock = clocked(t);
+    await post(envelope(event()));
+    [list, clock.now] = [answer, clock.now + HOUR + 1];
+    for (const asked of [2, 3]) {
+      one.got = [];
+      await post(envelope(event()));
+      assert.deepEqual([received(one).tags.model, listed], [MODEL, asked]);
+    }
+  });
 }
+
+test("the list is read again once an hour old, not before; a model that left it is no longer named, one that entered it is", async (t) => {
+  const clock = clocked(t), begun = clock.now;
+  await post(envelope(event()));
+  list = () => Response.json({ ...LIST, whisper: [], llm: [{ address: "https://a.example/new.gguf" }] });
+  for (const [now, model, kept, asked] of [[begun + HOUR, MODEL, true, 1], [begun + HOUR + 1, MODEL, false, 2], [begun + HOUR + 1, "new.gguf", true, 2]]) {
+    [clock.now, one.got] = [now, []];
+    const said = event();
+    said.tags.model = model;
+    await post(envelope(said));
+    assert.deepEqual([received(one).tags.model, listed], [kept ? model : undefined, asked]);
+  }
+});
+
+test("a list that never answers is given up after 2 seconds, and the report goes on", async () => {
+  list = (signal) => new Promise((_, no) => { signal.addEventListener("abort", () => no(signal.reason)); });
+  const begun = performance.now();
+  assert.equal((await post(envelope(event()))).status, 200);
+  const lasted = performance.now() - begun;
+  assert.ok(lasted > 1900 && lasted < 3500, `${lasted} ms`);
+  assert.deepEqual(outcomes(), [{ outcome: "list_unread" }, { outcome: "sent", status: 200 }]);
+});
 
 const without = (change) => { const said = event(); change(said); return envelope(said); };
 const padded = (bytes) => { const said = event(); said.pad = ""; said.pad = "x".repeat(bytes - Buffer.byteLength(envelope(said)) - 1); return envelope(said); };
@@ -364,8 +415,11 @@ test("a server that does not answer is given up after 5 seconds, and not asked t
 });
 
 test("a server that is not there: said, without its name", async () => {
-  const response = await post(envelope(event()), { env: { REPORTS_DSN: "http://key@127.0.0.1:1/7" } });
+  // A port that was open and is closed: port 1 is refused by fetch itself, before any connection.
+  const gone = await fake();
+  await new Promise((ok) => gone.server.close(ok));
+  const response = await post(envelope(event()), { env: { REPORTS_DSN: `http://key@${gone.host}/7` } });
   assert.equal(response.status, 502);
-  assert.equal(outcomes()[0].outcome, "unreached");
+  assert.deepEqual(outcomes(), [{ outcome: "unreached", error: "TypeError" }]);
   nothingSaid("127.0.0.1");
 });

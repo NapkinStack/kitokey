@@ -21,6 +21,9 @@ const LIST_TIMEOUT_MS = 2000;
 // the list only lets a name through.
 const LIST_KEPT_MS = 60 * 60 * 1000;
 let models = { names: new Set(), until: 0 };
+// A model's address and its id, as models-list/v1 takes them.
+const ADDRESS = /^https:\/\/[^/?#\n\r]+\/([^?#\n\r]*\/)?[^/?#\n\r]+$/;
+const MODEL_ID = /^[^\n\r]+$/;
 
 const ID = /^[0-9a-f]{32}$/;
 const CODE = /^[a-z_]{1,32}(\.[a-z_]{1,32})?$/;
@@ -100,19 +103,26 @@ function opened(envelope) {
   }
 }
 
-// The names the signed list gives, read again when an hour old; those held, when it does not answer.
+// The names a list gives; one that models-list/v1 says to refuse is an error.
+function named(text) {
+  const names = new Set();
+  const said = JSON.parse(text, (field, value) => {
+    if ((field === "address" && !ADDRESS.test(value)) || (field === "id" && !MODEL_ID.test(value))) throw new Error();
+    if (field === "address") names.add(value.split("/").pop());
+    if (field === "id") names.add(value);
+    return value;
+  });
+  if (said.version !== 1 || ["whisper", "llm", "voices", "services"].some((field) => typeof said[field] !== "object")) throw new Error();
+  return names;
+}
+
+// The names the signed list gives, read again when an hour old; those held, when it does not answer or is refused.
 async function listed() {
   if (Date.now() > models.until) {
     try {
       const answered = await fetch(list.address, { signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
       if (!answered.ok) throw new Error();
-      const names = new Set();
-      JSON.parse(await answered.text(), (field, value) => {
-        if (field === "address") names.add(value.split("/").pop());
-        if (field === "id") names.add(value);
-        return value;
-      });
-      models = { names, until: Date.now() + LIST_KEPT_MS };
+      models = { names: named(await answered.text()), until: Date.now() + LIST_KEPT_MS };
     } catch {
       log("list_unread");
     }
