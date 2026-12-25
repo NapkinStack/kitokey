@@ -42,12 +42,12 @@ for (const lang of ["fr", "en"]) {
     for (const sys of ["windows-logo-2021.svg", "apple-logo-black.svg", "apple-logo-white.svg", "tux.svg"]) assert.ok(html.includes(`/img/brands/${sys}`), sys);
   });
 
-  test(`/${lang}/: what a computer needs is folded, its two ways README.md's, Ollama said for the private minutes`, async () => {
+  test(`/${lang}/: what a computer needs is folded, its two ways README.md's, nothing to install apart`, async () => {
     const html = (await section(lang, ids[lang][0])).match(new RegExp(`<details class="need req" id="${ids[lang][1]}"[\\s\\S]*?</details>`))?.[0] ?? "";
     assert.ok(html, "the needs' line in the price's section");
     const ways = [...html.matchAll(/<div><h3>([^<]+)<\/h3>/g)].map((m) => m[1]);
     assert.deepEqual(ways, landing.hardware[lang].map(([, h]) => h));
-    assert.match(text(html), /Ollama/);
+    assert.doesNotMatch(text(html), /Ollama/);
     assert.doesNotMatch(text(html), /Confidentialité assurée|Confidentiality assured/);
   });
 
