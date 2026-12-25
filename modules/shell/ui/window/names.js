@@ -11,7 +11,7 @@ let namesOn = namesOf(null, null);
 // Whether they take the question's place: something to say of them, or a row answered since the page was opened.
 // Told again, « 1 » may be another person: nothing answered before holds. A name the person changed since is no longer
 // this card's to take back.
-function namesHeld(session, names, told, voices, same) {
+function namesStand(session, names, told, voices, same) {
   const name = nameOf(session);
   if (!same || namesOn.name !== name || namesOn.told !== told) namesOn = namesOf(name, told);
   if (names?.state === "searching") namesOn.sought = true;

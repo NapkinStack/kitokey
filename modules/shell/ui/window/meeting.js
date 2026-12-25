@@ -654,7 +654,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const voicesHeld = document.activeElement?.closest?.("#voices-asked") ? document.activeElement.id : null;
   // Its voices told, the names proposed for them take its place (D255).
   const segments = transcript.state === "present" ? transcript.segments : [];
-  const asking = namesHeld(session, names, voices_told_at, voices, same) ? [namesCard(session, names, segments, { ...speakers, voices }, words)]
+  const asking = namesStand(session, names, voices_told_at, voices, same) ? [namesCard(session, names, segments, { ...speakers, voices }, words)]
     : voices_asked ? [voicesQuestion(session, voices_given ?? null, words, same, { service: confidential.voices_service, other: voices_told_other })] : [];
   page.replaceChildren(head, making, ...asking, details, sound, banner, columns);
   if (voicesHeld && document.activeElement?.id !== voicesHeld) document.getElementById(voicesHeld)?.focus();
