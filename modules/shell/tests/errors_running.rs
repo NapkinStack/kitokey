@@ -96,11 +96,11 @@ stopped signal 6 at 0x5010 0x7010 0x7020 0x9011 0x5020
 ";
 const MAC: &str = "5000-6000 r-xp 0 0 0 /Applications/Kitokey.app/Contents/MacOS/kitokey
 9000-a000 r-xp 0 0 0 /usr/lib/system/libsystem_kernel.dylib
-7000-8000 r-xp 0 0 0 /usr/lib/system/libsystem_platform.dylib
+7000-8000 r-xp 0 0 0 /usr/lib/system/libsystem_c.dylib
 8000-9000 r-xp 0 0 0 /usr/lib/was-here.dylib
 8000-9000 r-xp 0 0 0 /usr/lib/libobjc.A.dylib
 
-stopped signal 6 at 0x9010 0x5010 0x7010 0x9020 0x8021 0x5020
+stopped signal 6 at 0x9010 0x7010 0x8021 0x5020
 ";
 const WINDOWS: &str = r"
 stopped exception 3221226505 at 0x5010 0x8010 0x7010 0x9021
