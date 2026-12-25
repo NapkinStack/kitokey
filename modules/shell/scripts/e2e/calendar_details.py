@@ -85,11 +85,14 @@ def meeting(folder: Path, transcript: str | None, voices: dict | None = None, mi
 
 
 # D260, D247's board 11: a format with a section of the person's own, « Date », after the actions: a clear date, the event of
-# an action in other words, two dates; the first section's sentence names none.
+# an action in other words, two dates, and one in an item under another; the first section's sentence names none, and what
+# the actions' section says under its table is not another section's.
 OTHER_SECTION = ("---\ncontract: minutes/v5\nmade: 2026-12-14T11:30:00+01:00\nprovider: \"local\"\nmodel: \"m\"\ncontext: null\nstructure: point_produit\n"
                  'sections: [{"id": "resume", "about": "Résumé"}, {"id": "actions", "about": "Actions"}, {"id": "date", "about": "Date"}]\nactions: actions\n---\n\n'
                  "## Résumé\n\nLe support compte moins de demandes.\n\n## Actions\n\n- Ouvrir une version de test aux deux clients — Camille — vendredi [00:08]\n\n"
-                 "## Date\n\n- Réunion de suivi : lundi prochain [00:04]\n- Version de test : vendredi [00:08]\n- Point budget : mardi ou jeudi\n")
+                 "Bilan des actions mercredi prochain.\n\n"
+                 "## Date\n\n- Réunion de suivi : lundi prochain [00:04]\n- Version de test : vendredi [00:08]\n- Point budget : mardi ou jeudi\n"
+                 "- Comité de pilotage\n  - Démo du tableau de bord : vendredi\n")
 
 
 def any_section(browser, folder: Path, where: str, short: str, theme: str) -> None:
@@ -104,16 +107,28 @@ def any_section(browser, folder: Path, where: str, short: str, theme: str) -> No
         wait_for(browser, lambda b: (b.execute_script(PANEL) or {}).get("cards"), 5)
         cards = (browser.execute_script(PANEL) or {}).get("cards") or []
     full = {"fr": "lundi 21 décembre 2026", "en": "Monday, December 21, 2026"}[short]
-    check(f"{where}: a section of the person's own names one clear date: counted by « Agenda », its line, its date in full, its passage, nothing ticked; "
-          "the event an action names too, once, the action's; two dates in one line, nothing (D260)",
-          count == "2" and [[c["what"], c["who"], c["ticked"]] for c in cards] == [["Ouvrir une version de test aux deux clients", "Camille", False], ["Réunion de suivi : lundi prochain", None, False]]
-          and cards[1]["when"].startswith(full) and "Hugo prévient le support" in (cards[1]["passage"] or ""), [count, cards])
-    if len(cards) != 2:
+    named = [["a", "Ouvrir une version de test aux deux clients"], ["l", "Démo du tableau de bord : vendredi"], ["l", "Réunion de suivi : lundi prochain"]]
+    check(f"{where}: a section of the person's own names two clear dates: counted by « Agenda », each its line, its date in full, its passage, nothing ticked; "
+          "the event an action names too, once, the action's; an item's date offered by it alone, not by the item it is under; "
+          "two dates in one line, nothing; a sentence under the actions' table, nothing (D260)",
+          count == "3" and [[c["what"], c["who"], c["ticked"]] for c in cards] == [[named[0][1], "Camille", False], [named[1][1], None, False], [named[2][1], None, False]]
+          and cards[2]["when"].startswith(full) and "Hugo prévient le support" in (cards[2]["passage"] or ""), [count, cards])
+    if len(cards) != 3:
         return
     # The panel opened, no longer opening.
     wait_for(browser, lambda b: b.execute_script("return document.getAnimations().every((a) => a.playState !== 'running')"), 3)
     layout_audit(browser, f"d260-dates-{short}-{theme}")
     shot_themed(browser, f"d260-dates-{short}-{theme}", theme)
+    # One of the two of that Friday opened, the panel drawn again by another day of the meeting, then by its own.
+    browser.execute_script("document.getElementById('dates-box-0').click()")
+    press(browser, "dates-google")
+    done = lambda: [c["done"] for c in (browser.execute_script(PANEL) or {}).get("cards") or []]
+    opened = wait_for(browser, lambda b: any(done()), 5)
+    for iso, first in (("2026-12-21", "25"), ("2026-12-14", "18")):
+        browser.execute_script("const d = document.getElementById('dates-day'); d.value = arguments[0]; d.dispatchEvent(new Event('change', {bubbles: true}))", iso)
+        wait_for(browser, lambda b: ((b.execute_script(PANEL) or {}).get("cards") or [{"leaf": [None] * 3}])[0]["leaf"][1] == first, 5)
+    check(f"{where}: two events of one day, one opened: said on its card alone, the panel drawn again (D260, D264)",
+          opened and done() == [SAID[short]["opened"], None, None], [opened, done()])
     ics = WORK / f"any-section-{short}.ics"
     ics.unlink(missing_ok=True)
     browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
@@ -125,9 +140,8 @@ def any_section(browser, folder: Path, where: str, short: str, theme: str) -> No
     asked = WORK / "export-input"
     given = json.loads(asked.read_text()).get("dates") if ics.is_file() and asked.is_file() else None
     held = [[one["id"][:1], one["what"]] for one in given or []]
-    check(f"{where}: both saved in one file, each its own event, the action's and the line's (D260, exporting/v1 `id`)",
-          held == [["a", "Ouvrir une version de test aux deux clients"], ["l", "Réunion de suivi : lundi prochain"]]
-          and len({one["id"] for one in given}) == 2, given)
+    check(f"{where}: all saved in one file, each its own event, the action's and the lines' (D260, exporting/v1 `id`)",
+          held == named and len({one["id"] for one in given}) == 3, given)
 
 
 def measured(browser, box: str, where: str, theme: str) -> None:
@@ -151,7 +165,8 @@ def calendar_and_details(now: dt.datetime) -> None:
         said = SAID[short]
         meetings = WORK / f"calendar-details-{short}"
         whole = meeting(meetings / "2026-12-14_10-00", lines(("1", "2")), {"remote/1": "Hugo", "remote/2": "Camille"}, actions=ACTIONS)
-        untold = meeting(meetings / "2026-12-14_10-01", lines(("1", None)))
+        # The line of nobody told comes first: still said last.
+        untold = meeting(meetings / "2026-12-14_10-01", lines((None, "1")))
         alone = meeting(meetings / "2026-12-14_10-02", lines((None, None), remote=False))
         cut = meeting(meetings / "2026-12-14_10-03", None, minutes=None)
         other = meeting(meetings / "2026-12-14_10-04", lines(("1", "2")), {"remote/1": "Hugo", "remote/2": "Camille"})
@@ -187,12 +202,20 @@ def calendar_and_details(now: dt.datetime) -> None:
             got = page(untold)
             check(f"{where}: a voice not named, a line of nobody told: « {said['voice'][1]} », then the others, never a count that would guess (D264)",
                   got and [got["spoke"], got["people"][:2], len(got["people"]), got["people"][-1][0]] == [None, [said["me"], said["voice"]], 3, "group"], got)
-            browser.execute_script("document.querySelector('#meeting .transcript .lines .who.remote')?.click()")
+            browser.execute_script("[...document.querySelectorAll('#meeting .transcript .lines .who.remote')].at(-1)?.click()")
             named = wait_for(browser, lambda b: b.find_elements(By.ID, "voice-name"), 5)
             if named:
                 browser.find_element(By.ID, "voice-name").send_keys("Inès", Keys.ENTER)
             known = wait_for(browser, lambda b: ["I", "Inès"] in ((b.execute_script(DETAILS) or {}).get("people") or []), 5)
             check(f"{where}: the voice named on a line: the details say « Inès » at once (D264)", named and known, browser.execute_script(DETAILS))
+            # The two sides named by their own panel.
+            press(browser, "speakers-open")
+            for field, name in (("speaker-me", "Léa"), ("speaker-others", "Nadia")):
+                browser.execute_script("document.getElementById(arguments[0]).value = arguments[1]", field, name)
+            press(browser, "speakers-save")
+            people = [["L", "Léa"], ["I", "Inès"], ["N", "Nadia"]]
+            known = wait_for(browser, lambda b: (b.execute_script(DETAILS) or {}).get("people") == people, 5)
+            check(f"{where}: both sides named: the details say « Léa » and « Nadia » at once (D264)", known, browser.execute_script(DETAILS))
             got = page(alone)
             check(f"{where}: the microphone's side alone: « {said['me'][1]} », no count of a room nobody told apart (D264)", got and [got["spoke"], got["people"]] == [None, [said["me"]]], got)
             got = page(cut)
