@@ -24,19 +24,26 @@ const WEIGHT: u64 = 50 * 1024 * 1024;
 /// Where the logs go: `KITOKEY_LOG_DIR` when given, else the system's place for them. A
 /// path that is not absolute is not taken: it would depend on where the program was started.
 pub fn folder() -> Option<PathBuf> {
-    let given = |name| std::env::var_os(name).map(PathBuf::from).filter(|path| path.is_absolute());
-    if let Some(folder) = given("KITOKEY_LOG_DIR") {
-        return Some(folder);
-    }
+    let logs = if cfg!(target_os = "macos") { "" } else { "logs" };
+    absolute("KITOKEY_LOG_DIR").or_else(|| state().map(|state| state.join(logs)))
+}
+
+/// Kitokey's own state, what it keeps to look into a failure: on the Mac, its folder among the system's logs.
+pub fn state() -> Option<PathBuf> {
     if cfg!(target_os = "macos") {
-        given("HOME").map(|home| home.join("Library/Logs/Kitokey"))
+        absolute("HOME").map(|home| home.join("Library/Logs/Kitokey"))
     } else if cfg!(windows) {
-        given("LOCALAPPDATA").map(|local| local.join("Kitokey").join("logs"))
+        absolute("LOCALAPPDATA").map(|local| local.join("Kitokey"))
     } else {
-        given("XDG_STATE_HOME")
-            .or_else(|| given("HOME").map(|home| home.join(".local/state")))
-            .map(|state| state.join("kitokey").join("logs"))
+        absolute("XDG_STATE_HOME")
+            .or_else(|| absolute("HOME").map(|home| home.join(".local/state")))
+            .map(|state| state.join("kitokey"))
     }
+}
+
+/// The path a variable gives, when it is absolute.
+fn absolute(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name).map(PathBuf::from).filter(|path| path.is_absolute())
 }
 
 /// The making's id the shell passed in `KITOKEY_TRACE`, or one of this run's own.

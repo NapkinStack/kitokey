@@ -17,6 +17,8 @@ use std::{
 };
 use tracing::{error, info};
 
+use crate::errors::Watch;
+
 /// What a making says, in its order.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
@@ -91,6 +93,7 @@ impl Cause {
 
 /// Minutes in the making. Ended, the program is stopped; the minutes that were there stay.
 pub struct Summarising {
+    watch: Watch,
     program: Arc<Mutex<Child>>,
 }
 
@@ -139,11 +142,13 @@ impl Summarising {
         // A group of its own, as the transcript's: cancelled, whatever it started ends with it (D92).
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let watch = Watch::of("kitokey-summary", Some(model));
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
+            .inspect_err(|error| watch.not_started(error))
             .inspect_err(|error| error!(detail = %error, "shell.minutes_failed"))?;
         let (Some(output), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
             return Err(io::Error::other("the program that writes the minutes could not be listened to"));
@@ -170,8 +175,9 @@ impl Summarising {
         });
         let last = Arc::new(Mutex::new(String::new()));
         let (kept, (errors_read, errors_all)) = (Arc::clone(&last), mpsc::channel());
+        let (heard, watched) = (watch.clone(), watch.clone());
         thread::spawn(move || {
-            crate::transcription::last_line(errors, &kept);
+            crate::transcription::last_line(errors, &kept, &heard);
             let _ = errors_read.send(());
         });
         let (waited, folder) = (Arc::clone(&program), folder.to_path_buf());
@@ -188,6 +194,9 @@ impl Summarising {
             // A second for what it said last to be read.
             let _ = all_read.recv_timeout(Duration::from_secs(1));
             let _ = errors_all.recv_timeout(Duration::from_secs(1));
+            if let Some(status) = status {
+                watched.ended(status);
+            }
             let ended_well = status.is_some_and(|status| status.success());
             // Written: said so, by a program that ended well, the file there — minutes of before
             // standing alone are not the new ones.
@@ -211,12 +220,13 @@ impl Summarising {
             }
             let _ = tell.send(Event::Ended(made));
         });
-        Ok((Self { program }, events))
+        Ok((Self { program, watch }, events))
     }
 
     /// Stops the program now: Kitokey is quitting. Nothing half-written is left by it.
     pub fn end(&self) {
         if let Ok(mut child) = self.program.lock() {
+            self.watch.stopped();
             let _ = child.kill();
         }
     }
@@ -229,8 +239,9 @@ impl Summarising {
 
     /// The same, to be held by the making's token (`crate::cancel::Cancel::hold`).
     pub fn stopper(&self) -> impl FnOnce() + Send + 'static {
-        let program = Arc::clone(&self.program);
+        let (program, watch) = (Arc::clone(&self.program), self.watch.clone());
         move || {
+            watch.stopped();
             thread::spawn(move || crate::transcription::cancel(&program));
         }
     }

@@ -8,6 +8,7 @@ mod list;
 mod meeting;
 mod minutes;
 mod models;
+mod reports;
 mod settings;
 mod transcript;
 
@@ -44,6 +45,9 @@ pub struct Window {
     /// The words of `bar.rs`.
     #[serde(flatten)]
     pub bar: bar::Window,
+    /// The words of `reports.rs`.
+    #[serde(flatten)]
+    pub reports: reports::Window,
 }
 
 pub fn window(language: Language) -> Window {
@@ -59,6 +63,7 @@ pub fn window(language: Language) -> Window {
             models: models::window(language),
             first_run: first_run::window(language),
             bar: bar::window(language),
+            reports: reports::window(language),
         },
         Language::French => Window {
             locale: "fr",
@@ -71,6 +76,7 @@ pub fn window(language: Language) -> Window {
             models: models::window(language),
             first_run: first_run::window(language),
             bar: bar::window(language),
+            reports: reports::window(language),
         },
     }
 }
