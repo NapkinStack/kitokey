@@ -553,9 +553,12 @@ pub(crate) fn voices_offer(shell: &Shell) -> Option<telling::Offer> {
 }
 
 /// The voices' files not here, fetched on a meeting's « Télécharger » or its « Réessayer » (#1795): after the
-/// model that is on, if any.
+/// model that is on, if any. Pressed on the page of a meeting, `name`, it asks for that one's voices too (D263).
 #[tauri::command]
-pub(crate) fn voices_fetch(app: AppHandle) {
+pub(crate) fn voices_fetch(app: AppHandle, shell: State<'_, Shell>, name: Option<String>) {
+    if let Some(folder) = name.and_then(|name| session_folder(&shell, &name).ok()) {
+        shell.voices_awaited.lock().unwrap().insert(folder);
+    }
     let files = voices_files();
     let away = files.iter().map(model::file).filter(|file| !models_folder().join(file).is_file());
     asked_for(&app, away.map(str::to_owned).collect());
@@ -573,7 +576,8 @@ fn voices_in_line() -> Vec<String> {
 
 /// « Cancel » beside their one progress: both files stopped, or the second would start by itself (#1795, D222).
 #[tauri::command]
-pub(crate) fn voices_cancel() {
+pub(crate) fn voices_cancel(shell: State<'_, Shell>) {
+    shell.voices_awaited.lock().unwrap().clear();
     for file in voices_in_line() {
         model::cancel(&models_folder().join(file));
     }

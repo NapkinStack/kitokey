@@ -222,10 +222,15 @@ def toast_kinds(now: dt.datetime) -> None:
             browser.execute_script("scrollTo(0, 0); say('Copié.')")
             wait_for(browser, shown_now, 3)
             place = browser.execute_script(TOAST_PLACE)
+            # The page's last controls, judged at its end: one in the middle is scrolled clear (criterion 1 as amended on 2026-12-13).
+            browser.execute_script("scrollTo(0, document.documentElement.scrollHeight)")
+            time.sleep(0.2)
+            ended = browser.execute_script(TOAST_PLACE)
+            browser.execute_script("scrollTo(0, 0)")
             shot(browser, f"d161-toast-{name}")
             places.append((name, place))
-            check(f"{name}: the toast's foot 12 px ± 1 above the content pane's visible foot, its centre the pane's ± 1 px, over no visible control and not over the focus (D161, criterion 1)",
-                  place is not None and abs(place["foot"] - 12) <= 1 and abs(place["centre"]) <= 1 and place["met"] == [] and place["focused"] is None, place)
+            check(f"{name}: the toast's foot 12 px ± 1 above the content pane's visible foot, its centre the pane's ± 1 px, not over the focus, nor over any control once the page is at its end (D161, criterion 1)",
+                  place is not None and abs(place["foot"] - 12) <= 1 and abs(place["centre"]) <= 1 and place["focused"] is None and ended is not None and ended["met"] == [], [place, ended])
         fold(False)
         browser.set_window_size(size["width"], size["height"])
         time.sleep(0.4)

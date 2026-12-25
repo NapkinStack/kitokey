@@ -42,8 +42,10 @@ lines = [json.loads(line) for line in (folder / "transcript.jsonl").read_text().
 starts = [line["start"] for line in lines if line.get("track") == "remote"]
 told = [{{"track": "remote", "start": start, "voice": str(at % int(answer) + 1)}} for at, start in enumerate(starts)]
 kept = json.loads((folder / "voices.json").read_text())
-(folder / "voices.json").write_text(json.dumps({{"contract": "voices/v1", "hint": kept["hint"], "aligned_on": "{MADE}",
+# Beside, then renamed, as the program does: never read half written.
+(folder / "voices.json.part").write_text(json.dumps({{"contract": "voices/v1", "hint": kept["hint"], "aligned_on": "{MADE}",
     "engine": "{HOST}" if online else "sherpa-onnx", "model": "m", "made": "{MADE}", "told": told}}))
+(folder / "voices.json.part").replace(folder / "voices.json")
 """
 )
 TELLER.chmod(0o755)

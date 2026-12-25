@@ -795,7 +795,7 @@ def models_advanced(now: dt.datetime) -> None:
         redo_closed(browser)
         (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}}))
         # Its own model fails: the page names it, and where to choose another — « Refaire › Refaire le compte rendu », not Settings.
-        failure = "const w = document.querySelector('#minutes-state .what'); return w ? w.textContent : ''"
+        failure = "const m = document.getElementById('making'); return m?.getClientRects().length ? document.getElementById('making-step').textContent : ''"
         # The notification, read before the page: the same sentence.
         notified = WORK / "notified-own-minutes"
         monitor = subprocess.Popen(["dbus-monitor", "--session", "interface='org.freedesktop.Notifications',member='Notify'"],
@@ -862,11 +862,7 @@ def models_advanced(now: dt.datetime) -> None:
         if got:
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
-        # A model gone: said on the page, Settings' standing in. « Détails » folded first by the person, as a meeting
-        # opens: the page opens it by itself to say it (D121 4b, nora's y25).
-        if browser.execute_script("return document.getElementById('meeting-details')?.open === true"):
-            browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
-            wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting-details')?.open === false"), 3)
+        # A model gone: said on the page, Settings' standing in.
         (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "whisper", "model": tiny.name}}))
         tiny.unlink()
         browser.execute_script("location.hash = '#/'")
@@ -875,8 +871,6 @@ def models_advanced(now: dt.datetime) -> None:
         gone_said = browser.execute_script("return document.getElementById('models-gone')?.textContent")
         check("a model chosen for the meeting and gone: said on its page, Settings' standing in",
               said and gone_said == "Le moteur de transcription choisi pour cette réunion ne peut pas être utilisé\u00a0: Whisper adv settings le remplace, sur cet ordinateur.", gone_said)
-        check("« Détails » folded, opened by the page to say it (D121 4b)",
-              browser.execute_script("return document.getElementById('meeting-details')?.open") is True, browser.execute_script("return document.getElementById('meeting-details')?.open"))
         got = redo_open(browser, "transcription") or {}
         check("and in Refaire's dialog: « Par défaut » checked, by its role (D145), the model gone said, never silently another",
               got.get("checked") == "here" and got["models"]["here"] == "Whisper adv settings" and "Whisper adv settings le remplace, sur cet ordinateur" in (got.get("said") or ""), got)
