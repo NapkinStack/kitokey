@@ -5,7 +5,6 @@ import { test, before, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 
-const LIST = "https://raw.githubusercontent.com/NapkinStack/kitokey/main/modules/shell/registry/models.json";
 const MODEL = "ggml-large-v3-turbo-q8_0.bin";
 const ID = "0123456789abcdef0123456789abcdef";
 const PERSON = "203.0.113.77";
@@ -32,12 +31,13 @@ let fresh = 0;
 beforeEach(async () => {
   for (const server of [one, two]) { server.got = []; server.answer = (res) => res.writeHead(200).end("{}"); }
   [logs, listed] = [[], 0];
-  // The signed list, as modules/shell/registry/models.json writes its files and its services' models.
+  // The signed list, as models-list/v1's example writes its files and its services' models.
   list = () => Response.json({ version: 1, whisper: [{ address: `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${MODEL}` }],
-    services: [{ models: [{ id: "openai/gpt-6-luna" }] }] });
+    llm: [], voices: [], services: { OpenRouter: [{ id: "openai/gpt-6-luna" }] } });
   [realFetch, realLog, realError] = [globalThis.fetch, console.log, console.error];
   globalThis.fetch = async (url, init) => {
-    if (String(url) !== LIST) return realFetch(url, init);
+    if (new URL(url).hostname === "127.0.0.1") return realFetch(url, init);
+    assert.match(String(url), /^https:\/\/raw\.githubusercontent\.com\/NapkinStack\/kitokey\/main\/.+\/models\.json$/);
     listed += 1;
     assert.ok(init.signal instanceof AbortSignal, "no timeout on the list");
     return list();
@@ -48,7 +48,7 @@ beforeEach(async () => {
 });
 afterEach(() => { [globalThis.fetch, console.log, console.error] = [realFetch, realLog, realError]; });
 
-// The event Kitokey sends (modules/shell/src/errors/sending.rs), every field there.
+// The event Kitokey sends (ADR-0027), every field there.
 const event = () => ({
   contexts: { os: { name: "linux", version: "fedora 43" } },
   event_id: ID,

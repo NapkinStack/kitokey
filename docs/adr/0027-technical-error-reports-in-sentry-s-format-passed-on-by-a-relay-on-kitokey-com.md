@@ -97,7 +97,7 @@ that holds the project and its public key. Where the sender must not reach that 
   form Kitokey writes — a code, a version, `signal 11`, `file.rs:41`. A sentence put in a field of the list does not pass either.
   With no identifier or no code it is no report, and is refused whole, as is any other kind of envelope, a second item, or a body
   over 8 KB (a whole report is under 2 KB).
-- **A model is named only if it is in Kitokey's signed list**, read where every Kitokey reads it, on GitHub, at most once an hour
+- **A model is named only if it is in Kitokey's signed list**, read as `models-list/v1` says, on GitHub, at most once an hour
   for each of Cloudflare's running copies and within 2 s. The list only lets a name through, so its signature is not checked
   here. Unread, the relay uses the one it holds; with none, the report leaves without its model and the log says so. A model that left the list is not named.
 - **The sender** is in the request's headers alone: none is passed on, none is logged. The log is one line, the outcome and
@@ -111,6 +111,10 @@ that holds the project and its public key. Where the sender must not reach that 
 | 400, 413, 415 | It is no report, too large, of another type | The same bytes will always be refused |
 | 502 | The server refused, failed or did not answer | Later |
 | 503 | No setting | Later |
+
+- **What it changes to ADR-0019**: the relay imports the list's address from the contract's `address.json`, taken in as the
+  function is built. It is the second file that reaches out of `modules/site`, for that one path; `git subtree split` alone still
+  builds the pages, and the relay then needs that file.
 
 **Alternatives for the list**: a copy of the names in `site` would be a second list to keep, wrong from the next signature to the
 next publication of the site; reading `shell`'s file as the site is built crosses a module's boundary, with the same delay.
@@ -135,8 +139,8 @@ If it is not met: the relay's reason is gone, and Option 2 is weighed again by a
 - A field added to a report is dropped until the relay that knows it is live: the relay goes first.
 - Anyone can post a well-formed report, as with any public DSN. What bounds it: 8 KB, the closed forms, the server's own quota,
   and a rate limiting rule in Cloudflare (*What the decider does*).
-- The relay reads the signed list at an address `shell` publishes, with no contract between the two: `address` and `id` are the
-  two fields it reads. If their names change, models are no longer named and nothing else fails.
+- The relay reads the signed list by the contract `models-list/v1`, `shell`'s. A list that no longer followed it would leave
+  models unnamed, and nothing else would fail.
 
 **Impacts on other modules or contracts:** `shell` sends to this address (D265) and must not try again a report refused by a 4xx,
 or it would hold back those behind it.

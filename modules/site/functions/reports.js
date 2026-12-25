@@ -7,6 +7,9 @@
 // Set on the Pages project by the decider: REPORTS_DSN, a secret, the address the server gives its project
 // (https://<key>@<host>/<project>). Without it, nobody is called.
 
+// Where the signed list of Kitokey's models is: the one path that leaves this module here (tests/space.test.mjs).
+import list from "../../../contracts/models-list/v1/address.json" with { type: "json" };
+
 // Cloudflare gives the visitor's address to a server of the same zone (CF-Connecting-IP): none there is taken.
 const ZONE = "kitokey.com";
 const MAX_BODY = 8192; // bytes; a whole report is under 2 KB
@@ -16,7 +19,6 @@ const LIST_TIMEOUT_MS = 2000;
 
 // The models a report may name: the signed list's, where every Kitokey reads it. Its signature is not checked here:
 // the list only lets a name through.
-const LIST = "https://raw.githubusercontent.com/NapkinStack/kitokey/main/modules/shell/registry/models.json";
 const LIST_KEPT_MS = 60 * 60 * 1000;
 let models = { names: new Set(), until: 0 };
 
@@ -97,10 +99,10 @@ function opened(envelope) {
 async function listed() {
   if (Date.now() > models.until) {
     try {
-      const list = await fetch(LIST, { signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
-      if (!list.ok) throw new Error();
+      const answered = await fetch(list.address, { signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
+      if (!answered.ok) throw new Error();
       const names = new Set();
-      JSON.parse(await list.text(), (field, value) => {
+      JSON.parse(await answered.text(), (field, value) => {
         if (field === "address") names.add(value.split("/").pop());
         if (field === "id") names.add(value);
         return value;
