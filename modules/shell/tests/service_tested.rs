@@ -65,7 +65,12 @@ const steps = {
 /// What the page shows after each step: the tests asked, the sentence said, « Tester » waiting. None where Node is not there.
 fn page(steps: &[&str]) -> Option<Vec<Value>> {
     let files = ["const saveHearing = async", "let serviceAnswer = null;"].map(page::holding);
-    let Ok(output) = Command::new("node").args(["-e", PAGE]).args(files).arg(json!(steps).to_string()).output() else {
+    let Ok(output) = Command::new("node")
+        .args(["-e", PAGE])
+        .args(files)
+        .arg(json!(steps).to_string())
+        .output()
+    else {
         // As tests/meter.rs: owed on a CI runner, which carries Node; said elsewhere.
         assert!(
             std::env::var_os("CI").is_none(),
@@ -105,6 +110,10 @@ fn a_save_refused_or_a_key_not_kept_stays_said_and_nothing_is_tested() {
             return;
         };
         assert_eq!(after[2], json!({ "asked": 0, "said": said, "waits": false }), "{refused}");
-        assert_eq!(after[3], json!({ "asked": 1, "said": "it answers", "waits": false }), "{refused}, pressed again");
+        assert_eq!(
+            after[3],
+            json!({ "asked": 1, "said": "it answers", "waits": false }),
+            "{refused}, pressed again"
+        );
     }
 }
