@@ -112,8 +112,11 @@ Upgrading mid-cycle changes the judge while a cycle is being judged.
 **Everyone else, once that pull request is merged**, installs the same version —
 `bash .nstack/install-engine.sh`, which installs the version the project records, published or
 not. Until then every `nstack` command says, before anything else, that the workstation is
-behind the project, and pre-push refuses. `nstack update` ends with these steps (*After the
-merge*), a conflict's refusal too, and with the forge's: `nstack settings` prints what
+behind the project, and pre-push refuses. The workstation that pushes the update needs that engine
+before `nstack attest` and the push, not after the merge: the first line above installs it, and
+`bash .nstack/install-engine.sh` does when another engine laid the update (`uvx`). `nstack update`
+ends with these steps (*Before nstack attest or the push*, *After the merge*); a conflict's refusal names the engine before `nstack skills`, then *After the
+merge* too. The forge's come with them: `nstack settings` prints what
 the repository lacks for the new version — a label, a rule — and `nstack settings --apply` makes
 it under your own credential; pr-check says a missing `verified` label (G11) on every pull request
 that owes a sheet.
@@ -529,7 +532,7 @@ nstack pr-scope --base <base>   # one pull request = one module, within the revi
 nstack landed [--span <before>..<after>]   # what reached this branch outside a pull request, recorded
 nstack modules --changed-since <base>   # the modules with a file changed, as CI lists them
 nstack modules --changed-since <base> --with-contract-sides   # ... and both sides of a changed contract
-nstack compat [module] --base <base>    # a contract version consumed or stable: the merged proof
+nstack compat [module] --base <base>    # a contract version consumed, stable or deprecated: the merged proof
 nstack update [--ref <tag>]   # brings the project to another version of NapkinStack; --forge moves it to another forge
 nstack config [<setting> [<value>]]   # the decider's settings: lists them, reads one, lays a change on a branch for review
 # check, test and run of a module: the `commands` section of its MANIFEST.yaml
