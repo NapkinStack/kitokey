@@ -290,13 +290,39 @@ pub fn keep(folder: &Path, hint: u32) -> io::Result<()> {
     correction::replace(&folder.join(FILE), &format!("{kept}\n"))
 }
 
+/// Why a complete transcript's voices cannot be told (D254).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Untold {
+    /// The step is off in Settings.
+    Off,
+    /// A transcript made before `made` was written: nothing to tie the voices to.
+    Old,
+    /// No segment on the call's track.
+    Alone,
+}
+
+/// The one reason why the voices of a complete transcript cannot be told, what nothing mends first; none when they can,
+/// or while it is not complete.
+pub fn untold(folder: &Path, on: bool) -> Option<Untold> {
+    let lines = lines(folder);
+    if !lines.iter().any(|line| line["type"] == "complete") {
+        None
+    } else if !lines.iter().any(|line| line["type"] == "segment" && track_of(line) == "remote") {
+        Some(Untold::Alone)
+    } else if !on {
+        Some(Untold::Off)
+    } else if made_of(&lines).is_none() {
+        Some(Untold::Old)
+    } else {
+        None
+    }
+}
+
 /// Whether the number is asked for this meeting (ADR-0023): the step on, a complete transcript
 /// with a `made` to tie the voices to, and a segment on the call's track.
 pub fn asked(folder: &Path, on: bool) -> bool {
-    on && {
-        let lines = lines(folder);
-        made_of(&lines).is_some() && lines.iter().any(|line| line["type"] == "segment" && track_of(line) == "remote")
-    }
+    complete(folder) && untold(folder, on).is_none()
 }
 
 /// Whether the transcript is complete, made or not.

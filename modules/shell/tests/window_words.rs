@@ -305,3 +305,30 @@ fn the_windows_frame_says_the_boards_words() {
         );
     }
 }
+
+/// D254: the voices told again say D247's boards 1 to 4 in both languages, the French typeset as French.
+#[test]
+fn the_voices_told_again_say_the_boards_words() {
+    for (language, title, note, off, old, alone) in [
+        (
+            Language::French,
+            "Refaire les voix",
+            "La transcription ne change pas. Les lignes que vous avez nommées gardent leur nom.",
+            "Kitokey ne distingue pas les voix\u{a0}: ce choix est coupé dans les Réglages.",
+            "Cette transcription vient d’une ancienne version de Kitokey. Refaites-la d’abord, les voix suivront.",
+            "Personne d’autre que vous ne parle dans cette réunion.",
+        ),
+        (
+            Language::English,
+            "Tell the voices apart again",
+            "The transcript doesn’t change. Lines you named keep their name.",
+            "Kitokey isn’t telling voices apart: this is off in Settings.",
+            "This transcript comes from an older version of Kitokey. Write it again first, the voices will follow.",
+            "Nobody but you speaks in this meeting.",
+        ),
+    ] {
+        let said = words::window(language).meeting;
+        assert_eq!([said.voices_redo, said.voices_redo_note], [title, note]);
+        assert_eq!([said.voices_off, said.voices_old, said.voices_alone], [off, old, alone]);
+    }
+}

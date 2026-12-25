@@ -12,13 +12,18 @@ pub(crate) fn minutes_asked(app: AppHandle, shell: State<'_, Shell>, name: Strin
 }
 
 /// The number of voices a person gave a meeting (ADR-0023, D200): kept, and the voices step started
-/// with it once its transcript is complete — the one running stopped first. Returns at once.
+/// with it once its transcript is complete — the one running stopped first. `here`, chosen with it (D254): on this
+/// computer for this meeting alone, or by Settings' service; none, whichever tells them already. Returns at once.
 #[tauri::command]
-pub(crate) fn voices_given(app: AppHandle, shell: State<'_, Shell>, name: String, hint: u32) -> Result<(), Told> {
+pub(crate) fn voices_given(app: AppHandle, shell: State<'_, Shell>, name: String, hint: u32, here: Option<bool>) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
     let on = shell.settings().voices;
-    // Said while its transcript is made too: a gesture (D239).
-    voices_gesture(&shell, &folder);
+    match here {
+        Some(true) => voices_kept_here(&shell, &folder),
+        Some(false) => voices_as_settings(&shell, &folder),
+        // Said while its transcript is made too: a gesture (D239).
+        None => voices_gesture(&shell, &folder),
+    }
     // Kept before the page is answered, the run on another number stopped: the page drawn again says it at once.
     shell
         .voices
@@ -120,6 +125,12 @@ pub(crate) fn voices_as_settings(shell: &Shell, folder: &Path) {
     voices_gesture(shell, folder);
 }
 
+/// A meeting's voices told on this computer, whatever Settings chose; a service's run on it is stopped (D239).
+fn voices_kept_here(shell: &Shell, folder: &Path) {
+    shell.voices_told_here.lock().unwrap().insert(folder.to_path_buf());
+    shell.voices.withdrawn(folder);
+}
+
 /// What a meeting's page says of the service that tells its voices (D239).
 #[derive(serde::Serialize)]
 pub(crate) struct VoicesService {
@@ -186,8 +197,7 @@ pub(crate) fn voices_again(app: AppHandle, shell: State<'_, Shell>, name: String
 #[tauri::command]
 pub(crate) fn voices_on_this_computer(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
-    shell.voices_told_here.lock().unwrap().insert(folder.clone());
-    shell.voices.withdrawn(&folder);
+    voices_kept_here(&shell, &folder);
     voices_after_written(&app, &folder);
     Ok(())
 }

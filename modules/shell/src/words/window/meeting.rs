@@ -98,6 +98,29 @@ pub struct Window {
     /// Shows: the button beside the answer, to give another. When: answered. At most: 12 characters.
     /// Placeholders: none.
     pub voices_change: &'static str,
+    /// D254, « Refaire les voix ». Shows: a transcript's card, its button's name, then the dialog's heading and the button
+    /// that starts it. When: a transcript is complete. At most: 30 characters. Placeholders: none.
+    pub voices_redo: &'static str,
+    /// Shows: that dialog, under the answers of `voices_asked`. When: with them. At most: one line. Placeholders: none.
+    pub voices_redo_hint: &'static str,
+    /// Shows: that dialog, over the two engine cards. When: with them. At most: 25 characters. Placeholders: none.
+    pub voices_redo_engine: &'static str,
+    /// Shows: that dialog, under the cards. When: 2 people or more, or none chosen yet. At most: two lines.
+    /// Placeholders: none.
+    pub voices_redo_note: &'static str,
+    /// Shows: in the place of `voices_redo_note`. When: 1 is chosen. At most: two lines. Placeholders: none.
+    pub voices_redo_one: &'static str,
+    /// Shows: that dialog, alone, why it cannot be done. When: the voices are off in Settings. At most: two lines.
+    /// Placeholders: none.
+    pub voices_off: &'static str,
+    /// Shows: the button under `voices_off`. When: with it. At most: 24 characters. Placeholders: none.
+    pub voices_off_do: &'static str,
+    /// Shows: in the place of `voices_off`, over the button « Refaire la transcription ». When: the transcript was made by
+    /// a version before the voices. At most: three lines. Placeholders: none.
+    pub voices_old: &'static str,
+    /// Shows: in the place of `voices_off`, « Fermer » alone under it. When: only the user speaks. At most: two lines.
+    /// Placeholders: none.
+    pub voices_alone: &'static str,
     /// Shows: a meeting's page, in its who-spoke area (#1116). When: the meeting has no transcript yet. At most:
     /// one line. Placeholders: none.
     pub who_spoke_later: &'static str,
@@ -314,6 +337,15 @@ pub fn window(language: Language) -> Window {
             voices_told_other: "You said {} people were talking to you, and the number of voices found is {}.",
             fetching_voices: "Downloading the voices engine",
             voices_change: "Change",
+            voices_redo: "Tell the voices apart again",
+            voices_redo_hint: "Not counting you",
+            voices_redo_engine: "Voices engine",
+            voices_redo_note: "The transcript doesn’t change. Lines you named keep their name.",
+            voices_redo_one: "With one person, there are no voices to tell apart.",
+            voices_off: "Kitokey isn’t telling voices apart: this is off in Settings.",
+            voices_off_do: "Open Settings",
+            voices_old: "This transcript comes from an older version of Kitokey. Write it again first, the voices will follow.",
+            voices_alone: "Nobody but you speaks in this meeting.",
             who_spoke_later: "Who spoke when appears once it is transcribed.",
             settings: "Settings",
             send_open: "Send…",
@@ -416,6 +448,15 @@ pub fn window(language: Language) -> Window {
             voices_told_other: "Vous avez indiqué {} personnes, et le nombre de voix trouvées est {}.",
             fetching_voices: "Téléchargement du moteur des voix",
             voices_change: "Modifier",
+            voices_redo: "Refaire les voix",
+            voices_redo_hint: "Sans vous compter",
+            voices_redo_engine: "Moteur des voix",
+            voices_redo_note: "La transcription ne change pas. Les lignes que vous avez nommées gardent leur nom.",
+            voices_redo_one: "Avec une seule personne, il n’y a pas de voix à distinguer.",
+            voices_off: "Kitokey ne distingue pas les voix\u{a0}: ce choix est coupé dans les Réglages.",
+            voices_off_do: "Ouvrir les Réglages",
+            voices_old: "Cette transcription vient d’une ancienne version de Kitokey. Refaites-la d’abord, les voix suivront.",
+            voices_alone: "Personne d’autre que vous ne parle dans cette réunion.",
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",
             settings: "Réglages",
             send_open: "Envoyer…",

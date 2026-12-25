@@ -236,6 +236,53 @@ fn without_a_number_the_step_turned_off_or_no_call_track_nothing_is_asked_and_no
     assert!(runs(root.path()).is_empty());
 }
 
+/// D254: why a complete transcript's voices cannot be told. What nothing mends is said first: nobody else to tell apart.
+#[test]
+fn a_meeting_whose_voices_cannot_be_told_says_which_of_the_three_it_is() {
+    use telling::Untold::{Alone, Off, Old};
+    let root = tempfile::tempdir().unwrap();
+    let written = |name: &str, tracks: &[&str], end: &str| {
+        let folder = root.path().join(name);
+        fs::create_dir(&folder).unwrap();
+        let segments: String = tracks
+            .iter()
+            .enumerate()
+            .map(|(at, track)| format!("{{\"type\":\"segment\",\"track\":\"{track}\",\"start\":{at}.0,\"end\":{at}.5,\"text\":\"a\"}}\n"))
+            .collect();
+        fs::write(folder.join("transcript.jsonl"), segments + end).unwrap();
+        folder
+    };
+    let dated = format!("{{\"type\":\"complete\",\"duration\":1.0,\"made\":\"{MADE}\"}}\n");
+    let undated = "{\"type\":\"complete\",\"duration\":1.0}\n";
+    let called = written("called", &["local", "remote"], &dated);
+    let old = written("old", &["remote"], undated);
+    let alone = written("alone", &["local", "local"], &dated);
+    let old_alone = written("old-alone", &["local"], undated);
+    let empty = written("empty", &[], &dated);
+    let making = written("making", &["local"], "");
+    for (folder, on, why) in [
+        (&called, true, None),
+        (&called, false, Some(Off)),
+        (&old, true, Some(Old)),
+        (&old, false, Some(Off)),
+        (&alone, true, Some(Alone)),
+        (&alone, false, Some(Alone)),
+        (&old_alone, true, Some(Alone)),
+        (&empty, true, Some(Alone)),
+        // Still made, or stopped: nothing is said of its voices yet.
+        (&making, true, None),
+        (&making, false, None),
+    ] {
+        assert_eq!(telling::untold(folder, on), why, "{} {on}", folder.display());
+        assert_eq!(
+            telling::asked(folder, on),
+            why.is_none() && folder != &making,
+            "{} {on}",
+            folder.display()
+        );
+    }
+}
+
 #[test]
 fn the_step_once_made_on_this_transcript_is_not_run_again_when_it_is_said_written() {
     let root = tempfile::tempdir().unwrap();

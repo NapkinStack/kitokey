@@ -1,0 +1,206 @@
+"""The window's e2e: a meeting's voices told again from its page, and why they cannot be (D254)."""
+from __future__ import annotations
+import datetime as dt
+import json
+from selenium.webdriver.common.action_chains import ActionChains
+from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
+from e2e.look import axe_violations, layout_audit, shot_themed
+from e2e.page import press, redo_closed, show_tab
+from e2e.report import check
+from e2e.standins import WORK
+from e2e.window import Window, playable, session, wait_for
+
+HOST = "voices.example"
+MADE = "2026-12-04T10:30:00+01:00"
+# kitokey-voices played here: the call's lines told in turn as many voices as the number kept; each run is kept beside it.
+TELLER, RUNS = WORK / "kitokey-voices-again", WORK / "voices-again-runs.jsonl"
+TELLER.write_text(
+    f"""#!/usr/bin/env python3
+import json, sys
+from pathlib import Path
+folder, online = Path(sys.argv[1]), "--provider" in sys.argv
+kept = json.loads((folder / "voices.json").read_text())
+with open(Path(sys.argv[0]).parent / "{RUNS.name}", "a") as runs:
+    runs.write(json.dumps([folder.name, kept["hint"], online]) + "\\n")
+lines = [json.loads(line) for line in (folder / "transcript.jsonl").read_text().splitlines()]
+starts = [line["start"] for line in lines if line.get("track") == "remote"]
+told = [{{"track": "remote", "start": start, "voice": str(at % kept["hint"] + 1)}} for at, start in enumerate(starts)]
+(folder / "voices.json").write_text(json.dumps({{"contract": "voices/v1", "hint": kept["hint"], "aligned_on": "{MADE}",
+    "engine": "{HOST}" if online else "sherpa-onnx", "model": "m", "made": "{MADE}", "told": told}}))
+"""
+)
+TELLER.chmod(0o755)
+
+
+def voices_told_again(now: dt.datetime) -> None:
+    """EN. D254, D247's boards 1 to 4: « Refaire les voix » on the transcript's card, by keyboard: the number kept is
+    chosen and changeable, the engine shown as everywhere else; pressed, the voices alone are made again — the
+    transcript the same byte for byte, the name a person gave a line kept —, the focus back on the button. « 5+ » takes
+    the exact number, one out of 5 to 20 refused in place. When the voices cannot be told — nobody else speaks, a
+    transcript of an older version, the step off in Settings —, the same button says which in one sentence, and the
+    button that settles it when one can. A service chosen in Settings is the card chosen; « Sur cet ordinateur » is
+    for this meeting alone. Axe in French light and English dark, the layout audit (D157)."""
+    print("EN. the voices told again from the meeting's page, or the one reason why not (D254)")
+    meetings, data = WORK / "voices-again", WORK / "data-voices-again"
+    told, old, alone = ("2026-12-04_10-00", "2026-12-04_11-00", "2026-12-04_12-00")
+    for at, (name, tracks, dated) in enumerate(((told, ("local", "remote", "remote", "remote"), True), (old, ("local", "remote"), False),
+                                                (alone, ("local", "local"), True))):
+        folder = meetings / name
+        session(folder, now - dt.timedelta(hours=3 - at), 1, {}, form="v3")
+        playable(folder)
+        segments = [{"type": "segment", "speaker": "others" if track == "remote" else "me", "track": track, "voice": None,
+                     "start": 1.0 * index, "end": index + 0.8, "text": f"Phrase {index + 1}."} for index, track in enumerate(tracks)]
+        if name == told:
+            segments[1].update(voice="#1", given=MADE)
+            (folder / "speakers.json").write_text(json.dumps({"voices": {"remote/#1": "Maya"}}))
+            (folder / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": 3, "aligned_on": MADE, "engine": "sherpa-onnx", "model": "m",
+                "made": MADE, "told": [{"track": "remote", "start": 1.0 + index, "voice": str(index + 1)} for index in range(3)]}))
+        (folder / "transcript.jsonl").write_text(
+            '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+            + "".join(json.dumps(one) + "\n" for one in segments)
+            + json.dumps({"type": "complete", "duration": 4.0, **({"made": MADE} if dated else {})}) + "\n")
+    models = data / "kitokey" / "models"
+    models.mkdir(parents=True)
+    for file in ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"):
+        (models / file).write_bytes(b"\0" * 16)
+    transcript = (meetings / told / "transcript.jsonl").read_bytes()
+    names = (meetings / told / "speakers.json").read_bytes()
+
+    runs = lambda: [tuple(json.loads(line)) for line in RUNS.read_text().splitlines()] if RUNS.is_file() else []
+    whos = "return [...document.querySelectorAll('#meeting .transcript .lines .who')].map((w) => w.textContent.trim())"
+    focused = "return document.activeElement?.id ?? null"
+    dialog = ("const d = document.querySelector('dialog[open]'); if (!d) return null; const of = (s) => [...d.querySelectorAll(s)];"
+              " return {title: document.getElementById(d.getAttribute('aria-labelledby'))?.textContent ?? null,"
+              " says: document.getElementById(d.getAttribute('aria-describedby') ?? '')?.textContent.trim() ?? null,"
+              " number: d.querySelector('input[name=redo-voices-number]:checked')?.value ?? null,"
+              " place: d.querySelector('input[name=redo-voices-engine-where]:checked')?.value ?? null,"
+              " note: document.getElementById('redo-voices-note')?.textContent ?? null,"
+              " wrong: document.getElementById('redo-voices-wrong')?.textContent ?? null,"
+              " does: of('.actions button').map((b) => b.textContent.trim())}")
+
+    def keys(browser, *pressed: str) -> None:
+        for key in pressed:
+            ActionChains(browser).send_keys(key).perform()
+
+    def page(browser, meeting: str) -> None:
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: not b.find_elements(By.ID, "meeting"), 5)
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting}")
+        wait_for(browser, lambda b: b.execute_script("const p = document.getElementById('meeting');"
+                 " return p?.dataset.name === arguments[0] && p.querySelectorAll('.transcript .lines .who').length > 0", meeting), 15)
+        show_tab(browser, "transcript")
+
+    def opened(browser) -> dict:
+        # By keyboard, from the button itself.
+        browser.execute_script("document.getElementById('voices-redo')?.focus()")
+        keys(browser, Keys.ENTER)
+        wait_for(browser, lambda b: b.execute_script(dialog) is not None, 5)
+        return browser.execute_script(dialog) or {}
+
+    def tabbed(browser, to: str) -> bool:
+        for _ in range(12):
+            if browser.execute_script(focused) == to:
+                return True
+            keys(browser, Keys.TAB)
+        return False
+
+    def seen(browser, what: str, name: str, theme: str) -> None:
+        violations = axe_violations(browser)
+        check(f"axe: {what}, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        layout_audit(browser, f"EN {what}")
+        shot_themed(browser, name, theme)
+
+    RUNS.unlink(missing_ok=True)
+    window = Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n')
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=str(TELLER))
+    with window as browser:
+        page(browser, told)
+        before = browser.execute_script(whos)
+        named = browser.execute_script("return document.getElementById('voices-redo')?.getAttribute('aria-label') ?? null")
+        got = opened(browser)
+        check("« Refaire les voix » on the transcript's card, opened with Enter: the number kept chosen and focused, this computer's"
+              " engine, what changes and what does not (D247's board 1)",
+              named == "Refaire les voix" and before == ["Vous", "Maya", "Voix 2", "Voix 3"] and got.get("title") == "Refaire les voix"
+              and got["number"] == "3" and got["place"] == "here" and browser.execute_script(focused) == "redo-voices-3"
+              and got["note"] == "La transcription ne change pas. Les lignes que vous avez nommées gardent leur nom."
+              and got["does"] == ["Annuler", "Refaire les voix"], [named, before, got, browser.execute_script(focused)])
+        seen(browser, "the voices to redo, French light", "d254-redo-voices-fr-light", "light")
+        keys(browser, Keys.ARROW_LEFT)
+        reached = tabbed(browser, "redo-voices-do")
+        check("the arrows change the number and start nothing; Tab reaches « Refaire les voix »", reached and runs() == []
+              and (browser.execute_script(dialog) or {}).get("number") == "2", [browser.execute_script(focused), runs(), browser.execute_script(dialog)])
+        keys(browser, Keys.ENTER)
+        again = wait_for(browser, lambda b: b.execute_script(whos) == ["Vous", "Maya", "Voix 2", "Voix 1"], 15)
+        check("pressed, the voices alone are made again with that number, once, on this computer; the name given a line is kept",
+              again and runs() == [(told, 2, False)], [browser.execute_script(whos), runs()])
+        check("the transcript is the same byte for byte, and so are the names",
+              (meetings / told / "transcript.jsonl").read_bytes() == transcript and (meetings / told / "speakers.json").read_bytes() == names,
+              [(meetings / told / "transcript.jsonl").read_text(), (meetings / told / "speakers.json").read_text()])
+        check("the dialog gone, the focus is back on its button", redo_closed(browser) and browser.execute_script(focused) == "voices-redo",
+              browser.execute_script(focused))
+
+        opened(browser)
+        press(browser, "redo-voices-5")
+        exact = browser.execute_script("const f = document.getElementById('redo-voices-exact'); f.value = '4'; return getComputedStyle(f).visibility")
+        press(browser, "redo-voices-do")
+        got = [exact, browser.execute_script(dialog), browser.execute_script(focused), runs()]
+        check("« 5+ » shows the exact number's field; 4 is refused in place, the field focused, nothing started", exact == "visible"
+              and got[1] is not None and got[1]["wrong"] == "Saisissez un nombre de 5 à 20." and got[2] == "redo-voices-exact" and len(got[3]) == 1, got)
+        browser.execute_script("document.getElementById('redo-voices-exact').value = '7'")
+        press(browser, "redo-voices-do")
+        check("7 is taken", wait_for(browser, lambda b: runs()[1:] == [(told, 7, False)], 10), runs())
+
+        page(browser, old)
+        got = opened(browser)
+        check("a transcript with no date of its making: said, with the button that makes it again (board 3)",
+              got.get("title") == "Refaire les voix" and got["does"] == ["Annuler", "Refaire la transcription"]
+              and got["says"] == "Cette transcription vient d’une ancienne version de Kitokey. Refaites-la d’abord, les voix suivront.", got)
+        seen(browser, "an old transcript, French light", "d254-old-fr-light", "light")
+        keys(browser, Keys.ENTER)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"), 10)
+        got = browser.execute_script(dialog)
+        check("its button, focused, opens « Refaire la transcription »", got is not None and got["title"] == "Refaire la transcription", got)
+        keys(browser, Keys.ESCAPE)
+        check("closed, the focus is on the page's button it began from", redo_closed(browser) and browser.execute_script(focused) == "voices-redo",
+              browser.execute_script(focused))
+
+        page(browser, alone)
+        got = opened(browser)
+        check("nobody but the person speaks: said, with nothing to press but « Fermer » (board 4)",
+              got.get("says") == "Personne d’autre que vous ne parle dans cette réunion." and got["does"] == ["Fermer"], got)
+        seen(browser, "nobody else, French light", "d254-alone-fr-light", "light")
+        keys(browser, Keys.ESCAPE)
+        check("the reasons shown started nothing", redo_closed(browser) and len(runs()) == 2, runs())
+
+    # In English and dark, a service chosen in Settings; then the step off.
+    RUNS.unlink(missing_ok=True)
+    window = Window(meetings, "en_US.UTF-8", 'after = "nothing"\nreminder = false\nappearance = "dark"\n'
+                    f'voices_provider = "https://{HOST}/v1"\nvoices_model = "m-diarize"\nvoices_agreed = "{HOST}"\n')
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=str(TELLER))
+    with window as browser:
+        settings_before = window.file.read_text()
+        page(browser, told)
+        got = opened(browser)
+        check("a service chosen in Settings: its card is the one chosen", got.get("place") == "online" and got["title"] == "Tell the voices apart again", got)
+        seen(browser, "the voices to redo, English dark", "d254-redo-voices-en-dark", "dark")
+        press(browser, "redo-voices-engine-here")
+        press(browser, "redo-voices-do")
+        here = wait_for(browser, lambda b: runs() == [(told, 7, False)], 10)
+        check("« On this computer » chosen: told here, nothing sent, Settings unchanged", here and window.file.read_text() == settings_before, runs())
+        redo_closed(browser)
+        got = opened(browser)
+        press(browser, "redo-voices-engine-online")
+        press(browser, "redo-voices-do")
+        sent = wait_for(browser, lambda b: runs()[1:] == [(told, 7, True)], 10)
+        check("opened again, this meeting's own choice is shown; the service chosen, it is asked once", got.get("place") == "here" and sent, [got, runs()])
+        browser.execute_script("window.__TAURI__.core.invoke('settings_saved', {change: {voices: false}})")
+        wait_for(browser, lambda b: "voices = false" in window.file.read_text(), 5)
+        page(browser, told)
+        got = opened(browser)
+        check("the step off in Settings: said, with the button that opens them (board 2)",
+              got.get("says") == "Kitokey isn’t telling voices apart: this is off in Settings." and got["does"] == ["Cancel", "Open Settings"], got)
+        seen(browser, "the step off, English dark", "d254-off-en-dark", "dark")
+        keys(browser, Keys.ENTER)
+        there = wait_for(browser, lambda b: b.execute_script("return location.hash") == "#/settings/listening" and b.find_elements(By.ID, "voices-told"), 10)
+        check("its button, focused, opens Settings where the choice is", there and redo_closed(browser), browser.execute_script("return location.hash"))
