@@ -112,6 +112,20 @@ jobs:
             echo "::error::cargo check failed on:$failed"; exit 1
           fi
 
+      # D267's first criterion: a native fault, provoked, is said in one line on this system too. On the
+      # runner `check` already has, where transcription changed or on demand. A file that plays no test fails.
+      - name: Native faults, provoked in both programs
+        if: ${{ !cancelled() && steps.touched.outputs.speech == 'true' }}
+        working-directory: modules/transcription
+        shell: bash
+        run: |
+          cargo test --locked --test fault | tee "$RUNNER_TEMP/faults.txt"
+          cd voices
+          bash scripts/fetch-sherpa-onnx.sh
+          cargo test --locked --test fault | tee -a "$RUNNER_TEMP/faults.txt"
+          [ "$(grep -c '^test result: ok\. [1-9]' "$RUNNER_TEMP/faults.txt")" = 2 ] ||
+            { echo "::error::a program's fault tests were not played"; exit 1; }
+
   # D42's second criterion: Apple's SpeechAnalyzer through kitokey-speech, heard on a French
   # sentence `say` speaks. A runner that offers no SpeechTranscriber or no French voice says it was
   # not run — as a warning, never as a pass of the criterion (ADR-0012). It runs where `check`

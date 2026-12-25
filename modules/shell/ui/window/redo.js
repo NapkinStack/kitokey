@@ -1,16 +1,19 @@
 "use strict";
 // A meeting's « Refaire… » (D225, PDR-0012 decisions 1 and 4; D218's screen 4): Settings' own two cards, the meeting's
 // engine and its model chosen, « Par défaut » on the one Settings use. It acts and configures nothing (Apple HIG,
-// Modality): no address, no key; « Ajouter un service… » opens Settings at the engine and comes back.
+// Modality): no address, no key; « Ajouter un service… » opens Settings at the engine and comes back. A service added so is
+// kept for the meetings that choose it, each once its warning is accepted: Settings' own choice stays (D250).
 
 // What a step can be made by, from models_offered (`offered`): the choice of each place — null online while no service is
-// set up —, Settings' own, and the place in use. The meeting's own first, unless it is gone, or a service while the
-// meeting is confidential (D91, D60).
-function redoChoices(offered, step) {
+// set up or kept for a meeting —, Settings' own, and the place in use. The meeting's own first, unless it is gone, or a service while the
+// meeting is confidential (D91, D60). `added`: come back from adding a service, the one kept last is the online one shown.
+function redoChoices(offered, step, added) {
   const writing = step === "minutes";
   const auto = writing ? { provider: offered.auto_writing.provider, model: offered.auto_writing.model }
     : { engine: "whisper", model: offered.auto_hearing.model };
   const service = !writing && offered.service ? { engine: "service", provider: offered.service[0], model: offered.service[1] } : null;
+  const last = keptFor(offered, step).at(-1);
+  const kept = last ? { ...(writing ? {} : { engine: "service" }), provider: last.address, model: last.model } : null;
   const settings = writing
     ? (offered.minutes_provider && offered.minutes_model ? { provider: offered.minutes_provider, model: offered.minutes_model } : auto)
     : offered.engine === "speechanalyzer" ? { engine: "speechanalyzer" }
@@ -19,7 +22,12 @@ function redoChoices(offered, step) {
   const own = usable ? offered.chosen[step] ?? null : null;
   const placeOfChoice = (chosen) => ((writing ? chosen.provider === auto.provider : chosen.engine !== "service") ? "here" : "online");
   const first = (place, ...rest) => [own, settings, ...rest].find((chosen) => chosen && placeOfChoice(chosen) === place) ?? null;
-  return { picks: { here: first("here", auto), online: first("online", service) }, settings, usual: placeOfChoice(settings), way: placeOfChoice(own ?? settings) };
+  return { picks: { here: first("here", auto), online: (added && kept) || first("online", service, kept) }, settings, usual: placeOfChoice(settings), way: placeOfChoice(own ?? settings) };
+}
+
+// The services kept for a meeting (D250) that `step` can be made by, the last one added last.
+function keptFor(offered, step) {
+  return offered.services_kept.filter((one) => one.step === step);
 }
 
 // The models a place offers for a step, asked as « Changer de modèle » is pressed: { cards, others, id, said }, `others`
@@ -49,6 +57,32 @@ function hearingSaid(words, id) {
 let redoAwaits = null;
 // The dialog opened again by that way back: the service just added is checked, over the meeting's own choice.
 let redoAdded = false;
+
+// What Settings' form says before it is saved, come from a meeting's « Refaire… »: the service is for that meeting alone
+// (D250). `pick`: the form's first field, described by it.
+function redoForOne(words, step, pick) {
+  const said = element("p", "says", words.place_for_one);
+  said.id = `${step}-for-one`;
+  pick.setAttribute("aria-describedby", said.id);
+  return said;
+}
+
+// The warning before a meeting is first sent to a service elsewhere (D250): to which address, what leaves, and what
+// Kitokey cannot promise. True once accepted.
+function redoWarned(words, step, address, confirm) {
+  const leaves = step === "minutes" ? words.place_text_leaves : words.place_sound_leaves;
+  return ask({ title: fill(words.redo_warn_title, keyHost(address)), says: [leaves, words.redo_warn_terms], cancel: words.trash_cancel, confirm });
+}
+
+// Settings' form saved for the meeting that awaits it (`awaiting`), its warning first: why its key was not kept, null once
+// it was, undefined when the warning is declined — nothing is kept then. No address or no model: the shell says so.
+async function redoKeeps(words, { name, step }, provider, model, key) {
+  const address = provider.trim();
+  const host = keyHost(address);
+  const agreed = host !== address && model.trim() !== "" && !isHere(host);
+  if (agreed && !(await redoWarned(words, step, address, words.voices_warn_accept))) return undefined;
+  return settingsSaved(() => window.__TAURI__.core.invoke("meeting_service_kept", { name, step, provider, model, key: key || null, agreed }));
+}
 
 // A service saved in Settings: back to the meeting « Ajouter un service… » was pressed in, if one was.
 function redoBack(step) {
@@ -95,7 +129,7 @@ async function redoDialog(session, words, step, corrected = false) {
   if (!offered) return;
   const writing = step === "minutes";
   offered.name = name;
-  const { picks, settings, usual, way: used } = redoChoices(offered, step);
+  const { picks, settings, usual, way: used } = redoChoices(offered, step, added);
   let way = added && picks.online ? "online" : used;
   const title = writing ? words.redo_title : words.redo_transcript_title;
   const dialog = element("dialog", "dialog redo-dialog");
@@ -175,13 +209,16 @@ async function redoDialog(session, words, step, corrected = false) {
   });
   // This computer's models to hear with, more than the one in use: else nothing to change.
   const hearings = [...offered.whisper, ...(offered.apple ? ["speechanalyzer"] : [])];
+  // The service kept for a meeting its online card shows, Settings naming another or none (D250).
+  const keptOnline = () => (picks.online?.provider === (writing ? offered.minutes_provider : offered.transcription_provider) ? undefined
+    : keptFor(offered, step).find((one) => one.address === picks.online?.provider));
   const draw = () => {
     const { here, online } = picks;
     const auto = writing ? offered.auto_writing : offered.auto_hearing;
     const heard = here.model ?? here.engine;
     const ready = writing ? makings.llm_files.includes(here.model) : hearings.includes(heard);
-    const onlineCard = online ? { state: "ready", model: modelSaid(online.model), button: change("online"),
-      leaves: !(writing && (online.provider !== offered.minutes_provider || offered.minutes_local)) }
+    const onlineCard = online ? { state: "ready", model: modelSaid(online.model), button: change("online"), more: keptOnline() && add,
+      leaves: keptOnline() ? !keptOnline().local : !(writing && (online.provider !== offered.minutes_provider || offered.minutes_local)) }
       : offered.confidential ? { says: words.place_confidential, locked: true } : { state: "setup", button: add, locked: true };
     const [cards, ...radios] = placeCards({
       job: writing ? "write" : "transcribe", path: "redo-engine", words, way, usual, locked: false,
@@ -190,8 +227,23 @@ async function redoDialog(session, words, step, corrected = false) {
       online: onlineCard,
     });
     cards.id = "redo-engine-cards";
-    for (const radio of radios) radio?.addEventListener("change", () => { way = radio.value; });
+    for (const radio of radios) radio?.addEventListener("change", () => {
+      way = radio.value;
+      still();
+    });
     engine.replaceChildren(engineName, cards);
+    // Its service no longer offers the model of the online card (D251): another proposed, this making's once chosen. Its
+    // list is asked once that card is the one checked: nothing is asked of a service while this computer transcribes.
+    const still = () => {
+      if (way !== "online" || online?.engine !== "service" || engine.querySelector("#redo-model-gone")) return;
+      cards.before(modelGone("redo-model-gone", words, online.provider, online.model, false, (model) => {
+        way = "online";
+        picks.online = { ...online, model };
+        draw();
+        document.getElementById("redo-online-change").focus();
+      }));
+    };
+    still();
   };
   draw();
   const cancel = element("button", "button secondary", words.send_cancel);
@@ -202,15 +254,20 @@ async function redoDialog(session, words, step, corrected = false) {
   go.type = "button";
   go.id = "redo-dialog-do";
   go.addEventListener("click", async () => {
+    // A service kept, not agreed to for this meeting: sent to it once its own warning is accepted (D250).
+    const kept = way === "online" ? keptOnline() : undefined;
+    const asks = kept !== undefined && !kept.agreed;
+    if (asks && !(await redoWarned(words, step, kept.address, words.redo_warn_accept))) return;
     // Asked, the dialog stays until the shell answers: a refusal is said in it, never in a dialog gone.
     go.disabled = cancel.disabled = true;
     try {
       const own = { transcription: offered.chosen.transcription ?? null, minutes: offered.chosen.minutes ?? null };
       // Settings' own choice is no choice of the meeting's: it follows them.
       const chosen = { ...own, [step]: modelValue(step, picks[way]) === modelValue(step, settings) ? null : picks[way] };
-      if (JSON.stringify(chosen) !== JSON.stringify(own)) {
-        await window.__TAURI__.core.invoke("meeting_models_chosen", { name, chosen });
-        pageOffered = null;
+      if (asks || JSON.stringify(chosen) !== JSON.stringify(own)) {
+        await window.__TAURI__.core.invoke("meeting_models_chosen", { name, chosen, agreed: asks });
+        // The page's lists, still drawn, share this object: they keep this choice too, until the page is read anew.
+        if (pageOffered?.name === name) Object.assign(pageOffered, { own: chosen, asked: null });
       }
       await (writing
         ? window.__TAURI__.core.invoke("minutes_redo", { name, provider: null, model: null, format: formatChosen() })

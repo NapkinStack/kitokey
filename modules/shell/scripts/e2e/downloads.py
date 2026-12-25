@@ -12,7 +12,7 @@ import time
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.select import Select
 from e2e.look import axe_violations
-from e2e.page import press, show_tab
+from e2e.page import model_said, press, show_tab
 from e2e.report import LINES, check
 from e2e.standins import BY_OWN_ENGINE, LLM_MARKER, LLM_MODEL, WORK, gone, own_engine
 from e2e.window import Window, session, wait_for
@@ -90,7 +90,7 @@ def own_models(now: dt.datetime) -> None:
                   refused != "kept" and json.loads((meeting / "models.json").read_text()) == chosen, refused)
         # Another host than Settings' to write: Settings' writes it, and it is said gone.
         other = {**chosen, "minutes": {"provider": "https://other.example/v1", "model": "m"}}
-        browser.execute_script("return window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: arguments[1]})", meeting.name, other)
+        browser.execute_script("return window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: arguments[1], agreed: true})", meeting.name, other)
         said = browser.execute_script(shown, meeting.name)
         check("a host to write that Settings do not name: said gone", said["gone"] == ["minutes"], said)
         # Its page names what stands in and where it runs (D225, #969): here, Settings' server on this computer.
@@ -146,8 +146,8 @@ def own_models(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(stands), 10)
         return browser.execute_script(stands) or ""
 
-    heard, written = "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u00a0: ", "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u00a0: "
-    english = ("The transcription engine chosen for this meeting is no longer available. ", "The summary service chosen for this meeting is no longer set up. ")
+    heard, written = "Le moteur de transcription choisi pour cette réunion ne peut pas être utilisé\u00a0: ", "Le service choisi pour le compte rendu de cette réunion ne peut pas être utilisé\u00a0: "
+    english = ("The transcription engine chosen for this meeting can’t be used. ", "The summary service chosen for this meeting can’t be used. ")
     by_service = {"fr": f"{heard}Whisper 1 le remplace en ligne, par OpenRouter. {written}GPT 4o Mini le remplace en ligne, par OpenRouter.",
                   "en": f"{english[0]}Whisper 1 takes its place online, through OpenRouter. {english[1]}GPT 4o Mini takes its place online, through OpenRouter."}
     for language, locale in (("fr", "fr_FR.UTF-8"), ("en", "en_US.UTF-8")):
@@ -522,8 +522,9 @@ def models_on_the_page(now: dt.datetime) -> None:
         shown = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == lost.name
                          and (b.execute_script(lists)["minutes"] or {}).get("shown") == "Qwen3 14b, via 127.0.0.1:9", 10)
         got = browser.execute_script(lists)["minutes"] or {}
+        own_said = model_said(browser, LLM_MODEL)
         check("a summary waiting, the meeting's own model gone: Settings' shown in its list, the one gone not offered (D225)",
-              shown and got.get("offered") == ["Qwen3 8B", "Qwen3 14b, via 127.0.0.1:9"], got)
+              shown and got.get("offered") == [own_said, "Qwen3 14b, via 127.0.0.1:9"], got)
         # A summary waiting for its model: the list beside « Rédiger le compte rendu », which names it.
         (WORK / "summary-args").unlink(missing_ok=True)
         browser.execute_script(f"location.hash = '#/meeting/{waiting.name}'")
@@ -532,9 +533,9 @@ def models_on_the_page(now: dt.datetime) -> None:
                            and asked(b) == "Rédiger le compte rendu avec Qwen3 14b", 10)
         got = browser.execute_script(lists)["minutes"]
         check("a summary waiting: its list beside « Rédiger le compte rendu », Settings' model shown, Kitokey's own engine offered, the button naming it (D219)",
-              offered and got["seen"] and got["offered"] == ["Qwen3 8B", "Qwen3 14b, via 127.0.0.1:9"], (got, asked(browser)))
-        pick(browser, "minutes", "Qwen3 8B")
-        kept = wait_for(browser, lambda b: asked(b) == "Rédiger le compte rendu avec Qwen3 8B"
+              offered and got["seen"] and got["offered"] == [own_said, "Qwen3 14b, via 127.0.0.1:9"], (got, asked(browser)))
+        pick(browser, "minutes", own_said)
+        kept = wait_for(browser, lambda b: asked(b) == f"Rédiger le compte rendu avec {own_said}"
                         and own(waiting) == {"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}}, 5)
         check("a summary waiting, another model chosen: kept for the meeting, nothing made, the button naming it",
               kept and browser.execute_script(idle) and not (waiting / "minutes.md").exists() and not (WORK / "summary-args").exists(),
@@ -542,7 +543,7 @@ def models_on_the_page(now: dt.datetime) -> None:
         press(browser, "make-minutes")
         wrote = wait_for(None, lambda _: (waiting / "minutes.md").exists() and LLM_MODEL in (WORK / "summary-args").read_text()
                          and BY_OWN_ENGINE.search((WORK / "summary-args").read_text()) is not None, 15)
-        check("« Rédiger le compte rendu avec Qwen3 8B » makes it with Kitokey's own engine, on this computer (D219)", wrote,
+        check("« Rédiger le compte rendu », that model named, makes it with Kitokey's own engine, on this computer (D219)", wrote,
               (WORK / "summary-args").read_text() if (WORK / "summary-args").exists() else None)
         wait_for(browser, lambda b: b.execute_script(idle), 15)
 

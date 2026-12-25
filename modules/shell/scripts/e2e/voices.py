@@ -204,11 +204,8 @@ def speakers_by_line(now: dt.datetime) -> None:
             field = browser.find_element(By.ID, "voice-name")
             field.send_keys(Keys.CONTROL, "a")
             field.send_keys(typed)
+            # Once, a name the meeting holds offered under the field or not: Enter saves what is typed (#1779).
             ActionChains(browser).send_keys(key).perform()
-            # A name the meeting already holds is offered under the field: the first Enter takes the suggestion, as a
-            # combobox's does (APG), the next one saves.
-            if not wait_for(browser, lambda b: not panel_open(b), 1.5) and panel_open(browser):
-                ActionChains(browser).send_keys(key).perform()
             return wait_for(browser, lambda b: not panel_open(b), 5)
 
         page()
@@ -281,6 +278,50 @@ def speakers_by_line(now: dt.datetime) -> None:
         check("the same name on another line is the same voice",
               done and [line.get("voice") for line in held()[1:5]] == [None, None, "#1", "#1"]
               and browser.execute_script(whos) == ["Vous", "Les autres", "Maya", "Maya"], browser.execute_script(whos))
+
+        # A name offered, chosen by the arrows: the first Enter takes it, as a combobox's does (APG), the next one saves.
+        browser.execute_script("document.getElementById(arguments[0])?.focus()", who(3))
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        opened = wait_for(browser, panel_open, 5)
+        ActionChains(browser).send_keys("May").perform()
+        time.sleep(0.5)
+        ActionChains(browser).send_keys(Keys.ARROW_DOWN, Keys.ENTER).perform()
+        taken = wait_for(browser, lambda b: b.execute_script(typed) == "Maya", 5)
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        shut = wait_for(browser, lambda b: not panel_open(b), 5)
+        check("a name offered chosen by the arrows: Enter takes it in the field, still open, the next Enter saves it (#1779)",
+              opened and taken and shut and browser.execute_script(whos) == ["Vous", "Les autres", "Maya", "Maya"],
+              [opened, taken, shut, browser.execute_script(whos)])
+
+        # The Enter that ends a composition is the writing system's, never the field's: before it is over, then after,
+        # as WebKit says it (229). And Enter twice while the name is being saved asks once (#1779).
+        logged = lambda: sum(log.read_text().count("shell.voice_given") for log in (WORK / "state" / "kitokey" / "logs").glob("*.jsonl"))
+        browser.execute_script("document.getElementById(arguments[0])?.focus()", who(3))
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        opened, before = wait_for(browser, panel_open, 5), logged()
+        ActionChains(browser).send_keys("Maya").perform()
+        enter = ("const press = (more, code) => { const e = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...more });"
+                 " Object.defineProperty(e, 'keyCode', { get: () => code }); document.getElementById('voice-name').dispatchEvent(e); return e.defaultPrevented; };")
+        composed = browser.execute_script(enter + "return [press({ isComposing: true }, 13), press({}, 229)]")
+        time.sleep(1)
+        kept_open = panel_open(browser) and logged() == before
+        check("the Enter that ends a composition saves nothing, the field still open (#1779)",
+              opened and composed == [False, False] and kept_open, [opened, composed, kept_open])
+        browser.execute_script(enter + "press({}, 13); press({}, 13)")
+        shut = wait_for(browser, lambda b: not panel_open(b), 5)
+        time.sleep(1)
+        check("Enter twice while the name is being saved: saved once (#1779)", shut and logged() == before + 1, [shut, before, logged()])
+
+        # An arrow, then more typed: what is typed is the name again, saved by the first Enter.
+        browser.execute_script("document.getElementById(arguments[0])?.focus()", who(3))
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        opened = wait_for(browser, panel_open, 5)
+        ActionChains(browser).send_keys(Keys.ARROW_DOWN).perform()
+        ActionChains(browser).send_keys("Maya").perform()
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        shut = wait_for(browser, lambda b: not panel_open(b), 5)
+        check("an arrow pressed, then a name typed: the first Enter saves it (#1779)",
+              opened and shut and browser.execute_script(whos) == ["Vous", "Les autres", "Maya", "Maya"], [opened, shut, browser.execute_script(whos)])
 
         # Criterion 2: a voice named, every line of it.
         done = name(3, "Maya Durand", everywhere=True)

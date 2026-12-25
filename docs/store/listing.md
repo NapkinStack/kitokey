@@ -67,9 +67,10 @@ show what is left. Once the trial is over, you buy Kitokey to record new meeting
 you made stays yours: you can still read it, play it, correct it and copy its minutes.
 
 **What it downloads, before you buy.** To transcribe on your computer, Kitokey downloads its speech model,
-Whisper large-v3-turbo (874 MB), from huggingface.co when you click to get it. To write minutes on your
-computer, it downloads its summary engine's model, Qwen3 8B (about 5 GB), from huggingface.co on your click
-too, and checks it before use.
+Whisper large-v3-turbo (874 MB), from Kitokey's own storage or huggingface.co, when you click to get it. To write minutes on your
+computer, it downloads its summary engine's model on your click too, and checks it before use. Kitokey
+recommends one for your computer's memory: Qwen3 4B (2.5 GB) with 8 GB, Gemma 4 12B (7.0 GB) with 12, 16 or 24 GB,
+Gemma 4 26B-A4B (14.4 GB) with 32 GB or more. You may choose another, Qwen3 14B (9.0 GB) too.
 Choose a service instead, and neither download is needed.
 
 **Features.**
@@ -107,9 +108,10 @@ achetez Kitokey pour enregistrer de nouvelles réunions. Toutes vos réunions re
 pouvez toujours les lire, les écouter, les corriger et copier leur compte rendu.
 
 **Ce qu'il télécharge, avant l'achat.** Pour transcrire sur votre ordinateur, Kitokey télécharge son modèle de
-parole, Whisper large-v3-turbo (874 Mo), depuis huggingface.co quand vous cliquez pour l'obtenir. Pour écrire le
-compte rendu sur votre ordinateur, il télécharge le modèle de son moteur de rédaction, Qwen3 8B (environ 5 Go),
-depuis huggingface.co sur votre clic aussi, et le vérifie avant utilisation. Choisissez plutôt un service, et aucun de ces téléchargements
+parole, Whisper large-v3-turbo (874 Mo), depuis le stockage de Kitokey ou huggingface.co, quand vous cliquez pour l'obtenir. Pour écrire le
+compte rendu sur votre ordinateur, il télécharge le modèle de son moteur de rédaction, sur votre clic aussi, et le
+vérifie avant utilisation. Kitokey en recommande un selon la mémoire de votre ordinateur : Qwen3 4B (2,5 Go) avec
+8 Go, Gemma 4 12B (7,0 Go) avec 12, 16 ou 24 Go, Gemma 4 26B-A4B (14,4 Go) avec 32 Go ou plus. Vous pouvez en choisir un autre, Qwen3 14B (9,0 Go) aussi. Choisissez plutôt un service, et aucun de ces téléchargements
 n'est nécessaire.
 
 **Fonctionnalités.**
@@ -141,7 +143,7 @@ pages read the same day (ines, D103). Each field is entered in Partner Center, n
 | Age rating (IARC) | An app, not a game. Users interact with each other: no. Location shared: no. Personal information shared with third parties: **yes** — only with a service the user chooses, with their own key. Unrestricted web access: no. Purchases in the app: none | Honesty first (the coordinator). The questionnaire's questions follow the category answered first ([age ratings](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/age-ratings)); Microsoft shares « your publisher display name and email address with IARC » |
 | Copyright | © 2026 c12c | The decider (company c12c, trade name NapkinStack); 200 characters at most |
 | Licence terms | Microsoft's standard application licence terms | The decider. The Store's binary is distributed by its copyright holder under them while the source stays GPL with a CLA ([PDR-0001](../pdr/0001-wholeheard-open-on-linux-paid-on-macos-and-windows.md)); marc checks no third-party dependency forbids it |
-| Version | 1.0.0 | The decider |
+| Version | 1.1.1 | The decider |
 | Free trial | Unlimited, in the Store | Kitokey's own trial counts days and meetings, which the Store's cannot (the decider, 2026-11-20, cycle 11) |
 | Price, markets, release date | Owed by the decider | [Price and availability](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability) |
 | Visibility | First a **private audience**: the decider and the three users; public only once [its test](private-audience-test.md) has heard both tracks of a real call on Windows (the coordinator, 2026-11-21) | A smoke test of install, licence and trial from the real Store. Each person given by the email of a *personal* Microsoft account ([visibility](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options)) — entered in Partner Center, never here |
@@ -163,10 +165,10 @@ declarations](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/
 
 **Notes for certification**:
 
-> Kitokey records a meeting from its window or its bar: « Start recording », then « Stop ». No account is needed.
+> Kitokey records a meeting from its window or its bar: « Record », then « Stop recording ». No account is needed.
 > The transcript needs a speech model, offered at first start and downloaded only on a click (874 MB,
-> huggingface.co). The minutes need a summary model, downloaded only on a click too (about 5 GB,
-> huggingface.co) and run on the computer by Kitokey's own engine. Until one of them is here, the transcript is made and the window says the
+> Kitokey's own storage or huggingface.co). The minutes need a summary model, downloaded only on a click too (2.5 GB, 7.0 GB or
+> 14.4 GB, the one recommended for the computer's memory; 9.0 GB for one more the user may choose) and run on the computer by Kitokey's own engine. Until one of them is here, the transcript is made and the window says the
 > minutes wait. The trial is Kitokey's own — 14 days and 10
 > meetings, whichever comes last —, shown in Settings; the Store's trial is set to « Unlimited » and the Store
 > sells the licence. Kitokey starts with Windows only when the user turns it on in Settings.
@@ -190,6 +192,6 @@ by its letter and function), a module's tests, or a decision. A promise nothing 
 | Minutes copied in one click, to paste where you write | AJ `minutes_copied` (D45, D109) |
 | A free trial of 14 days and 10 meetings, what is left shown in Settings | AW `trial_left` (D83, [PDR-0005](../pdr/0005-on-windows-the-trial-ends-without-locking-the-meetings.md)); `tests/trial.rs`; the real Store's licence by `modules/install/windows/trial.ps1` alone, on a person's Windows, and the private audience's first install |
 | After the trial, every meeting still read, played, corrected and copied | AV `trial_over` (D83) |
-| The minutes written on the computer by Kitokey's own engine alone; the speech model and the summary engine's model downloaded on a click | DQ `kitokey_llm_written` (D219: another local engine answering is asked nothing); DR `kitokey_llm_fetched` (D143: offered with its size and host, fetched on a click, its sum checked); `model::DEFAULT` (874 MB, `huggingface.co`); `registry/models.json`'s `llm` (5,027,783,488 bytes, `huggingface.co`) |
+| The minutes written on the computer by Kitokey's own engine alone; the speech model and the summary engine's model downloaded on a click | DQ `kitokey_llm_written` (D219: another local engine answering is asked nothing); DR `kitokey_llm_fetched` (D143: offered with its size and host, fetched on a click, its sum checked); `model::DEFAULT` (874 MB, `huggingface.co`); `registry/models.json`'s `llm` (2,497,280,256, 6,975,879,296, 14,439,363,584 and 9,001,752,960 bytes, `huggingface.co`) |
 | The screenshots: four a language, at Microsoft's size | CH `store_shots_microsoft` (D103) |
 

@@ -55,10 +55,7 @@ pub(crate) async fn minutes_models(shell: State<'_, Shell>, provider: String, ke
         .iter()
         .any(|service| service.address == provider.trim() && service.key_checked);
     let listed = tauri::async_runtime::spawn_blocking(move || {
-        let key = key
-            .map(|key| key.trim().to_string())
-            .filter(|key| !key.is_empty())
-            .or_else(|| keys::key(&host).ok().flatten());
+        let key = typed(key).or_else(|| keys::key(&host).ok().flatten());
         tracing::info!(host = %host, key = key.is_some(), "shell.models_asking");
         providers::service_models(provider.trim(), key_checked, key.as_deref())
     })
@@ -88,19 +85,10 @@ pub(crate) async fn transcription_saved(
     let (host, key) = {
         let _saving = shell.saving.lock().unwrap();
         let mut settings = shell.read_or_told()?;
-        let (host, agreed_to) = transcription::service_named(&provider, &model, agreed).map_err(|refused| match refused {
-            transcription::Refused::Address => shell.told(Failure::BadAddress, "no service's address"),
-            transcription::Refused::Model => shell.told(Failure::ModelUnnamed, "no model is named"),
-            // The page asks for the word first.
-            transcription::Refused::NotAgreed(host) => shell.told(Failure::Unexpected, format!("{host} is not agreed to")),
-        })?;
-        let key = key.map(|key| key.trim().to_string()).filter(|key| !key.is_empty());
-        if key.is_some()
-            && let Some(why) = shell.keyring.lock().unwrap().clone()
-        {
-            return Err(shell.told(Failure::Keyring, format!("the system's keyring could not be opened ({why})")));
-        }
-        settings.engine = Engine::Service;
+        let (host, agreed_to) =
+            transcription::service_named(&provider, &model, agreed).map_err(|refused| service_refused(&shell, refused))?;
+        let key = key_to_keep(&shell, key)?;
+        settings.hear_with(Engine::Service);
         settings.transcription_provider = Some(provider.trim().to_string());
         settings.transcription_model = Some(model.trim().to_string());
         settings.transcription_agreed = agreed_to;
@@ -109,18 +97,104 @@ pub(crate) async fn transcription_saved(
         tracing::info!(host = %host, "shell.transcription_service_saved");
         (host, key)
     };
-    let not_kept = match key {
-        Some(key) => {
-            let account = transcription::key_account(&host);
-            let kept = tauri::async_runtime::spawn_blocking(move || keys::keep(&account, &key)).await;
-            kept.map_err(|error| error.to_string())
-                .and_then(|kept| kept)
-                .err()
-                .map(|why| shell.told(Failure::Keyring, why))
-        }
-        None => None,
+    Ok(key_not_kept(&shell, transcription::key_account(&host), key).await)
+}
+
+/// A service set up from a meeting's « Refaire… » (D250), its warning accepted (`agreed`): kept for the meetings that
+/// choose it, Settings' own choice untouched, its key in the keyring as Settings' are. Nothing is sent here.
+#[tauri::command]
+pub(crate) async fn meeting_service_kept(
+    shell: State<'_, Shell>,
+    name: String,
+    step: meeting_models::Step,
+    provider: String,
+    model: String,
+    key: Option<String>,
+    agreed: bool,
+) -> Result<Option<Told>, Told> {
+    let folder = session_folder(&shell, &name)?;
+    if confidential::marked(&folder) {
+        return Err(shell.told(Failure::Unexpected, "a meeting said confidential is sent to no service"));
+    }
+    let (host, key) = {
+        let _saving = shell.saving.lock().unwrap();
+        let mut settings = shell.read_or_told()?;
+        let host = services_kept::keep(&mut settings.meeting_services, step, &provider, &model, agreed)
+            .map_err(|refused| service_refused(&shell, refused))?;
+        services_kept::agree(&mut settings.meeting_services, step, &provider, &name);
+        let key = key_to_keep(&shell, key)?;
+        shell.write_or_told(&settings)?;
+        *shell.settings.lock().unwrap() = settings;
+        tracing::info!(host = %host, step = step.as_str(), "shell.meeting_service_kept");
+        (host, key)
     };
-    Ok(not_kept)
+    Ok(key_not_kept(&shell, services_kept::account(step, &host), key).await)
+}
+
+/// A service kept for a meeting, forgotten from Settings (D250): its key first, off the window's thread, then the file.
+#[tauri::command]
+pub(crate) async fn meeting_service_forgotten(app: AppHandle, step: meeting_models::Step, address: String) -> Result<(), Told> {
+    let forgetting = app.clone();
+    let forgotten = tauri::async_runtime::spawn_blocking(move || {
+        let shell = forgetting.state::<Shell>();
+        let _saving = shell.saving.lock().unwrap();
+        let mut settings = shell.read_or_told()?;
+        services_kept::forget(&mut settings, step, &address).map_err(|why| shell.told(Failure::Keyring, why))?;
+        shell.write_or_told(&settings)?;
+        *shell.settings.lock().unwrap() = settings;
+        tracing::info!(step = step.as_str(), "shell.meeting_service_forgotten");
+        Ok(())
+    });
+    forgotten
+        .await
+        .map_err(|error| app.state::<Shell>().told(Failure::Unexpected, error))?
+}
+
+/// Why a service named is not saved, as the page says it.
+pub(crate) fn service_refused(shell: &Shell, refused: transcription::Refused) -> Told {
+    match refused {
+        transcription::Refused::Address => shell.told(Failure::BadAddress, "no service's address"),
+        transcription::Refused::Model => shell.told(Failure::ModelUnnamed, "no model is named"),
+        transcription::Refused::Withdrawn(name) => shell.told(Failure::HearingWithdrawn, format!("{name} transcribes no more")),
+        // The page asks for the word first.
+        transcription::Refused::NotAgreed(host) => shell.told(Failure::Unexpected, format!("{host} is not agreed to")),
+    }
+}
+
+/// The key typed, none when the field is empty; refused before anything is saved while the keyring does not open.
+pub(crate) fn key_to_keep(shell: &Shell, key: Option<String>) -> Result<Option<String>, Told> {
+    let key = typed(key);
+    if key.is_some()
+        && let Some(why) = shell.keyring.lock().unwrap().clone()
+    {
+        return Err(shell.told(Failure::Keyring, format!("the system's keyring could not be opened ({why})")));
+    }
+    Ok(key)
+}
+
+pub(crate) fn typed(key: Option<String>) -> Option<String> {
+    key.map(|key| key.trim().to_string()).filter(|key| !key.is_empty())
+}
+
+/// The key kept in the keyring, off the window's thread; why it was not.
+pub(crate) async fn key_not_kept(shell: &Shell, account: String, key: Option<String>) -> Option<Told> {
+    let key = key?;
+    let kept = tauri::async_runtime::spawn_blocking(move || keys::keep(&account, &key)).await;
+    kept.map_err(|error| error.to_string())
+        .and_then(|kept| kept)
+        .err()
+        .map(|why| shell.told(Failure::Keyring, why))
+}
+
+/// A step's program asked to try a service, with a sound of its own: `--test`, the key in its environment.
+pub(crate) fn service_tried(program: &Path, provider: &str, model: &str, key: Option<String>) -> std::io::Result<std::process::Output> {
+    let mut command = kitokey_shell::background::command(program);
+    command.args(["--test", "--provider", provider, "--model", model]);
+    command.env_remove("KITOKEY_PROVIDER_KEY");
+    if let Some(key) = key {
+        command.env("KITOKEY_PROVIDER_KEY", key);
+    }
+    command.output()
 }
 
 /// A hearing service's models, asked with the key the user typed — or the one kept for its host
@@ -134,10 +208,7 @@ pub(crate) async fn transcription_models(shell: State<'_, Shell>, index: usize, 
         .ok_or_else(|| shell.told(Failure::Unexpected, "no such service"))?;
     let host = providers::host(&service.address).unwrap_or_default();
     let listed = tauri::async_runtime::spawn_blocking(move || {
-        let key = key
-            .map(|key| key.trim().to_string())
-            .filter(|key| !key.is_empty())
-            .or_else(|| keys::key(&transcription::key_account(&host)).ok().flatten());
+        let key = typed(key).or_else(|| keys::key(&transcription::key_account(&host)).ok().flatten());
         tracing::info!(host = %host, key = key.is_some(), "shell.models_asking");
         providers::hearing_models(&service, key.as_deref())
     })
@@ -147,6 +218,31 @@ pub(crate) async fn transcription_models(shell: State<'_, Shell>, index: usize, 
         tracing::warn!(cause = ?cause, "shell.models_refused");
         words::test_caused(cause, "", shell.language(), shell.settings().developer)
     })
+}
+
+/// A transcription model its service offers no more (D251): that service's name, and the model proposed in its place.
+#[derive(serde::Serialize)]
+pub(crate) struct ModelGone {
+    service: String,
+    instead: String,
+}
+
+/// The service's name and the model proposed in place of the one chosen there, which it offers no more (D251); none
+/// otherwise, nor at an address of one's own. Its public list alone is read: no key, nothing of a meeting.
+#[tauri::command]
+pub(crate) async fn transcription_model_gone(shell: State<'_, Shell>, provider: String, model: String) -> Result<Option<ModelGone>, Told> {
+    let Some(service) = providers::hearing().into_iter().find(|service| service.address == provider) else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let instead = providers::hearing_replacement(&service, &model)?;
+        Some(ModelGone {
+            service: service.name.to_string(),
+            instead,
+        })
+    })
+    .await
+    .map_err(|error| shell.told(Failure::Unexpected, error))
 }
 
 /// *Tester* for who hears: `kitokey-transcription --test` sends a sound of its own to the service
@@ -163,13 +259,7 @@ pub(crate) async fn transcription_tested(shell: State<'_, Shell>) -> Result<(), 
         let host = providers::host(&provider).unwrap_or_default();
         let key = keys::key(&transcription::key_account(&host)).ok().flatten();
         tracing::info!(host = %host, model = %model, key = key.is_some(), "shell.transcription_testing");
-        let mut command = kitokey_shell::background::command(&hearing);
-        command.args(["--test", "--provider", &provider, "--model", &model]);
-        command.env_remove("KITOKEY_PROVIDER_KEY");
-        if let Some(key) = key {
-            command.env("KITOKEY_PROVIDER_KEY", key);
-        }
-        command.output()
+        service_tried(&hearing, &provider, &model, key)
     })
     .await
     .map_err(|error| failed(shell.told(Failure::Unexpected, error)))?

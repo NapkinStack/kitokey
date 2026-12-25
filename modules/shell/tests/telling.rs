@@ -17,7 +17,7 @@ use std::{
 use kitokey_shell::{
     model::Published,
     registry::{Hint, Voices},
-    telling::{self, Model, Offer, Offered, Steps, Told},
+    telling::{self, Model, Offer, Offered, Steps, Teller, Told},
 };
 
 const MADE: &str = "2026-12-15T10:42:07+01:00";
@@ -39,12 +39,12 @@ fn meeting(root: &Path, made: Option<&str>) -> PathBuf {
     folder
 }
 
-fn model() -> Model {
-    Model {
+fn model() -> Teller {
+    Teller::Here(Model {
         segmentation: "/models/model.onnx".into(),
         embedding: "/models/campplus.onnx".into(),
         threshold: 0.5,
-    }
+    })
 }
 
 /// A test at a time, for its whole run, from writing its script to its last start: another test's

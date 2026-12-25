@@ -108,7 +108,7 @@ scope = {"os": os, "signal": signal, "time": time, "sys": sys, "socket": socket,
 body = helpers + [ast.ClassDef(name="Window", bases=[], keywords=[], body=methods, decorator_list=[], type_params=[])]
 exec(compile(ast.fix_missing_locations(ast.Module(body=body, type_ignores=[])), "window.py", "exec"), scope)
 w = scope["Window"].__new__(scope["Window"])
-w.env, w.args = dict(os.environ), []
+w.env, w.args, w.scrollbars = dict(os.environ), [], False
 out, raised, who = io.StringIO(), None, None
 with contextlib.redirect_stdout(out):
     try:

@@ -11,7 +11,7 @@ from e2e.look import SETTINGS_OVERFLOW, TOKEN_COLOUR, empty_led, shot_themed, ta
 from e2e.page import advanced_unfolded, press, real_keys
 from e2e.report import check, lines_seen, page_said
 from e2e.standins import WORK
-from e2e.window import Window, session, wait_for
+from e2e.window import Window, playable, session, wait_for
 
 
 # Settings' column and the room its parent gives it, inside its padding and scroll bar.
@@ -136,8 +136,8 @@ def two_panes(now: dt.datetime) -> None:
         check("↓ the one below", back and browser.execute_script("return document.activeElement.getAttribute('href')") == f"#/meeting/{names[0]}")
         press(browser, "settings-link")
         opened = wait_for(browser, lambda b: b.find_element(By.ID, "settings").is_displayed(), 10)
-        width = box(browser, "#settings")
-        check("Réglages open in the pane, the sidebar kept, 720 px at most, marked in its place of the list",
+        width = box(browser, "#settings [role=tabpanel]:not([hidden])")  # its cards; the menu's column is beside them (D246)
+        check("Réglages open in the pane, the sidebar kept, its cards 720 px at most, marked in its place of the list",
               opened and browser.find_element(By.ID, "sidebar").is_displayed() and width and width[2] - width[0] <= 720.5
               and browser.find_element(By.ID, "settings-link").get_attribute("aria-current") == "page" and current(browser) == [],
               (width, current(browser)))
@@ -258,7 +258,8 @@ def two_panes(now: dt.datetime) -> None:
               sorted(made) == sorted(["Transcribed on Oct 23 at 4:42 AM · Whisper large v3 turbo · in 31 min 52 s · $0.012",
                                       "Summary of Oct 23 at 5:00 AM · Claude Sonnet, via openrouter.ai · in 3 s"]), made)
         english = [browser.find_element(By.ID, "record-said").text] + [
-            [browser.find_element(By.ID, i).get_attribute(a) for a in ("aria-label", "title")] for i in ("fold", "unfold", "free-link", "small-link", "settings-link")]
+            [browser.find_element(By.ID, i).get_attribute(a) for a in ("aria-label", "title")] for i in ("fold", "unfold", "free-link", "small-link")] + [
+            [browser.find_element(By.ID, "settings-link").text, browser.find_element(By.ID, "settings-link").get_attribute("title")]]
         browser.execute_script("document.activeElement.blur()")
         stops = []
         for _ in range(45):
@@ -279,7 +280,7 @@ def two_panes(now: dt.datetime) -> None:
         places = [place for place, _, _ in stops]
         # The pane's stops in one run: none of the sidebar's between them — past the last, the page starts again.
         last = len(places) - 1 - places[::-1].index("pane") if "pane" in places else 0
-        check("in English, the keyboard reaches the sidebar first, then the pane's stops in one run", english == ["Start recording", ["Hide sidebar", "Hide sidebar (Ctrl+B)"], ["Show sidebar", "Show sidebar (Ctrl+B)"],
+        check("in English, the keyboard reaches the sidebar first, then the pane's stops in one run", english == ["Record", ["Hide sidebar", "Hide sidebar (Ctrl+B)"], ["Show sidebar", "Show sidebar (Ctrl+B)"],
                                                                                                          ["Free up space", "Free up space"], ["Recording bar", "Recording bar"], ["Settings", "Settings (Ctrl+,)"]]
               and places[0] == "side" and "pane" in places and set(places[places.index("pane"):last + 1]) == {"pane"} and "other" not in places,
               (english, places))
@@ -298,12 +299,12 @@ def two_panes(now: dt.datetime) -> None:
         said = wait_for(browser, lambda b: b.find_element(By.ID, "none").is_displayed(), 10)
         check("no meeting yet: the pane says what to do, and offers the recording", said and browser.execute_script(
             "return document.getElementById('pane').contains(document.getElementById('none'))")
-              and browser.find_element(By.ID, "none-do").text == "To begin, click Start recording, press the keyboard shortcut, or use the Kitokey icon."
-              and browser.find_element(By.ID, "empty-record").text == "Start recording", browser.find_element(By.ID, "none").text)
+              and browser.find_element(By.ID, "none-do").text == "To begin, click Record, press the keyboard shortcut, or use the Kitokey icon."
+              and browser.find_element(By.ID, "empty-record").text == "Record", browser.find_element(By.ID, "none").text)
         # D89: the shortcut, gone from under the sidebar's button, is said here, where nothing was recorded yet.
         keys = browser.execute_script("const k = document.getElementById('empty-keys'); return [!!k && k.offsetParent !== null, k && k.textContent, document.getElementById('record').title]")
         # The window's own Ctrl+R first (D128), then the desktop's, which works from anywhere.
-        check("no meeting: the shortcut said beside what to do, and in the button's tooltip (D89, D128)", keys[0] and keys[1] and keys[2] == f"Start recording (Ctrl+R · {keys[1]})", keys)
+        check("no meeting: the shortcut said beside what to do, and in the button's tooltip (D89, D128)", keys[0] and keys[1] and keys[2] == f"Record (Ctrl+R · {keys[1]})", keys)
         # One primary action in the view (D206, #1236, superseding #775's one a region): the pane's start (the UX audit's
         # M5, D150), the sidebar's « Démarrer » then secondary; the folder a discreet line under it.
         regions = ("return Object.fromEntries(['sidebar', 'pane'].map((r) => [r, [...document.querySelectorAll(`#${r} button.primary`)]"
@@ -687,6 +688,22 @@ def meeting_details(now: dt.datetime) -> None:
         browser.set_window_size(1920, 900)
         time.sleep(0.3)
         cased("1920 px", True)
+        # The control focused gone with its card — the player's, its sound deleted —: the focus on the control before it that
+        # can take it, « Détails »'s summary, never on one folded in it, whose focus() does nothing (WCAG 2.2 SC 2.4.3).
+        browser.set_window_size(1100, 800)
+        playable(meetings / names[1])
+        browser.execute_script(f"location.hash = '#/meeting/{names[1]}'")
+        ready = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == names[1]
+                         and b.execute_script("return !!document.getElementById('play')?.checkVisibility()"), 10)
+        browser.execute_script("document.getElementById('play')?.focus()")
+        held = browser.execute_script("return document.activeElement.id")
+        (meetings / names[1] / "local.wav").unlink()
+        browser.execute_script("refresh()")
+        gone = wait_for(browser, lambda b: b.execute_script("return !document.getElementById('play') && !!document.getElementById('meeting-details')"), 10)
+        wait_for(browser, lambda b: b.execute_script("return document.activeElement !== document.body"), 2)
+        got = browser.execute_script("return [document.activeElement.id || document.activeElement.tagName, document.getElementById('meeting-details').open]")
+        check("the player gone under the focus, « Détails » folded: the focus on its summary, never lost on what it folds",
+              ready and held == "play" and gone and got == ["meeting-details-summary", False], (ready, held, gone, got))
     with Window(meetings, "en_US.UTF-8") as browser:
         browser.set_window_size(1100, 800)
         browser.execute_script(f"location.hash = '#/meeting/{names[0]}'")

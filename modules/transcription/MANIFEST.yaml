@@ -101,7 +101,7 @@ dependencies:
   - name: ureq
     purpose: >
       Sends a span to the transcription service the user named, OpenAI's /audio/transcriptions (D43),
-      and the call's track to the voices' service (D238); its TLS rustls, but the system's on the
+      and the call's track to the service that tells its voices (D240); its TLS rustls, but the system's on the
       Mac (native-tls: Security.framework, D140)
     adr: docs/adr/0013-a-transcription-service-the-user-names-heard-as-the-minutes-are-written.md
     exit_strategy: >
@@ -119,6 +119,12 @@ dependencies:
     exit_strategy: >
       One function, `opened` in src/flac.rs, held by tests/tracks.rs and tests/as_delivered.rs on FLACs
       libFLAC wrote; claxon, or libFLAC's own decoder, passes them in its place (ADR-0016).
+  - name: libflac-sys
+    purpose: Writes the call's track as FLAC, in memory, for the service that tells its voices (D240)
+    adr: docs/adr/0016-flac-written-by-libflac-read-by-symphonia.md
+    exit_strategy: >
+      One function, `flac` in voices/src/flac.rs, held by voices/tests/online.rs, which reads it back with
+      Symphonia; removed, the sound goes as WAV, and a service with a size limit takes a shorter call.
   - name: chrono
     purpose: When the transcript was made whole, its `complete` line's `made`, in this computer's time
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
@@ -137,6 +143,30 @@ dependencies:
     purpose: A file a day
     adr: docs/adr/0007-each-program-logs-what-it-does-never-what-was-said.md
     exit_strategy: One function, start in src/log.rs.
+  - name: crash-handler
+    purpose: >
+      Calls src/fault.rs when an engine or a driver stops either program, on the three systems;
+      writes no dump (D267)
+    adr: docs/adr/0026-a-native-fault-is-said-in-one-line-by-crash-handler-never-in-a-dump.md
+    exit_strategy: >
+      One call, in `watch` in src/fault.rs, held by both programs' tests/fault.rs, which provoke the faults;
+      a handler of our own for each system replaces it.
+  - name: ash
+    purpose: >
+      Vulkan's declarations, to ask the graphics card's driver for its name and version;
+      links nothing by itself (D267)
+    adr: docs/adr/0026-a-native-fault-is-said-in-one-line-by-crash-handler-never-in-a-dump.md
+    exit_strategy: >
+      One function, `driver` in src/card.rs, held by its tests on a played loader; the same declarations
+      written by hand replace it.
+  - name: libc
+    purpose: The system's calls src/fault.rs makes on Linux and macOS, in a program already broken (D267)
+    adr: docs/adr/0026-a-native-fault-is-said-in-one-line-by-crash-handler-never-in-a-dump.md
+    exit_strategy: The calls of src/fault/linux.rs, src/fault/macos.rs and src/card.rs, declared by hand in their place.
+  - name: mach2
+    purpose: The registers and the memory a fault's place is read from on macOS, asked of the kernel (D267)
+    adr: docs/adr/0026-a-native-fault-is-said-in-one-line-by-crash-handler-never-in-a-dump.md
+    exit_strategy: The calls of src/fault/macos.rs, declared by hand in their place.
   - name: cargo-about
     purpose: >-
       Makes THIRD-PARTY-NOTICES.html from Cargo.lock, by hand when the lock changes;
@@ -157,7 +187,8 @@ dependencies:
 commands:
   bootstrap: bash scripts/bootstrap.sh
   check: >-
-    bash -n scripts/release.sh && bash -n voices/scripts/fetch-sherpa-onnx.sh
+    bash -n scripts/release.sh && bash -n scripts/fetch.sh && bash -n voices/scripts/fetch-sherpa-onnx.sh
+    && bash -n voices/scripts/fetch-piper-voices.sh
     && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
     && (cd voices && bash scripts/fetch-sherpa-onnx.sh && cargo fmt --check
     && cargo clippy --locked --all-targets -- -D warnings)

@@ -15,7 +15,7 @@ from selenium.webdriver.support.wait import WebDriverWait
 from e2e.look import shot, shot_themed
 from e2e.page import TOAST_WATCH, advanced_unfolded, choose, free, press, tester_click, toast_said
 from e2e.report import check, lines_seen
-from e2e.standins import TEST_CAUSES, WORK
+from e2e.standins import TEST_CAUSES, WORK, transcribing
 from e2e.window import Window, session, wait_for
 
 
@@ -36,7 +36,7 @@ def service_named(now: dt.datetime) -> None:
     class Listing(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             listed.append(self.path)
-            body = json.dumps({"data": [{"id": "openai/whisper-large-v3-turbo"}, {"id": "vendor/scribe"}]}).encode()
+            body = json.dumps(transcribing("openai/whisper-large-v3-turbo", "vendor/scribe")).encode()
             self.send_response(200)
             self.send_header("content-length", str(len(body)))
             self.end_headers()
@@ -195,39 +195,18 @@ def service_named(now: dt.datetime) -> None:
         # Offered by name, as the minutes' services are (D63).
         offered = lambda b, id_: b.execute_script("return [...document.querySelectorAll(arguments[0])].map(o => [o.value, o.textContent])", f"#{id_} option")
         names = [said_ for _, said_ in offered(browser, "transcription-service")]
-        check("the services that hear are offered by name, as the minutes' are: OpenRouter, OpenAI", names == ["OpenRouter", "OpenAI"], names)
-        # The service chosen shows its mark beside the list (#1238): OpenRouter's glyph as given — Ink on light —; OpenAI's not
-        # cleared for an app (« Use the logo … with permission »), an icon of the page's.
-        mark = "const f = document.getElementById('transcription-service')?.parentElement; return f ? (f.querySelector('.service-mark img')?.getAttribute('src') ?? (f.querySelector('.service-mark svg') ? 'icon' : null)) : null"
-        chose_router = browser.execute_script(mark)
-        # Another choice: what was said of the last goes at once, on the same page.
-        browser.execute_script("document.getElementById('transcription-test').click()")
-        wait_for(browser, lambda b: b.execute_script(said).startswith(hears), 10)
-        choose(browser, "transcription-service", "1")
-        check("another service chosen: the last answer goes at once", browser.execute_script(said) == "", browser.execute_script(said))
-        check("the service chosen shows its mark beside its list: OpenRouter's glyph, OpenAI an icon of the page's (#1238)",
-              chose_router == "brands/openrouter-glyph-ink.svg" and browser.execute_script(mark) == "icon", [chose_router, browser.execute_script(mark)])
-        choose(browser, "transcription-service", "0")
-        # Another service chosen while Tester asks: its button at once, the old answer never said, even drawn anew.
-        browser.execute_script("window.answer = null; window.answered = 0; window.__TAURI__.core = window.held; document.getElementById('transcription-test').click()")
-        wait_for(browser, lambda b: b.execute_script("return window.answer !== null"), 5)
-        choose(browser, "transcription-service", "1")
-        check("another service chosen while Tester asks: its button given back at once", not browser.execute_script(testing))
-        browser.execute_script("window.answer()")
-        wait_for(browser, lambda b: b.execute_script("return window.answered") >= 1, 10)
-        check("the answer for the service left is not said", browser.execute_script(said) == "", browser.execute_script(said))
-        browser.execute_script("window.restore(); window.__old = document.getElementById('transcription-said'); refresh()")
-        wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && document.getElementById('transcription-said') !== null"), 5)
-        check("drawn anew after: nor then", browser.execute_script(said) == "", browser.execute_script(said))
+        check("the service that hears is offered by name, as the minutes' are: OpenRouter and Mistral, never OpenAI (#1802, D251)", names == ["OpenRouter", "Mistral"], names)
+        # The service chosen shows its mark beside the list (#1238): OpenRouter's glyph as given — Ink on light.
+        mark = browser.execute_script("return document.getElementById('transcription-service')?.parentElement.querySelector('.service-mark img')?.getAttribute('src') ?? null")
+        check("the service chosen shows its mark beside its list: OpenRouter's glyph (#1238)", mark == "brands/openrouter-glyph-ink.svg", mark)
         listed.clear()
-        choose(browser, "transcription-service", "0")
         press(browser, "transcription-advanced")
         wait_for(browser, lambda b: not b.find_element(By.ID, "transcription-provider").is_displayed(), 3)
         browser.find_element(By.ID, "transcription-key").send_keys("sk-stand-in-not-a-key")
         press(browser, "transcription-key-test")
         models = wait_for(browser, lambda b: [s for _, s in offered(b, "transcription-models")] == ["Whisper Large V3 Turbo", "Scribe"], 5)
         check("OpenRouter chosen, its key taken: its transcription models listed from it, by name, its address filled and not asked",
-              models and listed == ["/api/v1/key", "/api/v1/models?output_modalities=transcription"] and not browser.find_element(By.ID, "transcription-provider").is_displayed(),
+              models and listed == ["/api/v1/key", "/api/v1/audio/transcriptions/models"] and not browser.find_element(By.ID, "transcription-provider").is_displayed(),
               (offered(browser, "transcription-models"), listed))
         Select(browser.find_element(By.ID, "transcription-models")).select_by_value("vendor/scribe")
         # Drawn anew before « Enregistrer » — another control saved, say —: the model chosen stays chosen (#948).
@@ -316,10 +295,6 @@ def service_named(now: dt.datetime) -> None:
                           and b.find_element(By.ID, "transcription-service").get_attribute("value") == "0"
                           and [s for _, s in offered(b, "transcription-models")] == ["New Scribe"], 5)
         check("read again: that service, the model typed said as people say it", reread, offered(browser, "transcription-models"))
-        # OpenAI's key is tested at its own address, never a stand-in's: its models are held by providers' tests.
-        choose(browser, "transcription-service", "1")
-        check("OpenAI chosen: no model offered before its key, nothing asked of it",
-              not browser.find_element(By.ID, "transcription-models").is_displayed() and len(listed) == 2, listed)
         # In developer mode, the sentence and the program's last line, its name off.
         code.write_text(TEST_CAUSES[-1][0])
         try:
@@ -408,6 +383,22 @@ def example_tried(now: dt.datetime) -> None:
               calls.read_text() if calls.exists() else "")
         check("exported nowhere, a folder chosen for each summary: the example is no meeting of the user's (D126)",
               not any(exported.iterdir()), sorted(path.name for path in exported.iterdir()))
+        # Its folder names no day: a date its actions name is read against the day it was tried (#1877).
+        (folder / "minutes.md").write_text(
+            "---\ncontract: minutes/v1\nmade: 2026-11-20T10:00:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
+            "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Envoyer le devis — Inès — demain\n\n## 3.\n\n- Rien\n")
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: not b.find_element(By.ID, "meeting").is_displayed(), 5)
+        browser.execute_script("location.hash = '#/meeting/example-fr'")
+        offers = "const b = document.getElementById('dates-open'); return b && !b.hidden ? b.querySelector('.count')?.textContent : null"
+        offered = wait_for(browser, lambda b: b.execute_script(offers) == "1", 10)
+        check("its actions name one date: « Agenda 1 » in its bar (#1877)", offered, browser.execute_script(offers))
+        if offered:
+            press(browser, "dates-open")
+            tried = json.loads((folder / "session.json").read_text())["started"][:10]
+            against = "return document.getElementById('dates-day')?.value ?? null"
+            read = wait_for(browser, lambda b: b.execute_script(against) == tried, 5)
+            check("the date read against the day the example was tried (#1877)", read, [tried, browser.execute_script(against)])
 
 
 def summary_sent(now: dt.datetime) -> None:
@@ -587,6 +578,19 @@ def summary_sent(now: dt.datetime) -> None:
         browser.execute_script("return window.__TAURI__.core.invoke('title_saved', {name: arguments[0], title: 'Point budget'})", written.name)
         page(written)
         check("renamed, the meeting keeps its sends", len(browser.execute_script(listed)) == 2, browser.execute_script(listed))
+        # Removed, then set up again under its name with another address: what was agreed to was the first address (#1161).
+        browser.execute_script("window.__TAURI__.core.invoke('destination_forgotten', {name: '#équipe'})"
+                               ".then(() => window.__TAURI__.core.invoke('destination_added', {kind: 'discord', name: '#équipe', address: arguments[0]}))"
+                               ".then(() => { window.set_up_again = true; })", f"https://discord.example/api/webhooks/2/{secret}")
+        wait_for(browser, lambda b: b.execute_script("return window.set_up_again === true"), 10)
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: not b.find_elements(By.ID, "send-open"), 10)
+        page(written)
+        anew = send("#équipe")
+        check("a destination set up again under the same name with another address: its first send says what leaves and where, again (#1161)",
+              anew is not None and "#équipe" in anew, anew)
+        after = send("#équipe")
+        check("sent to once, the next goes at once (#1161)", after is None, after)
         # Marked confidential after: the switch says where the summary already went; no send offered.
         browser.find_element(By.ID, "confidential-switch").click()
         tip = "return document.getElementById('confidential-left-tip')?.textContent ?? ''"
@@ -836,17 +840,10 @@ def key_kept_to_its_host(now: dt.datetime) -> None:
             forgotten = browser.execute_script(value, "minutes-key", "")
             check("the summary, saved with its key: drawn anew, the key no longer in its field (#963)",
                   listed and forgotten and browser.execute_script(sent, "minutes_saved", zero)[-1:] == [True], [listed, forgotten])
-            # (2) The transcription: typed for service 0, service 1 chosen (OpenAI's own host: nothing asked of it here).
+            # (2) The transcription: a key typed for its service.
             press(browser, "transcription-online")
             wait_for(browser, lambda b_: b_.find_element(By.ID, "transcription-key").is_displayed(), 5)
-            choose(browser, "transcription-service", "0")
             browser.find_element(By.ID, "transcription-key").send_keys(hears)
-            choose(browser, "transcription-service", "1")
-            empty = browser.execute_script(value, "transcription-key", "")
-            choose(browser, "transcription-service", "0")
-            back = browser.execute_script(value, "transcription-key", hears)
-            check("the transcription: a key typed for one service, another chosen: its field empty; back to the first, its key back (#964)",
-                  empty and back, [empty, back])
             # Saved for the service with its key, then drawn anew: no longer kept in the page (#963, ines' S7).
             press(browser, "transcription-key-test")
             wait_for(browser, lambda b_: b_.find_element(By.ID, "transcription-models").is_displayed(), 10)

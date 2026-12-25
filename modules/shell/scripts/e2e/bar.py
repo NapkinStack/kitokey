@@ -10,7 +10,7 @@ from selenium.common.exceptions import NoSuchWindowException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import TOKEN_COLOUR, axe_violations, check_buttons_whole, contrast, rings_off, shot, shot_themed
+from e2e.look import TOKEN_COLOUR, axe_violations, check_buttons_whole, contrast, rings_off, shot, shot_themed, themed
 from e2e.page import BAR_H, BAR_W, TOAST_WATCH, press, said_in_place, toast_now
 from e2e.report import check
 from e2e.standins import WORK
@@ -42,7 +42,7 @@ def tray_colour() -> str:
 
 
 def announced(now: dt.datetime) -> None:
-    """AM. The reminder said in the bar, the announcement one click away (D50, D90)."""
+    """AM. The reminder said in the bar, the announcement one click away (D50, D90); on the meeting's page too (#780)."""
     print("AM. the reminder in a line under the bar's row for fifteen seconds, its announcement copied; then the row alone; the reminder off, neither (D50, D90)")
     line = "const a = document.getElementById('small-announce'); return [!!a && a.getClientRects().length > 0, a && a.textContent]"
     place = "return document.getElementById('small-stop').getBoundingClientRect().top"
@@ -129,6 +129,75 @@ def announced(now: dt.datetime) -> None:
         time.sleep(1.5)
         check("the reminder off: neither the line nor the button shows", not browser.execute_script(line)[0], browser.execute_script(line))
         stop_from_small(browser)
+    announced_on_page()
+
+
+def announced_on_page() -> None:
+    """#780: started from the window, the page of the meeting being recorded says the reminder too."""
+    line = ("const a = document.getElementById('page-announce'); return a && a.checkVisibility({visibilityProperty: true})"
+            " ? [a.textContent, !!a.closest('.live-now')] : null")
+    # What stands under the line, and the page's length: nothing moves when it goes.
+    place = "return [document.querySelector('#meeting .columns').getBoundingClientRect().top + scrollY, document.scrollingElement.scrollHeight]"
+    for name, reminder in (("on", ""), ("off", "reminder = false\n")):
+        taping = WORK / f"announcing-page-{name}"
+        taping.mkdir()
+        with Window(taping, "fr_FR.UTF-8", 'after = "nothing"\n' + reminder) as browser:
+            wait_for(browser, lambda b: b.find_elements(By.ID, "record"), 10)
+            press(browser, "record")
+            wait_for(browser, lambda b: any((p / "session.json").exists() for p in taping.iterdir()), 10)
+            folder = next(p for p in taping.iterdir() if (p / "session.json").exists())
+            browser.execute_script("location.hash = arguments[0]", f"#/meeting/{folder.name}")
+            running = lambda b: b.execute_script("return document.getElementById('page-time')?.textContent ?? '00:00:00'") != "00:00:00"
+            wait_for(browser, running, 10)
+            if reminder:
+                check("started from the window, the reminder off: the page neither says it nor offers the announcement (#780)",
+                      running(browser) and browser.execute_script(line) is None, browser.execute_script(line))
+            else:
+                shown = wait_for(browser, lambda b: b.execute_script(line), 5) and browser.execute_script(line)
+                check("started from the window, the meeting's page says the reminder under its time and its levels, « Copier l’annonce » beside (#780)",
+                      shown == ["Prévenez les participants que cette réunion est enregistrée.Copier l’annonce", True], shown)
+                browser.execute_script("window.copied_for_test = null; Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async (t) => { window.copied_for_test = t; }}})")
+                # From the keyboard, the line kept as long as the focus is on its button.
+                ActionChains(browser).send_keys(Keys.TAB).perform()
+                browser.execute_script("document.getElementById('page-announce-copy').focus()")
+                ActionChains(browser).send_keys(Keys.ENTER).perform()
+                wait_for(browser, lambda b: b.execute_script("return window.copied_for_test"), 3)
+                text = browser.execute_script("return window.copied_for_test")
+                check("its announcement copied from the keyboard (#780)", (text or "").startswith("J’enregistre cette réunion"), text)
+                # Read while the focus holds the line: a slow machine may be past the fifteen seconds.
+                for theme in ("light", "dark"):
+                    with themed(browser, theme):
+                        violations = axe_violations(browser)
+                        shows = browser.execute_script(line) is not None
+                        check(f"axe, {theme}: the page of a meeting being recorded, its reminder shown, WCAG 2.2 A and AA, no violation (#780)",
+                              shows and violations == [], [shows, violations])
+                        shot(browser, f"i780-page-announce-{theme}")
+                before = browser.execute_script(place)
+                late = lambda b: b.execute_script("return document.getElementById('page-time')?.textContent ?? ''") >= "00:00:17"
+                wait_for(browser, late, 25)
+                held = [browser.execute_script(line) is not None, browser.execute_script("return document.activeElement.id")]
+                check("past fifteen seconds, never gone under the keyboard's focus (#780, WCAG 2.4.3)", late(browser) and held == [True, "page-announce-copy"], held)
+                # The window come back to, as from the call where the announcement was pasted: its page is drawn again.
+                browser.execute_script("document.getElementById('page-announce').dataset.before = ''; window.dispatchEvent(new Event('focus'))")
+                anew = wait_for(browser, lambda b: b.execute_script("const a = document.getElementById('page-announce'); return !!a && !('before' in a.dataset)"), 5)
+                time.sleep(0.5)  # Five readings of the recording: what they paint holds too.
+                held = [browser.execute_script(line) is not None, browser.execute_script("return document.activeElement.id")]
+                check("the page drawn again past fifteen seconds, the line and the focus on its button are kept (#780, WCAG 2.4.3)",
+                      bool(anew) and held == [True, "page-announce-copy"], [anew, held])
+                browser.execute_script("document.activeElement.blur()")
+                gone = wait_for(browser, lambda b: b.execute_script(line) is None, 3)
+                check("the focus elsewhere, it is gone, and nothing under it moved (#780)", gone and browser.execute_script(place) == before,
+                      [browser.execute_script(line), before, browser.execute_script(place)])
+                # A control right after the gone line, which the next drawing does not have: the focus goes to one before it.
+                browser.execute_script("const b = document.createElement('button'); b.id = 'not-drawn-again';"
+                                       " document.getElementById('page-announce').after(b); b.focus(); window.dispatchEvent(new Event('focus'))")
+                anew = wait_for(browser, lambda b: b.execute_script("return !document.getElementById('not-drawn-again')"), 5)
+                time.sleep(0.5)
+                taken = browser.execute_script("const a = document.activeElement; return [a.id || a.tagName, a !== document.body && a.checkVisibility({visibilityProperty: true})]")
+                check("a control gone with a drawing beside the gone line: the focus goes to one that shows, never to the line's hidden button (#780)",
+                      bool(anew) and taken[1], [anew, taken])
+            press(browser, "record")
+            wait_for(browser, lambda b: "stopped" in (folder / "session.json").read_text(), 10)
 
 
 def bar_window(now: dt.datetime) -> None:
@@ -801,7 +870,7 @@ def bar_is_a_pill(now: dt.datetime) -> None:
             check(f"{theme}: at rest, one primary action, « Enregistrer », filled: a 32 px icon button, the microphone, named and titled",
                   got["primaries"] == 1 and got["record"]["primary"] and got["mic"] and got["record"]["size"] == [32, 32] and got["record"]["text"] == ""
                   and got["record"]["ground"] == got["accent"] and got["record"]["radius"] == got["wanted_button_radius"]
-                  and got["record"]["name"].startswith("Démarrer") and got["record"]["title"].startswith(got["record"]["name"]), got)
+                  and got["record"]["name"] == "Enregistrer" and got["record"]["title"].startswith(got["record"]["name"]), got)
             shot_themed(browser, f"cw-bar-rest-{theme}", theme)
             # Tab, then Shift+Tab back: the keyboard used, the focus ringed.
             ActionChains(browser).send_keys(Keys.TAB).perform()

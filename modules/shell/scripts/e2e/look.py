@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
@@ -125,10 +126,11 @@ def buttons_fit(browser, root: str, name: str) -> None:
           got == [], got)
 
 
-def fetch_measured(browser, at: str, seconds: float = 6) -> dict:
+def fetch_measured(browser, at: str, seconds: float = 6, risen=lambda: None) -> dict:
     """D165 criterion 2: the button `at` (a CSS selector) read at rest, reached and pressed, then read each 0.1 s while its
     fetch comes — its role, name, value, box, the words beside it and whether it holds the focus — until it is gone or
-    `seconds` have passed."""
+    `seconds` have passed. `risen`: called once two values were read, or at the end — what a server that keeps the
+    file's last bytes until then waits for, the page reading each second and a half whatever the server's pace."""
     read = ("const e = document.querySelector(arguments[0]); if (!e) return null; const r = e.getBoundingClientRect();"
             " const says = document.getElementById(e.getAttribute('aria-describedby') || '');"
             " return {tag: e.tagName.toLowerCase(), role: e.getAttribute('role'), label: e.getAttribute('aria-label'),"
@@ -143,7 +145,10 @@ def fetch_measured(browser, at: str, seconds: float = 6) -> dict:
             break
         if got["role"] == "progressbar":
             seen.append(dict(got, t=round(time.monotonic() - start, 2)))
+            if len({s["now"] for s in seen}) >= 2:
+                risen()
         time.sleep(0.1)
+    risen()
     return {"rest": rest, "seen": seen}
 
 
@@ -403,18 +408,25 @@ def tokens(theme: str) -> str:
     return " ".join(re.sub(r"color-scheme:[^;]*;", "", " ".join(blocks)).split())
 
 
-def shot_themed(browser, name: str, theme: str) -> None:
-    """A screenshot in its theme: the system's, or, where the desktop shows the other one, the theme's
+@contextmanager
+def themed(browser, theme: str):
+    """The page in a theme: the system's, or, where the desktop shows the other one, the theme's
     roles put on the page itself — a dark one on a light desktop as a light one on a dark desktop (D89).
     On the element's own style, as Settings' choice (D98) is not: the page applying that choice again
-    while the screenshot is taken changes nothing."""
+    meanwhile changes nothing."""
     forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
     if forced:
         browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
         time.sleep(0.3)
-    shot(browser, name)
+    yield
     if forced:
         browser.execute_script("document.documentElement.style.cssText = ''")
+
+
+def shot_themed(browser, name: str, theme: str) -> None:
+    """A screenshot in its theme."""
+    with themed(browser, theme):
+        shot(browser, name)
 
 
 # The focus ring fitted to each control (D162, option A; the decider's revisions, item 7): every control a person reaches
@@ -536,15 +548,9 @@ AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
 
 
 def axe_themed(browser, theme: str) -> list:
-    """`axe_violations` in a theme, its roles put on the page where the desktop shows the other one, as `shot_themed`."""
-    forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
-    if forced:
-        browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
-        time.sleep(0.3)
-    violations = axe_violations(browser)
-    if forced:
-        browser.execute_script("document.documentElement.style.cssText = ''")
-    return violations
+    """`axe_violations` in a theme."""
+    with themed(browser, theme):
+        return axe_violations(browser)
 
 
 def axe_violations(browser) -> list:

@@ -139,10 +139,10 @@ pub struct Window {
     /// cards, its progress, its toasts (D120), its tabs (D123). When: the gallery shown. At most: one line each.
     /// Placeholders: none.
     pub gallery_parts: [&'static str; 9],
-    /// Shows: Settings' tabs, in their order — recording, listening and writing, sharing, privacy, general (D123,
-    /// ux-ia §2) —, and the gallery's tabs. When: Settings or the gallery shown. At most: about 20 characters each,
-    /// the five on one row at 1100 px in French. Placeholders: none.
-    pub settings_tabs: [&'static str; 5],
+    /// Shows: Settings' tabs, in their order — recording, listening and writing, after a recording, sharing, privacy,
+    /// general (D123, D246) —, and the gallery's tabs. When: Settings or the gallery shown. At most: about 26 characters
+    /// each, two lines of the column. Placeholders: none.
+    pub settings_tabs: [&'static str; 6],
     /// The menu of a meeting's rarer actions (D89): renaming, the trash; « ⋯ » an icon button (D144), this its name and
     /// its tooltip. Shows: a meeting's page, the bar of actions. When: always. At most: about 20 characters, a tooltip's
     /// line. Placeholders: none.
@@ -273,10 +273,10 @@ pub struct Window {
     /// A meeting's own model gone (D91): Settings' choice stands in, as Auto does for a microphone.
     /// By where the one in Settings runs (D225, #969): this computer, a service, any other server.
     /// Shows: a meeting's page and Redo…, as a status. When: per-meeting transcription model
-    /// missing. At most: no limit. Placeholders: {} Settings' model; the second, {} the service's name.
+    /// missing, or its service not agreed to for this meeting (D250). At most: no limit. Placeholders: {} Settings' model; the second, {} the service's name.
     pub models_gone_transcription: [&'static str; 3],
     /// Shows: a meeting's page and Redo…, as a status. When: per-meeting minutes model's provider
-    /// no longer configured. At most: no limit. Placeholders: {} Settings' model; the second, {} the service's name.
+    /// no longer set up, or not agreed to for this meeting (D250). At most: no limit. Placeholders: {} Settings' model; the second, {} the service's name.
     pub models_gone_minutes: [&'static str; 3],
     /// A service the meeting chose, not used while it is said confidential (D60).
     /// Shows: the recording bar and Redo…, as a status. When: online service ignored: meeting
@@ -346,9 +346,6 @@ pub struct Window {
     /// Shows: the empty window, under `ready_title`. When: as `ready_title`. At most: two lines.
     /// Placeholders: none.
     pub ready_says: &'static str,
-    /// Shows: the empty window, as its primary button, which records. When: as `ready_title`. At most:
-    /// about 16 characters. Placeholders: none.
-    pub ready_record: &'static str,
     /// Shows: Settings, « Modèles », the summary's step, folded « Avancé »: a field's label. When:
     /// an address of one's own. At most: one line. Placeholders: none.
     pub address: &'static str,
@@ -415,7 +412,7 @@ pub fn window(language: Language) -> Window {
             interrupted: "Interrupted",
             none: "No meeting yet.",
             none_folder: "Your meetings stay on this computer.",
-            none_do: "To begin, click Start recording, press the keyboard shortcut, or use the Kitokey icon.",
+            none_do: "To begin, click Record, press the keyboard shortcut, or use the Kitokey icon.",
             list_unread: "Can’t read the meetings in {}.",
             list_unread_do: "Make sure the drive is connected and you have access to this folder, then try again.",
             settings_banner: "Settings cannot be read: your meetings are not shown.",
@@ -449,7 +446,7 @@ pub fn window(language: Language) -> Window {
                 "Toasts",
                 "Tabs",
             ],
-            settings_tabs: ["Recording", "Engines", "Sharing", "Privacy", "General"],
+            settings_tabs: ["Recording", "Engines", "After a recording", "Sharing", "Privacy", "General"],
             more_actions: "More actions",
             channel_add: "Add a channel",
             labelled: "{}:",
@@ -503,14 +500,14 @@ pub fn window(language: Language) -> Window {
             engine_to_set_up: "To set up",
             models_not_read: "Couldn’t load the models: {}",
             models_gone_transcription: [
-                "The transcription engine chosen for this meeting is no longer available. {} takes its place, on this computer.",
-                "The transcription engine chosen for this meeting is no longer available. {} takes its place online, through {}.",
-                "The transcription engine chosen for this meeting is no longer available. {} takes its place, on the server chosen in Settings.",
+                "The transcription engine chosen for this meeting can’t be used. {} takes its place, on this computer.",
+                "The transcription engine chosen for this meeting can’t be used. {} takes its place online, through {}.",
+                "The transcription engine chosen for this meeting can’t be used. {} takes its place, on the server chosen in Settings.",
             ],
             models_gone_minutes: [
-                "The summary service chosen for this meeting is no longer set up. {} takes its place, on this computer.",
-                "The summary service chosen for this meeting is no longer set up. {} takes its place online, through {}.",
-                "The summary service chosen for this meeting is no longer set up. {} takes its place, on the server chosen in Settings.",
+                "The summary service chosen for this meeting can’t be used. {} takes its place, on this computer.",
+                "The summary service chosen for this meeting can’t be used. {} takes its place online, through {}.",
+                "The summary service chosen for this meeting can’t be used. {} takes its place, on the server chosen in Settings.",
             ],
             models_unused_confidential: "Confidential meeting: the online service isn’t used. Everything stays on this computer.",
             redo_title: "Write the summary again",
@@ -531,7 +528,6 @@ pub fn window(language: Language) -> Window {
             example_try: "Try it on an example",
             ready_title: "Ready. Record your first call.",
             ready_says: "Kitokey listens to your microphone and the call’s sound, then writes the summary.",
-            ready_record: "Record",
             address: "Address (OpenAI-compatible)",
             language_label: "Spoken language",
             language_default: "{}, from Settings",
@@ -563,7 +559,7 @@ pub fn window(language: Language) -> Window {
             interrupted: "Interrompu",
             none: "Aucune réunion pour l’instant.",
             none_folder: "Vos réunions restent sur cet ordinateur.",
-            none_do: "Pour commencer, cliquez sur Démarrer un enregistrement, utilisez le raccourci clavier ou l’icône Kitokey.",
+            none_do: "Pour commencer, cliquez sur Enregistrer, utilisez le raccourci clavier ou l’icône Kitokey.",
             list_unread: "Impossible de lire les réunions de {}.",
             list_unread_do: "Vérifiez que le disque est branché et que vous avez accès à ce dossier, puis réessayez.",
             settings_banner: "Les réglages ne peuvent pas être lus\u{a0}: vos réunions ne sont pas affichées.",
@@ -574,7 +570,7 @@ pub fn window(language: Language) -> Window {
             page_not_shown: "Impossible d’afficher cette page. Réessayez.",
             trial_over: "Votre essai est terminé. Vos réunions restent à vous\u{a0}: vous pouvez toujours les lire, les écouter et les exporter.",
             buy: "Acheter Kitokey",
-            find_meetings: "Rechercher",
+            find_meetings: "Chercher une réunion",
             fold: "Masquer la barre latérale",
             unfold: "Afficher la barre latérale",
             none_found: "Aucune réunion trouvée.",
@@ -597,7 +593,14 @@ pub fn window(language: Language) -> Window {
                 "Messages brefs",
                 "Onglets",
             ],
-            settings_tabs: ["Enregistrement", "Moteurs", "Partage", "Confidentialité", "Général"],
+            settings_tabs: [
+                "Enregistrement",
+                "Moteurs",
+                "Après un enregistrement",
+                "Partage",
+                "Confidentialité",
+                "Général",
+            ],
             more_actions: "Plus d’actions",
             channel_add: "Ajouter un canal",
             labelled: "{}\u{a0}:",
@@ -656,14 +659,14 @@ pub fn window(language: Language) -> Window {
             engine_to_set_up: "À configurer",
             models_not_read: "Impossible de lire les modèles\u{a0}: {}",
             models_gone_transcription: [
-                "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u{a0}: {} le remplace, sur cet ordinateur.",
-                "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u{a0}: {} le remplace en ligne, par {}.",
-                "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u{a0}: {} le remplace, sur le serveur choisi dans les Réglages.",
+                "Le moteur de transcription choisi pour cette réunion ne peut pas être utilisé\u{a0}: {} le remplace, sur cet ordinateur.",
+                "Le moteur de transcription choisi pour cette réunion ne peut pas être utilisé\u{a0}: {} le remplace en ligne, par {}.",
+                "Le moteur de transcription choisi pour cette réunion ne peut pas être utilisé\u{a0}: {} le remplace, sur le serveur choisi dans les Réglages.",
             ],
             models_gone_minutes: [
-                "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u{a0}: {} le remplace, sur cet ordinateur.",
-                "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u{a0}: {} le remplace en ligne, par {}.",
-                "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u{a0}: {} le remplace, sur le serveur choisi dans les Réglages.",
+                "Le service choisi pour le compte rendu de cette réunion ne peut pas être utilisé\u{a0}: {} le remplace, sur cet ordinateur.",
+                "Le service choisi pour le compte rendu de cette réunion ne peut pas être utilisé\u{a0}: {} le remplace en ligne, par {}.",
+                "Le service choisi pour le compte rendu de cette réunion ne peut pas être utilisé\u{a0}: {} le remplace, sur le serveur choisi dans les Réglages.",
             ],
             models_unused_confidential: "Réunion confidentielle\u{a0}: le service en ligne choisi n’est pas utilisé, tout se fait sur cet ordinateur.",
             redo_title: "Refaire le compte rendu",
@@ -684,7 +687,6 @@ pub fn window(language: Language) -> Window {
             example_try: "Essayer sur un exemple",
             ready_title: "Prêt. Enregistrez votre premier appel.",
             ready_says: "Kitokey écoute votre micro et le son de l’appel, puis écrit le compte rendu.",
-            ready_record: "Enregistrer",
             address: "Adresse (compatible OpenAI)",
             language_label: "Langue parlée",
             language_default: "{}, selon les Réglages",

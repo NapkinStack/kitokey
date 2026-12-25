@@ -295,7 +295,7 @@ def nothing_silent(now: dt.datetime) -> None:
         wait_for(browser, lambda b: not shown(b, "pane-said"), 5)
         browser.execute_script("location.hash = '#/'")
         wait_for(browser, lambda b: shown(b, "none"), 5)
-        check("no meeting: what to do first, never only a path", said and text(browser, "none-do").startswith("Pour commencer, cliquez sur Démarrer un enregistrement") and shown(browser, "empty-record"))
+        check("no meeting: what to do first, never only a path", said and text(browser, "none-do").startswith("Pour commencer, cliquez sur Enregistrer") and shown(browser, "empty-record"))
         check("no meeting: the pane says the meetings stay on this computer, no folder (D150, v5's p-empty)",
               text(browser, "empty-folder") == "Vos réunions restent sur cet ordinateur.", text(browser, "empty-folder"))
         browser.execute_script("document.getElementById('empty').scrollIntoView()")

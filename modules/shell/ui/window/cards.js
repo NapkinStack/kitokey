@@ -115,6 +115,7 @@ function confidentialCard(session, confidential, words) {
     try {
       const shown = await window.__TAURI__.core.invoke("confidential_set", { name, on });
       paint(shown);
+      voicesServed?.(name, shown.voices_service);
       // Its lists read again, in place: no service offered once said confidential (D91, D93).
       if (pageOffered?.name === name) pageOffered.again();
       // Said confidential: an open send panel closed; its sends are asked again from now on (D119).

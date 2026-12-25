@@ -4,7 +4,7 @@
 
 use std::{fs, os::unix::fs::PermissionsExt, path::Path, sync::Mutex, time::Duration};
 
-use kitokey_shell::summarising::{Cause, Event, Made, Summarising};
+use kitokey_shell::summarising::{self, Cause, Event, Made, Summarising};
 
 /// What a making by a script said, to its end — one at a time, as for transcripts.
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
@@ -132,6 +132,37 @@ exec sleep 30
         events.recv_timeout(Duration::from_secs(5)),
         Ok(Event::Ended(Made::Failed(..)))
     ));
+}
+
+/// The meeting said confidential just after the making read that it was not (`confidential_set`): it marks the meeting,
+/// then ends the making it finds held. One not held yet went on, and its transcript left.
+#[test]
+fn a_making_is_held_before_it_is_read_whether_its_meeting_is_confidential() {
+    let folder = session();
+    let _held = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let path = folder.path().join("kitokey-summary");
+    fs::write(&path, "#!/bin/sh\nexec sleep 30\n").unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    for marked in [false, true] {
+        let (making, events) =
+            Summarising::start(&path, &folder.path().join("session"), "https://openrouter.ai/api/v1", "m", None).unwrap();
+        let minuting = Mutex::new(None);
+        summarising::hold(&minuting, making, || {
+            // `true`: marked before the reading, which says so. Else marked right after it, on another thread's word,
+            // which waits for no lock the making keeps.
+            if !marked && let Some(making) = minuting.try_lock().expect("held by no one while it reads").as_ref() {
+                making.end();
+            }
+            marked
+        });
+        let ended = events.recv_timeout(Duration::from_secs(5));
+        // Never left running after the test, whatever it found.
+        minuting.lock().unwrap().as_ref().unwrap().end();
+        assert!(
+            matches!(ended, Ok(Event::Ended(Made::Failed(..)))),
+            "marked before the reading: {marked}"
+        );
+    }
 }
 
 #[test]

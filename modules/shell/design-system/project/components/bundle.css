@@ -107,7 +107,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
    state, its model — as a subgrid, a part it lacks leaving its row empty; « Par défaut »'s chip pushes
    no card's lines down. */
 .engine-card {
-  display: grid; grid-row: span 4; grid-template-rows: subgrid; gap: var(--sp-1); padding: var(--sp-4); border: 1.5px solid var(--color-divider); border-radius: var(--r-lg);
+  display: grid; grid-row: span 4; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; gap: var(--sp-1); padding: var(--sp-4); border: 1.5px solid var(--color-divider); border-radius: var(--r-lg);
   background: var(--color-surface); color: var(--color-text); font: var(--fs-body) var(--font-text);
 }
 .engine-card:hover { border-color: var(--color-edge); }
@@ -126,14 +126,12 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 /* Its state a chip under its name; « Par défaut » a chip at the name's end. */
 .engine-card .state { grid-row: 3; grid-column: 2 / -1; place-self: start; }
 /* Where a step runs (D223, `placeCards()`, D218's screen 1): two cards, side by side while each has room; the model and
-   its button on the last row, outside the label, under the name. A step's only card has no radio. */
+   its button on the last row, outside the label, under the name. */
 .engine-cards.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .engine-card .model { grid-row: 4; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-left: calc(20px + var(--sp-2)); }
-.engine-card.sole .model { padding-left: 0; }
 /* The button on a line of its own whatever the model's name: beside a short one and under a long one, the card grew with
    the choice and pushed the list being used down (#944). */
-.engine-card:not(.sole) .model { flex-direction: column; align-items: flex-start; }
-.engine-card.sole:hover { border-color: var(--color-divider); }
+.engine-card .model { flex-direction: column; align-items: flex-start; }
 
 /* A chip: a short fact on an item, in one of five tones — neutral; accent, « Par défaut »; success, ready or sent;
    private, « Confidentielle »; warning, what is missing. Always with its tone: the window's older chips (`.chip.live`,
@@ -162,17 +160,21 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .option-card:hover { border-color: var(--color-edge); }
 .option-card:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
 .option-card input { margin: var(--sp-1) 0 0; accent-color: var(--color-accent); }
-/* A card's radio, drawn here rather than by the platform: WebKitGTK rings an unchecked one at 1.57:1 (#1310); the edge
-   role holds 3:1 on the surface (WCAG 1.4.11). Checked, the accent's ring and its dot. */
-.engine-card input, .option-card input {
+/* A row to choose among a few: a radio, its words, chosen on the tint as a card is (D246). */
+.choice { display: flex; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--color-edge); cursor: pointer; }
+.choice:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
+.choice input { margin: 2px 0 0; }
+/* A card's radio, and a row's, drawn here rather than by the platform: WebKitGTK rings an unchecked one at 1.57:1 (#1310),
+   1.59:1 in a row; the edge role holds 3:1 on the surface (WCAG 1.4.11). Checked, the accent's ring and its dot. */
+.engine-card input, .option-card input, .choice input {
   appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--color-edge);
   border-radius: var(--r-pill); background: var(--color-surface); cursor: pointer;
 }
 /* One ring per focus (D157, the design audit's S4): the card rings its radio, which draws none of its own. */
-.engine-card input:focus, .option-card input:focus { outline: none; }
-.engine-card input:disabled { opacity: .45; }
+.engine-card input:focus, .option-card input:focus, .choice input:focus { outline: none; }
+.engine-card input:disabled, .choice input:disabled { opacity: .45; }
 .engine-card label:has(input:disabled) { cursor: not-allowed; }
-.engine-card input:checked, .option-card input:checked {
+.engine-card input:checked, .option-card input:checked, .choice input:checked {
   border-color: var(--color-accent); background: radial-gradient(circle closest-side, var(--color-accent) 55%, transparent 62%), var(--color-surface);
 }
 .option-card .tile {
@@ -302,6 +304,19 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .tab[aria-selected="true"] { border-bottom-color: var(--color-accent); color: var(--color-text); }
 .tab-panel { padding-top: var(--sp-4); }
 .tab-panel[hidden] { display: none; }
+/* Beside their panels (D246, D218's board 1), where the pane holds both, a panel's two engine cards still side by side: 796 px,
+   the window's first size (1,100 px) and a scrollbar included, 21 px in WebKitGTK (#1876); narrower, the row above. The chosen one on the tint, as
+   the board draws it, its accent line kept, turned with the list: the tint alone is under 3:1 (WCAG 1.4.11). */
+@container pane (min-width: 796px) {
+  .tabs-beside { display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: var(--sp-6); align-items: start; }
+  /* In sight while a long panel scrolls, as GNOME's and the Mac's settings keep theirs. */
+  .tabs-beside > .tabs { flex-flow: column nowrap; display: flex; position: sticky; top: var(--sp-6); gap: 2px; border-bottom: 0; }
+  .tabs-beside > .tabs > .tab { height: auto; margin: 0; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-sm); line-height: 1.45; text-align: start; white-space: normal; }
+  .tabs-beside > .tabs > .tab[aria-selected="true"] { background: var(--color-tint); box-shadow: inset 2px 0 0 var(--color-accent); }
+  .tabs-beside > .tab-panel { padding-top: 0; }
+  /* One above the other, the card chosen grew and pushed the second down under the pointer (#944). */
+  .tabs-beside .engine-cards.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+}
 /* A tab's panel stays in the Tab order (WAI-ARIA APG's tabs pattern): its ring 2 px in, with no tint — a whole panel
    never tinted, the one exception to the inside family (D162, the e2e's RING_PANEL). */
 [role=tabpanel]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
@@ -324,6 +339,9 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 @media (forced-colors: active) { .button, .tab, input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select, textarea { border: 1px solid ButtonBorder; } }
 @media (forced-colors: active) { .tab { border-bottom-width: 2px; } }
 @media (forced-colors: active) { .tab[aria-selected="true"] { border-bottom-color: Highlight; } }
+/* In a column (D246) the tint and the line are dropped with the backgrounds: each tab edged, the chosen one in Highlight. */
+@media (forced-colors: active) { .tabs-beside > .tabs > .tab { border: 1px solid ButtonBorder; } }
+@media (forced-colors: active) { .tabs-beside > .tabs > .tab[aria-selected="true"] { border: 2px solid Highlight; } }
 @media (forced-colors: active) { input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, select:focus, textarea:focus { outline: 2px solid Highlight; } }
 /* Subdued: words that say less than those beside them — a line of the call no told voice covers (D201's drawing, 3) —
    in the soft text and italic, never a colour of their own. */
@@ -350,6 +368,12 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 @media (forced-colors: active) { .recording-bar { border: 1px solid CanvasText; } }
 @media (forced-colors: active) { .recording-bar .stop-square { forced-color-adjust: none; } }
 
+/* The reminder to tell the participants, its announcement to copy: under the bar's row (D50) and on the page of the meeting
+   being recorded (#780), where its room stays once it is gone, so that nothing under it moves. */
+.announce { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(var(--sp-2) + 2px); color: var(--color-text-soft); }
+.announce .says, .announce .button.ghost { font-size: var(--fs-caption); line-height: 1.3; }
+.announce.gone { visibility: hidden; }
+
 /* D222, D218's screens 8 and 9: a model's download — its size, its box, « Cancel » after it, that slot kept while idle so
    the box never moves (D174) —, and the sidebar's line while the engines arrive. */
 /* One width, idle or coming, as D218's column: the bytes said beside it never send it to another line, nor, on two lines in a
@@ -358,6 +382,10 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .fetch > :not(.fetch-size) { flex: none; }
 .fetch > .fetch-size { color: var(--color-text-soft); font-size: var(--fs-small); font-variant-numeric: tabular-nums; min-width: 0; text-align: end; }
 .fetch > .fetch-slot { width: 32px; flex: none; }
+/* In an engine card, as narrow as 260 px: the size on a line of its own over its button, or the row widened the card's column
+   and pushed « Par défaut » past its edge. */
+.engine-card .fetch { flex-wrap: wrap; justify-content: flex-start; }
+.engine-card .fetch > .fetch-size { flex-basis: 100%; text-align: start; }
 .engines-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); font-size: var(--fs-small); }
 .engines-line > svg { color: var(--color-accent); }
 .engines-line[data-kind="stopped"] > svg { color: var(--color-warning); }

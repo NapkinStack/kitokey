@@ -37,17 +37,20 @@ from e2e.microphone import microphone_chosen, microphone_latest_answer, micropho
 from e2e.minutes import (after_offered_under_first_summary, minutes_beside_transcript, minutes_checked, minutes_copied,
                          summaries_to_a_folder)
 from e2e.models_catalogue import list_refreshed, model_offered, models_guided, models_listed, speech_offered, transcription_guided
+from e2e.models_left import models_left
 from e2e.palette import dates_mentioned, palette_used
 from e2e.player import cloud_chip_left, player_drawn, player_when_it_plays, ring_on_row, waveform_at_first_opening, waveform_drawn
 from e2e.pointer import press_on_the_page_left
 from e2e.previous import previous_summary_back, previous_transcript_back, versions_kept, versions_tidied
 from e2e.redo import redo_adds_a_service, redo_changes_the_model, redo_choice_starts_nothing, redo_from_the_bar, redo_offers_the_services_models, redo_says_what_follows, redo_says_what_is_wrong
+from e2e.redo_service import redo_one_meeting_online
 from e2e.report import FAILED, section, timed
 from e2e.search import actions_rows, found_by_what_was_said, titled_from_highlight
 from e2e.sending import sent_on_the_word
 from e2e.services import destinations_kept, example_tried, key_kept_to_its_host, service_named, summary_sent
 from e2e.settings import app_language, appearance_chosen, meeting_language, settings_folded, settings_narrow_without_model, settings_tabbed, settings_version, text_size_kept, unsaved_choice_kept, zoomed_with_keys
 from e2e.settings_engines import bar_offers_no_engine_nor_language, disclosures_alike, fields_ringed, settings_engine_cards
+from e2e.settings_menu import settings_menu_beside
 from e2e.settings_models import minutes_model_cards
 from e2e.settings_saved import settings_saved_at_once
 from e2e.silence import nothing_silent
@@ -57,6 +60,8 @@ from e2e.transcript import agreement_kept_drawn_again, corrections_gated, lines_
 from e2e.trial import trial_left, trial_over
 from e2e.voices import speakers_by_line, speakers_named, voices_number_asked, voices_on_the_lines
 from e2e.voices_files import voices_files_asked
+from e2e.voices_chosen import voices_service_chosen
+from e2e.voices_service import voices_by_a_service
 
 
 def main() -> int:
@@ -167,6 +172,7 @@ def main() -> int:
     redo_choice_starts_nothing(now)
     redo_offers_the_services_models(now)
     redo_adds_a_service(now)
+    redo_one_meeting_online(now)
     redo_changes_the_model(now)
     models_on_the_page(now)
     unsaved_choice_kept(now)
@@ -181,6 +187,9 @@ def main() -> int:
     voices_number_asked(now)
     voices_on_the_lines(now)
     voices_files_asked(now)
+    models_left(now)
+    voices_by_a_service(now)
+    voices_service_chosen(now)
     waveform_drawn(now)
     waveform_at_first_opening(now)
     settings_version(now)
@@ -188,6 +197,7 @@ def main() -> int:
     appearance_chosen(now)
     focus_kept(now)
     settings_tabbed(now)
+    settings_menu_beside(now)
     focus_swept_fr(now)
     focus_swept_en(now)
     meeting_actions_bar(now)

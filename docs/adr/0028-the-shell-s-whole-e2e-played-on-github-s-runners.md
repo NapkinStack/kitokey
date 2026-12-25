@@ -1,4 +1,4 @@
-# ADR-0026 — The shell's whole e2e played on GitHub's runners, the workstation its second place
+# ADR-0028 — The shell's whole e2e played on GitHub's runners, the workstation its second place
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 

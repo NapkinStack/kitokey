@@ -1,5 +1,5 @@
 """Run on Windows by scripts/release.sh, and by trial.ps1 for a later version: Kitokey-<version>-x64.msix,
-made with the Windows SDK's MakeAppx from AppxManifest.xml.in, identity.json, the six programs and
+made with the Windows SDK's MakeAppx from AppxManifest.xml.in, identity.json, the seven programs and
 Assets/ (D54). Unsigned: the Store signs what it publishes; outside it, whoever installs it signs it.
 Refused while identity.json holds a placeholder (D102): the identity is Partner Center's, or there is no package.
 
@@ -17,8 +17,10 @@ import llm
 import notices as owed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(HERE, "..", "scripts"))
+import programs
 PROGRAMS = ("shell/kitokey.exe", "capture/kitokey-capture.exe",
-            "transcription/kitokey-transcription.exe", "summary/kitokey-summary.exe", "export/kitokey-export.exe", "send/kitokey-send.exe")
+            "transcription/kitokey-transcription.exe", "transcription/kitokey-voices.exe", "summary/kitokey-summary.exe", "export/kitokey-export.exe", "send/kitokey-send.exe")
 
 
 def four_parts(version):
@@ -75,6 +77,8 @@ def stage(artefacts, version, folder):
     # kitokey-llm and what it loads, beside the shell, which starts it (ADR-0020).
     for source, name in llm.laid(artefacts):
         shutil.copy(source, os.path.join(folder, name))
+    # No program the shell starts is missing (D245).
+    programs.refuse("windows", os.path.join(folder, "kitokey.exe"), os.listdir(folder))
     with open(os.path.join(folder, "AppxManifest.xml"), "w", encoding="utf-8") as file:
         file.write(manifest(version, identity()))
 

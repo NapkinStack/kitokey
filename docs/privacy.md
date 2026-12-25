@@ -1,6 +1,6 @@
 # Kitokey: privacy policy / politique de confidentialité
 
-Last changed / dernière modification: 2026-12-22. Publisher / éditeur: c12c (NapkinStack).
+Last changed / dernière modification: 2026-12-24. Publisher / éditeur: c12c (NapkinStack).
 [English](#english) · [Français](#français)
 
 ```mermaid
@@ -14,7 +14,7 @@ flowchart LR
     classDef out fill:#7c2d12,color:#fff
 ```
 
-**Legend.** Green: your computer · red: outside it, reached only on your choice, but for the list of models, read when Settings open, which carries nothing of a meeting.
+**Legend.** Green: your computer · red: outside it, reached only on your choice, but for the lists of models, read when Settings open, which carry nothing of a meeting.
 
 ## English
 
@@ -47,8 +47,12 @@ only when you do one of these:
 
 | Your choice | What is sent | To |
 |---|---|---|
-| A service to transcribe | The meeting's sound, and its context and language | The service you chose: `openrouter.ai`, `api.openai.com` |
+| A service to transcribe | The meeting's sound, and its context and language | The service you chose: `openrouter.ai`, `api.mistral.ai`, or the address you typed |
 | A service to write the minutes | The transcript, the names you gave its speakers and the context | The service you chose: `openrouter.ai`, `api.openai.com`, `api.mistral.ai`, or the address you typed |
+| A service to tell the voices apart | The call's sound, never your microphone's, once you said how many people were talking to you; that number too, when the service takes it (Together's address) | The service you chose: `openrouter.ai`, which passes it on to the company that runs the model, `api.mistral.ai`, or the address you typed |
+| Open that service's form in Settings, OpenRouter chosen | A request for its list of models, without your key | `openrouter.ai` |
+| OpenRouter chosen to transcribe: Settings opened, or a transcript made again with it checked (whether the model you chose is still offered, with no click) | A request for its list of transcription models, without your key, nothing from your meetings | `openrouter.ai` |
+| Check the service chosen for the voices (« Check and save », a click) | A few seconds of made-up speech, nothing from your meetings | That service |
 | Test the service chosen for the minutes (« Test », a click) | A short sentence, nothing from your meetings | That service |
 | At the first start, « Download (x GB) » on the first screen, its total size said first (a click) | A request for each default model's file: the transcription's, the summary engine's and the voices' two files; one that was cut (Kitokey quit, the network lost, an error from the server or the disk) is resumed at the next start, one you cancelled is not | The same hosts as a speech model's, below, in the same order |
 | Download a speech model (a click) | A request for that file; one that was cut (Kitokey quit, the network lost, an error from the server or the disk) is resumed at the next start | Kitokey's signing service on Cloudflare Workers (the host the button names), then Kitokey's store, `*.r2.cloudflarestorage.com` (Cloudflare R2); when they refuse, `huggingface.co`, then its file host after the redirect, `*.hf.co` |
@@ -66,7 +70,8 @@ On Windows, Kitokey asks the Microsoft Store whether you bought it, each time yo
 recording: the Store answers, under Microsoft's own policy; nothing of a meeting goes with it.
 
 The host is shown to you and agreed by you before a first sending. What a service does with what
-it receives is under its own policy: read it before you choose it.
+it receives is under its own policy — how long it keeps it, in which country, whether it trains its
+models on it: read it before you choose it.
 
 A meeting you say **confidential** is made on this computer alone, even when a service is chosen.
 
@@ -90,7 +95,8 @@ telemetry ever exist, it will be off until you turn it on, and will show what it
     meetings stay in `Documents\Kitokey` until you delete them;
   - macOS: `~/Library/Application Support/kitokey` and `~/Library/Logs/Kitokey`.
 - A key you gave stays in your system's keyring until you delete it there (under
-  `com.napkinstack.Kitokey`); revoke it also at the service that issued it.
+  `com.napkinstack.Kitokey`); for a service set up for one meeting, « Remove » in Settings erases it too,
+  unless another service you use shares it. Revoke it also at the service that issued it.
 - A channel's webhook address leaves the keyring when you remove that channel in Settings; delete the
   webhook also in the channel, so that no one holding its address can post there. A summary already
   sent stays in the channel: remove it there.
@@ -149,8 +155,12 @@ part que si vous faites l'un de ces choix :
 
 | Votre choix | Ce qui est envoyé | Vers |
 |---|---|---|
-| Un service pour transcrire | Le son de la réunion, son contexte et sa langue | Le service choisi : `openrouter.ai`, `api.openai.com` |
+| Un service pour transcrire | Le son de la réunion, son contexte et sa langue | Le service choisi : `openrouter.ai`, `api.mistral.ai`, ou l'adresse saisie |
 | Un service pour écrire le compte rendu | La transcription, les noms que vous avez donnés aux intervenants et le contexte | Le service choisi : `openrouter.ai`, `api.openai.com`, `api.mistral.ai`, ou l'adresse saisie |
+| Un service pour distinguer les voix | Le son de l'appel, jamais celui de votre micro, une fois dit combien de personnes vous parlaient ; ce nombre aussi, quand le service le prend (l'adresse de Together) | Le service choisi : `openrouter.ai`, qui le transmet à l'entreprise qui fait fonctionner le modèle, `api.mistral.ai`, ou l'adresse saisie |
+| Ouvrir le formulaire de ce service dans les Réglages, OpenRouter choisi | La demande de sa liste de modèles, sans votre clé | `openrouter.ai` |
+| OpenRouter choisi pour transcrire : les Réglages ouverts, ou « Refaire la transcription », ce service coché (savoir si le modèle choisi est toujours proposé, sans clic) | La demande de sa liste de modèles de transcription, sans votre clé, rien de vos réunions | `openrouter.ai` |
+| Vérifier le service choisi pour les voix (« Vérifier et enregistrer », un clic) | Quelques secondes de parole fabriquée, rien de vos réunions | Ce service |
 | Tester le service choisi pour le compte rendu (« Tester », un clic) | Une courte phrase, rien de vos réunions | Ce service |
 | Au premier démarrage, « Télécharger (x Go) » sur le premier écran, sa taille totale dite d'abord (un clic) | La demande du fichier de chaque modèle par défaut : celui de la transcription, celui du moteur de rédaction et les deux fichiers des voix ; un téléchargement interrompu (Kitokey quitté, réseau perdu, erreur du serveur ou du disque) reprend au démarrage suivant, un téléchargement annulé, non | Les mêmes hôtes que pour un modèle de parole, ci-dessous, dans le même ordre |
 | Télécharger un modèle de parole (un clic) | La demande de ce fichier ; un téléchargement interrompu (Kitokey quitté, réseau perdu, erreur du serveur ou du disque) reprend au démarrage suivant | Le service de signature de Kitokey sur Cloudflare Workers (l'hôte que nomme le bouton), puis le stockage de Kitokey, `*.r2.cloudflarestorage.com` (Cloudflare R2) ; s'ils refusent, `huggingface.co`, puis son hôte de fichiers après la redirection, `*.hf.co` |
@@ -169,7 +179,8 @@ Sous Windows, Kitokey demande au Microsoft Store si vous l'avez acheté, à chaq
 lancé : le Store répond, selon la politique de Microsoft ; rien d'une réunion ne part avec.
 
 L'hôte vous est montré et vous l'acceptez avant un premier envoi. Ce qu'un service fait de ce qu'il
-reçoit relève de sa propre politique : lisez-la avant de le choisir.
+reçoit relève de sa propre politique — combien de temps il le garde, dans quel pays, s'il entraîne
+ses modèles avec : lisez-la avant de le choisir.
 
 Une réunion dite **confidentielle** est traitée sur cet ordinateur seulement, même si un service est
 choisi.
@@ -196,7 +207,8 @@ montrerait ce qu'elle envoie et où.
     réunions restent dans `Documents\Kitokey` jusqu'à ce que vous les supprimiez ;
   - macOS : `~/Library/Application Support/kitokey` et `~/Library/Logs/Kitokey`.
 - Une clé donnée reste dans le trousseau de votre système jusqu'à ce que vous l'y supprimiez
-  (sous `com.napkinstack.Kitokey`) ; révoquez-la aussi auprès du service qui l'a émise.
+  (sous `com.napkinstack.Kitokey`) ; pour un service configuré pour une seule réunion, « Supprimer » dans
+  les Réglages l'efface aussi, sauf si un autre service que vous utilisez la partage. Révoquez-la aussi auprès du service qui l'a émise.
 - L'adresse de webhook d'un canal quitte le trousseau quand vous retirez ce canal dans les Réglages ;
   supprimez aussi le webhook dans le canal, pour que personne ne puisse y poster avec son adresse. Un
   compte rendu déjà envoyé reste dans le canal : retirez-le là.

@@ -21,7 +21,7 @@ from urllib3.exceptions import HTTPError, ReadTimeoutError
 from e2e import report
 from e2e.bar_finished import wait_finished
 from e2e.report import check
-from e2e.standins import BINARY, BROWSER, EXPORTER, HEARING, RECORDER, SENDER, SUMMARY, WORK, list_served
+from e2e.standins import BINARY, BROWSER, EXPORTER, HEARING, MEMORY, RECORDER, SENDER, SUMMARY, WORK, list_served
 
 
 # A setting's tab chosen when it is not (D123): the tab of the panel that holds the element, clicked. Asked by its
@@ -241,7 +241,8 @@ class Window:
     """Kitokey with its window, for as long as the `with` lasts."""
 
     def __init__(self, sessions: Path, language: str, more: str = "", small: bool = False,
-                 welcomed: bool = True, args: tuple[str, ...] = ("--window",), env: dict[str, str] | None = None) -> None:
+                 welcomed: bool = True, args: tuple[str, ...] = ("--window",), env: dict[str, str] | None = None,
+                 scrollbars: bool = False) -> None:
         config = WORK / f"config-{language}-{sessions.name}"
         (config / "kitokey").mkdir(parents=True, exist_ok=True)
         self.file = config / "kitokey" / "settings.toml"
@@ -251,12 +252,15 @@ class Window:
         # Set up already (D58): a scenario with no meeting yet is not met by the first run's assistant.
         greeted = "welcomed = true\n" if welcomed else ""
         self.args = list(args)
+        self.scrollbars = scrollbars
         self.file.write_text(f'sessions = "{sessions}"\n{opened}{greeted}{more}')
         # Its home this run's folder: every folder of the scenarios is said from it (« Dossier personnel / … »), never
         # from the machine's root (#1297).
         self.env = dict(os.environ, HOME=str(WORK), XDG_CONFIG_HOME=str(config), XDG_DATA_HOME=str(WORK / "data"), XDG_STATE_HOME=str(WORK / "state"), LANGUAGE="")
         # A keyring of the scenario's, never the user's own.
         self.env.update(LANG=language, LC_ALL=language, KITOKEY_KEYRING="memory", KITOKEY_SUMMARY=str(SUMMARY), KITOKEY_EXPORT=str(EXPORTER), KITOKEY_TRANSCRIPTION=str(HEARING), KITOKEY_CAPTURE=str(RECORDER), KITOKEY_SEND=str(SENDER), KITOKEY_BROWSER=str(BROWSER))
+        # As much memory wherever it is played: it decides which model is recommended (D226).
+        self.env.update(KITOKEY_MEMORY=str(MEMORY))
         # The list of models Settings read again as they open: served here, never the published one (#1816).
         self.env.update(KITOKEY_REGISTRY=list_served().address)
         # The scenario's own, last: Kitokey's own engine stood in (`own_engine`), a stand-in's address.
@@ -271,7 +275,12 @@ class Window:
         port = self.start_driver()
         options = ArgOptions()
         options.set_capability("browserName", "wry")
-        options.set_capability("tauri:options", {"application": str(BINARY), "args": self.args})
+        if self.scrollbars:
+            # Scrollbars that take a place, as a desktop that always shows them has: WebKitWebDriver lays them over the page
+            # whatever GNOME's setting, unless asked by its own option, which tauri-driver passes on as it is.
+            options.set_capability("webkitgtk:browserOptions", {"binary": str(BINARY), "args": self.args, "useOverlayScrollbars": False})
+        else:
+            options.set_capability("tauri:options", {"application": str(BINARY), "args": self.args})
         # The driver answers once it is up: until then, connections are refused or cut.
         # A command the driver never answers breaks off after a minute, on the line that sent it —
         # four minutes for a GET or a DELETE, which urllib3 tries again three times —, never the
@@ -329,7 +338,7 @@ class Window:
         if asked is not None:
             self.browser.execute = execute
         # Whichever window opened: the small one at rest, or the full one's sections named.
-        wait_for(self.browser, lambda b: b.find_elements(By.ID, "small-record") or b.execute_script("return (document.getElementById('settings-link').getAttribute('aria-label') || '') !== ''"))
+        wait_for(self.browser, lambda b: b.find_elements(By.ID, "small-record") or b.execute_script("return document.getElementById('settings-link').textContent !== ''"))
         return self.browser
 
     def start_driver(self) -> int:

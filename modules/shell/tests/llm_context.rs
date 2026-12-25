@@ -29,7 +29,11 @@ impl Meeting {
     }
 
     fn context(&self) -> usize {
-        context_for(&self.0)
+        self.context_of(llm::WHOLE_CONTEXT)
+    }
+
+    fn context_of(&self, whole: usize) -> usize {
+        context_for(&self.0, whole)
     }
 }
 
@@ -50,13 +54,19 @@ fn a_short_meeting_is_given_a_small_context_and_a_long_one_the_models_whole() {
         llm::WHOLE_CONTEXT
     );
     assert_eq!(llm::WHOLE_CONTEXT, 40_960);
+    // D241: a model's own context bounds it, and a short meeting takes no more for a larger one.
+    assert_eq!(
+        Meeting::new("bounded", &["x".repeat(200).as_str(); 2000]).context_of(32_768),
+        32_768
+    );
+    assert_eq!(Meeting::new("larger", &["Oui."; 20]).context_of(262_144), 12_288);
 }
 
 /// The request's own rules in tokens: 921 measured with the general sections (2026-12-22), the rest for a person's format.
 const RULES: usize = 1_100;
 
 /// Qwen3's own count of a line as the request writes it, « [12:34] me: … », its vocabulary read from
-/// `Qwen3-4B-Q4_K_M.gguf` (2026-12-22). A digit is a token of its own, and so is the sign before it.
+/// Qwen3-4B's own file (2026-12-22). A digit is a token of its own, and so is the sign before it.
 ///
 /// Held at every length the model's whole context holds: what is given and what is needed only grow with the lines, so
 /// a context too small anywhere is too small at the first line that needs more than it, the one asked here for each step.
@@ -96,8 +106,23 @@ fn the_context_a_person_wrote_and_the_names_they_gave_are_counted() {
     }
 }
 
+/// #1205: `kitokey-summary` writes a voice's name on its lines, before the side's.
+#[test]
+fn the_name_given_to_a_voice_alone_is_counted() {
+    let said = ["Oui."; 200];
+    let bare = Meeting::new("no-voice", &said).context();
+    let voices = |name: &str, voices: &str| {
+        Meeting::new(name, &said)
+            .holding("speakers.json", &format!(r#"{{"voices":{voices}}}"#))
+            .context()
+    };
+    let named = voices("voice", &format!(r#"{{"remote/1":"Zoé","remote/2":"{}"}}"#, "N".repeat(60)));
+    assert!(named >= bare + 4_096, "{named} from {bare}");
+    assert_eq!(voices("none-named", "{}"), bare);
+}
+
 #[test]
 fn a_meeting_that_cannot_be_read_asks_for_the_least() {
     // kitokey-summary refuses it: nothing is written, and no memory is taken for it.
-    assert_eq!(context_for(Path::new("/nowhere")), 8_192);
+    assert_eq!(context_for(Path::new("/nowhere"), llm::WHOLE_CONTEXT), 8_192);
 }

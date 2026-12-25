@@ -11,7 +11,7 @@ function afterFocused() {
   document.querySelector("#settings [aria-labelledby=after-title] input:checked")?.focus({ preventScroll: true });
 }
 // The tab `#/settings/<tab>` asks for, the first otherwise (D123).
-const SETTINGS_TABS = ["recording", "listening", "sharing", "storage", "general"];
+const SETTINGS_TABS = ["recording", "listening", "after", "sharing", "storage", "general"];
 function settingsTab() {
   const asked = location.hash.match(/^#\/settings\/([a-z]+)$/)?.[1];
   return SETTINGS_TABS.includes(asked) ? asked : SETTINGS_TABS[0];
@@ -166,10 +166,6 @@ function showSettings(shown, minutes, words, engines = null) {
   const preset = shown.engine === "service" ? presetOf(shown.transcription_provider) : -1;
   const own = shown.engine === "service" && preset < 0;
   const hostOf = (text) => { try { return new URL(text).host; } catch { return ""; } };
-  // This computer's own host needs no agreement: nothing of the meeting leaves it.
-  // The whole host, its port aside: `localhost.example` or `127.example` is elsewhere. The shell
-  // judges again (`providers::local`); this only spares the agreement where none is needed.
-  const isHere = (host) => /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?$/i.test(host);
   // Two cards (D223), this computer's saved at once, the service's by its form's « Enregistrer ».
   const savedWay = shown.engine === "service" ? "online" : "here";
   const apple = shown.engine === "speechanalyzer";
@@ -252,8 +248,17 @@ function showSettings(shown, minutes, words, engines = null) {
     fetchApple.focus();
   };
   pick.addEventListener("change", chooseHere);
-  // A service (D43): nothing sent of a meeting before the user agreed to its host; a host on this
-  // computer needs no agreement.
+  // A service (D43): nothing sent of a meeting before the user agreed to its host; a host on this computer needs no
+  // agreement. Come from one meeting's « Refaire… », that meeting's own warning asks it instead (D250).
+  const awaiting = redoAwaits?.step === "transcription" ? redoAwaits : null;
+  // Said above the cards until the person chooses: the service chosen transcribes no more, and what hears in its place
+  // (#1802); or that service no longer offers the model chosen (D251).
+  const noLonger = shown.transcription_withdrawn
+    ? noLongerRow("transcription-withdrawn", fill(words.transcription_withdrawn[0], shown.transcription_withdrawn, spoken(file)), words.transcription_withdrawn[1], locked, () => {
+      hereRadio.focus();
+      save({ here: "transcribe" });
+    })
+    : hearingGone(shown, words, preset >= 0 && !awaiting, locked);
   const agreement = (id) => {
     const wrap = element("label", "row");
     const box = element("input");
@@ -267,7 +272,7 @@ function showSettings(shown, minutes, words, engines = null) {
     // Shown where the form asks for it, and only for a host elsewhere: none is owed on this computer (#859).
     let wanted = true;
     let here = false;
-    const paint = () => { wrap.hidden = !wanted || here; };
+    const paint = () => { wrap.hidden = !wanted || here || awaiting !== null; };
     // Ticked only for the host already agreed to.
     const hostIs = (host) => {
       said.textContent = fill(words.service_agree, host || "—");
@@ -301,10 +306,15 @@ function showSettings(shown, minutes, words, engines = null) {
     saveService.hidden = !listedShown || open;
     agreeShown(listedShown && !open);
   };
+  // The model saved with the service the form shows.
+  const savedThere = () => (preset >= 0 && Number(servicePick.value) === preset ? shown.transcription_model : null);
   // The models listed with its key, the one saved chosen.
   const shownListed = (models) => {
     serviceModels.replaceChildren();
-    for (const id of models) guidedOption(serviceModels, id, modelSaid(id));
+    // The one saved there, no longer in its list: shown still, not to be chosen again, never another in its place (D251).
+    const gone = savedThere() && !models.includes(savedThere()) ? [savedThere()] : [];
+    for (const id of [...gone, ...models]) guidedOption(serviceModels, id, modelSaid(id));
+    if (gone.length) serviceModels.options[0].disabled = true;
     chosenKept("transcription", serviceModels, servicePick.value, shown.transcription_model);
     modelsWrap.hidden = models.length === 0;
     listedShown = models.length > 0;
@@ -312,7 +322,7 @@ function showSettings(shown, minutes, words, engines = null) {
   };
   // This service's last answer, said again; else the model saved with it — the others come with its key.
   const shownSaved = () => {
-    const saved = preset >= 0 && Number(servicePick.value) === preset && shown.transcription_model;
+    const saved = savedThere();
     agreeHost(hostOf(hearing().address));
     const answer = guided.transcription.answers.get(servicePick.value);
     keySaid.textContent = answer?.said ?? "";
@@ -369,13 +379,15 @@ function showSettings(shown, minutes, words, engines = null) {
       serviceSaid.textContent = words.service_model_named;
       return modelField.focus();
     }
-    if (!box.checked && !isHere(hostOf(provider))) {
+    if (!awaiting && !box.checked && !isHere(hostOf(provider))) {
       serviceSaid.textContent = fill(words.service_agree_first, hostOf(provider) || "—");
       return box.focus();
     }
-    const saved = await invoke("transcription_saved", {
-      provider, model, key: key || null, agreed: box.checked,
-    }).then((notKept) => {
+    const saved = await (awaiting ? redoKeeps(words, awaiting, provider, model, key)
+      : invoke("transcription_saved", { provider, model, key: key || null, agreed: box.checked })).then((notKept) => {
+      if (notKept === undefined) return null;
+      // Another service hears, its key kept or not: the one withdrawn is said no more (#1802).
+      if (!awaiting) noLonger.hidden = true;
       if (notKept !== null) return fill(words.key_not_kept, notKept);
       // Saved: the key no longer kept in the page (#964). A setting: it applies at once and says nothing (#1487).
       keyed.forget(keyId);
@@ -384,8 +396,7 @@ function showSettings(shown, minutes, words, engines = null) {
     }, (why) => fill(words.not_saved, why));
     // A Tester still asking stays: its answer comes after this, the button its own.
     serviceAnswer ??= { said: "", asking: false };
-    serviceAnswer.said = saved;
-    serviceSaid.textContent = saved;
+    serviceAnswer.said = serviceSaid.textContent = saved ?? "";
     if (saved === "") redoBack("transcription");
   };
   const serviceKeyId = () => `service:${servicePick.value}`;
@@ -442,7 +453,7 @@ function showSettings(shown, minutes, words, engines = null) {
   });
   const service = element("div", "fields");
   service.id = "transcription-away";
-  service.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, agreeWrap, saveService, hearToggle, hearAdvanced, testService, serviceSaid);
+  service.append(...(awaiting ? [redoForOne(words, "transcription", servicePick)] : []), serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, agreeWrap, saveService, hearToggle, hearAdvanced, testService, serviceSaid);
   row.append(label, pick);
   // The language meetings are spoken in, unless one says its own (D65): detected by default.
   const spokenRow = element("div", "row");
@@ -558,19 +569,19 @@ function showSettings(shown, minutes, words, engines = null) {
   hereBox.append(offeredToggle, ...offeredPanel, refreshed);
   paintOffered(offered.children);
   // The voices' two files, on the meeting's page's own control (#1795): its size beside it, never twice on the card.
-  const { name: voicesModel, here: voicesHere } = shown.voices_model;
+  const { name: voicesModel, here: voicesHere, left: voicesGone } = shown.voices_model;
   const voicesFetched = element("span", "voices-offer");
   const voicesFailed = element("p", "says");
   voicesFailed.id = "voices-fetch-said";
   voicesFailed.setAttribute("role", "status");
-  const [voicesCard] = placeCards({ job: "voices", path: "voices", words, here: { state: voicesHere ? "ready" : "download", model: voicesModel, button: voicesFetched } });
+  const [voicesCards, voicesForm] = voicesPlaces(shown, words, locked, save, { state: voicesHere ? "ready" : "download", model: voicesModel, button: voicesFetched });
   paintVoicesCard(voicesFetched, voicesFailed);
   const minutesBlock = minutesRow(minutes, words, locked, () => save({ here: "write" }));
-  minutesBlock.append(element("p", "says", words.models_note));
+  minutesBlock.append(element("p", "says", words.models_note), ...servicesKept("minutes", shown, minutes.online, words, locked));
   // A block for each step (D223): who hears, who tells the voices apart — their question under their card —, who writes.
   const engineBlocks = [
-    placeBlock("transcription", words.transcription, words.transcription_says, hearWay, state, hereBox, service, spokenToggle, spokenPanel),
-    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCard, voicesFailed, told),
+    placeBlock("transcription", words.transcription, words.transcription_says, noLonger, hearWay, state, hereBox, service, spokenToggle, spokenPanel, ...servicesKept("transcription", shown, shown.hearing, words, locked)),
+    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCards, voicesFailed, voicesForm, voicesLeft(voicesGone, voicesModel), told),
     minutesBlock,
   ];
 
@@ -940,20 +951,21 @@ function showSettings(shown, minutes, words, engines = null) {
   const typedIn = document.activeElement?.matches("#sessions, #export-folder, #keep-other") ? document.activeElement : null;
   if (typedIn) typedIn.dataset.redrawn = "";
   const underTyping = (row) => typedIn && row.querySelector(`#${typedIn.id}`) ? typedIn.closest(".row") : row;
-  // D123: five tabs (#1334's), each setting of today in its own (ux-ia §2). A tab its address, `#/settings/<tab>`,
+  // D123: a tab per subject, each setting of today in its own (ux-ia §2); « After a recording » its own, the formats under it (D246, D218's board 1). A tab its address, `#/settings/<tab>`,
   // followed by `replaceState`: no step in the history, and opening Settings rewrites nothing that is asked.
   const card = (title, ...rows) => {
     const made = element("section", "card group");
     made.append(element("h2", "", title), ...rows);
     return made;
   };
-  const [recordingName, listeningName, sharingName, storageName, generalName] = words.settings_tabs;
+  const [recordingName, listeningName, afterName, sharingName, storageName, generalName] = words.settings_tabs;
   const tabs = tabsOf(
     "settings",
     words.settings,
     [
       ["recording", recordingName, card(recordingName, remind, check, offer, keys)],
-      ["listening", listeningName, [...engineBlocks, after, formatsSection(words, locked)]],
+      ["listening", listeningName, engineBlocks],
+      ["after", afterName, [after, formatsSection(words, locked)]],
       ["sharing", sharingName, card(sharingName, sending, underTyping(exporting))],
       ["storage", storageName, card(words.storage_title, underTyping(where), underTyping(keep))],
       ["general", generalName, more],
@@ -968,7 +980,9 @@ function showSettings(shown, minutes, words, engines = null) {
       history.replaceState(null, "", asked);
     },
   );
-  parts.push(tabs.list, ...tabs.panels);
+  const beside = element("div", "tabs-beside");
+  beside.append(tabs.list, ...tabs.panels);
+  parts.push(beside);
   const caretBack = caretKept("#settings .fields input");
   page.replaceChildren(...parts);
   if (typedIn) delete typedIn.dataset.redrawn;

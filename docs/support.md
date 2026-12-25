@@ -20,10 +20,19 @@ flowchart LR
 
 ### What writes the minutes on my computer?
 
-Kitokey's own summary engine, shipped with Kitokey: nothing else to install. It needs its model,
-Qwen3 8B (about 5 GB), downloaded on your click; until it is here, your meetings are still recorded
-and transcribed on your computer, and their minutes wait: the window says so. You can also choose a
-service you trust, with your own key, or the address of a server of your own.
+Kitokey's own summary engine, shipped with Kitokey: nothing else to install. It needs a model,
+downloaded on your click, and recommends one for your computer's memory:
+
+| Your computer's memory | Recommended model | Size |
+|---|---|---|
+| 8 GB | Qwen3 4B | 2.5 GB |
+| 12, 16 or 24 GB | Gemma 4 12B | 7.0 GB |
+| 32 GB or more | Gemma 4 26B-A4B | 14.4 GB |
+
+You may choose another in **Settings**: one of these, or Qwen3 14B (9.0 GB). With 8 GB, a long meeting's minutes are slow: close what
+you do not use. Until the model is here, your meetings are still recorded and transcribed on your
+computer, and their minutes wait: the window says so. You can also choose a service you trust, with
+your own key, or the address of a server of your own.
 
 ### What does Kitokey download?
 
@@ -31,8 +40,8 @@ Only what you choose, on a click:
 
 | What | Size | From |
 |---|---|---|
-| The speech model, Whisper large v3 turbo, which transcribes on your computer | 874 MB | `huggingface.co`, checked against the fingerprint its authors publish |
-| The summary engine's model, Qwen3 8B, which writes the minutes on your computer | about 5 GB | `huggingface.co`, checked before use |
+| The speech model, Whisper large v3 turbo, which transcribes on your computer | 874 MB | Kitokey's own storage or `huggingface.co`, checked against the fingerprint its authors publish |
+| The summary engine's model, which writes the minutes on your computer: the one for your computer's memory, above, or the one you choose | 2.5 GB, 7.0 GB, 9.0 GB or 14.4 GB | Kitokey's own storage or `huggingface.co`, checked before use |
 | The list of models, read again | a small file | `raw.githubusercontent.com` |
 
 The first start offers the speech model; nothing is downloaded before you choose it. Everything
@@ -79,11 +88,20 @@ read every report.
 
 ### Qu'est-ce qui rédige le compte rendu sur mon ordinateur ?
 
-Le moteur de rédaction de Kitokey, livré avec Kitokey : rien d'autre à installer. Il lui faut son
-modèle, Qwen3 8B (environ 5 Go), téléchargé sur votre clic ; en attendant, vos réunions sont toujours
-enregistrées et transcrites sur votre ordinateur, et leur compte rendu attend : la fenêtre le dit.
-Vous pouvez aussi choisir un service en qui vous avez confiance, avec votre propre clé, ou l'adresse
-d'un serveur à vous.
+Le moteur de rédaction de Kitokey, livré avec Kitokey : rien d'autre à installer. Il lui faut un
+modèle, téléchargé sur votre clic, et il en recommande un selon la mémoire de votre ordinateur :
+
+| Mémoire de votre ordinateur | Modèle recommandé | Taille |
+|---|---|---|
+| 8 Go | Qwen3 4B | 2,5 Go |
+| 12, 16 ou 24 Go | Gemma 4 12B | 7,0 Go |
+| 32 Go ou plus | Gemma 4 26B-A4B | 14,4 Go |
+
+Vous pouvez en choisir un autre dans les **Réglages** : un de ceux-ci, ou Qwen3 14B (9,0 Go). Avec 8 Go, le compte rendu d'une longue réunion est
+lent : fermez ce qui ne vous sert pas. Tant que le modèle n'est pas là, vos réunions sont toujours
+enregistrées et transcrites sur votre ordinateur, et leur compte rendu attend : la fenêtre le dit. Vous
+pouvez aussi choisir un service en qui vous avez confiance, avec votre propre clé, ou l'adresse d'un
+serveur à vous.
 
 ### Que télécharge Kitokey ?
 
@@ -91,8 +109,8 @@ Seulement ce que vous choisissez, sur un clic :
 
 | Quoi | Taille | Depuis |
 |---|---|---|
-| Le modèle de parole, Whisper large v3 turbo, qui transcrit sur votre ordinateur | 874 Mo | `huggingface.co`, vérifié avec l'empreinte que publient ses auteurs |
-| Le modèle du moteur de rédaction, Qwen3 8B, qui rédige le compte rendu sur votre ordinateur | environ 5 Go | `huggingface.co`, vérifié avant utilisation |
+| Le modèle de parole, Whisper large v3 turbo, qui transcrit sur votre ordinateur | 874 Mo | le stockage de Kitokey ou `huggingface.co`, vérifié avec l'empreinte que publient ses auteurs |
+| Le modèle du moteur de rédaction, qui rédige le compte rendu sur votre ordinateur : celui de sa mémoire, ci-dessus, ou celui que vous choisissez | 2,5 Go, 7,0 Go, 9,0 Go ou 14,4 Go | le stockage de Kitokey ou `huggingface.co`, vérifié avant utilisation |
 | La liste des modèles, relue | un petit fichier | `raw.githubusercontent.com` |
 
 Le premier démarrage propose le modèle de parole ; rien n'est téléchargé avant que vous le

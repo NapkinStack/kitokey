@@ -304,14 +304,14 @@ STORE_SEEDS = {"fr": 1126, "en": 1076}
 # Settings' boxes, in the viewport (D137): each shown control and leaf, and each line of text — a text beside other
 # elements, as in an engine card's hint, has no leaf of its own: its lines are read from its text node.
 STORE_BOXES = ("const boxes = [...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select')))"
-               "  .map(e => { const r = e.getBoundingClientRect(); return {top: r.top, bottom: r.bottom, what: e.textContent.trim() || e.tagName}; });"
+               "  .map(e => { const r = e.getBoundingClientRect(); return {top: r.top, bottom: r.bottom, what: e.textContent.trim() || e.tagName, tab: !!e.closest('[role=tablist]')}; });"
                "for (const walk = document.createTreeWalker(document.getElementById('settings') ?? document.createElement('i'), NodeFilter.SHOW_TEXT); walk.nextNode();) {"
                "  const n = walk.currentNode; if (!n.textContent.trim() || !n.parentElement.offsetParent) continue;"
                "  const range = document.createRange(); range.selectNodeContents(n);"
-               "  for (const r of range.getClientRects()) boxes.push({top: r.top, bottom: r.bottom, what: n.textContent.trim()}); }"
+               "  for (const r of range.getClientRects()) boxes.push({top: r.top, bottom: r.bottom, what: n.textContent.trim(), tab: !!n.parentElement.closest('[role=tablist]')}); }"
                # A control drawn as a card — an engine's option (D219) — is one box whole: an edge through its padding cuts it.
                "for (const e of document.querySelectorAll('#settings .engine-card, #settings button, #settings label')) if (e.offsetParent) {"
-               "  const r = e.getBoundingClientRect(); boxes.push({top: r.top, bottom: r.bottom, what: e.className || e.tagName}); }")
+               "  const r = e.getBoundingClientRect(); boxes.push({top: r.top, bottom: r.bottom, what: e.className || e.tagName, tab: !!e.closest('[role=tablist]'), card: e.matches('.engine-card')}); }")
 
 
 def png_size(file: Path) -> tuple[int, int]:
@@ -424,7 +424,6 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
         " return {text: f.textContent, top: Math.round(r[0].top), bottom: b ? Math.round(b.bottom * 10) / 10 : null, gap: b ? Math.round((innerHeight - b.bottom) * 10) / 10 : null}; }),"
         " framed: (() => { const top = e => e ? Math.round(e.getBoundingClientRect().top) : null, h = shown('#settings h2');"
         " return {tabs: shown('#settings [role=tab]').map(t => [top(t), Math.round(t.getBoundingClientRect().bottom)]),"
-        " after: top(h.find(e => ['Après un enregistrement', 'After a recording'].includes(e.textContent))),"
         " models: top(h.find(e => ['Transcription'].includes(e.textContent)))}; })(),"
         " cut: [...document.querySelectorAll('#groups li *')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),"
         " here: document.getElementById('minutes-here')?.checked ?? null,"
@@ -553,15 +552,18 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
             # — where neither edge crosses a control or a line of text. None: `storeFit` names the band, for the edge check.
             browser.execute_script(
                 STORE_BOXES +
-                "const crosses = (y, clear = 0) => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y - clear);"
+                # A line of text or a control 8 px clear of the bottom edge (D176), a card's own edge 4.
+                "const crosses = (y, clear = 0) => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y - (r.card ? clear / 2 : clear));"
                 "const tabs = document.querySelector('#settings [role=tablist]');"
-                "const to = Math.min(Math.floor(tabs.getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight - innerHeight);"
+                # In a column the tabs stay in sight whatever the scroll (D246), and no edge meets them: the transcription's cards bound it, whole.
+                "const stays = getComputedStyle(tabs).position === 'sticky'; if (stays) boxes.splice(0, boxes.length, ...boxes.filter(b => !b.tab));"
+                "const to = Math.min(Math.floor((stays ? document.querySelector('#settings .engine-card') : tabs).getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight - innerHeight);"
                 "const clear = y => !crosses(y) && !crosses(y + innerHeight, 8);"
                 "let fits = [...Array(Math.max(0, to + 1)).keys()].find(clear);"
                 # None with the tabs whole — the Mac's 900 points (D140, the coordinator, 2026-12-21) —: the tabs wholly out
                 # of the image, at the first scroll past them where both edges fall between two rows. Never a tab cut.
                 "const past = Math.ceil(tabs.getBoundingClientRect().bottom + scrollY), last = document.documentElement.scrollHeight - innerHeight;"
-                "if (fits === undefined) fits = [...Array(Math.max(0, last - past + 1)).keys()].map(y => y + past).find(clear);"
+                "if (fits === undefined && !stays) fits = [...Array(Math.max(0, last - past + 1)).keys()].map(y => y + past).find(clear);"
                 "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} or ${past}..${last} (page px), an edge across a control or a line of text` : null;"
                 "scrollTo(0, fits ?? 0); document.documentElement.style.overflow = 'hidden'")
             time.sleep(0.4)
@@ -776,15 +778,14 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
           {shot: found for shot, found in clocks.items() if found})
     zero = {shot: page["zero"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     check("Settings' shot says the model's size as it is, never « 0 o » (D103)", len(zero) == 2 and not any(zero.values()), zero)
-    # « Moteurs » from its top (D123, the coordinator, 2026-11-28): the tabs, then the models (« Après un
-    # enregistrement » under them, D223), their heading in Microsoft's « top two-thirds » for what matters. D103's
+    # « Moteurs » from its top (D123, the coordinator, 2026-11-28): the tabs in their column (D246), the
+    # models beside them, their heading in Microsoft's « top two-thirds » for what matters. D103's
     # « models at the top » was a scroll of one long page; the tab is that page now.
     framed = {shot: page["framed"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
-    # On the Mac (D140, the coordinator, 2026-12-21): when no scroll keeps them whole, the five tabs wholly out of the image.
-    check("Settings' shot from its tab's top: the five tabs whole in the image"
-          + ("; or wholly above it" if below else "") + ", then the models, « Après un enregistrement » under them,"
-          " their heading in the image's top two-thirds (D123, D103)",
-          len(framed) == 2 and all(len(f["tabs"]) == 5 and (all(0 <= t < b <= height / 3 for t, b in f["tabs"])
+    # On the Mac (D140, the coordinator, 2026-12-21): when no scroll keeps them whole, the six tabs wholly out of the image.
+    check("Settings' shot from its tab's top: the six tabs whole in the image"
+          + ("; or wholly above it" if below else "") + ", the models beside them,"
+          " their heading in the image's top two-thirds (D123, D103, D246)",
+          len(framed) == 2 and all(len(f["tabs"]) == 6 and (all(0 <= t < b <= height for t, b in f["tabs"])
                                                             or (below and all(b <= 0 for _, b in f["tabs"])))
-                                   and f["after"] is not None and f["models"] is not None
-                                   and max(b for _, b in f["tabs"]) <= f["models"] < min(f["after"], height * 2 / 3) for f in framed.values()), framed)
+                                   and f["models"] is not None and f["models"] < height * 2 / 3 for f in framed.values()), framed)

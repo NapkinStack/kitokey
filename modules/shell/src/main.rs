@@ -50,7 +50,7 @@ use kitokey_shell::{
     named, player,
     providers::{self, OnlineOffered},
     recording::{self, Recording, Said, Source},
-    registry, search, sending,
+    registry, search, sending, services_kept,
     sessions::{self, Listed},
     settings::{self, After, Appearance, Engine, KeepAudio, Log, Settings},
     sound_check,
@@ -244,6 +244,8 @@ struct Shell {
     /// The meetings whose voices step is on its way — its run not started yet —: said « next » on
     /// the page, never « done » (D232, #1770 F1).
     voices_coming: Mutex<std::collections::HashSet<PathBuf>>,
+    /// The meetings the person said « On this computer » for after a service failed: theirs alone, until Kitokey quits (D239).
+    voices_told_here: Mutex<std::collections::HashSet<PathBuf>>,
 }
 
 impl Shell {
@@ -323,7 +325,9 @@ impl Shell {
     /// The settings written for a command.
     fn write_or_told(&self, settings: &Settings) -> Result<(), Told> {
         let file = settings::file().ok_or_else(|| self.told(Failure::SettingsUnwritten, "this system names no folder for settings"))?;
-        settings::write(&file, settings).map_err(|error| self.told(Failure::SettingsUnwritten, error))
+        settings::write(&file, settings).map_err(|error| self.told(Failure::SettingsUnwritten, error))?;
+        replaced(&self.settings(), settings);
+        Ok(())
     }
 }
 
@@ -364,8 +368,7 @@ fn main() {
     // set before anything runs beside it, so that the shell and every program it starts read it.
     if std::env::var_os("KITOKEY_LOG").is_none()
         && let Some(level) = settings::file()
-            .and_then(|file| settings::read(&file).ok())
-            .map(|chosen| chosen.log)
+            .and_then(|file| settings::log_level(&file))
             .filter(|level| *level != Log::Info)
     {
         // SAFETY: the program's first step, before any thread of it exists.
@@ -408,6 +411,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             app::listing::listed,
             app::minutes::voices_given,
+            app::minutes::voices_again,
+            app::minutes::voices_on_this_computer,
             app::listing::searched,
             app::listing::search_warmed,
             app::sending::destination_added,
@@ -429,8 +434,11 @@ fn main() {
             app::settings::registry_refresh,
             app::models::speech_shown,
             app::services::transcription_saved,
+            app::services::meeting_service_kept,
+            app::services::meeting_service_forgotten,
             app::services::transcription_tested,
             app::services::transcription_models,
+            app::services::transcription_model_gone,
             app::models::speech_installed,
             app::models::llm_fetch,
             app::listing::header,
@@ -494,6 +502,9 @@ fn main() {
             app::settings::minutes_shown,
             app::settings::minutes_saved,
             app::services::minutes_models,
+            app::voices_service::voices_models,
+            app::voices_service::voices_tried,
+            app::voices_service::voices_saved,
             app::services::services_offered,
             app::services::minutes_tested,
             app::settings::agreement_shown,
@@ -530,6 +541,8 @@ fn main() {
                 }
                 _ => {}
             }
+            // The list of models kept, before the settings are read: they name the model written with (D241).
+            registry::begin(&kept_list(), registry::PUBLIC_KEY);
             // Wholeheard's entry, when there is one, is Kitokey's from now on (D86), on or off as it
             // was; then started with the user's session, written once by itself (D32). A settings
             // file that cannot be read writes nothing, and is said below.
@@ -620,6 +633,7 @@ fn main() {
                 llm: llm::Engine::new(llm_launch()),
                 voices: telling::Steps::new(program(telling::PROGRAM, "KITOKEY_VOICES")),
                 voices_coming: Mutex::default(),
+                voices_told_here: Mutex::default(),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
                 corpus: search::Corpus::default(),
@@ -746,7 +760,7 @@ fn main() {
         match event {
             RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
             // No engine left behind (D143), and Kitokey never held by one still starting: bounded, the
-            // engine's 120 s to be ready would keep Kitokey alive after its window and its SIGTERM (#1493).
+            // engine's start, as long as its model takes to load, would keep Kitokey alive after its window and its SIGTERM (#1493).
             RunEvent::Exit => {
                 let shell = app.state::<Shell>();
                 shell.voices.end();

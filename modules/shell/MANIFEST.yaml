@@ -35,7 +35,11 @@ module:
   #   removal_date: YYYY-MM-DD
 
 # Contracts PROVIDED by this module. `path` holds its document (B7).
-provides: []
+provides:
+  - contract: models-list
+    version: v1
+    path: contracts/models-list/v1
+    stability: experimental      # experimental | stable | deprecated
 #  - contract: shell-api
 #    version: v1
 #    path: contracts/shell-api/v1
@@ -492,6 +496,10 @@ evidence:
     - pattern: '^(?=.*"message":"shell\.voices_model_failed")'
       level: error
       scenario: EE
+    # The window's EI: a service tried for the voices whose model tells none; the form says so, nothing is kept (D239).
+    - pattern: '"message":"shell\.voices_test_failed"'
+      level: warning
+      scenario: EI
 
 docs:
   readme: README.md

@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "models.json: the list of the models Kitokey offers",
+  "description": "models-list/v1 — one JSON object, public, its signature beside it. Only what another module may read is named here; the list holds more, which stays the shell's own. What a schema cannot say is on the contract's page.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "whisper": {
+      "description": "The transcription models, each one file.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "$ref": "#/$defs/address"
+          }
+        },
+        "required": [
+          "address"
+        ]
+      }
+    },
+    "llm": {
+      "description": "The minutes models run on this computer, each one file.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "$ref": "#/$defs/address"
+          }
+        },
+        "required": [
+          "address"
+        ]
+      }
+    },
+    "voices": {
+      "description": "What tells the voices apart: two files each.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "segmentation": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "$ref": "#/$defs/address"
+              }
+            },
+            "required": [
+              "address"
+            ]
+          },
+          "embedding": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "$ref": "#/$defs/address"
+              }
+            },
+            "required": [
+              "address"
+            ]
+          }
+        },
+        "required": [
+          "segmentation",
+          "embedding"
+        ]
+      }
+    },
+    "services": {
+      "description": "The minutes models of each service, by the service's name.",
+      "type": "object",
+      "additionalProperties": {
+        "description": "One service's models.",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "The model, as the service names it.",
+              "type": "string",
+              "minLength": 1,
+              "not": {
+                "pattern": "[\\n\\r]"
+              }
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    }
+  },
+  "required": [
+    "version",
+    "whisper",
+    "llm",
+    "voices",
+    "services"
+  ],
+  "$defs": {
+    "address": {
+      "description": "Where the model's file is fetched from. Its last segment is the file's name, by which Kitokey names the model.",
+      "type": "string",
+      "pattern": "^https://[^/?#]+/([^?#]*/)?[^/?#]+$",
+      "not": {
+        "pattern": "[\\n\\r]"
+      }
+    }
+  }
+}

@@ -188,3 +188,120 @@ fn the_former_engine_cards_are_gone() {
         assert!(!cards.contains(gone) && !window.contains(gone), "{gone} is still in the page");
     }
 }
+
+/// D239: what leaves for the voices is the call's sound, never the microphone's; the warning read before it says whose
+/// voices it is, that a name never goes, who gets it behind OpenRouter, and what Kitokey cannot promise.
+#[test]
+fn the_voices_warning_says_what_leaves_and_what_kitokey_cannot_promise_in_both_languages() {
+    for (language, card, sound, terms) in [
+        (
+            Language::French,
+            ["son de l’appel", "jamais", "micro"],
+            ["voix des autres participants", "nombre de voix", "micro", "nom"],
+            [
+                "conservation",
+                "pays",
+                "entraîner",
+                "conditions du service",
+                "ne peut rien promettre",
+            ],
+        ),
+        (
+            Language::English,
+            ["call’s sound", "never", "microphone"],
+            ["other participants’ voices", "number of voices", "microphone", "name"],
+            ["kept", "country", "train", "service’s own terms", "can’t promise"],
+        ),
+    ] {
+        let said = words::window(language).settings;
+        for (sentence, parts) in [
+            (said.place_call_leaves, &card[..]),
+            (said.voices_warn_sound, &sound),
+            (said.voices_warn_terms, &terms),
+        ] {
+            for part in parts {
+                assert!(sentence.contains(part), "{language:?}: {part:?} in {sentence:?}");
+            }
+        }
+        assert!(said.voices_warn_title.contains("{}"), "{language:?}: the host named");
+        assert!(said.voices_warn_openrouter.starts_with("OpenRouter"), "{language:?}");
+    }
+}
+
+/// D250: a service added from one meeting's « Refaire… » is said to be for that meeting alone; its warning names the host
+/// and says what Kitokey cannot promise, no paragraph saying more than its own part.
+#[test]
+fn a_service_for_one_meeting_says_so_and_its_warning_names_the_host_in_both_languages() {
+    for (language, one, promise) in [
+        (
+            Language::French,
+            ["cette réunion seulement", "Réglages"],
+            ["conservation", "conditions du service", "ne peut rien promettre"],
+        ),
+        (
+            Language::English,
+            ["this meeting only", "Settings"],
+            ["kept", "service’s own terms", "can’t promise"],
+        ),
+    ] {
+        let said = words::window(language).settings;
+        for part in one {
+            assert!(
+                said.place_for_one.contains(part),
+                "{language:?}: {part:?} in {:?}",
+                said.place_for_one
+            );
+        }
+        for part in promise {
+            assert!(
+                said.redo_warn_terms.contains(part),
+                "{language:?}: {part:?} in {:?}",
+                said.redo_warn_terms
+            );
+        }
+        assert!(said.redo_warn_title.contains("{}"), "{language:?}: the host named");
+        let [erased, stays] = said.kept_forget_key;
+        assert_ne!(erased, stays, "{language:?}: whether the key goes is said before it does");
+        assert_eq!(
+            said.kept_not_forgotten.matches("{}").count(),
+            2,
+            "{language:?}: the service and why"
+        );
+    }
+}
+
+/// D246: the window's frame in the words of D218's board 1 — the sidebar's button and search, Settings' tabs in order.
+#[test]
+fn the_windows_frame_says_the_boards_words() {
+    for (language, record, search, tabs) in [
+        (
+            Language::French,
+            "Enregistrer",
+            "Chercher une réunion",
+            [
+                "Enregistrement",
+                "Moteurs",
+                "Après un enregistrement",
+                "Partage",
+                "Confidentialité",
+                "Général",
+            ],
+        ),
+        (
+            Language::English,
+            "Record",
+            "Search meetings",
+            ["Recording", "Engines", "After a recording", "Sharing", "Privacy", "General"],
+        ),
+    ] {
+        let window = words::window(language);
+        assert_eq!(window.bar.record_start, record);
+        assert_eq!(window.list.find_meetings, search);
+        assert_eq!(window.list.settings_tabs.to_vec(), tabs);
+        assert!(
+            window.list.none_do.contains(record),
+            "the empty window cites the button: {}",
+            window.list.none_do
+        );
+    }
+}

@@ -58,12 +58,9 @@ fn played(answers: Vec<(u16, Vec<u8>)>) -> (String, thread::JoinHandle<Vec<Strin
     (root, handle)
 }
 
-/// An address nothing answers: a port bound, then let go.
+/// An address nothing answers: never a port bound then let go, which another test's stand-in can take (#1841).
 fn silent() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let root = format!("http://{}/", listener.local_addr().unwrap());
-    drop(listener);
-    root
+    "http://127.0.0.1:9/".to_owned()
 }
 
 fn published(hugging_face: &str, body: &[u8]) -> Published {
@@ -146,6 +143,25 @@ fn a_worker_that_refuses_or_does_not_answer_gives_the_same_file_from_hugging_fac
         assert_eq!(fs::read(&to).unwrap(), file(), "{refused:?}");
         assert_eq!(asked.join().unwrap(), [format!("GET /{FILE} HTTP/1.1")], "{refused:?}");
     }
+}
+
+/// D242: a model the list names and the store does not hold, its address signed all the same.
+#[test]
+fn a_file_the_worker_signs_and_the_bucket_does_not_hold_comes_from_hugging_face() {
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join(FILE);
+    let (bucket, bucket_asked) = played(vec![(404, b"<Error><Code>NoSuchKey</Code></Error>".to_vec())]);
+    let (worker, _) = played(vec![(200, signed(&format!("{bucket}kitokey-models/{FILE}")))]);
+    let (hugging_face, asked) = played(vec![(200, file())]);
+    let store = Store {
+        worker: &worker,
+        secret: FAKE_SECRET,
+        bucket: &format!("{bucket}kitokey-models/"),
+    };
+    store::fetch(&published(&hugging_face, &file()), Some(&store), &to, &mut |_| {}).unwrap();
+    assert_eq!(fs::read(&to).unwrap(), file());
+    assert_eq!(bucket_asked.join().unwrap().len(), 1);
+    assert_eq!(asked.join().unwrap(), [format!("GET /{FILE} HTTP/1.1")]);
 }
 
 /// Asks a played server once, after the download: the request lines it then gives say whether

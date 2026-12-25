@@ -140,7 +140,7 @@ let destinationOpen = false;
 // not yet saved: kept while Settings are drawn again by a model come or the window's width, until
 // the user acts (ux.md: an error stays until corrected). Another address forgets these two.
 const guided = {};
-for (const path of ["minutes", "transcription"]) guided[path] = { advanced: null, answers: new Map(), chosen: {} };
+for (const path of ["minutes", "voices", "transcription"]) guided[path] = { advanced: null, answers: new Map(), chosen: {} };
 
 // The guided path's pieces (D95), the same for the transcription and the summary.
 function guidedField(id, text, type, value, locked) {
@@ -263,25 +263,8 @@ function languageFolded(words, row, pick) {
 // another host (`keyFor`'s `host:…`). Returns the key typed for one of them, and what to call when the
 // address changes.
 function guidedKeyTested(path, words, locked, { servicePick, key, keyTest, keySaid, modelsPick }, ask, shownSaved, keyFor) {
-  // A key typed and not yet saved: kept across a drawing for what it was typed for, as the model chosen
-  // with it — in the page's memory alone, never written nor logged, forgotten with the choices at
-  // another address (#948). A key leaves only for the host it was typed for: another service or
-  // another host shows its own, or none (#964; OWASP ASVS, a secret sent to its recipient alone).
-  const keys = () => guided[path].chosen.keys ?? {};
-  const shown = () => {
-    key.value = keys()[keyFor()] ?? "";
-  };
-  shown();
-  key.addEventListener("input", () => {
-    guided[path].chosen.keys = { ...keys(), [keyFor()]: key.value };
-  });
+  const { shown, typed, forget } = keysTyped(path, key, keyFor);
   servicePick.addEventListener("change", shown);
-  const typed = (id) => (id === keyFor() ? key.value : keys()[id]) || null;
-  // Saved: no longer needed in the page; the field says a key is kept (#964).
-  const forget = (id) => {
-    const { [id]: _, ...rest } = keys();
-    guided[path].chosen.keys = rest;
-  };
   keyTest.addEventListener("click", async () => {
     waiting(keyTest, true);
     keySaid.textContent = words.testing;
@@ -303,6 +286,33 @@ function guidedKeyTested(path, words, locked, { servicePick, key, keyTest, keySa
   });
   return { shown, typed, forget };
 }
+// The key field alone, for a step whose service is tried as it is saved too (the voices, D239).
+function keysTyped(path, key, keyFor) {
+  // A key typed and not yet saved: kept across a drawing for what it was typed for, as the model chosen
+  // with it — in the page's memory alone, never written nor logged, forgotten with the choices at
+  // another address (#948). A key leaves only for the host it was typed for: another service or
+  // another host shows its own, or none (#964; OWASP ASVS, a secret sent to its recipient alone).
+  const keys = () => guided[path].chosen.keys ?? {};
+  const shown = () => {
+    key.value = keys()[keyFor()] ?? "";
+  };
+  shown();
+  key.addEventListener("input", () => {
+    guided[path].chosen.keys = { ...keys(), [keyFor()]: key.value };
+  });
+  const typed = (id) => (id === keyFor() ? key.value : keys()[id]) || null;
+  // Saved: no longer needed in the page; the field says a key is kept (#964).
+  const forget = (id) => {
+    const { [id]: _, ...rest } = keys();
+    guided[path].chosen.keys = rest;
+  };
+  return { shown, typed, forget };
+}
+
+// This computer's own host needs no agreement: nothing of the meeting leaves it. The whole host, its port aside:
+// `localhost.example` or `127.example` is elsewhere. The shell judges again (`providers::local`); this only spares the
+// agreement where none is needed.
+const isHere = (host) => /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?$/i.test(host);
 
 // What a key is kept for: the service chosen, or an address of one's own on another host (#964).
 function keyHost(address) {
@@ -421,11 +431,16 @@ function minutesRow(minutes, words, locked, hereChosen) {
   const listed = (id, text) => guidedList(id, text, locked);
   const option = guidedOption;
   const button = (id, text) => guidedButton(id, text, locked);
+  // Come from one meeting's « Refaire… »: its form saved, the service is that meeting's alone (D250).
+  const awaiting = redoAwaits?.step === "minutes" ? redoAwaits : null;
   // Saved or not, the page is drawn again from what the shell holds; a failure stays said.
   const save = async (provider, model, key, keyId) => {
     let failed = null;
+    const one = keyId ? awaiting : null;
     try {
-      const notKept = await settingsSaved(() => window.__TAURI__.core.invoke("minutes_saved", { provider, model, key }));
+      const notKept = one ? await redoKeeps(words, one, provider, model, key)
+        : await settingsSaved(() => window.__TAURI__.core.invoke("minutes_saved", { provider, model, key }));
+      if (notKept === undefined) return;
       if (notKept !== null) failed = fill(words.key_not_kept, notKept);
     } catch (why) {
       failed = fill(words.not_saved, why);
@@ -436,7 +451,7 @@ function minutesRow(minutes, words, locked, hereChosen) {
     }
     notSaved = failed;
     await refresh();
-    if (failed === null && provider !== minutes.llm_provider) redoBack("minutes");
+    if (failed === null && one) redoBack("minutes");
   };
   // A service: named, its key tested at once — its models asked with it —, then one of them (D95).
   const [serviceWrap, servicePick] = listed("minutes-service", words.service_name);
@@ -510,34 +525,33 @@ function minutesRow(minutes, words, locked, hereChosen) {
   });
   const away = element("div", "fields");
   away.id = "minutes-away";
-  // Come from one meeting's « Refaire… »: saved, the service is every meeting's, said before the form (D225).
-  if (redoAwaits?.step === "minutes") {
-    const forAll = element("p", "says", words.place_for_all);
-    forAll.id = "minutes-for-all";
-    servicePick.setAttribute("aria-describedby", forAll.id);
-    away.append(forAll);
-  }
+  if (awaiting) away.append(redoForOne(words, "minutes", servicePick));
   away.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, onlineSave, toggle, advanced);
   // The model Kitokey's own engine writes the minutes with (D143, D219): offered while it is not here; one that is here
-  // is deleted from its card, in « Changer de modèle » (D222, D224).
+  // is deleted from its card, in « Changer de modèle » (D222, D224). The one in use left the signed list: the newer one,
+  // said and offered; then each that left it and is still here (D241).
   const here = element("ul", "offered");
   here.id = "minutes-offered";
   here.setAttribute("aria-labelledby", "minutes-title");
+  const { llm_newer: newer, llm_offer: offer } = minutes;
+  const writer = newer?.file ?? minutes.llm_model;
   const row = element("li", "row");
-  row.id = `row-${minutes.llm_model}`;
-  Object.assign(row.dataset, { offered: minutes.llm_model, by: "engine", name: modelSaid(minutes.llm_model) });
-  if (minutes.llm_offer) row.dataset.bytes = minutes.llm_offer.bytes;
+  row.id = `row-${writer}`;
+  Object.assign(row.dataset, { offered: writer, by: "engine", name: modelSaid(writer) });
+  if (newer ?? offer) row.dataset.bytes = (newer ?? offer).bytes;
   const said = element("div", "said");
-  said.append(element("span", "name", row.dataset.name), element("span", "says", words.offered_llm_good));
+  said.append(element("span", "name", row.dataset.name), element("span", "says", newer ? words.model_newer : words.offered_llm_good));
   row.append(said, element("span", "state"));
   here.append(row);
+  here.append(...leftRows(minutes.llm_left, "engine", modelSaid));
   paintOffered(here.children);
   const draw = () => {
     // On the card checked, before it is saved too: the next stop of Tab after its radio (#1592). None on a service's
     // before one is set up.
     change.hidden = awayRadio.checked && !(savedWay === "online" && minutes.model);
     if (!change.hidden) way.querySelector(`[data-where=${hereRadio.checked ? "here" : "online"}] .model b`).after(change);
-    here.hidden = !hereRadio.checked || minutes.llm_here;
+    row.hidden = !hereRadio.checked || (minutes.llm_here && !newer);
+    here.hidden = row.hidden && !minutes.llm_left.length;
     away.hidden = !awayRadio.checked;
     setup.hidden = awayRadio.checked;
   };
@@ -610,7 +624,8 @@ function minutesRow(minutes, words, locked, hereChosen) {
 // A provider's model named as people say it: `anthropic/claude-sonnet` is Claude Sonnet; its
 // version and size stay as written (`mistral:7b` is Mistral 7b).
 function modelSaid(model) {
-  // What people say of a model: the last part of its id, without what only machines read — a
+  if (Object.hasOwn(modelNames, model)) return modelNames[model];
+  // What people say of a model the list gives no name: the last part of its id, without what only machines read — a
   // file's extension, a tag "latest", a date of release, a quantisation (q4_K_M, fp16, qat…).
   let name = model.split("/").filter(Boolean).pop() ?? model;
   name = name.replace(/\.(gguf|bin)$/i, "").replace(/[-:]latest$/i, "");

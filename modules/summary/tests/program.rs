@@ -5,7 +5,10 @@ mod common;
 
 use std::{fs, path::Path, process::Output};
 
-use common::{MINUTES, answering, answering_natively_having_read, ollama, program, provider, providing};
+use common::{
+    MINUTES, ONLINE, answering, answering_natively, answering_natively_having_read, logged, ollama, ollama_showing, program, provider,
+    providing,
+};
 
 const TRANSCRIPT: &str = concat!(
     r#"{"type": "header", "contract": "transcript/v1", "engine": "an-engine", "model": "a-model", "language": "fr", "context": null}"#,
@@ -159,6 +162,56 @@ fn an_ollama_that_read_only_part_of_the_request_writes_no_minutes_and_says_so() 
     assert_eq!(
         fs::read_to_string(folder.path().join("minutes.md")).unwrap(),
         "the minutes that were there\n"
+    );
+}
+
+/// `sending` says `local`, and so would the minutes: neither is said of a meeting an online service would have read.
+#[test]
+fn a_model_ollama_computes_online_is_refused_before_anything_is_said_to_be_sent() {
+    for minutes in [true, false] {
+        let folder = session(None);
+        let (address, received) = ollama_showing(("200 OK", ONLINE), vec![("200 OK", answering(MINUTES, "stop"))]);
+        let output = if minutes {
+            run(folder.path(), &address, None)
+        } else {
+            tested(&address, None)
+        };
+        let (out, err) = said(&output);
+        assert_eq!(out, "{\"code\":\"settings.invalid\",\"event\":\"failed\"}\n");
+        assert!(
+            !output.status.success() && err.contains("computed online") && err.trim().lines().count() == 1,
+            "{err}"
+        );
+        let bodies: Vec<String> = received.try_iter().map(|(_, body)| body).collect();
+        assert_eq!(bodies, ["", r#"{"model":"a-model"}"#], "minutes: {minutes}");
+        assert!(!folder.path().join("minutes.md").exists());
+    }
+}
+
+/// Elsewhere on the person's network, the minutes name that host: what its Ollama does with a model is not said `local`.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_ollama_elsewhere_is_asked_whatever_it_says_of_its_model() {
+    let folder = session(None);
+    let (address, _received) = ollama_showing(("200 OK", ONLINE), vec![("200 OK", answering_natively(MINUTES, "stop"))]);
+    let output = common::program_reaching("unshare", "ollama.example.com", folder.path())
+        .arg(folder.path())
+        .args([
+            "--provider",
+            &address.replace("127.0.0.1", "ollama.example.com"),
+            "--model",
+            "a-model",
+        ])
+        .env("KITOKEY_LOG_DIR", folder.path().join("logs"))
+        .env_remove("KITOKEY_PROVIDER_KEY")
+        .output()
+        .unwrap();
+    let output = common::ran(output);
+    assert!(output.status.success(), "{}", said(&output).1);
+    assert!(
+        fs::read_to_string(folder.path().join("minutes.md"))
+            .unwrap()
+            .contains("ollama.example.com")
     );
 }
 
@@ -406,16 +459,6 @@ fn a_test_that_fails_says_why_in_one_sentence() {
     }
     let output = tested("http://127.0.0.1:9/v1", None);
     assert!(!output.status.success() && said(&output).1.trim().lines().count() == 1);
-}
-
-/// What one run left in its own log folder: one file, its lines read as JSON.
-fn logged(folder: &Path) -> Vec<serde_json::Value> {
-    let files: Vec<_> = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path()).collect();
-    assert_eq!(files.len(), 1, "{files:?}");
-    let name = files[0].file_name().unwrap().to_string_lossy().into_owned();
-    assert!(name.starts_with("summary.") && name.ends_with(".jsonl"), "{name}");
-    let text = fs::read_to_string(&files[0]).unwrap();
-    text.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
 }
 
 fn steps(lines: &[serde_json::Value]) -> Vec<&str> {

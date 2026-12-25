@@ -14,7 +14,7 @@ from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, layout_audit, shot_themed
 from e2e.page import press
 from e2e.report import check
-from e2e.standins import WORK
+from e2e.standins import LLM_MODEL, WORK
 from e2e.window import Window, playable, session, wait_for
 
 
@@ -59,7 +59,7 @@ def voices_files_asked(now: dt.datetime) -> None:
     the files here, a meeting whose number is kept is told. Settings' voices card holds the same control (D223). Axe in French light and English dark, the layout audit (D157)."""
     print("EE. the voices' files downloaded on their button alone, then every meeting whose number is kept told (#1795)")
     bodies = {"seg.onnx": os.urandom(90_000), "emb.onnx": os.urandom(240_000)}
-    others = {"model.bin": os.urandom(1_000), "Qwen3-8B-Q4_K_M.gguf": os.urandom(120_000)}
+    others = {"model.bin": os.urandom(1_000), LLM_MODEL: os.urandom(120_000)}
     asked, serving = [], {"seconds": 0.0, "cut": False}
     # A file held after its first 30 kB until the scene lets it go: what the page says meanwhile is never a race.
     gates: dict[str, threading.Event] = {}
@@ -120,7 +120,7 @@ def voices_files_asked(now: dt.datetime) -> None:
         (models / "ggml-tiny-a.bin").write_bytes(b"\0" * 16)
         window = Window(meetings, language, f'reminder = false\nmodel = "{models / "ggml-tiny-a.bin"}"\n{more}')
         window.env.update(XDG_DATA_HOME=str(data), KITOKEY_SPEECH=str(WORK / "nowhere"), KITOKEY_VOICES=str(TELLER),
-                          KITOKEY_MODEL_PUBLISHED=named["model.bin"], KITOKEY_LLM_PUBLISHED=named["Qwen3-8B-Q4_K_M.gguf"],
+                          KITOKEY_MODEL_PUBLISHED=named["model.bin"], KITOKEY_LLM_PUBLISHED=named[LLM_MODEL],
                           KITOKEY_VOICES_PUBLISHED=f"{named['seg.onnx']};{named['emb.onnx']}")
         asked.clear()
         runs_kept.unlink(missing_ok=True)
@@ -325,7 +325,7 @@ def voices_files_asked(now: dt.datetime) -> None:
         (WORK / "call-hearing").unlink(missing_ok=True)
 
     # Another model asked for too: spared by the voices' « Annuler », then ahead of them.
-    llm = "Qwen3-8B-Q4_K_M.gguf"
+    llm = LLM_MODEL
     window, meetings, models = started("behind", {names[0]: 3})
     serving["seconds"] = 0.5
     every = "window.__TAURI__.core.invoke('first_fetch')"
@@ -377,6 +377,19 @@ def voices_files_asked(now: dt.datetime) -> None:
         got = shown(browser)
         check("Settings › Moteurs, the voices' card: « Télécharger », 330 ko beside, nothing asked of the network before it is pressed",
               ready and got["size"] == "330 ko" and got["state"] == "download" and asked == [], [got, asked])
+        # At 1100 px, two cards side by side at their narrowest: nothing past the card's padding, the size on one line.
+        before = browser.get_window_size()
+        browser.set_window_size(1100, 800)
+        fits = ("return [...document.querySelectorAll('#settings .engine-card')].filter(c => c.getClientRects().length).map(c => {"
+                " const s = getComputedStyle(c), r = c.getBoundingClientRect(), edge = r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);"
+                " const size = c.querySelector('.fetch-size'), range = document.createRange(); if (size) range.selectNodeContents(size);"
+                " return [c.dataset.job, Math.round(r.width), Math.max(...[...c.querySelectorAll('label > *, .model *')].map(e => e.getBoundingClientRect().right)) - edge,"
+                " size ? new Set([...range.getClientRects()].map(b => Math.round(b.top))).size : 1]; })")
+        read = lambda b: b.execute_script(fits)
+        fitted = wait_for(browser, lambda b: read(b) and all(past <= 0.5 and lines == 1 for _, _, past, lines in read(b)), 5)
+        check("at 1100 px, each engine card holds what it says: « Par défaut » within its edge, a size on one line", fitted, read(browser))
+        shot_themed(browser, "voices-card-1100-fr-light", "light")
+        browser.set_window_size(before["width"], before["height"])
         browser.execute_script("document.getElementById('voices-fetch')?.focus()")
         asks(browser)
         failed = ready and wait_for(browser, lambda b: shown(b).get("text") == "Réessayer", 10)

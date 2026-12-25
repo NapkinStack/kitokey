@@ -1,246 +1,260 @@
-//! pyannoteAI, a service that tells voices apart (D238), behind [`Diarizer`]: the call's track and
-//! the number of voices are sent, nothing else. The sound goes to an address the service signs for
-//! it, which is given no key and is never said; the job is asked for until it ends; then the service
-//! is asked to delete the sound and the result, which it otherwise deletes itself within 48 and 24
-//! hours. Its pages, read 2026-12-22: <https://docs.pyannote.ai/api-reference/diarize>.
+//! A service the person names (D240), behind [`Diarizer`]: the call's track is sent once to transcription's
+//! route, `<address>/audio/transcriptions`, asking for the voices with it. The service writes a transcript of its own:
+//! its times and its voices are read, its text is not, and no word of it is kept, said or logged. What each service
+//! documents, read 2026-12-23, is said beside [`asks`].
 
-use std::{
-    collections::hash_map::RandomState,
-    hash::{BuildHasher, Hasher},
-    io,
-    net::IpAddr,
-    thread,
-    time::{Duration, Instant},
-};
+use std::{io, net::IpAddr, time::Duration};
 
 use kitokey_transcription::{
-    online::{Refused, asked, named, refusal, refused, unreadable, web},
-    speech::write_span,
+    online::{Refused, asked, form, named, refusal, refused, said, unreadable, web},
+    speech::write_samples,
     step::RATE,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 use tracing::warn;
 
-use crate::{Diarizer, Told, Turn};
+use crate::{Diarizer, Told, Turn, flac::flac};
 
-/// How long one request may take, but the sound's: the service answers each at once.
-const ANSWER: Duration = Duration::from_secs(60);
-/// How long a deletion may hold a step whose voices are already known.
-const DELETION: Duration = Duration::from_secs(15);
-/// The longest wait before the job is asked for again; the first is a second, each twice the last.
-const LONGEST: Duration = Duration::from_secs(15);
-/// How many failures in a row the job is asked for again after.
-const AGAIN: usize = 5;
+/// Pieces of one voice this close, in seconds, are one turn: a service cuts a turn into its words.
+const APART: f64 = 0.8;
+
+/// The program's own speech, for a test of a service: a synthetic voice, 16-bit samples behind a head of 44 bytes.
+/// Made with Piper's `en_US-ljspeech-medium`, whose recordings (the LJ Speech Dataset) are in the public domain.
+const SPEECH: &[u8] = include_bytes!("../sound/speech.wav");
+
+/// What a service's own pages say of asking it for voices.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Asks {
+    /// The form's fields that ask for them, beside the model.
+    pub fields: &'static [(&'static str, &'static str)],
+    /// The sound goes as FLAC, or else as WAV.
+    pub flac: bool,
+    /// The largest file it takes, in bytes, where one is documented.
+    pub largest: Option<usize>,
+    /// It takes the number of voices: elsewhere, an unknown field may have the request refused.
+    pub number: bool,
+}
+
+/// How the service at `host` is asked: by its own pages where they were read, or else as OpenRouter is.
+pub fn asks(host: &str) -> Asks {
+    let any = Asks {
+        fields: &[("response_format", "verbose_json"), ("diarize", "true")],
+        flac: true,
+        largest: None,
+        number: false,
+    };
+    match host.to_ascii_lowercase().as_str() {
+        // https://openrouter.ai/docs/guides/overview/multimodal/stt.md
+        "openrouter.ai" => Asks {
+            largest: Some(25 << 20),
+            ..any
+        },
+        // https://docs.together.ai/docs/inference/transcription/features.md
+        "api.together.ai" => Asks {
+            largest: Some(80 << 20),
+            number: true,
+            ..any
+        },
+        // https://docs.mistral.ai/studio/audio/speech-to-text/diarize-speakers, and its limits: FLAC is not named there.
+        "api.mistral.ai" => Asks {
+            fields: &[("diarize", "true"), ("timestamp_granularities", "segment")],
+            flac: false,
+            largest: Some(2 << 30),
+            number: false,
+        },
+        _ => any,
+    }
+}
+
+type Leaving = Box<dyn Fn(&str)>;
 
 pub struct Online {
-    address: String,
+    uri: String,
     host: String,
     model: String,
     key: Option<String>,
-    /// The service is this computer: only then may its upload address do without TLS.
-    here: bool,
+    pub asks: Asks,
     patience: Option<Duration>,
-    wait: Duration,
+    /// Told the service's host as the sound is about to leave.
+    leaving: Option<Leaving>,
 }
 
 /// Whether a host is this computer: `localhost`, or an address of its loopback.
-fn here(host: Option<&str>) -> bool {
-    let host = host.unwrap_or_default().trim_matches(['[', ']']);
+fn here(host: &str) -> bool {
+    let host = host.trim_matches(['[', ']']);
     host.eq_ignore_ascii_case("localhost") || host.parse::<IpAddr>().is_ok_and(|address| address.is_loopback())
 }
 
-/// A name for the sound at the service: random, it says nothing of the meeting.
-fn media() -> String {
-    let random = || RandomState::new().build_hasher().finish();
-    format!("media://{:016x}{:016x}", random(), random())
-}
-
-fn turns(output: &Value) -> Option<Vec<Turn>> {
-    let mut speakers: Vec<&str> = Vec::new();
-    output["exclusiveDiarization"]
-        .as_array()?
-        .iter()
-        .map(|turn| {
-            let speaker = turn["speaker"].as_str()?;
-            let label = speakers.iter().position(|known| *known == speaker).unwrap_or_else(|| {
-                speakers.push(speaker);
-                speakers.len() - 1
-            });
-            let (start, end) = (turn["start"].as_f64()?, turn["end"].as_f64()?);
-            (start <= end).then_some(Turn {
-                start,
-                end,
-                label: label as u32,
-            })
-        })
-        .collect()
-}
-
 impl Online {
-    /// `address` is the service's own, without a route: `https://api.pyannote.ai`.
+    /// `address` goes up to and without `/audio/transcriptions`, as transcription's: `https://openrouter.ai/api/v1`.
     pub fn new(address: &str, model: &str, key: Option<&str>) -> Result<Self, String> {
         let (address, host, key) = named(address, model, key)?;
         let typed = web(&address)?;
-        let here = here(typed.host());
-        if typed.scheme_str() != Some("https") && !here {
+        let bare = typed.host().unwrap_or_default();
+        if typed.scheme_str() != Some("https") && !here(bare) {
             return Err("the service's address must start with https://: without it, the call's sound could be heard on its way".into());
         }
         Ok(Online {
-            address,
+            uri: format!("{address}/audio/transcriptions"),
             host,
             model: model.to_string(),
             key,
-            here,
+            asks: asks(bare),
             patience: None,
-            wait: Duration::from_secs(1),
+            leaving: None,
         })
     }
 
-    /// How long the whole may take — a minute beyond twice the track, out of the box — and the
-    /// first wait before the job is asked for.
-    pub fn patient(mut self, patience: Duration, wait: Duration) -> Self {
+    /// How long the service may take over a track of so many samples: a minute beyond twice its length, as a span's,
+    /// a service hearing faster than the meeting lasted.
+    pub fn waits(&self, samples: usize) -> Duration {
+        self.patience
+            .unwrap_or_else(|| Duration::from_secs(60) + Duration::from_secs_f64(2.0 * samples as f64 / RATE as f64))
+    }
+
+    /// Another time to answer than [`Online::waits`]'s own.
+    pub fn patient(mut self, patience: Duration) -> Self {
         self.patience = Some(patience);
-        self.wait = wait;
         self
     }
 
-    /// A request to the service itself, its key with it: its answer, once it is a success.
-    fn service(&self, method: &str, route: &str, body: Option<Value>, within: Duration) -> Result<Value, Refused> {
-        let body = body.map(|body| body.to_string());
-        let body = body.as_ref().map(|body| ("application/json", body.as_bytes()));
-        let uri = format!("{}{route}", self.address);
-        match asked(method, &uri, &self.host, self.key.as_deref(), body, within)? {
-            (200..=299, answer) => Ok(answer.unwrap_or_default()),
-            // Its own sentence is in `message`, where the transcription's services have `error`.
-            (status, answer) => {
-                let message = answer.unwrap_or_default()["message"].take();
-                Err(refusal(&self.host, status, &json!({ "error": message })))
-            }
-        }
+    /// `leaving` is told the service's host just before the request that holds a call's sound, and never without one:
+    /// from then on, some of the sound may be there.
+    pub fn telling(mut self, leaving: impl Fn(&str) + 'static) -> Self {
+        self.leaving = Some(Box::new(leaving));
+        self
     }
 
-    /// Where the service has the sound sent, and that address's host: with TLS, unless both are here.
-    fn upload(&self, media: &str, within: Duration) -> Result<(String, String), Refused> {
-        let answer = self.service("POST", "/v1/media/input", Some(json!({ "url": media })), within)?;
-        let address = answer["url"].as_str().ok_or_else(|| unreadable(&self.host))?;
-        let typed = web(address).map_err(|_| unreadable(&self.host))?;
-        if typed.scheme_str() != Some("https") && !(self.here && here(typed.host())) {
-            return refused(
-                "provider.failed",
-                format!("{} asked for the sound at an address without TLS: it was not sent", self.host),
-            );
-        }
-        Ok((address.to_string(), typed.host().unwrap_or_default().to_string()))
+    /// The program's own speech, sent as a call's track is: the service answers, and tells a voice.
+    pub fn tested(&self) -> Result<(), Refused> {
+        self.told(&samples(SPEECH), None).map(|_| ())
     }
 
-    fn told(&self, track: &[f32], hint: Option<u32>) -> Result<Vec<Turn>, Refused> {
-        // As a span's: a service hears faster than the meeting lasted.
-        let patience = self
-            .patience
-            .unwrap_or_else(|| Duration::from_secs(60) + Duration::from_secs_f64(2.0 * track.len() as f64 / RATE as f64));
-        let until = Instant::now() + patience;
-        let media = media();
-        let (address, host) = self.upload(&media, left(until).min(ANSWER))?;
-        let mut sound = Vec::with_capacity(44 + 2 * track.len());
-        write_span(&mut sound, track).map_err(|error| Refused {
+    fn told(&self, samples: &[i16], number: Option<u32>) -> Result<Vec<Turn>, Refused> {
+        let host = &self.host;
+        let unmade = |error: io::Error| Refused {
             code: None,
             why: format!("the sound could not be made ({error})"),
-        })?;
-        let mut job = None;
-        let told = self
-            .send(&address, &host, &sound, left(until))
-            .and_then(|()| self.asked_for(&media, hint, until, &mut job));
-        // Whatever came of it: the sound may be there.
-        if let Some(job) = job {
-            self.delete("result", &format!("/v1/jobs/{job}/output"));
+        };
+        let (name, kind, sound) = if self.asks.flac {
+            ("call.flac", "audio/flac", flac(samples, RATE as u32).map_err(unmade)?)
+        } else {
+            let mut wav = Vec::with_capacity(44 + 2 * samples.len());
+            write_samples(&mut wav, samples).map_err(unmade)?;
+            ("call.wav", "audio/wav", wav)
+        };
+        if self.asks.largest.is_some_and(|largest| sound.len() > largest) {
+            return refused(
+                "provider.too_long",
+                format!("the call's sound is larger than {host} takes: it was not sent"),
+            );
         }
-        self.delete("sound", &format!("/v1/media?url={}", media.replace(':', "%3A").replace('/', "%2F")));
-        told
+        let number = number.filter(|_| self.asks.number).map(|number| number.to_string());
+        let mut fields = vec![("model", self.model.as_str())];
+        fields.extend(self.asks.fields);
+        if let Some(number) = &number {
+            fields.extend([("min_speakers", number.as_str()), ("max_speakers", number.as_str())]);
+        }
+        let (form, body) = form(&fields, name, kind, &sound);
+        drop(sound);
+        let patience = self.waits(samples.len());
+        if let Some(leaving) = &self.leaving {
+            leaving(host);
+        }
+        let (status, answer) = asked(&self.uri, host, self.key.as_deref(), &form, &body, patience)?;
+        if !(200..=299).contains(&status) {
+            return Err(self.refusal(status, &answer.unwrap_or_default()));
+        }
+        let answer = answer.filter(Value::is_object).ok_or_else(|| unreadable(host))?;
+        let turns = turns(&answer).ok_or_else(|| unreadable(host))?;
+        if turns.is_empty() {
+            return refused(
+                "provider.no_voices",
+                format!("{host} told no voice: choose a model that tells them"),
+            );
+        }
+        Ok(turns)
     }
 
-    /// The sound, sent where the service said, without the key.
-    fn send(&self, address: &str, host: &str, sound: &[u8], within: Duration) -> Result<(), Refused> {
-        match asked("PUT", address, host, None, Some(("application/octet-stream", sound)), within)? {
-            (200..=299, _) => Ok(()),
-            (status @ 500..=599, _) => Err(refusal(host, status, &Value::Null)),
-            // It was given no key, and knows no model: a refusal there has neither for a cause.
-            (status, _) => refused("provider.failed", format!("{host} refused the sound (HTTP {status})")),
-        }
-    }
-
-    /// The job started, its name kept in `job`, and asked for until it ends.
-    fn asked_for(&self, media: &str, hint: Option<u32>, until: Instant, job: &mut Option<String>) -> Result<Vec<Turn>, Refused> {
-        let mut request = json!({ "url": media, "model": self.model, "exclusive": true });
-        if let Some(number) = hint {
-            request["numSpeakers"] = number.into();
-        }
-        let started = self.service("POST", "/v1/diarize", Some(request), left(until).min(ANSWER))?;
-        let name = started["jobId"]
-            .as_str()
-            // It goes into an address: letters, digits and dashes, never a way elsewhere.
-            .filter(|name| !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
-            .ok_or_else(|| unreadable(&self.host))?;
-        let route = format!("/v1/jobs/{name}");
-        *job = Some(name.to_string());
-        let (mut wait, mut failures) = (self.wait, 0);
-        loop {
-            thread::sleep(wait.min(left(until)));
-            wait = (wait * 2).min(LONGEST);
-            if left(until).is_zero() {
-                return refused("provider.too_slow", format!("{} did not answer in time", self.host));
+    /// What a status that is no success means here. Where it departs from `transcript/v1`, the README says so.
+    fn refusal(&self, status: u16, answer: &Value) -> Refused {
+        let host = &self.host;
+        let too_long = |answer: &Value| answer["type"] == "invalid_request_prompt_too_long";
+        let (code, why) = match status {
+            408 | 504 | 524 => ("provider.too_slow", format!("{host} did not answer in time (HTTP {status})")),
+            413 => (
+                "provider.too_long",
+                format!("{host} refused the call's sound as too large (HTTP 413)"),
+            ),
+            400 if too_long(answer) || too_long(&answer["error"]) => (
+                "provider.too_long",
+                format!("{host} refused the call as too long for the model (HTTP 400)"),
+            ),
+            400 | 422 => {
+                // The service's words name a cause no code does.
+                let said = said(answer, self.key.as_deref(), None);
+                warn!(host, status, said, "voices.refused_request");
+                ("provider.refused_request", format!("{host} refused the request (HTTP {status})"))
             }
-            let answer = match self.service("GET", &route, None, left(until).min(ANSWER)) {
-                Ok(answer) => answer,
-                // Asking again changes nothing there: what passes is waited out, a refusal is not.
-                Err(refused) if failures < AGAIN && passes(&refused) => {
-                    failures += 1;
-                    warn!(detail = %refused, failures, "voices.asked_again");
-                    continue;
-                }
-                Err(refused) => return Err(refused),
-            };
-            failures = 0;
-            match answer["status"].as_str() {
-                Some("pending" | "created" | "running") => {}
-                Some("succeeded") => {
-                    if answer["output"]["warning"].is_string() {
-                        warn!(host = %self.host, "voices.service_warned");
-                    }
-                    return turns(&answer["output"]).ok_or_else(|| unreadable(&self.host));
-                }
-                Some(ended @ ("failed" | "canceled")) => {
-                    return refused(
-                        "provider.failed",
-                        format!("{} could not tell the voices: its job {ended}", self.host),
-                    );
-                }
-                _ => return Err(unreadable(&self.host)),
-            }
-        }
-    }
-
-    /// Asked once: what the service refuses to delete — a sound its job still reads — it deletes itself.
-    fn delete(&self, what: &str, route: &str) {
-        match self.service("DELETE", route, None, DELETION) {
-            // Not found: it is gone already.
-            Ok(_) => {}
-            Err(refused) if refused.code == Some("provider.unknown_model") => {}
-            Err(refused) => warn!(what, detail = %refused, "voices.not_deleted"),
-        }
+            _ => return refusal(host, status),
+        };
+        Refused { code: Some(code), why }
     }
 }
 
-/// What is left until then.
-fn left(until: Instant) -> Duration {
-    until.saturating_duration_since(Instant::now())
+/// The samples of a sound of the program's own.
+fn samples(wav: &[u8]) -> Vec<i16> {
+    wav[44..].as_chunks::<2>().0.iter().map(|pair| i16::from_le_bytes(*pair)).collect()
 }
 
-/// A failure that may be gone a moment later.
-fn passes(refused: &Refused) -> bool {
-    matches!(
-        refused.code,
-        Some("provider.unreachable" | "provider.too_slow" | "provider.too_many" | "provider.down")
-    )
+/// The voice a word or a segment names: a number or a text, by the field its service has.
+fn voice(piece: &Value) -> Option<String> {
+    ["speaker", "speaker_id"].iter().find_map(|field| match &piece[field] {
+        Value::Number(number) => Some(number.to_string()),
+        Value::String(name) if !name.is_empty() => Some(name.clone()),
+        _ => None,
+    })
+}
+
+/// The turns of an answer, in the meeting's order: from the first of its lists that names a voice, none when no list
+/// does; or `None` when a voice is named without its times.
+fn turns(answer: &Value) -> Option<Vec<Turn>> {
+    let spoken = |list: &str| -> Vec<(String, &Value)> {
+        answer[list]
+            .as_array()
+            .into_iter()
+            .flatten()
+            // A laugh or a noise is no speech, whoever made it.
+            .filter(|piece| piece["type"] != "audio_event")
+            .filter_map(|piece| Some((voice(piece)?, piece)))
+            .collect()
+    };
+    let named = ["words", "speaker_segments", "segments"]
+        .into_iter()
+        .map(spoken)
+        .find(|pieces| !pieces.is_empty())
+        .unwrap_or_default();
+    let mut pieces = named
+        .into_iter()
+        .map(|(voice, piece)| {
+            let (start, end) = (piece["start"].as_f64()?, piece["end"].as_f64()?);
+            (start <= end).then_some((start, end, voice))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let (mut voices, mut turns): (Vec<String>, Vec<Turn>) = Default::default();
+    for (start, end, voice) in pieces {
+        let label = voices.iter().position(|known| *known == voice).unwrap_or_else(|| {
+            voices.push(voice);
+            voices.len() - 1
+        }) as u32;
+        match turns.last_mut() {
+            // A millionth more: two decimals taken apart are rarely exact.
+            Some(last) if last.label == label && start - last.end <= APART + 1e-6 => last.end = last.end.max(end),
+            _ => turns.push(Turn { start, end, label }),
+        }
+    }
+    Some(turns)
 }
 
 impl Diarizer for Online {
@@ -250,7 +264,9 @@ impl Diarizer for Online {
     }
 
     fn voices(&mut self, track: &[f32], hint: Option<u32>) -> io::Result<Told> {
-        let turns = self.told(track, hint).map_err(io::Error::other)?;
+        // As `step::read` takes them: a sample recorded in 16 bits is sent as it was.
+        let samples: Vec<i16> = track.iter().map(|sample| (sample * 32768.0).round() as i16).collect();
+        let turns = self.told(&samples, hint).map_err(io::Error::other)?;
         Ok(Told { turns, ran_on: None })
     }
 }

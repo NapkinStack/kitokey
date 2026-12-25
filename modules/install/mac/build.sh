@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run on a Mac by scripts/release.sh: Kitokey.app from the artefacts each module's release
-# left — the six programs side by side in Contents/MacOS, where the shell looks for them,
+# left — the seven programs side by side in Contents/MacOS, where the shell looks for them,
 # transcription's kitokey-speech beside its own (D42), and kitokey-llm, which release.sh built (ADR-0020) —, its
 # Info.plist and icon, signed ad hoc (an Apple chip runs nothing unsigned), zipped as macOS keeps a
 # bundle whole. Usage: build.sh <artefacts> <version> <out>
@@ -11,10 +11,12 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 app=$work/Kitokey.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-for program in shell/kitokey capture/kitokey-capture transcription/kitokey-transcription transcription/kitokey-speech \
-  summary/kitokey-summary export/kitokey-export send/kitokey-send llm/kitokey-llm; do
+for program in shell/kitokey capture/kitokey-capture transcription/kitokey-transcription transcription/kitokey-voices \
+  transcription/kitokey-speech summary/kitokey-summary export/kitokey-export send/kitokey-send llm/kitokey-llm; do
   install -m755 "$artefacts/$program" "$app/Contents/MacOS/${program#*/}"
 done
+# No program the shell starts is missing (D245).
+python3 "$here/../scripts/programs.py" macos "$app/Contents/MacOS"
 python3 "$here/info.py" "$app" "$version"
 # From Kitokey.png: the Store asks for 512 pt @2x, 1024 px, and the shell's release leaves 512. Where it comes from
 # and how to draw it again: the README, « On a Mac ».
@@ -32,6 +34,7 @@ install -m644 "$here/../notices/MPL-SOURCES.txt" "$app/Contents/Resources/MPL-SO
 install -m644 "$artefacts/shell/THIRD-PARTY-NOTICES.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey.html"
 install -m644 "$artefacts/capture/THIRD-PARTY-NOTICES.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-capture.html"
 install -m644 "$artefacts/transcription/THIRD-PARTY-NOTICES.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-transcription.html"
+install -m644 "$artefacts/transcription/THIRD-PARTY-NOTICES-kitokey-voices.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-voices.html"
 install -m644 "$artefacts/summary/THIRD-PARTY-NOTICES.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-summary.html"
 install -m644 "$artefacts/export/THIRD-PARTY-NOTICES.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-export.html"
 install -m644 "$artefacts/send/THIRD-PARTY-NOTICES.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-send.html"

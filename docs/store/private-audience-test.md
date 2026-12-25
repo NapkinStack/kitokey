@@ -50,11 +50,11 @@ Pour chaque étape, notez **oui** ou **non**, et ce qui vous a surpris.
    téléchargé avant votre clic. Notez combien de temps il a pris.
 3. **L'essai.** Ouvrez « Réglages ». Attendu : il reste 14 jours et 10 réunions. Notez aussi si « Lancer
    Kitokey à l'ouverture de session » est coché ou non.
-4. **Le micro.** Cliquez sur « Démarrer un enregistrement », puis sur « Arrêter l'enregistrement » au bout de
+4. **Le micro.** Cliquez sur « Enregistrer », puis sur « Arrêter l'enregistrement » au bout de
    quelques secondes. Notez si Windows vous a demandé l'accès au micro, et ce qu'il a dit. Si l'enregistrement
    refuse de démarrer, allez dans Paramètres → Confidentialité et sécurité → Microphone : l'accès doit être
    permis aux applications de bureau.
-5. **Le vrai appel.** Au début de l'appel, cliquez sur « Démarrer un enregistrement ». Parlez, laissez parler
+5. **Le vrai appel.** Au début de l'appel, cliquez sur « Enregistrer ». Parlez, laissez parler
    les autres, puis « Arrêter l'enregistrement » à la fin.
 6. **Les deux pistes, l'étape qui décide.** Ouvrez la réunion. Dans la transcription :
    - cliquez sur une ligne marquée « Vous » au début, au milieu et à la fin : entendez-vous votre voix ?

@@ -49,6 +49,8 @@ pub(crate) struct Opened {
     voices_asked: bool,
     /// The number a person gave, as `voices.json` keeps it; none, not given.
     voices_given: Option<u32>,
+    /// The number of voices a service told, when it is not the number given (D239).
+    voices_told_other: Option<usize>,
     /// Every transcript kept, the same way (D113, D189).
     kept_transcripts: Vec<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -226,6 +228,7 @@ fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
         voices_lost,
         voices_asked: telling::asked(&folder, shell.settings().voices),
         voices_given: telling::hint(&folder),
+        voices_told_other: telling::told_other(&folder),
         kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).meeting.minutes_sections).minutes_on_other(),
         after_offered,
@@ -297,8 +300,7 @@ pub(crate) fn voice_named(shell: State<'_, Shell>, name: String, track: String, 
 
 /// The steps whose own model a meeting chose and cannot have now (D91).
 pub(crate) fn gone_of(settings: &Settings, folder: &Path) -> Vec<meeting_models::Step> {
-    let chosen = meeting_models::read(folder);
-    meeting_models::applied(settings, &chosen, &settings::whisper_models(&models_folder(), settings)).gone
+    meeting_models::applied_to(settings, folder, &settings::whisper_models(&models_folder(), settings)).gone
 }
 
 /// What stands in for each of them (D225).
@@ -306,7 +308,7 @@ fn stand_ins(shell: &Shell, settings: &Settings, folder: &Path) -> Vec<meeting_m
     let confidential = confidential::marked(folder);
     gone_of(settings, folder)
         .into_iter()
-        .map(|step| meeting_models::stand_in(settings, step, confidential, || apple_ready(shell.system.code())))
+        .map(|step| meeting_models::stand_in(settings, step, confidential, &llm_own(), || apple_ready(shell.system.code())))
         .collect()
 }
 
@@ -366,6 +368,8 @@ pub(crate) struct ModelsOffered {
     whisper: Vec<String>,
     apple: bool,
     service: Option<(String, String)>,
+    /// The services kept for a meeting (D250), which this one may choose too; none while it is confidential.
+    services_kept: Vec<KeptShown>,
     confidential: bool,
     chosen: meeting_models::Models,
     gone: Vec<meeting_models::StandIn>,
@@ -376,6 +380,15 @@ pub(crate) struct ModelsOffered {
     /// What « Auto » is, for each job, whatever is chosen: the engine card says it (D122).
     auto_hearing: engines::Hearing,
     auto_writing: engines::Writing,
+}
+
+/// A service kept, whether it is this machine — nothing leaves then —, and whether it was agreed to for this meeting.
+#[derive(serde::Serialize)]
+pub(crate) struct KeptShown {
+    #[serde(flatten)]
+    service: services_kept::Kept,
+    local: bool,
+    agreed: bool,
 }
 
 /// Read off the window's thread: a meeting's page asks it as it opens (D93) — never the window
@@ -407,7 +420,7 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
         None => (meeting_models::Models::default(), Vec::new(), false),
     };
     let file_name = |path: &Path| path.file_name().map(|name| name.to_string_lossy().into_owned());
-    let auto_writing = engines::writing(llm_here());
+    let auto_writing = engines::writing(llm_serving());
     // Said confidential: no service named anywhere (D60) — Settings' entry says who makes it here,
     // and a service the meeting chose is not shown chosen: it is said unused while it is confidential.
     let mut unused = Vec::new();
@@ -425,7 +438,7 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
             _ => Engine::Whisper,
         };
         let named = settings.minutes_provider.clone().zip(settings.minutes_model.clone());
-        let here = confidential::writer(named, llm_here());
+        let here = confidential::writer(named, llm_serving());
         (engine, None, here)
     } else {
         (
@@ -448,6 +461,20 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
         whisper,
         apple: settings.engine == Engine::SpeechAnalyzer,
         service: hearing,
+        services_kept: settings
+            .meeting_services
+            .iter()
+            .filter(|_| !confidential)
+            .map(|service| KeptShown {
+                local: providers::local(&service.address),
+                agreed: name.as_deref().is_some_and(|name| service.agreed(name)),
+                // Which other meetings were sent to it is no word of this page.
+                service: services_kept::Kept {
+                    meetings: Vec::new(),
+                    ..service.clone()
+                },
+            })
+            .collect(),
         transcription_provider,
         transcription_model,
         minutes_here: minutes_cards().remove("here").unwrap_or_default(),
@@ -463,15 +490,37 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
 }
 
 /// The models a meeting is made with from now on, chosen in « Avancé » (D91): written whole, a
-/// part none being Settings' choice — none at all, the file removed. Settings are not touched.
+/// part none being Settings' choice — none at all, the file removed. Settings are not touched. `agreed`: the warning of a
+/// service not agreed to for this meeting was accepted (D250), and is kept with that service; without it, it is refused.
 #[tauri::command]
-pub(crate) fn meeting_models_chosen(shell: State<'_, Shell>, name: String, chosen: meeting_models::Models) -> Result<(), Told> {
+pub(crate) fn meeting_models_chosen(
+    shell: State<'_, Shell>,
+    name: String,
+    chosen: meeting_models::Models,
+    agreed: Option<bool>,
+) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
     // Said confidential: made here alone, so no service is ever chosen for it (D60).
     let service = matches!(chosen.transcription, Some(meeting_models::Hearing::Service { .. }))
         || chosen.minutes.as_ref().is_some_and(|writer| !providers::local(&writer.provider));
     if service && confidential::marked(&folder) {
         return Err(shell.told(Failure::Unexpected, "a meeting said confidential is sent to no service"));
+    }
+    {
+        let _saving = shell.saving.lock().unwrap();
+        let mut settings = shell.read_or_told()?;
+        let elsewhere = services_kept::not_agreed(&settings, &name, &chosen);
+        if let Some((_, address)) = elsewhere.first() {
+            if agreed != Some(true) {
+                let host = providers::host(address).unwrap_or_else(|| address.clone());
+                return Err(shell.told(Failure::Unexpected, format!("{host} is not agreed to for this meeting")));
+            }
+            for (step, address) in &elsewhere {
+                services_kept::agree(&mut settings.meeting_services, *step, address, &name);
+            }
+            shell.write_or_told(&settings)?;
+            *shell.settings.lock().unwrap() = settings;
+        }
     }
     meeting_models::write(&folder, &chosen).map_err(|error| {
         // A choice the contract refuses, which « Avancé » never offers; else the folder.
@@ -514,13 +563,16 @@ pub(crate) fn title_saved(shell: State<'_, Shell>, name: String, title: String) 
 pub(crate) struct ConfidentialShown {
     on: bool,
     left: Vec<Left>,
+    /// The service that tells its voices, and where it stands (D239): none, told on this computer, as every
+    /// confidential meeting's.
+    voices_service: Option<VoicesService>,
 }
 
 pub(crate) fn confidential_of(shell: &Shell, folder: &Path) -> ConfidentialShown {
     let on = confidential::marked(folder);
     let mut left = shell.left.lock().unwrap().get(folder).cloned().unwrap_or_default();
     let read = confidential::left(&meeting::transcript(folder), &read_minutes(folder, shell.language()));
-    for said in read {
+    for said in read.into_iter().chain(voices_left(shell, folder)) {
         confidential::add(&mut left, said.what, &said.host);
     }
     // Its summary sent to a destination, by its name (D110, PDR-0007 §4).
@@ -531,6 +583,7 @@ pub(crate) fn confidential_of(shell: &Shell, folder: &Path) -> ConfidentialShown
     }
     ConfidentialShown {
         on,
+        voices_service: voices_service(shell, folder),
         left: if on { left } else { Vec::new() },
     }
 }
@@ -550,6 +603,12 @@ pub(crate) fn confidential_set(app: AppHandle, shell: State<'_, Shell>, name: St
         return Ok(confidential_of(&shell, &folder));
     }
     let mut left = confidential::left(&meeting::transcript(&folder), &read_minutes(&folder, shell.language()));
+    left.extend(voices_left(&shell, &folder));
+    // The voices a service is telling: ended, told here instead — its files not here, its page offers them (D239).
+    if shell.voices.withdrawn(&folder) {
+        tracing::info!("shell.confidential_ended");
+        voices_after_written(&app, &folder);
+    }
     // The transcript a service is making: ended, made again here first in line.
     let running = shell.transcription.lock().unwrap();
     let hearing = shell.hearing.lock().unwrap().as_deref() == Some(folder.as_path());
@@ -737,6 +796,7 @@ pub(crate) fn context_redo(app: AppHandle, shell: State<'_, Shell>, name: String
     if let Some(closed) = context::closed(making(&shell, &folder), &meeting::transcript(&folder)) {
         return Err(shell.told(closed.failure(), format!("{name} cannot be made again now: {closed:?}")));
     }
+    voices_as_settings(&shell, &folder);
     // One that cannot begin — no model, the program missing — says why on its page.
     retranscribe_or_say(&app, folder, Again::Settings, Cancel::default());
     Ok(())

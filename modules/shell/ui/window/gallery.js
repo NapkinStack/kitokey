@@ -82,7 +82,7 @@ function showGallery(words) {
 
 // D123's tabs, in the gallery: three of Settings', each its panel and a sentence of it.
 function galleryTabs(words) {
-  const [recording, listening, sharing] = words.settings_tabs;
+  const [recording, listening, , sharing] = words.settings_tabs;
   const made = tabsOf("gallery-tabs", tabsPart(words), [
     ["recording", recording, element("p", "says", words.check_sound_says)],
     ["listening", listening, element("p", "says", words.transcription_says)],
@@ -98,7 +98,8 @@ const tabsPart = (words) => words.gallery_parts[8];
 
 // D123's component, the design system's tabs: WAI-ARIA APG's Tabs, automatic activation. A list named by `label`,
 // each item [its key, its words, what its panel holds]; the chosen tab the only stop of Tab, ← → Home End moving
-// and choosing — ← from the first to the last —, its panel next in Tab's order. `changed` hears each choice.
+// and choosing — ← from the first to the last —, its panel next in Tab's order. Drawn in a column (`.tabs-beside`, D246),
+// ↑ ↓ in place of ← →, `aria-orientation` saying so: read from the style, which alone decides. `changed` hears each choice.
 function tabsOf(id, label, items, chosen = items[0][0], changed = () => {}) {
   const list = element("div", "tabs");
   list.setAttribute("role", "tablist");
@@ -132,9 +133,12 @@ function tabsOf(id, label, items, chosen = items[0][0], changed = () => {}) {
     changed(key);
   };
   for (const tab of tabs) tab.addEventListener("click", () => choose(tab.dataset.key));
+  const upright = () => getComputedStyle(list).flexDirection === "column";
+  new ResizeObserver(() => list.setAttribute("aria-orientation", upright() ? "vertical" : "horizontal")).observe(list);
   list.addEventListener("keydown", (event) => {
+    const [back, on] = upright() ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
     const at = tabs.indexOf(document.activeElement);
-    const to = at < 0 ? undefined : { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[event.key];
+    const to = at < 0 ? undefined : { [on]: at + 1, [back]: at - 1, Home: 0, End: tabs.length - 1 }[event.key];
     if (to === undefined) return;
     event.preventDefault();
     choose(tabs[(to + tabs.length) % tabs.length].dataset.key, true);
@@ -202,7 +206,7 @@ function galleryProgress(words) {
 }
 
 // The engine cards as `placeCards` draws them (D223), from invented models: ready beside a service to set up, a model to
-// download beside a service ready — a radio chosen in one group leaves the other's —, a step done here alone.
+// download beside a service ready — a radio chosen in one group leaves the other's.
 function galleryEngines(words) {
   const step = (name, title, here, online) => {
     const path = `gallery-${name}`;
@@ -214,7 +218,7 @@ function galleryEngines(words) {
   return [
     ...step("transcribe", words.transcription, { state: "ready", model: "Whisper small" }, { state: "setup" }),
     ...step("write", words.minutes_step, { state: "download", bytes: 5027783488, model: "Qwen3 8B" }, { state: "ready", model: "GPT 6.2 Sol" }),
-    ...step("voices", words.voices_step, { state: "ready", model: "3D-Speaker CAM++" }),
+    ...step("voices", words.voices_step, { state: "ready", model: "3D-Speaker CAM++" }, { state: "setup" }),
   ];
 }
 

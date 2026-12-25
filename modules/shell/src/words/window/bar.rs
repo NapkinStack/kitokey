@@ -67,14 +67,16 @@ pub struct Window {
     /// Shows: the recording bar, as a status. When: no output device for now. At most: no limit.
     /// Placeholders: none.
     pub small_waiting_others: &'static str,
-    /// The reminder said where the user looks, the first seconds of a recording (D50).
-    /// Shows: the recording bar, as a help line. When: first seconds of recording: tell
+    /// The reminder said where the user looks, the first seconds of a recording (D50, #780).
+    /// Shows: the recording bar and the recorded meeting's page, as a help line. When: first seconds of recording: tell
     /// participants. At most: no limit. Placeholders: none.
     pub small_announce: &'static str,
-    /// Shows: the recording bar, as a button. When: copies a ready sentence for the call's chat.
+    /// Shows: the recording bar and the recorded meeting's page, as a button. When: copies a ready sentence for the
+    /// call's chat.
     /// At most: about 24 characters. Placeholders: none.
     pub copy_announcement: &'static str,
-    /// Shows: the recording bar, as an error. When: copy failed. At most: about 16 characters.
+    /// Shows: the recording bar and the recorded meeting's page, as an error. When: copy failed. At most: about 16
+    /// characters.
     /// Placeholders: none.
     pub announcement_not_copied: &'static str,
     /// Shows: the recording bar, as a name for a screen reader. When: icon button (tooltip): open
@@ -263,7 +265,7 @@ pub fn window(language: Language) -> Window {
             check_sound_says: "Test your microphone and meeting audio before recording.",
             minutes_not_made: "The summary couldn’t be written. The transcript is unchanged.",
             transcript_not_made: "The transcript couldn’t be made. The audio is safe.",
-            record_start: "Start recording",
+            record_start: "Record",
             record_stop: "Stop recording",
             shortcut: ["Keyboard shortcut", "Starts or stops a recording from anywhere."],
             test: "Test",
@@ -329,7 +331,7 @@ pub fn window(language: Language) -> Window {
             check_sound_says: "Testez votre micro et le son de la réunion avant d’enregistrer.",
             minutes_not_made: "Le compte rendu n’a pas pu être rédigé. La transcription n’a pas changé.",
             transcript_not_made: "La transcription n’a pas pu être faite. L’audio est intact.",
-            record_start: "Démarrer un enregistrement",
+            record_start: "Enregistrer",
             record_stop: "Arrêter l’enregistrement",
             shortcut: ["Raccourci clavier", "Démarre ou arrête un enregistrement, où que vous soyez."],
             test: "Tester",

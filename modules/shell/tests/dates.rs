@@ -4,7 +4,11 @@
 //! folder names it (session-audio/v3, *The folder*), never UTC.
 
 use chrono::NaiveDate;
-use kitokey_shell::dates::{reference_day, resolve};
+use kitokey_shell::{
+    dates::{reference_day, resolve},
+    example, sessions,
+    words::Language,
+};
 
 fn day(y: i32, m: u32, d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, d).unwrap()
@@ -54,6 +58,19 @@ fn a_weekday_is_the_next_one_strictly_after_the_day() {
     // Said on that very weekday: this one or the next, not said.
     assert_eq!(resolve("mardi", tuesday()), None);
     assert_eq!(resolve("Tuesday", tuesday()), None);
+}
+
+#[test]
+fn a_weekday_said_next_is_the_first_one_strictly_after_the_day() {
+    // The decision of 2026-12-23 (#1860): never a choice between two dates.
+    let wednesday = day(2026, 12, 23);
+    assert_eq!(resolve("mardi prochain", wednesday), Some(day(2026, 12, 29)));
+    assert_eq!(resolve("next Tuesday", wednesday), Some(day(2026, 12, 29)));
+    assert_eq!(resolve("vendredi prochain", wednesday), Some(day(2026, 12, 25)));
+    assert_eq!(resolve("by next Friday", wednesday), Some(day(2026, 12, 25)));
+    // Said on that very weekday, « prochain » says which: a week later.
+    assert_eq!(resolve("mardi prochain", tuesday()), Some(day(2026, 12, 1)));
+    assert_eq!(resolve("Next Tuesday", tuesday()), Some(day(2026, 12, 1)));
 }
 
 #[test]
@@ -147,8 +164,14 @@ fn a_past_a_negation_a_range_or_a_rule_is_not_said() {
         "lundi ou mardi",
         "Monday or Tuesday",
         "demain ou jeudi",
-        "vendredi prochain",
-        "next Friday",
+        "vendredi de la semaine prochaine",
+        "jeudi ou vendredi prochain",
+        "Friday next week",
+        "le premier vendredi du mois prochain",
+        "lundi, mardi prochain",
+        "demain, mardi prochain",
+        "next Monday and Tuesday",
+        "pas mardi prochain",
         "dans 1 semaine et 2 jours",
         "2 jours",
         "dans les 2 jours",
@@ -177,6 +200,59 @@ fn n_in_digits_is_taken_as_written() {
 #[test]
 fn the_next_29_february_is_the_next_one_that_exists() {
     assert_eq!(resolve("29 février", tuesday()), Some(day(2028, 2, 29)));
+}
+
+/// The example's folder names no day (#1877): the one it was tried on, by its own clock, is in its `session.json`.
+#[test]
+fn an_example_is_read_against_the_day_it_was_tried() {
+    let meetings = tempfile::tempdir().unwrap();
+    for (language, when) in [(Language::French, "lundi prochain"), (Language::English, "next Monday")] {
+        for _ in 0..2 {
+            // 23:30 on the Tuesday there, UTC already on the Wednesday; 00:30 on the Wednesday, UTC still on the Tuesday.
+            for (now, tried) in [
+                ("2026-11-24T23:30:00-05:00", tuesday()),
+                ("2026-11-25T00:30:00+01:00", day(2026, 11, 25)),
+            ] {
+                let folder = example::place(meetings.path(), language, now).unwrap();
+                let name = folder.file_name().unwrap().to_str().unwrap();
+                assert_eq!(reference_day(name), None, "{name}");
+                let read = sessions::day(meetings.path(), name);
+                assert_eq!(read, Some(tried), "{name}, tried at {now}");
+                assert_eq!(resolve(when, read.unwrap()), Some(day(2026, 11, 30)), "{name}: {when}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_folder_that_names_its_day_keeps_it_whatever_its_session_says() {
+    let meetings = tempfile::tempdir().unwrap();
+    let folder = meetings.path().join("2026-11-24_23-30");
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(
+        folder.join("session.json"),
+        r#"{"contract":"session-audio/v3","started":"2026-11-25T08:00:00+01:00"}"#,
+    )
+    .unwrap();
+    assert_eq!(sessions::day(meetings.path(), "2026-11-24_23-30"), Some(tuesday()));
+}
+
+#[test]
+fn a_folder_that_names_no_day_and_no_readable_start_has_none() {
+    let meetings = tempfile::tempdir().unwrap();
+    std::fs::create_dir(meetings.path().join("empty")).unwrap();
+    for (name, session) in [
+        ("unread", "not json"),
+        ("unsaid", r#"{"contract":"session-audio/v3"}"#),
+        ("no-instant", r#"{"contract":"session-audio/v3","started":"yesterday"}"#),
+        ("no-offset", r#"{"contract":"session-audio/v3","started":"2026-11-24T14:05:12"}"#),
+    ] {
+        std::fs::create_dir(meetings.path().join(name)).unwrap();
+        std::fs::write(meetings.path().join(name).join("session.json"), session).unwrap();
+        assert_eq!(sessions::day(meetings.path(), name), None, "{name}");
+    }
+    assert_eq!(sessions::day(meetings.path(), "empty"), None);
+    assert_eq!(sessions::day(meetings.path(), "gone"), None);
 }
 
 #[test]

@@ -36,6 +36,8 @@ jobs:
   app:
     name: macOS — the app
     runs-on: macos-latest
+    # Apple's secrets are the environment's, which main alone may ask for (#1784); elsewhere, no environment.
+    environment: ${{ github.ref == 'refs/heads/main' && 'app-store' || '' }}
     timeout-minutes: 60
     outputs:
       uploaded: ${{ steps.store.outputs.uploaded }}
@@ -93,7 +95,7 @@ jobs:
           unpacked=$(mktemp -d)
           ditto -x -k "$zip" "$unpacked"
           app=$unpacked/Kitokey.app
-          for program in kitokey kitokey-capture kitokey-transcription kitokey-speech kitokey-summary \
+          for program in kitokey kitokey-capture kitokey-transcription kitokey-voices kitokey-speech kitokey-summary \
             kitokey-export kitokey-send kitokey-llm; do
             test -x "$app/Contents/MacOS/$program"
           done
@@ -125,7 +127,8 @@ jobs:
           echo "$said"
           grep -qF "(build ${tag#b}, commit $tag)" <<<"$said"
           # kitokey-transcription too, now built with Metal (D182): Apple's frameworks, nothing beside.
-          for program in kitokey-llm kitokey-transcription; do
+          # The voices' (D245): sherpa-onnx and ONNX Runtime inside it.
+          for program in kitokey-llm kitokey-transcription kitokey-voices; do
             linked=$(otool -L "$app/Contents/MacOS/$program" | tail -n +2)
             echo "$linked"
             if grep -vE '^\s+(/usr/lib/|/System/Library/)' <<<"$linked"; then
@@ -133,6 +136,8 @@ jobs:
               exit 1
             fi
           done
+          # The voices' answers with sherpa-onnx's own refusal of models that do not exist (D245).
+          bash modules/install/scripts/voices-tried.sh "$(bare "$app/Contents/MacOS/kitokey-voices")"
           # What the programs owe their third parties (D102), as modules/install/windows/notices.py names them.
           owed=$(python3 - <<'PY'
           import sys
@@ -340,7 +345,7 @@ jobs:
         run: |
           model=$RUNNER_TEMP/ggml-small-q8_0.bin
           # The model the app offers as « faster », its sum as the shell's registry holds it.
-          curl -fsSL -o "$model" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q8_0.bin
+          curl -fsSL --retry 5 -o "$model" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q8_0.bin
           echo "49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f  $model" | shasum -a 256 -c
           unpacked=$(mktemp -d)
           ditto -x -k dist/install/Kitokey-*-macos-arm64.zip "$unpacked"
@@ -378,9 +383,9 @@ jobs:
           metal=$unpacked/Kitokey.app/Contents/MacOS/kitokey-transcription
           # Run alone, outside the shell's sandbox: signed again without the helper's entitlements (D134).
           codesign --force --sign - "$metal"
-          (cd modules/platform && uv run python -m piper.download_voices fr_FR-siwis-medium fr_FR-tom-medium \
-            fr_FR-upmc-medium fr_FR-gilles-low --download-dir "$RUNNER_TEMP/voices" &&
-            uv run python -m bench.render "$RUNNER_TEMP/voices" "$RUNNER_TEMP/bench" 1)
+          # Without the voices nothing is measured: the step fails.
+          bash modules/transcription/voices/scripts/fetch-piper-voices.sh "$RUNNER_TEMP/voices"
+          (cd modules/platform && uv run python -m bench.render "$RUNNER_TEMP/voices" "$RUNNER_TEMP/bench" 1)
           cp -R "$RUNNER_TEMP/bench/headset/0" "$RUNNER_TEMP/on-metal"
           "$metal" "$RUNNER_TEMP/on-metal" --model "$model" --language fr
           if [ "$(tail -n 1 "$RUNNER_TEMP/on-metal/transcript.jsonl" | jq -r '.ran_on')" = processor ]; then
@@ -443,6 +448,7 @@ jobs:
     needs: app
     if: needs.app.outputs.uploaded == 'true'
     runs-on: ubuntu-latest
+    environment: app-store
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

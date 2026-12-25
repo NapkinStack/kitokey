@@ -149,7 +149,7 @@ it shows — each side's device and an 8 px meter; the microphone's stream activ
 headset switches to its call profile, said in one sentence when capture says `headset`. « Jouer un son
 de test » plays two short notes on the system's output, drawn by the page — no file, no library —, and
 says whether the meeting's side rose above silence; never while an application holds a microphone (the
-graph D30 already reads): a call would hear it. « Démarrer un enregistrement » closes it, capture having
+graph D30 already reads): a call would hear it. « Enregistrer » closes it, capture having
 stopped listening first; ×, Escape, its window hidden or a recording started from anywhere end it too. A
 panel that stops asking — it asks ten times a second — is taken for gone within about two seconds.
 
@@ -191,9 +191,14 @@ it once the folder holds `session.json`, removed when none is left (`meeting_mod
 transcript, its minutes, *Réessayer*, *Refaire la transcription et le compte rendu* —; Settings are never written. A
 Whisper model is found by its file's name among the models this computer lists
 (`settings::whisper_models`), never joined to a folder; a service to hear only if it is the one
-Settings set; a provider to write only Settings' own — another of its models — or one on this
-computer, which sends nothing away: the agreement to send a meeting is never asked for a host
-Settings do not name. One gone — removed, a service no longer set, another host — gives way to
+Settings set, or one kept for a meeting; a provider to write only one of those — another of its models — or one on this
+computer, which sends nothing away. A service **kept for a meeting** (D250, `src/services_kept.rs`) is set up from its
+*Refaire…* and written in the settings' `meeting_services`, never in place of Settings' own choice, its key in the keyring
+as Settings' are (`meeting_service_kept`). Its address and what leaves are read and accepted first, once for each meeting
+that chooses it, and that agreement is written with the service (`meetings`): `meeting_models_chosen` refuses it otherwise, and
+`applied_to` makes no meeting by a service not agreed to for it, whatever its `models.json` names. Nothing is kept of one declined. Settings › Engines list it
+under its step while that step does not use it, and forget it once asked, its key with it unless another choice of that step
+is at the same host (`meeting_service_forgotten`, `ui/window/services-kept.js`). One gone — removed, a service neither set nor kept, another host — gives way to
 Settings' choice and is said (`meeting_models_shown`'s `gone`), as a microphone chosen and absent
 gives way to Auto (D74). A part the contract refuses reads as absent, and is never written. `confidential` is read after: whatever the file names, a
 confidential meeting is heard and written on this computer alone.
@@ -202,7 +207,7 @@ They are chosen in **« Avancé »** ([board 6](../../docs/project/drawings/d89-
 closed by default, in each *Refaire…* — the compact bar chooses no engine (D122, D125) —: two lists, the transcription's
 model and the minutes', under « Pour cette réunion seule ; les Réglages ne changent pas. », each
 « Réglages : … » first — Settings' model never offered a second time —, then the Whisper models listed,
-SpeechAnalyzer where Settings hear by it, and the service Settings set (`models_offered`). A native list never wraps: a chosen name wider than its list is said whole under
+SpeechAnalyzer where Settings hear by it, and the service Settings set or, in *Refaire…*, one kept for a meeting (`models_offered`). A native list never wraps: a chosen name wider than its list is said whole under
 it, at 12 px, measured again whenever the list's width changes (a `ResizeObserver`) or a choice is made. A confidential meeting is offered no service: Settings' entry says who makes it here
 — Whisper, Kitokey's own engine on this computer —, a service it chose is said unused, never shown chosen, and
 `meeting_models_chosen` refuses one. Settings unreadable, it is offered from those last read, and said. In *Refaire…* it is kept once
@@ -271,11 +276,12 @@ publish. Then the waiting transcripts are made, none other. The window offers th
 the model is missing: in *Réglages*, and on a meeting waiting for it (D36). *Réglages* also list the models to download, each with its size, its host and what it is good for —
 the Whisper models of [`registry/models.json`](registry/models.json), the list shipped (D40,
 ADR-0010), and for the minutes the model of Kitokey's own engine, `kitokey-llm` (D143) —,
-one fetch at a time. The Whisper models are read again from `main` only on *Mettre à jour la
-liste (raw.githubusercontent.com)*, and offered then until Kitokey quits, only when the
-decider's minisign key signed them (D56): its public key, `28AD0E835D7AF31E`, is built in
-(`registry::PUBLIC_KEY`). A list that cannot be read, unsigned, signed by another key or changed since leaves the one offered, and says so; a model fetched joins those to choose, the choice staying the
-user's. A model the settings name, and which is not
+one fetch at a time. The list is read again from `main` when *Réglages* open, with no gesture (D221), and taken only
+when the decider's minisign key signed it (D56) after the one held: its public key, `28AD0E835D7AF31E`, is built in
+(`registry::PUBLIC_KEY`). Taken, it is kept on disk with its signature and rules every step, at the next starts too, until
+a list signed later comes, read this way or shipped with an update (D241). One unsigned, signed by another key, changed since
+or signed earlier leaves the one held, and is said once; one that cannot be reached is said to the log alone. A model
+fetched joins those to choose, the choice staying the user's. A model the settings name, and which is not
 there, is said with where it was looked for: it is the user's own, never fetched.
 
 ```bash

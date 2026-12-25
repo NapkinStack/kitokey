@@ -78,7 +78,7 @@ function actionRows(body, words, at) {
     const row = element("tr");
     if (parts.length === 3 && parts.every((part) => part !== "")) {
       const [what, who, when] = parts;
-      // `place`, the action's row in the minutes from one: the `.ics`'s UID keeps it (D115).
+      // `place`, the action's row in the minutes from one: part of its event's identity in an `.ics` (D115, #1860).
       if (!unsettled(when)) mentioned.push({ what, who: unsettled(who) ? null : who, when, second: time ? Number(time.dataset.second) : null, place: rows.children.length + 1 });
       for (const [text, kind] of [[who, "who"], [what, "what"], [when, "when"]]) {
         // Short, on one line; long, back to the line between words, never pushing the card wider.
@@ -278,6 +278,20 @@ function whoPanel(card, read, segment, who, words, session, names) {
     if (event.key !== "Escape") return;
     event.preventDefault();
     close();
+  });
+  // Enter saves what is typed, the names offered shown or not: WebKit gives Enter to its list while it holds one, even
+  // with none of them chosen, and the form is not submitted (#1779). One chosen by the arrows is taken first (APG).
+  let chosen = false;
+  input.addEventListener("input", () => { chosen = false; });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") chosen = true;
+    // 229: the Enter that ends a composition, which WebKit says once it is over (Japanese, Chinese).
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+    if (!chosen) {
+      event.preventDefault();
+      if (!save.disabled) panel.requestSubmit();
+    }
+    chosen = false;
   });
   panel.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -586,7 +600,10 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
             await window.__TAURI__.core.invoke("transcript_corrected", { name: nameOf(session), track: segment.track, start: segment.start, text: field.value });
             said_.textContent = "";
             if (!said.querySelector(".edited")) said.append(element("span", "edited", words.corrected));
-            leave(field.value.replace(/[\r\n]+/g, " ").trim());
+            // The line the page holds too: what a copy and a date take, what « Refaire » warns of, before any redraw.
+            segment.text = field.value.replace(/[\r\n]+/g, " ").trim();
+            segment.edited = new Date().toISOString();
+            leave(segment.text);
           } catch (why) {
             said_.textContent = fill(words.correction_failed, why);
             leave(null);
