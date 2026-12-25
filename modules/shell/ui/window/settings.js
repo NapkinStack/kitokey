@@ -31,16 +31,18 @@ function showSettings(shown, minutes, words, engines = null) {
   const page = document.getElementById("settings");
   const locked = shown.unreadable !== null;
   // Saved or not, the page is drawn again from what the shell holds; a failure stays said.
-  const save = async (change) => {
+  const saved = async (asked) => {
     let failed = null;
     try {
-      await settingsSaved(() => window.__TAURI__.core.invoke("settings_saved", { change }));
+      await settingsSaved(asked);
     } catch (why) {
       failed = fill(words.not_saved, why);
     }
     notSaved = failed;
     await refresh();
+    return failed === null;
   };
+  const save = (change) => saved(() => window.__TAURI__.core.invoke("settings_saved", { change }));
   // The page's name, as the board heads every page (D151, the UX audit's m7).
   const top = element("div", "page-top");
   top.append(element("h1", "", words.settings));
@@ -967,7 +969,7 @@ function showSettings(shown, minutes, words, engines = null) {
       ["listening", listeningName, engineBlocks],
       ["after", afterName, [after, formatsSection(words, locked)]],
       ["sharing", sharingName, card(sharingName, sending, underTyping(exporting))],
-      ["storage", storageName, [card(words.storage_title, underTyping(where), underTyping(keep)), reportsCard(shown.report, words)]],
+      ["storage", storageName, [card(words.storage_title, underTyping(where), underTyping(keep)), reportsCard(shown, words, saved)]],
       ["general", generalName, more],
     ],
     settingsTab(),

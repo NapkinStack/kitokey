@@ -924,6 +924,7 @@ mod tests {
             folded,
             single_keys,
             voices,
+            reports,
             appearance,
             zoom,
             language,
