@@ -145,6 +145,25 @@ fn a_worker_that_refuses_or_does_not_answer_gives_the_same_file_from_hugging_fac
     }
 }
 
+/// D242: a model the list names and the store does not hold, its address signed all the same.
+#[test]
+fn a_file_the_worker_signs_and_the_bucket_does_not_hold_comes_from_hugging_face() {
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join(FILE);
+    let (bucket, bucket_asked) = played(vec![(404, b"<Error><Code>NoSuchKey</Code></Error>".to_vec())]);
+    let (worker, _) = played(vec![(200, signed(&format!("{bucket}kitokey-models/{FILE}")))]);
+    let (hugging_face, asked) = played(vec![(200, file())]);
+    let store = Store {
+        worker: &worker,
+        secret: FAKE_SECRET,
+        bucket: &format!("{bucket}kitokey-models/"),
+    };
+    store::fetch(&published(&hugging_face, &file()), Some(&store), &to, &mut |_| {}).unwrap();
+    assert_eq!(fs::read(&to).unwrap(), file());
+    assert_eq!(bucket_asked.join().unwrap().len(), 1);
+    assert_eq!(asked.join().unwrap(), [format!("GET /{FILE} HTTP/1.1")]);
+}
+
 /// Asks a played server once, after the download: the request lines it then gives say whether
 /// the download asked it before. A server whose answers were all taken refuses the probe: the
 /// test fails at once rather than waiting.

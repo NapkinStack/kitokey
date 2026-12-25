@@ -13,11 +13,11 @@ const src = require("fs").readFileSync(process.argv[1], "utf8").replace(/\r\n/g,
 const from = src.indexOf("function paintBar("), end = src.indexOf("  // Each step drawn again", from);
 if (from < 0 || end < 0) throw new Error("no paintBar");
 const said = (seconds, loading) => {
-  const left = {}, step = {}, bar = { dataset: { name: "m" }, setAttribute() {}, querySelector: (one) => (one === ".left" ? left : null) };
+  const left = {}, step = {}, bar = { dataset: { name: "m" }, setAttribute() {}, contains: () => false, querySelector: (one) => (one === ".left" ? left : null) };
   const document = { getElementById: (id) => ({ making: bar, meeting: { hidden: false }, "making-step": step })[id] };
   const words = { minutes_loading: "preparing", minutes_making: "writing", making_left: "left {}" };
-  new Function("document", "words", "makings", "barOf", "fill", `${src.slice(from, end)}} paintBar();`)(document, words,
-    { left: { m: 4 } }, () => ({ step: "minutes", steps: [], shown: { seconds, loading } }), (text, value) => text.replace("{}", value));
+  new Function("document", "words", "makings", "rowOf", "fill", `let rowSeen, rowFolds; const ROW = [], STEP_ICONS = {}; ${src.slice(from, end)}} paintBar();`)(document, words,
+    { left: { m: 4 } }, () => ({ on: "minutes", states: {}, shows: true, shown: { seconds, loading } }), (text, value) => text.replace("{}", value));
   return [step.textContent, left.hidden, left.textContent];
 };
 console.log(JSON.stringify([said(9, false), said(12, true), said(12, false)]));

@@ -13,6 +13,9 @@ version=$(sed -n 's/^Version: //p' "$dsc")
 series=$(sed -n 's/^Distribution: //p' "$src"/kitokey_*_source.changes)
 case $series in noble) release=24.04 ;; *) echo "ppa: no Ubuntu release for '$series'" >&2; exit 2 ;; esac
 image=docker.io/library/ubuntu:$release
+# Where Launchpad builds: a folder drawn at random, whose name the programs keep in their paths. This one was 1.1.0's (#1880).
+drawn=/build/kitokey-kUG904
+tree=$drawn/kitokey-${version%-*}
 name=kitokey-ppa-build
 podman rm -f "$name" >/dev/null 2>&1 || true
 trap 'podman rm -f "$name" >/dev/null 2>&1 || true; podman rmi -f kitokey-ppa-build-deps >/dev/null 2>&1 || true' EXIT
@@ -20,15 +23,15 @@ trap 'podman rm -f "$name" >/dev/null 2>&1 || true; podman rmi -f kitokey-ppa-bu
 podman run --name "$name" --security-opt label=disable -v "$src:/src:ro" "$image" bash -euo pipefail -c '
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq && apt-get install -y -qq --no-install-recommends dpkg-dev >/dev/null
-mkdir -p /build && dpkg-source -x /src/'"$(basename "$dsc")"' /build/kitokey >/dev/null
-apt-get build-dep -y -qq --no-install-recommends /build/kitokey >/dev/null'
+mkdir -p '"$drawn"' && dpkg-source -x /src/'"$(basename "$dsc")"' '"$tree"' >/dev/null
+apt-get build-dep -y -qq --no-install-recommends '"$tree"' >/dev/null'
 podman commit -q "$name" kitokey-ppa-build-deps >/dev/null
 podman rm -f "$name" >/dev/null
 # The build itself, without the network.
 start=$SECONDS
-podman run --rm --network=none --security-opt label=disable -v "$out:/out" -w /build/kitokey kitokey-ppa-build-deps \
+podman run --rm --network=none --security-opt label=disable -v "$out:/out" -w "$tree" kitokey-ppa-build-deps \
   bash -euo pipefail -c 'dpkg-buildpackage -b -us -uc -j"$(nproc)" > /out/build.log 2>&1 || { tail -40 /out/build.log; exit 1; }
-cp ../kitokey_*.deb /out/'
+cp ../kitokey_*.deb ../kitokey-dbgsym_*deb /out/'
 echo "ppa: built offline in $((SECONDS - start)) s"
 deb=$(ls "$out"/kitokey_"${version#*:}"_*.deb)
 # Installed as a user would, in a clean container: what the acceptance reads.

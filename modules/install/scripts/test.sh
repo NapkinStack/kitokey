@@ -8,6 +8,10 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 bash "$here/scripts/release-tag-test.sh"
 # D140: the Mac App Store's step says its own cause, and never a secret's value.
 bash "$here/scripts/store-says-test.sh"
+# D262: a published version's symbols are kept beside its programs, which hold none, and name a report's offset.
+python3 "$here/scripts/symbols-test.py"
+# D259: every secret that signs, uploads or publishes is an environment's, read in the workflows.
+uv run --quiet --no-project --with pyyaml==6.0.3 python "$here/scripts/secrets-by-environment.py" "$here/../../.github/workflows"
 python3 - "$here/kitokey.spec" "$here/deb/build.sh" "$here/deb/control.in" "$here/mac" <<'PY'
 import gzip, json, os, plistlib, re, runpy, shlex, struct, subprocess, sys, tempfile, zipfile
 spec = open(sys.argv[1], encoding="utf-8").read()
@@ -71,6 +75,19 @@ got = named("linux", SHELL + b"kitokey-llm-tool\0", BESIDE)
 check("one that only starts as another does is refused too", got[0] == 1 and "kitokey-llm-tool" in got[1], got)
 got = named("linux", SHELL + b"/build/kitokey-wt/src/main.rs\0C:\\a\\kitokey-wt\\src\\main.rs\0", BESIDE)
 check("a folder in a path is no program", got == (0, ""), got)
+# Launchpad builds in a folder it draws at random, /build/kitokey-<6 letters and digits>: 1.1.0's was this one (#1880).
+DRAWN = b"/build/kitokey-kUG904/kitokey-1.1.0/vendor/tao-0.35.3/src/lib.rs\0"
+got = named("linux", SHELL + DRAWN, BESIDE)
+check("nor is the folder Launchpad draws at random to build in (#1880)", got == (0, ""), got)
+got = named("linux", SHELL + DRAWN + b"kitokey-absent\0", BESIDE)
+check("a program the package does not hold is still refused there, and it alone is named (#1880)",
+      got[0] == 1 and "names kitokey-absent, " in got[1], got)
+got = named("linux", SHELL + b"/build/kitokey-k.2_G/src/main.rs\0", BESIDE)
+check("a folder's name may hold a dot or an underscore (#1880)", got == (0, ""), got)
+got = named("linux", SHELL + b"//127.0.0.1/kitokey-absent\0", BESIDE)
+check("a name after a slash, with none behind it, is no folder: refused (#1880)", got[0] == 1 and "names kitokey-absent, " in got[1], got)
+got = named("linux", SHELL + b"kitokey-absent/said\0", BESIDE)
+check("nor is a name before a slash, with none in front of it: refused (#1880)", got[0] == 1 and "names kitokey-absent, " in got[1], got)
 # What main's builds alone hold: the address of the worker that signs downloads (KITOKEY_SIGNER_URL), here invented.
 got = named("linux", SHELL + b"https://kitokey-signer.invented.workers.devlistening\0", BESIDE)
 check("the signing worker's address, which main's builds alone hold, is no program", got == (0, ""), got)
@@ -801,14 +818,14 @@ with tempfile.TemporaryDirectory() as tree:
             for d, _, fs in os.walk(os.path.join(tree, "debian/kitokey")) for f in fs}
     # Every maker but Windows' two, run above: the spec's %install as rpmbuild runs it, the .deb's recipe on this tree's
     # paths, the Mac's with its own tools stood in, the app kept once signed. Those two then go no further.
-    install = spec.split("\n%install\n", 1)[1].split("\n%files", 1)[0]
+    install = re.sub(r"^%(?:if|endif).*$", "", spec.split("\n%install\n", 1)[1].split("\n%files", 1)[0], flags=re.M)
     for macro, value in {"%{artefacts}": "dist", "%{llm}": "dist/llm", "%{licence}": "LICENSE", "%{owed}": "modules/install/notices",
                          "%{programs}": PROGRAMS, "%{buildroot}": "rpm", "%{_bindir}": "/usr/bin", "%{_datadir}": "/usr/share"}.items():
         install = install.replace(macro, value)
     deb = text(sys.argv[2]).replace("/artefacts/", "dist/").replace("/programs.py", PROGRAMS).replace("root=/tmp/package", "root=deb").replace(" /LICENSE ", " LICENSE ").replace(" /notices/", " modules/install/notices/")
     signed = '#!/bin/sh\nfor last; do :; done\ncase $last in *.app) cp -R "$last" mac.app ;; esac\n'
     for file, script in (("spec.sh", install), ("deb.sh", deb), ("bin/codesign", signed), ("bin/apt-get", "#!/bin/sh\n"),
-                         ("bin/sips", "#!/bin/sh\necho >> called\n"), ("bin/iconutil", "#!/bin/sh\n")):
+                         ("bin/dsymutil", "#!/bin/sh\n"), ("bin/strip", "#!/bin/sh\n"), ("bin/sips", "#!/bin/sh\necho >> called\n"), ("bin/iconutil", "#!/bin/sh\n")):
         os.makedirs(os.path.dirname(os.path.join(tree, file)), exist_ok=True)
         open(os.path.join(tree, file), "w", encoding="utf-8").write(script)
         os.chmod(os.path.join(tree, file), 0o755)
@@ -867,6 +884,25 @@ for recipe in ("ppa/source.sh", "copr/srpm.sh"):
     check(f"{recipe}: what each module fetches is inside, and the crates of every lock file, a module's second program among them (D245)",
           'for fetch in "$top"/modules/*/scripts/fetch.sh' in said and "find modules -name Cargo.lock" in said
           and "modules/install/scripts/programs.py" in said, said[-1500:])
+# A pull request changing a file the PPA's recipe uses builds the package on it (#1880): each file of the repository
+# source.sh takes, the modules' sources apart, and the version, are among the paths ppa.yml watches.
+with open(os.path.join(os.path.dirname(workflow_path), "ppa.yml"), encoding="utf-8") as file:
+    ppa_yml = file.read()
+watched = re.findall(r'^      - "(.+)"$', ppa_yml.split("  pull_request:\n", 1)[1].split("\npermissions:", 1)[0], re.M)
+taken = [path for line in re.findall(r'^git .* archive --format=tar "\$ref" (.*?)(?: \$\(| \|)', text(os.path.join(ppa, "source.sh")), re.M) for path in line.split()]
+versions = re.findall(r"jq -r \.version (\S+\.json)", ppa_yml)
+unwatched = [path for path in taken + ["modules/install/MANIFEST.yaml"] + versions
+             if path not in watched and f"{path}/**" not in watched and not any(w.endswith("/**") and path.startswith(w[:-2]) for w in watched)]
+check("a pull request changing a file the PPA's recipe uses, or the version, builds the package (#1880)",
+      len(taken) >= 7 and versions and not unwatched, (taken, versions, unwatched))
+built = ["modules/*/MANIFEST.yaml", "modules/*/scripts/release.sh", "modules/**/scripts/fetch*.sh", "modules/**/Cargo.lock",
+         "modules/**/Cargo.toml", "modules/**/build.rs", ".github/workflows/ppa.yml"]
+check("so does one changing how a module inside is built, or this workflow (#1880)", set(built) <= set(watched), set(built) - set(watched))
+ppa_build = text(os.path.join(ppa, "build.sh"))
+drawn = re.search(r"^drawn=(\S+)$", ppa_build, re.M)
+check("the pull request's build is in a folder named as Launchpad draws it (#1880)",
+      drawn and re.fullmatch(r"/build/kitokey-[a-z]+[A-Z][A-Za-z0-9]*", drawn[1]) and "\ntree=$drawn/" in ppa_build
+      and '-w "$tree" ' in ppa_build and "/build/kitokey " not in ppa_build, drawn and drawn[0])
 ppa_scripts = [f for f in os.listdir(os.path.join(ppa, "debian")) if f in ("preinst", "postinst", "prerm", "postrm", "triggers")] if os.path.isdir(os.path.join(ppa, "debian")) else ["no ppa/debian"]
 check("no maintainer script in the PPA's package either", not ppa_scripts, ppa_scripts)
 # What the e2e judges a request's length by (#1805): never under Qwen3's own count, nor so far over that a request

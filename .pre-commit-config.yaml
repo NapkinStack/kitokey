@@ -98,6 +98,17 @@ repos:
         always_run: true
         stages: [manual]
 
+      # The lots of a cycle, written once in its front matter: a deliverable in no lot, in two, unknown, a
+      # loop in the order, a small lot with no reason, a diagram no longer drawn from them
+      # (NapkinStack/kitokey#1912). Its tests run first. CI runs both on every pull request.
+      - id: cycle-lots
+        name: "Lots of a cycle: every deliverable in one lot, no loop, the diagram as drawn"
+        language: python
+        additional_dependencies: [pyyaml==6.0.3]
+        entry: sh -c 'python -B -m unittest discover -q -s docs/project/tools && python -B docs/project/tools/lots.py'
+        files: ^docs/project/(cycles|tools)/
+        pass_filenames: false
+
       # A link into one person's assistant session names their account on a page anyone
       # reads: refused in a file and in a commit message. CI reads the messages again.
       # Only a session, a conversation or a share: a link to the assistant's site is a link.

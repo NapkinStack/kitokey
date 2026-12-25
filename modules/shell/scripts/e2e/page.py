@@ -79,21 +79,11 @@ TAB_OF = ("const e = document.getElementById(arguments[0]); const p = e?.closest
           " return p ? document.getElementById(p.getAttribute('aria-labelledby'))?.dataset.key ?? null : null")
 
 
-def open_details(browser) -> None:
-    """« Détails de la réunion » opened when folded (D121 4b); nothing done when open or absent: idempotent."""
-    if browser.execute_script("const d = document.getElementById('meeting-details'); return !!d && !d.open"):
-        browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
-        wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting-details')?.open === true"), 3)
-
-
 def tab_for(browser, element_id: str) -> None:
-    """The meeting's tab holding a control chosen first, and « Détails » opened when it is there, as a person would
-    before reaching it (D121 4b)."""
+    """The meeting's tab holding a control chosen first, as a person would before reaching it (D121 4b)."""
     key = browser.execute_script(TAB_OF, element_id)
     if key:
         show_tab(browser, key)
-    if browser.execute_script("return !!document.getElementById(arguments[0])?.closest('#meeting-details:not([open])')", element_id):
-        open_details(browser)
 
 
 def choose(browser, element_id: str, value: str) -> None:
@@ -314,8 +304,7 @@ def advanced_unfolded(browser):
 
 
 def context_opened(browser):
-    """A meeting's context, opened from its settings row when it is closed (D89), « Détails » opened first (D121 4b)."""
-    open_details(browser)
+    """A meeting's context, opened from its settings row when it is closed (D89)."""
     toggle = browser.find_element(By.ID, "context-toggle")
     if toggle.get_attribute("aria-expanded") != "true":
         toggle.click()

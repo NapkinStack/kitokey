@@ -397,6 +397,15 @@ EXAMPLES = {
             {"event": "sending", "host": "local", "model": "mistral", "characters": 31},
             {"event": "written", "file": "<session-folder>/minutes.md"},
             {"event": "answered", "host": "local", "model": "mistral"},
+            {
+                "event": "proposed",
+                "voices": {"remote/1": {"name": "Claire", "line": {"speaker": "me", "start": 42.18}}},
+            },
+            {
+                "event": "proposed",
+                "voices": {"local/a/b": {"name": "É" * 60, "line": {"speaker": "others", "start": 0}}},
+            },
+            {"event": "proposed", "voices": {}},
             {"event": "failed", "code": "provider.refused_key"},
             {"event": "failed", "code": "settings.invalid"},
             {"event": "failed", "code": "a code of a later version"},
@@ -419,6 +428,33 @@ EXAMPLES = {
             {"event": "failed", "code": ""},
             {"event": "failed", "code": "provider.refused_key\n"},
             {"event": "failed", "code": 401},
+            # A name with no line, or half of one (D252): never proposed.
+            {"event": "proposed"},
+            {"event": "proposed", "voices": []},
+            {"event": "proposed", "voices": {"remote/1": None}},
+            {"event": "proposed", "voices": {"remote/1": "Claire"}},
+            *(
+                {"event": "proposed", "voices": {"remote/1": said}}
+                for said in (
+                    {"name": "Claire"},
+                    {"name": "Claire", "line": None},
+                    {"name": "Claire", "line": {}},
+                    {"name": "Claire", "line": {"speaker": "me"}},
+                    {"name": "Claire", "line": {"start": 42.18}},
+                    {"name": "Claire", "line": {"speaker": "Claire", "start": 42.18}},
+                    {"name": "Claire", "line": {"speaker": "me", "start": -0.01}},
+                    {"name": "Claire", "line": {"speaker": "me", "start": "42.18"}},
+                    {"line": {"speaker": "me", "start": 42.18}},
+                    {"name": "", "line": {"speaker": "me", "start": 42.18}},
+                    {"name": " ", "line": {"speaker": "me", "start": 42.18}},
+                    {"name": "a" * 61, "line": {"speaker": "me", "start": 42.18}},
+                    {"name": "Claire\n", "line": {"speaker": "me", "start": 42.18}},
+                )
+            ),
+            *(
+                {"event": "proposed", "voices": {voice: {"name": "Claire", "line": {"speaker": "me", "start": 42.18}}}}
+                for voice in ("1", "others/1", "remote/", "remote", "remote/1\n2")
+            ),
         ],
     ),
     "exporting/v1/input.schema.json": (
@@ -1038,6 +1074,58 @@ EXAMPLES["voices/v1/voices.schema.json"] = (
         {**_TOLD, "told": [{**_SEGMENT, "embedding": [0.1]}]},
         {**_TOLD, "embedding": [0.1]},
         {**_KEPT, "embedding": None},
+    ],
+)
+# The list of the models offered (D266): its example, then what it refuses.
+_LIST = json.loads((CONTRACTS / "models-list/v1/examples/models.json").read_text(encoding="utf-8"))
+_FILE = "https://huggingface.co/a/b/resolve/main/x.bin"
+EXAMPLES["models-list/v1/models.schema.json"] = (
+    [
+        _LIST,
+        # A field the version does not name: the shell's own, skipped.
+        {**_LIST, "whisper": [{"address": _FILE, "bytes": 1}]},
+        {**_LIST, "whisper": [{"address": "https://example.org/x.bin"}]},
+        {**_LIST, "llm": [], "voices": [], "services": {}},
+    ],
+    [
+        "a file that is no object",
+        {**_LIST, "version": 2},
+        *(
+            {**_LIST, "whisper": [{"address": wrong}]}
+            for wrong in (
+                "",
+                "x.bin",
+                1,
+                "http://example.org/x.bin",
+                " https://example.org/x.bin",
+                "https://example.org",
+                "https://example.org/",
+                "https:///x.bin",
+                "https://example.org?u=/x.bin",
+                "https://example.org#/x.bin",
+                "https://example.org/a?u=/x.bin",
+                "https://example.org/a#/x.bin",
+                f"{_FILE}?download=true",
+                f"{_FILE}#x",
+                f"{_FILE}/",
+                f"{_FILE}\n",
+                f"{_FILE}\r",
+                "https://example.org/a\nb/x.bin",
+            )
+        ),
+        {**_LIST, "whisper": [{"bytes": 1}]},
+        {**_LIST, "llm": [{"address": "x.gguf"}]},
+        {**_LIST, "llm": [{}]},
+        {**_LIST, "voices": [{"segmentation": {"address": _FILE}}]},
+        {**_LIST, "voices": [{"embedding": {"address": _FILE}}]},
+        {**_LIST, "voices": [{"segmentation": {}, "embedding": {"address": _FILE}}]},
+        {**_LIST, "voices": [{"segmentation": {"address": _FILE}, "embedding": {}}]},
+        {**_LIST, "services": [{"models": [{"id": "m"}]}]},
+        {**_LIST, "services": {"Mistral": {"id": "m"}}},
+        *(
+            {**_LIST, "services": {"Mistral": [wrong]}}
+            for wrong in ({}, {"id": ""}, {"id": 1}, {"id": "m\n"}, {"id": "a\rb"})
+        ),
     ],
 )
 # What a voices.json holds only once made, or once an engine was asked (D198): absent before.

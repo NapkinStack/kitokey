@@ -131,7 +131,9 @@ The framer's, accepted with the discovery:
 - A notes editor: Kitokey produces the minutes and hands them over.
 - ~~Telemetry, even opt-in, while the repository is private.~~ Changed 2026-10-26 by
   [PDR-0003](../pdr/0003-telemetry-only-if-the-user-turns-it-on.md): possible only once the user
-  turns it on, never anything of a meeting.
+  turns it on, never anything of a meeting. Changed 2026-12-24 by
+  [PDR-0014](../pdr/0014-technical-error-reports-are-sent-by-default-until-the-person-turns-them-off.md) for
+  technical error reports alone: sent by default, technical facts only, until the person turns them off.
 
 ## Open questions
 

@@ -47,12 +47,16 @@
   `source.sh` makes the Debian source package of a git ref — the same tree as `srpm.sh`, crates
   vendored, llama.cpp's tarball in it, `ppa/debian` as its recipe, the version `<v>-1~noble1` —;
   `build.sh` builds it offline from Ubuntu's archive alone, as Launchpad does, and installs the
-  result (`ppa.yml` on a pull request changing the recipe); `upload.sh` signs it with
+  result (`ppa.yml` on a pull request changing what the recipe uses, or the version); `upload.sh` signs it with
   `LAUNCHPAD_GPG_KEY`, a secret of the environment `linux-packages` (a key without passphrase), and sends it to
   `napkinstack/kitokey`, the PPA of the Launchpad team ~napkinstack, written in `ppa.yml`; `wait.sh` asks Launchpad's API until it is published;
   `check.sh` holds the acceptance against the PPA (install, then upgrade with the settings kept).
   Rust is Ubuntu's own versioned `rustc-1.NN`, the same in `debian/control`, `debian/rules` and
   `source.sh` (`scripts/test.sh`): a crate needing a newer Rust than noble ships breaks the PPA.
+- A secret that signs, uploads or publishes is an environment's, never the repository's (D259, held by
+  `scripts/secrets-by-environment.py`): `app-store` (`main`), `linux-packages` (`v*` tags), `signing-worker` (`main` and
+  `v*` tags). A job has one environment: the Mac's reads the signing worker's two secrets from `app-store`, so they are
+  in both. A new environment is made by the decider with its limit first: GitHub makes one it does not know, without any.
 - `scripts/as-user.sh`: a user's first start, chosen folder and meeting, and how a later start is
   read, sourced in the container by `removal.sh` (D80), `minutes-fit.sh` (#1805) and `copr/upgrade-inside.sh` (D78).
 
@@ -78,6 +82,9 @@
   `deb/build.sh`'s `depends`: rpmbuild and dpkg-shlibdeps see linked libraries only.
 - dpkg-shlibdeps finds a library's package only if it is installed where it runs: a new library
   linked by a program → add its runtime package to `deb/build.sh`'s `apt-get install`.
+
+- A published version's symbols are kept with its release (D262, [`symbols.md`](./symbols.md)): a program added to a
+  recipe is stripped there and its symbols found by `scripts/symbols.py`, or no package is made.
 
 ## Non-standard commands
 

@@ -52,9 +52,21 @@ fn the_context_s_words_are_said_in_both_languages_french_typeset_as_french() {
         english.meeting.context_redo,
         ["Write the transcript again", "Write the transcript and the summary again"]
     );
-    // So does the summary's, made again with a transcript's corrections (D113).
-    assert_eq!(french.minutes.redo_corrections, "Refaire le compte rendu avec les corrections");
-    assert_eq!(english.minutes.redo_corrections, "Write the summary again with your edits");
+    // So does a step's, beside it: its whole name begins with the word seen (D263, WCAG 2.2 SC 2.5.3).
+    assert_eq!(french.minutes.step_again_named, ["Refaire les voix", "Refaire le compte rendu"]);
+    assert_eq!(english.minutes.step_again_named, ["Redo the voices", "Redo the summary"]);
+    for said in [&french, &english] {
+        for named in said.minutes.step_again_named {
+            assert!(named.starts_with(said.minutes.step_again), "{named}");
+        }
+        for named in [
+            said.minutes.transcript_try_again,
+            said.minutes.minutes_try_again,
+            said.minutes.voices_try_again,
+        ] {
+            assert!(named.starts_with(said.list.try_again), "{named}");
+        }
+    }
     // The transcript's redo panel says the summary there is kept (the decider, 2026-11-18).
     assert_eq!(
         french.list.redo_keeps_minutes,

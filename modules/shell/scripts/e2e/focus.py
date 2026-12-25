@@ -12,7 +12,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import shot, shot_themed
-from e2e.page import TOAST_WATCH, open_details, press, readings_held, readings_released, toast_said
+from e2e.page import TOAST_WATCH, press, readings_held, readings_released, toast_said
 from e2e.report import check
 from e2e.standins import WORK, own_engine
 from e2e.window import REVEAL, Window, session, wait_for
@@ -115,7 +115,6 @@ def focus_kept(now: dt.datetime) -> None:
         # A meeting's page.
         browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-language"), 10)
-        open_details(browser)  # the language is in « Détails » (D121 4b)
         browser.execute_script(trace)
         missing = browser.execute_script(nameless, "meeting")
         check("a meeting's page: every control a user reaches has an id of its own (D101)", missing == [], missing)

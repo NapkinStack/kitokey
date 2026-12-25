@@ -10,7 +10,7 @@ use kitokey_transcription::{
     speech::write_samples,
     step::RATE,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 use tracing::warn;
 
 use crate::{Diarizer, Told, Turn, flac::flac};
@@ -191,17 +191,12 @@ impl Online {
                 format!("{host} refused the call as too long for the model (HTTP 400)"),
             ),
             400 | 422 => {
-                // The service's words name a cause no code does; where they say the key again, they are not logged.
-                let key_said = |answer: &Value| self.key.as_ref().is_some_and(|key| answer.to_string().contains(key));
-                let detail = &answer["detail"];
-                let said = [&answer["error"], &answer["message"], detail, &detail[0]["msg"]]
-                    .into_iter()
-                    .find_map(|error| said(&json!({ "error": error })))
-                    .filter(|_| !key_said(answer));
+                // The service's words name a cause no code does.
+                let said = said(answer, self.key.as_deref(), None);
                 warn!(host, status, said, "voices.refused_request");
                 ("provider.refused_request", format!("{host} refused the request (HTTP {status})"))
             }
-            _ => return refusal(host, status, answer),
+            _ => return refusal(host, status),
         };
         Refused { code: Some(code), why }
     }
