@@ -240,6 +240,15 @@ def voices_names_proposed(now: dt.datetime) -> None:
         aside = aside and wait_for(browser, lambda b: b.execute_script(rows)[1]["done"] == "Prénom écarté", 5)
         check("a name set aside is said, comes back with « Annuler », and gives nobody a name", aside and back and list(names(called).values()) == ["Hugues"],
               [browser.execute_script(rows), names(called)])
+        # The person changes the name on the line itself: the row's « Annuler » would take back a name no longer there, and goes.
+        renamed = lambda who: browser.execute_script(
+            "window.__TAURI__.core.invoke('voice_named', {name: arguments[0], track: 'remote', start: 1.0, who: arguments[1]}).then(() => refresh())", called, who)
+        renamed("Maya")
+        changed = wait_for(browser, lambda b: b.execute_script(whos)[1:2] == ["Maya"] and [row["voice"] for row in b.execute_script(rows)] == ["Voix 2"], 10)
+        check("a name changed since in the transcript is not « Annuler »'s to take away", changed and not browser.find_elements(By.ID, "name-undo-1"),
+              [browser.execute_script(whos), browser.execute_script(rows), names(called)])
+        renamed("Hugues")
+        wait_for(browser, lambda b: b.execute_script(whos)[1:2] == ["Hugues"], 10)
 
     # In English and dark: the same person's shell file, kept through a change of language.
     window = Window(meetings, "en_US.UTF-8", quiet + writer + 'appearance = "dark"\n', env=env)
@@ -259,6 +268,26 @@ def voices_names_proposed(now: dt.datetime) -> None:
         check("its voices told again, the name set aside is proposed again, the voice the person named is not questioned", shown and len(got) == 1
               and [got[0]["voice"], got[0]["yes"]] == ["Voice 2", "It’s Camille"] and list(names(called).values()) == ["Hugues"], [got, names(called)])
         seen(browser, "a name proposed, English dark", "d255-names-en-dark", "dark")
+        # An answer holds for the voices it was read on: told again, « 2 » may be another person.
+        press(browser, "name-no-2")
+        wait_for(browser, lambda b: [row["done"] for row in b.execute_script(rows)] == ["Name dismissed"], 5)
+        aside, stale = browser.execute_script(rows), json.loads((meetings / called / "voices.json").read_text())["made"]
+        told(browser, called)
+        asked_anew = wait_for(browser, lambda b: b.find_elements(By.ID, "names-see") or [row["state"] for row in b.execute_script(rows)] == ["open"], 15)
+        if browser.find_elements(By.ID, "names-see"):
+            press(browser, "names-see")
+        got = browser.execute_script(rows)
+        check("a name set aside, then the voices told again: the answer goes with the voices it was given on, the name is proposed anew", asked_anew
+              and [row["state"] for row in aside] == ["dropped"] and [(row["voice"], row["state"]) for row in got] == [("Voice 2", "open")], [aside, got])
+        held = names(called)
+        refused = browser.execute_async_script("const [name, told, done] = arguments; window.__TAURI__.core.invoke('name_given',"
+            " {name, told, start: 3.0, who: 'Camille'}).then(() => done('given'), (why) => done(JSON.stringify(why)))", called, stale)
+        check("an answer given to the voices as they were before is refused, says so, and names nobody", "voices have changed" in refused and names(called) == held,
+              [refused, names(called)])
+        press(browser, "name-is-2")
+        wait_for(browser, lambda b: [row["state"] for row in b.execute_script(rows)] == ["named"], 10)
+        check("accepted, the name is on its line", browser.execute_script(whos) == ["You", "Hugues", "You", "Camille", "Hugues"], browser.execute_script(whos))
+        seen(browser, "one name accepted, English dark", "d255-named-en-dark", "dark")
         page(browser, nobody)
         told(browser, nobody)
         check("nobody named: said, with what to do", wait_for(browser, lambda b: b.execute_script(line)

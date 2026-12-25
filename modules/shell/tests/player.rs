@@ -190,3 +190,37 @@ fn a_track_kept_as_flac_while_it_is_served_is_still_served_the_same() {
     fs::remove_file(local_flac).unwrap();
     assert_eq!(get(&url, "GET", None).0, 404);
 }
+
+/// D257: the speed a meeting is played at, kept for the next; one the page never offers is 1.
+#[test]
+fn the_speed_chosen_is_kept_and_only_the_three_offered_are_read() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settings.toml");
+    let read = |text: &str| {
+        std::fs::write(&path, text).unwrap();
+        kitokey_shell::settings::read(&path)
+            .map(|settings| settings.speed)
+            .map_err(|unread| unread.detail)
+    };
+    assert_eq!(kitokey_shell::settings::Settings::default().speed, 1.0);
+    for (text, speed) in [("", 1.0), ("speed = 1.5\n", 1.5), ("speed = 2\n", 2.0), ("speed = 1\n", 1.0)] {
+        assert_eq!(read(text), Ok(speed), "{text}");
+    }
+    for odd in [
+        "speed = 0.0\n",
+        "speed = -1.5\n",
+        "speed = 1.25\n",
+        "speed = 3.0\n",
+        "speed = nan\n",
+        "speed = inf\n",
+    ] {
+        assert_eq!(read(odd), Ok(1.0), "{odd}");
+    }
+    assert!(read("speed = \"fast\"\n").is_err());
+    std::fs::write(&path, "# mine\n").unwrap();
+    let mut settings = kitokey_shell::settings::read(&path).unwrap();
+    settings.speed = 1.5;
+    kitokey_shell::settings::write(&path, &settings).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("speed = 1.5") && text.contains("# mine"), "{text}");
+}

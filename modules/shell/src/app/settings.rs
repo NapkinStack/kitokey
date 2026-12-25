@@ -449,6 +449,8 @@ pub(crate) struct Change {
     appearance: Option<Appearance>,
     /// The full window's zoom, as Ctrl + and Ctrl − leave it (D175); one they never reach is not kept.
     zoom: Option<f64>,
+    /// How fast a meeting is played (D257); one its player does not offer is not kept.
+    speed: Option<f64>,
     /// The folder every summary is written to too (D109): a path, or empty for none.
     export: Option<String>,
     /// This computer chosen back for one step (D223): its service no longer named, what was agreed to kept.
@@ -543,6 +545,9 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
     }
     if let Some(zoom) = change.zoom.filter(|zoom| (0.2..=10.0).contains(zoom)) {
         settings.zoom = zoom;
+    }
+    if let Some(speed) = change.speed.filter(|speed| settings::SPEEDS.contains(speed)) {
+        settings.speed = speed;
     }
     let spoken = settings.language;
     if let Some(language) = change.language {
