@@ -327,6 +327,7 @@ def problem_told(now: dt.datetime) -> None:
             row = privacy(browser)
             check(f"{short}: not received: it says it will leave by itself, and Settings say not yet (D269)",
                   later and len(received) == 2 and bool(row) and row[1].endswith(said["waits"]), [browser.execute_script(TOAST), len(received), row])
+            # The one not received leaves with it: the person asked for both.
             answers[0] = 400
             dialog(browser)
             key(browser, Keys.SPACE)
@@ -339,7 +340,7 @@ def problem_told(now: dt.datetime) -> None:
             key(browser, Keys.ESCAPE)
             left = browser.execute_script("return [!!document.querySelector('dialog.tell-dialog'), document.activeElement?.id]")
             check(f"{short}: refused for good: it says so with nothing more to send; closed over a page drawn again, the focus is on its « ··· » (D269)",
-                  never and len(received) == 3 and on == ["tell-cancel", False] and left == [False, "more-open"], [never, len(received), on, left])
+                  never and len(received) == 4 and on == ["tell-cancel", False] and left == [False, "more-open"], [never, len(received), on, left])
     received.clear()
     with opened("fr_FR.UTF-8", "none", address=False) as browser:
         items = menu(browser)
