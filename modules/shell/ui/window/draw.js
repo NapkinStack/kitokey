@@ -148,6 +148,8 @@ function placeBack(place) {
     const same = document.getElementById(place.id);
     // Disabled, a control takes no focus: as good as gone.
     let target = isShown(same) && !same.disabled ? same : null;
+    // The voices told again have no « Annuler »: the row that says them running, never another step's gesture (D263).
+    if (!target && place.id === "step-again-voices") target = [document.getElementById("making")].find(isShown) ?? null;
     for (const id of place.near) {
       if (target) break;
       target = [...(document.getElementById(id)?.querySelectorAll(FOCUSABLE) ?? [])].find((control) => isShown(control)) ?? null;
@@ -444,8 +446,11 @@ async function draw(mine, again) {
     showMeeting(opened, words);
     drawnMeeting = fresh;
   }
-  // Kept as it was drawn, a result's cue is still owed: its focus, its tab, its line (#1400).
-  else if (kept) cued(page, name);
+  // Kept as it was drawn, a result's cue is still owed: its focus, its tab, its line (#1400). Its row was not left (D263).
+  else if (kept) {
+    rowLeft = false;
+    cued(page, name);
+  }
   if (opened) page.dataset.at = address;
   else delete page.dataset.at;
   paintMakings();

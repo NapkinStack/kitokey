@@ -9,7 +9,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import LESS_MOTION, MOVING, PRIMARIES, TOKEN_COLOUR, VIEW_PRIMARIES, WATCH_MOTION, axe_violations, rings_off, shot, shot_themed, tokens
-from e2e.page import open_details, pane_lead, press, real_keys
+from e2e.page import pane_lead, press, real_keys
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, asking_less_motion, session, wait_for
@@ -626,8 +626,6 @@ def pages_seen(now: dt.datetime) -> None:
                               lines["name"] is not None and lines["name"] <= 2 and lines["date"] == 1, lines)
                     shot_themed(browser, f"d89-{page}-{width}-{theme}", theme)
                     if width == 1920:
-                        if page == "meeting":
-                            open_details(browser)
                         rings = rings_off(browser, shown)
                         check(f"{theme}: {page}, every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                               rings["focused"] > 0 and rings["off"] == [], rings)

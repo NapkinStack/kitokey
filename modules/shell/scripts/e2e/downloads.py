@@ -127,10 +127,8 @@ def own_models(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_element(By.ID, "meeting").get_attribute("hidden") is not None, 5)
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
         drawn = wait_for(browser, lambda b: b.execute_script("const g = document.getElementById('models-gone'); return !!g && !g.dataset.before && !document.getElementById('meeting').hidden"), 10)
-        # « Détails » opened: folded, it would hide the line whatever the page drew.
-        browser.execute_script("document.getElementById('meeting-details').open = true")
         around = browser.execute_script("return document.getElementById('models-gone').parentElement.checkVisibility()")
-        check("no model gone: its page, « Détails » open, says nothing of it, the line hidden (D91)",
+        check("no model gone: its page says nothing of it, the line hidden (D91)",
               drawn and around and browser.execute_script(stands) is None, (drawn, around, browser.execute_script(stands)))
     # Settings' engines online (D225, #969): each sentence on the page — the service named, in both languages, then a
     # server Kitokey does not offer. Nothing is made, no host asked.

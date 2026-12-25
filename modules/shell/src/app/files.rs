@@ -37,24 +37,39 @@ pub(crate) fn open_logs(shell: State<'_, Shell>) -> Result<(), Told> {
     opening(&shell, &folder)
 }
 
-/// What a meeting's actions' *by when* name (D115): the day they are read against — the meeting's own, as its
-/// folder or its session.json says it, or the one the user set — and each one's date, or none when it names none without a guess.
+/// What a meeting's lines offer to the calendar (D115, D260): the day they are read against — the meeting's own, as its
+/// folder or its session.json says it, or the one the user set — and each one's date and event, or none.
 #[derive(serde::Serialize)]
 pub(crate) struct Resolved {
     day: String,
-    dates: Vec<Option<String>>,
+    dates: Vec<Option<Offered>>,
+}
+
+#[derive(serde::Serialize)]
+struct Offered {
+    id: String,
+    date: String,
 }
 
 #[tauri::command]
-pub(crate) fn dates_resolved(shell: State<'_, Shell>, name: String, whens: Vec<String>, day: Option<String>) -> Option<Resolved> {
+pub(crate) fn dates_resolved(
+    shell: State<'_, Shell>,
+    name: String,
+    lines: Vec<dates::Line>,
+    made: Option<String>,
+    day: Option<String>,
+) -> Option<Resolved> {
     let day = match day {
         Some(day) => chrono::NaiveDate::parse_from_str(&day, "%Y-%m-%d").ok()?,
         None => sessions::day(&shell.settings().sessions, &name)?,
     };
-    let dated = |when: &String| dates::resolve(when, day).map(|date| date.format("%Y-%m-%d").to_string());
+    let said = |date: chrono::NaiveDate| date.format("%Y-%m-%d").to_string();
+    let offered = dates::offered(&lines, made.as_deref(), day).into_iter();
     Some(Resolved {
-        day: day.format("%Y-%m-%d").to_string(),
-        dates: whens.iter().map(dated).collect(),
+        day: said(day),
+        dates: offered
+            .map(|offer| offer.map(|dates::Offer { id, date }| Offered { id, date: said(date) }))
+            .collect(),
     })
 }
 
