@@ -100,6 +100,7 @@ window.addEventListener("hashchange", (event) => {
   // Another address: the page still shown, or its agreement, acts on its own meeting: no press and
   // no focus there until what was asked is drawn — never one sent for a meeting left.
   leavePage();
+  rowLeft = true;
   document.getElementById("pane-said").hidden = true;
   notShown(false);
   serviceAnswer = null;

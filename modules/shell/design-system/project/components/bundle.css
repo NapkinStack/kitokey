@@ -206,9 +206,9 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .choice { display: flex; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--color-edge); cursor: pointer; }
 .choice:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
 .choice input { margin: 2px 0 0; }
-/* A card's radio, and a row's, drawn here rather than by the platform: WebKitGTK rings an unchecked one at 1.57:1 (#1310),
-   1.59:1 in a row; the edge role holds 3:1 on the surface (WCAG 1.4.11). Checked, the accent's ring and its dot. */
-.engine-card input, .option-card input, .choice input {
+/* A card's radio, a row's, and a date's box, drawn here rather than by the platform: WebKitGTK rings an unchecked one
+   at 1.57:1 (#1310), 1.59:1 in a row or a box; the edge role holds 3:1 on the surface (WCAG 1.4.11). Checked, the accent's ring and its dot. */
+.engine-card input, .option-card input, .choice input, .dates-what > input {
   appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--color-edge);
   border-radius: var(--r-pill); background: var(--color-surface); cursor: pointer;
 }
@@ -260,25 +260,141 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .seg > label:has(input:checked) > svg { display: block; color: var(--color-accent); }
 .seg > label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
 
-/* A progress (D232, D218's screen 11): what is being made, how long is left, its cancel; then each step in order, a
-   pill — its pictogram, a check once done; its name; its state in words —, joined to the one before by a short line. */
-.progress { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-md); background: var(--color-surface); box-shadow: var(--e1); color: var(--color-text); font: var(--fs-body) var(--font-text); }
+/* A progress (D232, D263, D247's boards 12 to 15): what is being made, how long is left, its cancel — or, at rest, what no
+   longer matches and why —; then the three steps in a row, joined by a line. Each a disc — its pictogram, a check once
+   done —, its name, its state in words, and what makes it again. */
+.progress { container: progress / inline-size; display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-md); background: var(--color-surface); box-shadow: var(--e1); color: var(--color-text); font: var(--fs-body) var(--font-text); }
 .progress .task { display: flex; align-items: center; gap: var(--sp-3); }
 .progress .task > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--color-accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .progress .task .left { color: var(--color-text-soft); }
 .progress .task .button { margin-left: auto; }
-.progress .steps { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin: 0; padding: 0; list-style: none; }
-.progress .stage { position: relative; display: inline-flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); border-radius: var(--r-pill); background: var(--color-sunken); color: var(--color-text); font-weight: 600; }
-.progress .stage + .stage::before { content: ""; position: absolute; right: 100%; top: 50%; width: var(--sp-4); height: 1px; background: var(--color-edge); }
-.progress .stage > svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.progress .stage > .state { font: var(--fs-caption) var(--font-text); color: var(--color-text-soft); }
-.progress .stage[data-state="done"] { background: var(--color-success-ground); color: var(--color-success); }
-.progress .stage[data-state="running"] { background: var(--color-tint); color: var(--color-accent); }
-.progress .stage[data-state="done"] > .state, .progress .stage[data-state="running"] > .state { color: inherit; }
-/* Forced colours drop the grounds: each step keeps its pill by an edge, the link between two by a line in the text
-   colour (#1770 F3, CSS Color Adjust 1 §3.1). */
-@media (forced-colors: active) { .progress .stage { border: 1px solid CanvasText; } }
-@media (forced-colors: active) { .progress .stage + .stage::before { height: 0; border-top: 1px solid CanvasText; } }
+.progress:is([data-tone="failed"], [data-tone="stale"], [data-tone="ready"]) .task { min-height: var(--sp-8); }
+.progress[data-tone="failed"] .task > svg { stroke: var(--color-text); }
+.progress[data-tone="stale"] .task > svg { stroke: var(--color-warning); }
+.progress[data-tone="ready"] .task > svg { stroke: var(--color-success); }
+.progress .steps { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
+.progress .stage { display: flex; align-items: center; min-width: 0; font-weight: 600; }
+.progress .stage + .stage { flex: 1 1 auto; }
+/* The line to a step, in what is left between the two: broken when that step does not follow from the one before. */
+.progress .stage + .stage::before { content: ""; flex: 1 1 var(--sp-3); min-width: var(--sp-3); margin-inline: var(--sp-2); border-top: 2px solid var(--color-divider); }
+.progress .stage[data-state="done"]::before { border-color: var(--color-success); }
+.progress .stage[data-state="running"]::before { border-color: var(--color-accent); }
+.progress .stage:is([data-state="stale"], [data-state="failed"], [data-state="off"], [data-state="alone"])::before { border-top-style: dashed; border-color: var(--color-edge); }
+.progress .stage > .tile { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; min-height: 52px; box-sizing: border-box; padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2); border-radius: var(--r-md); }
+.progress .stage[data-state="running"] > .tile { background: var(--color-tint); }
+.progress .stage[data-state="stale"] > .tile { background: var(--color-warning-ground); }
+.progress .stage[data-state="failed"] > .tile { background: var(--color-sunken); }
+.progress .disc { position: relative; flex: none; display: inline-grid; place-items: center; width: var(--sp-8); height: var(--sp-8); box-sizing: border-box; border: 1.5px solid var(--color-edge); border-radius: var(--r-pill); color: var(--color-text-soft); }
+.progress .disc > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.progress .disc > .ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+.progress .disc > .ring circle { stroke-width: 1.25; r: 7.3px; }
+.progress .disc > .ring .track { stroke: var(--color-divider); }
+.progress .disc > .ring .arc { stroke-dasharray: 14 31.87; }
+.progress .stage[data-state="running"] .disc { border-color: transparent; background: var(--color-surface); color: var(--color-accent); }
+.progress .stage[data-state="done"] .disc { border-color: transparent; background: var(--color-success); color: var(--color-surface); }
+.progress .stage[data-state="stale"] .disc { border-color: transparent; background: var(--color-warning); color: var(--color-surface); }
+.progress .stage[data-state="failed"] .disc { border-color: transparent; background: var(--color-text); color: var(--color-surface); }
+.progress .stage:is([data-state="off"], [data-state="alone"]) .disc { border-style: dashed; }
+.progress .told { display: grid; gap: 1px; min-width: 0; line-height: 1.25; }
+.progress .told > .state { font: var(--fs-small)/1.3 var(--font-text); color: var(--color-text-soft); }
+.progress .stage[data-state="running"] .state { color: var(--color-accent); }
+.progress .stage[data-state="done"] .state { color: var(--color-success); }
+.progress .stage[data-state="stale"] .state { color: var(--color-warning); font-weight: 600; }
+.progress .stage[data-state="failed"] .state { color: var(--color-text); font-weight: 600; }
+.progress .tile > .button { margin-left: var(--sp-1); }
+/* Too narrow for the three: one under the other, the line down their discs. */
+@container progress (max-width: 620px) {
+  .progress .steps { flex-direction: column; align-items: stretch; gap: var(--sp-2); }
+  .progress .stage, .progress .stage + .stage { position: relative; flex: none; }
+  .progress .stage + .stage::before { position: absolute; left: 23px; top: -10px; height: 20px; min-width: 0; margin: 0; border-top: 0; border-left: 2px solid var(--color-divider); }
+  .progress .stage[data-state="done"]::before { border-color: var(--color-success); }
+  .progress .stage[data-state="running"]::before { border-color: var(--color-accent); }
+  .progress .stage:is([data-state="stale"], [data-state="failed"], [data-state="off"], [data-state="alone"])::before { border-top-style: none; border-left-style: dashed; border-color: var(--color-edge); }
+  .progress .stage > .tile { flex: 1; }
+  .progress .tile > .button { margin-left: auto; }
+}
+/* Forced colours drop the grounds: each step's disc keeps an edge (#1770 F3, CSS Color Adjust 1 §3.1). */
+@media (forced-colors: active) { .progress .disc { border: 1.5px solid CanvasText; } }
+
+/* A day as a calendar's leaf, a person as an initial or a voice's number (D264): the leaf on the well, filled with the
+   accent once its date is chosen; the initial outlined in the edge role, a filled disc being a step's. */
+.leaf { flex: none; display: grid; justify-items: center; align-content: center; box-sizing: border-box; width: 52px; height: 60px; border: 1px solid var(--color-divider); border-radius: var(--r-md); background: var(--color-sunken); color: var(--color-text-soft); font-size: var(--fs-caption); line-height: 1.1; }
+.leaf > b { color: var(--color-text); font: 700 var(--fs-title-lg)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.person { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.person > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.initial { flex: none; display: inline-grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; border: 1px solid var(--color-edge); border-radius: var(--r-pill); color: var(--color-text); font: 600 var(--fs-caption)/1 var(--font-text); }
+.initial > svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* « Détails de la réunion » (`detailsCard()`, D264): the day and when, who spoke at their right, the controls under a line;
+   one above the other where the pane is narrow, or who spoke is many or a sentence. */
+.meeting-details { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4) var(--sp-6); padding: var(--sp-4); border: 1px solid var(--color-divider); border-radius: var(--r-lg); background: var(--color-surface); }
+/* Its heading, for a screen reader alone, in the corner: under none of its words. */
+.meeting-details > h2 { top: 0; left: 0; margin: 0; }
+.meeting-details .details-when { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.meeting-details .details-text { display: grid; gap: 2px; min-width: 0; }
+.meeting-details .details-text > b { font: 600 var(--fs-title-sm)/1.25 var(--font-display); overflow-wrap: anywhere; }
+.meeting-details .details-text > .says { font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.meeting-details .details-who { display: grid; justify-items: start; gap: var(--sp-1); min-width: 0; }
+.meeting-details .people { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.meeting-details .people > li { min-width: 0; }
+.meeting-details .people .person > span { max-width: 18ch; }
+.meeting-details > .context { grid-column: 1 / -1; padding-top: var(--sp-3); border-top: 1px solid var(--color-divider); }
+.meeting-details:has(.people > li:nth-child(4)), .meeting-details:has(.details-who > p) { grid-template-columns: minmax(0, 1fr); }
+@container pane (max-width: 700px) { .meeting-details { grid-template-columns: minmax(0, 1fr); } }
+
+/* « Agenda »'s panel (`datesPanel()`, D264): a dialog whose head and buttons stay, the dates scrolling between them; the
+   weeks in a well, a dated day on the tint, a chosen one on the accent, the meeting's ringed by its edge; a card per date. */
+.dialog.dates { width: min(600px, calc(100vw - 32px)); max-height: min(720px, calc(100vh - 32px)); box-sizing: border-box; padding: 0; overflow: hidden; }
+.dialog.dates[open] { display: flex; flex-direction: column; gap: 0; }
+.dates > * { flex: none; padding-inline: var(--sp-5); }
+.dates > .dates-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-1) var(--sp-3); padding: var(--sp-4) var(--sp-3) 0 var(--sp-5); }
+.dates > .dates-head h2 { margin: 0; }
+.dates-head > .dates-says { grid-column: 1 / -1; padding-right: var(--sp-2); }
+.dates > .dates-body { flex: 1 1 auto; display: grid; align-content: start; gap: var(--sp-3); min-height: 0; overflow: auto; padding-block: var(--sp-4); }
+.dates .dates-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-3); }
+.dates .dates-line[hidden] { display: none; }
+.dates .dates-weeks { display: grid; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); }
+.dates .dates-day { display: flex; align-items: center; gap: var(--sp-2); color: var(--color-text-soft); font-size: var(--fs-small); }
+.dates .dates-later { color: var(--color-text-soft); font-size: var(--fs-small); }
+.strip { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 2px; }
+.strip-day { display: grid; justify-items: center; align-content: center; gap: 2px; box-sizing: border-box; height: 44px; border: 1.5px solid transparent; border-radius: var(--r-sm); color: var(--color-text-soft); }
+.strip-day > small { font-size: var(--fs-caption); line-height: 1; }
+.strip-day > b { font: 400 var(--fs-body)/1 var(--font-text); font-variant-numeric: tabular-nums; }
+.strip-day.is-meeting { border-color: var(--color-edge); }
+.strip-day.has-date { background: var(--color-tint); color: var(--color-accent); }
+.strip-day.has-date > b { font-weight: 700; }
+.strip-day.is-chosen { background: var(--color-accent); color: var(--color-on-accent); }
+.dates .dates-list { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.dates-item { position: relative; border: 1.5px solid var(--color-divider); border-radius: var(--r-lg); background: var(--color-surface); transition: background-color var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out); }
+.dates-item:hover { border-color: var(--color-edge); }
+.dates-item:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
+.dates-item:has(input:checked) .leaf { border-color: transparent; background: var(--color-accent); color: var(--color-on-accent); }
+.dates-item:has(input:checked) .leaf > b { color: inherit; }
+.dates-item > .dates-what { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); cursor: pointer; }
+.dates-what > input { display: grid; margin: 0; border-radius: var(--r-xs); }
+.dates-what > input:checked { border-color: var(--color-accent); background: var(--color-accent); }
+.dates-what > input:checked::before { content: ""; background: var(--color-on-accent); clip-path: polygon(20% 56%, 43% 79%, 82% 36%, 73% 28%, 43% 61%, 28% 48%); }
+@media (forced-colors: active) { .dates-what > input { appearance: auto; -webkit-appearance: auto; } }
+@media (forced-colors: active) { .dates-what > input:checked::before { content: none; } }
+.dates-text { flex: 1; display: grid; justify-items: start; gap: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
+.dates-text > b { font-weight: 600; line-height: 1.35; }
+.dates-text > .person { max-width: 100%; color: var(--color-text-soft); font-size: var(--fs-small); }
+.dates-text .initial { width: 20px; height: 20px; }
+.dates-item > :is(.dates-heard, .dates-done) { margin: 0 var(--sp-3) var(--sp-3) calc(var(--sp-14) + var(--sp-5)); font-size: var(--fs-small); }
+.dates-heard > summary { width: max-content; min-height: 24px; color: var(--color-text-soft); }
+.dates-heard > summary:hover { color: var(--color-text); }
+.dates-passage { margin: var(--sp-1) 0 0; padding-left: var(--sp-3); border-left: 2px solid var(--color-divider); color: var(--color-text-soft); white-space: pre-line; }
+.dates-item > .dates-done { display: flex; align-items: center; gap: var(--sp-1); color: var(--color-text); }
+.dates-item > .dates-done:empty { display: none; }
+.dates-done > svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--color-success); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dialog.dates > .actions, .dates > .dates-asking { margin: 0; padding-block: var(--sp-3) var(--sp-4); border-top: 1px solid var(--color-divider); }
+.dialog.dates > :is(.actions, .dates-asking)[hidden] { display: none; }
+.dates > .dates-asking .actions { margin-top: var(--sp-3); }
+@media (max-width: 559px) {
+  .strip { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .strip-day:nth-child(n + 8) > small { display: none; }
+  .dialog.dates > .actions { flex-direction: column-reverse; align-items: stretch; }
+}
 
 /* The first run's sound lines (D227, D218's screen 6): a line per side — its icon, its name and whose colour it is, its
    meter, « Heard » once it moved —, on the surface as the progress. Under them, where the person is among its screens:
@@ -359,10 +475,10 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
   /* One above the other, the card chosen grew and pushed the second down under the pointer (#944). */
   .tabs-beside .engine-cards.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 }
-/* A tab's panel stays in the Tab order (WAI-ARIA APG's tabs pattern): its ring 2 px in, with no tint — a whole panel
-   never tinted, the one exception to the inside family (D162, the e2e's RING_PANEL) —, and an error report's, which
-   scrolls by the keyboard, the same (D261). */
-[role=tabpanel]:focus-visible, .report:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+/* A tab's panel stays in the Tab order (WAI-ARIA APG's tabs pattern), and a meeting's steps take the focus of one made
+   again (D263): the ring 2 px in, with no tint — a whole panel never tinted, the one exception to the inside family
+   (D162, the e2e's RING_PANEL) —, and an error report's, which scrolls by the keyboard, the same (D261). */
+[role=tabpanel]:focus-visible, .progress:focus-visible, .report:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 
 @keyframes pop { from { transform: scale(.98); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .dialog, .toast { animation: none; } }

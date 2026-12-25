@@ -85,8 +85,8 @@ pub struct Window {
     /// Shows: that dialog, after what it says (D222). When: the model is the one in use, and the recommended one is
     /// not on this computer. At most: one line. Placeholders: none.
     pub model_delete_later: &'static str,
-    /// Shows: that dialog, after what it says (D222). When: the model is the one Kitokey writes summaries with. At
-    /// most: one line. Placeholders: none.
+    /// Shows: that dialog, after what it says (D222). When: the model is the one Kitokey writes summaries with.
+    /// At most: one line. Placeholders: none.
     pub model_delete_writes: &'static str,
     /// Shows: that dialog, after what it says (D241). When: the model is the one that tells the voices apart. At most: one
     /// line. Placeholders: none.
@@ -139,9 +139,9 @@ pub struct Window {
     /// Shows: « Vérifier le son », as a name for a screen reader. When: icon button (tooltip):
     /// close panel. At most: no limit. Placeholders: none.
     pub check_close: &'static str,
-    /// « Dates mentionnées » (D115): the dates a summary's actions name, offered to the user's calendar.
-    /// Shows: a meeting's page, a button under its actions, and the panel's title. When: an action's by when
-    /// names a date. At most: one line. Placeholders: none.
+    /// « Dates mentionnées » (D115, D260): the dates a summary's lines name, offered to the user's calendar.
+    /// Shows: a meeting's page, a button under its actions, and the panel's title. When: an action's by when,
+    /// or a line of another section, names a date. At most: one line. Placeholders: none.
     pub dates_open: &'static str,
     /// Shows: « Dates mentionnées »'s name and tooltip once it shows its count (#1239), the count first — what the
     /// button shows is where its name begins (WCAG 2.5.3, axe's label-content-name-mismatch). When: one date, then
@@ -153,9 +153,24 @@ pub struct Window {
     /// Shows: the « Dates mentionnées » panel, the label of the day the dates are read against. When: it is
     /// open. At most: about 20 characters. Placeholders: none.
     pub dates_day: &'static str,
-    /// Shows: the « Dates mentionnées » panel, a button. When: always, a confidential meeting's asked again first
-    /// (PDR-0007 §4). At most: about 28 characters. Placeholders: none.
-    pub dates_google: &'static str,
+    /// Shows: the « Dates mentionnées » panel, beside the meeting's day. When: dates fall after the two weeks drawn
+    /// under it, one, then several (D264). At most: about 20 characters. Placeholders: {} how many.
+    pub dates_later: [&'static str; 2],
+    /// Shows: the « Dates mentionnées » panel, above its cards. When: two dates at least (D264). At most: about 20
+    /// characters. Placeholders: {} how many.
+    pub dates_count: &'static str,
+    /// Shows: the « Dates mentionnées » panel, a button above its cards. When: one date at least is not chosen, then
+    /// every one is (D264). At most: about 20 characters. Placeholders: none.
+    pub dates_all: [&'static str; 2],
+    /// Shows: the « Dates mentionnées » panel, on a date's card, what opens the passage it was said in. When: the
+    /// transcript holds it (D264). At most: about 25 characters. Placeholders: none.
+    pub dates_heard: &'static str,
+    /// Shows: the « Dates mentionnées » panel, on a date's card, as a status. When: it was opened in Google Calendar,
+    /// then saved in a file (D264). At most: one line. Placeholders: none, then {} the file's name.
+    pub dates_done: [&'static str; 2],
+    /// Shows: the « Dates mentionnées » panel, a button. When: always, no date chosen, then one, then several (D264); a
+    /// confidential meeting's asked again first (PDR-0007 §4). At most: about 34 characters. Placeholders: {} how many.
+    pub dates_google: [&'static str; 3],
     /// Shows: the « Dates mentionnées » panel, the question asked when a confidential meeting's dates are to go to
     /// Google Calendar, before « Ouvrir » or « Annuler » (PDR-0007 §4, #1319): all that leaves (each date, its
     /// passage, the person it concerns, the meeting's title), and where. When: a confidential meeting, each time.
@@ -174,8 +189,8 @@ pub struct Window {
     /// of minutes this computer wrote (#1080). When: appended to a local model's name. At most:
     /// about 20 characters. Placeholders: none.
     pub on_computer: &'static str,
-    /// Shows: a meeting's page, under its summary's line (#1070). When: the summary shown was made on the
-    /// other version of the transcript — gone back to without its own summary. At most: one line.
+    /// Shows: a meeting's progress card, its sentence (#1070, D263). When: the summary shown was made on the
+    /// other version of the transcript — gone back to without its own summary. At most: no limit.
     /// Placeholders: none.
     pub minutes_other_version: &'static str,
     /// What a meeting lacks, offered on its page; what is said once asked; where a step ran.
@@ -207,11 +222,11 @@ pub struct Window {
     /// Shows: a meeting's page, as a link. When: opens the consent page. At most: about 24
     /// characters. Placeholders: none.
     pub agree_open: &'static str,
-    /// Shows: a meeting's page, its transcript's card, as a button (#933). When: the transcript was not made.
-    /// At most: one line in the card. Placeholders: none.
+    /// Shows: a meeting's progress card, « Try again »'s whole name, read aloud (#933, D263). When: the transcript was
+    /// not made. At most: no limit. Placeholders: none.
     pub transcript_try_again: &'static str,
-    /// Shows: a meeting's page, its summary's card, as a button (#933). When: the summary was not made.
-    /// At most: one line in the card. Placeholders: none.
+    /// Shows: a meeting's progress card, « Try again »'s whole name, read aloud (#933, D263). When: the summary was
+    /// not made. At most: no limit. Placeholders: none.
     pub minutes_try_again: &'static str,
     /// Shows: a meeting's page, its transcript's card, as a button (#933), its size and host in the caption
     /// under it (D145, D165). When: the model is missing; once fetched, the transcript is made. At most: 28
@@ -280,12 +295,48 @@ pub struct Window {
     /// Shows: a meeting's page, where its minutes are. When: the user cancelled its minutes.
     /// At most: no limit. Placeholders: none.
     pub minutes_stopped: &'static str,
-    /// Shows: a meeting's page, as a help line. When: minutes older than transcript corrections.
+    /// Shows: a meeting's progress card, a step's state after its name (D263). When: that step was never made.
+    /// At most: about 25 characters. Placeholders: none.
+    pub step_todo: &'static str,
+    /// Shows: a meeting's progress card, a step's state after its name (D263). When: it no longer matches the transcript shown.
+    /// At most: about 25 characters. Placeholders: none.
+    pub step_stale: &'static str,
+    /// Shows: a meeting's progress card, a step's state after its name (D263). When: its last making failed.
+    /// At most: about 25 characters. Placeholders: none.
+    pub step_failed: &'static str,
+    /// Shows: a meeting's progress card, a step's state after its name (D263). When: the voices step is off in Settings.
+    /// At most: about 25 characters. Placeholders: none.
+    pub step_off: &'static str,
+    /// Shows: a meeting's progress card, a step's state after its name (D263). When: one person spoke on the call, or none.
+    /// At most: about 25 characters. Placeholders: none.
+    pub step_alone: &'static str,
+    /// The steps' list, named for assistive technologies (D263). Shows: a meeting's progress card, read aloud. When: the
+    /// card is there. At most: as written. Placeholders: none.
+    pub steps_named: &'static str,
+    /// Shows: a meeting's progress card, its sentence (D263). When: every step ended and matches, for four seconds.
+    /// At most: no limit. Placeholders: none.
+    pub steps_ready: &'static str,
+    /// Shows: a meeting's progress card, its sentence (D62, D263). When: minutes older than transcript corrections.
     /// At most: no limit. Placeholders: none.
     pub corrected_since: &'static str,
-    /// Shows: a meeting's page, as a button naming what it starts, the summary (D113). When: redo minutes
-    /// with corrections. At most: about 45 characters. Placeholders: none.
-    pub redo_corrections: &'static str,
+    /// Shows: a meeting's progress card, its sentence (D263). When: the voices were told on another transcript.
+    /// At most: no limit. Placeholders: none.
+    pub voices_other_version: &'static str,
+    /// Shows: a meeting's progress card, its sentence (D263). When: neither the voices nor the summary were made on the
+    /// transcript shown. At most: no limit. Placeholders: none.
+    pub both_other_version: &'static str,
+    /// Shows: a meeting's progress card, its sentence (D263). When: the voices step failed. At most: no limit.
+    /// Placeholders: none.
+    pub voices_not_told: &'static str,
+    /// Shows: a meeting's progress card, the button beside a step no longer matching (D263). When: nothing makes its
+    /// transcript. At most: about 10 characters. Placeholders: none.
+    pub step_again: &'static str,
+    /// That button's whole name, which begins with its word (WCAG 2.2, 2.5.3): the voices', the summary's (D263).
+    /// Shows: the same button, read aloud. When: the same. At most: no limit. Placeholders: none.
+    pub step_again_named: [&'static str; 2],
+    /// Shows: a meeting's progress card, « Try again »'s whole name, which begins with its word (D263). When: the voices
+    /// step failed. At most: no limit. Placeholders: none.
+    pub voices_try_again: &'static str,
     /// Shows: a meeting's page, as an error. When: copy failed. At most: no limit. Placeholders:
     /// none.
     pub minutes_not_copied: &'static str,
@@ -352,13 +403,22 @@ pub fn window(language: Language) -> Window {
             dates_counted: ["{} date mentioned", "{} dates mentioned"],
             dates_says: "Tick the ones to put in your calendar. No date leaves until you choose where.",
             dates_day: "Meeting day",
-            dates_google: "Open in Google Calendar",
+            dates_later: ["and 1 later", "and {} later"],
+            dates_count: "{} dates",
+            dates_all: ["Select all", "Select none"],
+            dates_heard: "What was said",
+            dates_done: ["Opened in Google Calendar", "Saved in {}"],
+            dates_google: [
+                "Open in Google Calendar",
+                "Open 1 date in Google Calendar",
+                "Open {} dates in Google Calendar",
+            ],
             dates_confidential_ask: "This meeting is confidential: its dates, each with the words it was said in, the person it concerns and the meeting’s title, will leave this computer for Google Calendar.",
-            dates_ics: "Save as a calendar file (.ics)",
+            dates_ics: "Calendar file (.ics)",
             dates_saved: "Saved in {}.",
             minutes_format: "{} format",
             on_computer: "on this computer",
-            minutes_other_version: "Summary made from the other version",
+            minutes_other_version: "The summary was made from another version of the transcript.",
             make_minutes: "Write summary",
             make_minutes_with: "Write summary with {}",
             section_empty: "Nothing noted",
@@ -367,8 +427,8 @@ pub fn window(language: Language) -> Window {
             minutes_waiting: "Queued · {} ahead",
             minutes_awaiting: "Waiting for your OK to send to {}",
             agree_open: "Review",
-            transcript_try_again: "Try the transcript again",
-            minutes_try_again: "Try the summary again",
+            transcript_try_again: "Try again: the transcript",
+            minutes_try_again: "Try again: the summary",
             transcript_fetch_then: "Set up transcription",
             chip_making: "Summary…",
             ring_making: "Summary in progress",
@@ -389,8 +449,20 @@ pub fn window(language: Language) -> Window {
             step_next: "next",
             transcript_stopped: "Transcription stopped. You can start it again, with another model if you like.",
             minutes_stopped: "Minutes stopped. You can start them again, with another model if you like.",
-            corrected_since: "The transcript was edited after this summary was written.",
-            redo_corrections: "Write the summary again with your edits",
+            step_todo: "to do",
+            step_stale: "out of date",
+            step_failed: "failed",
+            step_off: "off in Settings",
+            step_alone: "nobody to tell apart",
+            steps_named: "The meeting’s steps",
+            steps_ready: "Everything is up to date.",
+            corrected_since: "The transcript was edited after the summary was written.",
+            voices_other_version: "The voices were told apart on another version of the transcript.",
+            both_other_version: "The voices and the summary were made from another version of the transcript.",
+            voices_not_told: "The voices couldn’t be told apart. The transcript is unchanged.",
+            step_again: "Redo",
+            step_again_named: ["Redo the voices", "Redo the summary"],
+            voices_try_again: "Try again: the voices",
             minutes_not_copied: "Couldn’t copy the summary.",
             confidential_engine_missing: "The summary engine is missing, so the summary will wait.",
             after_offer: "Change what happens after a recording",
@@ -448,13 +520,22 @@ pub fn window(language: Language) -> Window {
             dates_counted: ["{} date mentionnée", "{} dates mentionnées"],
             dates_says: "Cochez celles à mettre dans votre agenda. Aucune date ne part avant que vous choisissiez où.",
             dates_day: "Jour de la réunion",
-            dates_google: "Ouvrir dans Google Agenda",
+            dates_later: ["et 1 plus tard", "et {} plus tard"],
+            dates_count: "{} dates",
+            dates_all: ["Tout choisir", "Ne rien choisir"],
+            dates_heard: "Ce qui a été dit",
+            dates_done: ["Ouverte dans Google Agenda", "Enregistrée dans {}"],
+            dates_google: [
+                "Ouvrir dans Google Agenda",
+                "Ouvrir 1 date dans Google Agenda",
+                "Ouvrir {} dates dans Google Agenda",
+            ],
             dates_confidential_ask: "Cette réunion est confidentielle\u{a0}: ses échéances, avec la phrase où chacune a été dite, la personne concernée et le titre de la réunion, vont quitter cet ordinateur pour Google Agenda.",
-            dates_ics: "Enregistrer un fichier d’agenda (.ics)",
+            dates_ics: "Fichier d’agenda (.ics)",
             dates_saved: "Enregistré dans {}.",
             minutes_format: "Format «\u{a0}{}\u{a0}»",
             on_computer: "sur cet ordinateur",
-            minutes_other_version: "Compte rendu fait sur l’autre version",
+            minutes_other_version: "Le compte rendu a été fait sur une autre version de la transcription.",
             make_minutes: "Rédiger le compte rendu",
             make_minutes_with: "Rédiger le compte rendu avec {}",
             section_empty: "Rien de noté",
@@ -485,8 +566,20 @@ pub fn window(language: Language) -> Window {
             step_next: "ensuite",
             transcript_stopped: "Transcription arrêtée. Vous pouvez la relancer, avec un autre modèle si besoin.",
             minutes_stopped: "Compte rendu arrêté. Vous pouvez le relancer, avec un autre modèle si besoin.",
-            corrected_since: "La transcription a été corrigée depuis la rédaction de ce compte rendu.",
-            redo_corrections: "Refaire le compte rendu avec les corrections",
+            step_todo: "à faire",
+            step_stale: "à refaire",
+            step_failed: "échec",
+            step_off: "coupées dans les Réglages",
+            step_alone: "personne à distinguer",
+            steps_named: "Étapes de la réunion",
+            steps_ready: "Tout est à jour.",
+            corrected_since: "La transcription a été corrigée après le compte rendu.",
+            voices_other_version: "Les voix ont été distinguées sur une autre version de la transcription.",
+            both_other_version: "Les voix et le compte rendu ont été faits sur une autre version de la transcription.",
+            voices_not_told: "Les voix n’ont pas pu être distinguées. La transcription n’a pas changé.",
+            step_again: "Refaire",
+            step_again_named: ["Refaire les voix", "Refaire le compte rendu"],
+            voices_try_again: "Réessayer les voix",
             minutes_not_copied: "Impossible de copier le compte rendu.",
             confidential_engine_missing: "Il manque le moteur de rédaction\u{a0}: le compte rendu attendra.",
             after_offer: "Modifier ce qui se passe après un enregistrement",

@@ -524,6 +524,41 @@ fn the_list_shipped_says_the_memory_each_local_model_needs_and_the_first_start_f
     assert_eq!(registry::recommended(here, u64::MAX).id, recommended.last().unwrap().id);
 }
 
+/// D242: the computers sold with 8, 12, 16, 24 and 32 GB, as makers count them and as a system reports them, in powers
+/// of two: the smallest model recommended, the middle one up to 24 GB, the largest; one more is the person's own choice,
+/// never recommended. By the rank of their files' sizes: no test names a model of the list (D241), and a wrong `memory`
+/// does not move the rank it is judged by.
+#[test]
+fn the_list_shipped_recommends_by_the_memory_of_the_computers_sold() {
+    let places = registry::minutes(registry::SHIPPED).unwrap();
+    let here = places.iter().find(|place| place.place == "here").unwrap();
+    let (mut ranked, chosen): (Vec<_>, Vec<_>) = here.models.iter().partition(|model| model.recommended);
+    ranked.sort_by_key(|model| model.local.as_ref().unwrap().published.bytes);
+    assert_eq!(chosen.len(), 1, "{chosen:?}");
+    assert_eq!(ranked.len(), 3, "{ranked:?}");
+    for (sold, rank) in [(8, 0), (12, 1), (16, 1), (24, 1), (32, 2)] {
+        for memory in [sold * 1_000_000_000, sold << 30] {
+            assert_eq!(registry::recommended(here, memory).id, ranked[rank].id, "{sold} GB, {memory} bytes");
+        }
+    }
+}
+
+/// D242: a file its publisher replaces on `main` would no longer be the one the list's sum is of.
+#[test]
+fn the_list_shipped_names_the_revision_of_each_local_minutes_model() {
+    let list = registry::shipped();
+    let unnamed: Vec<_> = list.places[0]
+        .models
+        .iter()
+        .map(|model| list.named(&model.id).unwrap().published.address)
+        .filter(|address| {
+            let revision = address.split_once("/resolve/").and_then(|(_, rest)| rest.split('/').next());
+            !revision.is_some_and(|named| named.len() == 40 && named.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        })
+        .collect();
+    assert!(unnamed.is_empty(), "no revision named: {unnamed:#?}");
+}
+
 #[test]
 fn this_computer_says_its_memory() {
     let memory = registry::this_computer_memory().expect("the system reports the memory it has");

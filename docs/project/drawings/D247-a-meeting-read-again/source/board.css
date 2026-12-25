@@ -1,0 +1,66 @@
+/* D247's drawing: the new parts alone, in the design system's roles and scales. */
+/* The head keeps its height whichever the title: the button and Kitokey's mark share the date's line. */
+.meeting-head .named .on { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-2); min-height: 24px; }
+.meeting-head .named .on .guessed { margin: 0; }
+#title-propose { min-height: 24px; height: 24px; padding: 0 var(--sp-1); color: var(--color-accent); }
+#title-propose.icon-button { width: 24px; min-width: 24px; padding: 0; }
+#title-propose[aria-disabled="true"] { opacity: 1; color: var(--color-text-soft); }
+#title-propose:hover svg { animation: d247-wink var(--d-picture) var(--ease-spring); }
+@keyframes d247-wink { 40% { transform: rotate(18deg) scale(1.18); } }
+.title-arrives .rename { animation: d247-title 320ms var(--ease-out); }
+@keyframes d247-title { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { #title-propose:hover svg, .title-arrives .rename { animation: none; } }
+
+.voices-number { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: var(--sp-2); }
+.voices-number legend { padding: 0; margin-bottom: var(--sp-2); font-weight: 600; }
+.voices-number .says { margin: 0; }
+.voices-number-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.voices-number .seg > label { min-width: 48px; min-height: 36px; justify-content: center; }
+.voices-number .seg > label > svg { display: none; }
+#redo-voices-exact { width: 80px; min-height: 40px; }
+#redo-voices-exact.is-off { visibility: hidden; }
+.dialog.redo-dialog.is-short { width: min(480px, calc(100vw - 32px)); }
+.redo-dialog .note.warn:empty { display: none; }
+
+.names-card.is-said { min-height: 66px; box-sizing: border-box; }
+.meeting-title:has(#title-propose) { min-width: min-content; }
+.meeting-title:has(#title-propose) .on { flex-wrap: nowrap; white-space: nowrap; }
+.name-rows { list-style: none; margin: var(--sp-3) 0 0; padding: 0; }
+.name-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 312px; align-items: center; gap: var(--sp-2) var(--sp-4); min-height: 84px; box-sizing: border-box; padding: var(--sp-3) 0; border-top: 1px solid var(--color-divider); }
+.name-who { display: grid; gap: 2px; }
+.name-who .says { font-size: var(--fs-small); }
+.name-proof { display: flex; align-items: baseline; gap: var(--sp-3); min-width: 0; }
+.name-proof .line-time { flex: 0 0 52px; text-align: end; }
+.name-proof blockquote { margin: 0; min-width: 0; }
+.name-proof p { margin: 0; }
+.name-none { grid-column: 2 / -1; margin: 0; }
+.name-does { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); min-width: 0; min-height: 32px; }
+.name-does input { flex: 1 1 96px; width: 96px; min-height: 32px; }
+.name-does input, #redo-voices-exact { box-sizing: border-box; padding: 0 var(--sp-2); border: 1px solid var(--color-edge); border-radius: var(--r-md); background: var(--color-surface); color: var(--color-text); font: inherit; }
+.name-does .is-it { min-height: 32px; height: 32px; max-width: 150px; }
+.name-does .is-it span { overflow: hidden; text-overflow: ellipsis; }
+.name-done { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--color-text-soft); }
+.name-done b { color: var(--color-text); }
+.name-done svg { width: 16px; height: 16px; fill: none; stroke: var(--color-success); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 1279px) {
+  .name-row { grid-template-columns: 84px minmax(0, 1fr); }
+  .name-does { grid-column: 2; justify-content: flex-start; }
+}
+@media (max-width: 559px) {
+  .name-row { grid-template-columns: minmax(0, 1fr); }
+  .name-does, .name-none { grid-column: 1; }
+  .name-who { display: flex; align-items: baseline; gap: var(--sp-2); }
+  .name-does input { flex: 1 1 80px; width: 80px; }
+}
+
+.drawn .player .speeds { margin-inline-start: auto; flex-wrap: nowrap; }
+.speeds > label { padding: 0 var(--sp-2); min-width: 40px; justify-content: center; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.speeds > label > svg { display: none; }
+.lines .at, .lines button.at { text-align: end; }
+
+/* The dates' window: who, in quiet text after what; its « Fermer » said beside the button, on the heading's own line, never over the sentence under it. */
+.dates-who { color: var(--color-text-soft); }
+.check-head .tipped > .tooltip { inset: 0 100% 0 auto; height: max-content; margin-block: auto; border-top: 0; border-inline-end: var(--sp-1) solid transparent; }
+@media (max-width: 479px) { .voices-number .seg > label { min-width: 40px; padding-inline: var(--sp-1); box-sizing: border-box; } .voices-number-line { gap: var(--sp-2); } #redo-voices-exact { width: 72px; } }
+/* An empty state box takes no line: it wrapped alone at 420 px under a longer title, 4 px more. */
+.meeting-title > .holds:not(:has(> :not([hidden]))) { display: none; }

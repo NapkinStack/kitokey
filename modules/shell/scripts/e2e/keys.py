@@ -36,11 +36,11 @@ KEY_MARK = ("window.__ce ??= 0; for (const e of document.querySelectorAll(argume
 # event, bounded (tests.md §5); a stop a header keeps covering still fails. What was seen goes with it:
 # its box, the window's height, what was on top at its centre.
 # A radio's ring is read on the box that draws it — `.choice`, an engine or option card, a kind's tile (D157, S4: one
-# ring per focus, the radio drawing none of its own) —, its focus and its rest compared there; any other control, a
+# ring per focus, the radio drawing none of its own), a setting's list on its pill (D162) —, its focus and its rest compared there; any other control, a
 # card's « Détails » too, on itself.
 KEY_STOP = (
     "const done = arguments[arguments.length - 1];"
-    "const e = document.activeElement, n = e.closest('.choice') ?? ((e.type === 'radio' && e.closest('.engine-card, .option-card, .kinds .tile, .seg')) || e);"
+    "const e = document.activeElement, n = e.closest('.choice') ?? ((e.type === 'radio' && e.closest('.engine-card, .option-card, .kinds .tile, .seg')) || (e.matches('select') && e.closest('.setting')) || e);"
     "if (e !== document.body && !e.dataset.ce) e.dataset.ce = 'late ' + String(++window.__ce);"
     "const mine = (h) => !!h && (h === e || n.contains(h) || h.contains(e) || [...(e.labels ?? [])].some((l) => l.contains(h)));"
     "const bounds = () => { const r = n.getBoundingClientRect(); return [r, Math.max(r.left, 0) + 1, Math.min(r.right, innerWidth) - 1,"

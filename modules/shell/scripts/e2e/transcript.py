@@ -19,6 +19,13 @@ from e2e.standins import BY_OWN_ENGINE, LLM_MODEL, WORK, own_engine
 from e2e.window import Window, asking_less_motion, session, wait_for
 
 
+
+# The row of steps at rest (D263): its sentence, and the button beside the summary, its word and its whole name; none, null.
+ROW_SAYS = ("const m = document.getElementById('making'); if (!m?.getClientRects().length) return null;"
+            " const a = document.getElementById('step-again-minutes');"
+            " return [document.getElementById('making-step').textContent, a?.textContent ?? null, a?.getAttribute('aria-label') ?? null];")
+
+
 def word_after_a_gap(now: dt.datetime) -> None:
     """AT. A track with a gap: a line clicked after it plays that line, by the clock's next point (D71)."""
     print("AT. after a gap in a track, a line clicked plays its own second; the track as it was (D71)")
@@ -385,7 +392,7 @@ def transcript_corrected(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit"), 10)
         check("complete, each line has its pencil, named by the line's time", browser.execute_script(pencils) == 2
               and browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1].get_attribute("aria-label") == "Corriger la ligne à 00:01")
-        check("before any correction, the minutes say nothing of one", not browser.find_elements(By.ID, "corrected-since"))
+        check("before any correction, the minutes say nothing of one", browser.execute_script(ROW_SAYS) is None)
         # By the keyboard alone: Tab from the first line's time — the line's own stop, #1409 — reaches its pencil;
         # Enter opens the field. Its tab first, under 1400 px (D121 4b).
         show_tab(browser, "transcript")
@@ -481,12 +488,12 @@ def transcript_corrected(now: dt.datetime) -> None:
         browser.execute_script("location.hash = '#/'")
         wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 5)
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
-        offered = wait_for(browser, lambda b: b.find_elements(By.ID, "corrected-since"), 10)
+        offered = wait_for(browser, lambda b: b.execute_script(ROW_SAYS), 10)
         # The transcript's tab, chosen to correct, is kept: the summary's chosen to read it (D121 4b).
         show_tab(browser, "minutes")
-        check("the minutes written before it say the transcript was corrected since, and offer « Refaire le compte rendu avec les corrections »",
-              offered and "corrigée depuis la rédaction de ce compte rendu" in browser.find_element(By.ID, "corrected-since").text
-              and browser.find_element(By.ID, "redo-corrections").text == "Refaire le compte rendu avec les corrections")
+        got = browser.execute_script(ROW_SAYS)
+        check("the minutes written before it: the row says the transcript was corrected since, « Refaire » beside the summary (D263)",
+              offered and got == ["La transcription a été corrigée après le compte rendu.", "Refaire", "Refaire le compte rendu"], got)
         time.sleep(2)
         check("nothing is made again without that click", (heard / "minutes.md").read_text() == minutes)
         # « Refaire la transcription » of a corrected transcript says its corrections will not be kept (D121: its dialog).
@@ -500,11 +507,11 @@ def transcript_corrected(now: dt.datetime) -> None:
         browser.execute_script("location.hash = '#/'")
         wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 5)
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
-        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-corrections"), 10)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "step-again-minutes"), 10)
         # While they are written, no line is corrected: they read the transcript before.
         (WORK / "slow-minutes").touch()
         try:
-            press(browser, "redo-corrections")
+            press(browser, "step-again-minutes")
             writing = wait_for(browser, lambda b: b.execute_script(
                 "return window.__TAURI__.core.invoke('makings').then(m => m.minutes?.name === arguments[0])", heard.name), 5)
             asked = browser.execute_script(
@@ -516,7 +523,7 @@ def transcript_corrected(now: dt.datetime) -> None:
         finally:
             (WORK / "slow-minutes").unlink()
         remade = wait_for(browser, lambda b: (heard / "minutes.md").read_text() != minutes, 10)
-        check("« Refaire le compte rendu avec les corrections »: the minutes made again by whoever the settings name, from the corrected transcript",
+        check("« Refaire » beside a corrected transcript's summary: the minutes made again by whoever the settings name, from the corrected transcript",
               remade and "model: mistral" in (heard / "minutes.md").read_text(), (heard / "minutes.md").read_text()[:200])
         # Asked while the transcript is made again: refused — one writer at a time.
         (WORK / "slow-hearing").touch()
@@ -544,7 +551,7 @@ def transcript_corrected(now: dt.datetime) -> None:
 
 
 def corrections_gated(now: dt.datetime) -> None:
-    """AG. « Refaire le compte rendu avec les corrections » through Refaire…'s own gate (D62): a service not agreed to
+    """AG. « Refaire » beside a corrected transcript's summary through Refaire…'s own gate (D62): a service not agreed to
     asks first, in the pane (D61); a meeting said confidential is made here (D60)."""
     print("AG. the minutes made again with the corrections: the agreement asked in the pane, a confidential meeting made here (D62, D61)")
     meetings = WORK / "gated"
@@ -568,24 +575,24 @@ def corrections_gated(now: dt.datetime) -> None:
     args = WORK / "summary-args"
     # The page of the meeting asked for, its own button: until `opened` answers, the page before
     # stays in the pane, with a button of the same name that acts on the meeting it shows.
-    its_page = lambda name: lambda b: b.find_elements(By.ID, "redo-corrections") and b.execute_script("return document.getElementById('minutes-state')?.dataset.name") == name
+    its_page = lambda name: lambda b: b.find_elements(By.ID, "step-again-minutes") and b.execute_script("return document.getElementById('minutes-state')?.dataset.name") == name
     with Window(meetings, "fr_FR.UTF-8", online, env=own_engine(WORK / "data-gated")) as browser:
         browser.set_window_size(1100, 800)
         args.unlink(missing_ok=True)
         browser.execute_script(f"location.hash = '#/meeting/{opened.name}'")
         wait_for(browser, its_page(opened.name), 10)
-        press(browser, "redo-corrections")
+        press(browser, "step-again-minutes")
         asked = wait_for(browser, lambda b: b.execute_script("return location.hash") == f"#/agree/{opened.name}"
                          and b.find_elements(By.ID, "agree-send"), 10)
         time.sleep(2)
-        check("a service not agreed to: « Refaire le compte rendu avec les corrections » asks first, as Refaire… does — the step not started, two seconds on",
+        check("a service not agreed to: « Refaire » beside a corrected transcript's summary asks first, as Refaire… does — the step not started, two seconds on",
               asked and not args.exists() and (opened / "minutes.md").read_text() == minutes, browser.execute_script("return location.hash"))
         check("the agreement opens in the pane, the sidebar kept beside it (D61)", browser.execute_script(
             "return document.getElementById('pane').contains(document.getElementById('agree'))")
               and browser.find_element(By.ID, "agree").is_displayed() and browser.find_element(By.ID, "sidebar").is_displayed())
         browser.execute_script(f"location.hash = '#/meeting/{secret.name}'")
-        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-corrections"), 10)
-        press(browser, "redo-corrections")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "step-again-minutes"), 10)
+        press(browser, "step-again-minutes")
         # Made by Kitokey's own engine on this computer, its model named in the minutes (the played step names no provider then).
         made = wait_for(browser, lambda b: front(secret, "model") == LLM_MODEL, 20)
         check("a meeting said confidential: made here, by Kitokey's own engine, no agreement asked (D219)",

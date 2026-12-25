@@ -8,7 +8,9 @@ use std::{
     time::Duration,
 };
 
-use common::{MINUTES, answering, answering_natively, answering_natively_having_read, ollama, played, provider};
+use common::{
+    HERE, MINUTES, ONLINE, answering, answering_natively, answering_natively_having_read, ollama, ollama_showing, played, provider,
+};
 use kitokey_summary::{Refused, provider::Provider};
 
 fn asking(address: &str, key: Option<&str>) -> Result<String, Refused> {
@@ -284,10 +286,84 @@ fn a_provider_that_is_not_ollama_is_asked_on_the_openai_route() {
 }
 
 #[test]
-fn a_provider_given_a_key_is_never_asked_what_it_is() {
-    let (address, received) = ollama(vec![("200 OK", answering("text", "stop"))]);
+fn an_ollama_here_given_a_key_says_where_its_model_runs_and_is_asked_on_the_openai_route() {
+    let (address, received) = ollama_showing(("200 OK", HERE), vec![("200 OK", answering("text", "stop"))]);
     assert_eq!(asking(&address, Some("a-key-for-the-test")).unwrap(), "text");
-    assert!(received.recv().unwrap().0.starts_with("POST /v1/chat/completions "));
+    let heads: Vec<String> = received.try_iter().map(|(head, _)| head).collect();
+    let routes: Vec<&str> = heads.iter().map(|head| head.split(" HTTP").next().unwrap()).collect();
+    assert_eq!(routes, ["GET /api/version", "POST /api/show", "POST /v1/chat/completions"]);
+    // The key goes with the request alone.
+    let keyed = |head: &String| head.to_lowercase().contains("a-key-for-the-test");
+    assert_eq!(heads.iter().map(keyed).collect::<Vec<_>>(), [false, false, true]);
+}
+
+/// A model Ollama computes online, at an address of this computer: the minutes would say `local` of a meeting that left
+/// it. What Ollama 0.40.25 says of one it was never given holds neither `remote_model` nor `remote_host` (read
+/// 2026-12-24): only a model said to be here, by the format of its file, is asked.
+#[test]
+fn a_model_ollama_does_not_run_here_is_refused_and_hears_nothing_of_the_request() {
+    for (show, code, said) in [
+        (("200 OK", ONLINE), "settings.invalid", "computed online"),
+        // Either field alone, whatever the rest says.
+        (
+            ("200 OK", r#"{"remote_host":"https://ollama.com:443","details":{"format":"gguf"}}"#),
+            "settings.invalid",
+            "computed online",
+        ),
+        (
+            ("200 OK", r#"{"remote_model":"gpt-oss:120b","details":{"format":"gguf"}}"#),
+            "settings.invalid",
+            "computed online",
+        ),
+        (
+            (
+                "200 OK",
+                r#"{"details":{"parent_model":"gpt-oss:120b","format":"","family":"gptoss"},"model_info":{}}"#,
+            ),
+            "settings.invalid",
+            "its own address",
+        ),
+        (("200 OK", r#"{"model_info":{}}"#), "settings.invalid", "its own address"),
+        // It did not say: not known to be here, not sent.
+        (("200 OK", "<html>"), "provider.failed", "did not say where this model runs"),
+        (
+            ("502 Bad Gateway", r#"{"error":"no network"}"#),
+            "provider.failed",
+            "did not say where this model runs",
+        ),
+        (("502 Bad Gateway", HERE), "provider.failed", "did not say where this model runs"),
+        (
+            ("404 Not Found", r#"{"error":"model 'a-model:latest' not found"}"#),
+            "provider.unknown_model",
+            "does not know this model",
+        ),
+    ] {
+        for key in [None, Some("a-key-for-the-test")] {
+            let (address, received) = ollama_showing(show, vec![("200 OK", answering_natively("text", "stop"))]);
+            let refused = asking(&address, key).unwrap_err();
+            assert_eq!(refused.1, Some(code), "{show:?}: {}", refused.0);
+            assert!(refused.0.contains(said), "{show:?}: {}", refused.0);
+            let asked: Vec<(String, String)> = received.try_iter().collect();
+            assert_eq!(asked.len(), 2, "{asked:?}");
+            assert!(
+                asked[0].0.starts_with("GET /api/version ") && asked[1].0.starts_with("POST /api/show "),
+                "{asked:?}"
+            );
+            assert_eq!(asked[1].1, r#"{"model":"a-model"}"#);
+        }
+    }
+}
+
+#[test]
+fn a_model_ollama_runs_here_is_asked_empty_remote_fields_or_none() {
+    for show in [
+        HERE,
+        r#"{"remote_model":"","remote_host":"","details":{"format":"gguf"}}"#,
+        r#"{"remote_model":null,"details":{"format":"safetensors"}}"#,
+    ] {
+        let (address, _received) = ollama_showing(("200 OK", show), vec![("200 OK", answering_natively("text", "stop"))]);
+        assert_eq!(asking(&address, None).unwrap(), "text", "{show}");
+    }
 }
 
 #[test]
@@ -408,6 +484,16 @@ fn engine_by_hand(version: Option<&'static str>, alive: bool, pieces: Vec<(u64, 
                 }
                 reader.read_exact(&mut vec![0; length]).unwrap();
                 let out = reader.get_mut();
+                if first.starts_with("POST /api/show ") {
+                    let _ = out.write_all(
+                        format!(
+                            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{HERE}",
+                            HERE.len()
+                        )
+                        .as_bytes(),
+                    );
+                    return;
+                }
                 if first.starts_with("GET ") {
                     let (status, body) = match version.filter(|_| first.starts_with("GET /api/version ")) {
                         Some(version) => ("200 OK", version),

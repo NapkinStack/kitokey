@@ -246,6 +246,9 @@ struct Shell {
     /// The meetings whose voices step is on its way — its run not started yet —: said « next » on
     /// the page, never « done » (D232, #1770 F1).
     voices_coming: Mutex<std::collections::HashSet<PathBuf>>,
+    /// The meetings a gesture asked the voices of before their files were here: told once they came, even when told on
+    /// another transcript (D263).
+    voices_awaited: Mutex<std::collections::HashSet<PathBuf>>,
     /// The meetings the person said « On this computer » for after a service failed: theirs alone, until Kitokey quits (D239).
     voices_told_here: Mutex<std::collections::HashSet<PathBuf>>,
 }
@@ -643,6 +646,7 @@ fn main() {
                 llm: llm::Engine::new(llm_launch()),
                 voices: telling::Steps::new(program(telling::PROGRAM, "KITOKEY_VOICES")),
                 voices_coming: Mutex::default(),
+                voices_awaited: Mutex::default(),
                 voices_told_here: Mutex::default(),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
@@ -905,21 +909,6 @@ impl Versions {
         };
         !self.on(*minutes, *shown) && self.transcripts.iter().skip(1).any(|(_, kept)| self.on(*minutes, *kept))
     }
-}
-
-/// Minutes asked while others were being written, as they were asked.
-struct Queued {
-    folder: PathBuf,
-    agreed: Option<String>,
-    chosen: Option<(String, String)>,
-    /// Its own token, from the line to its end (D92).
-    cancel: Cancel,
-}
-
-/// Minutes made again with a model, asked before the user agreed to send them.
-struct AskedAgain {
-    choice: (String, String),
-    named: Option<(String, String)>,
 }
 
 /// Seconds since 1970, by the system's clock.

@@ -12,7 +12,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import TOKEN_COLOUR, axe_violations, shot, shot_themed
-from e2e.page import TOAST_WATCH, open_details, press, said_in_place, show_tab, toast_now, toast_said
+from e2e.page import TOAST_WATCH, press, said_in_place, show_tab, toast_now, toast_said
 from e2e.report import LINES, check, lines_seen
 from e2e.standins import WORK, own_engine
 from e2e.window import Window, playable, session, stop_from_small, wait_for
@@ -771,7 +771,6 @@ def minutes_beside_transcript(now) -> None:
             ["copy-minutes", "", "Copier le compte rendu", "Copier le compte rendu Ctrl+Maj+C", True],
             ["copy-transcript", "", "Copier la transcription", "Copier la transcription", True]], actions)
         # D89, board 4: the meeting's settings in one row of 32 px controls, in « Détails » (D121 4b); the context opened from it.
-        open_details(browser)
         row = browser.execute_script(
             "const r = document.querySelector('#meeting .settings-row'); if (!r) return null;"
             " return [...r.children].map(e => [e.id || e.querySelector('select, input')?.id, Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().height)])")

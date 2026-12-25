@@ -317,8 +317,8 @@ def dates_mentioned(now: dt.datetime) -> None:
     browsed.unlink(missing_ok=True)
     panel = ("const d = document.getElementById('dates'); if (!d || !d.open) return null;"
              " return {day: document.getElementById('dates-day').value, text: d.textContent,"
-             " items: [...d.querySelectorAll('.dates-item')].map(i => [i.querySelector('.dates-when').textContent,"
-             " i.querySelector('.dates-what').textContent.replace(i.querySelector('.dates-when').textContent, ''),"
+             " items: [...d.querySelectorAll('.dates-item')].map(i => [i.querySelector('.dates-when').textContent.replace(/, $/, ''),"
+             " [i.querySelector('.dates-text > b'), i.querySelector('.person > span')].filter(Boolean).map(e => e.textContent).join(' — '),"
              " i.querySelector('.dates-passage')?.textContent ?? null, i.querySelector('input').checked]),"
              " google: [document.getElementById('dates-google').hidden, document.getElementById('dates-google').disabled]}")
     offered = "const b = document.getElementById('dates-open'); return b ? !b.hidden : false"
@@ -363,13 +363,16 @@ def dates_mentioned(now: dt.datetime) -> None:
             check(f"{language}: the day changed to Friday the 27th, read again: « jeudi » the next Thursday", moved, browser.execute_script(panel))
             check(f"{language}: nothing handed to the browser before a tick and a destination", not browsed.exists(), browsed.exists())
             browser.execute_script("document.querySelector('#dates .dates-item input').click()")
-            dialog_rounded(browser, "dates", ["dates-close", "dates-day", "checkbox 1", "checkbox 2", "dates-ics", "dates-google"], f"{language}: « {opens} », a date ticked")
+            dialog_rounded(browser, "dates", ["dates-close", "dates-day", "dates-all", "dates-box-0", "SUMMARY 1", "dates-box-1", "SUMMARY 2", "dates-ics", "dates-google"], f"{language}: « {opens} », a date ticked")
             press(browser, "dates-google")
             handed = wait_for(browser, lambda b: browsed.exists() and browsed.read_text().strip() != "", 5)
             address = browsed.read_text().strip() if browsed.exists() else ""
             check(f"{language}: the ticked date alone handed to the browser: Google Calendar's screen, all day from the 3rd to the 4th",
                   handed and address.count("\n") == 0 and address.startswith("https://calendar.google.com/calendar/render?action=TEMPLATE&text=Envoyer%20le%20devis%20%E2%80%94%20In%C3%A8s&dates=20261203/20261204&details="), address)
-            # The same tick saved as an .ics (D117's writer): the dialog stood in, the program given the ticked date alone.
+            # The same date saved as an .ics (D117's writer), ticked again — opened, its tick is off (D264) —: the dialog stood in, the
+            # program given the ticked date alone.
+            wait_for(browser, lambda b: b.execute_script("return document.querySelector('#dates .dates-item input')?.checked === false"), 5)
+            browser.execute_script("document.querySelector('#dates .dates-item input').click()")
             ics = WORK / f"dates-{language[:2]}.ics"
             ics.unlink(missing_ok=True)
             for kept in ("export-args", "export-input"):
@@ -416,13 +419,13 @@ def dates_mentioned(now: dt.datetime) -> None:
             # later, its transcript too and its audio gone, another action's event is never that one, and each date is
             # still read against the recording's day (#1860).
             def saved_whole(first: str) -> tuple[dict, list]:
-                """The meeting's page opened again, every date ticked and saved: the panel read, the dates the program was given."""
+                """The meeting's page opened again, an action of the summary meant on its panel, every date ticked and saved: the panel read, the dates the program was given."""
                 browser.execute_script("location.hash = '#/'")
                 wait_for(browser, lambda b: not b.find_elements(By.ID, "dates-open"), 5)
                 browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
                 wait_for(browser, lambda b: b.execute_script(offered), 10)
                 press(browser, "dates-open")
-                wait_for(browser, lambda b: ((b.execute_script(panel) or {}).get("items") or [[None, ""]])[0][1].startswith(first), 5)
+                wait_for(browser, lambda b: any(item[1].startswith(first) for item in (b.execute_script(panel) or {}).get("items") or []), 5)
                 read = browser.execute_script(panel) or {}
                 (WORK / "export-input").unlink(missing_ok=True)
                 browser.execute_script("for (const box of document.querySelectorAll('#dates .dates-item input')) box.click()")
@@ -438,11 +441,11 @@ def dates_mentioned(now: dt.datetime) -> None:
             (folder / "local.wav").write_bytes(audio)
             check(f"{language}: the same summary saved twice, the same events; made again a week later, no event takes another action's identity (#1860)",
                   given.get("dates") and [d["id"] for d in same[:1]] == [given["dates"][0]["id"]] and [d["what"] for d in same] == ["Envoyer le devis", "Rappeler Jiří"]
-                  and [d["what"] for d in again] == ["Relire le contrat", "Envoyer le devis"]
+                  and [d["what"] for d in again] == ["Envoyer le devis", "Relire le contrat"]
                   and not {d["id"] for d in same} & {d["id"] for d in again}, [given.get("dates"), same, again])
             check(f"{language}: the summary and the transcript made again a week later, the audio gone: the dates still read against the recording's day, "
                   "« mardi prochain » said on a Tuesday the next one (#1860)",
-                  read.get("day") == "2026-11-24" and [d["date"] for d in again] == ["2026-12-01", "2026-11-26"], [read, again])
+                  read.get("day") == "2026-11-24" and [d["date"] for d in again] == ["2026-11-26", "2026-12-01"], [read, again])
             # A meeting whose actions name no date: nothing offered.
             browser.execute_script(f"location.hash = '#/meeting/{none.name}'")
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .minutes table.actions"), 10)
@@ -483,8 +486,8 @@ def dates_mentioned(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.execute_script(ask), 5)
             press(browser, "dates-confirm")
             opened = wait_for(browser, lambda b: lines() == before + 1, 5)
-            check(f"{language}: « Ouvrir »: the ticked date alone handed to Google Calendar, the focus back on the button",
-                  opened and browser.execute_script("return document.activeElement.id") == "dates-google",
+            check(f"{language}: « Ouvrir »: the ticked date alone handed to Google Calendar, said on its card, the focus on the cards, the button waiting again (D264)",
+                  opened and browser.execute_script("return document.activeElement.id") == "dates-box-0",
                   [lines(), before, browser.execute_script("return document.activeElement.id")])
             # Unconfirmed, whether the page says nothing or says no: refused by the shell.
             refused = [browser.execute_async_script(

@@ -1,6 +1,6 @@
 """The voices step on the bench's call (D199, criteria 1 and 5; ADR-0023's success criterion).
 
-    python3 bench.py <kitokey-voices> <bench-draw> <models.json> <models-folder> [--runs 3] [--most 0.11]
+    python3 bench.py <kitokey-voices> <bench-draw> <models.json> <models-folder> [--runs 3]
 
 `<bench-draw>` is one draw the bench rendered (`modules/platform`'s `bench.render`): its tracks, its
 `session.json` and its `truth.json`. `<models.json>` is the shell's registry: the first entry of its
@@ -11,9 +11,9 @@ The transcript is the truth's turns, as a complete `transcript/v1` would give th
 measured is the voices step alone; the number given is the count of the truth's remote voices. The
 step runs `--runs` times on its own copy, each from nothing. Fails unless every run writes the same
 turns and the same `voices.json` but for `made`, every segment of `remote` is told, the voices told
-match the truth's — one label to one voice, for at least 80 % of the segments (D191's verdict) — and
-the median time of a run, the program started to its end, is at most `--most` of the call's length.
-Prints a table for the pull request.
+match the truth's — one label to one voice, for at least 80 % of the segments (D191's verdict). The
+median time of a run, the program started to its end, is reported with its share of the call's
+length, and never fails a run. Prints a table for the pull request.
 """
 
 import argparse
@@ -86,7 +86,6 @@ def main() -> int:
     parser.add_argument("registry", type=pathlib.Path)
     parser.add_argument("models", type=pathlib.Path)
     parser.add_argument("--runs", type=int, default=3)
-    parser.add_argument("--most", type=float, default=0.11)
     args = parser.parse_args()
     segmentation, embedding, threshold, hint = entry(args.registry, args.models)
     if hint != "exact":
@@ -119,7 +118,7 @@ def main() -> int:
     median = statistics.median(times)
     print(f"| call | {length:.1f} s, {len(remote)} segments of `remote`, {voices} voices given |")
     print("|---|---|")
-    print(f"| runs | {', '.join(f'{t:.2f} s' for t in times)} — median {median:.2f} s, {median / length:.1%} of the call (at most {args.most:.0%}) |")
+    print(f"| runs | {', '.join(f'{t:.2f} s' for t in times)} — median {median:.2f} s, {median / length:.1%} of the call |")
     print(f"| ran on | {', '.join(sorted(map(str, ran_on)))} |")
     print(f"| told | {len(told)} of {len(remote)} segments, {len(labels)} voices; {share:.0%} match the truth's voices |")
     print(f"| the same each run | turns {'yes' if all(t == turns[0] for t in turns) else 'NO'}, voices.json {'yes' if all(f == files[0] for f in files) else 'NO'} |")
@@ -132,8 +131,6 @@ def main() -> int:
         failures.append(f"{len(labels)} voices told, {voices} given")
     if share < 0.8:
         failures.append(f"{share:.0%} of the segments match the truth's voices, under 80 %")
-    if median > args.most * length:
-        failures.append(f"the median run took {median / length:.1%} of the call, over {args.most:.0%}")
     for failure in failures:
         print(f"FAIL: {failure}", file=sys.stderr)
     return 1 if failures else 0

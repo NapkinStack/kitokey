@@ -182,17 +182,26 @@ fn an_abort_is_said_where_it_was_asked_not_in_the_systems_library() {
     ended(&seen, output.status, 6, 0xc000_0409);
 }
 
-/// Its panic was reported as it happened: the abort is no second error.
+/// Its panic was reported as it happened: neither Rust's last word nor the abort is a second error, in the same session too.
 #[test]
 fn a_panic_that_cannot_unwind_is_one_report_not_two() {
     let (folder, output) = provokes("panic");
     assert!(!output.status.success(), "{}", output.status);
     let reports = fs::read_to_string(folder.path().join("reports.json")).unwrap();
-    assert!(reports.contains(r#""panic""#) && !reports.contains(MARK), "{reports}");
+    assert_eq!(reports.matches(r#""panic""#).count(), 1, "{reports}");
+    assert!(reports.contains("errors_fault.rs:") && !reports.contains(MARK), "{reports}");
     let file = folder.path().join("running");
     let left = String::from_utf8_lossy(&fs::read(&file).unwrap()).into_owned();
-    assert!(left.contains("\nstopped "), "{left}");
-    assert_eq!(Run::begin(&file, "another", None).unwrap().1, None, "{left}");
+    // Windows ends an abort of Rust's at once: no handler is told of it.
+    assert_eq!(left.contains("\nstopped "), cfg!(unix), "{left}");
+    let session = left.lines().find_map(|line| line.strip_prefix("session "));
+    assert!(session.is_some(), "{left}");
+    // What Windows leaves, on each system.
+    let unsaid = left.split("\nstopped ").next().unwrap();
+    for left in [&left, unsaid] {
+        fs::write(&file, left).unwrap();
+        assert_eq!(Run::begin(&file, kitokey_shell::VERSION, session).unwrap().1, None, "{left}");
+    }
 }
 
 /// What watched before still has its turn: Rust's own word of a full stack, and the abort it ends in.

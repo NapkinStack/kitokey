@@ -122,9 +122,9 @@ pub fn window(language: Language) -> Window {
             report_settings: "Error reports",
             report_title: "Last report",
             report_kept: "{}. To copy if needed.",
-            report_none: "No problem in the last 14 days.",
+            report_none: "No problem seen.",
             report_see: "View the report",
-            report_says: "This is all that Kitokey noted. It holds no word, title or name from your meetings.",
+            report_says: "This is all that this report holds. No word, title or name from your meetings is in it.",
             report_heads: ["This computer", "The problem"],
             report_lines: [
                 "System: {}",
@@ -229,9 +229,9 @@ pub fn window(language: Language) -> Window {
             report_settings: "Rapports d’erreur",
             report_title: "Dernier rapport",
             report_kept: "{}. À copier si besoin.",
-            report_none: "Aucun problème ces 14 derniers jours.",
+            report_none: "Aucun problème constaté.",
             report_see: "Voir le rapport",
-            report_says: "C’est tout ce que Kitokey a noté. Il ne contient aucun mot, titre ou nom de vos réunions.",
+            report_says: "C’est tout ce que contient ce rapport. Aucun mot, titre ou nom de vos réunions n’y figure.",
             report_heads: ["Cet ordinateur", "Le problème"],
             report_lines: [
                 "Système\u{a0}: {}",

@@ -3,10 +3,11 @@
 use std::{
     io,
     path::{Path, PathBuf},
-    process::{ExitStatus, Output},
+    process::{ChildStderr, ExitStatus, Output},
     sync::{
         Arc, Mutex, MutexGuard,
         atomic::{AtomicU64, Ordering},
+        mpsc::{self, Receiver},
     },
     thread,
     time::{Duration, Instant},
@@ -188,6 +189,29 @@ impl Watch {
             place: None,
             graphics: None,
         })
+    }
+
+    /// Reads its error stream as it comes, so that it never fills: the lines that may be shown.
+    pub fn follows(&self, errors: Option<ChildStderr>) -> Receiver<String> {
+        let (heard, (tell, shown)) = (self.clone(), mpsc::channel());
+        if let Some(errors) = errors {
+            thread::spawn(move || {
+                for line in crate::recording::lines(errors).filter(|line| !heard.hears(line)) {
+                    let _ = tell.send(line);
+                }
+            });
+        }
+        shown
+    }
+
+    /// It ended, its error stream followed: a second at most for what is left of it, which a program it started may hold
+    /// open. What may be shown of it.
+    pub fn ended_saying(&self, status: ExitStatus, shown: &Receiver<String>) -> String {
+        let until = Instant::now() + Duration::from_secs(1);
+        let left = || until.saturating_duration_since(Instant::now());
+        let lines: Vec<String> = std::iter::from_fn(|| shown.recv_timeout(left()).ok()).collect();
+        self.ended(status);
+        lines.join("\n")
     }
 
     /// It ended, `errors` its whole error stream: what a person or the log may be shown of it.

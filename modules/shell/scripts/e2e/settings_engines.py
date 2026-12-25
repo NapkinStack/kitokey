@@ -9,7 +9,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, rings_in, shot, shot_themed, tokens
-from e2e.page import choose, model_said, press, tab_for, technical
+from e2e.page import choose, model_said, press, technical
 from e2e.report import check
 from e2e.standins import LLM_MARKER, LLM_MODEL, WORK, own_engine
 from e2e.window import Window, session, stop_from_small, wait_for
@@ -20,8 +20,8 @@ VOICES_FILES = [entry["address"].rsplit("/", 1)[1] for entry in
 
 
 def disclosures_alike(now: dt.datetime) -> None:
-    """DS. D156, criterion 2 (design audit F5): every `details > summary` — « Détails de la réunion » on a
-    meeting's page, none in Settings since D223 — leads with the same disclosure glyph, Lucide's chevron, the browser's
+    """DS. D156, criterion 2 (design audit F5): every `details > summary` — none in Settings since D223, a
+    date's passage in « Agenda »'s panel (D264, EQ) — leads with the same disclosure glyph, Lucide's chevron, the browser's
     marker gone; Settings' sections 16 px apart in each tab (v5: `p-settings`, GNOME's boxed lists). In French."""
     print("DS. One disclosure glyph in Settings and on a meeting's page; Settings' sections 16 px apart (D156)")
     meetings = WORK / "disclosures"
@@ -53,11 +53,10 @@ def disclosures_alike(now: dt.datetime) -> None:
               and all(space == 16 for g in gaps for space in g[1]), gaps)
         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-details"), 10)
-        tab_for(browser, "meeting-details")
         on_page = browser.execute_script(summaries)
         seen = in_settings + on_page
-        check("no details > summary in Settings; « Détails de la réunion » leads with the one disclosure glyph, no marker of the browser's (D156)",
-              in_settings == [] and any(where == "meeting-details-summary" for where, *_ in on_page)
+        check("no details > summary in Settings; on a meeting's page each leads with the one disclosure glyph, no marker of the browser's (D156)",
+              in_settings == []
               and all(glyph == "glyph disclosure" and tag == "svg" and shown != "list-item" for _, glyph, tag, shown in seen), seen)
 
 

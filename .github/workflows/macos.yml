@@ -5,7 +5,8 @@ name: macOS
 # required check: macOS is not yet a system the project ships to (charter).
 #
 # Run on a pull request that changes a program or its package, on main, and on demand
-# (Actions → macOS → Run workflow). `check`: what compiles; `speech`: Apple's SpeechAnalyzer (D42),
+# (Actions → macOS → Run workflow). `check`: what compiles, and the errors provoked in the programs that
+# changed (D261, D267); `speech`: Apple's SpeechAnalyzer (D42),
 # only where transcription changed or on demand — elsewhere it rebuilt an unchanged program and
 # heard nothing, and asked for a second runner that went missing (#1569).
 # `check` is one job that checks, one after the other, the modules the change touches: GitHub's
@@ -111,6 +112,34 @@ jobs:
           if [ -n "$failed" ]; then
             echo "::error::cargo check failed on:$failed"; exit 1
           fi
+
+      # D267's first criterion: a native fault, provoked, is said in one line on this system too. On the
+      # runner `check` already has, where transcription changed or on demand. A file that plays no test fails.
+      - name: Native faults, provoked in both programs
+        if: ${{ !cancelled() && steps.touched.outputs.speech == 'true' }}
+        working-directory: modules/transcription
+        shell: bash
+        run: |
+          cargo test --locked --test fault | tee "$RUNNER_TEMP/faults.txt"
+          cd voices
+          bash scripts/fetch-sherpa-onnx.sh
+          cargo test --locked --test fault | tee -a "$RUNNER_TEMP/faults.txt"
+          [ "$(grep -c '^test result: ok\. [1-9]' "$RUNNER_TEMP/faults.txt")" = 2 ] ||
+            { echo "::error::a program's fault tests were not played"; exit 1; }
+
+      # D261's first criterion: the shell's errors, provoked, are reported on this system too. Where the shell
+      # changed or on demand. Every tests/errors_*.rs, those to come included; one that plays no test fails.
+      - name: Errors, provoked in the shell
+        if: ${{ !cancelled() && contains(steps.touched.outputs.modules, 'shell') }}
+        working-directory: modules/shell
+        shell: bash
+        run: |
+          cargo test --locked --no-fail-fast --test 'errors_*' | tee "$RUNNER_TEMP/errors.txt"
+          echo "::notice::errors_start.rs not played: it starts Kitokey with no display, and a Mac's runner has one"
+          files=$(ls tests/errors_*.rs | grep -cv '/errors_start\.rs$')
+          played=$(grep -c '^test result: ok\. [1-9]' "$RUNNER_TEMP/errors.txt" || true)
+          [ "$played" = "$files" ] ||
+            { echo "::error::$played of the $files files of errors were played"; exit 1; }
 
   # D42's second criterion: Apple's SpeechAnalyzer through kitokey-speech, heard on a French
   # sentence `say` speaks. A runner that offers no SpeechTranscriber or no French voice says it was

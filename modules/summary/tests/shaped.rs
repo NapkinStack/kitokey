@@ -50,6 +50,11 @@ fn written(folder: &Path, output: &Output) -> String {
     fs::read_to_string(folder.join("minutes.md")).unwrap()
 }
 
+/// The request the provider was sent, what Ollama is asked of itself before it aside.
+fn request(received: &std::sync::mpsc::Receiver<(String, String)>) -> (String, String) {
+    received.iter().find(|(head, _)| head.starts_with("POST ")).unwrap()
+}
+
 /// The body of the request the provider was sent, read as JSON.
 fn body(sent: (String, String)) -> Value {
     serde_json::from_str(&sent.1).unwrap()
@@ -98,8 +103,7 @@ fn an_ollama_is_asked_for_its_structures_sections_as_a_schema_and_its_json_is_wr
     });
     let (address, received) = ollama(vec![("200 OK", answering_natively(&answer.to_string(), "stop"))]);
     let minutes = written(folder.path(), &run(folder.path(), &address, None, Some("stand_up")));
-    let _version = received.recv().unwrap();
-    let (head, sent) = received.recv().unwrap();
+    let (head, sent) = request(&received);
     assert!(head.starts_with("POST /api/chat "), "{head}");
     let sent: Value = serde_json::from_str(&sent).unwrap();
     holds_the_sections(&sent["format"], &["progress", "blockers", "actions"]);
@@ -121,7 +125,7 @@ fn a_server_of_openais_form_on_this_computer_is_asked_by_response_format() {
     let folder = session();
     let (address, received) = provider("200 OK", answering(&general(), "stop"));
     let minutes = written(folder.path(), &run(folder.path(), &address, None, None));
-    let sent = body(received.recv().unwrap());
+    let sent = body(request(&received));
     let asked = &sent["response_format"];
     assert_eq!(asked["type"], "json_schema", "{sent}");
     assert_eq!(asked["json_schema"]["name"], "minutes", "{sent}");
@@ -145,10 +149,7 @@ fn an_engine_that_ignores_the_schema_and_answers_in_sections_is_still_written() 
         };
         let minutes = written(folder.path(), &run(folder.path(), &address, None, None));
         assert!(minutes.ends_with(MINUTES), "{minutes}");
-        if natively {
-            let _version = received.recv().unwrap();
-        }
-        let sent = body(received.recv().unwrap());
+        let sent = body(request(&received));
         assert!(sent.get("format").is_some() || sent.get("response_format").is_some(), "{sent}");
     }
 }
@@ -211,9 +212,8 @@ fn the_schema_is_sent_title_first_then_the_sections_in_their_structures_order() 
     let folder = session();
     let (address, received) = ollama(vec![("200 OK", answering_natively(MINUTES, "stop"))]);
     let _ = run(folder.path(), &address, None, Some("stand_up"));
-    let _version = received.recv().unwrap();
     // As it was written, its blanks aside: the order the engine reads. Said to be JSON.
-    let (head, sent) = received.recv().unwrap();
+    let (head, sent) = request(&received);
     assert!(head.to_lowercase().contains("\r\ncontent-type: application/json\r\n"), "{head}");
     let sent: String = sent.split_whitespace().collect();
     let format = &sent[sent.find("\"format\":").expect("a format")..];
@@ -255,8 +255,7 @@ fn an_engine_asked_with_no_key_answers_in_4096_tokens_at_most_and_a_qwen3_alone_
         let folder = session();
         let (address, received) = ollama(vec![("200 OK", answering_natively(MINUTES, "stop"))]);
         written(folder.path(), &run_model(folder.path(), &address, None, None, model));
-        let _version = received.recv().unwrap();
-        let options = body(received.recv().unwrap())["options"].clone();
+        let options = body(request(&received))["options"].clone();
         assert_eq!(options["num_predict"], 4096, "{model}: {options}");
         // The window sized to that answer: below the 16 384 tokens a free answer is given room for.
         assert!(options["num_ctx"].as_u64().unwrap() < 16_384, "{model}: {options}");
@@ -275,7 +274,7 @@ fn an_engine_asked_with_no_key_answers_in_4096_tokens_at_most_and_a_qwen3_alone_
         let folder = session();
         let (address, received) = provider("200 OK", answering(MINUTES, "stop"));
         written(folder.path(), &run_model(folder.path(), &address, None, None, model));
-        let sent = body(received.recv().unwrap());
+        let sent = body(request(&received));
         assert_eq!(sent["max_tokens"], 4096, "{model}: {sent}");
         assert_eq!(sent["stream"], true, "{model}: {sent}");
         if qwen { qwen_s(&sent) } else { none_of_qwen_s(&sent) }
@@ -323,8 +322,7 @@ fn ollama_that_read_only_what_its_smaller_window_keeps_is_refused() {
     let folder = session();
     let (address, received) = ollama(vec![("200 OK", answering_natively(MINUTES, "stop"))]);
     written(folder.path(), &run(folder.path(), &address, None, None));
-    let _version = received.recv().unwrap();
-    let window = body(received.recv().unwrap())["options"]["num_ctx"].as_u64().unwrap() as usize;
+    let window = body(request(&received))["options"]["num_ctx"].as_u64().unwrap() as usize;
     let folder = session();
     let kept = window - (window - 4) / 2;
     let (address, _received) = ollama(vec![("200 OK", answering_natively_having_read(MINUTES, "stop", kept))]);
@@ -344,7 +342,7 @@ fn an_engine_asked_with_no_key_is_asked_its_json_in_words_with_the_schema() {
         let folder = session();
         let (address, received) = provider("200 OK", answering(MINUTES, "stop"));
         let _ = run(folder.path(), &address, None, structure);
-        let sent = body(received.recv().unwrap());
+        let sent = body(request(&received));
         let asked = sent["messages"][0]["content"].as_str().unwrap();
         let schema = shape(structure.and_then(kitokey_summary::structure));
         let ids = if structure.is_some() {
@@ -424,7 +422,7 @@ fn an_engine_asked_with_no_key_is_asked_a_persons_format_and_a_structures_sectio
             .env_remove("KITOKEY_PROVIDER_KEY")
             .output()
             .unwrap();
-        let (_, sent) = received.recv().unwrap();
+        let (_, sent) = request(&received);
         let asked = serde_json::from_str::<Value>(&sent).unwrap()["messages"][0]["content"]
             .as_str()
             .unwrap()
@@ -463,7 +461,7 @@ fn an_engine_on_this_computer_asked_with_a_key_is_given_all_that_one_without_a_k
         assert!(minutes.ends_with(MINUTES) && !minutes.contains(&key), "{minutes}");
         // Cut, then whole: asked twice, the same way, the key sent each time.
         for _ in 0..2 {
-            let (head, sent) = received.recv().unwrap();
+            let (head, sent) = request(&received);
             assert!(head.to_lowercase().contains(&format!("authorization: bearer {key}")), "{head}");
             let sent: Value = serde_json::from_str(&sent).unwrap();
             holds_the_sections(
@@ -504,7 +502,7 @@ fn an_online_service_is_asked_as_before_and_its_cut_answer_is_not_asked_again() 
         minutes.contains("provider: \"api.example.com\"\n") && minutes.ends_with(MINUTES),
         "{minutes}"
     );
-    let (head, sent) = received.recv().unwrap();
+    let (head, sent) = request(&received);
     assert!(head.to_lowercase().contains("authorization: bearer a-key-for-the-test"), "{head}");
     let sent: Value = serde_json::from_str(&sent).unwrap();
     let mut fields: Vec<_> = sent.as_object().unwrap().keys().map(String::as_str).collect();

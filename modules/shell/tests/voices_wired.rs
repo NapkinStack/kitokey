@@ -145,6 +145,24 @@ fn the_voices_left_waiting_are_told_once_their_files_come_at_a_start_and_this_co
     );
 }
 
+/// D263: voices told on another transcript are told again as the files come only where a gesture asked for them before:
+/// their meeting's « Download », or a step that found no file. A download cancelled asks for nothing any more.
+#[test]
+fn voices_told_on_another_transcript_are_told_again_only_where_a_gesture_waits_for_the_files() {
+    let caught_up = body("voices_caught_up");
+    assert!(
+        caught_up.contains("telling::left_to_tell(&listed.folder,") && !caught_up.contains("telling::waits("),
+        "{caught_up}"
+    );
+    assert_eq!(callers("voices_awaited.lock().unwrap().insert("), ["voices_fetch", "voices_run"]);
+    assert_eq!(callers("voices_awaited.lock().unwrap().clear("), ["voices_cancel"]);
+    let run = body("voices_run");
+    assert!(
+        run.find("voices_here().is_none()").unwrap() < run.find("voices_awaited").unwrap(),
+        "{run}"
+    );
+}
+
 /// D239: a service saved forgets the gestures made before it, and starts nothing; its trial saves nothing.
 #[test]
 fn a_service_saved_forgets_the_gestures_made_before_and_sends_nothing_of_a_meeting() {
