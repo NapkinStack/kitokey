@@ -6,7 +6,7 @@ use std::{
     fs,
     path::Path,
     process::{Command, ExitStatus, Output},
-    sync::atomic::{AtomicBool, Ordering::SeqCst},
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst},
 };
 
 use kitokey_shell::errors::{
@@ -21,9 +21,19 @@ const PROGRAM: &str = if cfg!(windows) { "kitokey.exe" } else { "kitokey" };
 /// It stands for what a person says, held in the memory of the program that faults.
 const MARK: &str = "zirconium-perroquet";
 
-/// From here on the program is broken: a handler that takes memory ends it with this code.
+/// From here on the program is broken: a handler that takes memory ends it with this code, on any thread but the test
+/// harness's, which may still be settling to wait.
 static BROKEN: AtomicBool = AtomicBool::new(false);
 const TOOK_MEMORY: i32 = 77;
+
+/// The test harness's thread, the program's first to take memory: the test, and so the fault, is on another.
+static HARNESS: AtomicUsize = AtomicUsize::new(0);
+
+/// A number of the thread's own, had without taking memory.
+fn thread() -> usize {
+    thread_local!(static HERE: u8 = const { 0 });
+    HERE.with(|here| std::ptr::from_ref(here) as usize)
+}
 
 struct Watched;
 
@@ -33,7 +43,8 @@ static MEMORY: Watched = Watched;
 // SAFETY: the system's own allocator, but for a program that is ending.
 unsafe impl GlobalAlloc for Watched {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        if BROKEN.swap(false, SeqCst) {
+        let harness = HARNESS.compare_exchange(0, thread(), SeqCst, SeqCst).unwrap_or_else(|first| first);
+        if harness != thread() && BROKEN.swap(false, SeqCst) {
             std::process::exit(TOOK_MEMORY);
         }
         unsafe { System.alloc(layout) }
@@ -59,6 +70,7 @@ fn provoked() {
         _ => wrong_address,
     } as unsafe fn();
     fs::write(folder.join("function"), offset(function).to_string()).unwrap();
+    assert_ne!(HARNESS.load(SeqCst), thread(), "a fault on the harness's thread is not watched");
     BROKEN.store(true, SeqCst);
     match fault.as_str() {
         "memory" | "abort" | "stack" => unsafe { function() },
