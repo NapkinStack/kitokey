@@ -140,6 +140,23 @@ engine's graphics memory **11 GB or less** (Ollama: 9,967 MiB), the rpm grown by
 in the .deb on Ubuntu 24.04 and Debian 13. Windows and macOS measured, not bound, by the same date. Missed, this ADR is
 read again, Option 2 included.
 
+Read at 19-kitokey-ready-by-itself's closure, 2026-12-25: missed. Point by point, nothing measured anew:
+
+| Point | Read | State |
+|---|---|---|
+| The rpm from Copr installs, with no Ollama | 1.1.1, in clean containers of three Fedora releases ([run](https://github.com/NapkinStack/kitokey/actions/runs/51594526663)) | held |
+| The minutes in 9 minutes or less | 241 s and 214 s on 2026-12-22, on D226's bench: not the whole gesture from that rpm | held on the bench alone |
+| Graphics memory of 11 GB or less | 11.4 GB and 8.4 GB, the same two runs | **not held** in one run of two |
+| The rpm grown by 25 MB or less | 14.7 MB for 0.2.6, 40.5 MB for 1.0.0: 25.8 MB more, Kitokey's other changes included; the engine's own part was not measured before and after | **not held** as written |
+| The same gesture in the .deb, Ubuntu 24.04 and Debian 13 | on Ubuntu the package installs and its engine answers ([run](https://github.com/NapkinStack/kitokey/actions/runs/51820293616)); the model fetched and the minutes written: on neither | not measured |
+| Windows and macOS | no time, no memory | not measured |
+
+These figures are Qwen3-8B's, which left the list on 2026-12-23 (D242); none was taken with the models that replaced it.
+
+**Proposed to the decider**, who answers by approving or refusing the pull request that adds these lines: the decision is kept,
+llama.cpp's server in the package. Option 2 was read again: Ollama runs the same engine, so it would not lower the memory
+by itself, and it adds more than 1.6 GB to fetch. No new threshold is set.
+
 **Measured, 2026-12-22** (D226's bench, integrated graphics, Qwen3-8B, a 37-minute invented meeting, two runs): 241 s and 214 s;
 the engine's graphics memory at its peak **11.4 GB** and 8.4 GB, so the 11 GB above were passed in one run of two. Its context,
 40,960 tokens unless told otherwise, takes about 6.0 GB of it (calculated). To be read again with a context sized to the meeting.
