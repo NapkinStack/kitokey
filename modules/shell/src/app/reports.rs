@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use errors::{
-    reports::{Report, State::Sent, example, this_run},
+    reports::{Report, State as Left, example, this_run},
     sending::{self as posting, Address},
 };
 
@@ -74,16 +74,17 @@ pub(crate) fn reports_turned(shell: State<'_, Shell>, on: bool, waiting: bool) -
     Ok(())
 }
 
-/// « Send »: this report alone, the switch as it is. Whether it was received; if not, no failure: it leaves later.
+/// « Send »: this report alone, the switch as it is. What became of it: not received, no failure,
+/// it leaves later; refused for good, it stays here.
 #[tauri::command]
-pub(crate) async fn report_sent(shell: State<'_, Shell>, report: Report) -> Result<bool, Told> {
+pub(crate) async fn report_sent(shell: State<'_, Shell>, report: Report) -> Result<Left, Told> {
     let sent = move || {
         let reports = this_run().ok_or(std::io::ErrorKind::NotFound)?;
         reports.asked(&report)?;
         if let Some(tried) = posting::pressed() {
             let _ = tried.recv_timeout(2 * posting::Limits::WRITTEN.a_try);
         }
-        Ok::<_, std::io::Error>(reports.state(&report) == Sent)
+        Ok::<_, std::io::Error>(reports.state(&report))
     };
     let tried = tauri::async_runtime::spawn_blocking(sent).await.map_err(std::io::Error::other);
     tried.flatten().map_err(|error| shell.told(Failure::Unexpected, error))

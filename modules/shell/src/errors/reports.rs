@@ -280,18 +280,28 @@ impl Reports {
         })
     }
 
-    /// The next report to send: one the person asked for, or, while the sending is on, one that waits.
-    pub(super) fn leaving(&self) -> Option<Report> {
-        let on = self.on.as_ref()?();
+    /// The next report to send: one the person asked for, or, unless those `asked` for leave alone and while the sending
+    /// is on, one that waits.
+    pub(super) fn leaving(&self, asked: bool) -> Option<Report> {
+        let on = self.on.as_ref()?() && !asked;
         let leaves = |one: &Kept| one.state == State::Asked || on && one.state == State::Waits;
         self.all().into_iter().find(leaves).map(|one| one.report)
     }
 
     /// `report` was received: sent, unless its error was seen again meanwhile.
     pub(super) fn sent(&self, report: &Report) -> io::Result<()> {
+        self.settled(report, State::Sent)
+    }
+
+    /// `report` was refused for good: it stays here, and is not offered for that.
+    pub(super) fn refused(&self, report: &Report) -> io::Result<()> {
+        self.settled(report, State::Unsent)
+    }
+
+    fn settled(&self, report: &Report, state: State) -> io::Result<()> {
         self.change(|kept| {
             for one in kept.iter_mut().filter(|one| one.report == *report) {
-                (one.state, one.offer) = (State::Sent, Offer::No);
+                (one.state, one.offer) = (state, Offer::No);
             }
         })
     }

@@ -98,7 +98,8 @@ function reportDialog(reports, words, host = null, kind = null) {
     });
     actions.append(copy);
   }
-  // This report alone, the switch as it is. Not reached, it leaves by itself later: never a failure to deal with.
+  // This report alone, the switch as it is. Not reached, it leaves by itself later: never a failure to deal
+  // with; refused for good, it is said, and stays here to be copied.
   if (host && !kind && reportLeft(report) === 2) {
     const send = element("button", "button primary", words.report_send);
     send.type = "button";
@@ -109,7 +110,7 @@ function reportDialog(reports, words, host = null, kind = null) {
       said.textContent = words.report_send_said[0];
       let left;
       try {
-        left = (await window.__TAURI__.core.invoke("report_sent", { report })) ? 0 : 1;
+        left = reportLeft({ state: await window.__TAURI__.core.invoke("report_sent", { report }) });
       } catch (why) {
         send.removeAttribute("aria-disabled");
         return tell("failed", "triangle-alert", why);
@@ -118,7 +119,8 @@ function reportDialog(reports, words, host = null, kind = null) {
       says.style.minHeight = `${says.offsetHeight}px`;
       says.textContent = saysOf(left);
       if (left === 0) tell("done", "check", words.report_send_said[1]);
-      else said.textContent = words.report_send_said[2];
+      else if (left === 1) said.textContent = words.report_send_said[2];
+      else tell("failed", "triangle-alert", words.report_send_said[3]);
       if (document.activeElement === send) shut.focus();
       send.remove();
       refresh();

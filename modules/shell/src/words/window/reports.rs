@@ -80,9 +80,9 @@ pub struct Window {
     pub report_left_hint: [&'static str; 3],
     /// Shows: that dialog's main button. When: the report was not sent. At most: one word. Placeholders: none.
     pub report_send: &'static str,
-    /// Shows: under the report: 0 on its way, 1 received, 2 to leave later. When: « Send » was pressed. At most: one
-    /// line. Placeholders: none.
-    pub report_send_said: [&'static str; 3],
+    /// Shows: under the report: 0 on its way, 1 received, 2 to leave later, 3 refused for good. When: « Send » was
+    /// pressed. At most: one line. Placeholders: none.
+    pub report_send_said: [&'static str; 4],
     /// Shows: the banner above the page: 0 its title, 1 what a press sends, 2 the same when other reports wait. When:
     /// an error was seen, the sending turned off. At most: one line, then three. Placeholders: 1 and 2, {} the host.
     pub report_offer: [&'static str; 3],
@@ -159,13 +159,14 @@ pub fn window(language: Language) -> Window {
             report_left_hint: [
                 "Sent to {}.",
                 "Not sent yet: Kitokey will try {} again by itself.",
-                "“Send” sends this report alone. Automatic sending stays off.",
+                "“Send” sends this report alone. Automatic sending doesn’t change.",
             ],
             report_send: "Send",
             report_send_said: [
                 "Sending the report.",
                 "Report sent. Thank you.",
                 "The report will leave by itself as soon as possible.",
+                "Our relay refused this report. You can copy it.",
             ],
             report_offer: [
                 "Kitokey ran into a problem. Help us fix it.",
@@ -240,13 +241,14 @@ pub fn window(language: Language) -> Window {
             report_left_hint: [
                 "Envoyé à {}.",
                 "Pas encore parti\u{a0}: Kitokey réessaiera tout seul vers {}.",
-                "«\u{a0}Envoyer\u{a0}» envoie ce rapport seul. L’envoi automatique reste désactivé.",
+                "«\u{a0}Envoyer\u{a0}» envoie ce rapport seul. L’envoi automatique ne change pas.",
             ],
             report_send: "Envoyer",
             report_send_said: [
                 "Envoi du rapport.",
                 "Rapport envoyé. Merci.",
                 "Le rapport partira tout seul dès que possible.",
+                "Notre relais a refusé ce rapport. Vous pouvez le copier.",
             ],
             report_offer: [
                 "Kitokey a rencontré un problème. Aidez-nous à le corriger.",

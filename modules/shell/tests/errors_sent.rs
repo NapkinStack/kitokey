@@ -529,6 +529,51 @@ fn a_server_that_refuses_or_never_answers_is_given_up_then_asked_again_with_no_g
 }
 
 #[test]
+fn a_report_refused_for_good_is_put_aside_and_the_next_ones_leave() {
+    for status in [400, 413, 415] {
+        let folder = tempfile::tempdir().unwrap();
+        let (server, reports) = (server(status), reports(folder.path(), &on(true)));
+        for place in ["src/a.rs:1", "src/b.rs:1"] {
+            reports.add("kitokey", seen(place), None).unwrap();
+        }
+        let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+        server.waits_for(2);
+        until(|| states(&reports) == [State::Unsent, State::Unsent]);
+        server.status.store(200, Relaxed);
+        reports.add("kitokey", seen("src/c.rs:1"), None).unwrap();
+        sender.seen();
+        until(|| states(&reports) == [State::Unsent, State::Unsent, State::Sent]);
+        a_while();
+        assert_eq!(server.received().len(), 3, "{status}: one refused left again");
+        assert!(!reports.due(), "{status}: one refused is offered");
+    }
+}
+
+#[test]
+fn a_press_between_two_tries_sends_what_was_asked_alone() {
+    let folder = tempfile::tempdir().unwrap();
+    let (server, reports) = (server(503), reports(folder.path(), &on(true)));
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    const LATER: Limits = Limits {
+        again: &[Duration::from_secs(1)],
+        ..QUICK
+    };
+    let sender = Sender::begin(server.address.clone(), reports.clone(), LATER);
+    server.waits_for(1);
+    server.status.store(200, Relaxed);
+    reports.add("kitokey", seen("src/b.rs:1"), None).unwrap();
+    reports.asked(&reports.kept()[1]).unwrap();
+    assert_eq!(
+        sender.pressed().recv_timeout(Duration::from_millis(500)),
+        Err(RecvTimeoutError::Disconnected)
+    );
+    assert_eq!(states(&reports), [State::Waits, State::Sent]);
+    // The other one's turn comes as it would have.
+    until(|| states(&reports) == [State::Sent, State::Sent]);
+    assert_eq!(server.received().len(), 3);
+}
+
+#[test]
 fn a_server_that_is_not_there_costs_none_of_the_day() {
     let folder = tempfile::tempdir().unwrap();
     let gone = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();

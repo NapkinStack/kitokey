@@ -26,14 +26,14 @@ SAID = {
            "does": ["Voir ce qui est envoyé", "Pas cette fois", "Envoyer les rapports"],
            "refused": "Rien n’est envoyé. Le rapport reste dans Réglages, Confidentialité.",
            "on": "Merci. L’envoi automatique est activé. Pour l’arrêter : Réglages, Confidentialité.",
-           "sent": "Rapport envoyé. Merci.", "row_sent": "Envoyé.", "row_unsent": "Non envoyé."},
+           "sent": "Rapport envoyé. Merci.", "never": "Notre relais a refusé ce rapport. Vous pouvez le copier.", "row_sent": "Envoyé.", "row_unsent": "Non envoyé."},
     "en": {"title": "Kitokey ran into a problem. Help us fix it.",
            "one": "“Send the reports” sends this report, then the next ones automatically, to {}. Never the content of your meetings.",
            "many": "“Send the reports” sends this report, those waiting, then the next ones automatically, to {}. Never the content of your meetings.",
            "does": ["View what is sent", "Not this time", "Send the reports"],
            "refused": "Nothing is sent. The report stays in Settings, Privacy.",
            "on": "Thank you. Automatic sending is on. To stop it: Settings, Privacy.",
-           "sent": "Report sent. Thank you.", "row_sent": "Sent.", "row_unsent": "Not sent."},
+           "sent": "Report sent. Thank you.", "never": "Our relay refused this report. You can copy it.", "row_sent": "Sent.", "row_unsent": "Not sent."},
 }
 
 
@@ -44,13 +44,14 @@ def reports_sent(now: dt.datetime) -> None:
     Settings sends that report alone. With no address, none of it is there."""
     print("EU. The error reports sent by themselves, then only on a press once the person turned that off (D265)")
     received: list[dict] = []
+    answers = [200]
 
     class Relay(http.server.BaseHTTPRequestHandler):
         """What it is sent, each as its event."""
         def do_POST(self):
             body = self.rfile.read(int(self.headers["content-length"])).decode()
             received.append(json.loads(body.splitlines()[2]))
-            self.send_response(200)
+            self.send_response(answers[0])
             self.send_header("content-length", "0")
             self.end_headers()
 
@@ -177,6 +178,20 @@ def reports_sent(now: dt.datetime) -> None:
                   bool(row) and row[1].endswith(said["row_unsent"]) and before == 3 and done and len(received) == 4 and browser.execute_script(SWITCH) == [False, "switch"],
                   [row, before, browser.execute_script(STATUS), len(received), browser.execute_script(SWITCH)])
             shot_themed(browser, f"eu-sent-{short}-light", "light")
+            key(browser, Keys.ESCAPE)
+            browser.execute_script("location.hash = '#/'")
+            refused(browser, "SyntaxError")
+            time.sleep(1)  # reported, before Settings are drawn
+            privacy(browser)
+            answers[0] = 400
+            press(browser, "report-open")
+            press(browser, "report-send")
+            done = wait_for(browser, lambda b: b.execute_script(STATUS) == said["never"], 10)
+            answers[0] = 200
+            key(browser, Keys.ESCAPE)
+            row = privacy(browser)
+            check(f"{short}: a report the server refuses for good: it is said, and the report stays, not sent (D265)",
+                  done and len(received) == 5 and bool(row) and row[1].endswith(said["row_unsent"]), [browser.execute_script(STATUS), len(received), row])
     received.clear()
     with opened("fr_FR.UTF-8", "none", "reports = false\n", address=False) as browser:
         refused(browser, "TypeError")

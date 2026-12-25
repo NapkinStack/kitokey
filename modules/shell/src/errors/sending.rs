@@ -118,6 +118,8 @@ fn envelope(report: &Report) -> Result<Vec<u8>, getrandom::Error> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tried {
     Taken,
+    /// The server will never take this report: it is not sent again.
+    Never,
     /// The server was reached: some of the report may have left.
     Refused,
     Unreached,
@@ -141,6 +143,7 @@ fn post(address: &Address, report: &Report, limits: Limits) -> Tried {
         .send(&envelope[..])
     {
         Ok(answer) if answer.status().is_success() => Tried::Taken,
+        Ok(answer) if matches!(answer.status().as_u16(), 400 | 413 | 415) => Tried::Never,
         Err(ureq::Error::HostNotFound | ureq::Error::ConnectionFailed) => Tried::Unreached,
         Err(ureq::Error::Io(error)) if error.kind() == std::io::ErrorKind::ConnectionRefused => Tried::Unreached,
         Ok(_) | Err(_) => Tried::Refused,
@@ -162,41 +165,31 @@ impl Sender {
         let (wakes, woken) = mpsc::channel();
         thread::spawn(move || {
             let mut failed = 0;
-            let mut pressed = Vec::new();
+            // What waited leaves first; then, after a try that failed, when the next one is.
+            let mut all_left = round(&address, &reports, limits, false);
+            let mut next: Option<Instant> = None;
             loop {
-                let all_left = round(&address, &reports, limits);
-                pressed.clear();
-                let wait = match all_left {
-                    true => None,
-                    false => {
-                        failed += 1;
-                        limits.again.get(failed - 1).or(limits.again.last()).copied()
-                    }
+                if all_left && next.is_none() {
+                    failed = 0;
+                } else if next.is_none() {
+                    failed += 1;
+                    let wait = limits.again.get(failed - 1).or(limits.again.last());
+                    next = wait.map(|wait| Instant::now() + *wait);
+                }
+                let woken = match next {
+                    None => woken.recv().map_err(|_| RecvTimeoutError::Disconnected),
+                    Some(next) => woken.recv_timeout(next.saturating_duration_since(Instant::now())),
                 };
-                match wait {
-                    None => {
-                        failed = 0;
-                        match woken.recv() {
-                            Ok(Woken::Pressed(until)) => pressed.push(until),
-                            Ok(Woken::Seen) => {}
-                            Err(_) => return,
-                        }
+                match woken {
+                    // An error seen between two tries waits its turn too.
+                    Ok(Woken::Seen) if next.is_some() => {}
+                    // A press does not: what was asked leaves, alone, and the next try keeps its time.
+                    Ok(Woken::Pressed(_until)) => all_left = round(&address, &reports, limits, true),
+                    Ok(Woken::Seen) | Err(RecvTimeoutError::Timeout) => {
+                        next = None;
+                        all_left = round(&address, &reports, limits, false);
                     }
-                    Some(wait) => {
-                        // An error seen meanwhile waits its turn too; a press does not.
-                        let next = Instant::now() + wait;
-                        loop {
-                            match woken.recv_timeout(next.saturating_duration_since(Instant::now())) {
-                                Ok(Woken::Seen) => {}
-                                Ok(Woken::Pressed(until)) => {
-                                    pressed.push(until);
-                                    break;
-                                }
-                                Err(RecvTimeoutError::Timeout) => break,
-                                Err(RecvTimeoutError::Disconnected) => return,
-                            }
-                        }
-                    }
+                    Err(RecvTimeoutError::Disconnected) => return,
                 }
             }
         });
@@ -238,22 +231,32 @@ pub fn pressed() -> Option<mpsc::Receiver<()>> {
     SENDER.get().map(Sender::pressed)
 }
 
-/// Sends each report that may leave, the oldest first, up to the first that does not: whether none is left.
-fn round(address: &Address, reports: &Reports, limits: Limits) -> bool {
-    while let Some(report) = reports.leaving() {
+/// Sends each report that may leave, or those `asked` for alone, the oldest first, up to the first that has to be tried
+/// again: whether none is left.
+fn round(address: &Address, reports: &Reports, limits: Limits, asked: bool) -> bool {
+    while let Some(report) = reports.leaving(asked) {
         // Counted before it leaves: a stop in the middle is never a try too many.
         if !reports.a_try_begins(limits.a_day) {
             return false;
         }
         let tried = post(address, &report, limits);
-        if tried == Tried::Unreached {
-            reports.a_try_reached_nobody();
-        }
-        if tried != Tried::Taken || reports.sent(&report).is_err() {
+        let settled = match tried {
+            Tried::Taken => reports.sent(&report).is_ok(),
+            Tried::Never => reports.refused(&report).is_ok(),
+            Tried::Refused => false,
+            Tried::Unreached => {
+                reports.a_try_reached_nobody();
+                false
+            }
+        };
+        if settled && tried == Tried::Taken {
+            tracing::info!(code = report.code, "shell.report_sent");
+        } else {
             tracing::info!(code = report.code, ?tried, "shell.report_not_sent");
+        }
+        if !settled {
             return false;
         }
-        tracing::info!(code = report.code, "shell.report_sent");
     }
     true
 }
