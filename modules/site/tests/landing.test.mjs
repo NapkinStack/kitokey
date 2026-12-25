@@ -61,17 +61,39 @@ for (const lang of ["en", "fr"]) {
 
 // The root: a 301 to /en/, no page (the decider, 2026-11-28), held by tests/b1.test.mjs.
 
-test("each hardware card says, in both languages, the figures README.md gives its way of working, and only those", async () => {
+// What a computer needs, for anyone (the decider, 2026-12-25): README.md keeps the figures and the technical words;
+// the page says its least memory, and room on the disk that covers its table's, in whole gigabytes.
+const needs = async () => {
   const readme = await readFile(installSource, "utf8");
   const section = readme.slice(readme.indexOf("**What a computer needs**"));
-  const way = (title) => section.match(new RegExp(`- \\*\\*${title}\\*\\*:([\\s\\S]*?)(?=\\n- \\*\\*|\\n\\n)`))?.[1] ?? "";
-  const figures = (text) => [...text.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => m[0].replace(",", ".")).sort();
-  const ways = [way("Everything on the computer"), way("With the service you choose")];
-  assert.ok(ways.every(Boolean), "README.md names no such way");
-  for (const lang of ["en", "fr"]) {
-    landing.hardware[lang].forEach(([, title, , lines], i) => {
-      assert.deepEqual(figures(lines.join(" ")), figures(ways[i]), `${lang}, « ${title} »: its figures are not README.md's`);
-      assert.equal(/vulkan/i.test(lines.join(" ")), /vulkan/i.test(ways[i]), `${lang}, « ${title} »: Vulkan said or not as README.md does`);
-    });
-  }
-});
+  const rows = [...section.matchAll(/^ *\| (\d+)[^|]*\|[^|]*\| ([\d.]+) GB \|$/gm)].map((m) => [Number(m[1]), Number(m[2])]);
+  assert.ok(rows.length >= 2, "README.md's table of memory and free disk");
+  const hour = Number(section.match(/About (\d+) GB free for each hour that records/)?.[1]);
+  assert.ok(hour, "README.md's room for an hour");
+  return { memory: rows.map(([m]) => m), disk: rows.map(([, d]) => d), hour };
+};
+const SAID = {
+  fr: { memory: /avec (\d+) Go de mémoire/, more: /(\d+) Go ou plus si vos réunions sont longues/, disk: /De (\d+) à (\d+) Go de place libre/, hour: /Une heure d’enregistrement prend environ (\d+) Go/ },
+  en: { memory: /with (\d+) GB of memory/, more: /(\d+) GB or more if your meetings run long/, disk: /(\d+) to (\d+) GB of free space/, hour: /An hour of recording takes about (\d+) GB/ },
+};
+
+for (const lang of ["en", "fr"]) {
+  const [own, online] = landing.hardware[lang].map(([, , sub, lines]) => [sub, ...lines].join("\n"));
+  const line = landing.need[lang][0], answer = landing.faq[lang][2].at(-1)[1].join("\n");
+
+  test(`${lang}: the least memory said is README.md's table's, on the line, the card and the question; for long meetings, its next line's`, async () => {
+    const { memory: [least, next] } = await needs();
+    for (const said of [line, own, answer]) assert.equal(Number(said.match(SAID[lang].memory)?.[1]), least, said);
+    assert.equal(Number(own.match(SAID[lang].more)?.[1]), next, own);
+  });
+
+  test(`${lang}: the free space said covers README.md's table, rounded up, and an hour recorded`, async () => {
+    const { disk, hour } = await needs();
+    assert.deepEqual(own.match(SAID[lang].disk)?.slice(1).map(Number), [Math.ceil(Math.min(...disk)), Math.ceil(Math.max(...disk))]);
+    for (const said of [own, online]) assert.equal(Number(said.match(SAID[lang].hour)?.[1]), hour, said);
+  });
+
+  test(`${lang}: what a computer needs is said without a technical word or a decimal`, () => {
+    for (const said of [line, own, online, answer]) assert.doesNotMatch(said, /vulkan|ollama|moteur|engine|\d[.,]\d/i);
+  });
+}

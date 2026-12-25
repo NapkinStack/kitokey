@@ -371,7 +371,16 @@ run, quoted. `nstack e2e shell` audits the same logs after the run. A screenshot
 theme is in that theme — the one the scenario asks of GTK (`GTK_THEME`), else its colours put on the
 page — and its mean lightness is checked, a dark one dark (D89).
 
-The manifest's `e2e` runs it in a GNOME of its own, never shown (`scripts/headless.sh`): the
+The manifest's `e2e` plays nothing by itself: it judges GitHub's run of the commit (`scripts/e2e_on_github.py`,
+ADR-0028). In this order: push the head; put the label « e2e-github » on its pull request; wait for the run's end;
+then `nstack attest`. It needs `gh`, allowed to read the repository's Actions. It fails when GitHub has no finished,
+green run of this very commit, or is away, and gives the line that plays the scenarios here:
+
+```sh
+KITOKEY_E2E=local nstack e2e shell      # the same variable before `nstack attest`
+```
+
+Played here, it runs in a GNOME of its own, never shown (`scripts/headless.sh`): the
 user's desktop is never reached, so a run holds nobody's screen, microphone nor notifications.
 
 ```mermaid
