@@ -3,9 +3,11 @@
 //! that faults, or `kitokey-transcription` itself, given a model whisper.cpp stops on.
 
 use std::{
+    alloc::{GlobalAlloc, Layout, System},
     fs,
     path::Path,
     process::{Command, ExitStatus, Output},
+    sync::atomic::{AtomicBool, Ordering::SeqCst},
 };
 
 use kitokey_transcription::fault;
@@ -14,6 +16,29 @@ use kitokey_transcription::fault;
 const PROVOKED: &str = "KITOKEY_TEST_FAULT";
 /// A word no line may hold: it stands for what a person says, and names the folder a program runs in.
 const MARK: &str = "zirconium-perroquet";
+
+/// From here on the program is broken, perhaps as it took memory: whoever takes some again, on any thread, would wait
+/// for ever. It ends the program with this code instead.
+static BROKEN: AtomicBool = AtomicBool::new(false);
+const TOOK_MEMORY: i32 = 77;
+
+struct Watched;
+
+#[global_allocator]
+static MEMORY: Watched = Watched;
+
+// SAFETY: the system's own allocator, but for a program that is broken.
+unsafe impl GlobalAlloc for Watched {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        if BROKEN.swap(false, SeqCst) {
+            std::process::exit(TOOK_MEMORY);
+        }
+        unsafe { System.alloc(layout) }
+    }
+    unsafe fn dealloc(&self, memory: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(memory, layout) }
+    }
+}
 
 /// This file started again on `provoked`, in an empty folder, which it must leave empty.
 fn faulted(fault: &str) -> Output {
@@ -24,6 +49,7 @@ fn faulted(fault: &str) -> Output {
         .current_dir(folder.path())
         .output()
         .unwrap();
+    assert_ne!(output.status.code(), Some(TOOK_MEMORY), "{fault}: the handler took memory");
     let left: Vec<_> = fs::read_dir(folder.path()).unwrap().collect();
     assert!(left.is_empty(), "{fault}: something was written, a dump perhaps: {left:?}");
     #[cfg(target_os = "linux")]
@@ -107,6 +133,7 @@ const FAULTS_IN: &str = "faults-in: ";
 fn fault_in(function: unsafe fn()) {
     let (module, offset) = fault::place(function as *const () as usize).expect("this program's own module");
     println!("\n{FAULTS_IN}{offset:#x} {module}");
+    BROKEN.store(true, SeqCst);
     // SAFETY: none: it faults, in a process of its own.
     unsafe { function() }
 }
