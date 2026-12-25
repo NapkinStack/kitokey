@@ -10,7 +10,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.select import Select
 from e2e.look import SETTINGS_OVERFLOW, axe_violations, shot, tabs_underlined
-from e2e.page import TOAST_WATCH, away, choose, chosen, open_details, press, said_in_place, toast_now, toast_said
+from e2e.page import TOAST_WATCH, away, choose, chosen, press, said_in_place, toast_now, toast_said
 from e2e.report import check
 from e2e.standins import BINARY, WORK, own_engine
 from e2e.window import Window, session, tray_labels, wait_for
@@ -51,7 +51,6 @@ def meeting_language(now: dt.datetime) -> None:
         check("chosen, it is the settings' default", saved, window.file.read_text())
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-language"), 10)
-        open_details(browser)  # the language is in « Détails » (D121 4b)
         own = Select(browser.find_element(By.ID, "meeting-language"))
         check("a meeting's page offers its own language, the settings' by default — the language they name said",
               own.first_selected_option.text == "English, selon les Réglages" and not (heard / "language").exists(), own.first_selected_option.text)
@@ -107,7 +106,6 @@ def meeting_language(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 5)
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-language"), 10)
-        open_details(browser)  # the language is in « Détails » (D121 4b)
         # By script, in one step: the page may be drawn again between finding the list and reading it.
         said = browser.execute_script("const p = document.getElementById('meeting-language'); return p.options[p.selectedIndex].text")
         check("the settings detecting it, the page says « Détection automatique », the words Settings use (#1074)", said == "Détection automatique", said)
@@ -167,7 +165,6 @@ def meeting_language(now: dt.datetime) -> None:
     with window as browser:
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-language"), 10)
-        open_details(browser)  # the language is in « Détails » (D121 4b)
         offered = [o.text for o in Select(browser.find_element(By.ID, "meeting-language")).options]
         check("SpeechAnalyzer hearing: the page says the system's language, never « Détection automatique », and offers French and English alone (#1074)",
               offered == ["Français, selon les Réglages", "Français", "English"], offered)
@@ -182,7 +179,6 @@ def meeting_language(now: dt.datetime) -> None:
     with window as browser:
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-language"), 10)
-        open_details(browser)  # the language is in « Détails » (D121 4b)
         own = Select(browser.find_element(By.ID, "meeting-language")).first_selected_option.text
         check("a meeting's own language SpeechAnalyzer does not hear: kept, said with the one it hears", own == "Deutsch (SpeechAnalyzer transcrit en Français)", own)
     (heard / "language").unlink()

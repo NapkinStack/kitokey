@@ -10,7 +10,16 @@ function sectionsSaid(body, words) {
   }
 }
 
-function minutesCard(read, words, session, transcript, onPage, previous, otherVersion = false) {
+// Why a summary no longer matches the transcript shown, for the row of steps (D263): made on another version of it
+// (#1070), or before its last correction (D62); null, it does.
+function minutesStale(read, transcript, otherVersion) {
+  if (read.state !== "present") return null;
+  if (otherVersion) return "version";
+  const corrected = transcript.state === "present" ? Math.max(0, ...transcript.segments.map((segment) => Date.parse(segment.edited ?? "") || 0)) : 0;
+  return corrected > (Date.parse(read.made ?? "") || 0) ? "corrected" : null;
+}
+
+function minutesCard(read, words, session, transcript, onPage, previous) {
   const card = element("article", "card minutes");
   // Its title, and Refaire… beside it: the state below them never sits under a button.
   const top = element("div", "top");
@@ -98,43 +107,20 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   const written = element("p", "note", words.minutes_ai);
   written.id = "minutes-ai";
   card.append(written);
-  // Made on the other version of the transcript, not the one shown (#1070): said, never passed off as its own.
-  if (otherVersion) {
-    const other = element("p", "note", words.minutes_other_version);
-    other.id = "minutes-other-version";
-    card.append(other);
-  }
-  // The transcript corrected after they were written (D62): said, and made again only on a click.
-  const corrected = transcript.state === "present" ? Math.max(0, ...transcript.segments.map((segment) => Date.parse(segment.edited ?? "") || 0)) : 0;
-  if (corrected > (Date.parse(read.made ?? "") || 0)) {
-    const since = element("div", "corrected-since");
-    since.id = "corrected-since";
-    const again = element("button", "button secondary", words.redo_corrections);
-    again.type = "button";
-    again.id = "redo-corrections";
-    again.addEventListener("click", async () => {
-      waiting(again, true);
-      await window.__TAURI__.core.invoke("minutes_redo", { name: nameOf(session), provider: null, model: null }).catch((why) => {
-        since.append(element("p", "note warn", fill(words.not_saved, why)));
-      });
-      readMakings();
-    });
-    since.append(element("p", "note", words.corrected_since), again);
-    card.append(since);
-  }
   // The minutes as written, rendered by the shell: raw HTML in them is text there, a link its words.
   const body = element("div", "body");
   body.innerHTML = read.body;
   sectionsSaid(body, words);
-  const mentioned = actionRows(body, words, read.actions);
+  const rows = actionRows(body, words, read.actions);
+  const mentioned = [...rows, ...otherLines(body, read.actions)];
   lineTimes(body, session, transcript, words);
   card.append(body);
   datesOffer(card, mentioned, read.made, session, transcript, words);
   return card;
 }
 
-// « Dates mentionnées » (D115): the dates the actions' by when name, read by the shell against the meeting's day,
-// offered to the user's calendar. Offered only when one names a date. Nothing is ticked, and nothing leaves this
+// « Dates mentionnées » (D115): the dates the actions' by when and any other line (D260) name, read by the shell
+// against the meeting's day, offered to the user's calendar. Offered only when one names a date. Nothing is ticked, and nothing leaves this
 // computer before an item is ticked and a destination chosen; a confidential meeting is offered no link (PDR-0007).
 // Granola, Otter and Fireflies list actions and leave their dates as words; Gmail and Apple Mail detect a date
 // in a message and offer to make an event of it, one at a time: here the same, the date said in full, its passage
@@ -148,7 +134,7 @@ function datesOffer(card, mentioned, made, session, transcript, words) {
   if (more) more.before(button);
   else card.append(button);
   window.__TAURI__.core
-    .invoke("dates_resolved", { name: nameOf(session), whens: mentioned.map((m) => m.when), day: null })
+    .invoke("dates_resolved", { name: nameOf(session), lines: mentioned, made, day: null })
     .then((resolved) => {
       // Its count beside the calendar (#1239), as a mail app counts what waits: how many dates, at a glance; its name
       // and tooltip begin with what it shows — « 2 dates mentionnées » (WCAG 2.5.3, Label in Name).
@@ -173,83 +159,164 @@ function passageAt(transcript, second) {
   return said.length ? said.join("\n") : null;
 }
 
+// What was done with a date, said on its card when the panel is opened again, until Kitokey closes (D264).
+const datesDone = new Map();
+
+// « Agenda »'s panel (D115; D264's board): the two weeks of the meeting at a glance, then a card per date, by date,
+// pressed whole — its day as a calendar's leaf, what and who, its passage folded under it —, and two destinations that say
+// how many. The weeks and the leaves are drawn for the eye: each card's name says its date in full.
 function datesPanel(mentioned, made, session, transcript, words, back) {
   const name = nameOf(session);
-  const dialog = element("dialog", "check-sound dates");
+  const button = (id, label, family) => {
+    const one = element("button", `button ${family}`, label);
+    one.type = "button";
+    one.id = id;
+    return one;
+  };
+  const dialog = element("dialog", "dialog dates");
   dialog.id = "dates";
   dialog.setAttribute("aria-labelledby", "dates-title");
-  const head = element("div", "check-head");
+  const head = element("div", "dates-head");
   const title = element("h2", "", words.dates_open);
   title.id = "dates-title";
-  const close = iconButton("x", words.check_close, "dates-close");
-  head.append(title, tipped(close, words.check_close));
+  head.append(title, tipped(iconButton("x", words.check_close, "dates-close"), words.check_close), element("p", "note dates-says", words.dates_says));
   const day = element("input");
   day.type = "date";
   day.id = "dates-day";
   const dayLabel = element("label", "dates-day", words.dates_day);
-  dayLabel.htmlFor = "dates-day";
+  dayLabel.htmlFor = day.id;
+  dayLabel.append(day);
+  const later = element("span", "dates-later");
+  const weeksHead = element("div", "dates-line");
+  weeksHead.append(dayLabel, later);
+  const strip = element("div", "strip");
+  strip.setAttribute("aria-hidden", "true");
+  const weeks = element("div", "dates-weeks");
+  weeks.append(weeksHead, strip);
+  const count = element("b", "dates-count");
+  const all = button("dates-all", words.dates_all[0], "ghost");
+  const listHead = element("div", "dates-line");
+  listHead.append(count, all);
   const list = element("ul", "dates-list");
   list.id = "dates-list";
-  const google = element("button", "button primary", words.dates_google);
-  google.type = "button";
-  google.id = "dates-google";
-  google.disabled = true;
-  const ics = element("button", "button secondary", words.dates_ics);
-  ics.type = "button";
-  ics.id = "dates-ics";
-  ics.disabled = true;
+  // A list said as one where WebKit drops it for `list-style: none` under VoiceOver (#1770 F2).
+  list.setAttribute("role", "list");
+  const body = element("div", "dates-body");
+  body.append(weeks, listHead, list);
+  const google = button("dates-google", words.dates_google[0], "primary");
+  const ics = button("dates-ics", words.dates_ics, "secondary");
   const said = element("p", "note warn");
   said.id = "dates-said";
   said.setAttribute("role", "status");
   said.hidden = true;
-  const asking = element("div", "send-panel");
+  const asking = element("div", "dates-asking");
   asking.hidden = true;
-  const goes = element("div", "dates-goes");
+  const goes = element("div", "actions");
   goes.append(ics, google);
-  dayLabel.append(day);
-  dialog.append(head, element("p", "note", words.dates_says), dayLabel, list, goes, asking, said);
-  const full = new Intl.DateTimeFormat(document.documentElement.lang, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  dialog.append(head, body, asking, said, goes);
   let shown = [];
   const ticked = () => shown.filter((item) => item.box.checked);
+  const painted = () => {
+    const now = ticked();
+    google.disabled = ics.disabled = now.length === 0;
+    google.textContent = fill(words.dates_google[Math.min(now.length, 2)], now.length);
+    all.textContent = words.dates_all[now.length === shown.length ? 1 : 0];
+    for (const cell of strip.children) cell.classList.toggle("is-chosen", now.some((item) => item.date === cell.dataset.day));
+  };
+  all.addEventListener("click", () => {
+    const every = ticked().length === shown.length;
+    for (const item of shown) item.box.checked = !every;
+    painted();
+  });
+  // By the event's identity, the shell's (`dates::offered`): the summary made again, none takes what was done with one before;
+  // and by its date, which another day of the meeting moves.
+  const doneOf = ({ id, date }) => `${name}/${id}/${date}`;
+  const donePainted = (item) => {
+    const sentence = datesDone.get(doneOf(item));
+    item.done.replaceChildren(...(sentence ? [icon("check"), element("span", "", sentence)] : []));
+  };
+  // Done with: said on its card, its tick taken off, so that a second press sends nothing twice.
+  const mark = (item, sentence) => {
+    datesDone.set(doneOf(item), sentence);
+    item.box.checked = false;
+    donePainted(item);
+  };
+  // A day named by its date alone, at noon on this machine's clock: no change of hour moves it to another.
+  const dayAt = (iso) => new Date(`${iso}T12:00:00`);
+  const isoOf = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+  const full = longDay(words);
+  const narrow = new Intl.DateTimeFormat(words.locale, { weekday: "narrow" });
+  const cardOf = ({ id, date }, action, at) => {
+    const box = element("input");
+    box.type = "checkbox";
+    box.id = `dates-box-${at}`;
+    box.addEventListener("change", painted);
+    const text = element("span", "dates-text");
+    text.append(element("span", "unseen dates-when", `${full.format(dayAt(date))}, `), element("b", "", action.what));
+    if (action.who) text.append(" ", personMark(action.who));
+    const label = element("label", "dates-what");
+    label.append(dayLeaf(dayAt(date), words), text, box);
+    const card = element("li", "dates-item");
+    card.append(label);
+    const passage = passageAt(transcript, action.second);
+    if (passage) {
+      const heard = element("details", "dates-heard");
+      const summary = element("summary", "", words.dates_heard);
+      summary.prepend(disclosureGlyph());
+      heard.append(summary, element("blockquote", "dates-passage", passage));
+      card.append(heard);
+    }
+    const done = element("p", "dates-done");
+    done.setAttribute("role", "status");
+    card.append(done);
+    const item = { box, id, date, action, passage, card, done };
+    donePainted(item);
+    return item;
+  };
   const draw = async (asked) => {
-    const resolved = await window.__TAURI__.core.invoke("dates_resolved", { name, whens: mentioned.map((m) => m.when), day: asked }).catch(() => null);
+    const resolved = await window.__TAURI__.core.invoke("dates_resolved", { name, lines: mentioned, made, day: asked }).catch(() => null);
     if (!resolved) return;
     day.value = resolved.day;
-    shown = [];
-    list.replaceChildren();
-    for (const [index, date] of resolved.dates.entries()) {
-      if (!date) continue;
-      const action = mentioned[index];
-      const item = element("li", "dates-item");
-      const box = element("input");
-      box.type = "checkbox";
-      box.addEventListener("change", () => (google.disabled = ics.disabled = ticked().length === 0));
-      const words_ = element("label", "dates-what");
-      const when = element("span", "dates-when", full.format(new Date(`${date}T00:00:00Z`)));
-      words_.append(box, when, element("span", "", action.who ? `${action.what} — ${action.who}` : action.what));
-      const passage = passageAt(transcript, action.second);
-      item.append(words_);
-      if (passage) item.append(element("blockquote", "dates-passage", passage));
-      list.append(item);
-      shown.push({ box, date, action, passage });
-    }
-    google.disabled = ics.disabled = true;
+    const found = resolved.dates.map((offer, index) => ({ ...offer, action: mentioned[index] })).filter((one) => one.date).sort((one, other) => one.date.localeCompare(other.date));
+    // From the Monday of the meeting's week: what is said in a meeting falls there most of the time.
+    const monday = weekOf(dayAt(resolved.day));
+    strip.replaceChildren(...Array.from({ length: 14 }, (_, at) => {
+      const one = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + at);
+      const cell = element("span", "strip-day");
+      cell.dataset.day = isoOf(one);
+      cell.classList.toggle("is-meeting", cell.dataset.day === resolved.day);
+      cell.classList.toggle("has-date", found.some(({ date }) => date === cell.dataset.day));
+      cell.append(element("small", "", narrow.format(one)), element("b", "", String(one.getDate())));
+      return cell;
+    }));
+    const after = found.filter(({ date }) => date > strip.lastElementChild.dataset.day).length;
+    later.textContent = after ? fill(words.dates_later[after === 1 ? 0 : 1], after) : "";
+    count.textContent = fill(words.dates_count, found.length);
+    listHead.hidden = found.length < 2;
+    shown = found.map((one, at) => cardOf(one, one.action, at));
+    list.replaceChildren(...shown.map((item) => item.card));
+    painted();
   };
   day.addEventListener("change", () => day.value && draw(day.value));
+  const end = () => {
+    dialog.close();
+    dialog.remove();
+    // The page drawn again meanwhile has another « Agenda »: the same id.
+    (back.isConnected ? back : document.getElementById(back.id))?.focus();
+  };
   ics.addEventListener("click", async () => {
     said.hidden = true;
     const to = await window.__TAURI__.core.invoke("dates_file_chosen", { name }).catch(() => null);
     if (!to) return;
-    // The action's row and when its summary was made (#1860): saved twice, the same event; the summary made again, its
-    // rows are other actions, and none takes the event of one before.
-    const making = Date.parse(made ?? "") || 0;
-    const dates = ticked().map(({ date, action, passage }) => ({ id: `a${action.place}-${making}`, date, what: action.what, who: action.who, passage }));
+    const chosen = ticked();
+    const file = to.split(/[\\/]/).pop();
     try {
-      await window.__TAURI__.core.invoke("dates_ics", { name, to, dates });
+      await window.__TAURI__.core.invoke("dates_ics", { name, to, dates: chosen.map(({ id, date, action, passage }) => ({ id, date, what: action.what, who: action.who, passage })) });
+      for (const item of chosen) mark(item, fill(words.dates_done[1], file));
       // A file written elsewhere (#1472's rule): the dialog closed, its work done, then said by the toast — a modal's
       // backdrop would hide it, its inert page keep it from being read (WCAG 4.1.3; GNOME's export: closed, then a toast).
       end();
-      say(fill(words.dates_saved, to.split(/[\\/]/).pop()));
+      say(fill(words.dates_saved, file));
     } catch (why) {
       said.textContent = fill(words.not_saved, why);
       said.hidden = false;
@@ -258,16 +325,20 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
   const toGoogle = async (confirmed) => {
     said.hidden = true;
     const meeting = document.querySelector("#meeting h1")?.textContent ?? name;
-    for (const { date, action, passage } of ticked()) {
-      const item = { date, what: action.what, who: action.who, passage, meeting };
+    for (const item of ticked()) {
+      const { date, action, passage } = item;
       try {
-        await window.__TAURI__.core.invoke("date_google", { name, item, confirmed });
+        await window.__TAURI__.core.invoke("date_google", { name, item: { date, what: action.what, who: action.who, passage, meeting }, confirmed });
+        mark(item, words.dates_done[0]);
       } catch (why) {
         said.textContent = why;
         said.hidden = false;
-        return;
+        break;
       }
     }
+    painted();
+    // Nothing left to open: the button pressed is off, the focus goes to the cards, never lost (WCAG 2.2 SC 2.4.3).
+    if (google.disabled) shown[0]?.box.focus();
   };
   // A confidential meeting (PDR-0007 §4, #1319): asked again, each time, in one sentence saying what leaves and where;
   // « Annuler » focused, the safe one (PDR-0008). The switch is read at the press: it may have changed since.
@@ -275,36 +346,29 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
   const askDone = () => {
     asking.hidden = true;
     asking.replaceChildren();
+    goes.hidden = false;
     google.focus();
   };
   google.addEventListener("click", () => {
     if (confidentialPressed() !== true) return toGoogle(false);
-    const ask = element("p", "note send-confidential", words.dates_confidential_ask);
+    const ask = element("p", "note", words.dates_confidential_ask);
     ask.id = "dates-confidential";
-    const yes = element("button", "button primary", words.bar_last_open);
-    yes.type = "button";
-    yes.id = "dates-confirm";
+    const yes = button("dates-confirm", words.bar_last_open, "primary");
     yes.setAttribute("aria-describedby", ask.id);
     yes.addEventListener("click", () => {
       askDone();
       toGoogle(true);
     });
-    const no = element("button", "", words.send_cancel);
-    no.type = "button";
-    no.id = "dates-cancel";
-    no.addEventListener("click", () => askDone());
-    const choices = element("div", "send-choices");
-    choices.append(yes, no);
+    const no = button("dates-cancel", words.send_cancel, "secondary");
+    no.addEventListener("click", askDone);
+    const choices = element("div", "actions");
+    choices.append(no, yes);
     asking.replaceChildren(ask, choices);
     asking.hidden = false;
+    goes.hidden = true;
     no.focus();
   });
-  const end = () => {
-    dialog.close();
-    dialog.remove();
-    back.focus();
-  };
-  close.addEventListener("click", end);
+  dialog.querySelector("#dates-close").addEventListener("click", end);
   dialog.addEventListener("cancel", (event) => {
     event.preventDefault();
     end();
@@ -314,4 +378,3 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
   dialog.showModal();
   draw(null);
 }
-

@@ -51,6 +51,8 @@ pub(crate) struct Opened {
     voices_given: Option<u32>,
     /// The number of voices a service told, when it is not the number given (D239).
     voices_told_other: Option<usize>,
+    /// Where its voices stand on the transcript shown, for the row of its steps (D263).
+    voices_stage: telling::Stage,
     /// Every transcript kept, the same way (D113, D189).
     kept_transcripts: Vec<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -229,6 +231,7 @@ fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
         voices_asked: telling::asked(&folder, shell.settings().voices),
         voices_given: telling::hint(&folder),
         voices_told_other: telling::told_other(&folder),
+        voices_stage: telling::stage(&folder, shell.settings().voices),
         kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).meeting.minutes_sections).minutes_on_other(),
         after_offered,
