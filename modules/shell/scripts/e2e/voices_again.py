@@ -6,7 +6,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, layout_audit, shot_themed
-from e2e.page import press, redo_closed, show_tab
+from e2e.page import REDO_DIALOG, press, redo_closed, show_tab
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, playable, session, wait_for
@@ -40,14 +40,16 @@ def voices_told_again(now: dt.datetime) -> None:
     the exact number, one out of 5 to 20 refused in place. When the voices cannot be told — nobody else speaks, a
     transcript of an older version, the step off in Settings —, the same button says which in one sentence, and the
     button that settles it when one can. A service chosen in Settings is the card chosen; « Sur cet ordinateur » is
-    for this meeting alone. Axe in French light and English dark, the layout audit (D157)."""
+    for this meeting alone. No number given yet, the button does nothing; « 1 » says there is nothing to tell apart; with
+    no service, the online card leads to Settings; a confidential meeting has it locked; refused, the dialog says why and
+    can be pressed again. Axe in French light and English dark, the layout audit (D157)."""
     print("EN. the voices told again from the meeting's page, or the one reason why not (D254)")
     meetings, data = WORK / "voices-again", WORK / "data-voices-again"
-    told, old, alone = ("2026-12-04_10-00", "2026-12-04_11-00", "2026-12-04_12-00")
+    told, old, alone, fresh = ("2026-12-04_10-00", "2026-12-04_11-00", "2026-12-04_12-00", "2026-12-04_13-00")
     for at, (name, tracks, dated) in enumerate(((told, ("local", "remote", "remote", "remote"), True), (old, ("local", "remote"), False),
-                                                (alone, ("local", "local"), True))):
+                                                (alone, ("local", "local"), True), (fresh, ("local", "remote", "remote"), True))):
         folder = meetings / name
-        session(folder, now - dt.timedelta(hours=3 - at), 1, {}, form="v3")
+        session(folder, now - dt.timedelta(hours=4 - at), 1, {}, form="v3")
         playable(folder)
         segments = [{"type": "segment", "speaker": "others" if track == "remote" else "me", "track": track, "voice": None,
                      "start": 1.0 * index, "end": index + 0.8, "text": f"Phrase {index + 1}."} for index, track in enumerate(tracks)]
@@ -173,6 +175,43 @@ def voices_told_again(now: dt.datetime) -> None:
         keys(browser, Keys.ESCAPE)
         check("the reasons shown started nothing", redo_closed(browser) and len(runs()) == 2, runs())
 
+        page(browser, fresh)
+        got, inert = opened(browser), "return document.getElementById('redo-voices-do')?.getAttribute('aria-disabled') ?? null"
+        first = [browser.execute_script(focused), browser.execute_script(inert)]
+        press(browser, "redo-voices-do")
+        check("no number given yet: none chosen, the first focused; the button is inert, pressed it starts nothing", got.get("number", "") is None
+              and first == ["redo-voices-1", "true"] and browser.execute_script(dialog) is not None and len(runs()) == 2
+              and not (meetings / fresh / "voices.json").exists(), [got, first, runs()])
+        cards = browser.execute_script(REDO_DIALOG) or {}
+        check("no service in Settings: this computer alone can be chosen, the other card offers to add one",
+              cards.get("free") == ["here"] and cards["checked"] == "here" and cards["buttons"]["online"] == "Ajouter un service…", cards)
+        seen(browser, "no number given yet, French light", "d254-no-number-fr-light", "light")
+        press(browser, "redo-voices-1")
+        got = [browser.execute_script(dialog), browser.execute_script(inert)]
+        check("« 1 » chosen: there is nothing to tell apart, said; the button can be pressed",
+              (got[0] or {}).get("note") == "Avec une seule personne, il n’y a pas de voix à distinguer." and got[1] is None, got)
+        press(browser, "redo-voices-2")
+        # Refused by the shell: its folder gone while the dialog is open, then back.
+        away = meetings.with_name("voices-again-away")
+        (meetings / fresh).rename(away)
+        press(browser, "redo-voices-do")
+        said = wait_for(browser, lambda b: (b.execute_script(dialog) or {}).get("wrong"), 5)
+        got = [browser.execute_script(dialog), browser.execute_script(focused),
+               browser.execute_script("return [...document.querySelectorAll('dialog[open] .actions button')].map((b) => b.disabled)")]
+        away.rename(meetings / fresh)
+        check("refused: why is said in the dialog, both buttons given back, the focus on the one pressed", said and got[0]["wrong"]
+              == "Pas refait\u00a0: cette réunion n’est plus dans le dossier des réunions. Revenez à la liste."
+              and got[1:] == ["redo-voices-do", [False, False]] and len(runs()) == 2, [got, runs()])
+        press(browser, "redo-voices-do")
+        check("pressed again, the meeting back: told with the number chosen",
+              wait_for(browser, lambda b: runs()[2:] == [(fresh, 2, False)], 10) and redo_closed(browser), runs())
+        page(browser, fresh)
+        opened(browser)
+        press(browser, "redo-voices-add")
+        there = wait_for(browser, lambda b: b.execute_script("return location.hash === '#/settings/listening'"
+                         " && document.getElementById('voices-online')?.checked === true"), 10)
+        check("« Ajouter un service… » opens Settings on the voices' service", there and redo_closed(browser), browser.execute_script("return location.hash"))
+
     # In English and dark, a service chosen in Settings; then the step off.
     RUNS.unlink(missing_ok=True)
     window = Window(meetings, "en_US.UTF-8", 'after = "nothing"\nreminder = false\nappearance = "dark"\n'
@@ -194,6 +233,15 @@ def voices_told_again(now: dt.datetime) -> None:
         press(browser, "redo-voices-do")
         sent = wait_for(browser, lambda b: runs()[1:] == [(told, 7, True)], 10)
         check("opened again, this meeting's own choice is shown; the service chosen, it is asked once", got.get("place") == "here" and sent, [got, runs()])
+        (meetings / fresh / "confidential").write_bytes(b"")
+        page(browser, fresh)
+        opened(browser)
+        cards = browser.execute_script(REDO_DIALOG) or {}
+        check("a confidential meeting: the service's card is locked and says why, this computer's is chosen", cards.get("free") == ["here"]
+              and cards["checked"] == "here" and cards["says"]["online"] == "Confidential meeting: nothing leaves this computer.", cards)
+        seen(browser, "a confidential meeting, English dark", "d254-confidential-en-dark", "dark")
+        press(browser, "redo-voices-do")
+        check("pressed, it is told here", wait_for(browser, lambda b: runs()[2:] == [(fresh, 2, False)], 10) and redo_closed(browser), runs())
         browser.execute_script("window.__TAURI__.core.invoke('settings_saved', {change: {voices: false}})")
         wait_for(browser, lambda b: "voices = false" in window.file.read_text(), 5)
         page(browser, told)
