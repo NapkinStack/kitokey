@@ -149,11 +149,16 @@ pub fn title_of(folder: &Path) -> (Option<String>, bool) {
     match crate::named::read(folder) {
         Some(given) => (Some(given), false),
         None => {
-            let guessed = crate::minutes::title(folder).or_else(|| crate::minutes::highlight(folder));
+            let guessed = guessed(folder);
             let said = guessed.is_some();
             (guessed, said)
         }
     }
+}
+
+/// What a meeting's minutes name it: their title (D48), else their first highlight (D127).
+pub fn guessed(folder: &Path) -> Option<String> {
+    crate::minutes::title(folder).or_else(|| crate::minutes::highlight(folder))
 }
 
 /// The sound of the sessions stopped more than `days` days before `now` (seconds since 1970): every

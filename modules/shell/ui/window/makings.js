@@ -502,6 +502,7 @@ function paintMakings() {
   paintModel();
   paintOffered();
   paintVoicesCard();
+  paintTitle();
   for (const chip_ of document.querySelectorAll(".chip.making")) {
     // The minutes' state first; else the transcript's, which comes before them. Stopped: no chip.
     const chipped = (state) => (state?.kind === "stopped" ? null : state);
