@@ -7,7 +7,7 @@ use std::{
     fs,
     path::Path,
     process::{Command, ExitStatus, Output},
-    sync::atomic::{AtomicBool, Ordering::SeqCst},
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst},
 };
 
 use kitokey_transcription::fault;
@@ -17,10 +17,19 @@ const PROVOKED: &str = "KITOKEY_TEST_FAULT";
 /// A word no line may hold: it stands for what a person says, and names the folder a program runs in.
 const MARK: &str = "zirconium-perroquet";
 
-/// From here on the program is broken, perhaps as it took memory: whoever takes some again, on any thread, would wait
-/// for ever. It ends the program with this code instead.
+/// From here on the program is broken, perhaps as it took memory: whoever takes some again would wait for ever. It ends
+/// the program with this code instead, on any thread but the test harness's, which may still be settling to wait.
 static BROKEN: AtomicBool = AtomicBool::new(false);
 const TOOK_MEMORY: i32 = 77;
+
+/// The test harness's thread, the program's first to take memory: the test, and so the fault, is on another.
+static HARNESS: AtomicUsize = AtomicUsize::new(0);
+
+/// A number of the thread's own, had without taking memory.
+fn thread() -> usize {
+    thread_local!(static HERE: u8 = const { 0 });
+    HERE.with(|here| std::ptr::from_ref(here) as usize)
+}
 
 struct Watched;
 
@@ -30,7 +39,8 @@ static MEMORY: Watched = Watched;
 // SAFETY: the system's own allocator, but for a program that is broken.
 unsafe impl GlobalAlloc for Watched {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        if BROKEN.swap(false, SeqCst) {
+        let harness = HARNESS.compare_exchange(0, thread(), SeqCst, SeqCst).unwrap_or_else(|first| first);
+        if harness != thread() && BROKEN.swap(false, SeqCst) {
             std::process::exit(TOOK_MEMORY);
         }
         unsafe { System.alloc(layout) }
@@ -133,6 +143,7 @@ const FAULTS_IN: &str = "faults-in: ";
 fn fault_in(function: unsafe fn()) {
     let (module, offset) = fault::place(function as *const () as usize).expect("this program's own module");
     println!("\n{FAULTS_IN}{offset:#x} {module}");
+    assert_ne!(HARNESS.load(SeqCst), thread(), "a fault on the harness's thread is not watched");
     BROKEN.store(true, SeqCst);
     // SAFETY: none: it faults, in a process of its own.
     unsafe { function() }
