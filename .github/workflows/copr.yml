@@ -70,3 +70,39 @@ jobs:
             KITOKEY_TARGET=fedora-$release bash modules/install/scripts/e2e.sh "copr:$COPR_PROJECT"
             echo "::endgroup::"
           done
+
+      # D262: Copr made them with the packages, in kitokey-debuginfo.
+      - name: The symbols of what Copr built, each release
+        run: |
+          for release in $(cat dist/copr/releases); do
+            bash modules/install/scripts/symbols-published.sh "fedora-$release" "$KITOKEY_VERSION" "$COPR_PROJECT" \
+              dist/symbols
+          done
+
+      - name: The symbols, for the job that attaches them
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kitokey-fedora-symbols
+          path: dist/symbols/Kitokey-*-symbols.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  # D262: attached to the version's release, in a job of its own: it alone may write to the repository's releases.
+  symbols:
+    name: Copr — the symbols attached to the release
+    needs: copr
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kitokey-fedora-symbols
+          path: symbols
+      - name: Attached to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" symbols/Kitokey-*-symbols.zip --repo "$GITHUB_REPOSITORY" --clobber

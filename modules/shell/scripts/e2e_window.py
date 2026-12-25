@@ -16,6 +16,7 @@ from pathlib import Path
 from e2e.announcements import meeting_told_once, page_said_once, toast_kinds, toasts_said
 from e2e.bar import announced, bar_after_stop, bar_is_a_pill, bar_opened, bar_window, recording_found, recording_found_not_forgotten
 from e2e.bar_recording import bar_at_rest_then_recording
+from e2e.calendar_details import calendar_and_details
 from e2e.confidential import confidential_every_way, confidential_kept, confidential_locked, confidential_sent
 from e2e.context import context_before_start, context_gaps, context_written
 from e2e.downloads import cancelled_at_once, fetch_shown_in_place, models_on_the_page, own_models
@@ -56,6 +57,7 @@ from e2e.settings_models import minutes_model_cards
 from e2e.settings_saved import settings_saved_at_once
 from e2e.silence import nothing_silent
 from e2e.sound import heard_checked, sound_checked
+from e2e.steps_row import steps_no_longer_matching
 from e2e.store import store_shots_mac, store_shots_microsoft
 from e2e.transcript import agreement_kept_drawn_again, corrections_gated, lines_play_from_their_time, marks_coloured, transcript_corrected, word_after_a_gap, words_folded
 from e2e.trial import trial_left, trial_over
@@ -157,6 +159,7 @@ def main() -> int:
     store_shots_mac(now)
     actions_rows(now)
     dates_mentioned(now)
+    calendar_and_details(now)
     keys_taught(now)
     keys_keep_place(now)
     palette_used(now)
@@ -240,6 +243,7 @@ def main() -> int:
     previous_transcript_back(now)
     page_one_bar(now)
     steps_named(now)
+    steps_no_longer_matching(now)
     page_estimate(now)
     recording_found(now)
     recording_found_not_forgotten(now)

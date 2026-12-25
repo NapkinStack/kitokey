@@ -132,6 +132,19 @@ loaded — is one sentence on the error stream, before anything is said to be he
 transcript is created or changed. What only shows once the model is there — a transcript
 another language or model made, a folder that cannot be written to — is said after `hearing`. Leave `--language` out to have the language detected.
 
+**Two lines of the error stream are for a program to read** (D267, ADR-0026); `1` is their form's number, `?` what could
+not be told:
+
+```
+kitokey-gpu: 1 {"card":"AMD Radeon 890M","driver":"radv","version":"Mesa 25.1.4"}
+kitokey-fault: 1 kind=memory code=0xb module=libvulkan_radeon.so offset=0x1f3a2
+```
+
+The first is said when whisper.cpp runs on the graphics card, before a segment is heard. The second is said by
+`kitokey-transcription` or `kitokey-voices` when an engine or a driver stops it on a wrong address or an abort: the
+module is a file's name, never its folder. A sentence of the system's library may come before it, one of Rust's after, on
+a full stack. The program then ends as it would have; no memory dump is written, and on Linux the system is given none.
+
 What it does is logged — the tracks' lengths, the echo found, each span heard with how long it
 took and how many segments it gave, each failure with its detail; never a word heard, the
 context, nor the session's path (ADR-0007): one JSON line per step in

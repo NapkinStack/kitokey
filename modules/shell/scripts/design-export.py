@@ -257,6 +257,7 @@ ALERT = svg("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1
 CHECK = svg("M20 6 9 17l-5-5")
 DRIVE = svg("M10 16h.01", "M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z", "M21.946 12.013H2.054", "M6 16h.01")
 GLOBE = svg('<circle cx="12" cy="12" r="10"/>', "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20", "M2 12h20")
+REDO = svg("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5")
 FILE = svg("M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z", "M14 2v5a1 1 0 0 0 1 1h5", "M10 9H8", "M16 13H8", "M16 17H8")
 
 COMPONENTS = {
@@ -326,13 +327,19 @@ a sentence. Chosen, it is edged in the accent on the tint. The radios give the g
     <label class="option-card"><input type="radio" name="o"><span class="tile">""" + GLOBE + """</span><span><span class="title">En ligne</span><span class="says">Le texte et le contexte partent.</span></span></label>
   </div>
 </div>"""),
-    "Progress": ("Feedback", 150, """A progress says what is being made and how long is left, with its cancel. Then each step in order is a
-pill with its pictogram (a check once done), its name and its state in words, joined to the one before by a short line
-(D232, D218's screen 11).
+    "Progress": ("Feedback", 170, """A progress says what is being made and how long is left, with its cancel; at rest, what no longer
+matches and why. Then the three steps in a row, joined by a line: each a disc with its pictogram (a check once done), its
+name, its state in words, and beside it what makes it again (D232, D263).
 """, """<div style="padding:16px;background:var(--color-canvas)">
-  <div class="progress">
-    <div class="task">""" + FILE + """<b>Rédaction du compte rendu</b><span class="left">environ 3\u00a0min restantes</span><button type="button" class="button ghost">Annuler</button></div>
-    <ol class="steps"><li class="stage" data-state="done">""" + CHECK + """<span class="name">Transcription</span><small class="state">faite</small></li><li class="stage" data-state="running">""" + FILE + """<span class="name">Compte rendu</span><small class="state">en cours</small></li></ol>
+  <div class="progress" data-tone="stale">
+    <div class="task">""" + REDO + """<b>Le compte rendu a été fait sur une autre version de la transcription.</b></div>
+    <ol class="steps">""" + "".join(
+        f'<li class="stage" data-state="{state}"><span class="tile"><span class="disc">{glyph}</span><span class="told"><span class="name">{name}</span><small class="state">{said}</small></span>{again}</span></li>'
+        for state, glyph, name, said, again in (
+            ("done", CHECK.replace("<svg", '<svg class="glyph"'), "Transcription", "faite", ""),
+            ("done", CHECK.replace("<svg", '<svg class="glyph"'), "Voix", "faites", ""),
+            ("stale", REDO.replace("<svg", '<svg class="glyph"'), "Compte rendu", "à refaire", '<button type="button" class="button secondary small">Refaire</button>'),
+        )) + """</ol>
   </div>
 </div>"""),
     "Toast": ("Feedback", 90, """A toast says an action's outcome once, at the window's foot, and is gone after 5 s (`role=status`): the

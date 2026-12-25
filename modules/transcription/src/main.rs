@@ -25,7 +25,7 @@ use std::{io::Write, path::Path, process::ExitCode, time::Instant};
 mod loader;
 
 use kitokey_transcription::{
-    log,
+    card, fault, log,
     online::{Refused, Service, key},
     speech::SpeechAnalyzer,
     step::{Engine, hear_since, read},
@@ -65,6 +65,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let _run = log::start("transcription");
+    fault::watch();
     let args: Vec<String> = std::env::args_os().skip(1).filter_map(|arg| arg.into_string().ok()).collect();
     let all_text = args.len() + 1 == std::env::args_os().count();
     let outcome = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
@@ -147,9 +148,7 @@ fn run(folder: &Path, hearer: Hearer, language: Option<&str>) -> Result<(), Stri
             // a run that ends on the graphics device is then known to have taken it (D203, D204).
             let engine = Whisper::load(model, processor)
                 .map_err(|error| error.to_string())?
-                .telling(|place| {
-                    let _ = writeln!(std::io::stdout(), "{}", json!({ "event": "ran_on", "place": place }));
-                });
+                .telling(card::tell);
             // A model whose alignment heads are not known has its segments where the engine put them.
             let times = if engine.times_words() { "words" } else { "segments" };
             (Box::new(engine), times)

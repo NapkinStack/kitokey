@@ -133,6 +133,7 @@ function contextCard(session, { context, transcript, minutes }, words, settings,
   card.dataset.redo = String(session.audio > 0);
   toggle.addEventListener("click", () => {
     opened(panel.hidden);
+    paintContext();
     if (!panel.hidden) area.focus();
   });
   valued(text);
@@ -177,9 +178,65 @@ function paintContext() {
   if (closed !== null) said.textContent = closed;
   else if (card.dataset.unread) said.textContent = card.dataset.unread;
   else if (said.textContent !== words.context_not_saved) said.textContent = "";
-  said.hidden = said.textContent === "";
-  // Not read back: said where the eye is (D67), « Détails » opened to show it.
-  if (card.dataset.unread) { const details = card.closest("details"); if (details) details.open = true; }
+  // Closed while a making runs: said with its field, not under the row, where each making would move the page (D264).
+  said.hidden = said.textContent === "" || (closed !== null && document.getElementById("context-panel").hidden);
   document.getElementById("context-changed").hidden = closed !== null || card.dataset.changed !== "true" || card.dataset.redo !== "true";
 }
 
+// Who spoke, from the lines themselves (D264): never who was invited, nor how many were in the room. Counted once every
+// line of the call has its voice; the microphone's side alone, or a line of nobody told, would make the count a guess.
+const PEOPLE_MOST = 5;
+function peoplePainted(transcript, words, names) {
+  const who = document.getElementById("details-who");
+  if (who) who.replaceChildren(...peopleSaid(transcript, words, names));
+}
+function peopleSaid(transcript, words, names) {
+  if (transcript.state !== "present") return [element("p", "says", words.details_unheard)];
+  const people = new Map();
+  for (const segment of transcript.segments) {
+    const name = whoSaid(segment, words, names);
+    if (people.has(name)) continue;
+    const side = segment.track === "remote" && segment.voice === null;
+    const mark = personMark(name, voiceTold(segment) && !names?.voices?.[`remote/${segment.voice}`] ? segment.voice : null);
+    if (side && !names?.others) mark.querySelector(".initial").replaceChildren(icon("users"));
+    people.set(name, { mark, side });
+  }
+  const all = [...people.values()].sort((one, other) => one.side - other.side);
+  const list = element("ul", "people");
+  // A list said as one where WebKit drops it for `list-style: none` under VoiceOver (#1770 F2).
+  list.setAttribute("role", "list");
+  const row = (...inside) => { const item = element("li"); item.append(...inside); return item; };
+  const shown = all.length > PEOPLE_MOST + 1 ? all.slice(0, PEOPLE_MOST) : all;
+  list.append(...shown.map((one) => row(one.mark)));
+  const more = all.length - shown.length;
+  if (more) list.append(element("li", "says", fill(words.details_more[more === 1 ? 0 : 1], more)));
+  const told = transcript.complete && transcript.segments.some((one) => one.track === "remote") && !all.some((one) => one.side);
+  return [...(told ? [element("span", "says", fill(words.details_spoke[all.length === 1 ? 0 : 1], all.length))] : []), ...(all.length ? [list] : [])];
+}
+
+// « Détails de la réunion » (D121 4b, D264's board): its day as a calendar's leaf, when, who spoke; under them its context,
+// its spoken language and its folder. Always shown: nothing in it waits for a press to be known.
+function detailsCard(session, transcript, words, names, settings) {
+  const card = element("section", "meeting-details");
+  card.id = "meeting-details";
+  const title = element("h2", "unseen", words.meeting_details);
+  title.id = "meeting-details-title";
+  card.setAttribute("aria-labelledby", title.id);
+  const when = element("div", "details-when");
+  const start = dayOf(session);
+  const text = element("div", "details-text");
+  if (start === null) text.append(element("b", "", nameOf(session)));
+  else {
+    const hour = (seconds) => new Intl.DateTimeFormat(words.locale, hours(words)).format(new Date((session.instant + seconds) * 1000));
+    const lasted = session.state === "recording" ? fill(words.details_live, hour(0))
+      : session.seconds > 0 ? `${fill(words.details_from, hour(0), hour(session.seconds))} · ${length(session.seconds)}` : hour(0);
+    text.append(element("b", "", sentenceOf(longDay(words).format(start))), element("span", "says", lasted));
+    when.append(dayLeaf(start, words));
+  }
+  when.append(text);
+  const who = element("div", "details-who");
+  who.id = "details-who";
+  who.append(...peopleSaid(transcript, words, names));
+  card.append(title, when, who, settings);
+  return card;
+}
