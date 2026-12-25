@@ -325,7 +325,8 @@ fn cancelled_while_it_loads(folder: &Folder, engine: &std::sync::Arc<Engine>) ->
         .expect("answered once cancelled")
         .expect_err("cancelled");
     let within = cancelled.elapsed();
-    let pid = engine.last_pid().expect("it was started");
+    // Its pid as the engine wrote it: `last_pid` would wait for ever for one left starting.
+    let (pid, _) = starts(folder).pop().expect("it was started");
     assert!(gone_within(pid, Duration::from_secs(5)), "ended, its model with it");
     assert!(!folder.0.join(llm::PID_FILE).exists(), "no pid file left");
     (refused, within)
@@ -363,6 +364,58 @@ fn a_making_cancelled_while_the_model_loads_ends_the_engine_and_the_next_one_sta
     let (refused, _) = cancelled_while_it_loads(&folder, &engine);
     assert!(refused.contains("stopped before it was ready"), "{refused}");
     assert_eq!(starts(&folder).len(), 2, "the next making's own start");
+}
+
+/// The search for names gives way to a summary while the engine loads for it (D255): the summary keeps that start, and
+/// who left holds nothing of it.
+#[test]
+fn a_making_cancelled_while_another_waits_for_the_same_start_leaves_it_to_the_other() {
+    let folder = Folder::new("left");
+    let engine = std::sync::Arc::new(Engine::new(launch(&folder, "3000", Duration::from_millis(500))));
+    let cancel = Cancel::default();
+    let left = asked_and_waiting(&engine, llm::model(), ROOM, &cancel);
+    let until = Instant::now() + Duration::from_secs(10);
+    while starts(&folder).is_empty() {
+        assert!(Instant::now() < until, "it was started");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let other = asked_and_waiting(&engine, llm::model(), ROOM, &Cancel::default());
+    std::thread::sleep(Duration::from_millis(300));
+    cancel.cancel();
+    let refused = left
+        .recv_timeout(Duration::from_secs(1))
+        .expect("answered at once")
+        .expect_err("cancelled");
+    assert!(refused.contains("stopped before it was ready"), "{refused}");
+    let (address, held) = other.recv_timeout(Duration::from_secs(20)).expect("answered").expect("ready");
+    assert_eq!(health(&address), 200);
+    assert_eq!(starts(&folder).len(), 1, "the same start");
+    let pid = engine.pid().expect("running");
+    drop(held);
+    assert!(gone_within(pid, Duration::from_secs(5)), "held by nobody any more, it is idle");
+}
+
+/// Both cancelled: nobody is left to load it for.
+#[test]
+fn a_start_all_who_waited_for_it_have_left_is_ended() {
+    let folder = Folder::new("all-left");
+    let engine = std::sync::Arc::new(Engine::new(launch(&folder, "never", Duration::from_secs(300))));
+    let cancels = [Cancel::default(), Cancel::default()];
+    let answers = cancels
+        .each_ref()
+        .map(|cancel| asked_and_waiting(&engine, llm::model(), ROOM, cancel));
+    std::thread::sleep(Duration::from_millis(1500));
+    for cancel in &cancels {
+        cancel.cancel();
+    }
+    for answer in answers {
+        answer
+            .recv_timeout(Duration::from_secs(5))
+            .expect("answered")
+            .expect_err("cancelled");
+    }
+    let (pid, _) = starts(&folder).pop().expect("it was started");
+    assert!(gone_within(pid, Duration::from_secs(5)), "ended, its model with it");
 }
 
 #[test]
