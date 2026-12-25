@@ -295,6 +295,9 @@ def problem_told(now: dt.datetime) -> None:
                 shown = browser.execute_script("const at = document.querySelector('.tell-dialog').getBoundingClientRect(); const send = document.getElementById('tell-send').getBoundingClientRect();"
                                                " return [at.left >= 0 && at.right <= innerWidth, send.width > 0, document.documentElement.scrollWidth <= innerWidth]")
                 check(f"{short}, {width} px: the dialog holds in the window, and nothing scrolls sideways (D269)", shown == [True, True, True], shown)
+                seen = browser.execute_script("const read = document.getElementById('report'); const line = [...read.querySelectorAll('li')].find((one) => one.textContent.includes('told.'));"
+                                              " return [read.scrollTop, Math.round(read.getBoundingClientRect().bottom - line.getBoundingClientRect().top)]")
+                check(f"{short}, {width} px: the first reason ticked is in view in what leaves, unscrolled (D269)", seen[0] == 0 and seen[1] >= 16, seen)
             browser.set_window_size(1100, 800)
             browser.execute_script("document.getElementById('tell-send').focus()")
             key(browser, Keys.ENTER)

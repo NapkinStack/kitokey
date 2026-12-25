@@ -114,7 +114,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .tell-reasons legend { padding: 0; margin-bottom: var(--sp-1); font-weight: 600; }
 .tell-reasons label { display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; cursor: pointer; }
 .tell-reasons input { flex: none; margin: 0; }
-.dialog .tell-leaves { margin: 0 0 calc(-1 * var(--sp-2)); color: var(--color-text); font-weight: 600; }
+.dialog .tell-leaves { margin: 0 0 calc(-1 * var(--sp-1)); color: var(--color-text); font-weight: 600; }
 .tell-dialog .report { height: min(200px, 26vh); }
 @media (max-width: 559px) { .tell-dialog .report { height: 112px; } }
 /* The reports' sending (D265): the switch beside its words, then what leaves and what never does, side by side where there

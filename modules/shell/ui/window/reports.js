@@ -29,7 +29,8 @@ function reportParts(report, words) {
     [words.report_heads[1], [
       when,
       ...line(2, words.report_kinds[reportKind(report.code)]),
-      ...line(3, report.code),
+      // Its kind says it already of a problem told.
+      ...line(3, report.code !== "told" && report.code),
       ...line(11, report.step),
       ...line(4, report.program),
       ...line(5, report.ended),
@@ -208,7 +209,8 @@ async function problemDialog(name, words) {
   send.setAttribute("aria-describedby", said.id);
   const ticked = () => boxes.filter((box) => box.checked).map((box) => box.value);
   const drawn = () => {
-    drawReport(read, reportParts({ ...report, reasons: ticked() }, words));
+    // The problem first: what a tick changes is in view.
+    drawReport(read, reportParts({ ...report, reasons: ticked() }, words).reverse());
     send.disabled = !ticked().length;
     delete said.dataset.state;
     said.textContent = words.problem_said[send.disabled ? 0 : 1];
