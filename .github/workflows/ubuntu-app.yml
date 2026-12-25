@@ -36,6 +36,8 @@ jobs:
   app:
     name: Ubuntu — the .deb, installed and started
     runs-on: ubuntu-24.04
+    # The signing worker's secret is the environment's, which main and a tag v* alone may ask for (D259).
+    environment: ${{ github.ref == 'refs/heads/main' && 'signing-worker' || '' }}
     timeout-minutes: 120
     env:
       KITOKEY_TARGET: ubuntu-24.04
@@ -43,6 +45,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # D259: an environment that lost one would build a Kitokey that asks no worker, and say nothing.
+      - name: The signing worker's address and its secret are given
+        if: github.ref == 'refs/heads/main'
+        env:
+          KITOKEY_SIGNER_URL: ${{ github.ref == 'refs/heads/main' && secrets.KITOKEY_SIGNER_URL || '' }}
+          KITOKEY_SIGNER_SECRET: ${{ github.ref == 'refs/heads/main' && secrets.KITOKEY_SIGNER_SECRET || '' }}
+        run: |
+          : "${KITOKEY_SIGNER_URL:?is not among the secrets of the environment signing-worker}"
+          : "${KITOKEY_SIGNER_SECRET:?is not among the secrets of the environment signing-worker}"
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
