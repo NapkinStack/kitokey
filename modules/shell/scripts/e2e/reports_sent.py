@@ -41,11 +41,13 @@ SAID = {
 TOLD = {
     "fr": {"item": "Signaler un problème", "none": "Cochez au moins un motif.", "ready": "Seul ce signalement part. L’envoi automatique ne change pas.",
            "sent": "Signalement envoyé. Merci.", "later": "Signalement enregistré. Il partira tout seul dès qu’il y aura Internet.", "waits": "Pas encore parti.",
+           "never": "Notre relais a refusé ce signalement. Il reste dans Réglages, Confidentialité.",
            "kind": "Type : signalé par vous",
            "reasons": ["Motif : Les voix sont confondues (told.voices_mixed)", "Motif : Le compte rendu contient une erreur (told.summary_wrong)"],
            "models": ["Modèle de la transcription : ggml-large-v3-turbo-q8_0.bin", "Modèle des voix : 3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"]},
     "en": {"item": "Report a problem", "none": "Tick at least one reason.", "ready": "Only this report leaves. Automatic sending doesn’t change.",
            "sent": "Report sent. Thank you.", "later": "Report saved. It will leave by itself once there is Internet.", "waits": "Not sent yet.",
+           "never": "Our relay refused this report. It stays in Settings, Privacy.",
            "kind": "Type: told by you",
            "reasons": ["Reason: The voices are mixed up (told.voices_mixed)", "Reason: The summary contains a mistake (told.summary_wrong)"],
            "models": ["Transcription model: ggml-large-v3-turbo-q8_0.bin", "Voices model: 3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"]},
@@ -325,6 +327,19 @@ def problem_told(now: dt.datetime) -> None:
             row = privacy(browser)
             check(f"{short}: not received: it says it will leave by itself, and Settings say not yet (D269)",
                   later and len(received) == 2 and bool(row) and row[1].endswith(said["waits"]), [browser.execute_script(TOAST), len(received), row])
+            answers[0] = 400
+            dialog(browser)
+            key(browser, Keys.SPACE)
+            browser.execute_script("document.getElementById('tell-send').focus()")
+            key(browser, Keys.ENTER)
+            never = wait_for(browser, lambda b: b.execute_script(PLAIN + " return plain(document.getElementById('tell-said').textContent)") == said["never"], 10)
+            on = browser.execute_script("return [document.activeElement?.id, !!document.getElementById('tell-send')]")
+            # The meeting drawn again under the dialog: the button that opened it is another one.
+            browser.execute_script("const more = document.getElementById('more-open'); more.replaceWith(more.cloneNode(true))")
+            key(browser, Keys.ESCAPE)
+            left = browser.execute_script("return [!!document.querySelector('dialog.tell-dialog'), document.activeElement?.id]")
+            check(f"{short}: refused for good: it says so with nothing more to send; closed over a page drawn again, the focus is on its « ··· » (D269)",
+                  never and len(received) == 3 and on == ["tell-cancel", False] and left == [False, "more-open"], [never, len(received), on, left])
     received.clear()
     with opened("fr_FR.UTF-8", "none", address=False) as browser:
         items = menu(browser)
