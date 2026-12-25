@@ -851,9 +851,7 @@ pub(crate) fn time_left(shell: &Shell, settings: &Settings, written: Option<(Pat
             return None;
         }
         let listed = settings::whisper_models(&models_folder(), settings);
-        meeting_models::applied(settings, &meeting_models::read(folder), &listed)
-            .settings
-            .minutes_model
+        meeting_models::applied_to(settings, folder, &listed).settings.minutes_model
     };
     let mut making: Vec<(PathBuf, Option<Vec<Ahead>>)> = Vec::new();
     let hearing = shell.hearing.lock().unwrap().clone();

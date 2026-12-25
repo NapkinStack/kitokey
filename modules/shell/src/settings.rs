@@ -179,6 +179,8 @@ pub struct Settings {
     /// Where a summary can be sent (D110): each by its name and kind, its address shown only as its
     /// host and the end of its path — the address itself is in the keyring, never here.
     pub destinations: Vec<crate::destinations::Destination>,
+    /// The services set up for one meeting alone (D250), each agreed to as it was kept: never what Settings make by.
+    pub meeting_services: Vec<crate::services_kept::Kept>,
     /// The formats a summary is written in (D130): the person's own, the built-in ones hidden, the default.
     pub formats: crate::formats::Formats,
 }
@@ -260,6 +262,7 @@ impl Default for Settings {
             microphone: None,
             microphone_description: None,
             destinations: Vec::new(),
+            meeting_services: Vec::new(),
             formats: crate::formats::Formats::default(),
         }
     }
@@ -366,6 +369,7 @@ struct Written {
     microphone: Option<String>,
     microphone_description: Option<String>,
     destinations: Option<Vec<crate::destinations::Destination>>,
+    meeting_services: Option<Vec<crate::services_kept::Kept>>,
     formats: Option<Vec<crate::formats::Format>>,
     formats_hidden: Option<Vec<String>>,
     format_default: Option<String>,
@@ -402,7 +406,7 @@ impl std::fmt::Display for Unread {
 }
 
 /// The keys a settings file may hold: those a refusal names.
-const KEYS: [&str; 36] = [
+const KEYS: [&str; 37] = [
     "reminder",
     "sessions",
     "export",
@@ -436,6 +440,7 @@ const KEYS: [&str; 36] = [
     "microphone",
     "microphone_description",
     "destinations",
+    "meeting_services",
     "formats",
     "formats_hidden",
     "format_default",
@@ -546,6 +551,7 @@ fn as_written(path: &Path) -> Result<Settings, Unread> {
             settings.destinations.push(crate::destinations::Destination { name, ..destination });
         }
     }
+    settings.meeting_services = crate::services_kept::read(written.meeting_services.unwrap_or_default());
     settings.formats = crate::formats::Formats::kept(
         written.formats.unwrap_or_default(),
         written.formats_hidden.unwrap_or_default(),
@@ -778,6 +784,24 @@ pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
             document["destinations"] = Item::ArrayOfTables(tables);
         }
     }
+    if settings.meeting_services != before.meeting_services {
+        let mut tables = toml_edit::ArrayOfTables::new();
+        for service in &settings.meeting_services {
+            let mut table = toml_edit::Table::new();
+            table["step"] = toml_edit::value(service.step.as_str());
+            table["address"] = toml_edit::value(service.address.as_str());
+            table["model"] = toml_edit::value(service.model.as_str());
+            if !service.meetings.is_empty() {
+                table["meetings"] = toml_edit::value(service.meetings.iter().collect::<toml_edit::Array>());
+            }
+            tables.push(table);
+        }
+        if tables.is_empty() {
+            document.remove("meeting_services");
+        } else {
+            document["meeting_services"] = Item::ArrayOfTables(tables);
+        }
+    }
     if settings.formats != before.formats {
         let formats = &settings.formats;
         if formats.own.is_empty() {
@@ -887,6 +911,7 @@ mod tests {
             microphone,
             microphone_description,
             destinations,
+            meeting_services,
             formats,
             formats_hidden,
             format_default,

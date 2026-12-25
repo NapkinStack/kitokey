@@ -6,6 +6,8 @@ publish = false
 
 [dependencies]
 rubato = "5.0.1"
+# Calls src/fault.rs when an engine or a driver stops the program, on the three systems; writes no dump (ADR-0026).
+crash-handler = "0.8.1"
 # When the transcript was made whole, written on its `complete` line (transcript/v1, D93).
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 serde_json = "1.0.154"
@@ -16,7 +18,9 @@ tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "json", "env-filter", "std"] }
 # whisper.cpp's own log, through tracing: where it says it runs is read from it (D185).
-whisper-rs = { version = "0.16.0", features = ["tracing_backend"], optional = true }
+whisper-rs = { version = "0.16.0", features = ["raw-api", "tracing_backend"], optional = true }
+# The driver's version, asked of Vulkan by src/card.rs: its declarations alone, no library of its own (ADR-0026).
+ash = { version = "0.38.0", default-features = false, optional = true }
 
 # The transcription service the user names (D43, ADR-0013), as the shell and summary reach theirs. Its
 # TLS rustls, but on the Mac the system's (native-tls: Security.framework, the system's roots; D140).
@@ -26,6 +30,13 @@ ureq = { version = "3.4.2", features = ["json"] }
 [target.'cfg(target_os = "macos")'.dependencies]
 ureq = { version = "3.4.2", default-features = false, features = ["gzip", "json", "native-tls-no-default"] }
 
+# What src/fault.rs asks the system for, in a program already broken.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies.mach2]
+version = "0.6"
+
 # The graphics card, where the system has Vulkan and its headers: a tenth of the meeting's
 # length on the laptop the engine was chosen on, against most of it on the processor (ADR-0003).
 # On a Mac, Metal: whisper.cpp built with its shaders inside the program (D182).
@@ -34,7 +45,7 @@ ureq = { version = "3.4.2", default-features = false, features = ["gzip", "json"
 # without it, so that whisper.cpp and sherpa-onnx are never linked into one program (D199).
 default = ["whisper"]
 whisper = ["dep:whisper-rs"]
-vulkan = ["whisper", "whisper-rs/vulkan"]
+vulkan = ["whisper", "whisper-rs/vulkan", "dep:ash"]
 metal = ["whisper", "whisper-rs/metal"]
 
 [[bin]]
@@ -43,6 +54,8 @@ path = "src/main.rs"
 required-features = ["whisper"]
 
 [dev-dependencies]
+# A Vulkan loader played, for a build without Vulkan to hold src/card.rs.
+ash = { version = "0.38.0", default-features = false }
 # The FLAC a test keeps a track in, as capture writes it (ADR-0016).
 libflac-sys = "0.3.4"
 jsonschema = { version = "0.58", default-features = false }

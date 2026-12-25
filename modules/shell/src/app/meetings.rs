@@ -300,8 +300,7 @@ pub(crate) fn voice_named(shell: State<'_, Shell>, name: String, track: String, 
 
 /// The steps whose own model a meeting chose and cannot have now (D91).
 pub(crate) fn gone_of(settings: &Settings, folder: &Path) -> Vec<meeting_models::Step> {
-    let chosen = meeting_models::read(folder);
-    meeting_models::applied(settings, &chosen, &settings::whisper_models(&models_folder(), settings)).gone
+    meeting_models::applied_to(settings, folder, &settings::whisper_models(&models_folder(), settings)).gone
 }
 
 /// What stands in for each of them (D225).
@@ -369,6 +368,8 @@ pub(crate) struct ModelsOffered {
     whisper: Vec<String>,
     apple: bool,
     service: Option<(String, String)>,
+    /// The services kept for a meeting (D250), which this one may choose too; none while it is confidential.
+    services_kept: Vec<KeptShown>,
     confidential: bool,
     chosen: meeting_models::Models,
     gone: Vec<meeting_models::StandIn>,
@@ -379,6 +380,15 @@ pub(crate) struct ModelsOffered {
     /// What « Auto » is, for each job, whatever is chosen: the engine card says it (D122).
     auto_hearing: engines::Hearing,
     auto_writing: engines::Writing,
+}
+
+/// A service kept, whether it is this machine — nothing leaves then —, and whether it was agreed to for this meeting.
+#[derive(serde::Serialize)]
+pub(crate) struct KeptShown {
+    #[serde(flatten)]
+    service: services_kept::Kept,
+    local: bool,
+    agreed: bool,
 }
 
 /// Read off the window's thread: a meeting's page asks it as it opens (D93) — never the window
@@ -451,6 +461,20 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
         whisper,
         apple: settings.engine == Engine::SpeechAnalyzer,
         service: hearing,
+        services_kept: settings
+            .meeting_services
+            .iter()
+            .filter(|_| !confidential)
+            .map(|service| KeptShown {
+                local: providers::local(&service.address),
+                agreed: name.as_deref().is_some_and(|name| service.agreed(name)),
+                // Which other meetings were sent to it is no word of this page.
+                service: services_kept::Kept {
+                    meetings: Vec::new(),
+                    ..service.clone()
+                },
+            })
+            .collect(),
         transcription_provider,
         transcription_model,
         minutes_here: minutes_cards().remove("here").unwrap_or_default(),
@@ -466,15 +490,37 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
 }
 
 /// The models a meeting is made with from now on, chosen in « Avancé » (D91): written whole, a
-/// part none being Settings' choice — none at all, the file removed. Settings are not touched.
+/// part none being Settings' choice — none at all, the file removed. Settings are not touched. `agreed`: the warning of a
+/// service not agreed to for this meeting was accepted (D250), and is kept with that service; without it, it is refused.
 #[tauri::command]
-pub(crate) fn meeting_models_chosen(shell: State<'_, Shell>, name: String, chosen: meeting_models::Models) -> Result<(), Told> {
+pub(crate) fn meeting_models_chosen(
+    shell: State<'_, Shell>,
+    name: String,
+    chosen: meeting_models::Models,
+    agreed: Option<bool>,
+) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
     // Said confidential: made here alone, so no service is ever chosen for it (D60).
     let service = matches!(chosen.transcription, Some(meeting_models::Hearing::Service { .. }))
         || chosen.minutes.as_ref().is_some_and(|writer| !providers::local(&writer.provider));
     if service && confidential::marked(&folder) {
         return Err(shell.told(Failure::Unexpected, "a meeting said confidential is sent to no service"));
+    }
+    {
+        let _saving = shell.saving.lock().unwrap();
+        let mut settings = shell.read_or_told()?;
+        let elsewhere = services_kept::not_agreed(&settings, &name, &chosen);
+        if let Some((_, address)) = elsewhere.first() {
+            if agreed != Some(true) {
+                let host = providers::host(address).unwrap_or_else(|| address.clone());
+                return Err(shell.told(Failure::Unexpected, format!("{host} is not agreed to for this meeting")));
+            }
+            for (step, address) in &elsewhere {
+                services_kept::agree(&mut settings.meeting_services, *step, address, &name);
+            }
+            shell.write_or_told(&settings)?;
+            *shell.settings.lock().unwrap() = settings;
+        }
     }
     meeting_models::write(&folder, &chosen).map_err(|error| {
         // A choice the contract refuses, which « Avancé » never offers; else the folder.

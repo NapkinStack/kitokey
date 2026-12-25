@@ -599,6 +599,14 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         check("a wrong sum: said in place, Try again, nothing of it kept (D143)",
               wrong and button(browser, "llm-fetch") == "Réessayer" and sorted(p.name for p in models.iterdir()) == [],
               [browser.execute_script(state), sorted(p.name for p in models.iterdir())])
+        cuts.append(1_200_000)
+        press(browser, "llm-fetch")
+        came = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#llm-fetch-cancel:not(:disabled)") and part.exists() and part.stat().st_size, 10)
+        press(browser, "llm-fetch-cancel")
+        back = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "button#llm-fetch:not(:disabled)"), 10)
+        check("a download that failed, asked for again then « Annuler »: offered as at first, why the one before failed said no more (D143, D222 1)",
+              came and back and button(browser, "llm-fetch") == "Télécharger le moteur" and "attendu" not in browser.execute_script(state),
+              [came, back, button(browser, "llm-fetch"), browser.execute_script(state)])
     # On a computer of 8 GB, no model named, cut then taken up: what comes is kept as the model « Recommandé » is there,
     # and named by the minutes.
     larger, smaller = LLM_MODEL, SMALLER_MODEL
@@ -866,7 +874,7 @@ def models_advanced(now: dt.datetime) -> None:
         said = wait_for(browser, lambda b: b.find_elements(By.ID, "models-gone") and b.find_element(By.ID, "models-gone").is_displayed(), 10)
         gone_said = browser.execute_script("return document.getElementById('models-gone')?.textContent")
         check("a model chosen for the meeting and gone: said on its page, Settings' standing in",
-              said and gone_said == "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u00a0: Whisper adv settings le remplace, sur cet ordinateur.", gone_said)
+              said and gone_said == "Le moteur de transcription choisi pour cette réunion ne peut pas être utilisé\u00a0: Whisper adv settings le remplace, sur cet ordinateur.", gone_said)
         check("« Détails » folded, opened by the page to say it (D121 4b)",
               browser.execute_script("return document.getElementById('meeting-details')?.open") is True, browser.execute_script("return document.getElementById('meeting-details')?.open"))
         got = redo_open(browser, "transcription") or {}
@@ -876,8 +884,8 @@ def models_advanced(now: dt.datetime) -> None:
         redo_closed(browser)
         # Both gone: each step's dialog says its own alone (D225, ines' reading of #1814).
         (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "whisper", "model": tiny.name}, "minutes": {"provider": "https://other.example/v1", "model": "m"}}))
-        for step, alone in (("transcription", "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u00a0: Whisper adv settings le remplace, sur cet ordinateur."),
-                            ("minutes", "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u00a0: Qwen3 14b le remplace, sur cet ordinateur.")):
+        for step, alone in (("transcription", "Le moteur de transcription choisi pour cette réunion ne peut pas être utilisé\u00a0: Whisper adv settings le remplace, sur cet ordinateur."),
+                            ("minutes", "Le service choisi pour le compte rendu de cette réunion ne peut pas être utilisé\u00a0: Qwen3 14b le remplace, sur cet ordinateur.")):
             got = redo_open(browser, step) or {}
             check(f"both of the meeting's engines gone: Refaire's dialog says the one it makes again by alone ({step}, D225)", got.get("said") == alone, got)
             press(browser, "redo-dialog-cancel")

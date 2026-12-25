@@ -2,7 +2,7 @@
 //! the shell writes on the user's word and alone reads. What it names stands in for Settings'
 //! choice when the meeting is made and made again; Settings are never changed by it. A Whisper
 //! model is found by its name among those this computer lists, never as a path; a model gone, or a
-//! service no longer set, gives way to Settings' choice, and that is said — as a microphone chosen
+//! service neither set nor kept for a meeting (D250), gives way to Settings' choice, and that is said — as a microphone chosen
 //! and not there gives way to Auto (D74). `confidential` comes first: it is read after this.
 
 use std::{
@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::{
-    confidential, engines, providers,
+    confidential, engines, providers, services_kept,
     settings::{Engine, Settings},
     transcription::Hearer,
 };
@@ -55,13 +55,23 @@ pub struct Models {
 }
 
 /// A step whose choice could not be used.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Step {
-    /// A Whisper model no longer listed, or a service no longer the one Settings set.
+    /// A Whisper model no longer listed, or a service neither set in Settings nor kept for a meeting.
     Transcription,
-    /// A provider neither the one Settings set nor on this computer.
+    /// A provider neither set in Settings, nor kept for a meeting, nor on this computer.
     Minutes,
+}
+
+impl Step {
+    /// As the page and the settings' file write it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Step::Transcription => "transcription",
+            Step::Minutes => "minutes",
+        }
+    }
 }
 
 /// Where what stands in runs, as a page says it: a service Kitokey offers by its name, any other address the
@@ -188,12 +198,14 @@ fn whole(target: &Path, beside: &Path, models: &Models) -> io::Result<()> {
 
 /// Settings as the meeting is made with them: what it chose in place of Settings' choice, a
 /// Whisper model found by its name among `listed` — `settings::whisper_models` —, a service to hear
-/// only the one Settings set, a provider to write only the one Settings set or one on this computer,
-/// which sends nothing away. What cannot be used is Settings' choice, and named in `gone`: the
-/// agreement to send a meeting is never asked for a host Settings do not name.
+/// only the one Settings set or one kept for a meeting (D250), a provider to write only one of those or
+/// one on this computer, which sends nothing away. A service kept brings its agreement: `settings` list those agreed to
+/// for this meeting alone (`applied_to`). What cannot be used is Settings' choice, and named in `gone`: the
+/// agreement to send a meeting is never asked for a host neither names.
 pub fn applied(settings: &Settings, models: &Models, listed: &[PathBuf]) -> Applied {
     let mut made = settings.clone();
     let mut gone = Vec::new();
+    let kept = |step, address: &str| services_kept::host(&settings.meeting_services, step, address);
     match &models.transcription {
         None => {}
         Some(Hearing::Whisper { model }) => {
@@ -213,6 +225,11 @@ pub fn applied(settings: &Settings, models: &Models, listed: &[PathBuf]) -> Appl
             if settings.transcription_provider.as_deref() == Some(provider.as_str()) {
                 made.engine = Engine::Service;
                 made.transcription_model = Some(model.clone());
+            } else if let Some(host) = kept(Step::Transcription, provider) {
+                made.engine = Engine::Service;
+                made.transcription_provider = Some(provider.clone());
+                made.transcription_model = Some(model.clone());
+                made.transcription_agreed = Some(host);
             } else {
                 gone.push(Step::Transcription);
             }
@@ -222,11 +239,26 @@ pub fn applied(settings: &Settings, models: &Models, listed: &[PathBuf]) -> Appl
         if settings.minutes_provider.as_deref() == Some(provider.as_str()) || providers::local(provider) {
             made.minutes_provider = Some(provider.clone());
             made.minutes_model = Some(model.clone());
+        } else if let Some(host) = kept(Step::Minutes, provider) {
+            made.minutes_provider = Some(provider.clone());
+            made.minutes_model = Some(model.clone());
+            made.minutes_agreed = Some(host);
         } else {
             gone.push(Step::Minutes);
         }
     }
     Applied { settings: made, gone }
+}
+
+/// Settings as the meeting in `folder` is made with them (`applied`): a service kept that was not agreed to for it is none
+/// of its own, whatever its `models.json` names — written before the agreement is asked, it stays when that is refused.
+pub fn applied_to(settings: &Settings, folder: &Path, listed: &[PathBuf]) -> Applied {
+    let meeting = folder.file_name().unwrap_or_default().to_string_lossy();
+    let mut its = settings.clone();
+    its.meeting_services.retain(|one| one.agreed(&meeting));
+    let mut applied = applied(&its, &read(folder), listed);
+    applied.settings.meeting_services.clone_from(&settings.meeting_services);
+    applied
 }
 
 /// What makes `step` for a meeting whose own choice is gone: who hears and who writes are asked where a making asks

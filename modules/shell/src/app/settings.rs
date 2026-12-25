@@ -256,6 +256,8 @@ pub(crate) struct SettingsShown {
     models: Vec<Model>,
     /// The short list of models to download, each said by what it is good for (D37).
     offered: Vec<Offered>,
+    /// The services kept for a meeting alone, which Settings can forget (D250).
+    services_kept: Vec<services_kept::Listed>,
     /// The services that hear, offered by name (D63).
     hearing: Vec<providers::Hearing>,
     /// The language meetings are spoken in, none: detected; and those offered first (D65).
@@ -350,6 +352,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
     Ok(SettingsShown {
         shortcut: shell.shortcut.lock().unwrap().clone(),
         shortcut_settings: keyboard_settings().is_some(),
+        services_kept: services_kept::listed(&settings),
         sessions_said: from_home_said(&settings.sessions),
         export_said: settings.export.as_deref().map(from_home_said),
         sessions: settings.sessions,

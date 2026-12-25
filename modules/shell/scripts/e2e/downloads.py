@@ -90,7 +90,7 @@ def own_models(now: dt.datetime) -> None:
                   refused != "kept" and json.loads((meeting / "models.json").read_text()) == chosen, refused)
         # Another host than Settings' to write: Settings' writes it, and it is said gone.
         other = {**chosen, "minutes": {"provider": "https://other.example/v1", "model": "m"}}
-        browser.execute_script("return window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: arguments[1]})", meeting.name, other)
+        browser.execute_script("return window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: arguments[1], agreed: true})", meeting.name, other)
         said = browser.execute_script(shown, meeting.name)
         check("a host to write that Settings do not name: said gone", said["gone"] == ["minutes"], said)
         # Its page names what stands in and where it runs (D225, #969): here, Settings' server on this computer.
@@ -146,8 +146,8 @@ def own_models(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(stands), 10)
         return browser.execute_script(stands) or ""
 
-    heard, written = "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u00a0: ", "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u00a0: "
-    english = ("The transcription engine chosen for this meeting is no longer available. ", "The summary service chosen for this meeting is no longer set up. ")
+    heard, written = "Le moteur de transcription choisi pour cette réunion ne peut pas être utilisé\u00a0: ", "Le service choisi pour le compte rendu de cette réunion ne peut pas être utilisé\u00a0: "
+    english = ("The transcription engine chosen for this meeting can’t be used. ", "The summary service chosen for this meeting can’t be used. ")
     by_service = {"fr": f"{heard}Whisper 1 le remplace en ligne, par OpenRouter. {written}GPT 4o Mini le remplace en ligne, par OpenRouter.",
                   "en": f"{english[0]}Whisper 1 takes its place online, through OpenRouter. {english[1]}GPT 4o Mini takes its place online, through OpenRouter."}
     for language, locale in (("fr", "fr_FR.UTF-8"), ("en", "en_US.UTF-8")):

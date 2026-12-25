@@ -480,3 +480,70 @@ function versionsDialog(session, words, kept, names) {
   dialog.querySelector(".version button")?.focus();
 }
 
+// What a step can no longer be made with, said as a status, then the button that answers it. Empty, its button hidden, it
+// takes no room and stays in the page: a status is read when its text comes (WCAG 2.2, 4.1.3).
+function noLongerRow(id, text, label, locked, does) {
+  const row = element("div", "row no-longer");
+  row.id = id;
+  const said = element("div", "said");
+  said.setAttribute("role", "status");
+  said.append(element("span", "says", text));
+  const button = guidedButton(`${id}-seen`, label, locked);
+  button.classList.add("small");
+  button.hidden = text === "";
+  button.addEventListener("click", does);
+  row.append(said, button);
+  return row;
+}
+
+// What the shell answered of a transcription model, by its service's address and its name: read again after an hour, not
+// at each drawing.
+const goneRead = new Map();
+
+// A transcription model its service offers no more (D251): said, and the one proposed in its place, which `take` alone
+// chooses. Nothing while it is offered, when no list says so, or with no service (`provider` null).
+function modelGone(id, words, provider, model, locked, take) {
+  let instead = null;
+  const row = noLongerRow(id, "", "", locked, () => take(instead, says));
+  const [says, button] = [row.querySelector(".says"), row.querySelector("button")];
+  const paint = (answer) => {
+    if (!answer) return;
+    instead = answer.instead;
+    says.textContent = fill(words.model_gone[0], modelSaid(model), answer.service, modelSaid(instead));
+    button.textContent = fill(words.model_gone[1], modelSaid(instead));
+    button.hidden = false;
+  };
+  if (provider === null) return row;
+  const key = JSON.stringify([provider, model]);
+  let read = goneRead.get(key);
+  if (!read || Date.now() - read.at > 3600000) {
+    read = { at: Date.now() };
+    read.asked = window.__TAURI__.core.invoke("transcription_model_gone", { provider, model }).catch(() => null)
+      .then((answer) => (read.answer = answer));
+    goneRead.set(key, read);
+  }
+  // Known already: drawn with the page, so that its button keeps the focus.
+  if (read.answer === undefined) read.asked.then(paint);
+  else paint(read.answer);
+  return row;
+}
+
+// Settings' own transcription model, no longer offered by the service in use, one offered by name (`named`): the model
+// proposed is saved by its button, for the host already agreed to, its key left as it is.
+function hearingGone(shown, words, named, locked) {
+  const [provider, gone] = [shown.transcription_provider, shown.transcription_model];
+  return modelGone("transcription-gone", words, named ? provider : null, gone, locked, async (model, says) => {
+    const asked = { provider, model, key: null, agreed: shown.transcription_agreed === keyHost(provider) };
+    try {
+      await settingsSaved(() => window.__TAURI__.core.invoke("transcription_saved", asked));
+    } catch (why) {
+      says.textContent = fill(words.not_saved, why);
+      return;
+    }
+    // What was chosen in the form or answered by « Tester » was of the model left.
+    delete guided.transcription.chosen.models;
+    serviceAnswer = null;
+    await refresh();
+    document.getElementById("transcription-online")?.focus();
+  });
+}

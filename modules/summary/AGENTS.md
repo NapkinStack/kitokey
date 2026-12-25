@@ -25,6 +25,8 @@ Writes the minutes of a transcript.
 - The answer may open on one title of first level: the meeting's name, written as `title` when `minutes/v3` lets it, never judged as a section.
 - An answer is minutes when it holds exactly three sections of second level (`minutes/v4`), or as many as its structure has (`minutes/v5`, `--structure` or `--format`), none empty, once the times it may not keep are gone. A structure's ids are the contract's (`tests/structure.rs` reads its page).
 - An engine — at an address of this computer, key or not, or asked with no key (`Provider::is_engine`, #1801) — is sent the sections' JSON schema (`shape()`, D141); its JSON becomes the Markdown above before it is judged (`in_sections()`). The request's rules are not changed by it.
+- `src/naming.rs` (D253) knows no network: it asks who is called what and checks each name against its line. Its
+  answer of another form is `answer.not_minutes` inside, so that `answered()` asks once more, and `provider.failed` outside.
 - A cost is read from `openrouter.ai` alone, the one host whose documentation names a currency. Its test puts that name on a stand-in in a namespace of its own (`tests/program.rs`), never the real host.
 
 ## Business invariants
@@ -35,6 +37,9 @@ Writes the minutes of a transcript.
 - **On the Mac, the system's TLS**: ureq's native-tls with the system's roots, `tls()` in
   `src/provider.rs`; neither rustls nor ring is linked there (`tests/tls.rs`, D140: the Mac App Store's
   export compliance).
+- `local` is true: at an address of this computer, a model Ollama does not say is here is refused before `sending`
+  (`held_here()`): its silence on `remote_host` proves nothing, the format of the model's file does.
+- Names are asked of this computer alone, and are on the output alone: never in a file, never in the log.
 - The minutes name the host that answered, or `local` — never a key, a path or a full address.
 - A key the provider sends back in its answer is never written; nothing leaves before `sending`.
 - What the meeting did not settle is asked to be said, never guessed.

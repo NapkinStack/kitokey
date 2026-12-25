@@ -228,6 +228,48 @@ fn the_voices_warning_says_what_leaves_and_what_kitokey_cannot_promise_in_both_l
     }
 }
 
+/// D250: a service added from one meeting's « Refaire… » is said to be for that meeting alone; its warning names the host
+/// and says what Kitokey cannot promise, no paragraph saying more than its own part.
+#[test]
+fn a_service_for_one_meeting_says_so_and_its_warning_names_the_host_in_both_languages() {
+    for (language, one, promise) in [
+        (
+            Language::French,
+            ["cette réunion seulement", "Réglages"],
+            ["conservation", "conditions du service", "ne peut rien promettre"],
+        ),
+        (
+            Language::English,
+            ["this meeting only", "Settings"],
+            ["kept", "service’s own terms", "can’t promise"],
+        ),
+    ] {
+        let said = words::window(language).settings;
+        for part in one {
+            assert!(
+                said.place_for_one.contains(part),
+                "{language:?}: {part:?} in {:?}",
+                said.place_for_one
+            );
+        }
+        for part in promise {
+            assert!(
+                said.redo_warn_terms.contains(part),
+                "{language:?}: {part:?} in {:?}",
+                said.redo_warn_terms
+            );
+        }
+        assert!(said.redo_warn_title.contains("{}"), "{language:?}: the host named");
+        let [erased, stays] = said.kept_forget_key;
+        assert_ne!(erased, stays, "{language:?}: whether the key goes is said before it does");
+        assert_eq!(
+            said.kept_not_forgotten.matches("{}").count(),
+            2,
+            "{language:?}: the service and why"
+        );
+    }
+}
+
 /// D246: the window's frame in the words of D218's board 1 — the sidebar's button and search, Settings' tabs in order.
 #[test]
 fn the_windows_frame_says_the_boards_words() {
