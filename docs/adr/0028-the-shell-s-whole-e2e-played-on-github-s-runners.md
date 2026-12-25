@@ -2,7 +2,7 @@
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-- **Status**: Proposed, until the ten runs of its criterion are read
+- **Status**: Accepted by the decider's approval of the pull request that brings it (#1921); proposed until then
 - **Date**: 2026-12-23, brought up to date on 2026-12-25
 - **Decision makers**: the decider, `@napkinstack-admin`; proposed by an agent (sam, session 2816e982-f49e-49db-afd7-da524c3a2757), at the coordinator's request
 - **Scope**: project — `.github/workflows/e2e.yml` and `modules/shell/scripts/`
@@ -12,9 +12,9 @@
 
 ```mermaid
 flowchart LR
-    PR["a pull request's head"]:::head --> L{"label<br/>e2e-github?"}:::ask
-    L -- yes --> G["GitHub: seven runners,<br/>a shard each"]:::hosted
-    L -- "no, or GitHub is away" --> W["the workstation:<br/>seven shards side by side"]:::local
+    PR["a pull request's head"]:::head --> L{"KITOKEY_E2E<br/>=local?"}:::ask
+    L -- "no, the default" --> G["GitHub: seven runners,<br/>a shard each"]:::hosted
+    L -- "yes, said by hand" --> W["the workstation:<br/>seven shards side by side"]:::local
     G --> J["e2e_sharded.sh judge:<br/>one text, one verdict"]:::same
     W --> J
     classDef head fill:#374151,color:#fff
@@ -51,8 +51,8 @@ Where is the whole e2e that a merge of the shell owes played?
 - What a merge requires is a record made by `nstack attest`, which runs the checks on the machine it is called on.
 - The agents' Apps may not start a workflow by hand; they may put a label.
 - A pull request's code runs before it is reviewed: a read-only token, no secret, never `pull_request_target`.
-- The decider said yes on 2026-12-23 to a few pull requests played on both sides, then to this record. Nothing leaves
-  the workstation before it is accepted.
+- The decider said yes on 2026-12-23 to a few pull requests played on both sides, then to this record. On 2026-12-25 they
+  asked for the change at once: the ten runs are watched while it is used, no longer waited for.
 
 ---
 
@@ -76,11 +76,11 @@ scripts give it at no cost of writing.
 
 ## Options considered
 
-### Option 1 — GitHub for the whole run, the workstation for the rest (proposed)
+### Option 1 — GitHub for the whole run, the workstation for the rest (taken)
 
 - Advantages: the workstation is free during a merge; two pull requests are played at once; a machine is new each time.
 - Drawbacks: about 5 minutes longer; two systems to keep alike; GitHub away, the run waits or goes back to the workstation.
-- Cost of getting out: none, the label is no longer put.
+- Cost of getting out: one line of `modules/shell/MANIFEST.yaml`.
 
 ### Option 2 — Both places, every time
 
@@ -100,20 +100,25 @@ scripts give it at no cost of writing.
 
 ## Decision
 
-| | What | State |
+**Option 1.** The whole e2e a merge owes is played on GitHub, at the head that will merge.
+
+| | What | From when |
 |---|---|---|
 | In place | The shards on GitHub's runners (#1854), started by the label « e2e-github » (#1856) | On main since 2026-12-23 |
-| Added by this record | The question, the criterion, and the table where the ten runs are written | With its merge; what a merge requires is unchanged |
-| Proposed | Option 1: the whole e2e a merge owes is played on GitHub, at the head that will merge; the workstation plays it when GitHub cannot | Settled once the ten runs are read |
+| The change | The shell's `e2e` command judges GitHub's run of the commit | The merge of the shell's pull request that writes it, after this record; until then the workstation plays the run |
+| The way back, for one run | `KITOKEY_E2E=local`: the same command plays the shards on the workstation | The same merge |
 
-What would stay on the workstation:
+**Never a silent fallback**: with no run on GitHub, or GitHub away, the command fails and gives the line that plays the run
+here. A person or an agent chooses it, and the record's text says which place played.
+
+What stays on the workstation:
 
 - the other checks `nstack attest` runs;
 - the partial runs, a few scenarios while a change is written;
 - a red played again;
 - what needs real sound, or a model that writes: the bench of `capture`, and the runs with Ollama.
 
-### How the merge's record would take GitHub's result
+### How the merge's record takes GitHub's result
 
 Read in nstack 0.49.0, whose code for this is 0.48.0's, the version used here [R6]:
 
@@ -134,32 +139,37 @@ workstation. They set four conditions, all required:
 
 **Two ways to give the merge its result:**
 
-| | The `e2e` command judges the run (preferred) | The e2e leaves `MANIFEST.yaml`, a job the forge requires |
+| | The `e2e` command judges the run (taken) | The e2e leaves `MANIFEST.yaml`, a job the forge requires |
 |---|---|---|
 | What is written | A command that finds the run, checks it and fetches its logs | A setting of the forge, the decider's; no command |
 | What the record says of the e2e | That the run was judged, and which one | Nothing |
-| The workstation, when GitHub is away | The same command plays the shards here | The required job blocks the merge until GitHub is back |
+| The workstation, when GitHub is away | The same command plays the shards here, once asked | The required job blocks the merge until GitHub is back |
 
-The first is preferred: the record stays the one place where a merge reads all it owes, the logs are still audited, and
+The first is taken: the record stays the one place where a merge reads all it owes, the logs are still audited, and
 the workstation stays a second place. The second is simpler; it is the way back if the command proves hard to keep right.
-
-This is built only if option 1 is accepted. Until then, a run on GitHub is evidence beside the record, never in its
-place.
 
 ## Success criterion
 
-> We will consider this was the right call if, over ten whole runs on GitHub, each on the head of a pull request of
-> the shell also played on the workstation, before **2027-01-15**: `e2e_same_checks.py` finds the same checks each
-> time; at most one run is red on GitHub by a check that is green on the workstation at the same commit; and their
-> median is under 30 minutes.
+> We will consider this was the right call if, over the first ten whole runs that a merge of the shell takes from GitHub,
+> before **2027-01-15**: `e2e_same_checks.py` finds the same checks as on the workstation each time the two are compared;
+> at most one run is red on GitHub by a check that is green on the workstation at the same commit; and their median is
+> under 30 minutes.
 
-What we do if it is not: the e2e stays on the workstation, and this record is abandoned with the figures.
+What we do if it is not: the e2e goes back to the workstation, by the manifest's line, and this record is abandoned with
+the figures.
 
-The count starts with the first pull request of the shell labelled after #1856. On 2026-12-25 it is at zero: the ten
-runs already on GitHub are those that built #1854 and #1856. A run is counted once, by its first result: a label put on
-again to replay a red is written down, never counted.
+**What the workstation still plays, so that this stays measured:**
 
-| # | Pull request, commit | Run | GitHub | Workstation | Same checks | Length |
+- **Three whole runs of the ten**, the first, the fifth and the tenth, at the same commit: the same checks are compared there.
+  About 50 minutes of the workstation in all, where ten would take 2 h 50 (1012 s each, the median above).
+- **Every check red on GitHub**, its scenario alone, at the same commit: so the second threshold is read over the ten.
+
+What the sample cannot see: a check that GitHub alone stopped making, in one of the seven runs not compared.
+
+The count starts with the first merge of the shell judged this way. A run is counted once, by its first result: a label
+put on again to replay a red is written down, never counted.
+
+| # | Pull request, commit | Run | GitHub | Workstation: whole (1, 5, 10), or the red replayed | Same checks (1, 5, 10) | Length |
 |---|---|---|---|---|---|---|
 
 ---
@@ -173,10 +183,10 @@ red with nothing changed here; the workflow names its seven shards by hand; a ru
 
 **Impacts on other modules or contracts:** none.
 
-**Context files this changes:** none before it is accepted.
+**Context files this changes:** the shell's `README.md`, `AGENTS.md` and `MANIFEST.yaml`, in the pull request that writes the command.
 
-**Rule to automate:** none yet: `judge` already refuses shards of two commits, or one that does not say its own. If
-option 1 is accepted: a test of each refusal of condition 1, and of what conditions 2 and 3 ask the command to leave.
+**Rule to automate:** a test of each refusal of condition 1, and of what conditions 2 and 3 ask the command to leave, in
+the same pull request. `judge` already refuses shards of two commits, or one that does not say its own.
 
 ---
 
