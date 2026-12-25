@@ -3,6 +3,7 @@
 //! by macOS on the user's word. Where the program is not, nothing is offered.
 
 use std::{
+    io::Read,
     path::Path,
     process::Stdio,
     time::{Duration, Instant},
@@ -57,6 +58,7 @@ fn run(program: &Path, args: &[&str], within: Duration) -> Result<String, String
             }
         })
         .map_err(|error| format!("{} could not be started ({error})", program.display()))?;
+    let said = watch.follows(child.stderr.take());
     let given = Instant::now();
     let status = loop {
         match child.try_wait() {
@@ -69,16 +71,9 @@ fn run(program: &Path, args: &[&str], within: Duration) -> Result<String, String
             }
         }
     };
-    let read = |stream: Option<&mut dyn std::io::Read>| {
-        let mut text = String::new();
-        if let Some(stream) = stream {
-            let _ = stream.read_to_string(&mut text);
-        }
-        text
-    };
-    let out = read(child.stdout.as_mut().map(|out| out as &mut dyn std::io::Read));
-    let err = read(child.stderr.as_mut().map(|err| err as &mut dyn std::io::Read));
-    let err = watch.read(err.as_bytes(), status);
+    let mut out = String::new();
+    child.stdout.take().map(|mut stdout| stdout.read_to_string(&mut out));
+    let err = watch.ended_saying(status, &said);
     if status.success() {
         return Ok(out);
     }

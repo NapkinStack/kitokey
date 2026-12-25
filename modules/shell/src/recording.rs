@@ -244,7 +244,7 @@ fn device(name: &str) -> Option<String> {
 /// The lines of a stream, whatever bytes they hold: what is not text is read with its
 /// unreadable bytes replaced, never taken for the stream's end — a reader that let go there
 /// would close the stream under a program that is still recording.
-fn lines(stream: impl Read) -> impl Iterator<Item = String> {
+pub(crate) fn lines(stream: impl Read) -> impl Iterator<Item = String> {
     let lines = BufReader::new(stream).split(b'\n').map_while(Result::ok);
     lines.map(|line| String::from_utf8_lossy(&line).trim_end_matches('\r').to_string())
 }
@@ -271,6 +271,7 @@ pub fn microphones(program: &Path) -> io::Result<Vec<Listed>> {
         .stderr(Stdio::piped())
         .spawn()
         .inspect_err(|error| watch.not_started(error))?;
+    let said = watch.follows(asked.stderr.take());
     let given = Instant::now();
     let done = loop {
         if let Some(status) = asked.try_wait()? {
@@ -283,9 +284,7 @@ pub fn microphones(program: &Path) -> io::Result<Vec<Listed>> {
         }
         thread::sleep(Duration::from_millis(10));
     };
-    let mut errors = Vec::new();
-    let _ = asked.stderr.take().map(|mut said| said.read_to_end(&mut errors));
-    watch.read(&errors, done);
+    watch.ended_saying(done, &said);
     if !done.success() {
         return Err(io::Error::other("the program could not list the microphones"));
     }

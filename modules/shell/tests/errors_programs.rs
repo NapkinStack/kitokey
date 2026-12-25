@@ -224,8 +224,12 @@ fn a_step_kitokey_stopped_or_that_said_its_failure_makes_no_report() {
     began(&meeting);
     steps.end();
     assert_eq!(last(&told), Told::Stopped);
-    let (_making, made) = Transcription::start(&alone.script("echo 'no model there' >&2; exit 1"), &meeting, &hearer).unwrap();
-    last(&made);
+    // A failure of its own, then no network, as `transcript/v1` says it.
+    let no_network = r#"echo '{"event": "failed", "code": "provider.unreachable"}'; echo 'no network' >&2; exit 1"#;
+    for fails in ["echo 'no model there' >&2; exit 1", no_network] {
+        let (_making, made) = Transcription::start(&alone.script(fails), &meeting, &hearer).unwrap();
+        last(&made);
+    }
     assert_eq!(kept(), []);
 }
 
@@ -372,6 +376,34 @@ fn an_engine_killed_once_ready_is_reported_and_one_kitokey_stops_is_not() {
         (report.program.as_str(), report.code.as_str(), report.count),
         ("kitokey-llm", "fault.memory", 1)
     );
+}
+
+/// Answers `$1`, a program it left behind holding its error stream.
+const LEAVES_ONE: &str = "sleep 8 > /dev/null &\necho";
+const MICROPHONE: &str = r#"'{"event":"microphone","name":"a","description":"A microphone"}'"#;
+/// Says more on its error stream than a pipe holds.
+const SAYS_MUCH: &str = "head -c 200000 /dev/zero | tr '\\0' '.' >&2; echo >&2";
+
+#[test]
+fn an_answer_waits_for_nothing_of_the_error_stream() {
+    let alone = Alone::new();
+    for script in [format!("{SAYS_MUCH}\necho {MICROPHONE}"), format!("{LEAVES_ONE} {MICROPHONE}")] {
+        let asked = Instant::now();
+        assert_eq!(recording::microphones(&alone.script(&script)).unwrap().len(), 1, "{script}");
+        assert!(asked.elapsed() < Duration::from_secs(4), "{script}");
+    }
+    let offers = r#"'{"offered":true,"installed":true}'"#;
+    for script in [format!("{SAYS_MUCH}\necho {offers}"), format!("{LEAVES_ONE} {offers}")] {
+        let asked = Instant::now();
+        assert!(speech::status(&alone.script(&script), "en").is_some(), "{script}");
+        assert!(asked.elapsed() < Duration::from_secs(4), "{script}");
+    }
+    // What it said is kept all the same.
+    let fails = "sleep 8 > /dev/null &\necho 'kitokey-speech: not on this Mac' >&2; exit 1";
+    assert_eq!(speech::install(&alone.script(fails), "en").unwrap_err(), "not on this Mac");
+    assert_eq!(kept(), []);
+    recording::microphones(&alone.script(&format!("{SAYS_MUCH}\n{PANICS}"))).unwrap_err();
+    is_of("kitokey-capture", "panic");
 }
 
 #[test]
