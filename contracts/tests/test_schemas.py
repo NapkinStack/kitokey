@@ -1100,6 +1100,8 @@ EXAMPLES["models-list/v1/models.schema.json"] = (
                 "https://example.org",
                 "https://example.org/",
                 "https:///x.bin",
+                "https://example.org?u=/x.bin",
+                "https://example.org#/x.bin",
                 f"{_FILE}?download=true",
                 f"{_FILE}#x",
                 f"{_FILE}/",
@@ -1114,6 +1116,7 @@ EXAMPLES["models-list/v1/models.schema.json"] = (
         {**_LIST, "voices": [{"segmentation": {"address": _FILE}}]},
         {**_LIST, "voices": [{"embedding": {"address": _FILE}}]},
         {**_LIST, "voices": [{"segmentation": {}, "embedding": {"address": _FILE}}]},
+        {**_LIST, "voices": [{"segmentation": {"address": _FILE}, "embedding": {}}]},
         {**_LIST, "services": [{"models": [{"id": "m"}]}]},
         {**_LIST, "services": {"Mistral": {"id": "m"}}},
         *(

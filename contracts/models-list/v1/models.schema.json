@@ -108,7 +108,7 @@
     "address": {
       "description": "Where the model's file is fetched from. Its last segment is the file's name, by which Kitokey names the model.",
       "type": "string",
-      "pattern": "^https://[^/]+/([^?#]*/)?[^/?#]+$",
+      "pattern": "^https://[^/?#]+/([^?#]*/)?[^/?#]+$",
       "not": {
         "pattern": "[\\n\\r]"
       }
