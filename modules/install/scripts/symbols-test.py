@@ -87,13 +87,41 @@ for system, (program, symbol, left, kept, offset) in SYSTEMS.items():
         check(f"{system}: another build's symbols are refused, the program named",
               got[0] == 1 and f"no symbols of {program}" in got[1] and not os.path.exists(out), got)
 
-for system, whole in (("linux", "kitokey-linux.debug"), ("mac", "kitokey-mac.unstripped")):
+def renamed(path, *names):
+    """The same file, a section of it under another name of the same length."""
+    with open(path, "rb") as file:
+        data = file.read()
+    for old, new in names:
+        assert len(old) == len(new) and old in data, old
+        data = data.replace(old, new)
+    with open(path, "wb") as file:
+        file.write(data)
+
+
+# Each mark of a program that still holds symbols, alone in it.
+NO_TABLE, NO_INFO = (b".symtab\0", b".symtax\0"), (b".debug_info\0", b".debug_inf_\0")
+for system, whole, mark, others in (
+        ("linux", "kitokey-linux.debug", ".symtab", [NO_INFO]), ("linux", "kitokey-linux.debug", ".debug_info", [NO_TABLE]),
+        ("linux", "kitokey-linux.debug", ".gnu_debugdata", [NO_TABLE, NO_INFO, (b".debug_line_str\0", b".gnu_debugdata\0\0")]),
+        ("mac", "kitokey-mac.dwarf", "__debug_info", []), ("mac", "kitokey-mac.unstripped", "stabs", [])):
     program, symbol, left, _, _ = SYSTEMS[system]
     with tempfile.TemporaryDirectory() as work:
         laid(os.path.join(work, "package"), (whole, program))
+        renamed(os.path.join(work, "package", program), *others)
         laid(os.path.join(work, "build"), (symbol, left))
         got = ran(SYMBOLS, "keep", os.path.join(work, "package"), os.path.join(work, "out.zip"), os.path.join(work, "build"))
-        check(f"{system}: a package whose program still holds symbols is refused", got[0] == 1 and f"{program} still holds" in got[1], got)
+        check(f"{system}: a package whose program still holds symbols is refused, {mark} alone",
+              got[0] == 1 and f"{program} still holds {mark}:" in got[1], got)
+
+for system in ("linux", "mac"):
+    program, symbol, left, _, _ = SYSTEMS[system]
+    with tempfile.TemporaryDirectory() as work:
+        laid(os.path.join(work, "package"), (program, program))
+        laid(os.path.join(work, "build"), (symbol, left))
+        renamed(os.path.join(work, "build", left), (b"_debug_line\0" if system == "mac" else b".debug_line\0",
+                                                    b"_debug_none\0" if system == "mac" else b".debug_none\0"))
+        got = ran(SYMBOLS, "keep", os.path.join(work, "package"), os.path.join(work, "out.zip"), os.path.join(work, "build"))
+        check(f"{system}: symbols that give no line are not kept", got[0] == 1 and f"no symbols of {program}" in got[1], got)
 
 # Apple's strip leaves a mark of its own in a stripped program's table, of the kind a debugger's are.
 with tempfile.TemporaryDirectory() as work:
@@ -155,12 +183,20 @@ spec, rules = text(INSTALL, "kitokey.spec"), text(INSTALL, "ppa", "debian", "rul
 check("Copr makes the package of symbols: the spec neither turns it off nor strips first when built from source",
       "debug_package" not in spec and re.search(r"^%if !0%\{\?from_source\}\n(?:#.*\n)*for program in .*strip", spec, re.M) is not None)
 check("Launchpad makes it too", "--no-automatic-dbgsym" not in rules)
-for flow, job, asset in (("copr.yml", "symbols", "fedora"), ("ppa.yml", "symbols", "ubuntu-24.04"),
-                         ("windows-app.yml", "release", "windows-x64"), ("macos-symbols.yml", "symbols", "macos-arm64")):
-    said = text(FLOWS, flow) if os.path.exists(os.path.join(FLOWS, flow)) else ""
+# Each workflow: the job that attaches, the files it gives, and what comes before the system in the name it makes.
+for flow, job, given, before, system in (
+        ("copr.yml", "symbols", ["symbols/Kitokey-*-symbols.zip"], "symbols-published.sh ", '"fedora-$release" '),
+        ("ppa.yml", "symbols", ["symbols/Kitokey-*-symbols.zip"], "symbols-published.sh ", "ubuntu-24.04 "),
+        ("windows-app.yml", "release", ["store/store/Kitokey-*-symbols.zip", "store/store/Kitokey-*-x64.msixupload"],
+         "zip=$(basename dist/install/Kitokey-*-", "windows-x64.zip .zip)"),
+        ("macos-symbols.yml", "symbols", ["symbols/Kitokey-${TAG#v}-macos-arm64-symbols.zip"], "Kitokey-${TAG#v}-", "macos-arm64-symbols.zip")):
+    said = re.sub(r"^ *#.*\n", "", text(FLOWS, flow), flags=re.M).replace("\\\n", " ")
     found = re.search(rf"^  {job}:\n    name: .*\n(?:(?:    .*)?\n)+", said, re.M)
-    check(f"{flow}: the symbols are attached to the version's release", found is not None and "contents: write" in found[0]
-          and "gh release upload" in found[0] and "symbols" in found[0], asset)
+    sent = re.search(r"gh release upload .*", found[0]) if found and "contents: write" in found[0] else None
+    lost = [name for name in given if not sent or name not in sent[0].replace('"', "").split()]
+    check(f"{flow}: the symbols are attached to the version's release", not lost, lost)
+    named = said.split(before)[1:]
+    check(f"{flow}: they are named for its own system", named and all(name.startswith(system) for name in named), [name[:40] for name in named])
 
 mac = text(FLOWS, "macos-app.yml")
 check("macos-app.yml: the symbols are kept before the build is given to Apple",
