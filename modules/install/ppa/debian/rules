@@ -4,6 +4,12 @@
 # kitokey-llm from llama.cpp's source in it (ADR-0020); laid out as deb/build.sh lays the .deb.
 export PATH := /usr/lib/rust-1.97/bin:$(PATH)
 export CARGO_NET_OFFLINE := true
+# The lines of the programs' code, for the symbols kept (D262): dh_strip takes them off into kitokey-dbgsym.
+export CARGO_PROFILE_RELEASE_DEBUG := line-tables-only
+export CARGO_PROFILE_RELEASE_STRIP := none
+# whisper.cpp's too: cmake-rs drops cargo's word and a plain -g, and keeps this one.
+export HOST_CFLAGS := -g1
+export HOST_CXXFLAGS := -g1
 version := $(shell dpkg-parsechangelog -SVersion | sed 's/-[^-]*$$//')
 llm_tag := $(shell sed -n 's/^tag=//p' modules/install/llm/PIN)
 root := debian/kitokey
@@ -32,11 +38,7 @@ override_dh_auto_install:
 	install -Dm644 dist/transcription/THIRD-PARTY-NOTICES-kitokey-voices.html $(doc)/THIRD-PARTY-NOTICES-kitokey-voices.html
 	install -Dm644 dist/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt $(doc)/THIRD-PARTY-NOTICES-kitokey-llm.txt
 
-# Built in release mode, without symbols to gather, as the spec: no debug package. dwz is not
-# run on programs this size.
-override_dh_strip:
-	dh_strip --no-automatic-dbgsym
-
+# dwz is not run on programs this size.
 override_dh_dwz:
 
 override_dh_auto_clean:

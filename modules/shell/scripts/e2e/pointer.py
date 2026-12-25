@@ -59,7 +59,7 @@ def press_on_the_page_left(now: dt.datetime) -> None:
     with Window(meetings, "fr_FR.UTF-8", service + 'minutes_agreed = "writes.example"\n') as browser:
         browser.set_window_size(1100, 800)
         wait_for(browser, lambda b: b.execute_script(page_of) is not None, 10)
-        for kind, keys in (("minutes-redo", (None, Keys.ENTER, Keys.SPACE)), ("redo-corrections", (None, Keys.ENTER, Keys.SPACE)), ("confidential-switch", (None, Keys.SPACE))):
+        for kind, keys in (("minutes-redo", (None, Keys.ENTER, Keys.SPACE)), ("step-again-minutes", (None, Keys.ENTER, Keys.SPACE)), ("confidential-switch", (None, Keys.SPACE))):
             for key in keys:
                 at_page(browser, left)
                 args.unlink(missing_ok=True)

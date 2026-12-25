@@ -45,6 +45,9 @@ pub(crate) fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option
     }
     // On its way until its run starts, or it cannot: the page says it « next » meanwhile (#1770 F1).
     let shell = app.state::<Shell>();
+    if voices_online(&shell, folder).is_none() && voices_here().is_none() {
+        shell.voices_awaited.lock().unwrap().insert(folder.to_path_buf());
+    }
     shell.voices_coming.lock().unwrap().insert(folder.to_path_buf());
     let started = voices_started(&shell, folder, given, on);
     shell.voices_coming.lock().unwrap().remove(folder);
@@ -60,7 +63,8 @@ pub(crate) fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, o
 }
 
 /// The voices of every meeting whose number is kept and whose voices are not made, newest first and one at a time:
-/// their files came (#1795), or Kitokey starts, a quit having left some. On this computer alone: no gesture is made
+/// their files came (#1795), or Kitokey starts, a quit having left some. Told on another transcript, only where a
+/// gesture waits for the files: the row of its steps offers it (D263). On this computer alone: no gesture is made
 /// here, so a service is sent nothing and its page offers it (D239).
 pub(crate) fn voices_caught_up(app: &AppHandle) {
     static ONE: Mutex<()> = Mutex::new(());
@@ -69,7 +73,8 @@ pub(crate) fn voices_caught_up(app: &AppHandle) {
         let _one = ONE.lock().unwrap();
         let shell = app.state::<Shell>();
         for listed in sessions::list(&shell.settings().sessions, None) {
-            if !telling::waits(&listed.folder, shell.settings().voices) {
+            let asked = shell.voices_awaited.lock().unwrap().contains(&listed.folder);
+            if !telling::left_to_tell(&listed.folder, shell.settings().voices, asked) {
                 continue;
             }
             if !matches!(voices_teller(&shell, &listed.folder), Some(telling::Teller::Here(_))) {
@@ -86,7 +91,10 @@ pub(crate) fn voices_caught_up(app: &AppHandle) {
                 continue;
             };
             match shell.voices.written(&listed.folder, &here, shell.settings().voices) {
-                Ok(Some(told)) => drop(told.recv()),
+                Ok(Some(told)) => {
+                    shell.voices_awaited.lock().unwrap().remove(&listed.folder);
+                    drop(told.recv());
+                }
                 Ok(None) => {}
                 Err(error) => tracing::error!(detail = %error, "shell.voices_not_started"),
             }
@@ -569,9 +577,8 @@ pub(crate) struct Makings {
     /// number kept, the step on (D232, ADR-0023).
     voices: Vec<String>,
     voices_next: Vec<String>,
-    /// Among the meetings whose summary is written or waits for it, those whose voices step made its voices on this
-    /// very transcript: only they say it « done » (#1770 F1).
-    voices_told: Vec<String>,
+    /// The meetings whose voices were not told, until their step starts again (D263).
+    voices_untold: Vec<String>,
     /// How many times each meeting's voices were made since the start, or a service failed to tell them, by its name:
     /// its page drawn before shows it.
     voices_made: HashMap<String, u64>,
@@ -698,16 +705,6 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
         let writing = shell.writing_minutes.lock().unwrap();
         (writing.clone(), shell.minutes_by.lock().unwrap().clone())
     };
-    let voices_told = shell
-        .between
-        .lock()
-        .unwrap()
-        .iter()
-        .cloned()
-        .chain(writing.clone())
-        .filter(|folder| telling::told(folder))
-        .map(|folder| named(&folder))
-        .collect();
     let settings = shell.settings();
     let (voices_newer, voices_offer) = if voices_here().is_some() {
         // A service tells the voices: no newer model is offered beside it (D239).
@@ -754,7 +751,7 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .into_iter()
             .chain(shell.voices_coming.lock().unwrap().iter().map(|folder| named(folder)))
             .collect(),
-        voices_told,
+        voices_untold: shell.voices.failures().iter().map(|folder| named(folder)).collect(),
         voices_made: shell.voices.made().iter().map(|(folder, times)| (named(folder), *times)).collect(),
         voices_offer,
         voices_newer,

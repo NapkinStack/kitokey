@@ -653,8 +653,8 @@ def previous_transcript_back(now: dt.datetime) -> None:
                           and "deuxieme" in "".join(kept()) and "Sur la deuxième." in "".join(kept_versions(meeting, "minutes")), 10)
         check("an older meeting's kept transcript made current brings its summary back with it, the two shown kept as one version (#1070, T10, D189)",
               paired, [held(current)[-80:], held(minutes_now)[-120:]])
-        other = ("const o = document.getElementById('minutes-other-version');"
-                 " return o && o.getClientRects().length ? o.textContent : null")
+        other = ("const m = document.getElementById('making');"
+                 " return m && m.getClientRects().length ? document.getElementById('making-step').textContent : null")
         unkept()
         minutes_kept.unlink(missing_ok=True)
         current.write_text(stamp("2026-10-18T15:00:00+02:00", "deuxieme"))
@@ -669,7 +669,7 @@ def previous_transcript_back(now: dt.datetime) -> None:
         show_tab(browser, "minutes")
         said_other = wait_for(browser, lambda b_: b_.execute_script(other), 10)
         check("no previous summary: once back, the page says the summary was made on the other version, never as this one's (#1070, T10)",
-              alone and said_other and browser.execute_script(other) == "Compte rendu fait sur l’autre version" and "Sur la deuxième." in held(minutes_now),
+              alone and said_other and browser.execute_script(other) == "Le compte rendu a été fait sur une autre version de la transcription." and "Sur la deuxième." in held(minutes_now),
               [alone, browser.execute_script(other)])
         # Kept, it is the meeting's: in its text's weight, and in the trash with it. Weighed with it and without it — set
         # outside the folder a moment, then back —: the difference is its size exactly (ines, #1225: « at least the two

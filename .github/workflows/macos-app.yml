@@ -36,9 +36,17 @@ jobs:
   app:
     name: macOS — the app
     runs-on: macos-latest
-    # Apple's secrets are the environment's, which main alone may ask for (#1784); elsewhere, no environment.
+    # Apple's secrets, and the signing worker's beside them (a job has one environment, D259), are the environment's,
+    # which main alone may ask for (#1784); elsewhere, no environment.
     environment: ${{ github.ref == 'refs/heads/main' && 'app-store' || '' }}
     timeout-minutes: 60
+    env:
+      # Each program with the lines of its code, which mac/build.sh takes off into the symbols kept (D262).
+      CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+      CARGO_PROFILE_RELEASE_STRIP: none
+      # whisper.cpp's too: cmake-rs drops cargo's word, and keeps this one.
+      HOST_CFLAGS: -g1
+      HOST_CXXFLAGS: -g1
     outputs:
       uploaded: ${{ steps.store.outputs.uploaded }}
     steps:
@@ -73,6 +81,16 @@ jobs:
           key: macos-app
           # Saved on main alone, restored everywhere (#1664).
           save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # D259: an environment that lost one would build a Kitokey that asks no worker, and say nothing.
+      - name: The signing worker's address and its secret are given
+        if: github.ref == 'refs/heads/main'
+        env:
+          KITOKEY_SIGNER_URL: ${{ github.ref == 'refs/heads/main' && secrets.KITOKEY_SIGNER_URL || '' }}
+          KITOKEY_SIGNER_SECRET: ${{ github.ref == 'refs/heads/main' && secrets.KITOKEY_SIGNER_SECRET || '' }}
+        run: |
+          : "${KITOKEY_SIGNER_URL:?is not among the secrets of the environment app-store}"
+          : "${KITOKEY_SIGNER_SECRET:?is not among the secrets of the environment app-store}"
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
@@ -261,6 +279,27 @@ jobs:
           crashed=$(ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep '^kitokey-' || true)
           if [ -n "$crashed" ]; then echo "::error::a helper crashed: $crashed"; exit 1; fi
           echo "kitokey-capture ran in the shell's sandbox, and listed"
+
+      # A fault made on purpose, named with the symbols kept (D262). After the step above, which refuses any crash
+      # report of a helper: macOS writes one of this fault too. A copy without the sandbox, as in « The app, judged ».
+      - name: A fault, named with the symbols
+        run: |
+          unpacked=$(mktemp -d)
+          ditto -x -k dist/install/Kitokey-*-macos-arm64.zip "$unpacked"
+          program=$unpacked/kitokey-transcription
+          cp "$unpacked/Kitokey.app/Contents/MacOS/kitokey-transcription" "$program"
+          codesign --force --sign - "$program"
+          python3 modules/install/scripts/fault-named.py "$program" dist/install/Kitokey-*-symbols.zip
+
+      # D262: for a crash of this build, seen on TestFlight or in the Store; macos-symbols.yml attaches a version's to
+      # its release. Before the Store's step: a build Apple holds has its symbols, whatever stops the job after it.
+      - name: The app's symbols, kept
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kitokey-macos-arm64-symbols
+          path: dist/install/Kitokey-*-symbols.zip
+          if-no-files-found: error
+          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 7 }}
 
       # D134's third criterion: the Mac App Store's build (mac/store.sh). On main, the team's Apple Distribution
       # and installer identities, then the upload to App Store Connect; elsewhere an identity the run makes — no

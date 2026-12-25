@@ -883,12 +883,12 @@ fn red_says_a_recording_and_nothing_else() {
         "color(srgb 0.76 0.21 0.18)",
     ] {
         let mutated = STYLE.replacen(
-            ".making-state.failed { background: transparent; border: 1px solid var(--edge); }",
-            &format!(".making-state.failed {{ background: transparent; border: 1px solid {red}; }}"),
+            ".making-state .what { font-weight: 600; }",
+            &format!(".making-state .what {{ font-weight: 600; border: 1px solid {red}; }}"),
             1,
         );
         assert_ne!(mutated, STYLE);
-        assert_eq!(red_outside_a_recording(&mutated), vec![".making-state.failed".to_string()], "{red}");
+        assert_eq!(red_outside_a_recording(&mutated), vec![".making-state .what".to_string()], "{red}");
     }
     // A shadow's black stays a shadow.
     assert!(red_outside_a_recording(".menu { box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); }").is_empty());
@@ -953,8 +953,8 @@ const CONTROL_PARTS: [&str; 18] = [
 /// inside its setting, a time in a line of text that is a link and no button.
 const SMALLER: [(&str, f64); 11] = [
     (".row input[type=\"checkbox\"]", 20.0),
-    // A card's radio and a row's, drawn by the design system at the window's box size (#1310): the card is its target.
-    (".engine-card input, .option-card input, .choice input", 20.0),
+    // A card's radio, a row's, a date's box, drawn by the design system at the window's box size (#1310): the card is its target.
+    (".engine-card input, .option-card input, .choice input, .dates-what > input", 20.0),
     // A switch's track, inside its 32 px setting.
     (".setting input[type=\"checkbox\"]", 20.0),
     (".remember input", 20.0),
@@ -2297,7 +2297,7 @@ fn a_dialog_and_a_toast_pop_and_not_for_who_asked_for_less_motion() {
 /// (WCAG 2.2 SC 1.4.11); checked, the accent's ring and dot.
 #[test]
 fn a_cards_radio_is_ringed_in_the_edge_role() {
-    for one in [".engine-card input", ".option-card input"] {
+    for one in [".engine-card input", ".option-card input", ".dates-what > input"] {
         assert_eq!(given(COMPONENTS, one, "appearance").as_deref(), Some("none"), "{one}");
         assert_eq!(given(COMPONENTS, one, "-webkit-appearance").as_deref(), Some("none"), "{one}");
         let border = given(COMPONENTS, one, "border").unwrap_or_default();
@@ -2599,24 +2599,15 @@ fn under_forced_colours_a_voices_mark_keeps_its_fill() {
     );
 }
 
-/// #1770 F3: a step of the progress card is a pill drawn by its ground, linked to the next by a line drawn by its
-/// background. Forced colours drop both (CSS Color Adjust 1 §3.1): the pill keeps an edge and the link a line, each in the
-/// system's text colour; the states stay said by their words and the check (WCAG 2.2 SC 1.4.1).
+/// #1770 F3, D263: a step's state is drawn by its disc's ground. Forced colours drop it (CSS Color Adjust 1 §3.1): the
+/// disc keeps an edge in the system's text colour, the line between two is a border, which they keep; the states stay
+/// said by their words and their pictograms (WCAG 2.2 SC 1.4.1).
 #[test]
-fn under_forced_colours_each_step_keeps_its_pill_and_its_link() {
+fn under_forced_colours_each_step_keeps_its_disc() {
     let forced = under_forced_colours(STYLE);
     assert!(
-        forced_gives(&forced, ".progress .stage", &["border", "border-color"], &["canvastext"]),
-        ".progress .stage: no border in CanvasText under forced colours"
-    );
-    assert!(
-        forced_gives(
-            &forced,
-            ".progress .stage + .stage::before",
-            &["border-top", "border"],
-            &["canvastext"]
-        ),
-        ".progress .stage + .stage::before: no line in CanvasText under forced colours"
+        forced_gives(&forced, ".progress .disc", &["border", "border-color"], &["canvastext"]),
+        ".progress .disc: no border in CanvasText under forced colours"
     );
 }
 
