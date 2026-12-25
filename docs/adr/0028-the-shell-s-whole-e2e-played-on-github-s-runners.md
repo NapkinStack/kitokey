@@ -121,13 +121,27 @@ Read in nstack 0.49.0, whose code for this is 0.48.0's, the version used here [R
 - One of them, `Module checks`, runs the module's own `e2e` command from its `MANIFEST.yaml`. nstack judges that
   command's exit code and the logs it leaves in `$NSTACK_EVIDENCE`, not where the scenarios were played.
 
-So the project can do it with no change to nstack: given a run's number, the shell's `e2e` command would refuse a run
-of another workflow or another commit, fetch its shards, and end with `e2e_sharded.sh judge`, which already refuses a
-shard of another commit. Its last line would name the run, because a long output is cut in the middle in the record.
+So the project can do it with no change to nstack. Its maintainers answered on 2026-12-25, relayed by the coordinator,
+from their code and their ADR-0006, without trying it: such a record may be called *attested*, in this sense: **the
+module's command ran here, and judged the forge's run for this commit**. It never says that the e2e ran on the
+workstation. They set four conditions, all required:
 
-**Assumed, for nstack's maintainers to confirm:** that such a record may still be called *attested*. Their glossary
-defines the word as checks that ran "on a workstation and were recorded on the commit", and the record has no field
-that says where a run was played.
+1. The command fails with no run, and on a run of another commit, of another workflow, not finished or not successful.
+2. It prints the run's address, its commit and its attempt, and the test sheet's *Evidence* column names that run.
+3. It puts the run's logs and its `flaky.txt` in `$NSTACK_EVIDENCE`: without them, neither the audit of the logs nor the
+   rule on flaky tests sees anything.
+4. The commit is therefore pushed, and its run finished, before `nstack attest` is called.
+
+**Two ways to give the merge its result:**
+
+| | The `e2e` command judges the run (preferred) | The e2e leaves `MANIFEST.yaml`, a job the forge requires |
+|---|---|---|
+| What is written | A command that finds the run, checks it and fetches its logs | A setting of the forge, the decider's; no command |
+| What the record says of the e2e | That the run was judged, and which one | Nothing |
+| The workstation, when GitHub is away | The same command plays the shards here | The required job blocks the merge until GitHub is back |
+
+The first is preferred: the record stays the one place where a merge reads all it owes, the logs are still audited, and
+the workstation stays a second place. The second is simpler; it is the way back if the command proves hard to keep right.
 
 This is built only if option 1 is accepted. Until then, a run on GitHub is evidence beside the record, never in its
 place.
@@ -162,7 +176,7 @@ red with nothing changed here; the workflow names its seven shards by hand; a ru
 **Context files this changes:** none before it is accepted.
 
 **Rule to automate:** none yet: `judge` already refuses shards of two commits, or one that does not say its own. If
-option 1 is accepted: the `e2e` command's refusal of a run that is not this commit's.
+option 1 is accepted: a test of each refusal of condition 1, and of what conditions 2 and 3 ask the command to leave.
 
 ---
 
