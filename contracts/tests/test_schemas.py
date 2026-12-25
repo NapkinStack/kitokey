@@ -1076,6 +1076,52 @@ EXAMPLES["voices/v1/voices.schema.json"] = (
         {**_KEPT, "embedding": None},
     ],
 )
+# The list of the models offered (D266): its example, then what it refuses.
+_LIST = json.loads((CONTRACTS / "models-list/v1/examples/models.json").read_text(encoding="utf-8"))
+_FILE = "https://huggingface.co/a/b/resolve/main/x.bin"
+EXAMPLES["models-list/v1/models.schema.json"] = (
+    [
+        _LIST,
+        # A field the version does not name: the shell's own, skipped.
+        {**_LIST, "whisper": [{"address": _FILE, "bytes": 1}]},
+        {**_LIST, "whisper": [{"address": "https://example.org/x.bin"}]},
+        {**_LIST, "llm": [], "voices": [], "services": {}},
+    ],
+    [
+        "a file that is no object",
+        {**_LIST, "version": 2},
+        *(
+            {**_LIST, "whisper": [{"address": wrong}]}
+            for wrong in (
+                "",
+                "x.bin",
+                1,
+                "http://example.org/x.bin",
+                "https://example.org",
+                "https://example.org/",
+                "https:///x.bin",
+                f"{_FILE}?download=true",
+                f"{_FILE}#x",
+                f"{_FILE}/",
+                f"{_FILE}\n",
+                f"{_FILE}\r",
+                "https://example.org/a\nb/x.bin",
+            )
+        ),
+        {**_LIST, "whisper": [{"bytes": 1}]},
+        {**_LIST, "llm": [{"address": "x.gguf"}]},
+        {**_LIST, "llm": [{}]},
+        {**_LIST, "voices": [{"segmentation": {"address": _FILE}}]},
+        {**_LIST, "voices": [{"embedding": {"address": _FILE}}]},
+        {**_LIST, "voices": [{"segmentation": {}, "embedding": {"address": _FILE}}]},
+        {**_LIST, "services": [{"models": [{"id": "m"}]}]},
+        {**_LIST, "services": {"Mistral": {"id": "m"}}},
+        *(
+            {**_LIST, "services": {"Mistral": [wrong]}}
+            for wrong in ({}, {"id": ""}, {"id": 1}, {"id": "m\n"}, {"id": "a\rb"})
+        ),
+    ],
+)
 # What a voices.json holds only once made, or once an engine was asked (D198): absent before.
 OPTIONAL_IN = {"voices/v1/voices.schema.json": {"aligned_on", "engine", "model", "told"}}
 
