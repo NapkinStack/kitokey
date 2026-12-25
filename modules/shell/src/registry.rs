@@ -30,7 +30,7 @@ pub const SHIPPED: &str = include_str!("../registry/models.json");
 const SHIPPED_SIGNATURE: &str = include_str!("../registry/models.json.minisig");
 
 /// Where the list is read again from, on the user's gesture: the file on `main`.
-pub const ADDRESS: &str = "https://raw.githubusercontent.com/NapkinStack/wholeheard/main/modules/shell/registry/models.json";
+pub const ADDRESS: &str = "https://raw.githubusercontent.com/NapkinStack/kitokey/main/modules/shell/registry/models.json";
 
 /// The decider's public key, as `minisign -G` writes it on the second line of its `.pub` file:
 /// `minisign public key 28AD0E835D7AF31E`, made in their own terminal (D56). Its private key is in

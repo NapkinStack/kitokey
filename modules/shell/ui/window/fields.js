@@ -4,6 +4,19 @@ let nameRefused = null;
 // What the service's button last said, and whether it is still asking: Settings are drawn anew under
 // it by a model come or the window coming back, the answer still to arrive (D72).
 let serviceAnswer = null;
+// The service's save under way: the shell writes the service, then its key, and a keyring may be slow.
+let serviceSaving = null;
+async function serviceSaved(saving) {
+  serviceSaving = saving;
+  const said = await saving;
+  if (serviceSaving === saving) serviceSaving = null;
+  return said;
+}
+// « Tester » asks after it, its key there; what it refused stays said, nothing asked.
+async function serviceKept() {
+  const refused = await serviceSaving;
+  if (refused) throw refused;
+}
 
 // A sentence in the pane, until the next address.
 function paneSays(sentence) {
