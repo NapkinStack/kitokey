@@ -1,10 +1,15 @@
-//! The page's commands on the error reports sent (D265): the switch, « Send », and the banner once it is off.
+//! The page's commands on the error reports sent (D265): the switch, « Send », and the banner once it is off; and a problem
+//! the person tells of a meeting (D269).
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{
+    Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 
 use errors::{
-    reports::{Report, State as Left, example, this_run},
+    reports::{Report, Reports, State as Left, example, this_run},
     sending::{self as posting, Address},
+    told::{about, for_reasons},
 };
 
 use crate::*;
@@ -78,9 +83,14 @@ pub(crate) fn reports_turned(shell: State<'_, Shell>, on: bool, waiting: bool) -
 /// it leaves later; refused for good, it stays here.
 #[tauri::command]
 pub(crate) async fn report_sent(shell: State<'_, Shell>, report: Report) -> Result<Left, Told> {
+    leaves(shell, report, Reports::asked).await
+}
+
+/// `report`, once `asked` keeps it as asked for, tried at once: what became of it.
+async fn leaves(shell: State<'_, Shell>, report: Report, asked: fn(&Reports, &Report) -> std::io::Result<()>) -> Result<Left, Told> {
     let sent = move || {
         let reports = this_run().ok_or(std::io::ErrorKind::NotFound)?;
-        reports.asked(&report)?;
+        asked(&reports, &report)?;
         if let Some(tried) = posting::pressed() {
             let _ = tried.recv_timeout(2 * posting::Limits::WRITTEN.a_try);
         }
@@ -88,4 +98,33 @@ pub(crate) async fn report_sent(shell: State<'_, Shell>, report: Report) -> Resu
     };
     let tried = tauri::async_runtime::spawn_blocking(sent).await.map_err(std::io::Error::other);
     tried.flatten().map_err(|error| shell.told(Failure::Unexpected, error))
+}
+
+/// What « Report a problem » shows before the press, to which host.
+#[derive(serde::Serialize)]
+pub(crate) struct ToTell {
+    host: String,
+    report: Report,
+}
+
+/// The report last shown: it is what leaves, whatever became of the meeting since.
+static SHOWN: Mutex<Option<Report>> = Mutex::new(None);
+
+/// What would leave about this meeting, before a reason is ticked; none in a Kitokey with no address.
+#[tauri::command]
+pub(crate) async fn problem_shown(shell: State<'_, Shell>, name: String) -> Result<Option<ToTell>, Told> {
+    let Some(address) = Address::built() else { return Ok(None) };
+    let report = about(&session_folder(&shell, &name)?);
+    *SHOWN.lock().unwrap() = Some(report.clone());
+    let host = address.host().into();
+    Ok(Some(ToTell { host, report }))
+}
+
+/// The person sends the report shown, for the reasons ticked, the switch neither read nor changed.
+#[tauri::command]
+pub(crate) async fn problem_told(shell: State<'_, Shell>, reasons: Vec<String>) -> Result<Left, Told> {
+    let shown = SHOWN.lock().unwrap().clone();
+    let report = shown.and_then(|shown| for_reasons(shown, &reasons));
+    let report = report.ok_or_else(|| shell.told(Failure::Unexpected, "a problem told with no report shown, or no reason"))?;
+    leaves(shell, report, Reports::told).await
 }

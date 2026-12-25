@@ -14,6 +14,7 @@ pub mod running;
 pub mod sending;
 pub mod shorter;
 pub mod steps;
+pub mod told;
 mod watch;
 pub mod working;
 

@@ -21,6 +21,8 @@ const SUCCESSES: &[&str] = &[
     // The reports' sending turned off as asked, and the banner answered (D265); a choice not saved is said in the banner.
     "report_auto_off",
     "report_offer_said",
+    // A problem told, sent or kept to leave (D269); refused, it is said in its dialog.
+    "problem_said",
     // A making ended while another screen was shown (criterion 4).
     "minutes_ready_here",
     "transcript_ready_here",

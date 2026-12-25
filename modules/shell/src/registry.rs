@@ -174,11 +174,31 @@ impl List {
 
     /// Whether `model`, a file's name or a service's id, is named by this list or left one (D261, PDR-0014).
     pub fn lists(&self, model: &str) -> bool {
-        let minutes = self.places.iter().flat_map(|place| &place.models).chain(&self.left.minutes);
+        let mut minutes = self.places.iter().flat_map(|place| &place.models).chain(&self.left.minutes);
+        self.files().any(|file| file == model) || minutes.any(|listed| listed.id == model)
+    }
+
+    /// The model a step's result says made it, as this list names it: a file is said there without its ending, and the
+    /// voices' two together, the one that tells them apart last. None for one of no list.
+    pub fn name_of(&self, said: &str) -> Option<String> {
+        let last = said.rsplit(" + ").next()?;
+        let file = || {
+            self.files()
+                .find(|file| file.rsplit_once('.').is_some_and(|(stem, _)| stem == last))
+        };
+        if self.lists(said) {
+            Some(said.into())
+        } else {
+            file().map(str::to_string)
+        }
+    }
+
+    /// The files of Whisper's models and of the voices', those that left the list among them.
+    fn files(&self) -> impl Iterator<Item = &'static str> {
         let voices = [&self.voices].into_iter().chain(&self.left.voices);
         let files = self.listed.iter().map(|listed| listed.published);
-        let mut files = files.chain(voices.flat_map(|voices| [voices.segmentation, voices.embedding]));
-        files.any(|published| model::file(&published) == model) || minutes.into_iter().any(|listed| listed.id == model)
+        let files = files.chain(voices.flat_map(|voices| [voices.segmentation, voices.embedding]));
+        files.map(|published| model::file(&published))
     }
 
     /// Whether the minutes model `file` needs a later engine than this build's, as the latest entry that names it says

@@ -3,7 +3,7 @@
 /// The sentences right to keep against a rule of D124, each by its key, with its reason: an action
 /// in progress or an entry that opens a dialog keeps its « … » (V3, GNOME HIG and Apple HIG); a raw
 /// value shown under « Avancé », « Détails » or the developer mode keeps it (V1). Never a pattern.
-pub const KEPT: [(&str, &str, &str); 54] = [
+pub const KEPT: [(&str, &str, &str); 60] = [
     (
         "model",
         r#"cause "This model doesn’t tell voices apart. Choose another one in Settings.""#,
@@ -26,6 +26,20 @@ pub const KEPT: [(&str, &str, &str); 54] = [
     ),
     ("model", r#"window.report_lines[10] "Model in use: {}""#, "D247 (D261)"),
     ("model", r#"window.report_lines[10] "Modèle en cours\u{a0}: {}""#, "D247 (D261)"),
+    (
+        "model",
+        r#"window.report_lines[12] "Modèle de la transcription\u{a0}: {}""#,
+        "D247 (D269)",
+    ),
+    ("model", r#"window.report_lines[12] "Transcription model: {}""#, "D247 (D269)"),
+    ("model", r#"window.report_lines[13] "Modèle des voix\u{a0}: {}""#, "D247 (D269)"),
+    ("model", r#"window.report_lines[13] "Voices model: {}""#, "D247 (D269)"),
+    (
+        "model",
+        r#"window.report_lines[14] "Modèle du compte rendu\u{a0}: {}""#,
+        "D247 (D269)",
+    ),
+    ("model", r#"window.report_lines[14] "Summary model: {}""#, "D247 (D269)"),
     (
         "model",
         r#"window.report_leaves_all[4] "The model in use, only if it is on Kitokey’s list""#,

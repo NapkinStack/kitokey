@@ -2084,10 +2084,8 @@ fn a_command_hands_the_page_no_text_of_its_own_only_a_sentence_of_these_words() 
     assert!(structs.len() > 10, "{structs:?}");
     for (signature, body) in &commands {
         if let Some((_, answer)) = signature.rsplit_once("-> ") {
-            // Every name of its answer is known here: an alias could hide a text. `formats::Offered` holds a
-            // structure, the person's own name for their format, two marks, and its sections: the person's own,
-            // or a built-in one's in the words its copy starts with (D130's screen).
-            // `Left` is what became of an error report: one of four words of the code.
+            // Every name of its answer is known here: an alias could hide a text. `Left` is one of four words of the code;
+            // `formats::Offered` holds a format's structure, name and marks, and its sections, a copy's first words (D130).
             for name in answer
                 .split(|c: char| !c.is_alphanumeric() && c != '_')
                 .filter(|name| !name.is_empty())

@@ -263,6 +263,12 @@ pub fn told(folder: &Path) -> bool {
     made.is_some() && kept_file(folder).is_some_and(|kept| kept.get("told").is_some() && kept["aligned_on"].as_str() == made.as_deref())
 }
 
+/// What told the voices of the transcript as it stands, as the step named it.
+pub fn model(folder: &Path) -> Option<String> {
+    let kept = kept_file(folder).filter(|_| told(folder))?;
+    kept["model"].as_str().map(str::to_string)
+}
+
 /// The number of voices kept for the meeting, given by the person.
 pub fn hint(folder: &Path) -> Option<u32> {
     kept_file(folder)?["hint"].as_u64().and_then(|hint| u32::try_from(hint).ok())

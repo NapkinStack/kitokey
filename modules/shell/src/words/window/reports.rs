@@ -25,13 +25,14 @@ pub struct Window {
     /// Placeholders: none.
     pub report_heads: [&'static str; 2],
     /// Shows: the report, a line each: 0 the system, 1 the memory, 2 the type, 3 the code, 4 the program, 5 its end, 6 the
-    /// place, 7 how many times, 8 the card, 9 its driver, 10 the model, 11 the step. When: the report holds it. At most: one line.
+    /// place, 7 how many times, 8 the card, 9 its driver, 10 the model, 11 the step,
+    /// 12 to 14 the models that made a meeting: its transcript, its voices, its summary. When: the report holds it. At most: one line.
     /// Placeholders: {} what it holds.
-    pub report_lines: [&'static str; 12],
+    pub report_lines: [&'static str; 15],
     /// Shows: the report, its type: 0 an internal error, 1 a crash, 2 a step not completed, 3 a
     /// result that is not whole. When: always. At most: a few
     /// words. Placeholders: none.
-    pub report_kinds: [&'static str; 4],
+    pub report_kinds: [&'static str; 5],
     /// Shows: under the report. When: nothing was copied yet. At most: one line. Placeholders: none.
     pub report_hint: &'static str,
     /// Shows: the dialog's buttons. When: always. At most: one word. Placeholders: none.
@@ -95,6 +96,24 @@ pub struct Window {
     /// Shows: the dialog of what would leave, its title. When: « View what is sent » was pressed. At most: a few words.
     /// Placeholders: none.
     pub report_offer_title: &'static str,
+    /// Shows: a meeting's « ··· » menu, before its deletion, and the title of the dialog it opens. When: Kitokey has an
+    /// address. At most: a few words. Placeholders: none.
+    pub problem_tell: &'static str,
+    /// Shows: that dialog, under its title. When: always. At most: two lines. Placeholders: none.
+    pub problem_says: &'static str,
+    /// Shows: above the reasons. When: always. At most: a few words. Placeholders: none.
+    pub problem_ask: &'static str,
+    /// Shows: the reasons, a box each, in the order of `told::REASONS`, and a line of the report. When: always. At most:
+    /// one line. Placeholders: none.
+    pub problem_reasons: [&'static str; 7],
+    /// Shows: the report, a line for each reason ticked. When: one is. At most: two lines. Placeholders: {} its words,
+    /// then {} its code.
+    pub problem_reason: &'static str,
+    /// Shows: above the report. When: always. At most: one line. Placeholders: {} the host.
+    pub problem_leaves: &'static str,
+    /// Shows: under the report: 0 no reason yet, 1 ready, 2 on its way, 5 refused for good; a status: 3 received, 4 kept
+    /// to leave later. When: always, then once it was sent. At most: two lines. Placeholders: none.
+    pub problem_said: [&'static str; 6],
 }
 
 pub fn window(language: Language) -> Window {
@@ -120,8 +139,11 @@ pub fn window(language: Language) -> Window {
                 "Driver: {}",
                 "Model in use: {}",
                 "Step: {}",
+                "Transcription model: {}",
+                "Voices model: {}",
+                "Summary model: {}",
             ],
-            report_kinds: ["internal error", "crash", "step not completed", "incomplete result"],
+            report_kinds: ["internal error", "crash", "step not completed", "incomplete result", "told by you"],
             report_hint: "Kitokey doesn’t send this report. You can copy it.",
             report_close: "Close",
             report_copy: "Copy",
@@ -180,6 +202,28 @@ pub fn window(language: Language) -> Window {
                 "Your choice couldn’t be saved, nothing has left. Try again.",
             ],
             report_offer_title: "What is sent",
+            problem_tell: "Report a problem",
+            problem_says: "For a wrong result that Kitokey can’t see by itself. Nothing of the meeting leaves: not its content, its title or a name.",
+            problem_ask: "What is wrong?",
+            problem_reasons: [
+                "The voices are mixed up",
+                "Some words are transcribed wrongly",
+                "The transcript is empty or incomplete",
+                "The summary contains a mistake",
+                "The summary is incomplete",
+                "Some sound is missing",
+                "Another problem on the screen",
+            ],
+            problem_reason: "Reason: {} ({})",
+            problem_leaves: "All that leaves for {}",
+            problem_said: [
+                "Tick at least one reason.",
+                "Only this report leaves. Automatic sending doesn’t change.",
+                "Sending the report.",
+                "Report sent. Thank you.",
+                "Report saved. It will leave by itself once there is Internet.",
+                "Our relay refused this report. It stays in Settings, Privacy.",
+            ],
         },
         Language::French => Window {
             report_settings: "Rapports d’erreur",
@@ -202,8 +246,17 @@ pub fn window(language: Language) -> Window {
                 "Pilote\u{a0}: {}",
                 "Modèle en cours\u{a0}: {}",
                 "Étape\u{a0}: {}",
+                "Modèle de la transcription\u{a0}: {}",
+                "Modèle des voix\u{a0}: {}",
+                "Modèle du compte rendu\u{a0}: {}",
             ],
-            report_kinds: ["erreur interne", "plantage", "étape non aboutie", "résultat incomplet"],
+            report_kinds: [
+                "erreur interne",
+                "plantage",
+                "étape non aboutie",
+                "résultat incomplet",
+                "signalé par vous",
+            ],
             report_hint: "Kitokey n’envoie pas ce rapport. Vous pouvez le copier.",
             report_close: "Fermer",
             report_copy: "Copier",
@@ -262,6 +315,28 @@ pub fn window(language: Language) -> Window {
                 "Votre choix n’a pas pu être enregistré, rien n’est parti. Réessayez.",
             ],
             report_offer_title: "Ce qui est envoyé",
+            problem_tell: "Signaler un problème",
+            problem_says: "Pour un résultat faux que Kitokey ne voit pas lui-même. Rien de la réunion ne part\u{a0}: ni son contenu, ni son titre, ni un nom.",
+            problem_ask: "Qu’est-ce qui ne va pas\u{202f}?",
+            problem_reasons: [
+                "Les voix sont confondues",
+                "Des mots sont mal transcrits",
+                "La transcription est vide ou incomplète",
+                "Le compte rendu contient une erreur",
+                "Le compte rendu est incomplet",
+                "Il manque du son",
+                "Autre chose ne va pas à l’écran",
+            ],
+            problem_reason: "Motif\u{a0}: {} ({})",
+            problem_leaves: "Tout ce qui part vers {}",
+            problem_said: [
+                "Cochez au moins un motif.",
+                "Seul ce signalement part. L’envoi automatique ne change pas.",
+                "Envoi du signalement.",
+                "Signalement envoyé. Merci.",
+                "Signalement enregistré. Il partira tout seul dès qu’il y aura Internet.",
+                "Notre relais a refusé ce signalement. Il reste dans Réglages, Confidentialité.",
+            ],
         },
     }
 }

@@ -1,13 +1,19 @@
 "use strict";
 // The error reports, in Settings, « Privacy »: the last one, read in full and copied by one press (D261); in a Kitokey with
-// an address, their sending, and the banner once the person turned it off (D265). With no address, none of it is there.
+// an address, their sending, the banner once the person turned it off (D265), and a problem the person tells of a meeting
+// (D269). With no address, none of it is there.
 
 // What a report's code is, said in a word, by its place in `report_kinds`: the code itself is under it.
 function reportKind(code) {
   if (/^(fault|killed|gone)/.test(code)) return 1;
   if (code.startsWith("sound.")) return 3;
+  if (code === "told") return 4;
   return code.startsWith("not_started") ? 2 : 0;
 }
+
+// The reasons a problem is told for, as they are sent, in the order of their words (`told::REASONS`).
+const TOLD = ["told.voices_mixed", "told.words_wrong", "told.words_missing", "told.summary_wrong", "told.summary_incomplete",
+  "told.sound_missing", "told.screen_other"];
 
 // The report's parts, once: what is drawn is what is copied, line for line. A line with nothing to say is not there.
 function reportParts(report, words) {
@@ -32,8 +38,31 @@ function reportParts(report, words) {
       ...line(8, graphics?.card),
       ...line(9, graphics && `${graphics.driver} ${graphics.version}`),
       ...line(10, report.model),
+      ...(report.reasons ?? []).map((code) => fill(words.problem_reason, words.problem_reasons[TOLD.indexOf(code)], code)),
+      ...line(12, report.model_transcript),
+      ...line(13, report.model_voices),
+      ...line(14, report.model_summary),
     ]],
   ];
+}
+
+// Where a report is read, named by `named`; filled by `drawReport`.
+function reportRead(named) {
+  const read = element("div", "report");
+  read.id = "report";
+  read.tabIndex = 0;
+  read.setAttribute("role", "region");
+  read.setAttribute("aria-labelledby", named);
+  return read;
+}
+
+function drawReport(read, parts) {
+  read.replaceChildren(...parts.flatMap(([head, lines]) => {
+    const list = element("ul");
+    list.setAttribute("role", "list");
+    list.append(...lines.map((line) => element("li", "", line)));
+    return [element("h3", "", head), list];
+  }));
 }
 
 // What became of a report, by its place in the words: 0 sent, 1 to leave by itself, 2 not sent.
@@ -54,17 +83,8 @@ function reportDialog(reports, words, host = null, kind = null) {
   says.id = "report-says";
   dialog.setAttribute("aria-labelledby", heading.id);
   dialog.setAttribute("aria-describedby", says.id);
-  const read = element("div", "report");
-  read.id = "report";
-  read.tabIndex = 0;
-  read.setAttribute("role", "region");
-  read.setAttribute("aria-labelledby", heading.id);
-  for (const [head, lines] of parts) {
-    const list = element("ul");
-    list.setAttribute("role", "list");
-    list.append(...lines.map((line) => element("li", "", line)));
-    read.append(element("h3", "", head), list);
-  }
+  const read = reportRead(heading.id);
+  drawReport(read, parts);
   const said = element("p", "report-said", host && !kind ? fill(words.report_left_hint[reportLeft(report)], host) : words.report_hint);
   said.id = "report-said";
   said.setAttribute("role", "status");
@@ -138,6 +158,106 @@ function reportDialog(reports, words, host = null, kind = null) {
   shut.focus();
 }
 
+// « Report a problem », of a meeting (D269; D247's drawings 24 to 29): a result that is wrong and that Kitokey cannot see.
+// Reasons from a closed list, and what leaves drawn as they are ticked; the switch is neither read nor changed.
+async function problemDialog(name, words) {
+  const back = document.activeElement;
+  let shown;
+  try {
+    shown = await window.__TAURI__.core.invoke("problem_shown", { name });
+  } catch (why) {
+    return pageRefused(sentenceOf(String(why)));
+  }
+  if (!shown) return;
+  const { host, report } = shown;
+  const dialog = element("dialog", "dialog report-dialog tell-dialog");
+  const heading = element("h2", "", words.problem_tell);
+  heading.id = "tell-title";
+  const says = element("p", "says", words.problem_says);
+  says.id = "tell-says";
+  dialog.setAttribute("aria-labelledby", heading.id);
+  dialog.setAttribute("aria-describedby", says.id);
+  const reasons = element("fieldset", "tell-reasons");
+  reasons.append(element("legend", "", words.problem_ask));
+  const boxes = words.problem_reasons.map((said, at) => {
+    const label = element("label");
+    const box = element("input");
+    box.type = "checkbox";
+    box.id = `tell-reason-${at}`;
+    box.value = TOLD[at];
+    label.append(box, element("span", "", said));
+    reasons.append(label);
+    return box;
+  });
+  const head = element("p", "tell-leaves", fill(words.problem_leaves, host));
+  head.id = "tell-leaves";
+  const read = reportRead(head.id);
+  const said = element("p", "report-said");
+  said.id = "tell-said";
+  said.setAttribute("role", "status");
+  const close = () => {
+    dialog.close();
+    dialog.remove();
+    (back?.isConnected ? back : document.getElementById("more-open"))?.focus();
+  };
+  const cancel = guidedButton("tell-cancel", words.trash_cancel, false);
+  cancel.addEventListener("click", close);
+  const send = element("button", "button primary", words.report_send);
+  send.type = "button";
+  send.id = "tell-send";
+  send.setAttribute("aria-describedby", said.id);
+  const ticked = () => boxes.filter((box) => box.checked).map((box) => box.value);
+  const drawn = () => {
+    drawReport(read, reportParts({ ...report, reasons: ticked() }, words));
+    send.disabled = !ticked().length;
+    delete said.dataset.state;
+    said.textContent = words.problem_said[send.disabled ? 0 : 1];
+  };
+  // While it leaves, nothing it holds changes; the button keeps the focus.
+  const leaving = (is) => {
+    if (is) send.setAttribute("aria-disabled", "true");
+    else send.removeAttribute("aria-disabled");
+    for (const box of boxes) box.disabled = is;
+  };
+  const failed = (why) => {
+    said.dataset.state = "failed";
+    said.replaceChildren(icon("triangle-alert"), element("span", "", why));
+  };
+  send.addEventListener("click", async () => {
+    if (send.getAttribute("aria-disabled")) return;
+    leaving(true);
+    said.textContent = words.problem_said[2];
+    let left;
+    try {
+      left = reportLeft({ state: await window.__TAURI__.core.invoke("problem_told", { reasons: ticked() }) });
+    } catch (why) {
+      leaving(false);
+      return failed(why);
+    }
+    // Refused for good: said here, with nothing more to send.
+    if (left === 2) {
+      cancel.focus();
+      send.remove();
+      return failed(words.problem_said[5]);
+    }
+    if (dialog.isConnected) close();
+    say(words.problem_said[3 + left]);
+  });
+  const actions = element("div", "actions");
+  actions.append(cancel, send);
+  dialog.append(heading, says, reasons, head, read, element("p", "says report-ip", words.report_ip), said, actions);
+  dialog.addEventListener("change", drawn);
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    close();
+  });
+  drawn();
+  document.body.append(dialog);
+  roundTheDialog(dialog);
+  dialog.showModal();
+  boxes[0].focus();
+}
+
 // Settings' card: the sending, then when the last problem was, and its report; with none yet, that alone. `saved` asks the
 // shell for a change, says it when it fails, and draws Settings again.
 function reportsCard({ report, reports_sending: sending, unreadable }, words, saved) {
@@ -200,6 +320,7 @@ function reportsSending({ host, on, example }, report, words, locked, saved) {
 
 // An error, the sending turned off by the person: one banner above the page, once, nothing blocked and the focus untouched.
 // One press sends this report and those not sent, and turns the sending on again: said before it.
+// Its press looks as its refusal does: the page's one main action stays « Record » (D206).
 async function offerReports() {
   const offered = await window.__TAURI__.core.invoke("reports_offered").catch(() => null);
   if (!offered) return;
@@ -227,7 +348,7 @@ async function offerReports() {
     settled();
     say(words.report_offer_said[1]);
   });
-  const yes = button("offer-yes", "button primary", words.report_offer_does[2], async () => {
+  const yes = button("offer-yes", "button secondary", words.report_offer_does[2], async () => {
     try {
       await window.__TAURI__.core.invoke("reports_turned", { on: true, waiting: true });
     } catch {

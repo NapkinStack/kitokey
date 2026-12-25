@@ -22,8 +22,9 @@ use kitokey_shell::{
         address::named,
         reports::{self, MOST, Report, Reports, State},
         sending::{Address, Limits, Sender},
+        told,
     },
-    model, settings,
+    model, registry, settings,
     transcription::{Hearer, Transcription},
 };
 use serde_json::Value;
@@ -161,10 +162,14 @@ fn read_back(event: &Value) -> Report {
         system: said(&event["contexts"]["os"]["name"]).unwrap(),
         system_version: said(&event["contexts"]["os"]["version"]),
         memory_gb: number(&tags["memory_gb"]),
-        program: said(&tags["program"]).unwrap(),
+        program: said(&tags["program"]).unwrap_or_default(),
         code: said(&error["type"]).unwrap(),
         step: said(&tags["step"]),
-        ended: said(&error["value"]).unwrap(),
+        reasons: said(&tags["reasons"]).map_or_else(Vec::new, |said| said.split(',').map(str::to_string).collect()),
+        model_transcript: said(&tags["model_transcript"]),
+        model_voices: said(&tags["model_voices"]),
+        model_summary: said(&tags["model_summary"]),
+        ended: said(&error["value"]).unwrap_or_default(),
         place: said(&error["stacktrace"]["frames"][0]["filename"]),
         model: said(&tags["model"]),
         graphics: said(&tags["card"]).map(|card| Graphics {
@@ -172,7 +177,7 @@ fn read_back(event: &Value) -> Report {
             driver: said(&tags["driver"]).unwrap(),
             version: said(&tags["driver_version"]).unwrap(),
         }),
-        count: number(&tags["count"]).unwrap(),
+        count: number(&tags["count"]).unwrap_or(0),
     }
 }
 
@@ -571,6 +576,123 @@ fn a_press_between_two_tries_sends_what_was_asked_alone() {
     // The other one's turn comes as it would have.
     until(|| states(&reports) == [State::Sent, State::Sent]);
     assert_eq!(server.received().len(), 3);
+}
+
+/// A meeting made here at each of its steps, marked with a name everywhere a person's words may be.
+fn made_meeting(folder: &Path) {
+    let whisper = model::file(&model::DEFAULT).trim_end_matches(".bin");
+    let transcript = format!(
+        "{{\"type\":\"header\",\"contract\":\"transcript/v1\",\"engine\":\"whisper.cpp\",\"model\":\"{whisper}\",\"context\":\"Margot\"}}\n\
+         {{\"type\":\"segment\",\"speaker\":\"others\",\"track\":\"remote\",\"voice\":null,\"start\":0.0,\"end\":3.2,\"text\":\"margot\"}}\n\
+         {{\"type\":\"complete\",\"made\":\"2026-12-24T09:00:00+01:00\"}}\n"
+    );
+    fs::write(folder.join("transcript.jsonl"), transcript).unwrap();
+    let voices = serde_json::json!({
+        "contract": "voices/v1", "hint": 2, "aligned_on": "2026-12-24T09:00:00+01:00", "engine": "sherpa-onnx",
+        "model": "model + 3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced",
+        "told": [{ "track": "remote", "start": 0.0, "voice": "1" }],
+    });
+    fs::write(folder.join("voices.json"), voices.to_string()).unwrap();
+    fs::write(
+        folder.join("minutes.md"),
+        format!("---\ncontract: \"minutes/v3\"\nmade: \"2026-12-24T09:05:00+01:00\"\nprovider: \"http://127.0.0.1:1\"\nmodel: \"{}\"\ntitle: \"Margot\"\n---\n\n## Summary\n\nMargot.\n\n## Decisions\n\n- Margot\n\n## Actions\n\n- Margot\n", summary()),
+    )
+    .unwrap();
+}
+
+/// The list's first model for the minutes made here.
+fn summary() -> String {
+    registry::list().places[0].models[0].id.clone()
+}
+
+#[test]
+fn a_problem_told_holds_its_reasons_and_the_listed_models_that_made_the_meeting_and_nothing_of_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let meeting = folder.path().join("2025-02-03_10-00-margot");
+    fs::create_dir_all(&meeting).unwrap();
+    made_meeting(&meeting);
+    let (server, reports) = (server(200), reports(&folder.path().join("reports"), &on(false)));
+    let shown = told::about(&meeting);
+    assert_eq!(shown.model_transcript.as_deref(), Some(model::file(&model::DEFAULT)));
+    assert_eq!(
+        shown.model_voices.as_deref(),
+        Some("3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx")
+    );
+    assert_eq!(shown.model_summary, Some(summary()));
+    // Whatever order they are ticked in, the list's; one that is not of the list is no reason.
+    let reasons = ["told.summary_wrong", "told.margot", "told.voices_mixed"].map(str::to_string);
+    let report = told::for_reasons(shown.clone(), &reasons).unwrap();
+    assert_eq!(report.reasons, ["told.voices_mixed", "told.summary_wrong"]);
+    assert_eq!(
+        Report {
+            reasons: Vec::new(),
+            ..report.clone()
+        },
+        shown,
+        "what was shown is what leaves"
+    );
+    let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+    reports.told(&report).unwrap();
+    let _ = sender.pressed().recv_timeout(Duration::from_secs(5));
+    assert_eq!(reports.state(&report), State::Sent, "the switch off");
+    let request = &server.received()[0];
+    let event = event(request);
+    assert_eq!(read_back(&event), report);
+    assert_eq!(event["exception"]["values"][0], serde_json::json!({ "type": "told" }));
+    assert_eq!(event["tags"]["reasons"], "told.voices_mixed,told.summary_wrong");
+    let mut tags: Vec<&str> = event["tags"].as_object().unwrap().keys().map(String::as_str).collect();
+    tags.sort();
+    tags.retain(|tag| *tag != "memory_gb");
+    assert_eq!(tags, ["model_summary", "model_transcript", "model_voices", "reasons"]);
+    for mark in ["margot", "2025-02-03"] {
+        assert!(!request.to_lowercase().contains(mark), "{mark}: {request}");
+    }
+}
+
+#[test]
+fn the_page_sends_the_reasons_of_the_list_in_its_order() {
+    let page = include_str!("../ui/window/reports.js");
+    let (_, list) = page.split_once("const TOLD = [").unwrap();
+    let (list, _) = list.split_once(']').unwrap();
+    let codes: Vec<&str> = list.split('"').filter(|part| part.starts_with("told.")).collect();
+    assert_eq!(codes, told::REASONS);
+}
+
+#[test]
+fn a_problem_told_with_no_reason_is_none_and_a_step_not_made_or_made_elsewhere_has_no_line() {
+    let folder = tempfile::tempdir().unwrap();
+    let empty = told::about(folder.path());
+    assert_eq!(
+        (&empty.model_transcript, &empty.model_voices, &empty.model_summary),
+        (&None, &None, &None)
+    );
+    assert_eq!(told::for_reasons(empty.clone(), &[]), None);
+    assert_eq!(told::for_reasons(empty, &["told.margot".into()]), None);
+    fs::write(
+        folder.path().join("transcript.jsonl"),
+        "{\"type\":\"header\",\"contract\":\"transcript/v1\",\"engine\":\"margot.example\",\"model\":\"margot-large\"}\n",
+    )
+    .unwrap();
+    assert_eq!(told::about(folder.path()).model_transcript, None);
+}
+
+#[test]
+fn a_problem_told_leaves_alone_with_the_sending_off_waits_offline_and_is_never_merged_nor_offered() {
+    let folder = tempfile::tempdir().unwrap();
+    let (server, reports) = (server(503), reports(folder.path(), &on(false)));
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    reports.offered();
+    let told = |reason: &str| told::for_reasons(told::about(folder.path()), &[reason.to_string()]).unwrap();
+    let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+    let (first, second) = (told("told.voices_mixed"), told("told.sound_missing"));
+    reports.told(&first).unwrap();
+    let _ = sender.pressed().recv_timeout(Duration::from_secs(5));
+    assert_eq!(reports.state(&first), State::Asked, "kept, to leave by itself");
+    reports.told(&second).unwrap();
+    assert_eq!(states(&reports), [State::Unsent, State::Asked, State::Asked]);
+    assert!(!reports.due() && reports.offered().is_empty());
+    server.status.store(200, Relaxed);
+    until(|| states(&reports) == [State::Unsent, State::Sent, State::Sent]);
 }
 
 #[test]

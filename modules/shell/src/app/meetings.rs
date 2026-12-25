@@ -58,6 +58,8 @@ pub(crate) struct Opened {
     minutes_other_version: bool,
     /// Its summary is the first, which offers « Change what happens after a recording » (D227).
     after_offered: bool,
+    /// A wrong result can be told: Kitokey has an address (D269).
+    problem_told: bool,
 }
 
 pub(crate) fn versions(folder: &Path, sections: [&str; 3]) -> Versions {
@@ -232,6 +234,7 @@ fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
         kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).meeting.minutes_sections).minutes_on_other(),
         after_offered,
+        problem_told: errors::sending::Address::built().is_some(),
     })
 }
 

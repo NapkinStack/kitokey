@@ -1,4 +1,5 @@
-"""The end-to-end scenario of the error reports sent (D265; the drawings 17 to 21 of D247), to a server played here."""
+"""The end-to-end scenarios of the reports sent, to a server played here: the errors' (D265; the drawings 17 to 21 of D247),
+and a problem the person tells of a meeting (D269; the drawings 24 to 29)."""
 from __future__ import annotations
 import datetime as dt
 import http.server
@@ -36,18 +37,26 @@ SAID = {
            "sent": "Report sent. Thank you.", "never": "Our relay refused this report. You can copy it.", "row_sent": "Sent.", "row_unsent": "Not sent."},
 }
 
+# A problem told: the dialog's words, and the lines of what leaves about the meeting made here.
+TOLD = {
+    "fr": {"item": "Signaler un problème", "none": "Cochez au moins un motif.", "ready": "Seul ce signalement part. L’envoi automatique ne change pas.",
+           "sent": "Signalement envoyé. Merci.", "later": "Signalement enregistré. Il partira tout seul dès qu’il y aura Internet.", "waits": "Pas encore parti.",
+           "kind": "Type : signalé par vous",
+           "reasons": ["Motif : Les voix sont confondues (told.voices_mixed)", "Motif : Le compte rendu contient une erreur (told.summary_wrong)"],
+           "models": ["Modèle de la transcription : ggml-large-v3-turbo-q8_0.bin", "Modèle des voix : 3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"]},
+    "en": {"item": "Report a problem", "none": "Tick at least one reason.", "ready": "Only this report leaves. Automatic sending doesn’t change.",
+           "sent": "Report sent. Thank you.", "later": "Report saved. It will leave by itself once there is Internet.", "waits": "Not sent yet.",
+           "kind": "Type: told by you",
+           "reasons": ["Reason: The voices are mixed up (told.voices_mixed)", "Reason: The summary contains a mistake (told.summary_wrong)"],
+           "models": ["Transcription model: ggml-large-v3-turbo-q8_0.bin", "Voices model: 3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"]},
+}
+TELLING = (PLAIN + " const send = document.getElementById('tell-send'); return send && [send.disabled, plain(document.getElementById('tell-said').textContent)]")
+ITEMS = "return [...document.querySelectorAll('#more-menu [role=menuitem]')].map((one) => one.id)"
 
-def reports_sent(now: dt.datetime) -> None:
-    """EU. D265: with an address and a switch never touched, an error's report leaves by itself, nothing shown, and the server
-    receives what Settings show. The switch turned off, nothing leaves without a press: a banner offers it, once for an error
-    and once a start; refused, nothing leaves; accepted, every report not sent leaves and the sending is on again. « Send » in
-    Settings sends that report alone. With no address, none of it is there."""
-    print("EU. The error reports sent by themselves, then only on a press once the person turned that off (D265)")
-    received: list[dict] = []
-    answers = [200]
 
+def relay(received: list[dict], answers: list[int]) -> http.server.ThreadingHTTPServer:
+    """A server on this machine that notes each event it is sent and answers the first of `answers`."""
     class Relay(http.server.BaseHTTPRequestHandler):
-        """What it is sent, each as its event."""
         def do_POST(self):
             body = self.rfile.read(int(self.headers["content-length"])).decode()
             received.append(json.loads(body.splitlines()[2]))
@@ -60,6 +69,18 @@ def reports_sent(now: dt.datetime) -> None:
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Relay)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def reports_sent(now: dt.datetime) -> None:
+    """EU. D265: with an address and a switch never touched, an error's report leaves by itself, nothing shown, and the server
+    receives what Settings show. The switch turned off, nothing leaves without a press: a banner offers it, once for an error
+    and once a start; refused, nothing leaves; accepted, every report not sent leaves and the sending is on again. « Send » in
+    Settings sends that report alone. With no address, none of it is there."""
+    print("EU. The error reports sent by themselves, then only on a press once the person turned that off (D265)")
+    received: list[dict] = []
+    answers = [200]
+    server = relay(received, answers)
     host = f"127.0.0.1:{server.server_port}"
     meetings = WORK / "reports-sent"
     session(meetings / "2026-10-28_09-00", now - dt.timedelta(days=1), 10, {"local.wav": 1000})
@@ -180,7 +201,7 @@ def reports_sent(now: dt.datetime) -> None:
             shot_themed(browser, f"eu-sent-{short}-light", "light")
             key(browser, Keys.ESCAPE)
             browser.execute_script("location.hash = '#/'")
-            refused(browser, "SyntaxError")
+            refused(browser, "RangeError")
             time.sleep(1)  # reported, before Settings are drawn
             privacy(browser)
             answers[0] = 400
@@ -199,4 +220,105 @@ def reports_sent(now: dt.datetime) -> None:
         row = privacy(browser)
         check("with no address: no banner, no switch, no « Envoyer », and nothing left (D265)",
               browser.execute_script("return !document.querySelector('#offer-banner, #report-auto, #report-example, #report-send')") and received == [] and bool(row) and len(row[2]) == 1, [row, received])
+    server.shutdown()
+
+
+def problem_told(now: dt.datetime) -> None:
+    """EV. D269: « Report a problem », in a meeting's « ··· » menu before its deletion: by the keyboard alone, reasons of a closed
+    list ticked, what leaves shown as they are, then sent alone, with the automatic sending off; not received, it is kept to
+    leave by itself. Nothing of the meeting leaves. With no address, it is not in the menu."""
+    print("EV. A problem told of a meeting: the reasons, what leaves, sent alone; not there with no address (D269)")
+    received: list[dict] = []
+    answers = [200]
+    server = relay(received, answers)
+    host = f"127.0.0.1:{server.server_port}"
+    meetings = WORK / "problem-told"
+    meeting = meetings / "2026-10-28_09-00"
+    session(meeting, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
+    made = "2026-10-28T09:20:00+01:00"
+    (meeting / "transcript.jsonl").write_text("".join(json.dumps(line) + "\n" for line in (
+        {"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0", "language": "fr", "context": "Paul-Scenario"},
+        {"type": "segment", "speaker": "others", "track": "remote", "voice": None, "start": 0.0, "end": 3.2, "text": "Paul-Scenario parle."},
+        {"type": "complete", "made": made})))
+    (meeting / "voices.json").write_text(json.dumps({
+        "contract": "voices/v1", "hint": 1, "aligned_on": made, "engine": "sherpa-onnx", "model": "model + 3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced",
+        "made": made, "told": [{"track": "remote", "start": 0.0, "voice": "1"}]}))
+    focused = "return document.activeElement?.id ?? ''"
+    key = lambda b, *keys: [ActionChains(b).send_keys(one).perform() for one in keys]
+
+    def opened(language: str, short: str, address: bool = True) -> Window:
+        env = {"XDG_STATE_HOME": str(WORK / f"problem-told-{short}"), "TZ": "UTC"}
+        if address:
+            env["KITOKEY_REPORTS"] = f"http://{host}/api/1/envelope/"
+        return Window(meetings, language, "reminder = false\nreports = false\n", env=env)
+
+    def menu(browser) -> list[str]:
+        """The meeting's page, its « ··· » menu opened by the keyboard: its items."""
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.execute_script("return !!document.getElementById('more-open')?.checkVisibility()"), 10)
+        browser.execute_script("document.getElementById('more-open').focus()")
+        key(browser, Keys.ENTER)
+        wait_for(browser, lambda b: b.execute_script("return document.getElementById('more-menu').checkVisibility()"), 5)
+        return browser.execute_script(ITEMS)
+
+    def dialog(browser) -> list[str]:
+        """The dialog, opened by the keyboard from the menu."""
+        items = menu(browser)
+        key(browser, *[Keys.ARROW_DOWN] * items.index("problem-tell"), Keys.ENTER)
+        wait_for(browser, lambda b: b.execute_script("return !!document.querySelector('dialog.tell-dialog:modal')"), 5)
+        return items
+
+    for short, language in (("fr", "fr_FR.UTF-8"), ("en", "en_US.UTF-8")):
+        said = TOLD[short]
+        received.clear()
+        answers[0] = 200
+        with opened(language, short) as browser:
+            browser.set_window_size(1100, 800)
+            items = dialog(browser)
+            named = browser.execute_script(PLAIN + " return plain(document.getElementById('problem-tell').textContent)")
+            check(f"{short}: « {said['item']} » is in the meeting's menu, just before its deletion (D269)", items[-2:] == ["problem-tell", "trash-meeting"] and named == said["item"], [items, named])
+            lines = browser.execute_script(LINES)
+            check(f"{short}: opened, the focus on the first reason, no reason ticked and nothing to send yet (D269)",
+                  browser.execute_script(TELLING) == [True, said["none"]] and browser.execute_script(focused) == "tell-reason-0" and not any("told." in line for line in lines),
+                  [browser.execute_script(TELLING), browser.execute_script(focused), lines])
+            key(browser, Keys.SPACE, Keys.TAB, Keys.TAB, Keys.TAB, Keys.SPACE)
+            lines = browser.execute_script(LINES)
+            check(f"{short}: two reasons ticked by the keyboard: what leaves shows them, the models that made the meeting, and it can be sent (D269)",
+                  browser.execute_script(TELLING) == [False, said["ready"]] and [line for line in lines if "told." in line] == said["reasons"]
+                  and all(one in lines for one in [said["kind"], *said["models"]]), [browser.execute_script(TELLING), lines])
+            for width in (1100, 420):
+                browser.set_window_size(width, 800)
+                for theme in ("light", "dark"):
+                    shot_themed(browser, f"ev-told-{width}-{short}-{theme}", theme)
+                    found = axe_themed(browser, theme)
+                    check(f"{short}, {theme}, {width} px: the dialog, no violation of axe's WCAG 2.2 A and AA rules (D269)", found == [], found)
+                shown = browser.execute_script("const at = document.querySelector('.tell-dialog').getBoundingClientRect(); const send = document.getElementById('tell-send').getBoundingClientRect();"
+                                               " return [at.left >= 0 && at.right <= innerWidth, send.width > 0, document.documentElement.scrollWidth <= innerWidth]")
+                check(f"{short}, {width} px: the dialog holds in the window, and nothing scrolls sideways (D269)", shown == [True, True, True], shown)
+            browser.set_window_size(1100, 800)
+            browser.execute_script("document.getElementById('tell-send').focus()")
+            key(browser, Keys.ENTER)
+            done = wait_for(browser, lambda b: b.execute_script(TOAST) == said["sent"], 10)
+            tags = received[0]["tags"] if received else {}
+            check(f"{short}: sent: it says so, the dialog goes and the focus is back on « ··· » (D269)",
+                  done and len(received) == 1 and browser.execute_script("return !document.querySelector('dialog.tell-dialog')") and browser.execute_script(focused) == "more-open",
+                  [browser.execute_script(TOAST), len(received), browser.execute_script(focused)])
+            check(f"{short}: the server receives the reasons and the models shown, and nothing of the meeting (D269)",
+                  tags.get("reasons") == "told.voices_mixed,told.summary_wrong" and all(any(tags.get(tag, "-") in line for line in lines) for tag in ("model_transcript", "model_voices"))
+                  and not {"program", "count", "model", "model_summary"} & set(tags) and not any(mark in json.dumps(received) for mark in ("Paul", "2026-10-28")), received)
+            row = privacy(browser)
+            check(f"{short}: the automatic sending is still off (D269)", browser.execute_script(SWITCH) == [False, "switch"] and bool(row), [browser.execute_script(SWITCH), row])
+            answers[0] = 503
+            dialog(browser)
+            key(browser, Keys.SPACE)
+            browser.execute_script("document.getElementById('tell-send').focus()")
+            key(browser, Keys.ENTER)
+            later = wait_for(browser, lambda b: b.execute_script(TOAST) == said["later"], 10)
+            row = privacy(browser)
+            check(f"{short}: not received: it says it will leave by itself, and Settings say not yet (D269)",
+                  later and len(received) == 2 and bool(row) and row[1].endswith(said["waits"]), [browser.execute_script(TOAST), len(received), row])
+    received.clear()
+    with opened("fr_FR.UTF-8", "none", address=False) as browser:
+        items = menu(browser)
+        check("with no address: « Signaler un problème » is not in the menu (D269)", items[-1:] == ["trash-meeting"] and "problem-tell" not in items and received == [], [items, received])
     server.shutdown()

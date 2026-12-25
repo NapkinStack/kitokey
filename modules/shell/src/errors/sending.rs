@@ -78,22 +78,35 @@ fn envelope(report: &Report) -> Result<Vec<u8>, getrandom::Error> {
         model,
         graphics,
         count,
+        reasons,
+        model_transcript,
+        model_voices,
+        model_summary,
     } = report;
+    // What a report does not hold is not there: a problem told by the person has no program, end nor count (D269).
+    let some = |said: &String| (!said.is_empty()).then(|| said.clone());
     let mut os = Map::from_iter([("name".to_string(), json!(system))]);
     os.extend(system_version.as_ref().map(|version| ("version".to_string(), json!(version))));
-    let mut error = json!({ "type": code, "value": ended });
+    let mut error = json!({ "type": code });
+    if let Some(ended) = some(ended) {
+        error["value"] = json!(ended);
+    }
     if let Some(place) = place {
         error["stacktrace"] = json!({ "frames": [{ "filename": place }] });
     }
     let tags = [
-        ("program", Some(program.clone())),
-        ("count", Some(count.to_string())),
+        ("program", some(program)),
+        ("count", (*count > 0).then(|| count.to_string())),
         ("memory_gb", memory_gb.map(|memory| memory.to_string())),
         ("step", step.clone()),
         ("model", model.clone()),
         ("card", graphics.as_ref().map(|graphics| graphics.card.clone())),
         ("driver", graphics.as_ref().map(|graphics| graphics.driver.clone())),
         ("driver_version", graphics.as_ref().map(|graphics| graphics.version.clone())),
+        ("reasons", some(&reasons.join(","))),
+        ("model_transcript", model_transcript.clone()),
+        ("model_voices", model_voices.clone()),
+        ("model_summary", model_summary.clone()),
     ];
     let tags: Map<String, Value> = tags
         .into_iter()

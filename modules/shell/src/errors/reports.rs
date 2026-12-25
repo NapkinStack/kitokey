@@ -18,7 +18,7 @@ use crate::registry;
 pub const MOST: usize = 20;
 
 /// One technical error, as it is shown, copied and, once Kitokey has an address, sent.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Report {
     /// When it was last seen, in universal time: this computer's own would say where it is.
     pub time: String,
@@ -30,7 +30,8 @@ pub struct Report {
     /// The computer's, in whole gigabytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_gb: Option<u64>,
-    /// Which of Kitokey's programs.
+    /// Which of Kitokey's programs; none for a problem told by the person, which has no program, end nor count (D269).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub program: String,
     /// Its stable code: the kind of error, then, after a point, which one.
     pub code: String,
@@ -47,17 +48,35 @@ pub struct Report {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub graphics: Option<Graphics>,
     /// How many times it was seen.
+    #[serde(default, skip_serializing_if = "is_default")]
     pub count: u64,
+    /// What the person told, as `told::REASONS` names it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reasons: Vec<String>,
+    /// The models that made the meeting the person told of, a step each, of the signed list alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_transcript: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_voices: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_summary: Option<String>,
 }
 
 impl Report {
-    fn of(version: &str, program: &str, seen: Seen, model: Option<&str>) -> Self {
+    /// This computer, now, with a Kitokey of `version`: what every report says first.
+    pub(super) fn now(version: &str) -> Self {
         Self {
             time: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
             version: version.into(),
             system: std::env::consts::OS.into(),
             system_version: system_version(),
             memory_gb: registry::this_computer_memory().map(|bytes| (bytes + (1 << 29)) >> 30),
+            ..Self::default()
+        }
+    }
+
+    fn of(version: &str, program: &str, seen: Seen, model: Option<&str>) -> Self {
+        Self {
             program: program.into(),
             step: super::codes::step(&seen.code).map(str::to_string),
             code: seen.code,
@@ -66,11 +85,16 @@ impl Report {
             model: model.filter(|model| registry::list().lists(model)).map(str::to_string),
             graphics: seen.graphics,
             count: 1,
+            ..Self::now(version)
         }
     }
 
-    /// Whether both say one error: the same end, at the same place, of the same program of one version.
+    /// Whether both say one error: the same end, at the same place, of the same program of one version. A problem told by
+    /// the person is itself alone.
     fn same(&self, other: &Self) -> bool {
+        if self.code == super::told::CODE {
+            return self == other;
+        }
         let error = |report: &Self| {
             let Self {
                 version,
@@ -223,6 +247,18 @@ impl Reports {
         })
     }
 
+    /// Keeps a problem the person told and sent: it leaves by itself, the sending on or off, and is never offered.
+    pub fn told(&self, report: &Report) -> io::Result<()> {
+        self.change(|kept| {
+            kept.push(Kept {
+                report: report.clone(),
+                state: State::Asked,
+                offer: Offer::No,
+            });
+            kept.drain(..kept.len().saturating_sub(MOST));
+        })
+    }
+
     /// Whether the banner has an error to offer.
     pub fn due(&self) -> bool {
         self.all().iter().any(|one| one.offer == Offer::Due)
@@ -368,7 +404,6 @@ pub fn example() -> Report {
         memory_gb: Some(16),
         program: "kitokey-transcription".into(),
         code: "fault.memory".into(),
-        step: None,
         ended: "signal 11".into(),
         place: Some("libggml-vulkan.so+0x1a2f40".into()),
         model: Some(crate::model::file(&crate::model::DEFAULT).into()),
@@ -378,6 +413,7 @@ pub fn example() -> Report {
             version: "595.58".into(),
         }),
         count: 3,
+        ..Report::default()
     }
 }
 

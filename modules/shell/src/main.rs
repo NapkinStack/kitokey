@@ -503,6 +503,8 @@ fn main() {
             app::reports::reports_offered,
             app::reports::reports_turned,
             app::reports::report_sent,
+            app::reports::problem_shown,
+            app::reports::problem_told,
             app::windows::text_scale,
             app::settings::minutes_shown,
             app::settings::minutes_saved,
