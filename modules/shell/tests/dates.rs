@@ -399,6 +399,8 @@ fn two_events_of_one_day_that_differ_by_one_word_are_both_offered() {
         ("Point RH : vendredi", "Point IT : vendredi"),
         ("Réunion équipe Nord vendredi", "Réunion équipe Sud vendredi"),
         ("Réunion équipe vendredi", "Réunion équipe Sud vendredi"),
+        // Only an action absorbs a line that says less than it does.
+        ("Réunion équipe Sud vendredi", "Réunion équipe vendredi"),
         ("Point équipe A vendredi", "Point équipe B vendredi"),
         ("Appel client Dupont vendredi", "Appel client Durand vendredi"),
         ("Appel client Martin vendredi", "Appel client Martinez vendredi"),
@@ -437,6 +439,7 @@ fn a_line_that_tells_a_past_a_range_or_a_score_offers_nothing() {
         "Fair from 12 to 15 December",
         "Fair on December 12 to 15",
         "Note de 7/7",
+        "Point 15/12",
         "Support 24/7",
     ] {
         assert_eq!(days(&[line(1, said)]), [None], "{said:?}");
@@ -477,6 +480,17 @@ fn another_day_another_event_or_two_actions_are_each_offered() {
         days(&[action(1, test, "Camille", "vendredi"), action(2, test, "Hugo", "vendredi")]),
         [friday, friday]
     );
+    // One same person's too: said twice, or the second within the first.
+    for first in ["Envoyer le devis", "Préparer et envoyer le devis"] {
+        assert_eq!(
+            days(&[
+                action(1, first, "Hugo", "vendredi"),
+                action(2, "Envoyer le devis", "Hugo", "vendredi")
+            ]),
+            [friday, friday],
+            "{first:?}"
+        );
+    }
     // A date alone has no words to tell it by.
     assert_eq!(days(&[line(1, "Vendredi"), line(2, "Vendredi")]), [friday, friday]);
 }
