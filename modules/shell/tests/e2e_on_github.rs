@@ -19,7 +19,7 @@ impl Drop for Repository {
 }
 
 /// Answers `gh api … <path>`, for the project's repository alone: the runs, a run's earlier attempt, what
-/// run 1 left (`artefacts.json`), and the folder `artefact` as the archive number 9. `away`: nothing.
+/// run 1 left (`artefacts.json`), and the folder `artefact` as the archive number 9, or the file `archive` as it is. `away`: nothing.
 const GH: &str = r#"#!/bin/sh
 here=$(dirname "$0")
 for path; do :; done
@@ -30,6 +30,7 @@ case "$path" in
   repos/NapkinStack/kitokey/actions/runs/1/attempts/1) cat "$here/attempt.json" ;;
   repos/NapkinStack/kitokey/actions/runs/1/artifacts*) cat "$here/artefacts.json" ;;
   repos/NapkinStack/kitokey/actions/artifacts/9/zip)
+    [ ! -e "$here/archive" ] || exec cat "$here/archive"
     cd "$here/artefact" && python3 -c 'import shutil; shutil.make_archive("../left", "zip")' && cat ../left.zip ;;
   *) echo "not asked for: $path" >&2; exit 1 ;;
 esac
@@ -253,6 +254,11 @@ fn a_run_whose_text_or_logs_cannot_be_had_is_refused() {
     one.write("bin/artefact/e2e.txt", "  ok    the bar\ne2e: passed\n");
     std::fs::remove_dir_all(one.root.join("bin/artefact/e2e/logs")).unwrap();
     one.refused("no log");
+    one.write("bin/archive", "<html>");
+    one.refused("what the run left cannot be read: ");
+    let expired = serde_json::json!({ "name": "e2e-1", "id": 9, "created_at": "2026-12-25T10:30:00Z", "expired": true });
+    one.write("bin/artefacts.json", &serde_json::json!({ "artifacts": [expired] }).to_string());
+    one.refused("left no « e2e-1 »");
     one.left(&[("shard-1-0", 9, "2026-12-25T10:30:00Z")]);
     one.refused("left no « e2e-1 »");
 }
