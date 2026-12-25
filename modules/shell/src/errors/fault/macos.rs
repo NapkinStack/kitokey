@@ -1,11 +1,11 @@
 //! macOS: an exception of Mach, handled by a thread of crash-handler's while every other one is held. One of them may
-//! hold the loader's lock, so each module is written as it is loaded; the stack of the thread that faulted is read
-//! through the kernel, which refuses a wrong address.
+//! hold the loader's lock, so each module is written as it is loaded. An abort is no exception of Mach: its signal is
+//! handled here, on the thread that asked it, whose stack is read through the kernel, which refuses a wrong address.
 
 use std::{
     ffi::{CStr, c_char, c_void},
     fs::File,
-    io::Write as _,
+    io::{self, Write as _},
 };
 
 use crash_handler::{CrashContext, ExceptionType};
@@ -43,6 +43,27 @@ extern "C" fn added(module: *const c_void, _slide: isize) {
     let _ = file.write_all(line.as_bytes());
 }
 
+/// Takes the abort's signal from crash-handler (0.8.1): its own hands it to its thread and waits on a parking_lot
+/// condition, which takes memory the first time — a program that aborts in its allocator may never end.
+pub fn watch_aborts() -> io::Result<()> {
+    // SAFETY: `on_abort` takes no memory and no lock; the system's own action comes back as it is called.
+    let set = unsafe {
+        let mut action: libc::sigaction = std::mem::zeroed();
+        action.sa_sigaction = on_abort as *const () as usize;
+        action.sa_flags = libc::SA_SIGINFO | libc::SA_RESETHAND;
+        libc::sigaction(libc::SIGABRT, &action, std::ptr::null_mut())
+    };
+    if set == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
+}
+
+extern "C" fn on_abort(signal: libc::c_int, _: *mut libc::siginfo_t, context: *mut c_void) {
+    // SAFETY: the system gives a signal's handler the state its thread was in, for as long as it runs.
+    let frame = unsafe { (*(*context.cast::<libc::ucontext_t>()).uc_mcontext).__ss.__fp };
+    super::write_stopped(End::Signal(signal), |calls| walked(frame as usize, calls));
+    // SAFETY: held until this returns, then the program ends by it, as without this.
+    unsafe { libc::raise(signal) };
+}
+
 /// Written as they were loaded.
 pub fn modules(_file: &File, _calls: &[usize]) {}
 
@@ -57,15 +78,12 @@ pub fn end(context: &CrashContext) -> End {
         libc::SIGFPE
     } else if is(ExceptionType::Breakpoint) {
         libc::SIGTRAP
-    } else if is(ExceptionType::Software) {
-        // No exception of Mach: crash-handler gives an abort under the kind of what a program raises itself.
-        libc::SIGABRT
     } else {
         libc::SIGSYS
     })
 }
 
-/// An abort's calls, or the address that faulted.
+/// The address that faulted.
 pub fn calls<'a>(context: &CrashContext, calls: &'a mut [usize]) -> &'a [usize] {
     let mut state = arm_thread_state64_t::new();
     let mut count = arm_thread_state64_t::count();
@@ -74,10 +92,12 @@ pub fn calls<'a>(context: &CrashContext, calls: &'a mut [usize]) -> &'a [usize] 
     if read != KERN_SUCCESS {
         return &[];
     }
-    if end(context) != End::Signal(libc::SIGABRT) {
-        return super::one(calls, state.__pc as usize);
-    }
-    let (mut frame, mut length) = (state.__fp as usize, 0);
+    super::one(calls, state.__pc as usize)
+}
+
+/// The calls that led to `frame`, the innermost first.
+fn walked(mut frame: usize, calls: &mut [usize]) -> &[usize] {
+    let mut length = 0;
     for call in calls.iter_mut() {
         let Some([next, back]) = words(frame) else { break };
         // A system's library signs where it returns to: the address is the low 47 bits.

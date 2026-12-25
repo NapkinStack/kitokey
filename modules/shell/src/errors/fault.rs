@@ -66,6 +66,8 @@ pub fn watch(file: File) -> io::Result<()> {
     let handler = unsafe { CrashHandler::attach(crash_handler::make_crash_event(on_fault)) }.map_err(io::Error::other)?;
     // Dropped, it would stop watching.
     std::mem::forget(handler);
+    #[cfg(target_os = "macos")]
+    system::watch_aborts()?;
     Ok(())
 }
 
@@ -87,10 +89,16 @@ pub fn nothing_kept() {
 }
 
 fn on_fault(context: &CrashContext) -> CrashEventResult {
+    write_stopped(system::end(context), |calls| system::calls(context, calls));
+    // Not handled: the system, or what watched before, ends the program as without this.
+    CrashEventResult::Handled(false)
+}
+
+/// Writes once what stopped the program, its calls found by `calls`.
+fn write_stopped(end: End, calls: impl FnOnce(&mut [usize]) -> &[usize]) {
     if let Some(file) = FILE.get().filter(|_| !SAID.swap(true, Relaxed)) {
-        let end = system::end(context);
-        let mut calls = [0; CALLS];
-        let calls = system::calls(context, &mut calls);
+        let mut found = [0; CALLS];
+        let calls = calls(&mut found);
         let mut line = Line::<{ 32 + 19 * CALLS }>::new();
         let _ = match end {
             End::Signal(signal) => write!(line, "\n{STOPPED}signal {signal} at"),
@@ -104,8 +112,6 @@ fn on_fault(context: &CrashContext) -> CrashEventResult {
         let _ = (&*file).write_all(line.as_bytes());
         system::modules(file, calls);
     }
-    // Not handled: the system, or what watched before, ends the program as without this.
-    CrashEventResult::Handled(false)
 }
 
 /// The one address of a fault that is no abort.
@@ -190,21 +196,15 @@ fn is_system(path: &str) -> bool {
     SYSTEM.iter().any(|folder| path.starts_with(folder))
 }
 
-/// Where an abort was asked: the first call met past the system's libraries. What comes before them is the handler's
-/// — on a Mac, down to the system's call of it, since the handler waits in one of them itself.
+/// Where an abort was asked: the first call met past the system's libraries. What comes before them is the handler's.
 fn asked(calls: impl Iterator<Item = (Option<Module>, usize)>) -> Option<(Module, usize)> {
-    let mut calls: Vec<_> = calls.collect();
-    let is = |module: &Option<Module>, start: &str| {
-        module
-            .as_ref()
-            .is_some_and(|module| module.name.to_ascii_lowercase().starts_with(start))
+    let carries = |module: &Option<Module>| {
+        module.as_ref().is_some_and(|module| {
+            let name = module.name.to_ascii_lowercase();
+            CARRIERS.iter().any(|carrier| name.starts_with(carrier))
+        })
     };
-    if let Some(called) = calls.iter().position(|(module, _)| is(module, "libsystem_platform")) {
-        calls.drain(..called);
-    }
-    let carries = |module: &Option<Module>| CARRIERS.iter().any(|carrier| is(module, carrier));
     let (module, call) = calls
-        .into_iter()
         .skip_while(|(module, _)| !carries(module))
         .find(|(module, _)| !carries(module))?;
     // Where a call returns to is past it: the address before is in the call.
