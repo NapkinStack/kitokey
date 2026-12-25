@@ -16,10 +16,12 @@ const PROGRAM: &str = "kitokey";
 /// What a run writes first: which version it is, then in which session.
 const RUN: &str = "run ";
 const SESSION: &str = "session ";
-/// A panic on the thread the window lives on: the program ends of it.
+/// A panic on the thread the window lives on, or one that cannot unwind: the program ends of it.
 const ENDS: &str = "panic main";
 /// One on another thread: Kitokey goes on, or aborts of it.
 const GOES_ON: &str = "panic";
+/// What Rust says before it aborts, after a panic that cannot unwind (`core/src/panicking.rs`): no error of its own.
+const LAST_WORDS: [&str; 2] = ["panic in a function that cannot unwind", "panic in a destructor during cleanup"];
 
 /// It leaves by itself, or is told to.
 const LEAVES: &str = "leaves";
@@ -123,19 +125,22 @@ pub fn watch(folder: &Path) {
     reports::keep_in(folder);
     let before = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic| {
-        // Its place alone: what it says may quote a meeting.
-        let place = panic
-            .location()
-            .and_then(|at| super::code_place(&format!("{}:{}:{}:", at.file(), at.line(), at.column())));
-        let seen = Seen {
-            code: "panic".into(),
-            ended: String::new(),
-            place,
-            graphics: None,
-        };
-        reports::report(PROGRAM, seen, None);
+        let aborts = panic.payload_as_str().is_some_and(|said| LAST_WORDS.contains(&said));
+        if !aborts {
+            // Its place alone: what it says may quote a meeting.
+            let place = panic
+                .location()
+                .and_then(|at| super::code_place(&format!("{}:{}:{}:", at.file(), at.line(), at.column())));
+            let seen = Seen {
+                code: "panic".into(),
+                ended: String::new(),
+                place,
+                graphics: None,
+            };
+            reports::report(PROGRAM, seen, None);
+        }
         if let Some(mut run) = running() {
-            let _ = run.panicked(std::thread::current().name() == Some("main"));
+            let _ = run.panicked(aborts || std::thread::current().name() == Some("main"));
         }
         before(panic);
     }));

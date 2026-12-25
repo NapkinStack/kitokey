@@ -15,13 +15,12 @@ fn begin(file: &Path, run: Option<&str>) -> Option<(Run, Option<Stopped>)> {
 }
 
 /// What the start after says, when a run of `session` did `then` and stopped there.
-fn after(then: impl FnOnce(&mut Run, &Path), session: Option<&str>, next: Option<&str>) -> Option<Seen> {
+fn after(then: impl FnOnce(Run, &Path), session: Option<&str>, next: Option<&str>) -> Option<Seen> {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("reports").join("running");
-    let (mut run, before) = begin(&file, session).unwrap();
+    let (run, before) = begin(&file, session).unwrap();
     assert_eq!(before, None, "a first start");
-    then(&mut run, &file);
-    drop(run);
+    then(run, &file);
     begin(&file, next).unwrap().1.map(|stopped| stopped.seen)
 }
 
@@ -36,9 +35,9 @@ fn stopped_with_no_word_in_the_same_session_it_is_gone() {
 
 #[test]
 fn closed_or_ended_with_its_session_it_leaves_nothing() {
-    assert_eq!(after(|run, _| run.leaves().unwrap(), Some("1 a"), Some("1 a")), None);
+    assert_eq!(after(|mut run, _| run.leaves().unwrap(), Some("1 a"), Some("1 a")), None);
     // Told to by the end of the session, then by the window's own.
-    let twice = |run: &mut Run, _: &Path| (0..2).for_each(|_| run.leaves().unwrap());
+    let twice = |mut run: Run, _: &Path| (0..2).for_each(|_| run.leaves().unwrap());
     assert_eq!(after(twice, Some("1 a"), Some("1 a")), None);
     // Another login, the computer started again, another version in its place.
     assert_eq!(after(|_, _| {}, Some("1 a"), Some("1 b")), None);
@@ -50,7 +49,7 @@ fn closed_or_ended_with_its_session_it_leaves_nothing() {
 
 #[test]
 fn a_fault_while_it_leaves_is_said_all_the_same() {
-    let faults = |run: &mut Run, file: &Path| {
+    let faults = |mut run: Run, file: &Path| {
         run.leaves().unwrap();
         leaves(LINUX.into())(run, file);
     };
@@ -65,9 +64,8 @@ fn a_fault_while_it_leaves_is_said_all_the_same() {
 fn what_stopped_a_run_is_said_at_one_start_alone() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("running");
-    let (mut run, _) = begin(&file, Some("1 a")).unwrap();
-    leaves(LINUX.into())(&mut run, &file);
-    drop(run);
+    let (run, _) = begin(&file, Some("1 a")).unwrap();
+    leaves(LINUX.into())(run, &file);
     // The second, stopped with no word, is said for itself: nothing of the first is left under it.
     for said in ["fault.abort", "gone"] {
         let (_run, before) = begin(&file, Some("1 a")).unwrap();
@@ -78,10 +76,10 @@ fn what_stopped_a_run_is_said_at_one_start_alone() {
 #[test]
 fn a_panic_reported_as_it_happened_is_not_said_again_at_the_next_start() {
     let same = Some("1 a");
-    assert_eq!(after(|run, _| run.panicked(true).unwrap(), same, same), None);
+    assert_eq!(after(|mut run, _| run.panicked(true).unwrap(), same, same), None);
     // On another thread Kitokey went on: what stopped it after is another error.
     assert_eq!(
-        code(after(|run, _| run.panicked(false).unwrap(), same, same)).as_deref(),
+        code(after(|mut run, _| run.panicked(false).unwrap(), same, same)).as_deref(),
         Some("gone")
     );
 }
@@ -112,8 +110,10 @@ stopped exception 3221226505 at 0x5010 0x8010 0x7010 0x9021
 9000-9022 r-xp 0 0 0 C:\Windows\System32\nvwgf2umx.dll
 ";
 
-fn leaves(text: String) -> impl FnOnce(&mut Run, &Path) {
-    move |_, file| {
+/// Written once the run let its file go: Windows lets nobody else read a file held locked.
+fn leaves(text: String) -> impl FnOnce(Run, &Path) {
+    move |run, file| {
+        drop(run);
         let kept = fs::read_to_string(file).unwrap();
         fs::write(file, kept + &text).unwrap();
     }
@@ -141,9 +141,8 @@ fn a_fault_is_said_whichever_the_session_by_the_version_it_stopped() {
     for next in [Some("1 a"), Some("2 b"), None] {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("running");
-        let (mut run, _) = begin(&file, Some("1 a")).unwrap();
-        leaves(memory("0x5123"))(&mut run, &file);
-        drop(run);
+        let (run, _) = begin(&file, Some("1 a")).unwrap();
+        leaves(memory("0x5123"))(run, &file);
         let Stopped { version, seen } = begin(&file, next).unwrap().1.unwrap();
         assert_eq!(
             (version.as_str(), seen.code.as_str(), seen.place.as_deref()),
