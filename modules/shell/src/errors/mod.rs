@@ -10,6 +10,7 @@ pub mod frozen;
 pub mod page;
 pub mod reports;
 pub mod running;
+pub mod sending;
 pub mod steps;
 mod watch;
 pub mod working;

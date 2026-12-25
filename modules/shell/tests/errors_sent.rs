@@ -1,0 +1,490 @@
+//! The reports sent (D265, PDR-0014), to a server played here on this machine: what it receives, when a report
+//! leaves by itself and when it needs a press, and the limits of each try.
+
+use std::{
+    collections::BTreeSet,
+    fs,
+    io::{BufRead, BufReader, Read, Write},
+    net::{TcpListener, TcpStream},
+    path::Path,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicU16, Ordering::Relaxed},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+use kitokey_shell::{
+    errors::{
+        Graphics, Seen,
+        reports::{MOST, Report, Reports, State},
+        sending::{Address, Limits, Sender},
+    },
+    model, settings,
+};
+use serde_json::Value;
+
+/// A server played here: every byte of each request it was sent, and the status it answers; 0, it never answers.
+struct Server {
+    address: Address,
+    received: Arc<Mutex<Vec<String>>>,
+    status: Arc<AtomicU16>,
+}
+
+fn server(status: u16) -> Server {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = Address::of(&format!("http://{}/api/1/envelope/", listener.local_addr().unwrap())).unwrap();
+    let received = Arc::new(Mutex::new(Vec::new()));
+    let status = Arc::new(AtomicU16::new(status));
+    let (noted, answers) = (received.clone(), status.clone());
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let (noted, answers) = (noted.clone(), answers.clone());
+            thread::spawn(move || answer(stream.unwrap(), &noted, &answers));
+        }
+    });
+    Server { address, received, status }
+}
+
+fn answer(stream: TcpStream, noted: &Mutex<Vec<String>>, status: &AtomicU16) {
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let (mut request, mut length) = (String::new(), 0);
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line).unwrap_or(0) == 0 {
+            return;
+        }
+        if let Some(said) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+            length = said.trim().parse().unwrap();
+        }
+        request += &line;
+        if line == "\r\n" {
+            break;
+        }
+    }
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body).unwrap();
+    request += &String::from_utf8(body).unwrap();
+    noted.lock().unwrap().push(request);
+    match status.load(Relaxed) {
+        0 => thread::sleep(Duration::from_secs(30)),
+        status => {
+            let _ = write!(
+                &stream,
+                "HTTP/1.1 {status} Said\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}"
+            );
+        }
+    }
+}
+
+impl Server {
+    fn received(&self) -> Vec<String> {
+        self.received.lock().unwrap().clone()
+    }
+
+    /// Waits for `count` requests; fewer after five seconds fails.
+    fn waits_for(&self, count: usize) -> Vec<String> {
+        until(|| self.received().len() >= count);
+        self.received()
+    }
+}
+
+fn until(done: impl Fn() -> bool) {
+    let begun = Instant::now();
+    while !done() {
+        assert!(begun.elapsed() < Duration::from_secs(5), "waited five seconds for nothing");
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Long enough for a request that should not come to have come.
+fn a_while() {
+    thread::sleep(Duration::from_millis(300));
+}
+
+const QUICK: Limits = Limits {
+    a_try: Duration::from_millis(200),
+    again: &[Duration::from_millis(50)],
+    a_day: 20,
+};
+
+fn seen(place: &str) -> Seen {
+    Seen {
+        code: "panic".into(),
+        ended: "exit 101".into(),
+        place: Some(place.into()),
+        graphics: None,
+    }
+}
+
+/// The reports of `folder`, sent by themselves while `on`.
+fn reports(folder: &Path, on: &Arc<AtomicBool>) -> Arc<Reports> {
+    let on = on.clone();
+    Arc::new(Reports::sent_when(folder.into(), move || on.load(Relaxed)))
+}
+
+fn on(is: bool) -> Arc<AtomicBool> {
+    Arc::new(AtomicBool::new(is))
+}
+
+fn states(reports: &Reports) -> Vec<State> {
+    reports.all().into_iter().map(|kept| kept.state).collect()
+}
+
+/// The event of a request, past its headers and the envelope's two lines.
+fn event(request: &str) -> Value {
+    let (_, envelope) = request.split_once("\r\n\r\n").unwrap();
+    let lines: Vec<&str> = envelope.lines().collect();
+    assert_eq!(lines.len(), 3, "{envelope}");
+    let item: Value = serde_json::from_str(lines[1]).unwrap();
+    assert_eq!(item["type"], "event");
+    assert_eq!(item["length"], lines[2].len());
+    let event: Value = serde_json::from_str(lines[2]).unwrap();
+    let head: Value = serde_json::from_str(lines[0]).unwrap();
+    assert_eq!(head, serde_json::json!({ "event_id": event["event_id"] }));
+    event
+}
+
+/// The report an event says, read back from the places its fields have in it.
+fn read_back(event: &Value) -> Report {
+    let error = &event["exception"]["values"][0];
+    let tags = &event["tags"];
+    let said = |value: &Value| value.as_str().map(str::to_string);
+    let number = |value: &Value| value.as_str().map(|said| said.parse::<u64>().unwrap());
+    Report {
+        time: said(&event["timestamp"]).unwrap(),
+        version: said(&event["release"]).unwrap(),
+        system: said(&event["contexts"]["os"]["name"]).unwrap(),
+        system_version: said(&event["contexts"]["os"]["version"]),
+        memory_gb: number(&tags["memory_gb"]),
+        program: said(&tags["program"]).unwrap(),
+        code: said(&error["type"]).unwrap(),
+        ended: said(&error["value"]).unwrap(),
+        place: said(&error["stacktrace"]["frames"][0]["filename"]),
+        model: said(&tags["model"]),
+        graphics: said(&tags["card"]).map(|card| Graphics {
+            card,
+            driver: said(&tags["driver"]).unwrap(),
+            version: said(&tags["driver_version"]).unwrap(),
+        }),
+        count: number(&tags["count"]).unwrap(),
+    }
+}
+
+/// Every name an event holds, at any depth.
+fn names(value: &Value, found: &mut BTreeSet<String>) {
+    match value {
+        Value::Object(fields) => fields.iter().for_each(|(name, value)| {
+            found.insert(name.clone());
+            names(value, found);
+        }),
+        Value::Array(values) => values.iter().for_each(|value| names(value, found)),
+        _ => {}
+    }
+}
+
+#[test]
+fn an_address_is_https_or_this_computer_alone_and_gives_its_host() {
+    let host = |url| Address::of(url).map(|address| address.host().to_string());
+    assert_eq!(host("https://reports.example/api/1/envelope/"), Some("reports.example".into()));
+    assert_eq!(host("http://127.0.0.1:81/api/1/envelope/"), Some("127.0.0.1:81".into()));
+    for refused in [
+        "",
+        "http://reports.example/",
+        "http://127.0.0.1.example/",
+        "https://",
+        "https://a:b@reports.example/",
+        "reports.example",
+    ] {
+        assert_eq!(host(refused), None, "{refused}");
+    }
+}
+
+#[test]
+fn a_report_leaves_by_itself_and_the_server_receives_it_field_for_field() {
+    let folder = tempfile::tempdir().unwrap();
+    let (server, reports) = (server(200), reports(folder.path(), &on(true)));
+    let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+    let graphics = Graphics {
+        card: "a card".into(),
+        driver: "a driver".into(),
+        version: "1.2".into(),
+    };
+    let whole = Seen {
+        graphics: Some(graphics),
+        ..seen("src/a.rs:1")
+    };
+    reports
+        .add("kitokey-transcription", whole, Some(model::file(&model::DEFAULT)))
+        .unwrap();
+    sender.seen();
+    let request = &server.waits_for(1)[0];
+    let event = event(request);
+    assert_eq!(read_back(&event), reports.kept()[0]);
+    let mut found = BTreeSet::new();
+    names(&event, &mut found);
+    // The report's fields in the format's places, what the format itself asks for, and nothing else.
+    let listed = "card contexts count driver driver_version event_id exception filename frames level memory_gb model \
+                  name os platform program release stacktrace tags timestamp type value values version";
+    let listed = listed.split_whitespace().map(str::to_string).collect::<BTreeSet<_>>();
+    assert!(found.is_subset(&listed), "{:?}", found.difference(&listed));
+    until(|| states(&reports) == [State::Sent]);
+    a_while();
+    assert_eq!(server.received().len(), 1, "sent once");
+}
+
+#[test]
+fn the_bytes_received_hold_no_mark_and_headers_that_say_nothing() {
+    let folder = tempfile::tempdir().unwrap();
+    let marked = folder.path().join("marguerite-meeting");
+    let (server, reports) = (server(200), reports(&marked, &on(true)));
+    let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+    reports
+        .add("kitokey-summary", seen("src/a.rs:1"), Some("marguerite-7b.gguf"))
+        .unwrap();
+    sender.seen();
+    let request = server.waits_for(1)[0].to_lowercase();
+    let mut marks = vec!["marguerite".to_string()];
+    marks.extend(
+        ["HOSTNAME", "USER", "HOME", "LOGNAME"]
+            .iter()
+            .filter_map(|name| std::env::var(name).ok()),
+    );
+    marks.extend(fs::read_to_string("/proc/sys/kernel/hostname").ok());
+    // A name of a letter or two is in any text.
+    for mark in marks.iter().map(|mark| mark.trim().to_lowercase()).filter(|mark| mark.len() > 3) {
+        // A generic name is the system's own in a container (« fedora »): it is looked for in the headers alone.
+        assert!(
+            !request.contains(&mark) || reports.kept()[0].system_version.as_ref().is_some_and(|said| said.contains(&mark)),
+            "{mark}"
+        );
+    }
+    let (headers, _) = request.split_once("\r\n\r\n").unwrap();
+    let headers: BTreeSet<&str> = headers.lines().skip(1).map(|line| line.split(':').next().unwrap()).collect();
+    let allowed = BTreeSet::from(["accept", "accept-encoding", "content-length", "content-type", "host", "user-agent"]);
+    assert!(headers.is_subset(&allowed), "{headers:?}");
+    assert!(request.contains("user-agent: kitokey\r\n"), "{request}");
+}
+
+#[test]
+fn two_reports_share_no_number() {
+    let folder = tempfile::tempdir().unwrap();
+    let (server, reports) = (server(200), reports(folder.path(), &on(true)));
+    let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+    for place in ["src/a.rs:1", "src/b.rs:1"] {
+        reports.add("kitokey", seen(place), None).unwrap();
+    }
+    sender.seen();
+    let ids: BTreeSet<String> = server
+        .waits_for(2)
+        .iter()
+        .map(|request| event(request)["event_id"].to_string())
+        .collect();
+    assert_eq!(ids.len(), 2);
+    assert!(
+        ids.iter()
+            .all(|id| id.len() == 34 && id.trim_matches('"').bytes().all(|byte| byte.is_ascii_hexdigit()))
+    );
+}
+
+#[test]
+fn a_report_that_waited_leaves_at_the_next_start() {
+    let folder = tempfile::tempdir().unwrap();
+    let server = server(200);
+    reports(folder.path(), &on(true)).add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    let again = reports(folder.path(), &on(true));
+    let _sender = Sender::begin(server.address.clone(), again.clone(), QUICK);
+    server.waits_for(1);
+    until(|| states(&again) == [State::Sent]);
+}
+
+#[test]
+fn turned_off_nothing_leaves_even_what_waited() {
+    let folder = tempfile::tempdir().unwrap();
+    let (server, switch) = (server(200), on(true));
+    let reports = reports(folder.path(), &switch);
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    assert_eq!(states(&reports), [State::Waits]);
+    // The switch alone, as a stop between the two writes would leave it: what waited does not leave either.
+    switch.store(false, Relaxed);
+    let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+    a_while();
+    reports.turned_off().unwrap();
+    assert_eq!(states(&reports), [State::Unsent]);
+    reports.add("kitokey", seen("src/b.rs:1"), None).unwrap();
+    sender.seen();
+    a_while();
+    assert_eq!(states(&reports), [State::Unsent, State::Unsent]);
+    // Turned on again in Settings, with no press on what was not sent: that stays.
+    switch.store(true, Relaxed);
+    sender.seen();
+    a_while();
+    assert_eq!(server.received().len(), 0);
+}
+
+#[test]
+fn with_no_address_a_report_never_waits() {
+    let folder = tempfile::tempdir().unwrap();
+    let reports = Reports::of(folder.path().into());
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    assert_eq!(states(&reports), [State::Unsent]);
+    assert_eq!(reports.offered(), []);
+}
+
+#[test]
+fn a_report_kept_before_there_was_an_address_neither_leaves_nor_is_offered() {
+    let folder = tempfile::tempdir().unwrap();
+    Reports::of(folder.path().into()).add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    let off = reports(folder.path(), &on(false));
+    assert_eq!(states(&off), [State::Unsent]);
+    assert_eq!(off.offered(), []);
+}
+
+#[test]
+fn send_sends_the_report_shown_alone_and_the_switch_stays_off() {
+    let folder = tempfile::tempdir().unwrap();
+    let (server, switch) = (server(200), on(false));
+    let reports = reports(folder.path(), &switch);
+    for place in ["src/a.rs:1", "src/b.rs:1"] {
+        reports.add("kitokey", seen(place), None).unwrap();
+    }
+    let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+    reports.asked(&reports.kept()[1]).unwrap();
+    sender.pressed();
+    server.waits_for(1);
+    until(|| states(&reports) == [State::Unsent, State::Sent]);
+    a_while();
+    assert_eq!(server.received().len(), 1);
+    assert_eq!(read_back(&event(&server.received()[0])), reports.kept()[1]);
+}
+
+#[test]
+fn an_error_is_offered_once_with_those_that_wait_and_a_press_sends_them_all() {
+    let folder = tempfile::tempdir().unwrap();
+    let (server, switch) = (server(200), on(false));
+    let reports = reports(folder.path(), &switch);
+    for place in ["src/a.rs:1", "src/b.rs:1"] {
+        reports.add("kitokey", seen(place), None).unwrap();
+        assert_eq!(reports.offered(), reports.kept(), "{place}");
+        assert_eq!(reports.offered(), [], "{place}, offered once");
+    }
+    // The same error again: it was offered.
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    assert_eq!(reports.offered(), []);
+    let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+    reports.all_asked().unwrap();
+    sender.pressed();
+    server.waits_for(2);
+    until(|| states(&reports) == [State::Sent, State::Sent]);
+}
+
+#[test]
+fn turned_off_while_a_report_waits_it_is_not_offered_afterwards() {
+    let folder = tempfile::tempdir().unwrap();
+    let switch = on(true);
+    let reports = reports(folder.path(), &switch);
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    switch.store(false, Relaxed);
+    reports.turned_off().unwrap();
+    assert_eq!(reports.offered(), []);
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    assert_eq!(reports.offered(), reports.kept(), "seen again, the sending off");
+}
+
+#[test]
+fn an_error_seen_again_after_it_was_sent_leaves_again_with_its_count() {
+    let folder = tempfile::tempdir().unwrap();
+    let (server, reports) = (server(200), reports(folder.path(), &on(true)));
+    let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+    for count in 1..=2 {
+        reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+        sender.seen();
+        server.waits_for(count);
+        until(|| states(&reports) == [State::Sent]);
+    }
+    assert_eq!(read_back(&event(&server.received()[1])).count, 2);
+}
+
+#[test]
+fn a_server_that_refuses_or_never_answers_is_given_up_then_asked_again_with_no_gesture() {
+    for status in [500, 0] {
+        let folder = tempfile::tempdir().unwrap();
+        let (server, reports) = (server(status), reports(folder.path(), &on(true)));
+        reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+        let begun = Instant::now();
+        let _sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+        assert!(begun.elapsed() < Duration::from_millis(100), "{status}: the start waited for it");
+        server.waits_for(2);
+        assert_eq!(states(&reports), [State::Waits], "{status}");
+        server.status.store(200, Relaxed);
+        until(|| states(&reports) == [State::Sent]);
+    }
+}
+
+#[test]
+fn a_server_that_is_not_there_costs_none_of_the_day() {
+    let folder = tempfile::tempdir().unwrap();
+    let gone = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let address = Address::of(&format!("http://{gone}/api/1/envelope/")).unwrap();
+    let reports = reports(folder.path(), &on(true));
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    let limits = Limits { a_day: 1, ..QUICK };
+    let sender = Sender::begin(address, reports.clone(), limits);
+    a_while();
+    drop(sender);
+    let server = server(200);
+    let _sender = Sender::begin(server.address.clone(), reports.clone(), limits);
+    until(|| states(&reports) == [State::Sent]);
+}
+
+#[test]
+fn a_day_has_its_most_across_starts_and_the_rest_waits() {
+    let folder = tempfile::tempdir().unwrap();
+    let (server, reports) = (server(200), reports(folder.path(), &on(true)));
+    for line in 0..4 {
+        reports.add("kitokey", seen(&format!("src/a.rs:{line}")), None).unwrap();
+    }
+    let limits = Limits { a_day: 3, ..QUICK };
+    let sender = Sender::begin(server.address.clone(), reports.clone(), limits);
+    server.waits_for(3);
+    a_while();
+    drop(sender);
+    let _sender = Sender::begin(server.address.clone(), reports.clone(), limits);
+    a_while();
+    assert_eq!(server.received().len(), 3);
+    assert_eq!(states(&reports), [State::Sent, State::Sent, State::Sent, State::Waits]);
+}
+
+#[test]
+fn what_waits_is_bounded_and_the_product_s_limits_are_written() {
+    let folder = tempfile::tempdir().unwrap();
+    let reports = reports(folder.path(), &on(true));
+    for line in 0..MOST + 5 {
+        reports.add("kitokey", seen(&format!("src/a.rs:{line}")), None).unwrap();
+    }
+    assert_eq!(states(&reports), vec![State::Waits; MOST]);
+    let Limits { a_try, again, a_day } = Limits::WRITTEN;
+    assert_eq!((a_try, a_day), (Duration::from_secs(10), 20));
+    assert!(again.is_sorted() && again[0] >= Duration::from_secs(60), "{again:?}");
+}
+
+#[test]
+fn the_sending_is_on_until_the_person_turns_it_off_and_a_file_that_does_not_read_sends_nothing() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.toml");
+    assert!(settings::reports_sent(&file), "never touched");
+    fs::write(&file, "reminder = true\n").unwrap();
+    assert!(settings::reports_sent(&file), "an update of a file that never named it");
+    for is in [false, true] {
+        let chosen = settings::Settings {
+            reports: is,
+            ..settings::read(&file).unwrap()
+        };
+        settings::write(&file, &chosen).unwrap();
+        assert!(fs::read_to_string(&file).unwrap().contains(&format!("reports = {is}")));
+        assert_eq!((settings::reports_sent(&file), settings::read(&file).unwrap().reports), (is, is));
+    }
+    fs::write(&file, "reports = \n").unwrap();
+    assert!(!settings::reports_sent(&file));
+}

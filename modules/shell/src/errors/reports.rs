@@ -6,7 +6,7 @@ use std::{
     cell::Cell,
     fs, io,
     path::{Path, PathBuf},
-    sync::{Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 use serde::{Deserialize, Serialize};
@@ -82,6 +82,52 @@ impl Report {
     }
 }
 
+/// What becomes of a report kept.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum State {
+    /// It stays here until a press.
+    #[default]
+    Unsent,
+    /// It leaves by itself, while the sending is on.
+    Waits,
+    /// The person asked for it: it leaves, the sending on or off.
+    Asked,
+    Sent,
+}
+
+/// Whether the banner offered to send a report.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Offer {
+    #[default]
+    No,
+    Due,
+    Made,
+}
+
+/// A report and what becomes of it, which is never sent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Kept {
+    #[serde(flatten)]
+    pub report: Report,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub state: State,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub offer: Offer,
+}
+
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
+}
+
+/// The tries of one day that reached the server.
+#[derive(Default, Serialize, Deserialize)]
+struct Tries {
+    day: String,
+    count: u32,
+}
+
 thread_local! {
     /// This thread is making a report: an error met then makes none, so that it never turns in a loop.
     static MAKING: Cell<bool> = const { Cell::new(false) };
@@ -90,15 +136,27 @@ thread_local! {
 /// The reports of one folder.
 pub struct Reports {
     folder: PathBuf,
+    /// Whether the sending is on, asked each time; none in a Kitokey with no address.
+    on: Option<Box<dyn Fn() -> bool + Send + Sync>>,
     /// One change at a time.
     changing: Mutex<()>,
 }
 
 impl Reports {
+    /// Those of a Kitokey with no address: none ever leaves.
     pub fn of(folder: PathBuf) -> Self {
         Self {
             folder,
+            on: None,
             changing: Mutex::default(),
+        }
+    }
+
+    /// Those of a Kitokey with an address: they leave by themselves while `on` says so.
+    pub fn sent_when(folder: PathBuf, on: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        Self {
+            on: Some(Box::new(on)),
+            ..Self::of(folder)
         }
     }
 
@@ -106,10 +164,34 @@ impl Reports {
         self.folder.join("reports.json")
     }
 
-    /// Those kept, the last seen at the end; a file that does not read holds none.
-    pub fn kept(&self) -> Vec<Report> {
+    /// Those kept, the last seen at the end, and what becomes of each; a file that does not read holds none.
+    pub fn all(&self) -> Vec<Kept> {
         let text = fs::read_to_string(self.file()).unwrap_or_default();
         serde_json::from_str(&text).unwrap_or_default()
+    }
+
+    /// The reports alone.
+    pub fn kept(&self) -> Vec<Report> {
+        self.all().into_iter().map(|kept| kept.report).collect()
+    }
+
+    /// Changes those kept, one change at a time; nothing is written when nothing changed.
+    fn change<T>(&self, change: impl FnOnce(&mut Vec<Kept>) -> T) -> io::Result<T> {
+        let _changing = self.changing.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let before = self.all();
+        let mut kept = before.clone();
+        let answer = change(&mut kept);
+        if kept != before {
+            self.written(&self.file(), &kept)?;
+        }
+        Ok(answer)
+    }
+
+    /// Whole or not at all: written beside, then renamed over.
+    fn written(&self, file: &Path, value: &impl Serialize) -> io::Result<()> {
+        fs::create_dir_all(&self.folder)?;
+        let beside = file.with_extension("json.new");
+        fs::write(&beside, serde_json::to_vec_pretty(value)?).and_then(|()| fs::rename(&beside, file))
     }
 
     /// Keeps an error seen in `program`, which ran with `model`.
@@ -119,22 +201,114 @@ impl Reports {
 
     fn add_of(&self, version: &str, program: &str, seen: Seen, model: Option<&str>) -> io::Result<()> {
         let mut report = Report::of(version, program, seen, model);
-        let _changing = self.changing.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let mut kept = self.kept();
-        if let Some(before) = kept.iter().position(|before| before.same(&report)) {
-            report.count = kept.remove(before).count.saturating_add(1);
+        let on = self.on.as_ref().map(|on| on());
+        self.change(|kept| {
+            let before = kept.iter().position(|before| before.report.same(&report)).map(|at| kept.remove(at));
+            if let Some(before) = &before {
+                report.count = before.report.count.saturating_add(1);
+            }
+            let (state, offer) = match (on, before.map(|before| (before.state, before.offer))) {
+                (_, Some((State::Asked, offer))) => (State::Asked, offer),
+                (None, _) => (State::Unsent, Offer::No),
+                (Some(true), _) => (State::Waits, Offer::No),
+                (Some(false), Some((State::Unsent, Offer::Made))) => (State::Unsent, Offer::Made),
+                (Some(false), _) => (State::Unsent, Offer::Due),
+            };
+            kept.push(Kept { report, state, offer });
+            kept.drain(..kept.len().saturating_sub(MOST));
+        })
+    }
+
+    /// What the banner offers to send, the sending turned off: every report not sent, once for each error seen.
+    pub fn offered(&self) -> Vec<Report> {
+        if self.on.as_ref().is_none_or(|on| on()) {
+            return Vec::new();
         }
-        kept.push(report);
-        kept.drain(..kept.len().saturating_sub(MOST));
-        fs::create_dir_all(&self.folder)?;
-        // Whole or not at all: written beside, then renamed over.
-        let beside = self.file().with_extension("json.new");
-        fs::write(&beside, serde_json::to_vec_pretty(&kept)?).and_then(|()| fs::rename(&beside, self.file()))
+        self.change(|kept| {
+            let mut due = false;
+            for one in kept.iter_mut().filter(|one| one.offer == Offer::Due) {
+                one.offer = Offer::Made;
+                due = true;
+            }
+            let unsent = kept.iter().filter(|one| due && one.state == State::Unsent);
+            unsent.map(|one| one.report.clone()).collect()
+        })
+        .unwrap_or_default()
+    }
+
+    /// The person sends `report`, as they were shown it, alone.
+    pub fn asked(&self, report: &Report) -> io::Result<()> {
+        self.ask(|one| one.report.same(report))
+    }
+
+    /// The person sends every report not sent.
+    pub fn all_asked(&self) -> io::Result<()> {
+        self.ask(|one| one.state == State::Unsent)
+    }
+
+    fn ask(&self, which: impl Fn(&Kept) -> bool) -> io::Result<()> {
+        self.change(|kept| {
+            for one in kept.iter_mut().filter(|one| which(one)) {
+                one.state = State::Asked;
+            }
+        })
+    }
+
+    /// The person turned the sending off: what had not left stays, and is not offered for that.
+    pub fn turned_off(&self) -> io::Result<()> {
+        self.change(|kept| {
+            for one in kept.iter_mut().filter(|one| matches!(one.state, State::Waits | State::Asked)) {
+                (one.state, one.offer) = (State::Unsent, Offer::No);
+            }
+        })
+    }
+
+    /// The next report to send: one the person asked for, or, while the sending is on, one that waits.
+    pub(super) fn leaving(&self) -> Option<Report> {
+        let on = self.on.as_ref()?();
+        let leaves = |one: &Kept| one.state == State::Asked || on && one.state == State::Waits;
+        self.all().into_iter().find(leaves).map(|one| one.report)
+    }
+
+    /// `report` was received: sent, unless its error was seen again meanwhile.
+    pub(super) fn sent(&self, report: &Report) -> io::Result<()> {
+        self.change(|kept| {
+            for one in kept.iter_mut().filter(|one| one.report == *report) {
+                (one.state, one.offer) = (State::Sent, Offer::No);
+            }
+        })
+    }
+
+    /// Counts a try of today's: false past `most` in a day, or when it cannot be counted.
+    pub(super) fn a_try_begins(&self, most: u32) -> bool {
+        let mut tries = self.tries();
+        tries.count += 1;
+        tries.count <= most && self.written(&self.tries_file(), &tries).is_ok()
+    }
+
+    /// The last try counted reached nobody: nothing left, and it is not counted.
+    pub(super) fn a_try_reached_nobody(&self) {
+        let mut tries = self.tries();
+        tries.count = tries.count.saturating_sub(1);
+        let _ = self.written(&self.tries_file(), &tries);
+    }
+
+    fn tries_file(&self) -> PathBuf {
+        self.folder.join("tries.json")
+    }
+
+    fn tries(&self) -> Tries {
+        let day = chrono::Utc::now().format("%F").to_string();
+        let text = fs::read_to_string(self.tries_file()).unwrap_or_default();
+        serde_json::from_str(&text)
+            .ok()
+            .filter(|tries: &Tries| tries.day == day)
+            .unwrap_or(Tries { day, count: 0 })
     }
 }
 
 /// This run's, once the program named their folder.
-static REPORTS: OnceLock<Reports> = OnceLock::new();
+static REPORTS: OnceLock<Arc<Reports>> = OnceLock::new();
 
 /// Where reports go: beside the logs, in Kitokey's own state.
 pub fn folder() -> Option<PathBuf> {
@@ -143,12 +317,12 @@ pub fn folder() -> Option<PathBuf> {
 
 /// Keeps this run's reports in `folder`: the first one named.
 pub fn keep_in(folder: &Path) {
-    let _ = REPORTS.set(Reports::of(folder.into()));
+    let _ = REPORTS.set(Arc::new(Reports::of(folder.into())));
 }
 
 /// This run's reports, the last seen at the end.
 pub fn kept() -> Vec<Report> {
-    REPORTS.get().map(Reports::kept).unwrap_or_default()
+    REPORTS.get().map(|reports| reports.kept()).unwrap_or_default()
 }
 
 /// Reports an error seen in `program`, which ran with `model`. A report that cannot be made or written is one
