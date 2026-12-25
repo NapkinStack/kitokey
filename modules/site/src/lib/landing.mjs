@@ -195,9 +195,9 @@ const raw = {
     keeps: "PDR-0009, 69 € once on Windows and macOS after a free trial, 69 $ where the price is said in English (amended in #1311), the same price on the Mac, the Store's button once its listing exists; PDR-0001 and PDR-0005, a trial of at least 14 days and 10 meetings, no account, minor versions included, the meetings readable after it; PDR-0001, free on Linux; README.md, Fedora from Copr, Ubuntu 24.04 and Debian 13 built from the source; LICENSE, GPL v3",
   },
   need: {
-    fr: ["Configuration requise : un ordinateur récent avec 16 Go de mémoire.", "Voir le détail"],
-    en: ["Requirements: a recent computer with 16 GB of memory.", "See details"],
-    keeps: "README.md, « What a computer needs »: 16 GB at least",
+    fr: ["Configuration requise : un ordinateur récent avec 8 Go de mémoire.", "Voir le détail"],
+    en: ["Requirements: a recent computer with 8 GB of memory.", "See details"],
+    keeps: "README.md, « What a computer needs »: the least memory its table names",
   },
   faq: {
     fr: ["Questions", "Ce qu’on nous demande avant d’essayer.", [
@@ -210,7 +210,7 @@ const raw = {
       ["Combien de temps faut-il pour le compte rendu\u202f?", ["Cela dépend de votre ordinateur et de la durée de l’appel, puisque le travail se fait chez vous et pas sur un serveur. Comptez quelques minutes plutôt que quelques secondes. Il démarre tout seul à la fin de l’appel, dès qu’un moteur de rédaction est prêt."]],
       ["Que se passe-t-il à la fin de l’essai\u202f?", ["L’essai dure au moins 14 jours et 10 réunions. Ensuite, Kitokey vous propose d’acheter avant tout nouvel enregistrement. Les réunions déjà faites restent à vous\u00a0: vous les lisez et les réécoutez, que vous achetiez ou non."]],
       ["Quelles langues sont transcrites\u202f?", ["Kitokey détecte la langue parlée, ou vous la choisissez pour une réunion parmi huit\u00a0: le français, l’anglais, l’allemand, l’espagnol, l’italien, le portugais, le néerlandais et l’arabe."]],
-      ["Quel ordinateur faut-il\u202f?", ["Un ordinateur récent avec 16 Go de mémoire, ou aucun matériel particulier avec un moteur en ligne : <a href=\"#besoins\">la configuration requise</a> donne le détail."]]]],
+      ["Quel ordinateur faut-il\u202f?", ["Un ordinateur récent avec 8 Go de mémoire, ou n’importe lequel si vous choisissez un service en ligne : <a href=\"#besoins\">la configuration requise</a> donne le détail."]]]],
     en: ["Questions", "What people ask us before they try.", [
       ["Does my client see anything?", ["No. No bot joins the call and nothing shows on their side. Kitokey records your computer’s sound, your microphone on one side, the call on the other.", "It is up to you to tell them you are recording and to get their agreement. Kitokey reminds you as each call starts."]],
       ["Does it fit my professional secrecy?", ["Here is what Kitokey does, so that you can judge. The audio, the transcript and the minutes are written on your computer, in a folder you choose. Kitokey has no server and asks for no account. An online engine is used only if you choose one, and never for a confidential meeting.", "What your profession requires, only your order or your bar can say. Kitokey does not replace their advice."]],
@@ -221,7 +221,7 @@ const raw = {
       ["How long do the minutes take?", ["It depends on your computer and the length of the call, since the work is done on your computer and not on a server. Count a few minutes rather than a few seconds. They start on their own when the call ends, as soon as a writing engine is ready."]],
       ["What happens when the trial ends?", ["The trial lasts at least 14 days and 10 meetings. Then Kitokey offers to buy before any new recording. The meetings already made stay yours: you read them and play them again, whether you buy or not."]],
       ["Which languages are transcribed?", ["Kitokey detects the language spoken, or you choose it for a meeting among eight: French, English, German, Spanish, Italian, Portuguese, Dutch and Arabic."]],
-      ["What computer do I need?", ["A recent computer with 16 GB of memory, or no special hardware with an online engine: <a href=\"#needs\">the requirements</a> give the details."]]]],
+      ["What computer do I need?", ["A recent computer with 8 GB of memory, or any computer if you choose an online service: <a href=\"#needs\">the requirements</a> give the details."]]]],
     keeps: "capture: the computer's sound, two sides, no bot (D103); the reminder (settings.rs reminder = true); PDR-0001 and PDR-0003, no server, no account; D60 and D118, a confidential meeting never online; the trash (D113); the sides named (#1205); minutes/v5's AI line; the transcript corrected (ADR-0014) and a line played (D26); the minutes started after a recording (#1276); PDR-0005, the trial and the meetings kept readable; spoken.rs, the eight languages offered; README.md, « What a computer needs », for the last",
   },
   final: {
@@ -240,11 +240,11 @@ const raw = {
     keeps: "README.md, Fedora from Copr; Fedora's trademark guidelines, Business websites: a prominent link to the Fedora Project's website where the logo cannot be one (in a tab), « Fedora® » at its first mention; the decider, 2026-11-29: Fedora's note alone, none for Ubuntu and Debian",
   },
   hardware: {
-    fr: [["chip", "Tout sur votre ordinateur", "Le choix par défaut.", ["16 Go de mémoire au moins, 24 à 32 Go pour être à l’aise", "Une carte graphique Vulkan, même intégrée", "10 Go libres pour les deux moteurs", "Environ 2 Go libres par heure enregistrée, puis 0,2 Go gardés par heure", "Ollama, gratuit, installé à part pour rédiger le compte rendu"]],
-      ["cloud", "Avec un moteur en ligne", "Aucun matériel particulier.", ["Un service que vous choisissez, avec votre clé", "Souvent payant, facturé par ce service et pas par Kitokey", "Environ 2 Go libres pendant l’enregistrement d’une heure, puis 0,2 Go gardés"]]],
-    en: [["chip", "Everything on your computer", "The default choice.", ["16 GB of memory at least, 24 to 32 GB to work in comfort", "A graphics card with Vulkan, a built-in one being enough", "10 GB free for the two engines", "About 2 GB free for each hour recorded, then 0.2 GB kept an hour", "Ollama, free, installed on its own to write the minutes"]],
-      ["cloud", "With an online engine", "No special hardware.", ["A service you choose, with your key", "Often paid, billed by that service, not by Kitokey", "About 2 GB free while an hour records, then 0.2 GB kept"]]],
-    keeps: "README.md, « What a computer needs », measured on 2026-11-25: its two ways and their figures; docs/support.md, Ollama installed on its own for the private minutes until ADR-0020 is built; ADR-0013, a service the user names, its cost the user's",
+    fr: [["chip", "Tout sur votre ordinateur", "Le choix par défaut.", ["Un ordinateur récent avec 8 Go de mémoire ; 12 Go ou plus si vos réunions sont longues", "Kitokey vous conseille ce qui convient à votre ordinateur", "De 4 à 16 Go de place libre, selon votre ordinateur", "Une heure d’enregistrement prend environ 2 Go, puis dix fois moins une fois l’appel terminé"]],
+      ["cloud", "Avec un service en ligne", "N’importe quel ordinateur convient.", ["Vous choisissez le service et vous y avez un compte", "Souvent payant, facturé par ce service et pas par Kitokey", "Une heure d’enregistrement prend environ 2 Go, puis dix fois moins une fois l’appel terminé"]]],
+    en: [["chip", "Everything on your computer", "The default choice.", ["A recent computer with 8 GB of memory; 12 GB or more if your meetings run long", "Kitokey suggests what suits your computer", "4 to 16 GB of free space, depending on your computer", "An hour of recording takes about 2 GB, then ten times less once the call is over"]],
+      ["cloud", "With an online service", "Any computer will do.", ["You choose the service and have an account with it", "Often paid, billed by that service, not by Kitokey", "An hour of recording takes about 2 GB, then ten times less once the call is over"]]],
+    keeps: "README.md, « What a computer needs »: its table's least memory, 8 GB, where long meetings are slow, and 12 GB from the next line; its free disk, 3.4 to 15.3 GB, rounded up; about 2 GB an hour recorded, then about 0.2 GB. The technical words stay there (the decider, 2026-12-25). ADR-0020 and ADR-0025, the minutes written by Kitokey's own engine, no Ollama to install; ADR-0013, a service the user names, its cost the user's",
   },
 };
 
