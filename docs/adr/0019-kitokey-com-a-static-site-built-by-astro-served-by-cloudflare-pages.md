@@ -4,7 +4,7 @@
 
 - **Status**: Accepted by the decider with D114's framing (#1143), 2026-11-23; proposed by sam (session
   wholeheard-sam-a2), framer of D114, the same day
-- **Amended by**: [ADR-0021](0021-the-site-asks-a-visitor-s-e-mail-for-the-release-through-a-pages-function-and-brevo-s-double-opt-in.md), 2026-11-28 — one Pages Function, `/notify`, and `criticality: standard`
+- **Amended by**: [ADR-0021](0021-the-site-asks-a-visitor-s-e-mail-for-the-release-through-a-pages-function-and-brevo-s-double-opt-in.md), 2026-11-28 — one Pages Function, `/notify`, and `criticality: standard`; [ADR-0027](0027-technical-error-reports-in-sentry-s-format-passed-on-by-a-relay-on-kitokey-com.md) — one more, `/reports`, which reads a contract's file
 - **Date**: 2026-11-23
 - **Decision makers**: the decider, `@napkinstack-admin`; the host decided by them, 2026-11-23
 - **Scope**: module `site` — its creation, its stack, its host, its criticality
