@@ -108,7 +108,7 @@ function redoArrived() {
   if (!redoAwaits.saved) return document.getElementById(`${redoAwaits.step}-service`)?.focus();
   const { name, step } = redoAwaits;
   redoAwaits = null;
-  const again = document.getElementById(step === "minutes" ? "minutes-redo" : "transcript-redo");
+  const again = document.getElementById({ minutes: "minutes-redo", transcription: "transcript-redo", voices: "voices-redo" }[step]);
   if (!again || document.getElementById("meeting").dataset.name !== name) return;
   again.focus();
   redoAdded = true;

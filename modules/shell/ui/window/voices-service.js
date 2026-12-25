@@ -122,6 +122,7 @@ function voicesPlaces(shown, words, locked, save, here) {
     delete chosen.way;
     voicesTry.said = notKept === null ? "" : fill(words.key_not_kept, notKept);
     await refresh();
+    if (notKept === null) redoBack("voices");
   });
 
   const form = element("div", "fields");

@@ -14,6 +14,7 @@ function voicesRedo(session, words) {
 async function redoVoices(session, words) {
   const { invoke } = window.__TAURI__.core;
   const back = document.activeElement;
+  const added = redoAdded;
   const name = nameOf(session);
   // Read as it is pressed: the number answered and the meeting said confidential since the page was drawn count.
   pageRefused("");
@@ -118,7 +119,7 @@ async function redoVoices(session, words) {
     const add = guidedButton("redo-voices-add", words.place_add_service, false);
     add.classList.add("small");
     add.addEventListener("click", () => {
-      guided.voices.chosen.way = "online";
+      redoAwaits = { name, step: "voices", saved: false };
       toSettings();
     });
     // A confidential meeting's voices are told here alone (D60).
@@ -126,7 +127,7 @@ async function redoVoices(session, words) {
       : service ? { state: "ready", model: modelSaid(service.model), leaves: !isHere(keyHost(service.address)) }
       : { state: "setup", button: add, locked: true };
     const [cards, , onlineRadio] = placeCards({ job: "redo-voices", path: "redo-voices-engine", words, locked: false,
-      way: now.confidential.voices_service ? "online" : "here", usual: service ? "online" : "here",
+      way: now.confidential.voices_service || (added && service && !now.confidential.on) ? "online" : "here", usual: service ? "online" : "here",
       here: { state: here ? "ready" : "download", model }, online });
     engine.append(engineName, cards);
 

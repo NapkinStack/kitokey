@@ -19,6 +19,8 @@ TELLER.write_text(
     f"""#!/usr/bin/env python3
 import json, sys
 from pathlib import Path
+if sys.argv[1] == "--test":
+    sys.exit(0)
 folder, online = Path(sys.argv[1]), "--provider" in sys.argv
 kept = json.loads((folder / "voices.json").read_text())
 with open(Path(sys.argv[0]).parent / "{RUNS.name}", "a") as runs:
@@ -41,7 +43,7 @@ def voices_told_again(now: dt.datetime) -> None:
     transcript of an older version, the step off in Settings —, the same button says which in one sentence, and the
     button that settles it when one can. A service chosen in Settings is the card chosen; « Sur cet ordinateur » is
     for this meeting alone. No number given yet, the button does nothing; « 1 » says there is nothing to tell apart; with
-    no service, the online card leads to Settings; a confidential meeting has it locked; refused, the dialog says why and
+    no service, the online card leads to Settings, and a service saved there comes back to the dialog, chosen; a confidential meeting has it locked; refused, the dialog says why and
     can be pressed again. Axe in French light and English dark, the layout audit (D157)."""
     print("EN. the voices told again from the meeting's page, or the one reason why not (D254)")
     meetings, data = WORK / "voices-again", WORK / "data-voices-again"
@@ -115,7 +117,8 @@ def voices_told_again(now: dt.datetime) -> None:
 
     RUNS.unlink(missing_ok=True)
     window = Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n')
-    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=str(TELLER))
+    # Settings' form asks its list of models at once: of nobody, nothing answers there.
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=str(TELLER), KITOKEY_TELLING="http://127.0.0.1:9/v1")
     with window as browser:
         page(browser, told)
         before = browser.execute_script(whos)
@@ -211,6 +214,20 @@ def voices_told_again(now: dt.datetime) -> None:
         there = wait_for(browser, lambda b: b.execute_script("return location.hash === '#/settings/listening'"
                          " && document.getElementById('voices-online')?.checked === true"), 10)
         check("« Ajouter un service… » opens Settings on the voices' service", there and redo_closed(browser), browser.execute_script("return location.hash"))
+        there = wait_for(browser, lambda b: b.execute_script(focused) == "voices-service", 5)
+        check("the focus is on its form's first field", there, browser.execute_script(focused))
+        press(browser, "voices-advanced")
+        browser.find_element(By.ID, "voices-provider").send_keys("http://127.0.0.1:9/v1")
+        browser.find_element(By.ID, "voices-model").send_keys("m-diarize")
+        press(browser, "voices-check")
+        back = wait_for(browser, lambda b: b.execute_script(dialog) is not None, 10)
+        got = [browser.execute_script("return location.hash"), browser.execute_script(dialog) or {}, runs()[3:]]
+        check("the service saved: back to the meeting, « Refaire les voix » open again, the service chosen over this computer that told"
+              " them before, nothing started", back and got[0] == f"#/meeting/{fresh}" and got[1].get("title") == "Refaire les voix"
+              and got[1]["place"] == "online" and got[1]["number"] == "2" and got[2] == [], got)
+        keys(browser, Keys.ESCAPE)
+        check("closed, the focus is back on its button", redo_closed(browser) and browser.execute_script(focused) == "voices-redo",
+              browser.execute_script(focused))
 
     # In English and dark, a service chosen in Settings; then the step off.
     RUNS.unlink(missing_ok=True)
