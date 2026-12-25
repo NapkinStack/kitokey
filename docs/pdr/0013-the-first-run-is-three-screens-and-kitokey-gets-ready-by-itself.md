@@ -133,7 +133,7 @@ run says nothing of a host, an address or a model file.
 > without Ollama gets their first minutes without a download or install of their own, and the first run's median
 > time to « Ready » on the e2e is under one minute**.
 
-How it is observed: the shell's e2e; testers' answers on the Windows and macOS builds (cycle 19); issues.
+How it is observed: the shell's e2e; testers' answers on the Windows and macOS builds (cycle 20); issues.
 
 If the criterion is not met: the step that held people is read with their words, by a new PDR.
 
