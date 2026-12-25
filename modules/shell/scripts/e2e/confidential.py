@@ -458,7 +458,7 @@ def confidential_kept(now: dt.datetime) -> None:
                   asked and remade and engine(heard / "live") == "whisper.cpp" and counted == {"hear": 1, "write": 1}, (engine(heard / "live"), counted))
             said = wait_for(browser, lambda b: b.execute_script(left) == "Déjà envoyé auparavant\u00a0: le son à hears.example.", 5)
             check("the page says the sound had left, to which host", said, browser.execute_script(left))
-            check("its end is no failure said", not browser.find_elements(By.ID, "transcript-again"))
+            check("its end is no failure said", not browser.find_elements(By.ID, "step-again-transcript"))
     finally:
         (WORK / "slow-hearing").unlink()
 
@@ -497,13 +497,13 @@ def confidential_kept(now: dt.datetime) -> None:
             browser.execute_script("location.hash = '#/meeting/wait'")
             wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"), 10)
             press(browser, "make-minutes")
-            failed = wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-again"), 10)
-            retry_said = browser.execute_script("return document.getElementById('minutes-again')?.textContent ?? null")
+            failed = wait_for(browser, lambda b: b.find_elements(By.ID, "step-again-minutes"), 10)
+            retry_said = browser.execute_script("const a = document.getElementById('step-again-minutes'); return a && [a.textContent, a.getAttribute('aria-label')]")
             check("the summary's retry names what it starts: « Réessayer le compte rendu » (#933)",
-                  failed and retry_said == "Réessayer le compte rendu" and counted["write"] == 1, (retry_said, counted))
+                  failed and retry_said == ["Réessayer", "Réessayer le compte rendu"] and counted["write"] == 1, (retry_said, counted))
             (WORK / "fail-minutes").unlink()
             (engine_data / "kitokey" / "models" / LLM_MODEL).unlink()
-            press(browser, "minutes-again")
+            press(browser, "step-again-minutes")
             missing = wait_for(browser, lambda b: "Il manque le moteur de rédaction" in b.execute_script(state) or b.find_elements(By.ID, "llm-fetch"), 10)
             check("Kitokey's own engine's model not here: the minutes wait, said, nothing asked nor sent, no other engine named (D60, D219)",
                   missing and counted["write"] == 1 and not (waiting / "wait" / "minutes.md").exists()
@@ -560,7 +560,7 @@ def confidential_kept(now: dt.datetime) -> None:
                   asked and here and counted == {"hear": 1, "write": 2}, (front(writing / "sent", "provider"), counted))
             said = wait_for(browser, lambda b: b.execute_script(left) == "Déjà envoyé auparavant\u00a0: la transcription à writes.example.", 5)
             check("the page says the transcript had left, to which host", said, browser.execute_script(left))
-            check("its end is no failure said", not browser.find_elements(By.ID, "minutes-again"))
+            check("its end is no failure said", not browser.find_elements(By.ID, "step-again-minutes"))
     finally:
         (WORK / "slow-minutes").unlink()
 

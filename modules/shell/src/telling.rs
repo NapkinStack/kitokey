@@ -279,6 +279,40 @@ pub fn waits(folder: &Path, on: bool) -> bool {
     asked(folder, on) && hint(folder).is_some() && !told(folder)
 }
 
+/// Whether a meeting's voices are told with nothing pressed now: those never told; told on another transcript, only once
+/// `asked` for before their files were here (D263).
+pub fn left_to_tell(folder: &Path, on: bool, asked: bool) -> bool {
+    waits(folder, on) && (asked || stage(folder, on) != Stage::Stale)
+}
+
+/// Where a meeting's voices stand on its transcript as it is, for the row of its steps (D263).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Stage {
+    Todo,
+    Done,
+    /// Told on another transcript (`aligned_on`, voices/v1): a reader no longer reads them.
+    Stale,
+    /// Nobody to tell apart: one person on the call, or none heard there.
+    Alone,
+    Off,
+}
+
+/// A meeting's `Stage`, read from its files alone; `on`: the step on in Settings.
+pub fn stage(folder: &Path, on: bool) -> Stage {
+    if hint(folder) == Some(1) || (complete(folder) && !heard_remote(folder)) {
+        Stage::Alone
+    } else if told(folder) {
+        Stage::Done
+    } else if !on {
+        Stage::Off
+    } else if kept_file(folder).is_some_and(|kept| kept.get("told").is_some()) {
+        Stage::Stale
+    } else {
+        Stage::Todo
+    }
+}
+
 /// The number of voices a service told on this transcript, when it is not the number given (D239).
 pub fn told_other(folder: &Path) -> Option<usize> {
     let kept = kept_file(folder).filter(|kept| kept["engine"].as_str().is_some_and(|engine| engine != HERE))?;
@@ -312,14 +346,13 @@ pub enum Untold {
 /// The one reason why the voices of a complete transcript cannot be told, what nothing mends first; none when they can,
 /// or while it is not complete.
 pub fn untold(folder: &Path, on: bool) -> Option<Untold> {
-    let lines = lines(folder);
-    if !lines.iter().any(|line| line["type"] == "complete") {
+    if !complete(folder) {
         None
-    } else if !lines.iter().any(|line| line["type"] == "segment" && track_of(line) == "remote") {
+    } else if !heard_remote(folder) {
         Some(Untold::Alone)
     } else if !on {
         Some(Untold::Off)
-    } else if made_of(&lines).is_none() {
+    } else if made_of(&lines(folder)).is_none() {
         Some(Untold::Old)
     } else {
         None
@@ -330,6 +363,13 @@ pub fn untold(folder: &Path, on: bool) -> Option<Untold> {
 /// with a `made` to tie the voices to, and a segment on the call's track.
 pub fn asked(folder: &Path, on: bool) -> bool {
     complete(folder) && untold(folder, on).is_none()
+}
+
+/// Whether a segment is on the call's track.
+fn heard_remote(folder: &Path) -> bool {
+    lines(folder)
+        .iter()
+        .any(|line| line["type"] == "segment" && track_of(line) == "remote")
 }
 
 /// Whether the transcript is complete, made or not.
@@ -501,6 +541,11 @@ impl Steps {
         self.failed.lock().unwrap().get(folder).cloned()
     }
 
+    /// The meetings whose voices were not told, their step not started since: their pages say so (D263).
+    pub fn failures(&self) -> Vec<PathBuf> {
+        self.failed.lock().unwrap().keys().cloned().collect()
+    }
+
     /// The meeting said confidential: a service's run on it stopped at once, its connection closed with it. Whether one
     /// was; the voices are then still to be told here. The gesture goes under the lock a start reads it under: one not
     /// registered yet is refused there.
@@ -524,11 +569,7 @@ impl Steps {
         if !on || hint == 0 || (complete && !asked(folder, on)) {
             return Ok(None);
         }
-        if !complete
-            && !lines(folder)
-                .iter()
-                .any(|line| line["type"] == "segment" && track_of(line) == "remote")
-        {
+        if !complete && !heard_remote(folder) {
             return Ok(None);
         }
         // The run on the number before stopped first: it would write over the number given. The gesture it used is this

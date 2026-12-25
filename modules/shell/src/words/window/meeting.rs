@@ -42,9 +42,24 @@ pub struct Window {
     /// Shows: a meeting's page, as a name for a screen reader. When: name of the two tabs, the summary
     /// and the transcript, under 1400 px (D121). At most: about 30 characters. Placeholders: none.
     pub meeting_tabs: &'static str,
-    /// Shows: a meeting's page, as a disclosure's summary. When: above the context, the spoken language and the
-    /// folder, folded (D121). At most: about 30 characters. Placeholders: none.
+    /// Shows: a meeting's page, as a name for a screen reader. When: always, the card that holds its day, who spoke, the
+    /// context, the spoken language and the folder (D121, D264). At most: about 30 characters. Placeholders: none.
     pub meeting_details: &'static str,
+    /// Shows: a meeting's page, its details, under its day. When: it has an end (D264). At most: about 25 characters.
+    /// Placeholders: {} when it began, {} when it ended.
+    pub details_from: &'static str,
+    /// Shows: a meeting's page, its details, under its day. When: it is being recorded (D264). At most: about 45
+    /// characters. Placeholders: {} when it began.
+    pub details_live: &'static str,
+    /// Shows: a meeting's page, its details, above who spoke. When: the voices of the call were all told apart, one
+    /// person, then several (D264). At most: about 30 characters. Placeholders: {} how many.
+    pub details_spoke: [&'static str; 2],
+    /// Shows: a meeting's page, its details, after the first of who spoke. When: more than six people, one left, then
+    /// several (D264). At most: about 15 characters. Placeholders: {} how many.
+    pub details_more: [&'static str; 2],
+    /// Shows: a meeting's page, its details, in place of who spoke. When: no transcript yet (D264). At most: two lines.
+    /// Placeholders: none.
+    pub details_unheard: &'static str,
     /// Shows: a meeting's page, as a label. When: speaker side in the transcript: the user's
     /// microphone. At most: about 12 characters. Placeholders: none.
     pub here: &'static str,
@@ -317,6 +332,11 @@ pub fn window(language: Language) -> Window {
             meeting_redo: "Redo…",
             meeting_tabs: "The meeting’s summary and transcript",
             meeting_details: "Meeting details",
+            details_from: "{} to {}",
+            details_live: "Since {}, recording now",
+            details_spoke: ["1 person spoke", "{} people spoke"],
+            details_more: ["and 1 other", "and {} others"],
+            details_unheard: "The people who spoke will show here after the transcript.",
             here: "You",
             voices_asked: "How many people were talking to you?",
             voices_asked_hint: "not counting you · to tell their voices apart on the call’s lines",
@@ -428,6 +448,11 @@ pub fn window(language: Language) -> Window {
             meeting_redo: "Refaire…",
             meeting_tabs: "Compte rendu et transcription de la réunion",
             meeting_details: "Détails de la réunion",
+            details_from: "De {} à {}",
+            details_live: "Depuis {}, enregistrement en cours",
+            details_spoke: ["1 personne a parlé", "{} personnes ont parlé"],
+            details_more: ["et 1 autre", "et {} autres"],
+            details_unheard: "Les personnes qui ont parlé s’afficheront ici après la transcription.",
             here: "Vous",
             voices_asked: "Combien de personnes vous parlaient\u{202f}?",
             voices_asked_hint: "sans vous compter · pour distinguer leurs voix sur les lignes de l’appel",

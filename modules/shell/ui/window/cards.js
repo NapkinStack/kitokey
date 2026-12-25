@@ -158,6 +158,24 @@ const sentenceOf = (told) => told.charAt(0).toUpperCase() + told.slice(1);
 // An hour as each language writes it (#1075): US English « 2:30 PM », with no zero before the hour; French « 09:30 ».
 const hours = (words) => ({ hour: words.locale === "en" ? "numeric" : "2-digit", minute: "2-digit" });
 
+// A day as a leaf of a calendar, a person as an initial or a voice's number (D264): drawn for the eye, the day said in
+// full beside it, the name in its words.
+function dayLeaf(date, words) {
+  const part = (options) => new Intl.DateTimeFormat(words.locale, options).format(date).replace(".", "");
+  const leaf = element("span", "leaf");
+  leaf.setAttribute("aria-hidden", "true");
+  leaf.append(element("span", "", part({ weekday: "short" })), element("b", "", part({ day: "numeric" })), element("span", "", part({ month: "short" })));
+  return leaf;
+}
+function personMark(name, mark) {
+  const initial = element("i", "initial", mark ?? [...name.trim()][0].toLocaleUpperCase());
+  initial.setAttribute("aria-hidden", "true");
+  const person = element("span", "person");
+  person.append(initial, element("span", "", name));
+  return person;
+}
+const longDay = (words) => new Intl.DateTimeFormat(words.locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
 function heading(session, words) {
   const day = dayOf(session);
   if (day === null) return nameOf(session);

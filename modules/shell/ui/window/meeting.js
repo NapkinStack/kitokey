@@ -3,8 +3,6 @@
 let trashedFocus = null;
 // The bar of actions of the meeting drawn (D121): `datesOffer` puts « Agenda (n) » in it, before « Plus ».
 let meetingBar = null;
-// The meeting whose « Détails » are open, while it is shown (D121 4b).
-let detailsOpen = null;
 
 // D121 4b: under 1400 px of window, the summary and the transcript are two tabs — D123's component, WAI-ARIA APG's
 // Tabs —, « Compte rendu » first, the summary being what a meeting is opened for; from 1400 px side by side, the tabs
@@ -125,6 +123,7 @@ function voicesQuestion(session, given, words, same, by = { service: null, other
   const key = JSON.stringify([given, open, by]);
   const kept = same && document.getElementById("voices-asked");
   const region = kept || element("section", "voices-asked");
+  region.dataset.name = name;
   // The voices made since this page was drawn: it is drawn again to show them (`readMakings`).
   region.dataset.made = String(makings?.voices_made[name] ?? 0);
   if (kept && kept.dataset.key === key) return kept;
@@ -304,7 +303,7 @@ function paintVoicesOffer(region = document.getElementById("voices-asked")) {
   if (!holder || makings === null) return;
   const shown = makings.voices_offer;
   const focused = holder.contains(document.activeElement);
-  if (!voicesDrawn(holder, shown)) return;
+  if (!voicesDrawn(holder, shown, region.dataset.name)) return;
   const said = region.querySelector("#voices-said").parentElement;
   const need = shown && (shown.state === "failed" ? `${words.voices_not_fetched} ${shown.said}` : words.voices_needed);
   // The same words kept as they are: a status whose text is written again is said again (ines, #1722).
@@ -336,7 +335,7 @@ function paintVoicesCard(holder = document.querySelector("#settings .voices-offe
   if (focused) document.getElementById("voices-fetch")?.focus();
 }
 // The voices' files' control in `holder`, drawn when what it says changed; else its progress alone, and false.
-function voicesDrawn(holder, shown) {
+function voicesDrawn(holder, shown, name = null) {
   const coming = shown?.state === "coming" ? { file: "voices", held: shown.held, bytes: shown.bytes } : null;
   const key = JSON.stringify(shown && [shown.state, shown.said, coming ? null : shown.missing]);
   if (holder.dataset.key === key) {
@@ -345,10 +344,10 @@ function voicesDrawn(holder, shown) {
   }
   holder.dataset.key = key;
   holder.hidden = !shown;
-  holder.replaceChildren(...(shown ? voicesFetch(shown, coming) : []));
+  holder.replaceChildren(...(shown ? voicesFetch(shown, coming, name) : []));
   return true;
 }
-function voicesFetch(shown, coming) {
+function voicesFetch(shown, coming, name) {
   if (shown.state === "waiting") {
     const waits = element("span", "says", words.voices_fetch_waiting);
     waits.id = "voices-fetch";
@@ -357,10 +356,10 @@ function voicesFetch(shown, coming) {
   }
   const { invoke } = window.__TAURI__.core;
   return [downloadControl({ id: "voices-fetch", verb: shown.state === "failed" ? words.try_again : words.offered_fetch, bytes: shown.missing,
-    coming, task: words.fetching_voices, fetch: () => invoke("voices_fetch"), stop: () => invoke("voices_cancel") })];
+    coming, task: words.fetching_voices, fetch: () => invoke("voices_fetch", { name }), stop: () => invoke("voices_cancel") })];
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_blocked, voices_given, voices_told_other, minutes_ran_on, after_offered }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_blocked, voices_given, voices_told_other, voices_stage, minutes_ran_on, after_offered }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -552,7 +551,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const columns = element("div", "columns");
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
-  const written = minutesCard({ ...minutes, ran_on: minutes_ran_on }, words, session, transcript, onPage, previous_minutes, minutes_other_version);
+  const written = minutesCard({ ...minutes, ran_on: minutes_ran_on }, words, session, transcript, onPage, previous_minutes);
   // Under the first summary alone (D227, PDR-0013 decision 2): Settings' tab of that name (D246).
   if (after_offered) {
     const offer = element("a", "button ghost", words.after_offer);
@@ -604,18 +603,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     window.__TAURI__.core.invoke("open_folder", { name: nameOf(session) }).catch((why) => pageRefused(why));
   });
   const settings = contextCard(session, { context, transcript, minutes }, words, [spoken, folderOpen], [spokenSaid, gone]);
-  // « Détails de la réunion » (D121 4b): the context, the spoken language and the folder, a native disclosure folded
-  // each time a meeting is opened; open, kept so through each redraw of the same meeting.
-  const details = element("details", "meeting-details");
-  details.id = "meeting-details";
-  // A model the meeting chose and gone: « Détails » opened to say it, as a context unread (D67, D91).
-  details.open = (same && detailsOpen === nameOf(session)) || models_gone.length > 0;
-  const summary = element("summary", "", words.meeting_details);
-  summary.id = "meeting-details-summary";
-  // Lucide's chevron before its words, turned a quarter when open (mock-up v5, `details.adv`).
-  summary.prepend(disclosureGlyph());
-  details.append(summary, settings);
-  details.addEventListener("toggle", () => { detailsOpen = details.open ? nameOf(session) : null; });
+  const details = detailsCard(session, transcript, words, namesHeld(speakers, voices), settings);
   // The pill at the bar's end, as mock-up v5 draws it, in the bar's row (D172 1); off, an icon button at every width, its
   // lock alone, its word kept as its name (window.css).
   const privacy = element("div", "meeting-private");
@@ -630,6 +618,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   making.setAttribute("role", "status");
   // A status is atomic by default: any change in it — its clock's tick — would have it read whole (ines on #1576).
   making.setAttribute("aria-atomic", "false");
+  // Named by what it says: it takes the focus of a step told again that has no « Annuler » (`placeBack`).
+  making.setAttribute("aria-labelledby", "making-step");
   making.dataset.name = nameOf(session);
   making.hidden = true;
   // The same meeting drawn again — its transcript written, say —: its step's live region is the same
@@ -646,7 +636,11 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // A list said as one where WebKit drops it for `list-style: none` under VoiceOver (#1770 F2).
   steps.setAttribute("role", "list");
   steps.setAttribute("aria-live", "off");
-  making.append(task, steps);
+  steps.setAttribute("aria-label", words.steps_named);
+  const detail = element("code", "detail");
+  detail.hidden = true;
+  making.append(task, steps, detail);
+  stepsRead(nameOf(session), transcript, voices_stage, minutes, minutesStale(minutes, transcript, minutes_other_version));
   // The page's banner of refusals (`pageRefused`), above the tabs: the same node through a redraw of the same meeting, so
   // that what it says stays and is not announced again; another meeting starts with none.
   const banner = (same && document.getElementById("page-said")) || element("div", "banner warning");

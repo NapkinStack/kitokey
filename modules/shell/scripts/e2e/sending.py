@@ -143,6 +143,8 @@ def sent_on_the_word(now) -> None:
         # Being made: said by the page's one bar, the step and what makes it, its card silent (D92, #938).
         bar = ("const m = document.getElementById('making'); return m && m.getClientRects().length"
                " ? m.querySelector('.task').textContent : ''")
+        # Failed: said by that row too, what the program said under it in developer mode (D263).
+        unmade = lambda b: b.execute_script("const m = document.getElementById('making'); return m?.getClientRects().length ? m.innerText : ''")
         shown = wait_for(browser, lambda b: "Rédaction du compte rendu" in b.execute_script(bar), 3)
         said = browser.execute_script(bar)
         check("while they are written, the page says so, never by which model (D153, D232)",
@@ -308,28 +310,28 @@ def sent_on_the_word(now) -> None:
         redo_choose(browser, "here")
         browser.find_element(By.ID, "redo-dialog-do").click()
         # Made from its page, Kitokey's window in front: its end told there, never by a notification (D92).
-        failed = wait_for(browser, lambda b: "Le dernier Refaire a échoué" in state(b) and b.find_elements(By.ID, "minutes-again"), 10)
+        failed = wait_for(browser, lambda b: "Le dernier Refaire a échoué" in unmade(b) and b.find_elements(By.ID, "step-again-minutes"), 10)
         time.sleep(1)
         check("minutes made again that fail, from their page in front: the ones there stay, nothing notified (D92)",
               failed and (asked / "minutes.md").read_text() == before and "member=Notify" not in heard.read_text(), heard.read_text()[-400:])
         # The minutes kept, the failure is the redo's (#772): never « non fait » beside them, on the page nor in the list.
         chips = [c.text for c in browser.find_elements(By.CSS_SELECTOR, ".chip.making") if c.is_displayed()]
         check("minutes kept after a redo that failed: their chip says the last redo failed, never that none were made (#772)",
-              failed and "Refaire échoué" in chips and "Échec compte rendu" not in chips and "pas pu être rédigé" not in state(browser), (chips, state(browser)))
+              failed and "Refaire échoué" in chips and "Échec compte rendu" not in chips and "pas pu être rédigé" not in unmade(browser), (chips, unmade(browser)))
         check("the failure said on the meeting's page too, in plain words, with a way to try again — never what the program said",
-              failed and "not minutes" not in state(browser) and "not minutes" not in heard.read_text(), (state(browser), heard.read_text()[-400:]))
+              failed and "not minutes" not in unmade(browser) and "not minutes" not in heard.read_text(), (unmade(browser), heard.read_text()[-400:]))
         # Its cause named by the program, its gesture said, on the page and in the notice (D29).
         check("the cause the program named is said with its gesture, on the page",
-              "produit de compte rendu" in state(browser),
-              (state(browser), heard.read_text()[-400:]))
+              "produit de compte rendu" in unmade(browser),
+              (unmade(browser), heard.read_text()[-400:]))
         # The developer mode shows what the program said, under the sentence; never in a notice (D29).
         to_settings(browser)
         advanced_unfolded(browser)
         press(browser, "developer")
         wait_for(browser, lambda b: "developer = true" in window.file.read_text(), 5)
         browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
-        detailed = wait_for(browser, lambda b: "the provider's answer is not minutes" in state(b) and "Le dernier Refaire a échoué" in state(b), 5)
-        check("in developer mode, what the program said is under the sentence", detailed, state(browser))
+        detailed = wait_for(browser, lambda b: "the provider's answer is not minutes" in unmade(b) and "Le dernier Refaire a échoué" in unmade(b), 5)
+        check("in developer mode, what the program said is under the sentence", detailed, unmade(browser))
         # And the meeting's diagnostic: its makings' lines, every program's — nothing of a path of the run.
         offered = wait_for(browser, lambda b: b.find_elements(By.ID, "copy-diagnostic"), 5)
         lines = browser.execute_async_script(
@@ -379,7 +381,7 @@ def sent_on_the_word(now) -> None:
         press(browser, "agree-send")
         # Only what is said after this gesture: a notice may show its title more than once.
         # Its page in front: the failure said there (below), never by a notification (D92).
-        ended = wait_for(browser, lambda b: "member=Notify" in heard.read_text()[since:] or b.find_elements(By.ID, "minutes-again"), 10)
+        ended = wait_for(browser, lambda b: "member=Notify" in heard.read_text()[since:] or b.find_elements(By.ID, "step-again-minutes"), 10)
         time.sleep(1)
         said = heard.read_text()[since:]
         monitor.terminate()
@@ -388,9 +390,9 @@ def sent_on_the_word(now) -> None:
               ended and "member=Notify" not in said and (asked / "minutes.md").read_text() == before, said[-400:])
         browser.execute_script("location.hash = '#/'")
         browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
-        plain = wait_for(browser, lambda b: "Le dernier Refaire a échoué" in state(b), 5)
+        plain = wait_for(browser, lambda b: "Le dernier Refaire a échoué" in unmade(b), 5)
         check("a later failure that names no cause does not show the earlier one's",
-              plain and "produit de compte rendu" not in state(browser) and "produit de compte rendu" not in said, (state(browser), said[-300:]))
+              plain and "produit de compte rendu" not in unmade(browser) and "produit de compte rendu" not in said, (unmade(browser), said[-300:]))
         time.sleep(3)
         left = sorted(p.name for p in asked.glob("minutes*"))
         # The versions the redos before kept stay (D113, D189); no copy of the failed one.
@@ -480,7 +482,7 @@ def sent_on_the_word(now) -> None:
         )
         # Read on the transcript's tab, chosen again if the page drew itself anew (D121 4b).
         heard_state = lambda b: (show_tab(b, "transcript"), b.find_element(By.ID, "transcript-state").text)[1] if b.find_elements(By.ID, "transcript-state") else ""
-        unmade = wait_for(browser, lambda b: "La transcription n’a pas pu être faite" in heard_state(b) and b.find_elements(By.ID, "transcript-again"), 5)
+        unheard = wait_for(browser, lambda b: "La transcription n’a pas pu être faite" in unmade(b) and b.find_elements(By.ID, "step-again-transcript"), 5)
         shot(browser, "9-transcript-failed")
         # Each tab's makers read with that tab shown (D121 4b): the minutes' and the transcript's.
         makers = []
@@ -490,11 +492,11 @@ def sent_on_the_word(now) -> None:
         check("what is not known of who wrote the minutes is left unsaid (#312)",
               all("— · —" not in text and "via —" not in text for text in makers),
               browser.execute_script(LINES, "#meeting .maker"))
-        check("a transcript not made says so on its card in plain words, with a way to try again", unmade and "engine stopped" not in heard_state(browser), heard_state(browser))
+        check("a transcript not made says so on its page in plain words, with a way to try again", unheard and "engine stopped" not in unmade(browser), unmade(browser))
         # Tried again as it was asked: made again with the meeting's own model, kept by the Refaire…, not resumed.
         # Made again — the one there kept in versions/ beside the earlier ones (D113, D189) —, never resumed from it.
         kept_before = len(kept_versions(asked, "transcript"))
-        press(browser, "transcript-again")
+        press(browser, "step-again-transcript")
         tried = wait_for(browser, lambda b: len(kept_versions(asked, "transcript")) == kept_before + 1, 10)
         check("Try again after a Refaire… makes it again with the meeting's own model it kept", tried and "Refait avec ggml-small" in (asked / "transcript.jsonl").read_text(), (asked / "transcript.jsonl").read_text() if (asked / "transcript.jsonl").exists() else "")
         back_ = wait_for(browser, lambda b: b.find_elements(By.ID, "share-open") and b.execute_script(REDO_DIALOG) is None, 5)
@@ -517,7 +519,7 @@ def sent_on_the_word(now) -> None:
         shot(browser, "7-transcript-making")
         check("while it is made, the page's card says so, never by which model (D92, D153, D232)",
               making_ and "whisper" not in browser.execute_script(bar).lower()
-              and not browser.find_elements(By.ID, "transcript-again"), browser.execute_script(bar))
+              and not browser.find_elements(By.ID, "step-again-transcript"), browser.execute_script(bar))
         browser.execute_script("window.__TAURI__.core.invoke('transcript_redo', {name: '2026-10-18_11-00', model: arguments[0]})", paths[0])
         lined = lambda b: b.execute_async_script("window.__TAURI__.core.invoke('makings').then(m => arguments[arguments.length - 1](m.transcripts_waiting))")
         queued = wait_for(browser, lambda b: lined(b) == ["2026-10-18_11-00"], 3)
