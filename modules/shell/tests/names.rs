@@ -192,6 +192,8 @@ fn a_name_set_aside_stays_so_until_the_voices_are_told_again() {
     assert!(names::wanted(&file, &folder));
     // A page drawn before the voices were told again: its name was of another voice, none is set aside.
     assert!(names::set_aside(&file, &folder, TOLD, "remote/1", true).is_err());
+    // Nor while the names of these voices are still looked for: none is proposed yet.
+    assert!(names::set_aside(&file, &folder, TOLD_AGAIN, "remote/1", true).is_err());
     names::keep(&file, &folder, &found()).unwrap();
     assert_eq!(shown(&file, &folder), ["remote/1", "remote/2"]);
 }
