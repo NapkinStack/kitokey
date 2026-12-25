@@ -188,8 +188,13 @@ def reports_sent(now: dt.datetime) -> None:
             check(f"{short}: accepted: the sending is on again (D265)", browser.execute_script(SWITCH) == [True, "switch"], browser.execute_script(SWITCH))
         with opened(language, short, "reports = false\n") as browser:
             browser.set_window_size(1100, 800)
+            hide = "document.querySelector('.frame').style.display = arguments[0]"
+            browser.execute_script(hide, "none")  # as under the first run's assistant
             refused(browser, "TypeError")
-            offered(browser)
+            time.sleep(3)
+            unseen = browser.execute_script(BANNER)
+            browser.execute_script(hide, "")
+            check(f"{short}: the page not seen, the banner waits for it (D265)", unseen is None and offered(browser) is not None, unseen)
             row = privacy(browser)
             before = len(received)
             press(browser, "report-open")
