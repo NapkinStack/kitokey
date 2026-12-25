@@ -154,9 +154,6 @@ jobs:
               exit 1
             fi
           done
-          # A fault made on purpose, named with the symbols kept (D262).
-          python3 modules/install/scripts/fault-named.py "$(bare "$app/Contents/MacOS/kitokey-transcription")" \
-            dist/install/Kitokey-*-symbols.zip
           # The voices' answers with sherpa-onnx's own refusal of models that do not exist (D245).
           bash modules/install/scripts/voices-tried.sh "$(bare "$app/Contents/MacOS/kitokey-voices")"
           # What the programs owe their third parties (D102), as modules/install/windows/notices.py names them.
@@ -282,6 +279,17 @@ jobs:
           crashed=$(ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep '^kitokey-' || true)
           if [ -n "$crashed" ]; then echo "::error::a helper crashed: $crashed"; exit 1; fi
           echo "kitokey-capture ran in the shell's sandbox, and listed"
+
+      # A fault made on purpose, named with the symbols kept (D262). After the step above, which refuses any crash
+      # report of a helper: macOS writes one of this fault too. A copy without the sandbox, as in « The app, judged ».
+      - name: A fault, named with the symbols
+        run: |
+          unpacked=$(mktemp -d)
+          ditto -x -k dist/install/Kitokey-*-macos-arm64.zip "$unpacked"
+          program=$unpacked/kitokey-transcription
+          cp "$unpacked/Kitokey.app/Contents/MacOS/kitokey-transcription" "$program"
+          codesign --force --sign - "$program"
+          python3 modules/install/scripts/fault-named.py "$program" dist/install/Kitokey-*-symbols.zip
 
       # D262: for a crash of this build, seen on TestFlight or in the Store; macos-symbols.yml attaches a version's to
       # its release. Before the Store's step: a build Apple holds has its symbols, whatever stops the job after it.
