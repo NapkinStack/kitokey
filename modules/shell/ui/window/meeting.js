@@ -477,10 +477,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   if (session.title) named.append(guessedOn(session, words, true));
   named.append(meetingName(session, words));
   const proposing = titleButton(session, { transcript, minutes, title_offered, title_kept }, words);
-  if (proposing) {
-    if (!session.title) named.prepend(element("span", "on"));
-    named.querySelector(".on").append(proposing);
-  }
+  // On the date's line; with no title the date is the name, and that line is the name's: the head stays 56 px (D89).
+  if (proposing) (named.querySelector(".on") ?? named).append(proposing);
   named.classList.toggle("arrives", titleArrives);
   titleArrives = false;
   const lasts = element("span", "lasts");

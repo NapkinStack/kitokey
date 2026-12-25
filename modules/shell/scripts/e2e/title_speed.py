@@ -140,9 +140,16 @@ def title_proposed(now: dt.datetime) -> None:
         # A meeting nobody named: its summary names it by itself, nothing to suggest any more.
         opened(browser, recorded)
         nameless = wait_for(browser, lambda b: b.execute_script(button) == ["Proposer un titre", None], 5)
+        heads = [browser.execute_script(height)]
+        shot_themed(browser, "d256-nameless-fr-light", "light")
+        HELD.touch()
         press(browser, "title-propose")
         wait_for(browser, lambda b: b.execute_script(asks) is not None, 3)
         browser.execute_script("document.querySelector('dialog[open] .button.primary').click()")
+        wait_for(browser, lambda b: b.execute_script(button) == ["Titre à venir avec le compte rendu", "true"], 10)
+        heads.append(browser.execute_script(height))
+        HELD.unlink()
+        check("a meeting nobody named: the button on its name's line, the head 56 px (D89), its summary being written too", heads == [56, 56], heads)
         check("a meeting nobody named: the summary written gives it its title, and there is none to take back", nameless
               and wait_for(browser, lambda b: b.execute_script(head) == "Budget de janvier" and b.execute_script(button) is None, 15),
               [browser.execute_script(head), browser.execute_script(button)])
