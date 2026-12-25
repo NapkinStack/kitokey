@@ -4,6 +4,7 @@
 
 pub mod autostart;
 pub mod background;
+pub mod beside;
 pub mod cancel;
 pub mod canvas;
 pub mod confidential;
@@ -32,6 +33,7 @@ pub mod minutes;
 pub mod mix;
 pub mod model;
 pub mod named;
+pub mod names;
 pub mod notices;
 pub mod peaks;
 pub mod player;

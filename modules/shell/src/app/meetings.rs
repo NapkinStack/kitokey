@@ -284,6 +284,7 @@ pub(crate) fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, wh
         voices::Refused::NotComplete => shell.told(Failure::NotComplete, format!("the transcript of {name} is not complete")),
         voices::Refused::NoSuchLine => shell.told(Failure::Unexpected, "no line of the transcript starts there"),
         voices::Refused::Name | voices::Refused::NotOffered => shell.told(Failure::Unexpected, "a name or a meeting the page never offers"),
+        voices::Refused::Changed => shell.told(Failure::VoicesChanged, "its voices were told again or named otherwise since"),
         voices::Refused::File(why) => shell.told(Failure::MeetingFile, why),
     })?;
     drop(running);
