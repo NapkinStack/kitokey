@@ -466,6 +466,17 @@ evidence:
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"fault\.memory")'
       level: warning
       scenario: EM
+    # Kitokey killed outright while it records: its next start in the same session says it (D261).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"gone")'
+      level: warning
+      scenario: C
+    # No recorder there; and the window's BN, a transcription that may not run (D261).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-capture")(?=.*"code":"not_started\.missing")'
+      level: warning
+      scenario: D
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"kitokey-transcription")(?=.*"code":"not_started\.refused")'
+      level: warning
+      scenario: BN
     # The window's DR: kitokey-llm's model fetched with no room, cut, then a wrong sum, each said in
     # place with Try again (D143).
     - pattern: '"message":"shell\.llm_fetch_failed"'
