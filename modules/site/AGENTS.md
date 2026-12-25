@@ -14,7 +14,9 @@ Astro's telemetry is off in every script.
 
 ## What this module does not do
 
-- It runs one thing on a server, `functions/notify.js` (`POST /notify`, ADR-0021): the release's form, passed to
+- It runs two things on a server. `functions/reports.js` (`POST /reports`, ADR-0027): Kitokey's technical error
+  reports, written anew from PDR-0014's closed list and passed to the server `REPORTS_DSN` names, a secret of the
+  Pages project. `functions/notify.js` (`POST /notify`, ADR-0021): the release's form, passed to
   Brevo's double opt-in. Every page stays static: `astro build` writes files, no adapter. Its secret,
   `BREVO_API_KEY`, and the list's and template's ids are the Pages project's variables, never the repository's.
   Brevo's double opt-in template must carry the tag `optin`, its link `{{ doubleoptin }}`: without the tag every
@@ -49,6 +51,11 @@ Astro's telemetry is off in every script.
   the `NOTIFY_SINCE` mark `/notify` sends (ADR-0021).
 - `/notify` calls Brevo only for a well-formed request, once, with a timeout, and logs neither the address nor the
   key (`tests/notify.test.mjs`).
+- `/reports` passes on no field, no form of a value and no header it does not name, and logs nothing of a report
+  (`tests/reports.test.mjs`). A field added to a report is added there first, its form with it, then live on
+  kitokey.com before the version that sends it: until then the relay drops it.
+- No server that reads the reports stands under kitokey.com: Cloudflare would give it the sender's address
+  (ADR-0027).
 
 ## Known traps
 
