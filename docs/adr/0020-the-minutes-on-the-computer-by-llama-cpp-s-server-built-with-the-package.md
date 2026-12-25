@@ -140,7 +140,8 @@ engine's graphics memory **11 GB or less** (Ollama: 9,967 MiB), the rpm grown by
 in the .deb on Ubuntu 24.04 and Debian 13. Windows and macOS measured, not bound, by the same date. Missed, this ADR is
 read again, Option 2 included.
 
-Read at 19-kitokey-ready-by-itself's closure, 2026-12-25: missed. Point by point, nothing measured anew:
+Read at 19-kitokey-ready-by-itself's closure, 2026-12-25: missed. The cycle was closed on 2026-12-24, and this was read the next day.
+Point by point, nothing measured anew:
 
 | Point | Read | State |
 |---|---|---|
