@@ -16,6 +16,11 @@ use oxc_span::{GetSpan, SourceType};
 const SILENT: &[(&str, usize, &str)] = &[
     ("page_failed", 1, "the log itself: nowhere left to say it"),
     (
+        "reports_offered",
+        1,
+        "the banner that offers to send an error's report (D265): not given, nothing is offered, and Settings keep the report",
+    ),
+    (
         "peaks_of",
         1,
         "the waveform not read: who spoke stays drawn from the transcript, as when no track reads (#1201)",

@@ -203,10 +203,9 @@ async function offerReports() {
   const live = document.getElementById("offer-live");
   const banner = element("div", "banner info");
   banner.id = "offer-banner";
-  const settled = (sentence) => {
+  const settled = () => {
     live.replaceChildren();
     document.getElementById("record").focus();
-    say(sentence);
   };
   const says = element("p", "", fill(words.report_offer[reports.length > 1 ? 2 : 1], host));
   says.id = "offer-says";
@@ -220,7 +219,10 @@ async function offerReports() {
     return one;
   };
   const see = button("offer-see", "button ghost", words.report_offer_does[0], () => reportDialog(reports, words, host, "offer"));
-  const no = button("offer-no", "button secondary", words.report_offer_does[1], () => settled(words.report_offer_said[1]));
+  const no = button("offer-no", "button secondary", words.report_offer_does[1], () => {
+    settled();
+    say(words.report_offer_said[1]);
+  });
   const yes = button("offer-yes", "button primary", words.report_offer_does[2], async () => {
     try {
       await window.__TAURI__.core.invoke("reports_turned", { on: true, waiting: true });
@@ -231,7 +233,8 @@ async function offerReports() {
       says.classList.add("offer-wrong");
       return;
     }
-    settled(words.report_offer_said[0]);
+    settled();
+    say(words.report_offer_said[0]);
     if (location.hash.startsWith("#/settings")) refresh();
   });
   for (const one of [no, yes]) one.setAttribute("aria-describedby", says.id);
