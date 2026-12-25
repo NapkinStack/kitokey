@@ -541,7 +541,12 @@ fn a_report_refused_for_good_is_put_aside_and_the_next_ones_leave() {
         for place in ["src/a.rs:1", "src/b.rs:1"] {
             reports.add("kitokey", seen(place), None).unwrap();
         }
-        let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+        // No next try comes by itself: the second leaves in the same turn as the first.
+        const NEVER_AGAIN: Limits = Limits {
+            again: &[Duration::from_secs(3600)],
+            ..QUICK
+        };
+        let sender = Sender::begin(server.address.clone(), reports.clone(), NEVER_AGAIN);
         server.waits_for(2);
         until(|| states(&reports) == [State::Unsent, State::Unsent]);
         server.status.store(200, Relaxed);
@@ -674,6 +679,13 @@ fn a_problem_told_with_no_reason_is_none_and_a_step_not_made_or_made_elsewhere_h
     )
     .unwrap();
     assert_eq!(told::about(folder.path()).model_transcript, None);
+    assert_eq!(registry::list().name_of("ggml"), None, "a part of a name is no name");
+    // The voices told on a transcript made again since are not those shown.
+    made_meeting(folder.path());
+    let voices = fs::read_to_string(folder.path().join("voices.json")).unwrap();
+    fs::write(folder.path().join("voices.json"), voices.replace("T09:00", "T08:00")).unwrap();
+    let again = told::about(folder.path());
+    assert!(again.model_transcript.is_some() && again.model_voices.is_none(), "{again:?}");
 }
 
 #[test]
@@ -693,6 +705,12 @@ fn a_problem_told_leaves_alone_with_the_sending_off_waits_offline_and_is_never_m
     assert!(!reports.due() && reports.offered().is_empty());
     server.status.store(200, Relaxed);
     until(|| states(&reports) == [State::Unsent, State::Sent, State::Sent]);
+    // One told next, not received: it is not said sent because another was.
+    server.status.store(503, Relaxed);
+    let third = told("told.words_wrong");
+    reports.told(&third).unwrap();
+    let _ = sender.pressed().recv_timeout(Duration::from_secs(5));
+    assert_eq!(reports.state(&third), State::Asked);
 }
 
 #[test]
@@ -737,6 +755,10 @@ fn what_waits_is_bounded_and_the_product_s_limits_are_written() {
         reports.add("kitokey", seen(&format!("src/a.rs:{line}")), None).unwrap();
     }
     assert_eq!(states(&reports), vec![State::Waits; MOST]);
+    for _ in 0..MOST + 5 {
+        reports.told(&told::about(folder.path())).unwrap();
+    }
+    assert_eq!(states(&reports), vec![State::Asked; MOST]);
     let Limits { a_try, again, a_day } = Limits::WRITTEN;
     assert_eq!((a_try, a_day), (Duration::from_secs(10), 20));
     assert!(again.is_sorted() && again[0] >= Duration::from_secs(60), "{again:?}");
