@@ -234,14 +234,35 @@ fn code_place(said: &str) -> Option<String> {
     let (column, line, file) = (parts.next()?, parts.next()?, parts.next()?.replace('\\', "/"));
     let number = |text: &str| (1..=9).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_digit());
     let absolute = file.starts_with('/') || file.as_bytes().get(1) == Some(&b':');
-    let kept = if let Some((_, library)) = file.split_once("/registry/src/").or(file.split_once("/rustc/")) {
+    let kept = if let Some(library) = from_its_crate(&file) {
+        library
+    } else if let Some((_, library)) = file.split_once("/registry/src/").or(file.split_once("/rustc/")) {
         library.split_once('/')?.1
     } else if absolute {
-        file.rsplit('/').next()?
+        // Ours, from its `src` on; any other by its name alone.
+        file.rfind("/src/")
+            .map_or_else(|| file.rsplit('/').next(), |at| Some(&file[at + 1..]))?
     } else {
         &file
     };
     (number(line) && number(column) && kept.ends_with(".rs") && is_name(kept, "._-+/")).then(|| format!("{kept}:{line}"))
+}
+
+/// `file` from its crate's own folder on, `name-1.2.3/src/…`, wherever the crates were put to build this Kitokey.
+fn from_its_crate(file: &str) -> Option<&str> {
+    let (before, _) = file.rsplit_once("/src/")?;
+    let at = before.rfind('/').map_or(0, |at| at + 1);
+    let versioned = before[at..].match_indices('-').any(|(dash, _)| {
+        let mut parts = before[at + dash + 1..].splitn(3, '.');
+        let mut number = |whole: bool| {
+            parts.next().is_some_and(|part| {
+                let digits = part.bytes().take_while(u8::is_ascii_digit).count();
+                digits > 0 && (!whole || digits == part.len())
+            })
+        };
+        number(true) && number(true) && number(false)
+    });
+    versioned.then(|| &file[at..])
 }
 
 /// A name of the code's own: short, plain letters and digits, and these marks.
