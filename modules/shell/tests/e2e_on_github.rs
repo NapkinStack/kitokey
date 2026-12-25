@@ -18,15 +18,21 @@ impl Drop for Repository {
     }
 }
 
-/// Answers `gh api …` with `runs.json`, `gh run download …` with the folder `artefact`; `away`, neither.
+/// Answers `gh api … <path>`, for the project's repository alone: the runs, a run's earlier attempt, what
+/// run 1 left (`artefacts.json`), and the folder `artefact` as the archive number 9. `away`: nothing.
 const GH: &str = r#"#!/bin/sh
 here=$(dirname "$0")
+for path; do :; done
 echo "$*" >> "$here/asked"
-[ ! -e "$here/away" ] || { echo "error connecting to api.github.com" >&2; exit 1; }
-[ "$1" = run ] || { cat "$here/runs.json"; exit; }
-[ -d "$here/artefact" ] || { echo "no valid artifacts found to download" >&2; exit 1; }
-for last; do :; done
-cp -r "$here/artefact/." "$last"
+[ ! -e "$here/away" ] || { echo "error connecting to https://api.github.com/x?sig=SECRET" >&2; exit 1; }
+case "$path" in
+  repos/NapkinStack/kitokey/actions/workflows/e2e.yml/runs*) cat "$here/runs.json" ;;
+  repos/NapkinStack/kitokey/actions/runs/1/attempts/1) cat "$here/attempt.json" ;;
+  repos/NapkinStack/kitokey/actions/runs/1/artifacts*) cat "$here/artefacts.json" ;;
+  repos/NapkinStack/kitokey/actions/artifacts/9/zip)
+    cd "$here/artefact" && python3 -c 'import shutil; shutil.make_archive("../left", "zip")' && cat ../left.zip ;;
+  *) echo "not asked for: $path" >&2; exit 1 ;;
+esac
 "#;
 
 impl Repository {
@@ -49,6 +55,7 @@ impl Repository {
         made.write("bin/artefact/e2e/logs/00-kitokey.jsonl", "{}\n");
         made.write("bin/artefact/e2e/flaky.txt", "the bar\n");
         made.runs(&[made.run(1, "completed", "success")]);
+        made.left(&[("e2e-1", 9, "2026-12-25T10:30:00Z")]);
         made
     }
 
@@ -78,14 +85,22 @@ impl Repository {
 
     fn run(&self, id: u32, status: &str, conclusion: &str) -> serde_json::Value {
         serde_json::json!({
-            "id": id, "run_attempt": 2, "head_sha": self.head, "path": ".github/workflows/e2e.yml",
+            "id": id, "run_attempt": 1, "repository": { "full_name": "NapkinStack/kitokey" }, "head_sha": self.head, "path": ".github/workflows/e2e.yml",
             "status": status, "conclusion": conclusion, "created_at": format!("2026-12-25T10:00:0{id}Z"),
+            "run_started_at": format!("2026-12-25T10:00:0{id}Z"),
             "html_url": format!("https://github.com/o/r/actions/runs/{id}"),
         })
     }
 
     fn runs(&self, runs: &[serde_json::Value]) {
         self.write("bin/runs.json", &serde_json::json!({ "workflow_runs": runs }).to_string());
+    }
+
+    /// What run 1 left: each one's name, number and date.
+    fn left(&self, artefacts: &[(&str, u32, &str)]) {
+        let each = |(name, id, at): &(&str, u32, &str)| serde_json::json!({ "name": name, "id": id, "created_at": at, "expired": false });
+        let all: Vec<_> = artefacts.iter().map(each).collect();
+        self.write("bin/artefacts.json", &serde_json::json!({ "artifacts": all }).to_string());
     }
 
     /// The manifest's command, with this variable more; its exit code and what it said.
@@ -96,7 +111,8 @@ impl Repository {
             .args(["-I", "scripts/e2e_on_github.py"])
             .current_dir(self.root.join("modules/shell"))
             .env("PATH", path)
-            .env("NSTACK_EVIDENCE", self.root.join("modules/shell/.evidence/e2e"));
+            .env("GH_REPO", "someone/kitokey")
+            .env("NSTACK_EVIDENCE", self.root.join("bin/evidence"));
         for unset in ["KITOKEY_E2E", "KITOKEY_E2E_ONLY", "GITHUB_ACTIONS"] {
             command.env_remove(unset);
         }
@@ -121,18 +137,22 @@ fn a_green_run_of_this_commit_passes_names_itself_and_leaves_its_evidence() {
     let one = Repository::new("green");
     let (code, said) = one.judged(None);
     assert_eq!(code, 0, "{said}");
-    for wanted in ["https://github.com/o/r/actions/runs/1", "attempt 2", &one.head, "e2e: passed"] {
+    for wanted in ["https://github.com/o/r/actions/runs/1", "attempt 1", &one.head, "e2e: passed"] {
         assert!(said.contains(wanted), "« {wanted} » missing: {said}");
     }
-    for left in ["e2e.txt", "e2e/logs/00-kitokey.jsonl", "e2e/flaky.txt"] {
-        assert!(one.root.join("modules/shell/.evidence").join(left).is_file(), "{left}");
+    for left in [
+        "modules/shell/.evidence/e2e.txt",
+        "bin/evidence/logs/00-kitokey.jsonl",
+        "bin/evidence/flaky.txt",
+    ] {
+        assert!(one.root.join(left).is_file(), "{left}");
     }
     let asked = std::fs::read_to_string(one.root.join("bin/asked")).unwrap();
     assert!(asked.contains(&format!("head_sha={}", one.head)), "{asked}");
 }
 
 #[test]
-fn no_run_and_a_run_of_another_commit_or_workflow_are_refused() {
+fn no_run_and_a_run_of_another_repository_commit_or_workflow_are_refused() {
     let one = Repository::new("other");
     one.runs(&[]);
     one.refused("no run of it");
@@ -142,6 +162,10 @@ fn no_run_and_a_run_of_another_commit_or_workflow_are_refused() {
         one.runs(&[run]);
         one.refused("no run of it");
     }
+    let mut run = one.run(1, "completed", "success");
+    run["repository"]["full_name"] = "someone/kitokey".into();
+    one.runs(&[run]);
+    one.refused("no run of it");
     // Another label put on the pull request starts a run whose jobs are all skipped: it played nothing.
     one.runs(&[one.run(1, "completed", "skipped")]);
     one.refused("no run of it");
@@ -164,11 +188,45 @@ fn the_last_run_counts_and_a_red_one_before_it_is_said() {
     one.runs(&[one.run(1, "completed", "success"), one.run(2, "completed", "failure")]);
     one.refused("not successful: failure");
     let skipped = one.run(4, "completed", "skipped");
-    one.runs(&[skipped, one.run(3, "completed", "success"), one.run(2, "completed", "failure")]);
+    one.runs(&[skipped, one.run(1, "completed", "success"), one.run(0, "completed", "failure")]);
     let (code, said) = one.judged(None);
     assert_eq!(code, 0, "{said}");
     assert!(
-        said.contains("runs/3") && said.contains("failure before it: https://github.com/o/r/actions/runs/2"),
+        said.contains("runs/1, attempt 1, commit") && said.contains("failure before it: https://github.com/o/r/actions/runs/0"),
+        "{said}"
+    );
+}
+
+#[test]
+fn an_older_run_played_again_since_is_the_last_one() {
+    let one = Repository::new("again");
+    for (status, conclusion) in [("completed", "failure"), ("in_progress", "")] {
+        let mut again = one.run(1, status, conclusion);
+        again["run_started_at"] = "2026-12-25T14:00:00Z".into();
+        one.runs(&[one.run(2, "completed", "success"), again]);
+        one.refused("the run is not");
+    }
+}
+
+#[test]
+fn a_red_first_attempt_is_said_and_only_what_the_last_one_left_is_read() {
+    let one = Repository::new("attempts");
+    one.write("bin/attempt.json", &one.run(1, "completed", "failure").to_string());
+    let mut again = one.run(1, "completed", "success");
+    again["run_attempt"] = 2.into();
+    again["run_started_at"] = "2026-12-25T12:00:00Z".into();
+    one.runs(&[again]);
+    one.refused("its last attempt left no « e2e-1 »");
+    one.left(&[
+        ("e2e-1", 7, "2026-12-25T10:30:00Z"),
+        ("e2e-1", 8, "2026-12-25T12:10:00Z"),
+        ("e2e-1", 9, "2026-12-25T12:20:00Z"),
+        ("shard-1-0", 6, "2026-12-25T12:30:00Z"),
+    ]);
+    let (code, said) = one.judged(None);
+    assert_eq!(code, 0, "{said}");
+    assert!(
+        said.contains("attempt 2, commit") && said.contains("failure before it: https://github.com/o/r/actions/runs/1, attempt 1"),
         "{said}"
     );
 }
@@ -177,19 +235,26 @@ fn the_last_run_counts_and_a_red_one_before_it_is_said() {
 fn github_away_is_a_refusal_never_a_run_here() {
     let one = Repository::new("away");
     one.write("bin/away", "");
-    one.refused("error connecting to api.github.com");
+    one.refused("error connecting to https://api.github.com/x?…");
+    std::fs::remove_file(one.root.join("bin/away")).unwrap();
+    one.write("bin/runs.json", "<html>");
+    one.refused("GitHub's answer cannot be read");
 }
 
 #[test]
 fn a_run_whose_text_or_logs_cannot_be_had_is_refused() {
     let one = Repository::new("artefact");
-    one.write("bin/artefact/e2e.txt", "  FAIL  the bar\ne2e: FAILED\n");
+    one.write("bin/artefact/e2e.txt", "  ok    the bar\ne2e: passed\ne2e: FAILED\n");
     one.refused("its text does not end by « e2e: passed »");
-    one.write("bin/artefact/e2e.txt", "e2e: passed\n");
+    for text in ["e2e: passed\n", "  ok    the bar\n  FAIL  the page\ne2e: passed\n"] {
+        one.write("bin/artefact/e2e.txt", text);
+        one.refused("its text says a failure, or no check at all");
+    }
+    one.write("bin/artefact/e2e.txt", "  ok    the bar\ne2e: passed\n");
     std::fs::remove_dir_all(one.root.join("bin/artefact/e2e/logs")).unwrap();
     one.refused("no log");
-    std::fs::remove_dir_all(one.root.join("bin/artefact")).unwrap();
-    one.refused("no valid artifacts found");
+    one.left(&[("shard-1-0", 9, "2026-12-25T10:30:00Z")]);
+    one.refused("left no « e2e-1 »");
 }
 
 #[test]

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The module's e2e (scripts/e2e.sh) in a GNOME session of its own, never shown: what attest runs.
+# The module's e2e (scripts/e2e.sh) in a GNOME session of its own, never shown.
 #
 # A headless gnome-shell — a virtual monitor, the AppIndicator extension, its notifications, its
 # portal — on a session bus of its own; a system bus of its own from the start, with nobody on it:
