@@ -98,8 +98,11 @@ that holds the project and its public key. Where the sender must not reach that 
   With no identifier or no code it is no report, and is refused whole, as is any other kind of envelope, a second item, or a body
   over 8 KB (a whole report is under 2 KB).
 - **A place in the code never holds a folder of the person's disk.** What passes: `src/….rs:41`, Kitokey's or, after its
-  `name-1.2.3/`, a crate's; the page's script by its name alone, `record.js:7`; a module by its name alone, `kitokey.exe+0x1a`.
+  `name-1.2.3/`, a crate's; the same after `library/core/`, `library/alloc/` or `library/std/`, Rust's own library, these three
+  alone; the page's script by its name alone, `record.js:7`; a module by its name alone, `kitokey.exe+0x1a`.
   Any other path is dropped, and the report goes on without its place.
+- **A limit accepted**: the files that the crate `read-fonts` generates, Rust's `library/panic_abort/` and any path that holds
+  `..` have none of these forms. A fault in one of them is reported without its place.
 - **The graphics card and its driver pass only beside a program that computes on it, `kitokey-transcription` or `kitokey-llm`,
   and that says how it ended** (PDR-0014, decision 4).
 - **What a form cannot tell**: `dupont.js:3` has the form of a script's name, and « Dupont fusion » that of a card's or a system's. That each value

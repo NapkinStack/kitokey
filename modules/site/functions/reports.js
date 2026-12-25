@@ -33,10 +33,11 @@ const SYSTEM = /^(linux|windows|macos)$/;
 const SYSTEM_VERSION = /^[\w.-]{1,64}( [\w.-]{1,64})?$/;
 // How a program ended, or what a page's error is: what the system said, never a sentence.
 const ENDED = /^((exit|error) -?\d{1,10}|signal \d{1,3}|exception 0x[0-9a-f]{1,8}|[A-Za-z]{0,59}Error|(webkitgtk|webview2|wkwebview)( [a-z]{1,32})?)$/;
-// A file of the code and its line: Kitokey's or a crate's from its `src`, or the page's script by its name alone. Or a module,
-// by its name alone, and its offset. No other folder passes: it would be one of the person's disk.
+// A file of the code and its line: Kitokey's, a crate's or Rust's own library's from its `src`, or the page's script by its name
+// alone. Or a module, by its name alone, and its offset. No other folder passes: it would be one of the person's disk.
 const CRATE = "[\\w-]{1,64}-\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}([+-][\\w.+-]{1,32})?/";
-const PLACE = new RegExp(`^(((${CRATE})?src(/[\\w-]{1,64}){1,8}\\.rs|[\\w-]{1,64}\\.js):\\d{1,9}|[\\w.+-]{1,128}\\+0x[0-9a-fA-F]{1,16})$`);
+const RUST = "library/(core|alloc|std)/";
+const PLACE = new RegExp(`^(((${CRATE}|${RUST})?src(/[\\w-]{1,64}){1,8}\\.rs|[\\w-]{1,64}\\.js):\\d{1,9}|[\\w.+-]{1,128}\\+0x[0-9a-fA-F]{1,16})$`);
 // As a graphics driver names its card and itself.
 const NAMED = /^[\w .,:()/+?@-]{1,128}$/;
 // What a person ticks of a result that is wrong (PDR-0014, decision 8): seven codes, one or several.
