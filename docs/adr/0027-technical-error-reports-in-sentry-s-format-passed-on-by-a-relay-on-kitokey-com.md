@@ -97,6 +97,13 @@ that holds the project and its public key. Where the sender must not reach that 
   form Kitokey writes — a code, a version, `signal 11`, `file.rs:41`. A sentence put in a field of the list does not pass either.
   With no identifier or no code it is no report, and is refused whole, as is any other kind of envelope, a second item, or a body
   over 8 KB (a whole report is under 2 KB).
+- **A place in the code never holds a folder of the person's disk.** What passes: `src/….rs:41`, Kitokey's or, after its
+  `name-1.2.3/`, a crate's; the page's script by its name alone, `record.js:7`; a module by its name alone, `kitokey.exe+0x1a`.
+  Any other path is dropped, and the report goes on without its place.
+- **The graphics card and its driver pass only beside a program that computes on it, `kitokey-transcription` or `kitokey-llm`,
+  and that says how it ended** (PDR-0014, decision 4).
+- **What a form cannot tell**: `dupont.js:3` has the form of a script's name, and « Dupont fusion » that of a card's or a system's. That each value
+  is the code's, the card's or the system's own is held by the program that writes it, `shell` (D261, and D268 for the page).
 - **A model is named only if it is in Kitokey's signed list**, read as `models-list/v1` says, on GitHub, at most once an hour
   for each of Cloudflare's running copies and within 2 s. The list only lets a name through, so its signature is not checked
   here. Unread, the relay uses the one it holds; with none, the report leaves without its model and the log says so. A model that left the list is not named.
@@ -143,7 +150,7 @@ If it is not met: the relay's reason is gone, and Option 2 is weighed again by a
   models unnamed, and nothing else would fail.
 
 **Impacts on other modules or contracts:** `shell` sends to this address (D265) and must not try again a report refused by a 4xx,
-or it would hold back those behind it.
+or it would hold back those behind it. It writes a place in the forms above, on Windows too, or the relay drops it.
 
 **Rule to automate:** `modules/site/tests/reports.test.mjs`, on two fake servers.
 

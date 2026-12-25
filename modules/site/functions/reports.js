@@ -30,8 +30,10 @@ const SYSTEM = /^(linux|windows|macos)$/;
 const SYSTEM_VERSION = /^[\w.-]{1,64}( [\w.-]{1,64})?$/;
 // How a program ended, or what a page's error is: what the system said, never a sentence.
 const ENDED = /^((exit|error) -?\d{1,10}|signal \d{1,3}|exception 0x[0-9a-f]{1,8}|[A-Za-z]{0,59}Error|(webkitgtk|webview2|wkwebview)( [a-z]{1,32})?)$/;
-// A file of the code and its line, or a module and its offset.
-const PLACE = /^[\w.+/-]{1,128}(:\d{1,9}|\+0x[0-9a-fA-F]{1,16})$/;
+// A file of the code and its line: Kitokey's or a crate's from its `src`, or the page's script by its name alone. Or a module,
+// by its name alone, and its offset. No other folder passes: it would be one of the person's disk.
+const CRATE = "[\\w-]{1,64}-\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}([+-][\\w.+-]{1,32})?/";
+const PLACE = new RegExp(`^(((${CRATE})?src(/[\\w-]{1,64}){1,8}\\.rs|[\\w-]{1,64}\\.js):\\d{1,9}|[\\w.+-]{1,128}\\+0x[0-9a-fA-F]{1,16})$`);
 // As a graphics driver names its card and itself.
 const NAMED = /^[\w .,:()/+?@-]{1,128}$/;
 // What a person ticks of a result that is wrong (PDR-0014, decision 8): seven codes, one or several.
@@ -46,6 +48,9 @@ const TAGS = {
   step: /^(transcript|voices|summary)$/,
   reasons: new RegExp(`^${REASON}(,${REASON}){0,6}$`),
 };
+// The programs that compute on the graphics card: beside one that stopped, and no other, the card and its driver pass.
+const COMPUTES = ["kitokey-transcription", "kitokey-llm"];
+const CARD = ["card", "driver", "driver_version"];
 // The model that ran, or, of a meeting a person signals, each step's.
 const MODELS = ["model", "model_transcript", "model_voices", "model_summary"];
 
@@ -120,8 +125,10 @@ async function report(event) {
   const error = event?.exception?.values?.[0];
   const [event_id, type] = [kept(event?.event_id, ID), kept(error?.type, CODE)];
   if (!event_id || !type) return null;
+  const value = kept(error.value, ENDED);
   const filename = kept(error.stacktrace?.frames?.[0]?.filename, PLACE);
   const tags = Object.fromEntries(Object.entries(TAGS).map(([name, form]) => [name, kept(event.tags?.[name], form)]));
+  if (!COMPUTES.includes(tags.program) || !value) for (const name of CARD) delete tags[name];
   const asked = MODELS.filter((name) => event.tags?.[name] !== undefined);
   // Read once for a report, and only for one that names a model.
   const names = asked.length > 0 ? await listed() : null;
@@ -133,7 +140,7 @@ async function report(event) {
     level: "error",
     release: kept(event.release, VERSION),
     contexts: { os: { name: kept(event.contexts?.os?.name, SYSTEM), version: kept(event.contexts?.os?.version, SYSTEM_VERSION) } },
-    exception: { values: [{ type, value: kept(error.value, ENDED), stacktrace: filename && { frames: [{ filename }] } }] },
+    exception: { values: [{ type, value, stacktrace: filename && { frames: [{ filename }] } }] },
     tags,
   };
 }

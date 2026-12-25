@@ -149,8 +149,16 @@ const FIELDS = {
     [MARK, "exit 1 x", "the file is missing", "signal", "exception 0xc00000050", "Type Error", "webkitgtk crashed there", `${"a".repeat(60)}Error`, ""]],
   // A place dropped takes its empty stack with it.
   filename: [(said, value) => { if (value === undefined) delete error(said).stacktrace; else error(said).stacktrace.frames[0].filename = value; },
-    ["src/app/meetings.rs:41", "whisper-rs-0.13.0/src/lib.rs:123456789", "record.js:7", "kitokey.exe+0x1A", `${"a".repeat(128)}+0x${"f".repeat(16)}`, "other-file+0x0"],
-    [MARK, "a b.rs:1", "a.rs", "a.rs:1234567890", "a.so+0x", `a.so+0x${"f".repeat(17)}`, `${"a".repeat(129)}+0x1`, "C:\\a.rs:1", "a.rs:1\n2"]],
+    ["src/main.rs:1", "src/app/meetings.rs:41", `src${`/${"a".repeat(64)}`.repeat(8)}.rs:123456789`, "whisper-rs-0.13.0/src/lib.rs:1", "ash-0.38.0+1.3.281/src/a-b.rs:1",
+      `${"a".repeat(64)}-12345.12345.12345-${"b".repeat(32)}/src/lib.rs:1`, "first-run.js:123456789", `${"a".repeat(64)}.js:7`,
+      "kitokey.exe+0x1A", "libstdc++.so.6+0x1", `${"a".repeat(128)}+0x${"f".repeat(16)}`, "other-file+0x0"],
+    [MARK, "src/a b.rs:1", "src/a.rs", "src/a.rs:1234567890", "src/a.rs:1\n2", `src/${"a".repeat(65)}.rs:1`, `src${"/a".repeat(9)}.rs:1`, "src/.rs:1", "src/a.py:1",
+      `${"a".repeat(65)}-1.2.3/src/a.rs:1`, "a-123456.2.3/src/a.rs:1", "a-1.123456.3/src/a.rs:1", "a-1.2.123456/src/a.rs:1", `a-1.2.3-${"b".repeat(33)}/src/a.rs:1`,
+      `${"a".repeat(65)}.js:1`, "a.js:1234567890", "a.js", "a.so+0x", `a.so+0x${"f".repeat(17)}`, `${"a".repeat(129)}+0x1`,
+      // A folder of the person's disk: PDR-0014, decision 4.
+      `/home/${MARK}/.cargo/whisper-rs-0.13.0/src/lib.rs:1`, `/${MARK}/whisper-rs-0.13.0/src/lib.rs:1`,
+      `/home/${MARK}/fusion/a.rs:41`, `/home/${MARK}/src/a.rs:41`, `${MARK}/src/a.rs:41`, `src//home/${MARK}/a.rs:1`, `src/../${MARK}/a.rs:1`, "C:\\a.rs:1", "C:/src/a.rs:1",
+      `Users/${MARK}/a.js:3`, `/${MARK}.js:3`, `${MARK}.docx:1`, `/home/${MARK}/a.so+0x1`, `${MARK}/a.so+0x1`]],
   program: [(said, value) => { said.tags.program = value; }, ["kitokey", "kitokey-llm"], ["kitokeyx", "firefox", "kitokey-", "kitokey-a-b"]],
   count: [(said, value) => { said.tags.count = value; }, ["1", "9".repeat(20)], ["-1", "", "9".repeat(21), "1.5", 3]],
   memory_gb: [(said, value) => { said.tags.memory_gb = value; }, ["8", "99999"], ["", "100000", "16 GB", 16]],
@@ -161,6 +169,13 @@ const FIELDS = {
   driver: [(said, value) => { said.tags.driver = value; }, ["nvidia", "Intel open-source Mesa driver", "?"], ["a".repeat(129), "a\tb", ""]],
   driver_version: [(said, value) => { said.tags.driver_version = value; }, ["595.58", "Mesa 25.1.4", "?"], ["a".repeat(129), "\"", ""]],
 };
+// The card and its driver, only beside a program that computes on it and stopped (PDR-0014, decision 4).
+const COMPUTES = ["kitokey-transcription", "kitokey-llm"];
+const CARD = ["card", "driver", "driver_version"];
+const cardless = (said) => {
+  if (!COMPUTES.includes(said.tags.program) || error(said).value === undefined) for (const name of CARD) delete said.tags[name];
+  return said;
+};
 for (const [name, [set, taken, dropped]] of Object.entries(FIELDS)) {
   test(`${name}: each form Kitokey writes passes, any other value is dropped alone`, async () => {
     for (const value of [...taken, ...dropped]) {
@@ -169,11 +184,25 @@ for (const [name, [set, taken, dropped]] of Object.entries(FIELDS)) {
       set(said, value);
       set(expected, taken.includes(value) ? value : undefined);
       assert.equal((await post(envelope(said))).status, 200, String(value));
-      assert.deepEqual(received(one), JSON.parse(JSON.stringify(expected)), String(value));
+      assert.deepEqual(received(one), JSON.parse(JSON.stringify(cardless(expected))), String(value));
     }
     nothingSaid();
   });
 }
+
+test("the graphics card and its driver pass only beside a program that computes on it and stopped", async () => {
+  for (const [program, ended, kept] of [["kitokey-transcription", "signal 11", true], ["kitokey-llm", "exit 1", true], ["kitokey-transcription", undefined, false],
+    ["kitokey-transcription", MARK, false], ["kitokey-voices", "signal 11", false], ["kitokey", "signal 11", false], [undefined, "signal 11", false], [MARK, "signal 11", false]]) {
+    one.got = [];
+    const said = event();
+    [said.tags.program, error(said).value] = [program, ended];
+    await post(envelope(said));
+    const { tags } = received(one);
+    assert.deepEqual(CARD.map((name) => tags[name]), CARD.map((name) => (kept ? event().tags[name] : undefined)), `${program}, ${ended}`);
+    assert.equal(tags.count, "3");
+  }
+  nothingSaid();
+});
 
 test("a report with only what must be there passes, with nothing added", async () => {
   await post(envelope({ event_id: ID, exception: { values: [{ type: "window.frozen" }] } }));
