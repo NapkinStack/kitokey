@@ -614,7 +614,7 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
                 "2026-10-18_14-00")
             check("a meeting said confidential: none asked of the service that transcribes, and nothing leaves by any card offered (D91, D96)",
                   answered == [] and local.get("free") == ["here", "online"]
-                  and all(says == "Rien ne quitte cet ordinateur." for says in local["says"].values()), (answered, local))
+                  and all(says == "Rien de vos réunions ne part pour cette étape." for says in local["says"].values()), (answered, local))
     finally:
         for server in servers:
             server.shutdown()

@@ -12,7 +12,10 @@ use std::{
 
 use serde_json::{Map, Value, json};
 
-use super::reports::{self, Report, Reports};
+use super::{
+    address,
+    reports::{self, Report, Reports},
+};
 
 /// Where reports go: a relay of ours, over TLS, or a server on this computer, to try it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,9 +23,7 @@ pub struct Address(String);
 
 impl Address {
     pub fn of(url: &str) -> Option<Self> {
-        let host = url.split('/').nth(2).filter(|host| !host.is_empty() && !host.contains('@'))?;
-        let here = url.starts_with("http://") && host.rsplit_once(':').map_or(host, |(name, _)| name) == "127.0.0.1";
-        (url.starts_with("https://") || here).then(|| Self(url.into()))
+        address::host(url).map(|_| Self(url.into()))
     }
 
     /// This Kitokey's: given as it was built (`KITOKEY_REPORTS_URL`) — or, for whoever tries it, `KITOKEY_REPORTS`.

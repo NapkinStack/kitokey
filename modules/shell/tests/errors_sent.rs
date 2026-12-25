@@ -19,10 +19,12 @@ use std::{
 use kitokey_shell::{
     errors::{
         Graphics, Seen,
+        address::named,
         reports::{self, MOST, Report, Reports, State},
         sending::{Address, Limits, Sender},
     },
     model, settings,
+    transcription::{Hearer, Transcription},
 };
 use serde_json::Value;
 
@@ -202,6 +204,35 @@ fn an_address_is_https_or_this_computer_alone_and_gives_its_host() {
     }
 }
 
+/// What `build.rs` asks of the address it is given.
+#[test]
+fn an_address_whose_host_the_policy_does_not_name_in_both_languages_is_refused() {
+    let url = "https://reports.example/api/1/envelope/";
+    let policy = |english: &str, french: &str| format!("# Policy\n\n## English\n\nTo {english}.\n\n## Français\n\nVers {french}.\n");
+    let whole = "`reports.example`";
+    assert_eq!(named(url, &policy(whole, whole)), Ok(()));
+    assert_eq!(named(url, &policy("reports.example", "reports.example")), Ok(()));
+    for (english, french, missing) in [
+        (whole, "nous", "French"),
+        ("us", whole, "English"),
+        // Another host that holds its name.
+        (whole, "`eu.reports.example`", "French"),
+        ("`reports.example.org`", whole, "English"),
+    ] {
+        let why = named(url, &policy(english, french)).unwrap_err();
+        assert!(why.contains("reports.example") && why.contains(missing), "{why}");
+    }
+    assert!(named(url, "reports.example").is_err(), "no part in either language");
+    assert!(
+        named("http://reports.example/", &policy(whole, whole)).is_err(),
+        "never sent to in clear"
+    );
+    // The policy itself is read as it is written: a host it names in both languages, and one it does not.
+    let written = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/privacy.md")).unwrap();
+    assert_eq!(named("https://huggingface.co/", &written), Ok(()));
+    assert!(named("https://unnamed.example/", &written).is_err());
+}
+
 #[test]
 fn a_report_leaves_by_itself_and_the_server_receives_it_field_for_field() {
     let folder = tempfile::tempdir().unwrap();
@@ -266,6 +297,61 @@ fn the_bytes_received_hold_no_mark_and_headers_that_say_nothing() {
     let allowed = BTreeSet::from(["accept", "accept-encoding", "content-length", "content-type", "host", "user-agent"]);
     assert!(headers.is_subset(&allowed), "{headers:?}");
     assert!(request.contains("user-agent: kitokey\r\n"), "{request}");
+}
+
+/// A whole meeting that is marked — its folder, its words, its service, its model, its key — whose program panics
+/// quoting them all: what is sent of it holds none, headers included, nor the error's sentence.
+#[cfg(unix)]
+#[test]
+fn a_marked_meeting_leaves_none_of_its_marks_in_the_bytes_received() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let folder = tempfile::tempdir().unwrap();
+    let meeting = folder.path().join("2025-02-03_10-00-margot");
+    fs::create_dir_all(&meeting).unwrap();
+    fs::write(
+        meeting.join("transcript.jsonl"),
+        "{\"type\":\"header\",\"contract\":\"transcript/v1\"}\n\
+         {\"type\":\"segment\",\"speaker\":\"others\",\"track\":\"remote\",\"voice\":null,\"start\":0.0,\"end\":3.2,\"text\":\"margot\"}\n",
+    )
+    .unwrap();
+    let program = folder.path().join("program");
+    let quoted = folder.path().join("quoted");
+    let script = format!(
+        "#!/bin/sh\nsaid=\"$* $KITOKEY_PROVIDER_KEY $(cat \"$1/transcript.jsonl\")\"\necho \"$said\" > '{}'\n\
+         echo \"thread 'main' (7) panicked at $1/src/step.rs:12:5:\" >&2\necho \"$said broke\" >&2\nexit 101\n",
+        quoted.display()
+    );
+    fs::write(&program, script).unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    let kept = folder.path().join("reports");
+    reports::keep_in(&kept);
+    let hearer = Hearer::Service {
+        provider: "https://margot.example/v1".into(),
+        model: "margot-large".into(),
+    };
+    let (_making, made) = Transcription::start_with(&program, &meeting, &hearer, Some("sk-margot"), Some("fr")).unwrap();
+    while made.recv_timeout(Duration::from_secs(10)).is_ok() {}
+    // The program was given each of them.
+    let quoted = fs::read_to_string(quoted).unwrap();
+    for mark in [
+        "2025-02-03_10-00-margot",
+        "margot.example",
+        "margot-large",
+        "sk-margot",
+        "\"margot\"",
+    ] {
+        assert!(quoted.contains(mark), "{mark}: {quoted}");
+    }
+    let (server, reports) = (server(200), reports(&kept, &on(true)));
+    until(|| !reports.kept().is_empty());
+    reports.all_asked().unwrap();
+    let _sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+    let request = server.waits_for(1)[0].to_lowercase();
+    assert_eq!(event(&request)["exception"]["values"][0]["type"], "panic");
+    for mark in ["margot", "2025-02-03", "broke"] {
+        assert!(!request.contains(mark), "{mark}: {request}");
+    }
 }
 
 #[test]

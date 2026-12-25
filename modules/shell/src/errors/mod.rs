@@ -4,6 +4,7 @@
 //! `kitokey-gpu`. The sentence of an error is never taken: it may quote a meeting's words.
 //! A code is the same on the three systems; what the system itself said is beside it, in `ended`.
 
+pub mod address;
 pub mod codes;
 pub mod fault;
 pub mod frozen;

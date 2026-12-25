@@ -208,8 +208,8 @@ def settings_engine_cards(now: dt.datetime) -> None:
               == ["Change le son en texte.", "Distingue les voix des autres.", "Écrit le compte rendu à partir de la transcription."], [b.get("says") for b in blocks.values()])
         check("in each block, two cards on one line, « Sur cet ordinateur » and « Service en ligne ou votre serveur »",
               all([c.get("name") for c in pair] == ["Sur cet ordinateur", "Service en ligne ou votre serveur"] and pair[0]["top"] == pair[1]["top"] for pair in pairs.values()), pairs)
-        check("« Sur cet ordinateur » checked, marked « Par défaut », « Rien ne quitte cet ordinateur. », in each",
-              all((pair[0].get("radio") or [None])[0] is True and pair[0].get("mark") == "Par défaut" and pair[0].get("where") == "Rien ne quitte cet ordinateur."
+        check("« Sur cet ordinateur » checked, marked « Par défaut », « Rien de vos réunions ne part pour cette étape. », in each",
+              all((pair[0].get("radio") or [None])[0] is True and pair[0].get("mark") == "Par défaut" and pair[0].get("where") == "Rien de vos réunions ne part pour cette étape."
                   for pair in pairs.values()), pairs)
         check("what leaves with a service: the sound and its context to transcribe, the call's sound alone for the voices, the text and its context for the minutes",
               [pair[1].get("where") for pair in pairs.values()] == ["Le son et le contexte de la réunion partent.", "Seul le son de l’appel part, jamais celui de votre micro.", "Le texte et le contexte partent."], pairs)
@@ -393,7 +393,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
 
     # The card's promise follows the host, never the card: a server of the person's own on this computer sends nothing
     # out; one whose name only starts as this computer's does (`providers::local`, #859).
-    nothing = "Rien ne quitte cet ordinateur."
+    nothing = "Rien de vos réunions ne part pour cette étape."
     for address, promised in (("http://127.0.0.1:9/v1", [nothing, nothing]), ("https://localhost.example/v1", ["Le son et le contexte de la réunion partent.", "Le texte et le contexte partent."])):
         own = (f'reminder = false\nengine = "service"\ntranscription_provider = "{address}"\ntranscription_model = "whisper-1"\n'
                f'transcription_agreed = "localhost.example"\nminutes_provider = "{address}"\nminutes_model = "m"\n')

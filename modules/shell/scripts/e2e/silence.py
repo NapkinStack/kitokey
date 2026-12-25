@@ -168,7 +168,7 @@ def nothing_silent(now: dt.datetime) -> None:
                 check("Tab leaves « More » closed, not expanded (D89)",
                       left_ and browser.execute_script("return document.getElementById('more-open').getAttribute('aria-expanded')") == "false")
                 described = browser.execute_script("const b = document.getElementById('confidential-switch'); return document.getElementById(b.getAttribute('aria-describedby'))?.textContent")
-                check("in English, the switch's description: « Nothing leaves this computer » (D89)", described == "Nothing leaves this computer", described)
+                check("in English, the switch's description: « This meeting stays on this computer » (D89)", described == "This meeting stays on this computer", described)
     # What the page reads and cannot: said where the eye is, in the user's language; asked by no gesture
     # or not, never only a line in the log (D67).
     for language, not_opened, not_read, unread, gone in (

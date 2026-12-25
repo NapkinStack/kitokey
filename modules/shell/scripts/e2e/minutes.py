@@ -783,8 +783,8 @@ def minutes_beside_transcript(now) -> None:
         drawn = browser.execute_script(
             "const b = document.getElementById('confidential-switch'), d = document.getElementById(b.getAttribute('aria-describedby'));"
             " return [b.tagName, b.getAttribute('aria-pressed'), b.textContent.trim(), d?.textContent, !!d && !b.contains(d)]")
-        check("« Confidentielle »: a toggle pill, named by its word, « Rien ne quitte cet ordinateur » its description (D89, D121 4b)",
-              drawn == ["BUTTON", "false", "Confidentielle", "Rien ne quitte cet ordinateur", True], drawn)
+        check("« Confidentielle »: a toggle pill, named by its word, « Cette réunion reste sur cet ordinateur » its description (D89, D121 4b)",
+              drawn == ["BUTTON", "false", "Confidentielle", "Cette réunion reste sur cet ordinateur", True], drawn)
         listed = browser.execute_script(
             "const p = document.getElementById('meeting-language'), s = getComputedStyle(p);"
             " return [s.webkitAppearance || s.appearance, !!p.nextElementSibling?.matches('svg.glyph.chevron')]")

@@ -276,7 +276,7 @@ recording bar (D168).
 (`color-private-ground`, the lock), a warning (`color-warning-ground`). Never red. It always carries its tone class.
 """, """<div style="display:grid;gap:12px;padding:16px;background:var(--color-canvas)">
   <div class="banner info">""" + INFO + """<p>Vous pourrez la restaurer depuis la corbeille de votre système.</p></div>
-  <div class="banner private">""" + LOCK + """<p>Rien ne quitte cet ordinateur</p></div>
+  <div class="banner private">""" + LOCK + """<p>Cette réunion reste sur cet ordinateur</p></div>
   <div class="banner warning">""" + ALERT + """<p>Rédigé par une IA : relisez-le avant de le partager.</p></div>
 </div>"""),
     "Dialog": ("Overlays", 250, """A dialog asks one question: the platform's modal `<dialog>`, its title in the titles' face, the safe
@@ -300,11 +300,11 @@ card, no radio.
     <div class="engine-card" data-state="setup" data-where="online"><label><input type="radio" name="w"><span class="name">Service en ligne</span><span class="where">En ligne</span><span class="state chip neutral">À configurer</span></label><details><summary>Détails</summary></details></div>
   </fieldset>
   <fieldset class="engine-cards two" aria-label="Transcription">
-    <div class="engine-card" data-state="download" data-where="here"><label><input type="radio" name="t" checked><span class="name">Sur cet ordinateur</span><span class="default chip accent">Par défaut</span><span class="where">Rien ne quitte cet ordinateur.</span><span class="state chip neutral">À télécharger · 488 Mo</span></label><div class="model"><b>Whisper small</b></div></div>
+    <div class="engine-card" data-state="download" data-where="here"><label><input type="radio" name="t" checked><span class="name">Sur cet ordinateur</span><span class="default chip accent">Par défaut</span><span class="where">Rien de vos réunions ne part pour cette étape.</span><span class="state chip neutral">À télécharger · 488 Mo</span></label><div class="model"><b>Whisper small</b></div></div>
     <div class="engine-card" data-state="setup" data-where="online"><label><input type="radio" name="t"><span class="name">Service en ligne ou votre serveur</span><span class="where">Le son et le contexte de la réunion partent.</span><span class="state chip neutral">À configurer</span></label></div>
   </fieldset>
   <fieldset class="engine-cards two" aria-label="Voix">
-    <div class="engine-card" data-state="ready" data-where="here"><label><input type="radio" name="v" checked><span class="name">Sur cet ordinateur</span><span class="default chip accent">Par défaut</span><span class="where">Rien ne quitte cet ordinateur.</span><span class="state chip success">Prêt</span></label><div class="model"><b>3D-Speaker CAM++</b></div></div>
+    <div class="engine-card" data-state="ready" data-where="here"><label><input type="radio" name="v" checked><span class="name">Sur cet ordinateur</span><span class="default chip accent">Par défaut</span><span class="where">Rien de vos réunions ne part pour cette étape.</span><span class="state chip success">Prêt</span></label><div class="model"><b>3D-Speaker CAM++</b></div></div>
     <div class="engine-card" data-state="setup" data-where="online"><label><input type="radio" name="v"><span class="name">Service en ligne ou votre serveur</span><span class="where">Seul le son de l’appel part, jamais celui de votre micro.</span><span class="state chip neutral">À configurer</span></label></div>
   </fieldset>
 </div>"""),
@@ -322,7 +322,7 @@ with its tone class. 24 px high.
 a sentence. Chosen, it is edged in the accent on the tint. The radios give the group and the arrow keys.
 """, """<div style="padding:16px;background:var(--color-canvas)">
   <div class="option-cards" role="radiogroup" aria-label="Moteur de rédaction">
-    <label class="option-card"><input type="radio" name="o" checked><span class="tile">""" + DRIVE + """</span><span><span class="title">Sur cet ordinateur</span><span class="says">Rien ne quitte cet ordinateur.</span></span></label>
+    <label class="option-card"><input type="radio" name="o" checked><span class="tile">""" + DRIVE + """</span><span><span class="title">Sur cet ordinateur</span><span class="says">Rien de vos réunions ne part pour cette étape.</span></span></label>
     <label class="option-card"><input type="radio" name="o"><span class="tile">""" + GLOBE + """</span><span><span class="title">En ligne</span><span class="says">Le texte et le contexte partent.</span></span></label>
   </div>
 </div>"""),

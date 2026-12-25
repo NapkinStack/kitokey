@@ -313,7 +313,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
             # The first run, opened again from Settings (D227): its words in the language chosen.
             browser.execute_script("location.hash = '#/welcome/again'")
             asking = "return document.getElementById('welcome-heading')?.textContent"
-            asked_in = wait_for(browser, lambda b: b.execute_script(asking) == "Everything stays on this computer.", 5)
+            asked_in = wait_for(browser, lambda b: b.execute_script(asking) == "Your meetings stay on this computer.", 5)
             check("the first run speaks it", asked_in, browser.execute_script(asking))
             browser.execute_script("location.hash = '#/'")
         # A service hears from now on, one on this computer: agreed, no key (D43).
