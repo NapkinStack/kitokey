@@ -117,7 +117,10 @@ on.
 4. **Modules** — name each deliverable's module; a spike run outside the code — a sign-up
    form, interviews, a measure whose product is a record and not shipped code, even about one
    module — has none (`module: null`): no merge carries it, so `nstack deliver` has nothing to read. Propose a new module only against the tree of
-   `.nstack/handbook/02-modules.md` §3: one module is often enough to start.
+   `.nstack/handbook/02-modules.md` §3: one module is often enough to start. The cycle file says
+   what is delivered and where, never who takes a deliverable: that is a hold, taken with
+   `nstack claim` and changed at each hand-over (`.nstack/handbook/project.md`, *Who holds a
+   deliverable*); a name written here is stale by the first one.
 5. **Appetite** — ask the decider how many weeks they **want** to spend, not how long it
    will take — in days for a cycle shorter than a week, such as an engagement whose date an outside
    party sets (`appetite_days`), never rounded up to a week nobody agreed to. When the deliverables
@@ -166,7 +169,8 @@ from then on the plan check refuses an accepted charter over a form left as it c
   swapping a deliverable out, adding one they judge fits what is left of the appetite —
   the end date does not move — or closing the cycle early. An added deliverable takes its
   criteria like the others, and its section says on whose word and on what it entered.
-  A deliverable a closed cycle deferred comes back the same way, under its id. `nstack deliver`
+  A deliverable a closed cycle deferred comes back the same way, under its id and its title
+  (under another title, the board takes it for other work and shows neither). `nstack deliver`
   counts the merges that name it — a title opening `D<n> —`, `D<n>:` or `D<n> <scope>:`, or ending `(D<n>)`, a part
   letter allowed after the id (`D<n>a —`, `(D<n>b)`), or a part marked after it (`D<n> 3c —`, `D<n>-1:`,
   `D<n> (a) —`, one letter, `D<n> (1/2) —`, `(D<n> 2)`), or a `Deliverable: D<n>` line — the id alone; a scope before the id (`shell D<n>:`) is not read, and such a merge is named with `nstack deliver D<n> --merged <commit>`; one merged before the cycle started — on its start day, before the commit that accepted it (`.nstack/handbook/project.md`) — is carried over, and only a person's
