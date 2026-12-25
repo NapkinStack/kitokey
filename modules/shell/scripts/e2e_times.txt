@@ -82,6 +82,7 @@ models_left 13.3
 voices_by_a_service 50.9
 voices_service_chosen 12.9
 voices_told_again 36.1
+voices_names_proposed 64.8
 waveform_drawn 14.8
 waveform_at_first_opening 7.0
 settings_version 1.3

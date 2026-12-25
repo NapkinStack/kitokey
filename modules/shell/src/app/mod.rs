@@ -14,6 +14,7 @@ pub(crate) mod settings;
 pub(crate) mod transcripts;
 pub(crate) mod tray;
 pub(crate) mod voices_service;
+pub(crate) mod voices_step;
 pub(crate) mod windows;
 pub(crate) mod writing;
 
@@ -29,5 +30,6 @@ pub(crate) use services::*;
 pub(crate) use settings::*;
 pub(crate) use transcripts::*;
 pub(crate) use tray::*;
+pub(crate) use voices_step::*;
 pub(crate) use windows::*;
 pub(crate) use writing::*;
