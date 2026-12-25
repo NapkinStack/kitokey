@@ -4,7 +4,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
-    io,
+    fs, io,
     path::{Path, PathBuf},
     process::Stdio,
     sync::{
@@ -19,7 +19,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    beside,
     cancel::Cancel,
     speakers, summarising, telling, transcription,
     voices::{self, Refused},
@@ -51,12 +50,21 @@ struct Kept {
     aside: BTreeSet<String>,
 }
 
+fn all(file: &Path) -> BTreeMap<String, Kept> {
+    fs::read_to_string(file)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+fn meeting(folder: &Path) -> String {
+    folder.file_name().unwrap_or_default().to_string_lossy().into_owned()
+}
+
 /// What is kept for the meeting's voices as they stand; none of other voices.
 fn kept(file: &Path, folder: &Path) -> Option<Kept> {
     let told = telling::told_at(folder)?;
-    beside::read::<Kept>(file)
-        .remove(&beside::meeting(folder))
-        .filter(|kept| kept.told == told)
+    all(file).remove(&meeting(folder)).filter(|kept| kept.told == told)
 }
 
 fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -69,19 +77,21 @@ fn change(file: &Path, folder: &Path, make: impl FnOnce(&mut Kept) -> io::Result
     static ONE: Mutex<()> = Mutex::new(());
     let _one = held(&ONE);
     let told = telling::told_at(folder).ok_or_else(|| io::Error::other("the meeting's voices are not told"))?;
-    let mut all = beside::read::<Kept>(file);
-    let mut kept = all
-        .remove(&beside::meeting(folder))
-        .filter(|kept| kept.told == told)
-        .unwrap_or(Kept {
-            told,
-            voices: None,
-            aside: BTreeSet::new(),
-        });
+    let mut all = all(file);
+    let mut kept = all.remove(&meeting(folder)).filter(|kept| kept.told == told).unwrap_or(Kept {
+        told,
+        voices: None,
+        aside: BTreeSet::new(),
+    });
     make(&mut kept)?;
     all.retain(|name, _| folder.with_file_name(name).is_dir());
-    all.insert(beside::meeting(folder), kept);
-    beside::write(file, &all)
+    all.insert(meeting(folder), kept);
+    if let Some(parent) = file.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let beside = file.with_extension("json.part");
+    fs::write(&beside, serde_json::to_string_pretty(&all).map_err(io::Error::other)?)?;
+    fs::rename(&beside, file)
 }
 
 /// The meeting's voices were just told: their names are to be looked for. Never said of voices told before Kitokey
@@ -198,7 +208,7 @@ pub fn wanted(file: &Path, folder: &Path) -> bool {
 
 /// The meetings whose names are to be looked for, the oldest first.
 pub fn all_wanted(file: &Path, meetings: &Path) -> Vec<PathBuf> {
-    let folders = beside::read::<Kept>(file).into_keys().map(|name| meetings.join(name));
+    let folders = all(file).into_keys().map(|name| meetings.join(name));
     folders.filter(|folder| wanted(file, folder)).collect()
 }
 

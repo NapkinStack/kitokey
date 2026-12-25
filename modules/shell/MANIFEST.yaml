@@ -500,6 +500,10 @@ evidence:
     - pattern: '"message":"shell\.voices_test_failed"'
       level: warning
       scenario: EI
+    # The window's EO: a model whose answer is not names, asked for a meeting's voices; the page says it (D255).
+    - pattern: '^(?=.*"message":"shell\.names_not_proposed")(?=.*"detail":"the model''s answer is not names")'
+      level: warning
+      scenario: EO
 
 docs:
   readme: README.md

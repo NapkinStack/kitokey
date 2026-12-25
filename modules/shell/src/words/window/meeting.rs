@@ -121,6 +121,44 @@ pub struct Window {
     /// Shows: in the place of `voices_off`, « Fermer » alone under it. When: only the user speaks. At most: two lines.
     /// Placeholders: none.
     pub voices_alone: &'static str,
+    /// D255, the names proposed for the voices of the call. Shows: a meeting's page, in the place of `voices_asked`, over a row a
+    /// voice. When: a name was read. At most: one line. Placeholders: none.
+    pub names_title: &'static str,
+    /// Shows: under `names_title`. When: with it. At most: two lines. Placeholders: none.
+    pub names_hint: &'static str,
+    /// Shows: in the place of `names_title`, alone. When: the voices are told and their names looked for. At most: two
+    /// lines. Placeholders: none.
+    pub names_searching: &'static str,
+    /// Shows: the same. When: the transcript names nobody. At most: three lines. Placeholders: none.
+    pub names_nobody: &'static str,
+    /// Shows: the same, beside `try_again`. When: the search failed. At most: two lines. Placeholders: none.
+    pub names_failed: &'static str,
+    /// Shows: the same, beside `names_see`. When: names were found while the page said they were looked for; one, then
+    /// several. At most: two lines. Placeholders: {} in the second, their number.
+    pub names_heard: [&'static str; 2],
+    /// Shows: the button beside `names_heard`. When: with it. At most: 12 characters. Placeholders: none.
+    pub names_see: &'static str,
+    /// Shows: a voice's row, under its name. When: always; one line, then several. At most: 18 characters.
+    /// Placeholders: {} how many lines it says.
+    pub names_lines: [&'static str; 2],
+    /// Shows: a voice's row, the button that gives it the name. When: a name is in its field. At most: 40 characters.
+    /// Placeholders: {} the name.
+    pub names_is: &'static str,
+    /// Shows: the same, held. When: its field is empty. At most: 12 characters. Placeholders: none.
+    pub names_is_none: &'static str,
+    /// Shows: the name of the button that sets it aside. When: with `names_is`. At most: 30 characters. Placeholders: none.
+    pub names_drop: &'static str,
+    /// Shows: in the place of the field and its buttons, beside `undo`. When: it was set aside. At most: 24 characters.
+    /// Placeholders: none.
+    pub names_dropped: &'static str,
+    /// Shows: nowhere; the field's name, for a screen reader. When: always. At most: no limit. Placeholders: {} the voice.
+    pub names_field: &'static str,
+    /// Shows: nowhere; the name of `undo` in a row, for a screen reader. When: it was answered. At most: no limit.
+    /// Placeholders: {} the voice.
+    pub names_undo_for: &'static str,
+    /// Shows: a voice's row, in the place of its line. When: no name was read for it. At most: two lines.
+    /// Placeholders: none.
+    pub names_unheard: &'static str,
     /// Shows: a meeting's page, in its who-spoke area (#1116). When: the meeting has no transcript yet. At most:
     /// one line. Placeholders: none.
     pub who_spoke_later: &'static str,
@@ -346,6 +384,21 @@ pub fn window(language: Language) -> Window {
             voices_off_do: "Open Settings",
             voices_old: "This transcript comes from an older version of Kitokey. Write it again first, the voices will follow.",
             voices_alone: "Nobody but you speaks in this meeting.",
+            names_title: "Who was talking to you?",
+            names_hint: "First names heard in the meeting. Nothing is written until you agree.",
+            names_searching: "Kitokey is looking for their names in the transcript.",
+            names_nobody: "No name is said clearly. Name a voice from one of its lines, in the transcript.",
+            names_failed: "The search for names didn’t finish.",
+            names_heard: ["1 name heard in the meeting.", "{} names heard in the meeting."],
+            names_see: "Review",
+            names_lines: ["{} line", "{} lines"],
+            names_is: "It’s {}",
+            names_is_none: "It’s",
+            names_drop: "Dismiss this name",
+            names_dropped: "Name dismissed",
+            names_field: "Name of voice {}",
+            names_undo_for: "Undo for voice {}",
+            names_unheard: "No name said clearly. Name it from one of its lines.",
             who_spoke_later: "Who spoke when appears once it is transcribed.",
             settings: "Settings",
             send_open: "Send…",
@@ -457,6 +510,21 @@ pub fn window(language: Language) -> Window {
             voices_off_do: "Ouvrir les Réglages",
             voices_old: "Cette transcription vient d’une ancienne version de Kitokey. Refaites-la d’abord, les voix suivront.",
             voices_alone: "Personne d’autre que vous ne parle dans cette réunion.",
+            names_title: "Qui vous parlait\u{202f}?",
+            names_hint: "Des prénoms entendus dans la réunion. Rien n’est écrit sans votre accord.",
+            names_searching: "Kitokey cherche leurs prénoms dans la transcription.",
+            names_nobody: "Aucun prénom n’est dit clairement. Nommez une voix depuis l’une de ses lignes, dans la transcription.",
+            names_failed: "La recherche des prénoms n’a pas abouti.",
+            names_heard: ["1 prénom entendu dans la réunion.", "{} prénoms entendus dans la réunion."],
+            names_see: "Voir",
+            names_lines: ["{} ligne", "{} lignes"],
+            names_is: "C’est {}",
+            names_is_none: "C’est",
+            names_drop: "Écarter ce prénom",
+            names_dropped: "Prénom écarté",
+            names_field: "Prénom de la voix {}",
+            names_undo_for: "Annuler pour la voix {}",
+            names_unheard: "Pas de prénom dit clairement. Nommez-la depuis l’une de ses lignes.",
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",
             settings: "Réglages",
             send_open: "Envoyer…",

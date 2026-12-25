@@ -266,10 +266,7 @@ fn an_answer_on_voices_told_again_since_is_refused_and_changes_nothing() {
     // No voices at all any more: refused too.
     fs::remove_file(folder.join("voices.json")).unwrap();
     assert_eq!(names::give(&folder, TOLD_AGAIN, 2.0, "Claire", WHEN), Err(Refused::Changed));
-    assert_eq!(
-        names::set_aside(&file, &folder, TOLD_AGAIN, "remote/1", true),
-        Err(Refused::Changed)
-    );
+    assert_eq!(names::set_aside(&file, &folder, TOLD_AGAIN, "remote/1", true), Err(Refused::Changed));
 }
 
 #[test]
