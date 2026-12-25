@@ -24,8 +24,6 @@ pub enum Refused {
     Name,
     /// A meeting before `session-audio/v3`, which holds no names.
     NotOffered,
-    /// The voices were told again, or named otherwise, since the page showed them (D255).
-    Changed,
     /// The file could not be read or written.
     File(String),
 }
@@ -73,17 +71,6 @@ impl Lines {
         if let Some(value) = self.parsed[at].as_mut() {
             value["voice"] = voice;
             value["given"] = Value::String(given.to_string());
-            self.raw[at] = format!("{value}\n");
-        }
-    }
-
-    /// Segment `at` given no voice any more, every other field as it was.
-    fn unset(&mut self, at: usize) {
-        if let Some(value) = self.parsed[at].as_mut() {
-            value["voice"] = Value::Null;
-            if let Some(segment) = value.as_object_mut() {
-                segment.remove("given");
-            }
             self.raw[at] = format!("{value}\n");
         }
     }
@@ -189,38 +176,6 @@ pub fn voice_named(folder: &Path, track: &str, start: f64, name: &str, when: &st
             lines.write(&folder.join(TRANSCRIPT))
         }
     }
-}
-
-/// `name`, given at `when` to the voice the step told as `voice`, taken back (D255): its lines given then are the step's
-/// again, and a label no line has any more loses its name. Lines the person gave otherwise stay theirs, and a voice they
-/// named otherwise since is left as it is.
-pub fn voice_unnamed(folder: &Path, track: &str, voice: &str, name: &str, when: &str) -> Result<(), Refused> {
-    let mut lines = Lines::read(&folder.join(TRANSCRIPT))?;
-    let read = telling::Read::of(folder);
-    let told = |segment: &Value| segment["start"].as_f64().and_then(|start| read.told(track, start)) == Some(voice);
-    let named: Vec<(usize, Value)> = lines
-        .segments()
-        .filter(|(_, segment)| track_of(segment) == track && segment["given"] == when && told(segment))
-        .map(|(at, segment)| (at, segment["voice"].clone()))
-        .collect();
-    let Some(label) = named.first().map(|(_, label)| label.clone()) else {
-        return Err(Refused::NoSuchLine);
-    };
-    let key = format!("{track}/{}", label.as_str().unwrap_or_default());
-    if speakers::voices(folder).get(&key).map(String::as_str) != Some(name) {
-        return Err(Refused::Changed);
-    }
-    for (at, _) in named {
-        lines.unset(at);
-    }
-    lines.write(&folder.join(TRANSCRIPT))?;
-    let kept = lines
-        .segments()
-        .any(|(_, segment)| track_of(segment) == track && segment["voice"] == label);
-    if kept {
-        return Ok(());
-    }
-    speakers::voice_forgotten(folder, &key).map_err(file_error)
 }
 
 /// A segment a person gave a voice: its track, stretch, voice and when.

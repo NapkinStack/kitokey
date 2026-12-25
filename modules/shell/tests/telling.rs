@@ -336,8 +336,6 @@ fn a_voice_is_read_given_first_then_from_voices_json_of_the_same_transcript_then
     assert_eq!(read.voice("remote", 6.0).as_deref(), Some("#Léa"));
     assert_eq!(read.voice("local", 3.4), None);
     assert_eq!(read.voice("remote", 1.0), None);
-    // What the step told stays read under the person's word, on its own track alone.
-    assert_eq!((read.told("remote", 6.0), read.told("local", 6.0)), (Some("2"), None));
     // Told on another transcript: not read.
     fs::write(folder.join(telling::FILE), told("2026-12-14T09:00:00+01:00")).unwrap();
     let read = telling::Read::of(&folder);
@@ -346,29 +344,6 @@ fn a_voice_is_read_given_first_then_from_voices_json_of_the_same_transcript_then
     // A file that does not read is no voice, never a failure.
     fs::write(folder.join(telling::FILE), "{").unwrap();
     assert_eq!(telling::Read::of(&folder).voice("remote", 0.0), None);
-}
-
-/// `transcript/v1`: a voice given `null` is one the person says is not known; the step's never takes its place.
-#[test]
-fn a_voice_the_person_says_is_not_known_is_never_read_from_voices_json() {
-    let root = tempfile::tempdir().unwrap();
-    let folder = meeting(root.path(), Some(MADE));
-    let transcript = folder.join("transcript.jsonl");
-    let text = fs::read_to_string(&transcript).unwrap();
-    let unknown = text.replace("\"#Léa\"", "null");
-    assert_ne!(unknown, text);
-    fs::write(&transcript, unknown).unwrap();
-    let told = format!(
-        r#"{{"contract":"voices/v1","hint":2,"aligned_on":"{MADE}","engine":"e","model":"m","made":"{MADE}","told":[{{"track":"remote","start":0.0,"voice":"1"}},{{"track":"remote","start":6.0,"voice":"2"}}]}}"#
-    );
-    fs::write(folder.join(telling::FILE), told).unwrap();
-    let read = telling::Read::of(&folder);
-    assert_eq!(read.voice("remote", 0.0).as_deref(), Some("1"));
-    assert_eq!(read.voice("remote", 6.0), None);
-    let kitokey_shell::meeting::Read::Present(shown) = telling::shown(&folder) else {
-        panic!("the transcript is read");
-    };
-    assert_eq!(shown.segments[2].voice, None);
 }
 
 #[test]

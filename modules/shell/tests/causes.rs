@@ -103,18 +103,3 @@ fn minutes_not_made_say_their_cause_and_its_gesture_when_the_program_named_one()
         );
     }
 }
-
-#[test]
-fn settings_refused_say_where_a_model_computed_online_is_chosen() {
-    // A model named without its service's address is refused as settings: the sentence says the way out.
-    for (language, way_out) in [
-        (Language::English, "A model computed online is chosen with its service’s address."),
-        (
-            Language::French,
-            "Un modèle calculé en ligne se choisit avec l’adresse de son service.",
-        ),
-    ] {
-        let sentence = words::cause(Cause::Settings, language);
-        assert!(sentence.ends_with(way_out), "{sentence}");
-    }
-}

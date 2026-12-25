@@ -38,8 +38,6 @@ pub enum Failure {
     Busy,
     NotComplete,
     MeetingFile,
-    /// A name answered on voices told again, or named otherwise, since the page showed them (D255).
-    VoicesChanged,
     Trash(Refusal),
     Confidential,
     NoneChosen,
@@ -99,8 +97,6 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::MeetingFile, French) => {
             "impossible d’écrire dans son dossier. Vérifiez l’espace disque et vos droits sur ce dossier, puis réessayez."
         }
-        (Failure::VoicesChanged, English) => "its voices have changed since. Check the names shown, then try again.",
-        (Failure::VoicesChanged, French) => "ses voix ont changé depuis. Vérifiez les prénoms affichés, puis réessayez.",
         (Failure::Confidential, English) => "this meeting is confidential, so nothing is sent.",
         (Failure::Confidential, French) => "cette réunion est confidentielle\u{a0}: rien n’est envoyé.",
         (Failure::NoneChosen, English) => "no model chosen. Choose one in Settings, then try again.",
@@ -473,12 +469,8 @@ pub fn cause(cause: Cause, language: Language) -> &'static str {
         (Cause::TranscriptUnusable, French) => "La transcription est illisible. Refaites-la d’abord.",
         (Cause::NoSpeech, English) => "No speech in the transcript, so nothing to summarize. Check the recording.",
         (Cause::NoSpeech, French) => "Aucune parole dans la transcription\u{a0}: rien à résumer. Vérifiez l’enregistrement.",
-        (Cause::Settings, English) => {
-            "The service’s address, model or key isn’t valid. Fix them in Settings. A model computed online is chosen with its service’s address."
-        }
-        (Cause::Settings, French) => {
-            "L’adresse, le modèle ou la clé du service ne sont pas valides. Corrigez-les dans les Réglages. Un modèle calculé en ligne se choisit avec l’adresse de son service."
-        }
+        (Cause::Settings, English) => "The service’s address, model or key isn’t valid. Fix them in Settings.",
+        (Cause::Settings, French) => "L’adresse, le modèle ou la clé du service ne sont pas valides. Corrigez-les dans les Réglages.",
         (Cause::Unwritable, English) => "Couldn’t save the summary in the meeting’s folder. Free up space or check the folder.",
         (Cause::Unwritable, French) => {
             "Impossible d’enregistrer le compte rendu dans le dossier de la réunion. Libérez de l’espace ou vérifiez le dossier."

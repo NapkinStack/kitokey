@@ -132,18 +132,6 @@ pub fn voices(folder: &Path) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// A voice's name removed, whatever else the file holds kept; no name left, no `voices`.
-pub fn voice_forgotten(folder: &Path, key: &str) -> io::Result<()> {
-    let mut object = object_of(folder).unwrap_or_default();
-    if let Some(voices) = object.get_mut("voices").and_then(Value::as_object_mut) {
-        voices.remove(key);
-        if voices.is_empty() {
-            object.remove("voices");
-        }
-    }
-    save(folder, object)
-}
-
 /// A voice's name written, keyed `<track>/<voice>`, whatever else the file holds kept. The caller has trimmed it
 /// and checked the contract allows it.
 pub fn voice_written(folder: &Path, key: &str, name: &str) -> io::Result<()> {

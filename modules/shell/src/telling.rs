@@ -262,13 +262,6 @@ pub fn told(folder: &Path) -> bool {
     made.is_some() && kept_file(folder).is_some_and(|kept| kept.get("told").is_some() && kept["aligned_on"].as_str() == made.as_deref())
 }
 
-/// When the voices told on the transcript as it stands were made: they are known by it (D255); none told, none.
-pub fn told_at(folder: &Path) -> Option<String> {
-    told(folder)
-        .then(|| kept_file(folder)?["made"].as_str().map(str::to_string))
-        .flatten()
-}
-
 /// The number of voices kept for the meeting, given by the person.
 pub fn hint(folder: &Path) -> Option<u32> {
     kept_file(folder)?["hint"].as_u64().and_then(|hint| u32::try_from(hint).ok())
@@ -379,8 +372,7 @@ fn complete(folder: &Path) -> bool {
 
 /// A meeting's voices, read in `voices/v1`'s order.
 pub struct Read {
-    /// None: a voice the person says is not known (`transcript/v1`).
-    given: HashMap<(String, i64), Option<String>>,
+    given: HashMap<(String, i64), String>,
     told: HashMap<(String, i64), String>,
 }
 
@@ -396,8 +388,8 @@ impl Read {
         let given = segments
             .filter(|segment| segment.get("given").is_some_and(Value::is_string))
             .filter_map(|segment| {
-                let voice = segment["voice"].as_str().map(str::to_string);
-                Some(((track_of(segment).to_string(), at(segment["start"].as_f64()?)), voice))
+                let voice = segment["voice"].as_str()?;
+                Some(((track_of(segment).to_string(), at(segment["start"].as_f64()?)), voice.to_string()))
             })
             .collect();
         let made = made_of(&lines);
@@ -419,15 +411,7 @@ impl Read {
     /// step's, then none.
     pub fn voice(&self, track: &str, start: f64) -> Option<String> {
         let key = (track.to_string(), at(start));
-        match self.given.get(&key) {
-            Some(given) => given.clone(),
-            None => self.told.get(&key).cloned(),
-        }
-    }
-
-    /// The voice the step told of that segment, whoever named it since.
-    pub fn told(&self, track: &str, start: f64) -> Option<&str> {
-        self.told.get(&(track.to_string(), at(start))).map(String::as_str)
+        self.given.get(&key).or_else(|| self.told.get(&key)).cloned()
     }
 }
 
