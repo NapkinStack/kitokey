@@ -18,9 +18,9 @@ async function redoVoices(session, words) {
   const name = nameOf(session);
   // Read as it is pressed: the number answered and the meeting said confidential since the page was drawn count.
   pageRefused("");
-  let now, shown;
+  let now, shown, offered;
   try {
-    [now, shown] = await Promise.all([invoke("opened", { name }), invoke("settings_shown")]);
+    [now, shown, offered] = await Promise.all([invoke("opened", { name }), invoke("settings_shown"), invoke("models_offered", { name })]);
   } catch (why) {
     return pageRefused(sentenceOf(String(why)));
   }
@@ -116,6 +116,11 @@ async function redoVoices(session, words) {
     engineName.id = "redo-voices-engine-title";
     const { name: model, here } = shown.voices_model;
     const service = shown.voices_service;
+    // The online card's: the one just added, the one this meeting's voices are told by, Settings', else the last kept (D250).
+    const keeps = keptFor(offered, "voices");
+    const its = now.confidential.voices_service;
+    const kept = (added && keeps.at(-1)) || keeps.find((one) => one.address === its?.kept) || (service ? null : keeps.at(-1)) || null;
+    const by = kept ?? service;
     const add = guidedButton("redo-voices-add", words.place_add_service, false);
     add.classList.add("small");
     add.addEventListener("click", () => {
@@ -124,10 +129,10 @@ async function redoVoices(session, words) {
     });
     // A confidential meeting's voices are told here alone (D60).
     const online = now.confidential.on ? { says: words.place_confidential, locked: true }
-      : service ? { state: "ready", model: modelSaid(service.model), leaves: !isHere(keyHost(service.address)) }
+      : by ? { state: "ready", model: modelSaid(by.model), more: kept && add, leaves: !isHere(keyHost(by.address)) }
       : { state: "setup", button: add, locked: true };
     const [cards, , onlineRadio] = placeCards({ job: "redo-voices", path: "redo-voices-engine", words, locked: false,
-      way: now.confidential.voices_service || (added && service && !now.confidential.on) ? "online" : "here", usual: service ? "online" : "here",
+      way: its || (added && by && !now.confidential.on) ? "online" : "here", usual: service ? "online" : "here",
       here: { state: here ? "ready" : "download", model }, online });
     engine.append(engineName, cards);
 
@@ -149,9 +154,13 @@ async function redoVoices(session, words) {
         return exact.focus();
       }
       refused("");
+      const asked = onlineRadio.checked ? kept : null;
+      // A service kept, not agreed to for this meeting: sent to it once its own warning is accepted (D250).
+      const asks = asked !== null && !asked.agreed;
+      if (asks && !(await voicesWarned(shown, words, asked.address, words.redo_warn_accept))) return;
       go.disabled = cancel.disabled = true;
       try {
-        await invoke("voices_given", { name, hint, here: !onlineRadio.checked });
+        await invoke("voices_given", { name, hint, here: !onlineRadio.checked, kept: asked?.address ?? null, agreed: asks });
       } catch (why) {
         refused(fill(words.redo_not_done, why));
         go.disabled = cancel.disabled = false;

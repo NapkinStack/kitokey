@@ -9,6 +9,7 @@ use crate::{
     meeting_models::{Hearing, Models, Step},
     providers,
     settings::{Engine, Settings},
+    telling,
     transcription::{self, Refused},
 };
 
@@ -28,6 +29,7 @@ pub fn account(step: Step, host: &str) -> String {
     match step {
         Step::Transcription => transcription::key_account(host),
         Step::Minutes => host.to_string(),
+        Step::Voices => telling::key_account(host),
     }
 }
 
@@ -38,6 +40,7 @@ pub fn keep(kept: &mut Vec<Kept>, step: Step, provider: &str, model: &str, agree
     let (host, _) = match step {
         Step::Transcription => transcription::service_named(provider, model, agreed),
         Step::Minutes => transcription::named_service(provider, model, agreed),
+        Step::Voices => telling::service_named(provider, model, agreed),
     }?;
     let address = provider.trim();
     let before = kept.iter().position(|one| one.step == step && one.address == address);
@@ -123,6 +126,7 @@ fn key_stays(settings: &Settings, step: Step, address: &str) -> bool {
     let named = match step {
         Step::Transcription => &settings.transcription_provider,
         Step::Minutes => &settings.minutes_provider,
+        Step::Voices => &settings.voices_provider,
     };
     let host = providers::host(address);
     let others = settings
@@ -148,6 +152,7 @@ pub fn listed(settings: &Settings) -> Vec<Listed> {
     let used = |one: &Kept| match one.step {
         Step::Transcription => settings.engine == Engine::Service && settings.transcription_provider.as_ref() == Some(&one.address),
         Step::Minutes => settings.minutes_provider.as_ref() == Some(&one.address),
+        Step::Voices => settings.voices_provider.as_ref() == Some(&one.address),
     };
     let kept = settings.meeting_services.iter().filter(|one| !used(one));
     kept.map(|one| Listed {

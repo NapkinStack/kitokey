@@ -10,6 +10,7 @@ use kitokey_shell::{
     providers,
     services_kept::{self, Kept},
     settings::{self, Engine, Settings},
+    telling,
     transcription::{Hearer, Refused, key_account},
 };
 
@@ -245,9 +246,57 @@ fn it_is_read_back_from_the_settings_file_which_never_holds_its_key() {
         services_kept::account(Step::Transcription, "hears.example"),
         key_account("hears.example")
     );
+    assert_eq!(
+        services_kept::account(Step::Voices, "tells.example"),
+        telling::key_account("tells.example")
+    );
     settings.meeting_services.clear();
     settings::write(&path, &settings).unwrap();
     assert!(!fs::read_to_string(&path).unwrap().contains("meeting_services"));
+}
+
+/// D254: a service kept to tell the voices is kept, read back, listed and forgotten as the other steps' are.
+#[test]
+fn a_service_that_tells_the_voices_is_kept_beside_settings_own() {
+    let _keyring = KEYRING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    keyring_core::set_default_store(keyring_core::mock::Store::new().unwrap());
+    let tells = "https://tells.example/v1";
+    let mut settings = Settings::default();
+    let services = &mut settings.meeting_services;
+    assert_eq!(
+        services_kept::keep(services, Step::Voices, tells, "m", false),
+        Err(Refused::NotAgreed("tells.example".into()))
+    );
+    // As one named in Settings to tell them: in https, but on this computer.
+    assert_eq!(
+        services_kept::keep(services, Step::Voices, "http://tells.example/v1", "m", true),
+        Err(Refused::Address)
+    );
+    assert_eq!(*services, vec![]);
+    services_kept::keep(services, Step::Voices, tells, "m", true).unwrap();
+    services_kept::agree(services, Step::Voices, tells, "mine");
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settings.toml");
+    settings::write(&path, &settings).unwrap();
+    assert_eq!(settings::read(&path).unwrap(), settings);
+    assert!(
+        !fs::read_to_string(&path).unwrap().contains("voices_"),
+        "Settings' own choice is written"
+    );
+    let lines = |settings: &Settings| -> Vec<bool> { services_kept::listed(settings).iter().map(|one| one.key_stays).collect() };
+    assert_eq!(lines(&settings), [false]);
+    // Settings' own now: its card shows it, and its key is theirs too.
+    let named = Settings {
+        voices_provider: Some(tells.into()),
+        ..settings.clone()
+    };
+    assert!(lines(&named).is_empty());
+    for (mut settings, left) in [(named, Some("sk")), (settings, None)] {
+        keys::keep(&telling::key_account("tells.example"), "sk").unwrap();
+        services_kept::forget(&mut settings, Step::Voices, tells).unwrap();
+        assert_eq!(settings.meeting_services, vec![]);
+        assert_eq!(keys::key(&telling::key_account("tells.example")).unwrap().as_deref(), left);
+    }
 }
 
 #[test]

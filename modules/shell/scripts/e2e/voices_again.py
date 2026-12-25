@@ -1,23 +1,26 @@
 """The window's e2e: a meeting's voices told again from its page, and why they cannot be (D254)."""
 from __future__ import annotations
 import datetime as dt
+import http.server
 import json
+import threading
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, layout_audit, shot_themed
-from e2e.page import REDO_DIALOG, press, redo_closed, show_tab
+from e2e.page import REDO_DIALOG, press, redo_closed, redo_warned, show_tab, typed
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, playable, session, wait_for
 
 HOST = "voices.example"
 MADE = "2026-12-04T10:30:00+01:00"
-# kitokey-voices played here: the call's lines told in turn as many voices as the number kept; each run is kept beside it.
+# kitokey-voices played here: the call's lines told in turn as many voices as the number kept; each run is kept beside it, and
+# one told by a service sends it the meeting's name with its key, where STANDIN says it is.
 TELLER, RUNS = WORK / "kitokey-voices-again", WORK / "voices-again-runs.jsonl"
 TELLER.write_text(
     f"""#!/usr/bin/env python3
-import json, sys
+import json, os, sys, urllib.request
 from pathlib import Path
 if sys.argv[1] == "--test":
     sys.exit(0)
@@ -25,6 +28,9 @@ folder, online = Path(sys.argv[1]), "--provider" in sys.argv
 kept = json.loads((folder / "voices.json").read_text())
 with open(Path(sys.argv[0]).parent / "{RUNS.name}", "a") as runs:
     runs.write(json.dumps([folder.name, kept["hint"], online]) + "\\n")
+if online and "STANDIN" in os.environ:
+    urllib.request.urlopen(urllib.request.Request(os.environ["STANDIN"] + "/" + folder.name, data=b"",
+        headers={{"authorization": os.environ.get("KITOKEY_PROVIDER_KEY", "none")}})).read()
 lines = [json.loads(line) for line in (folder / "transcript.jsonl").read_text().splitlines()]
 starts = [line["start"] for line in lines if line.get("track") == "remote"]
 told = [{{"track": "remote", "start": start, "voice": str(at % kept["hint"] + 1)}} for at, start in enumerate(starts)]
@@ -43,15 +49,17 @@ def voices_told_again(now: dt.datetime) -> None:
     transcript of an older version, the step off in Settings —, the same button says which in one sentence, and the
     button that settles it when one can. A service chosen in Settings is the card chosen; « Sur cet ordinateur » is
     for this meeting alone. No number given yet, the button does nothing; « 1 » says there is nothing to tell apart; with
-    no service, the online card leads to Settings, and a service saved there comes back to the dialog, chosen; a confidential meeting has it locked; refused, the dialog says why and
-    can be pressed again. Axe in French light and English dark, the layout audit (D157)."""
+    no service, the online card leads to Settings; a service added there is for this meeting alone, as D250's are: its warning
+    read first, declined it leaves nothing, accepted the dialog is back with it chosen, Settings' own choice as it was and
+    the next meeting told here; a confidential meeting has it locked. Refused, the dialog says why and can be pressed again. Axe in French light and English dark, the layout audit (D157)."""
     print("EN. the voices told again from the meeting's page, or the one reason why not (D254)")
     meetings, data = WORK / "voices-again", WORK / "data-voices-again"
-    told, old, alone, fresh = ("2026-12-04_10-00", "2026-12-04_11-00", "2026-12-04_12-00", "2026-12-04_13-00")
+    told, old, alone, fresh, following = (f"2026-12-04_{hour}-00" for hour in range(10, 15))
     for at, (name, tracks, dated) in enumerate(((told, ("local", "remote", "remote", "remote"), True), (old, ("local", "remote"), False),
-                                                (alone, ("local", "local"), True), (fresh, ("local", "remote", "remote"), True))):
+                                                (alone, ("local", "local"), True), (fresh, ("local", "remote", "remote"), True),
+                                                (following, ("local", "remote", "remote"), True))):
         folder = meetings / name
-        session(folder, now - dt.timedelta(hours=4 - at), 1, {}, form="v3")
+        session(folder, now - dt.timedelta(hours=5 - at), 1, {}, form="v3")
         playable(folder)
         segments = [{"type": "segment", "speaker": "others" if track == "remote" else "me", "track": track, "voice": None,
                      "start": 1.0 * index, "end": index + 0.8, "text": f"Phrase {index + 1}."} for index, track in enumerate(tracks)]
@@ -115,10 +123,26 @@ def voices_told_again(now: dt.datetime) -> None:
         layout_audit(browser, f"EN {what}")
         shot_themed(browser, name, theme)
 
+    received: list[tuple[str, str]] = []
+
+    class Service(http.server.BaseHTTPRequestHandler):
+        """The service: the meetings the stand-in sends it, and the key it came with."""
+        def do_POST(self):
+            received.append((self.path.strip("/"), self.headers["authorization"]))
+            self.send_response(200)
+            self.send_header("content-length", "0")
+            self.end_headers()
+
+        def log_message(self, *_):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     RUNS.unlink(missing_ok=True)
     window = Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n')
     # Settings' form asks its list of models at once: of nobody, nothing answers there.
-    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=str(TELLER), KITOKEY_TELLING="http://127.0.0.1:9/v1")
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=str(TELLER), KITOKEY_TELLING="http://127.0.0.1:9/v1",
+                      STANDIN=f"http://127.0.0.1:{server.server_port}")
     with window as browser:
         page(browser, told)
         before = browser.execute_script(whos)
@@ -216,18 +240,78 @@ def voices_told_again(now: dt.datetime) -> None:
         check("« Ajouter un service… » opens Settings on the voices' service", there and redo_closed(browser), browser.execute_script("return location.hash"))
         there = wait_for(browser, lambda b: b.execute_script(focused) == "voices-service", 5)
         check("the focus is on its form's first field", there, browser.execute_script(focused))
+        # Its service, for this meeting alone (D250): the warning declined, then accepted.
+        key, choice = "sk-one-voices", lambda: window.file.read_text().partition("[[meeting_services]]")[0].rstrip()
+        before = window.file.read_text().rstrip()
+        got = browser.execute_script("const f = document.getElementById('voices-service');"
+                                     " return document.getElementById(f?.getAttribute('aria-describedby') ?? '')?.textContent ?? null")
+        check("the form says whom the service is for: this meeting alone",
+              got == "Ce service sert à cette réunion seulement. Les autres suivent les Réglages.", got)
         press(browser, "voices-advanced")
-        browser.find_element(By.ID, "voices-provider").send_keys("http://127.0.0.1:9/v1")
-        browser.find_element(By.ID, "voices-model").send_keys("m-diarize")
+        typed(browser, "voices-provider", f"https://{HOST}/v1")
+        typed(browser, "voices-model", "m-diarize")
+        typed(browser, "voices-key", key)
         press(browser, "voices-check")
+        asked = redo_warned(browser, accept=False)
+        check("before it is kept, its warning: the address, the sound that leaves, what Kitokey cannot promise, « Annuler » focused",
+              asked and asked["title"] == f"Envoyer le son de l’appel à {HOST}\u202f?" and "les voix des autres participants" in asked["says"][0]
+              and "ne peut rien promettre" in asked["says"][-1] and asked["focus"] == "Annuler", asked)
+        check("declined: nothing sent, nothing kept, the form still there", received == [] and window.file.read_text().rstrip() == before
+              and browser.execute_script("return location.hash") == "#/settings/listening", [received, window.file.read_text()])
+        press(browser, "voices-check")
+        redo_warned(browser, accept=True)
         back = wait_for(browser, lambda b: b.execute_script(dialog) is not None, 10)
-        got = [browser.execute_script("return location.hash"), browser.execute_script(dialog) or {}, runs()[3:]]
-        check("the service saved: back to the meeting, « Refaire les voix » open again, the service chosen over this computer that told"
-              " them before, nothing started", back and got[0] == f"#/meeting/{fresh}" and got[1].get("title") == "Refaire les voix"
-              and got[1]["place"] == "online" and got[1]["number"] == "2" and got[2] == [], got)
+        got = [browser.execute_script("return location.hash"), browser.execute_script(dialog) or {}, runs()[3:], received]
+        check("accepted: back to the meeting, « Refaire les voix » open again, the service chosen over this computer that told"
+              " them before, nothing sent", back and got[0] == f"#/meeting/{fresh}" and got[1].get("title") == "Refaire les voix"
+              and got[1]["place"] == "online" and got[1]["number"] == "2" and got[2] == [] and got[3] == [], got)
+        marked = (browser.execute_script(REDO_DIALOG) or {}).get("marked")
+        check("Settings' own choice is the same, « Par défaut » still on this computer", choice() == before and marked == ["here"], [window.file.read_text(), marked])
+        seen(browser, "a service kept for the meeting, French light", "d254-kept-fr-light", "light")
+        press(browser, "redo-voices-do")
+        sent = wait_for(browser, lambda b: runs()[3:] == [(fresh, 2, True)], 10)
+        again = redo_warned(browser, accept=False) if browser.find_elements(By.ID, "ask-title") else None
+        check("pressed: the service receives this meeting, once, with its key, not asked a second time; Settings' own choice as it was",
+              sent and again is None and redo_closed(browser) and received == [(fresh, key)] and choice() == before, [runs(), received, again])
+        check("the key is in no file of Settings nor of the meeting", key not in window.file.read_text()
+              and not any(key in path.read_text(errors="replace") for path in (meetings / fresh).iterdir() if path.is_file()), window.file.read_text())
+        page(browser, following)
+        got = opened(browser)
+        press(browser, "redo-voices-2")
+        press(browser, "redo-voices-do")
+        here = wait_for(browser, lambda b: runs()[4:] == [(following, 2, False)], 10)
+        check("the next meeting, nothing chosen for it before: this computer chosen, its voices told here, the service received nothing of it",
+              got.get("place") == "here" and here and redo_closed(browser) and len(received) == 1, [got, runs(), received])
+        opened(browser)
+        browser.execute_script("document.getElementById('redo-voices-engine-online')?.click()")
+        press(browser, "redo-voices-do")
+        asked = redo_warned(browser, accept=False)
+        check("the service chosen for it: its own warning; declined, the dialog stays, nothing sent nor kept",
+              asked and asked["buttons"][1] == "Accepter et refaire" and browser.execute_script(dialog) is not None
+              and len(received) == 1 and following not in window.file.read_text(), [asked, received, window.file.read_text()])
+        press(browser, "redo-voices-do")
+        redo_warned(browser, accept=True)
+        sent = wait_for(browser, lambda b: received[1:] == [(following, key)], 10)
+        check("accepted: told by the service, Settings' own choice as it was", sent and redo_closed(browser) and choice() == before, [received, window.file.read_text()])
+        (meetings / fresh / "confidential").write_bytes(b"")
+        page(browser, fresh)
+        opened(browser)
+        cards = browser.execute_script(REDO_DIALOG) or {}
+        refused = browser.execute_async_script(
+            "const done = arguments[2]; window.__TAURI__.core.invoke('voices_given', {name: arguments[0], hint: 2, here: false, kept: arguments[1], agreed: true})"
+            ".then(() => done('told'), () => done('refused'))", fresh, f"https://{HOST}/v1")
+        check("said confidential: no service can be chosen, and one asked for all the same is refused, nothing sent",
+              cards.get("free") == ["here"] and refused == "refused" and len(received) == 2, [cards, refused, received])
         keys(browser, Keys.ESCAPE)
-        check("closed, the focus is back on its button", redo_closed(browser) and browser.execute_script(focused) == "voices-redo",
-              browser.execute_script(focused))
+        redo_closed(browser)
+        browser.execute_script("location.hash = '#/settings/listening'")
+        listed = wait_for(browser, lambda b: b.find_elements(By.ID, "voices-kept-forget-0"), 10)
+        if listed:
+            press(browser, "voices-kept-forget-0")
+            redo_warned(browser, accept=True)
+        gone = wait_for(browser, lambda b: window.file.read_text().rstrip() == before, 5)
+        check("Settings list it under the voices, and forget it once asked", listed and gone, window.file.read_text())
+    server.shutdown()
 
     # In English and dark, a service chosen in Settings; then the step off.
     RUNS.unlink(missing_ok=True)

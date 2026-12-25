@@ -598,7 +598,7 @@ pub fn window(language: Language) -> Window {
             place_for_one: "This service is for this meeting only. Your other meetings follow Settings.",
             redo_warn_title: "Send this meeting to {}?",
             redo_warn_terms: "How long it’s kept and what it’s used for depend on the service’s own terms. Kitokey can’t promise anything about them.",
-            redo_warn_accept: "Accept and write again",
+            redo_warn_accept: "Accept and redo",
             kept_title: "Kept for your meetings",
             kept_forget: "Remove",
             kept_forget_name: "Remove {}",
