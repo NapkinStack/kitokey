@@ -166,11 +166,12 @@ the figures.
 
 What the sample cannot see: a check that GitHub alone stopped making, in one of the seven runs not compared.
 
-The count starts with the first merge of the shell judged this way. A run is counted once, by its first result: a label
-put on again to replay a red is written down, never counted.
+The count starts with #1917, the first merge of the shell played whole in both places, before the command is written.
+A run is counted once, by its first result: a label put on again to replay a red is written down, never counted.
 
 | # | Pull request, commit | Run | GitHub | Workstation: whole (1, 5, 10), or the red replayed | Same checks (1, 5, 10) | Length |
 |---|---|---|---|---|---|---|
+| 1 | #1917, ca49dc7a | [51827211446](https://github.com/NapkinStack/kitokey/actions/runs/51827211446) | green | whole: green, 1076 s | yes: 6,421 in both | 25 min |
 
 ---
 
