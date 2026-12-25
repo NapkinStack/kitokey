@@ -500,6 +500,9 @@ fn main() {
             app::meetings::peaks_of,
             app::settings::settings_shown,
             app::settings::settings_saved,
+            app::reports::reports_offered,
+            app::reports::reports_turned,
+            app::reports::report_sent,
             app::windows::text_scale,
             app::settings::minutes_shown,
             app::settings::minutes_saved,
@@ -519,6 +522,7 @@ fn main() {
         ])
         .setup(|app| {
             windows_answer(app.handle());
+            errors::sending::begin();
             // Where the bar was left, on Windows and macOS (D231): its place alone — its size is the
             // bar's, its being shown the user's —, opened again only on a screen present; GNOME chooses.
             #[cfg(not(target_os = "linux"))]

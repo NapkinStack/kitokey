@@ -10,6 +10,7 @@ use std::{
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicU16, Ordering::Relaxed},
+        mpsc::RecvTimeoutError,
     },
     thread,
     time::{Duration, Instant},
@@ -18,7 +19,7 @@ use std::{
 use kitokey_shell::{
     errors::{
         Graphics, Seen,
-        reports::{MOST, Report, Reports, State},
+        reports::{self, MOST, Report, Reports, State},
         sending::{Address, Limits, Sender},
     },
     model, settings,
@@ -268,6 +269,18 @@ fn the_bytes_received_hold_no_mark_and_headers_that_say_nothing() {
 }
 
 #[test]
+fn the_example_holds_every_line_a_report_may_hold() {
+    let example = serde_json::to_value(reports::example()).unwrap();
+    let fields: BTreeSet<&str> = example.as_object().unwrap().keys().map(String::as_str).collect();
+    let mut listed = "code count ended graphics memory_gb model place program system time version"
+        .split(' ')
+        .collect::<BTreeSet<_>>();
+    // A system that gives no version has no such line, the example's neither.
+    listed.extend(example["system_version"].is_string().then_some("system_version"));
+    assert_eq!(fields, listed);
+}
+
+#[test]
 fn two_reports_share_no_number() {
     let folder = tempfile::tempdir().unwrap();
     let (server, reports) = (server(200), reports(folder.path(), &on(true)));
@@ -350,10 +363,15 @@ fn send_sends_the_report_shown_alone_and_the_switch_stays_off() {
         reports.add("kitokey", seen(place), None).unwrap();
     }
     let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
-    reports.asked(&reports.kept()[1]).unwrap();
-    sender.pressed();
-    server.waits_for(1);
-    until(|| states(&reports) == [State::Unsent, State::Sent]);
+    let shown = reports.kept()[1].clone();
+    reports.asked(&shown).unwrap();
+    // What it gives back ends once the report was tried: the page then says what became of it.
+    assert_eq!(
+        sender.pressed().recv_timeout(Duration::from_secs(5)),
+        Err(RecvTimeoutError::Disconnected)
+    );
+    assert_eq!(reports.state(&shown), State::Sent);
+    assert_eq!(states(&reports), [State::Unsent, State::Sent]);
     a_while();
     assert_eq!(server.received().len(), 1);
     assert_eq!(read_back(&event(&server.received()[0])), reports.kept()[1]);
@@ -366,8 +384,9 @@ fn an_error_is_offered_once_with_those_that_wait_and_a_press_sends_them_all() {
     let reports = reports(folder.path(), &switch);
     for place in ["src/a.rs:1", "src/b.rs:1"] {
         reports.add("kitokey", seen(place), None).unwrap();
+        assert!(reports.due(), "{place}");
         assert_eq!(reports.offered(), reports.kept(), "{place}");
-        assert_eq!(reports.offered(), [], "{place}, offered once");
+        assert!(!reports.due() && reports.offered().is_empty(), "{place}, offered once");
     }
     // The same error again: it was offered.
     reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();

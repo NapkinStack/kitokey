@@ -219,6 +219,19 @@ impl Reports {
         })
     }
 
+    /// Whether the banner has an error to offer.
+    pub fn due(&self) -> bool {
+        self.all().iter().any(|one| one.offer == Offer::Due)
+    }
+
+    /// What became of `report`.
+    pub fn state(&self, report: &Report) -> State {
+        let all = self.all();
+        all.iter()
+            .find(|one| one.report.same(report))
+            .map_or(State::Unsent, |one| one.state)
+    }
+
     /// What the banner offers to send, the sending turned off: every report not sent, once for each error seen.
     pub fn offered(&self) -> Vec<Report> {
         if self.on.as_ref().is_none_or(|on| on()) {
@@ -315,14 +328,52 @@ pub fn folder() -> Option<PathBuf> {
     crate::log::state().map(|state| state.join("reports"))
 }
 
-/// Keeps this run's reports in `folder`: the first one named.
+/// Keeps this run's reports in `folder`: the first one named. In a Kitokey with an address, they leave by themselves
+/// while the settings say so.
 pub fn keep_in(folder: &Path) {
-    let _ = REPORTS.set(Arc::new(Reports::of(folder.into())));
+    let on = || crate::settings::file().is_some_and(|file| crate::settings::reports_sent(&file));
+    let reports = match super::sending::Address::built() {
+        Some(_) => Reports::sent_when(folder.into(), on),
+        None => Reports::of(folder.into()),
+    };
+    let _ = REPORTS.set(Arc::new(reports));
+}
+
+/// This run's, for the sending.
+pub fn this_run() -> Option<Arc<Reports>> {
+    REPORTS.get().cloned()
+}
+
+/// What Settings show as an example: every line a report may hold.
+pub fn example() -> Report {
+    Report {
+        time: "2026-12-24T09:12:41Z".into(),
+        version: crate::VERSION.into(),
+        system: std::env::consts::OS.into(),
+        system_version: system_version(),
+        memory_gb: Some(16),
+        program: "kitokey-transcription".into(),
+        code: "fault.memory".into(),
+        ended: "signal 11".into(),
+        place: Some("libggml-vulkan.so+0x1a2f40".into()),
+        model: Some(crate::model::file(&crate::model::DEFAULT).into()),
+        graphics: Some(Graphics {
+            card: "10de:2504".into(),
+            driver: "nvidia".into(),
+            version: "595.58".into(),
+        }),
+        count: 3,
+    }
 }
 
 /// This run's reports, the last seen at the end.
 pub fn kept() -> Vec<Report> {
     REPORTS.get().map(|reports| reports.kept()).unwrap_or_default()
+}
+
+/// The last seen, and what became of it.
+pub fn last() -> Option<Kept> {
+    REPORTS.get()?.all().pop()
 }
 
 /// Reports an error seen in `program`, which ran with `model`. A report that cannot be made or written is one
@@ -339,7 +390,10 @@ pub fn report_of(version: &str, program: &str, seen: Seen, model: Option<&str>) 
     }
     let code = seen.code.clone();
     match reports.add_of(version, program, seen, model) {
-        Ok(()) => tracing::warn!(program, code, "shell.error_reported"),
+        Ok(()) => {
+            tracing::warn!(program, code, "shell.error_reported");
+            super::sending::seen();
+        }
         Err(error) => tracing::error!(program, code, why = ?error.kind(), "shell.error_not_reported"),
     }
     MAKING.set(false);

@@ -3,7 +3,7 @@
 
 use std::{
     sync::{
-        Arc,
+        Arc, OnceLock,
         mpsc::{self, RecvTimeoutError},
     },
     thread,
@@ -12,7 +12,7 @@ use std::{
 
 use serde_json::{Map, Value, json};
 
-use super::reports::{Report, Reports};
+use super::reports::{self, Report, Reports};
 
 /// Where reports go: a relay of ours, over TLS, or a server on this computer, to try it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -146,7 +146,8 @@ fn post(address: &Address, report: &Report, limits: Limits) -> Tried {
 
 enum Woken {
     Seen,
-    Pressed,
+    /// Held until what it asked was tried, then dropped: the other end hears it.
+    Pressed(mpsc::Sender<()>),
 }
 
 /// The thread that sends the reports that wait, for as long as this is held.
@@ -158,8 +159,11 @@ impl Sender {
         let (wakes, woken) = mpsc::channel();
         thread::spawn(move || {
             let mut failed = 0;
+            let mut pressed = Vec::new();
             loop {
-                let wait = match round(&address, &reports, limits) {
+                let all_left = round(&address, &reports, limits);
+                pressed.clear();
+                let wait = match all_left {
                     true => None,
                     false => {
                         failed += 1;
@@ -169,8 +173,10 @@ impl Sender {
                 match wait {
                     None => {
                         failed = 0;
-                        if woken.recv().is_err() {
-                            return;
+                        match woken.recv() {
+                            Ok(Woken::Pressed(until)) => pressed.push(until),
+                            Ok(Woken::Seen) => {}
+                            Err(_) => return,
                         }
                     }
                     Some(wait) => {
@@ -179,7 +185,11 @@ impl Sender {
                         loop {
                             match woken.recv_timeout(next.saturating_duration_since(Instant::now())) {
                                 Ok(Woken::Seen) => {}
-                                Ok(Woken::Pressed) | Err(RecvTimeoutError::Timeout) => break,
+                                Ok(Woken::Pressed(until)) => {
+                                    pressed.push(until);
+                                    break;
+                                }
+                                Err(RecvTimeoutError::Timeout) => break,
                                 Err(RecvTimeoutError::Disconnected) => return,
                             }
                         }
@@ -195,10 +205,34 @@ impl Sender {
         let _ = self.0.send(Woken::Seen);
     }
 
-    /// The person asked for a sending.
-    pub fn pressed(&self) {
-        let _ = self.0.send(Woken::Pressed);
+    /// The person asked for a sending: what is given back ends once it was tried.
+    pub fn pressed(&self) -> mpsc::Receiver<()> {
+        let (until, tried) = mpsc::channel();
+        let _ = self.0.send(Woken::Pressed(until));
+        tried
     }
+}
+
+/// This run's, once begun; none in a Kitokey with no address.
+static SENDER: OnceLock<Sender> = OnceLock::new();
+
+/// Begins to send this run's reports: those that wait, then those that come.
+pub fn begin() {
+    if let (Some(address), Some(reports)) = (Address::built(), reports::this_run()) {
+        SENDER.get_or_init(|| Sender::begin(address, reports, Limits::WRITTEN));
+    }
+}
+
+/// An error of this run was reported.
+pub(super) fn seen() {
+    if let Some(sender) = SENDER.get() {
+        sender.seen();
+    }
+}
+
+/// The person asked for a sending of this run's.
+pub fn pressed() -> Option<mpsc::Receiver<()>> {
+    SENDER.get().map(Sender::pressed)
 }
 
 /// Sends each report that may leave, the oldest first, up to the first that does not: whether none is left.
