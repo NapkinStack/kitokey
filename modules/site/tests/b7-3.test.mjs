@@ -22,10 +22,10 @@ const section = (page, id) => {
 const ID = { fr: { price: "prix", needs: "besoins", install: "installer", faq: "faq" }, en: { price: "price", needs: "needs", install: "install", faq: "faq" } };
 const SAY = {
   fr: { once: "une fois, sans abonnement", updates: "Les mises à jour de la version 1 comprises.",
-    req: "Configuration requise : un ordinateur récent avec 16 Go de mémoire.", more: "Voir le détail", ask: "Quel ordinateur faut-il ?",
+    req: "Configuration requise : un ordinateur récent avec 8 Go de mémoire.", more: "Voir le détail", ask: "Quel ordinateur faut-il ?",
     copy: "Copier", copied: "Copié", failed: "Sélectionnez et copiez", copyName: "Copier les commandes" },
   en: { once: "once, no subscription", updates: "Updates of version 1 included.",
-    req: "Requirements: a recent computer with 16 GB of memory.", more: "See details", ask: "What computer do I need?",
+    req: "Requirements: a recent computer with 8 GB of memory.", more: "See details", ask: "What computer do I need?",
     copy: "Copy", copied: "Copied", failed: "Select and copy", copyName: "Copy the commands" },
 };
 

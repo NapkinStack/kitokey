@@ -144,7 +144,7 @@ each package; D192 fetches from Kitokey's store with Hugging Face behind; ADR-00
 > its package gets its transcript, voices and minutes with no download nor install of the person's, the release
 > build fetching from R2 (D192's proof), and no source file of `modules/shell` names Ollama**.
 
-How it is observed: the shell's e2e with a fake store; a tester's answer on Windows and macOS (cycle 19);
+How it is observed: the shell's e2e with a fake store; a tester's answer on Windows and macOS (cycle 20);
 `grep -ri ollama modules/shell/src modules/shell/ui` empty.
 
 If it is not met: a click comes back for the minutes' model (decision 2 for Whisper alone), by a new ADR.

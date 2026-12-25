@@ -70,11 +70,12 @@ def wait_for(browser, holds, seconds: float = 10) -> bool:
     until = time.monotonic() + seconds
     while time.monotonic() < until:
         # The page drawn again between finding an element and reading it, or not yet drawn: not yet,
-        # look again — as Selenium's WebDriverWait ignores NoSuchElementException.
+        # look again — as Selenium's WebDriverWait ignores NoSuchElementException. A file Kitokey sets aside
+        # between « is it there » and its reading: the same.
         try:
             if holds(browser):
                 return True
-        except (NoSuchElementException, StaleElementReferenceException):
+        except (NoSuchElementException, StaleElementReferenceException, FileNotFoundError):
             pass
         time.sleep(0.1)
     return False

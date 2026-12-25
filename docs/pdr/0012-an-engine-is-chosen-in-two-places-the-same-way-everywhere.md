@@ -144,7 +144,7 @@ read (PDR-0011 decision 6, as amended 2026-12-22); a confidential meeting is mad
 > the same two cards for the three steps, and no tester's or buyer's report says they could not tell where a step
 > runs or could not choose the minutes' model**.
 
-How it is observed: the shell's e2e screenshots; testers' answers on the Windows and macOS builds (cycle 19); issues.
+How it is observed: the shell's e2e screenshots; testers' answers on the Windows and macOS builds (cycle 20); issues.
 
 If the criterion is not met: the cards' step is read again with the testers' words, by a new PDR.
 

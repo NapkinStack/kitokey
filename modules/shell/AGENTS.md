@@ -60,4 +60,5 @@ Puts Kitokey's four steps in the user's hands: a tray, a global shortcut, notifi
 
 ## Non-standard commands
 
+- `nstack e2e shell` judges GitHub's run of the commit, started by the label « e2e-github » (`scripts/e2e_on_github.py`, ADR-0028); `KITOKEY_E2E=local` before it, or before `nstack attest`, plays the whole run here. A partial run is always played here.
 - `KITOKEY_E2E_ONLY=<scenario>[,…] bash scripts/headless.sh`: the window's e2e scenarios named, by their function in `scripts/e2e_window.py`, played alone (`scripts/e2e_only.py`, as pytest's `-k`); the tray's and `main()`'s own are not. A red check is replayed so before a pull request is blamed for it. A name `main()` does not call is refused before anything is built or started; a blank value is a full run. Such a run says « partial run » first and last, and never exits 0: it is never the module's e2e.
