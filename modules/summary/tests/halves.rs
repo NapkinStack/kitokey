@@ -395,9 +395,9 @@ fn a_shorter_meeting_and_another_structure_are_asked_once() {
         assert_eq!(requests.len(), 1, "{end} {more:?}");
         let asked = asked(&requests[0]);
         assert!(asked.contains("Hugo réserve") && asked.contains("On se revoit"), "{asked}");
-        // D276's second criterion: what an ordinary meeting is asked did not change, its actions not listed by subject.
+        // D276's second criterion: what an ordinary meeting is asked did not change, its actions no list of tasks.
         assert!(
-            asked.contains("In the actions, one action a line, a bullet each.") && !asked.contains("by subject"),
+            asked.contains("In the actions, one action a line, a bullet each.") && !asked.contains("a list of \"tasks\""),
             "{asked}"
         );
         let schema = &requests[0]["response_format"]["json_schema"]["schema"];
@@ -643,24 +643,35 @@ fn an_online_service_s_cut_answer_is_not_asked_again_in_parts() {
     assert_eq!(sent(&received).len(), 1);
 }
 
+/// A task as a part's answer lists it, each thing under its key.
+fn task([about, task, who, when, time]: [&str; 5]) -> Value {
+    json!({ "about": about, "task": task, "who": who, "when": when, "time": time })
+}
+
+/// A part's answer with these tasks.
+fn part_with(tasks: &[[&str; 5]]) -> String {
+    json!({
+        "title": "Une partie",
+        "summary": { "title": "Résumé", "content": "Une partie." },
+        "actions": { "title": "Actions", "tasks": tasks.iter().copied().map(task).collect::<Vec<_>>() },
+        "key_points": { "title": "Points clés", "content": "- 40 euros" },
+    })
+    .to_string()
+}
+
 /// D276: a subject the meeting comes back to is written once, its tasks together, whichever part they come from.
 #[test]
 fn the_tasks_of_one_subject_are_written_together_over_the_whole_meeting() {
     let folder = session(LONG, Some("fr"));
-    let part = |subjects: Value| {
-        json!({
-            "title": "Une partie",
-            "summary": { "title": "Résumé", "content": "Une partie." },
-            "actions": { "title": "Actions", "subjects": subjects },
-            "key_points": { "title": "Points clés", "content": "- 40 euros" },
-        })
-        .to_string()
-    };
     let answers = [
-        part(json!([{ "subject": "La salle", "tasks": ["Réserver la salle — Hugo [00:00]"] },
-                    { "subject": "Budget", "tasks": ["- Tenir le budget\n— Léa [00:10]"] }])),
-        part(json!([{ "subject": "L'assurance", "tasks": ["Appeler l'assureur — Léa [00:00]"] },
-                    { "subject": "la salle", "tasks": ["Payer la salle — Léa [29:40]"] }])),
+        part_with(&[
+            ["La salle", "Réserver la salle", "Hugo", "", "[00:00]"],
+            ["Budget", "- Tenir le budget\n", "Léa", "avant jeudi", "00:10"],
+        ]),
+        part_with(&[
+            ["L'assurance", "Appeler l'assureur", "Léa", "", "[00:00]"],
+            ["la salle", "Payer la salle", "Léa", "", "[29:40]"],
+        ]),
         joined(),
     ];
     let (address, received) = providing(whole(answers.to_vec()));
@@ -668,9 +679,9 @@ fn the_tasks_of_one_subject_are_written_together_over_the_whole_meeting() {
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let requests = sent(&received);
     let schema = &requests[0]["response_format"]["json_schema"]["schema"]["properties"]["actions"];
-    assert_eq!(schema["required"], json!(["title", "subjects"]), "{schema}");
+    assert_eq!(schema["required"], json!(["title", "tasks"]), "{schema}");
     assert!(
-        asked(&requests[0]).contains("The actions are listed by subject"),
+        asked(&requests[0]).contains("The actions are a list of \"tasks\"") && !asked(&requests[0]).contains("a bullet each."),
         "{}",
         asked(&requests[0])
     );
@@ -679,7 +690,7 @@ fn the_tasks_of_one_subject_are_written_together_over_the_whole_meeting() {
     assert!(
         written.contains(
             "## Actions\n\n- Réserver la salle — Hugo [00:00]\n- Payer la salle — Léa [29:40]\n\
-             - Tenir le budget — Léa [00:10]\n- Appeler l'assureur — Léa\n\n## Points clés"
+             - Tenir le budget — Léa — avant jeudi [00:10]\n- L'assurance — Appeler l'assureur — Léa\n\n## Points clés"
         ),
         "{written}"
     );
@@ -715,8 +726,8 @@ fn held(asked: &str) -> (Vec<usize>, usize) {
     )
 }
 
-/// A provider that reads what it is asked, as an engine does: of a part, one task for each line it holds, all under one
-/// subject; of a joining, one summary. An answer to a transcript longer than `most` bytes is cut at its limit.
+/// A provider that reads what it is asked, as an engine does: of a part, one task for each line it holds, all about one
+/// thing; of a joining, one summary. An answer to a transcript longer than `most` bytes is cut at its limit.
 fn engine(most: usize) -> (String, Receiver<(String, String)>) {
     reading(move |body| {
         let body: Value = serde_json::from_str(body).unwrap();
@@ -726,8 +737,9 @@ fn engine(most: usize) -> (String, Receiver<(String, String)>) {
         }
         let (lines, bytes) = held(asked);
         let tasks: Vec<String> = lines.iter().map(|n| format!("Faire {n}.")).collect();
-        let actions = if asked.contains("The actions are listed by subject") {
-            json!({ "title": "Actions", "subjects": [{ "subject": "Le projet", "tasks": tasks }] })
+        let actions = if asked.contains("The actions are a list of \"tasks\"") {
+            let tasks: Vec<Value> = tasks.iter().map(|said| task(["", said, "", "", ""])).collect();
+            json!({ "title": "Actions", "tasks": tasks })
         } else {
             json!({ "title": "Actions", "content": format!("- {}", tasks.join("\n- ")) })
         };
@@ -839,21 +851,13 @@ fn an_answer_cut_however_small_its_part_is_ends_in_the_failure_said() {
 #[test]
 fn a_line_two_parts_say_the_same_is_written_once() {
     let folder = session(LONG, Some("fr"));
-    let part = |task: &str| {
-        json!({
-            "title": "Une partie",
-            "summary": { "title": "Résumé", "content": "Une partie." },
-            "actions": { "title": "Actions", "subjects": [{ "subject": "Salle", "tasks": ["Réserver la salle", task] }] },
-            "key_points": { "title": "Points clés", "content": "- 40 euros" },
-        })
-        .to_string()
-    };
+    let part = |task: &str| part_with(&[["Salle", "Réserver la salle", "", "", ""], ["Salle", task, "", "", ""]]);
     let (address, _) = providing(whole(vec![part("Payer"), part("Ranger"), joined()]));
     let output = run(folder.path(), &address, &[]);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
     assert!(
-        written.contains("## Actions\n\n- Réserver la salle\n- Payer\n- Ranger\n\n"),
+        written.contains("## Actions\n\n- Réserver la salle\n- Salle — Payer\n- Salle — Ranger\n\n"),
         "{written}"
     );
 }
@@ -930,9 +934,9 @@ fn the_tasks_of_one_subject_are_together_however_many_joinings_it_takes() {
         let part = json!({
             "title": "Une partie",
             "summary": { "title": "Résumé", "content": format!("La partie {turn}.") },
-            "actions": { "title": "Actions", "subjects": [
-                { "subject": "Salle", "tasks": [format!("Salle {turn}")] },
-                { "subject": "Budget", "tasks": [format!("Budget {turn}")] },
+            "actions": { "title": "Actions", "tasks": [
+                task(["Salle", &format!("Salle {turn}"), "", "", ""]),
+                task(["Budget", &format!("Budget {turn}"), "", "", ""]),
             ] },
             "key_points": { "title": "Points clés", "content": "- 40 euros" },
         });
@@ -954,29 +958,68 @@ fn the_tasks_of_one_subject_are_together_however_many_joinings_it_takes() {
     assert_eq!(tasks, expected);
 }
 
-/// D276: a model that puts the person where the subject goes loses nobody. The actions are those a Qwen3-4B wrote of the
+/// D276: a model that puts the person where the subject goes loses nobody. The words are those a Qwen3-4B wrote of the
 /// first part of the bench's invented meeting on 2026-12-26: 74 tasks were written without who does them.
 #[test]
 fn a_person_said_in_the_subject_s_place_is_written_with_the_task() {
     let folder = session(LONG, Some("fr"));
-    let first = json!({
-        "title": "Réunion sur les tâches et les planning",
-        "summary": { "title": "Résumé de la réunion", "content": "La version 2.4." },
-        "actions": { "title": "Tâches à réaliser", "subjects": [
-            { "subject": "Hugo", "tasks": ["valide le devis du projet Lumen dès que possible [03:31]"] },
-            { "subject": "Léa", "tasks": ["corrige les notes de version d'ici vendredi [03:11]"] },
-            { "subject": "Samir", "tasks": ["valide le budget du trimestre d'ici vendredi [01:38]"] },
-        ] },
-        "key_points": { "title": "Points clés", "content": "- La version 2.4" },
-    });
-    let (address, _) = providing(whole(vec![first.to_string(), first.to_string(), joined()]));
+    let first = part_with(&[
+        ["Hugo", "valide le devis du projet Lumen dès que possible [00:10]", "", "", ""],
+        ["Léa", "corrige les notes de version d'ici vendredi", "Léa", "", "00:10"],
+    ]);
+    let second = part_with(&[["Samir", "valide le budget du trimestre d'ici vendredi (29:40)", "", "", ""]]);
+    let (address, _) = providing(whole(vec![first, second, joined()]));
     let output = run(folder.path(), &address, &[]);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
-    for (who, what) in [("Hugo", "devis du projet Lumen"), ("Léa", "notes de version"), ("Samir", "budget")] {
+    assert!(
+        written.contains(
+            "## Actions\n\n- Hugo — valide le devis du projet Lumen dès que possible [00:10]\n\
+             - corrige les notes de version d'ici vendredi — Léa [00:10]\n\
+             - Samir — valide le budget du trimestre d'ici vendredi [29:40]\n\n"
+        ),
+        "{written}"
+    );
+}
+
+/// D276: what a task holds is written, whichever key holds it, and nothing is made up for a key left empty or out.
+#[test]
+fn nothing_a_task_holds_is_left_out_whichever_key_holds_it() {
+    for (said, line) in [
+        (
+            task(["Salle", "Payer", "Hugo", "jeudi", "[00:10]"]),
+            "- Salle — Payer — Hugo — jeudi [00:10]",
+        ),
+        (task(["la Salle", "Payer la salle.", "", "", ""]), "- Payer la salle."),
+        // The same words may mean another thing in the task: who does it and by when are written.
+        (
+            task(["Léa", "Appeler Léa jeudi", "Léa", "jeudi", ""]),
+            "- Appeler Léa jeudi — Léa — jeudi",
+        ),
+        // Part of a word is not that word.
+        (task(["Al", "Appeler Alba", "", "", ""]), "- Al — Appeler Alba"),
+        (task(["art", "Un départ", "", "", ""]), "- art — Un départ"),
+        // The one time, once, whichever key and brackets it comes in; never two.
+        (task(["", "Payer [00:10].", "Hugo", "", "(00:10)"]), "- Payer — Hugo [00:10]"),
+        (task(["", "Payer (00:10)", "Hugo", "", ""]), "- Payer — Hugo [00:10]"),
+        (task(["", "Payer (la salle)", "", "", "[00:10, 29:40]"]), "- Payer (la salle)"),
+        // Words in the time's place, marks that say nothing, keys left out.
+        (task(["", "Payer", "—", "-", "avant jeudi"]), "- Payer — avant jeudi"),
+        (json!({ "about": "Salle", "who": "Hugo" }), "- Salle — Hugo"),
+        (json!({ "about": "Salle" }), "- Salle"),
+        (json!({ "task": "Payer", "who": null, "time": 10 }), "- Payer"),
+    ] {
+        let folder = session(LONG, Some("fr"));
+        let mut one: Value = serde_json::from_str(&part_with(&[["", "Ranger", "", "", ""]])).unwrap();
+        let two = one.to_string();
+        one["actions"]["tasks"] = json!([task(["", " - ", "", "", ""]), said]);
+        let (address, _) = providing(whole(vec![one.to_string(), two, joined()]));
+        let output = run(folder.path(), &address, &[]);
+        assert!(output.status.success(), "{said}: {}", String::from_utf8_lossy(&output.stderr));
+        let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
         assert!(
-            written.lines().any(|line| line.contains(who) && line.contains(what)),
-            "{who}: {written}"
+            written.contains(&format!("## Actions\n\n{line}\n- Ranger\n\n")),
+            "{said}: {written}"
         );
     }
 }

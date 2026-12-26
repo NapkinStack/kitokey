@@ -467,12 +467,14 @@ pub fn request_shaped(segments: &[Segment], context: Option<&str>, structure: Op
          the meeting said, once. What each section holds, under its key, in this order:\n"
     );
     asked.replace_range(from..to, &form);
-    if shape.contains(r#""subjects":"#) {
+    if shape.contains(r#""tasks":"#) {
         let alone = "In the actions, one action a line, a bullet each.";
-        let by_subject = "The actions are listed by subject: each \"subject\", what its tasks are about in a few words, comes \
-                          once, with all its \"tasks\", one action each, without a bullet; a meeting without a task has one \
-                          subject, whose one task says so.";
-        asked = asked.replacen(alone, by_subject, 1);
+        let by_task = "The actions are a list of \"tasks\", one object for each task, each thing under its own key: \"about\", the \
+                       thing the task is about, in a few words, never a person, worded the same for each task about it; \
+                       \"task\", what is to be done; \"who\", who does it; \"when\", by when; \"time\", the one time, as [mm:ss], \
+                       of the passage it came from. \"who\", \"when\" and \"time\" are empty where the meeting does not say, \
+                       never a guess. A meeting without a task has one, which says so.";
+        asked = asked.replacen(alone, by_task, 1);
     }
     let from_sections = asked[from..].find("under its key, in this order:\n").expect("the form ends") + from;
     // The sections listed « 1. … » after it, each named by its key.
@@ -969,13 +971,14 @@ pub fn shape(structure: Option<&Structure>) -> String {
     )
 }
 
-/// The same for a part of a long meeting (D276): its actions listed by subject, for [`joined`] to put those of one
-/// subject together, whichever part they come from.
+/// The same for a part of a long meeting (D276): its actions a list of tasks, what each holds under a key of its own, for
+/// the program to write the line and for [`joined`] to put those of one subject together, whichever part they come from.
 pub fn shape_of_part(structure: Option<&Structure>) -> String {
     let text = r#"{"type":"string","minLength":1}"#;
     let content = format!(r#""content":{text}}},"required":["title","content"]"#);
+    let maybe = r#"{"type":"string"}"#;
     let listed = format!(
-        r#""subjects":{{"type":"array","minItems":1,"items":{{"type":"object","properties":{{"subject":{text},"tasks":{{"type":"array","minItems":1,"items":{text}}}}},"required":["subject","tasks"],"additionalProperties":false}}}}}},"required":["title","subjects"]"#
+        r#""tasks":{{"type":"array","minItems":1,"items":{{"type":"object","properties":{{"about":{text},"task":{text},"who":{maybe},"when":{maybe},"time":{maybe}}},"required":["about","task","who","when","time"],"additionalProperties":false}}}}}},"required":["title","tasks"]"#
     );
     let whole = shape(structure);
     let at = whole.find(r#""actions":{"#).expect("the parts' structure has actions");
@@ -1019,12 +1022,12 @@ fn in_sections<'a>(answer: &'a str, structure: Option<&Structure>) -> Result<std
     let mut written = format!("# {title}\n\n");
     for section in structure.unwrap_or(&STRUCTURES[0]).sections {
         let part = &said.get(section.id);
-        let by_subject = part.and_then(|part| part["subjects"].as_array()).map(|_| {
+        let listed = part.and_then(|part| part["tasks"].as_array()).map(|_| {
             let tasks = tasks_of(&said);
             tasks.iter().map(|(_, task)| format!("- {task}")).collect::<Vec<_>>().join("\n")
         });
         let content = part.and_then(|part| part["content"].as_str());
-        let (Some(named), Some(content)) = (part.and_then(|part| part["title"].as_str()), by_subject.as_deref().or(content)) else {
+        let (Some(named), Some(content)) = (part.and_then(|part| part["title"].as_str()), listed.as_deref().or(content)) else {
             return no_minutes(format!("its JSON holds no section {}", section.id));
         };
         written.push_str(&format!("## {named}\n\n{content}\n\n"));
@@ -1032,22 +1035,67 @@ fn in_sections<'a>(answer: &'a str, structure: Option<&Structure>) -> Result<std
     Ok(written.into())
 }
 
-/// The actions a part's answer lists by subject ([`shape_of_part`]), in order: each task on one line, without the bullet
-/// it may come with, and its subject.
+/// The tasks a part's answer lists ([`shape_of_part`]), in order: what each is about, and its line. All a task holds is
+/// written, whichever key a model put it under: Qwen3-4B put the person where the subject goes (2026-12-26).
 fn tasks_of(said: &serde_json::Map<String, serde_json::Value>) -> Vec<(String, String)> {
-    let one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut tasks = Vec::new();
-    for listed in said["actions"]["subjects"].as_array().into_iter().flatten() {
-        let subject = one_line(listed["subject"].as_str().unwrap_or_default()).to_lowercase();
-        for task in listed["tasks"].as_array().into_iter().flatten().filter_map(|task| task.as_str()) {
-            let task = one_line(task);
-            let task = task.trim_start_matches(['-', '*', '+']).trim_start();
-            if !task.is_empty() {
-                tasks.push((subject.clone(), task.to_string()));
-            }
-        }
+    let listed = said["actions"]["tasks"].as_array().into_iter().flatten();
+    listed
+        .filter_map(|task| Some((held(task, "about").to_lowercase(), line_of(task)?)))
+        .collect()
+}
+
+/// What a task holds under a key, on one line, without the bullet it may come with; nothing when it says nothing.
+fn held(task: &serde_json::Value, key: &str) -> String {
+    let words = task[key].as_str().unwrap_or_default().split_whitespace();
+    let text = words.collect::<Vec<_>>().join(" ");
+    match text.contains(char::is_alphanumeric) {
+        true => text.trim_start_matches(['-', '*', '+']).trim_start().into(),
+        false => String::new(),
     }
-    tasks
+}
+
+/// A task's line: what is to be done — who does it — by when [mm:ss]. What it is about opens the line where the rest does
+/// not say it; who and by when are written even where the task says the same words, which may mean another thing there.
+fn line_of(task: &serde_json::Value) -> Option<String> {
+    let [about, what, who, when, time] = ["about", "task", "who", "when", "time"].map(|key| held(task, key));
+    let (what, its_own) = time_apart(&what);
+    let bare = time.trim_matches(['[', ']', '(', ')', '.', ' ']);
+    let timed = !times_in(bare).is_empty();
+    // Words in the time's place are no time: they are said with the rest.
+    let words = if timed { "" } else { time.as_str() };
+    let time = if timed { Some(bare) } else { its_own };
+    let mut line = [what, &who, &when, words]
+        .into_iter()
+        .filter(|text| !text.is_empty())
+        .collect::<Vec<_>>()
+        .join(" — ");
+    if !about.is_empty() && !says(&line, &about) {
+        line = if line.is_empty() { about } else { format!("{about} — {line}") };
+    }
+    if line.is_empty() {
+        return None;
+    }
+    Some(time.map_or(line.clone(), |time| format!("{line} [{time}]")))
+}
+
+/// Whether a line says these words, whole, whatever the case.
+fn says(line: &str, words: &str) -> bool {
+    let (line, words) = (line.to_lowercase(), words.to_lowercase());
+    let inside = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    line.match_indices(&words)
+        .any(|(at, _)| !inside(line[..at].chars().next_back()) && !inside(line[at + words.len()..].chars().next()))
+}
+
+/// A task without the one time it may end on, in square brackets or round ones, and that time.
+fn time_apart(task: &str) -> (&str, Option<&str>) {
+    let text = task.strip_suffix('.').unwrap_or(task);
+    [('[', ']'), ('(', ')')]
+        .into_iter()
+        .find_map(|(open, close)| {
+            let (before, time) = text.strip_suffix(close)?.rsplit_once(open)?;
+            seconds(time).map(|_| (before.trim_end(), Some(time)))
+        })
+        .unwrap_or((task, None))
 }
 
 /// An answer without the one title of first level it opens on (#353, D48): never judged as a

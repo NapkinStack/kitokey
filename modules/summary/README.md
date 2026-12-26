@@ -154,7 +154,9 @@ thinking. The number is the answer's, no model's. An answer cut all the same is 
 are asked in parts of that size, then of half, then of a quarter — a meeting under 30 minutes too. A part of a
 quarter, one line alone or another structure is asked once more, then the cut is said.
 Each part is asked its minutes as any meeting is, then the summaries are asked as one, two neighbours at a time.
-The parts list their actions by subject, and the minutes keep that title and that summary, the actions of one
+The parts list their tasks, what each is about, what to do, who, by when and its time each under its own key, and the
+program writes the line: a model that puts a person where the subject goes loses nobody (Qwen3-4B, 2026-12-26: 74 tasks
+without who does them), and a key left empty stays so. The minutes keep that title and that summary, the actions of one
 subject together where it was first said (the same words, whatever their capitals), and in each other section what
 each part holds, in order. Nothing is left out but a line said the same twice: a part that says it has no task says
 so beside the others'. Asked at once, `qwen3:8b` left out some
