@@ -25,10 +25,10 @@ ash = { version = "0.38.0", default-features = false, optional = true }
 # The transcription service the user names (D43, ADR-0013), as the shell and summary reach theirs. Its
 # TLS rustls, but on the Mac the system's (native-tls: Security.framework, the system's roots; D140).
 [target.'cfg(not(target_os = "macos"))'.dependencies]
-ureq = { version = "3.4.2", features = ["json"] }
+ureq = { version = "3.5.0", features = ["json"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-ureq = { version = "3.4.2", default-features = false, features = ["gzip", "json", "native-tls-no-default"] }
+ureq = { version = "3.5.0", default-features = false, features = ["gzip", "json", "native-tls-no-default"] }
 
 # What src/fault.rs asks the system for, in a program already broken.
 [target.'cfg(unix)'.dependencies]

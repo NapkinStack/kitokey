@@ -187,6 +187,7 @@ impl Transcription {
         let started = Started {
             program: program.to_path_buf(),
             model: model.clone(),
+            computes: matches!(hearer, Hearer::Model(_)),
             args,
             key: key.map(str::to_string),
             trace,
@@ -206,8 +207,8 @@ impl Transcription {
         thread::spawn(move || {
             let _making = making.enter();
             // Its end told to its watch: an error, unless Kitokey stopped it (D261).
-            let end = |heard: &Heard, status: Option<std::process::ExitStatus>| match status {
-                Some(status) if !halted.load(Ordering::SeqCst) => heard.watch.ended(status),
+            let end = |heard: &Heard, status: Option<std::process::ExitStatus>, written: bool| match status {
+                Some(status) if !halted.load(Ordering::SeqCst) => heard.watch.ended_with(status, written),
                 _ => heard.watch.stopped(),
             };
             let (status, why) = loop {
@@ -221,16 +222,15 @@ impl Transcription {
                 };
                 // A second for what it wrote last to be read; then what was read is what it said.
                 let until = Instant::now() + Duration::from_secs(1);
-                let why = heard.said(until);
-                end(&heard, status);
+                let (why, place) = (heard.said(until), heard.place(until));
                 let written = status.is_some_and(|status| status.success()) && transcript.is_file();
+                end(&heard, status, written);
                 if written || !again {
                     break (status, why);
                 }
                 // Ended on a graphics device before its first segment, and not by Kitokey: started
                 // once more on the processor, as the minutes' engine is (D184). A run that wrote a
                 // segment is taken up as it is today, at its next start (D93).
-                let place = heard.place(until);
                 if place.as_deref().is_none_or(|place| place == crate::llm::PROCESSOR) || segments(&transcript) > before {
                     break (status, why);
                 }
@@ -301,6 +301,8 @@ struct Started {
     program: PathBuf,
     /// Who hears, as the log names it.
     model: String,
+    /// It hears by itself: a Whisper.
+    computes: bool,
     args: Vec<std::ffi::OsString>,
     key: Option<String>,
     trace: String,
@@ -342,6 +344,8 @@ impl Started {
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let watch = Watch::of("kitokey-transcription", Some(&self.model));
+        // Its first argument is the meeting's folder.
+        let transcript = Path::new(&self.args[0]).join("transcript.jsonl");
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -361,11 +365,17 @@ impl Started {
         });
         // Its output is read to its end, so that it never fills and holds the program up; where it
         // runs is kept from it (`ran_on`, D203).
-        let told = Arc::clone(&place);
+        let (told, says) = (Arc::clone(&place), watch.clone());
         thread::spawn(move || {
-            ran_on(output, &told);
+            ran_on(output, &told, &says);
             let _ = output_done.send(());
         });
+        // A service is bounded by the program itself, and SpeechAnalyzer computes in a program of the Mac's.
+        if self.computes {
+            watch.works_within(crate::errors::frozen::WORKS, child.id(), move || {
+                std::fs::metadata(&transcript).map_or(0, |file| file.len())
+            });
+        }
         Ok((
             child,
             Heard {
@@ -379,9 +389,12 @@ impl Started {
     }
 }
 
-/// Reads the program's output to its end, keeping the last place it said it runs on.
-fn ran_on(stream: impl Read, place: &Mutex<Option<String>>) {
+/// Reads the program's output to its end, keeping the last place it said it runs on, and for `watch` the code it
+/// said its failure by.
+fn ran_on(stream: impl Read, place: &Mutex<Option<String>>, watch: &Watch) {
     for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
+        watch.spoke();
+        watch.says(&String::from_utf8_lossy(&line));
         let Ok(said) = serde_json::from_slice::<serde_json::Value>(&line) else {
             continue;
         };
