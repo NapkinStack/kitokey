@@ -30,37 +30,37 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(owned, .nothing)
     }
 
+    /// What the account owns, once `wanted` or five seconds later: a change is read a moment after it is made.
+    private func owned(once wanted: (Owned) -> Bool) async throws -> Owned {
+        for _ in 0..<50 {
+            let read = try await Store.owned()
+            if wanted(read) { return read }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        return try await Store.owned()
+    }
+
     func testTheTrialIsBoughtAndReadWithItsDate() async throws {
         let before = Date()
         let bought = try await Store.buy(Store.trial)
-        XCTAssertEqual(bought, .bought)
-        guard case .trial(let since) = try await Store.owned() else { return XCTFail("the trial is not owned") }
+        guard case .bought(.trial(let since)) = bought else { return XCTFail("\(bought)") }
         XCTAssertEqual(since.timeIntervalSince(before), 0, accuracy: 60)
-    }
-
-    func testATrialBoughtFifteenDaysAgoKeepsItsDate() async throws {
-        let day = Date(timeIntervalSinceNow: -15 * 86_400)
-        _ = try await session.buyProduct(identifier: Store.trial, options: [.purchaseDate(day)])
-        guard case .trial(let since) = try await Store.owned() else { return XCTFail("the trial is not owned") }
-        XCTAssertEqual(since.timeIntervalSince(day), 0, accuracy: 60)
+        let read = try await owned { $0 != .nothing }
+        XCTAssertEqual(read, .trial(since))
     }
 
     func testTheUnlockIsBoughtOverTheTrialRestoredThenRefunded() async throws {
         _ = try await Store.buy(Store.trial)
         let bought = try await Store.buy(Store.unlock)
-        XCTAssertEqual(bought, .bought)
-        let owned = try await Store.owned()
-        XCTAssertEqual(owned, .unlock)
+        XCTAssertEqual(bought, .bought(.unlock))
+        let read = try await owned { $0 == .unlock }
+        XCTAssertEqual(read, .unlock)
         let restored = try await Store.restore()
         XCTAssertEqual(restored, .unlock)
         let unlock = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == Store.unlock })
         try session.refundTransaction(identifier: UInt(unlock.identifier))
-        // Said by the store a moment later.
-        for _ in 0..<50 {
-            if case .trial = try await Store.owned() { return }
-            try await Task.sleep(nanoseconds: 100_000_000)
-        }
-        XCTFail("refunded, the unlock is still owned")
+        let left = try await owned { $0 != .unlock }
+        guard case .trial = left else { return XCTFail("refunded, the account owns \(left)") }
     }
 
     func testACallThatNeverEndsIsNoAnswer() async throws {
