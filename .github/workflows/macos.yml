@@ -6,7 +6,7 @@ name: macOS
 #
 # Run on a pull request that changes a program or its package, on main, and on demand
 # (Actions → macOS → Run workflow). `check`: what compiles, and the errors provoked in the programs that
-# changed (D261, D267); `speech`: Apple's SpeechAnalyzer (D42),
+# changed (D261, D267), and capture's tests where it changed (D272); `speech`: Apple's SpeechAnalyzer (D42),
 # only where transcription changed or on demand — elsewhere it rebuilt an unchanged program and
 # heard nothing, and asked for a second runner that went missing (#1569).
 # `check` is one job that checks, one after the other, the modules the change touches: GitHub's
@@ -112,6 +112,20 @@ jobs:
           if [ -n "$failed" ]; then
             echo "::error::cargo check failed on:$failed"; exit 1
           fi
+
+      # D272: a track kept as FLAC later is tried on this system too, with capture's other tests, as windows.yml
+      # does. Where capture changed or on demand. A file of tests/ that plays none fails.
+      - name: Capture's tests
+        if: ${{ !cancelled() && contains(steps.touched.outputs.modules, 'capture') }}
+        working-directory: modules/capture
+        shell: bash
+        run: |
+          cargo test --locked --no-fail-fast 2>&1 | tee "$RUNNER_TEMP/capture.txt"
+          files=$(ls tests/*.rs | wc -l)
+          played=$(awk '/^ *Running / { file = $2 ~ /^tests\// }
+            /^test result: ok\. [1-9]/ && file { n++; file = 0 } END { print n + 0 }' "$RUNNER_TEMP/capture.txt")
+          [ "$played" -eq "$files" ] ||
+            { echo "::error::$played of the $files files of capture's tests were played"; exit 1; }
 
       # D267's first criterion: a native fault, provoked, is said in one line on this system too. On the
       # runner `check` already has, where transcription changed or on demand. A file that plays no test fails.
