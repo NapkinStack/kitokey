@@ -1,6 +1,7 @@
 //! The settings, read as a user wrote them — or did not.
 
 use std::{fs, path::Path};
+mod page;
 
 use kitokey_shell::{
     model,
@@ -959,4 +960,14 @@ fn this_computer_chosen_back_to_hear_keeps_the_model_its_card_named() {
     let text = fs::read_to_string(&path).unwrap();
     assert!(text.contains("transcription_agreed = \"hears.example\""), "{text}");
     assert!(text.contains("reminder = false"), "the rest of the file is left as it was:\n{text}");
+}
+
+#[test]
+fn every_switch_of_the_settings_page_is_drawn_by_one_function() {
+    // D284 (#1756): one switch drawn in place, and a sixth way to draw a row comes back.
+    let page = page::script();
+    assert_eq!(page.matches(r#"setAttribute("role", "switch")"#).count(), 1);
+    for id in ["voices-told", "reminder", "single-keys", "autostart", "developer"] {
+        assert_eq!(page.matches(&format!("switchRow(\"{id}\"")).count(), 1, "{id}");
+    }
 }
