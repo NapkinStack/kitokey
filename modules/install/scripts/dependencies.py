@@ -150,6 +150,13 @@ def test(program, offline):
         check("a version withdrawn is refused", got == {("yanked", "pin-project-lite")}, got)
         got = kinds("copyleft", "1.0.0", "GPL-3.0-only")
         check("a crate under a licence not accepted is refused", got == {("rejected", "copyleft")}, got)
+        unread = case(folder, "unread", "1.0.0", "MIT")
+        unread.with_name("Cargo.lock").write_text("not a lock file")
+        try:
+            got = refused(program, unread, offline, bare)
+        except SystemExit as said:
+            got = str(said)
+        check("a lock file cargo-deny cannot read is no pass", "did not end its reading" in got, got)
     day = datetime.date(2027, 1, 1)
     given = lambda *ignored: exceptions({"advisories": {"ignore": list(ignored)}}, day)
     check("an exception with its reason, read again later, is held", given({"id": "A", "reason": "why — read again on 2027-01-01"}) == [], "refused")
