@@ -33,6 +33,21 @@ fn writer_of(settings: &Settings, folder: &Path, chosen: Option<(String, String)
     (wanted, waited)
 }
 
+/// Whether the summary that would start by itself waits for a person instead, this computer's memory too small for the
+/// meeting (D279). A person's own press never asks this.
+pub(crate) fn held_back(shell: &Shell, folder: &Path) -> bool {
+    let Ok(settings) = shell.reread() else {
+        return false;
+    };
+    let (wanted, waited) = writer_of(&settings, folder, None);
+    let writer = waited.map(|file| (llm::MARKER.to_string(), file)).or(wanted);
+    let held = writer.is_some_and(|(provider, model)| llm::held_back(folder, (&provider, &model), llm::memory()));
+    if held {
+        tracing::info!("shell.minutes_held_back");
+    }
+    held
+}
+
 /// Another writer chosen in Settings: the minutes that waited for a model are offered again on their page, a
 /// confidential meeting's alone still waiting, for the model it needs now (D226).
 pub(crate) fn writer_chosen(shell: &Shell, settings: &Settings) {

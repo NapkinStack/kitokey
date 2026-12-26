@@ -724,7 +724,7 @@ pub(crate) fn confidential_set(app: AppHandle, shell: State<'_, Shell>, name: St
         shell.awaiting.lock().unwrap().retain(|(aside, _)| *aside != folder);
         shell.asked_again.lock().unwrap().remove(&folder);
     }
-    if !writing && !queued && (awaiting || by_service) {
+    if !writing && !queued && (awaiting || by_service) && !held_back(&shell, &folder) {
         write_minutes_from(&app, folder.clone(), None, None, true, Cancel::default());
     }
     Ok(confidential_of(&shell, &folder))

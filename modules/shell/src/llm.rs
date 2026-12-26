@@ -64,7 +64,17 @@ pub fn fits(model: &str, context: usize) -> Fit {
         .map_or(Fit::Whole, |model| fit::of(model, context, memory()))
 }
 
-fn memory() -> u64 {
+/// Whether a first summary nobody asked for just now waits for a person (D279): this computer's own engine would write
+/// it, in more than its `memory`. Its page then says so and offers what fits. One already there is made again as asked.
+pub fn held_back(folder: &Path, (provider, model): (&str, &str), memory: u64) -> bool {
+    is_marker(provider)
+        && !folder.join("minutes.md").exists()
+        && registry::list()
+            .run(model)
+            .is_some_and(|listed| fit::of(listed, context_for(folder, whole(model)), memory) == Fit::TooLarge)
+}
+
+pub fn memory() -> u64 {
     registry::this_computer_memory().unwrap_or(u64::MAX)
 }
 

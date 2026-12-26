@@ -1,5 +1,7 @@
 //! Whether a computer's memory holds what the minutes' engine takes for a meeting (D279), with the list shipped.
 
+mod shell_sources;
+
 use kitokey_shell::{
     fit::{self, Fit},
     llm,
@@ -73,4 +75,57 @@ fn the_engine_is_expected_where_it_wrote_last() {
     let last = llm::last_ran_on(&file);
     std::fs::remove_file(&file).unwrap();
     assert_eq!(last.as_deref(), Some(llm::PROCESSOR));
+}
+
+/// The summary that would start by itself waits for a person only where this computer's engine would write a first one
+/// in more than its memory.
+#[test]
+fn a_first_summary_too_large_for_the_memory_does_not_start_by_itself() {
+    let model = smallest().id;
+    let folder = std::env::temp_dir().join(format!("kitokey-held-back-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let written = |text: &str| {
+        let head = r#"{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}"#;
+        let line = format!(r#"{{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"{text}"}}"#);
+        let end = r#"{"type":"complete","duration":1.0}"#;
+        std::fs::write(folder.join("transcript.jsonl"), format!("{head}\n{line}\n{end}\n")).unwrap();
+    };
+    let held = |provider: &str, memory| llm::held_back(&folder, (provider, &model), memory);
+    written(&"Bonjour. ".repeat(9000));
+    assert!(held(llm::MARKER, EIGHT), "a long meeting, 8 GB");
+    assert!(!held(llm::MARKER, 16 << 30), "the same, 16 GB");
+    assert!(!held("https://api.mistral.ai/v1", EIGHT), "a service writes it");
+    assert!(
+        !llm::held_back(&folder, (llm::MARKER, "mine.gguf"), EIGHT),
+        "a file the list says nothing of"
+    );
+    std::fs::write(folder.join("minutes.md"), "one there").unwrap();
+    assert!(!held(llm::MARKER, EIGHT), "one there is made again as asked");
+    std::fs::remove_file(folder.join("minutes.md")).unwrap();
+    written("Bonjour.");
+    assert!(!held(llm::MARKER, EIGHT), "a short meeting");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// Read from the source, no meeting being recorded here: what starts by itself asks it first, a person's press never does.
+#[test]
+fn a_press_starts_a_summary_whatever_the_memory() {
+    let shell = shell_sources::shell();
+    let body = |name: &str| {
+        let from = shell.find(&format!("\nfn {name}(")).unwrap_or_else(|| panic!("no fn {name}"));
+        &shell[from..from + shell[from..].find("\n}\n").unwrap()]
+    };
+    for by_itself in ["transcribe", "look_again", "confidential_set"] {
+        assert!(body(by_itself).contains("held_back(&shell, &folder)"), "{by_itself}");
+    }
+    for pressed in [
+        "minutes_asked",
+        "minutes_again",
+        "minutes_redo",
+        "make_minutes",
+        "write_minutes",
+        "write_minutes_from",
+    ] {
+        assert!(!body(pressed).contains("held_back"), "{pressed}");
+    }
 }

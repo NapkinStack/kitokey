@@ -879,6 +879,9 @@ pub(crate) fn look_again(app: &AppHandle) {
             .remove(&folder)
             .filter(|asked| asked.named == named)
             .map(|asked| asked.choice);
+        if chosen.is_none() && held_back(&shell, &folder) {
+            continue;
+        }
         write_minutes_from(app, folder, None, chosen, true, Cancel::default());
     }
 }
