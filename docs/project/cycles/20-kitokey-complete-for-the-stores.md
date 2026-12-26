@@ -112,7 +112,7 @@ deliverables:
       - "Given a report to send and no network, or a server that never answers, refuses, or is not there, when Kitokey starts, then its window is ready as fast as without a report and nothing is said of the failure; each try gives up after a written time, at most a written number of reports wait on the disk and leave in a day, and a report that waits leaves without another gesture once the server answers; held by the shell's tests"
       - "Given the banner and the switch, when axe-core reads them and the keyboard alone is used, then no violation is found and every action is reached; held by the e2e"
       - "Given Kitokey's screens and the stores' written listings, when they are read in both languages, then what they promise is said of the meetings, and none of the old sentences D247's table marks is left, « Rien ne quitte cet ordinateur » and « Nothing leaves this computer » first; held by a test that refuses them in `modules/shell/ui`, in the shell's words (`modules/shell/src`) and in `docs/store/`, but for the shots' own text until D258, red on main today"
-      - "Given the version that first receives the address, when it is built, then `docs/privacy.md` in both languages, each store's declaration and the release notes say that technical error reports are sent by default, what leaves, to whom, how long it is kept and how to turn it off, and D258's and D266's criteria on the words are met; the build refuses an address whose host the privacy policy does not name in both languages; held by a test of that refusal, and by the sheet of the pull request that gives the address"
+      - "Given an address whose host `docs/privacy.md` does not name in both languages, when a version is built with it, then the build refuses it; held by a test of that refusal; what the policy, the stores' declarations and the release notes say before a version is given the address is D258's, in cycle 21 (moved with it, 2026-12-26)"
   - id: D269
     title: "A result that is wrong without an error is known: Kitokey reports the ones it can see, and the person signals the others from the meeting's page"
     module: shell
@@ -203,7 +203,7 @@ deliverables:
   - id: D258
     title: "The stores show Kitokey as it is: the screenshots made once, on the finished screens"
     module: install
-    state: ready          # cycle 19's D246, criterion 4, made a deliverable on the decider's word, 2026-12-24
+    state: deferred       # the decider, 2026-12-26: cycle 21 changes screens again (D139, D279, D281, D282, D283, D284), so the shots are made after its last one; back in cycle 21 under its id, last, its criteria widened to those screens
     acceptance:
       - "Given the stores' four shots, when the screens of D250, D251, D254 to D257, D260, D263, D264 and D269 are merged, or cut, then they are made once, in French and English, for Windows and the Mac, from an invented meeting, at the sizes each store asks for; until then a pull request makes one again only when a test of the shots fails; held by the sheet, and the decider's approval of `docs/store/`"
       - "Given the listings, when their files are read, then every shot they name exists at its size, in both languages, and no sentence promises what the shots do not show; held by the test of the listings' files and the sheet"
