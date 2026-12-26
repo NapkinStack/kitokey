@@ -20,7 +20,8 @@ def meeting_exported(now: dt.datetime) -> None:
     """ME. D121, criterion 2: « Partager » offers « Exporter en PDF » and « Exporter en Markdown », each the file
     `exporting/v1` writes where the user chooses in the system's dialog: the summary alone (PDR-0007 sends never the
     transcript), its first bytes the format's own; said once, in place; nothing when the dialog is closed; a file
-    refused said, nothing else. A confidential meeting is exported too, explicitly, its menu saying so in a line
+    refused said, nothing else. « Afficher » beside the sentence opens the file's folder, never the meeting's (D282). A
+    confidential meeting is exported too, explicitly, its menu saying so in a line
     (PDR-0007, amended 2026-11-24); an ordinary one has no such line. French light, English dark."""
     print("ME. « Partager »: « Exporter en PDF » and « Exporter en Markdown », the summary alone, where the user chooses (D121)")
     meetings = WORK / "exported"
@@ -40,14 +41,22 @@ def meeting_exported(now: dt.datetime) -> None:
             " note: m.querySelector('.menu-note')?.textContent.trim() ?? null,"
             " described: m.getAttribute('aria-describedby'), heard: document.getElementById(m.getAttribute('aria-describedby') ?? '')?.textContent.trim() ?? null}")
     said = "return document.getElementById('share-said')?.textContent.trim() ?? null"
+    # « Afficher » (D282): its word, what describes it, and whether it is on the sentence's own line, after it.
+    show = ("const b = document.getElementById('share-show'), s = document.getElementById('share-said'); if (!b || !b.getClientRects().length) return null;"
+            " const r = b.getBoundingClientRect(), t = s.getBoundingClientRect();"
+            " return [b.tagName, b.textContent.trim(), document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent.trim() ?? null,"
+            " r.left >= t.right && r.top < t.bottom && r.bottom > t.top && r.right <= innerWidth + 0.5]")
+    browsed = WORK / "browsed.txt"
     stub = ("const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
             " asked === 'export_file_chosen' ? Promise.resolve(arguments[0]) : real.invoke(asked, ...rest)};"
             " window.restore = () => { window.__TAURI__.core = real; };")
     for language, theme, words in (
         ("fr_FR.UTF-8", "light", {"pdf": "Exporter en PDF", "md": "Exporter en Markdown", "done": "Exporté\u00a0: «\u00a0{}\u00a0».",
-                                  "failed": "Le fichier n’a pas pu être écrit", "note": "Confidentielle"}),
+                                  "failed": "Le fichier n’a pas pu être écrit", "note": "Confidentielle",
+                                  "show": "Afficher", "gone": "Impossible d’ouvrir le dossier."}),
         ("en_US.UTF-8", "dark", {"pdf": "Export to PDF", "md": "Export to Markdown", "done": "Exported: “{}”.",
-                                 "failed": "The file couldn’t be written", "note": "Confidential"}),
+                                 "failed": "The file couldn’t be written", "note": "Confidential",
+                                 "show": "Show", "gone": "Couldn’t open the folder."}),
     ):
         short = language[:2]
         window = Window(meetings, language, "reminder = false\n")
@@ -58,6 +67,7 @@ def meeting_exported(now: dt.datetime) -> None:
                 browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
                 wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
                 time.sleep(0.4)
+                check(f"{short}, {folder.name}: nothing exported yet, no « {words['show']} » (D282)", browser.execute_script(show) is None, browser.execute_script(show))
                 press(browser, "share-open")
                 got = wait_for(browser, lambda b: b.execute_script(menu), 3)
                 got = browser.execute_script(menu) or {}
@@ -101,9 +111,35 @@ def meeting_exported(now: dt.datetime) -> None:
                           browser.execute_script(said) == words["done"].format(to.name)
                           and browser.execute_script("return [...document.querySelectorAll('[role=status], [aria-live]')].filter((e) => e.textContent.includes(arguments[0])).length", to.name) == 1,
                           browser.execute_script(said))
+                    got = browser.execute_script(show)
+                    check(f"{short}, {folder.name}, {kind}: « {words['show']} » beside the sentence, a button the sentence describes (D282)",
+                          got == ["BUTTON", words["show"], words["done"].format(to.name), True], got)
                     if kind == "pdf" and not confidential:
                         shot_themed(browser, f"me-said-{short}-{theme}", theme)
                     browser.execute_script("window.restore()")
+            # One press hands the file's folder, never the meeting's, to the system's file manager (stood in: `BROWSER`).
+            chosen = WORK / f"chosen-{short}"
+            chosen.mkdir(exist_ok=True)
+            browser.execute_script(stub, str(chosen / "compte rendu.md"))
+            press(browser, "share-open")
+            wait_for(browser, lambda b: b.execute_script(menu), 3)
+            press(browser, "share-md")
+            offered = wait_for(browser, lambda b: "compte rendu.md" in (b.execute_script(said) or "") and b.execute_script(show), 10)
+            browser.execute_script("window.restore()")
+            browsed.unlink(missing_ok=True)
+            if offered:
+                press(browser, "share-show")
+            opened = wait_for(browser, lambda b: browsed.is_file() and browsed.read_text() != "", 5)
+            check(f"{short}: « {words['show']} » pressed: the file's folder opened, once, nothing refused (D282)",
+                  opened and browsed.read_text().splitlines() == [str(chosen)] and not page_said(browser).get("shown"),
+                  [offered, browsed.read_text() if browsed.is_file() else None, page_said(browser)])
+            # The folder gone meanwhile: said in the page's banner, nothing handed to the system.
+            browsed.unlink(missing_ok=True)
+            shutil.rmtree(chosen)
+            if offered:
+                press(browser, "share-show")
+            gone = wait_for(browser, lambda b: page_said(b).get("text", "").startswith(words["gone"]), 5)
+            check(f"{short}: the folder is no longer there: said, nothing opened (D282)", gone and not browsed.exists(), page_said(browser))
             # A long sentence said (the audit of #1320 against v5): on its own line under the bar, never pushing it; the
             # whole bar in sight and the meeting's name there, at 1100 and 420 px.
             long = WORK / ("exported-" + "un-nom-de-fichier-tres-long-pour-une-reunion-" * 2 + f"{short}.pdf")
@@ -116,14 +152,15 @@ def meeting_exported(now: dt.datetime) -> None:
             placed = ("const bar = document.getElementById('meeting-actions').getBoundingClientRect(), s = document.getElementById('share-said').getBoundingClientRect(),"
                       " h = document.querySelector('#meeting h1').getBoundingClientRect(), buttons = [...document.querySelectorAll('#meeting-actions button')].filter((b) => b.getClientRects().length);"
                       " return [innerWidth, buttons.every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5 && r.width > 0; }),"
-                      " h.width > 40 && h.right <= innerWidth + 0.5, s.top >= bar.bottom - 0.5]")
+                      " h.width > 40 && h.right <= innerWidth + 0.5, s.top >= bar.bottom - 0.5,"
+                      " (() => { const b = document.getElementById('share-show')?.getBoundingClientRect(); return !!b && b.width > 0 && b.right <= innerWidth + 0.5; })()]")
             for width, height in ((1100, 800), (420, 900)):
                 browser.set_window_size(width, height)
                 wait_for(browser, lambda b: abs(b.execute_script("return innerWidth") - width) < 40, 3)
                 time.sleep(0.3)
                 got = browser.execute_script(placed)
-                check(f"{short}, {width} px: a long « {words['done'].split(' ')[0]} » line under the bar, the whole bar in sight, the meeting's name there",
-                      got[1:] == [True, True, True], got)
+                check(f"{short}, {width} px: a long « {words['done'].split(' ')[0]} » line under the bar, the whole bar in sight, the meeting's name there, « {words['show']} » whole (D282)",
+                      got[1:] == [True, True, True, True], got)
             if theme == "light":
                 shot(browser, f"me-said-long-{short}")
             browser.set_window_size(1100, 800)
@@ -135,7 +172,9 @@ def meeting_exported(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.execute_script(menu), 3)
             press(browser, "share-pdf")
             time.sleep(1)
-            check(f"{short}: the dialog closed, nothing written, nothing said", not (WORK / "export-args").exists() and browser.execute_script(said) == "", browser.execute_script(said))
+            check(f"{short}: the dialog closed, nothing written, nothing said, no « {words['show']} »",
+                  not (WORK / "export-args").exists() and browser.execute_script(said) == "" and browser.execute_script(show) is None,
+                  [browser.execute_script(said), browser.execute_script(show)])
             browser.execute_script("window.restore()")
             # Refused by the program: said, one action, the file not there.
             to = WORK / f"refused-{short}.pdf"
@@ -146,8 +185,9 @@ def meeting_exported(now: dt.datetime) -> None:
                 wait_for(browser, lambda b: b.execute_script(menu), 3)
                 press(browser, "share-pdf")
                 refused = wait_for(browser, lambda b: page_said(b).get("text", "").startswith(words["failed"]), 10)
-                check(f"{short}: a file refused is said in the page's banner, not under the bar, what to do with it, nothing written (D121 4b-2b)",
-                      refused and browser.execute_script(said) == "" and not to.exists(), [page_said(browser), browser.execute_script(said)])
+                check(f"{short}: a file refused is said in the page's banner, not under the bar, what to do with it, nothing written, no « {words['show']} » (D121 4b-2b, D282)",
+                      refused and browser.execute_script(said) == "" and not to.exists() and browser.execute_script(show) is None,
+                      [page_said(browser), browser.execute_script(said), browser.execute_script(show)])
                 browser.execute_script("window.restore()")
             finally:
                 (WORK / "export-refuse").unlink(missing_ok=True)
