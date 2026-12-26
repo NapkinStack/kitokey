@@ -699,6 +699,14 @@ def gestures_answer(now: dt.datetime) -> None:
         check("« Enregistrer » pressed while the header is read again: recording; « Arrêter » the same: stopped",
               [started, wait_for(browser, lambda b: not running(b), 5)] == [True, True], started)
         time.sleep(0.6)
+        # The press that brings the window back: its list is read again under the finger, nothing in it changed.
+        browser.execute_script("setTimeout(() => window.dispatchEvent(new Event('focus')), 300)")
+        ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, f"#groups .session[href='#/meeting/{written.name}']")) \
+            .click_and_hold().pause(1.2).release().perform()
+        check("a meeting pressed in the list while it is read again: opened",
+              wait_for(browser, lambda b: b.execute_script("return location.hash") == f"#/meeting/{written.name}", 3), browser.execute_script("return location.hash"))
+        browser.execute_script("location.hash = '#/'")
+        time.sleep(0.5)
         # A press that does nothing, as a start that failed: the button comes back as soon as it is answered.
         browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'record' ? Promise.resolve() : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
         browser.execute_script("document.getElementById('record').click()")
