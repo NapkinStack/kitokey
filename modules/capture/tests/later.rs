@@ -214,6 +214,25 @@ fn its_input_closed_stops_it_and_the_next_run_takes_up_the_rest() {
 }
 
 #[test]
+fn stopped_in_the_middle_of_a_track_it_leaves_that_track_as_it_was_and_says_nothing_of_it() {
+    use std::io::Write;
+    let (sessions, logs) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let folder = session(sessions.path(), "1", v2::V3, STOPPED, 60);
+    let before = held(&folder);
+    let mut run = started(sessions.path(), logs.path());
+    let part = folder.join("local.flac.part");
+    while !part.exists() {
+        assert!(run.try_wait().unwrap().is_none(), "ended with nothing begun");
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    let mut input = run.stdin.take().unwrap();
+    input.write_all(b"stop\n").unwrap();
+    let output = run.wait_with_output().unwrap();
+    assert_eq!(said(&output), []);
+    assert!(held(&folder) == before, "{:?}", names(&folder));
+}
+
+#[test]
 fn a_folder_that_cannot_be_read_fails_with_one_sentence_and_no_line() {
     let nowhere = tempfile::tempdir().unwrap();
     let output = run(&nowhere.path().join("none"));

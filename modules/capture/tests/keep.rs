@@ -300,6 +300,8 @@ fn a_wav_beside_its_whole_flac_goes_with_no_flac_written_again() {
     let folder = tempfile::tempdir().unwrap();
     let samples = session(folder.path());
     keep::keep(folder.path(), &["local"], |_, step| step != Step::Renamed);
+    // Something half written there too: no part of the session, it goes.
+    fs::write(folder.path().join("local.flac.part"), b"fLaC, half written").unwrap();
     let mut steps = Vec::new();
     let kept = keep::keep(folder.path(), &["local"], |_, step| {
         steps.push(step);
