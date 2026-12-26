@@ -1,0 +1,34 @@
+name: Probe D282
+
+# Temporary, on this branch alone, never merged: whether the App Store's app can show the folder of a file just saved.
+
+on:
+  push:
+    branches: [probe-d282]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe-d282
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: macOS — the folder shown, ${{ matrix.place }}
+    strategy:
+      fail-fast: false
+      matrix:
+        place: [home, Documents]
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Each way, in the sandbox and out of it
+        env:
+          PLACE: ${{ matrix.place }}
+        run: |
+          if [ "$PLACE" = home ]; then folder=$HOME; else folder=$HOME/$PLACE; fi
+          bash .github/probe/run.sh "$folder"
