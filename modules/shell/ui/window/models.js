@@ -180,7 +180,7 @@ function modelOnPage(page, words, step, version, go, doing, fallback, box = go) 
     if (version) box.hidden = pick.value === made;
     pick.title = pick.options[pick.selectedIndex]?.textContent ?? "";
     fitToChoice(pick);
-    if (step !== "minutes" || version || !offers) return;
+    if (!offers) return;
     // None named, « Auto » writes.
     const writes = chosen ?? offers.auto_writing;
     fit.show(offers, writes.provider === offers.auto_writing.provider ? writes.model : null, (model) => {

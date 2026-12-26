@@ -116,6 +116,16 @@ def redo_says_what_fits(now: dt.datetime) -> None:
         opened(browser, slow)
         shown.append(browser.execute_script(tab))
         check("a summary not held back: the meeting opens on its transcript", shown == ["transcript"] * 3, shown)
+        # A server's model of the same name: this computer's memory does not hold it back.
+        server = {"provider": "http://127.0.0.1:9/v1", "model": LLM_MODEL}
+        (slow / "models.json").write_text(json.dumps({"minutes": server}))
+        opened(browser, waiting)
+        opened(browser, slow)
+        show_tab(browser, "minutes")
+        picked = "return document.getElementById('page-minutes-model')?.value ?? ''"
+        wait_for(browser, lambda b: "127.0.0.1" in b.execute_script(picked), 5)
+        got = [browser.execute_script(picked), browser.execute_script(fit, page)]
+        check("a server chosen for the meeting: nothing said of this computer", json.loads(got[0] or "null") == server and got[1] is None, got)
         (models / SMALLER_MODEL).unlink()
         opened(browser, written)
         redo_open(browser, "minutes")
