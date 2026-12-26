@@ -1,0 +1,50 @@
+name: Shell download
+
+# A model Kitokey ships, downloaded over HTTPS on Linux by the TLS the shell links (D280): the one test that
+# reaches the internet, which `cargo test` leaves out. Windows' is a step of windows.yml. It informs, it is
+# not a required check: a server that does not answer blocks no merge.
+
+on:
+  pull_request:
+    paths: &shell
+      - "modules/shell/**"
+      - ".github/workflows/shell-download.yml"
+  push:
+    branches: [main]
+    paths: *shell
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shell-download-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  download:
+    name: Linux — a shipped model, downloaded
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: modules/shell -> target
+          key: shell-download
+          # Saved on main alone, restored everywhere (#1664).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: The headers
+        run: bash modules/shell/scripts/bootstrap.sh
+
+      # A test not played fails.
+      - name: A shipped model, downloaded over HTTPS
+        working-directory: modules/shell
+        shell: bash
+        run: |
+          cargo test --locked --test model -- --include-ignored | tee "$RUNNER_TEMP/download.txt"
+          grep -q '^test a_shipped_model_is_downloaded_over_https .* ok$' "$RUNNER_TEMP/download.txt"
