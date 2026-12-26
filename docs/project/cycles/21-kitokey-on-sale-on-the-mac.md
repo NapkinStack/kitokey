@@ -68,7 +68,7 @@ deliverables:
     issues: ["#1155"]
     acceptance:
       - "Given the seven lock files of the six modules in Rust (`modules/transcription/voices` has its own), when a pull request changes one, and once a week, then `cargo-deny` reads its advisories and its licences; one with a known vulnerability, withdrawn, or under a licence not accepted fails the check; held by a case of each kind, seen red"
-      - "Given what the first run finds, when it ends, then each finding is corrected, or is an exception with its reason and the date it is read again; the accepted licences are written once, and the notices use the same list"
+      - "Given what the first run finds, when it ends, then each finding is corrected, or is an exception with its reason and the date it is read again; the accepted licences are written in one list of reference, the check and the notices accept the same ones, and a difference between them is refused"
   - id: D286
     title: "What stays on a Windows computer after Kitokey is removed is said truly, with how to delete it"
     module: install
@@ -333,8 +333,10 @@ sending off by default.
 
 ## Later
 
-- #1884 (a slow export ended at 60 s) and #1442 (a test of the shell), if their pull request is not merged when cycle 20
-  closes.
+- D140, deferred by cycle 20: its build is on TestFlight, and what is left is a tester's install and call (#1429, #426).
+- D266, deferred by cycle 20: the relay and its contract are merged; it waits for a server, its one setting and the decider's word
+  to publish the site (#1907).
+- In no plan: #1946, #1939, #1912; and the trials on real computers, #482, #449, #426 and #255.
 - What D287 ranks and the decider does not take at once; what D249 proposes.
 - The error reports' sending off by default, in a later version: wanted by the decider (2026-12-24), no date.
 - The verifiers' mutants played on the forge's machines rather than on the workstation.

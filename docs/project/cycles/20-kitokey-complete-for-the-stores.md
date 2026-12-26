@@ -211,7 +211,7 @@ deliverables:
   - id: D140
     title: "The macOS app is submitted to the Mac App Store from CI: its package, its listing and its review notes, on TestFlight first"
     module: install
-    state: ready          # back from cycle 19 (deferred at its closure) under its id, criteria unchanged; TestFlight alone in this cycle (the decider, 2026-12-24)
+    state: deferred       # back from cycle 19 (deferred at its closure) under its id, criteria unchanged; TestFlight alone in this cycle (the decider, 2026-12-24)
     acceptance:
       - "Given a build D134 uploaded to App Store Connect, when App Store Connect has processed it, then CI's release job offers it on TestFlight to the internal testers, its build number with the commit in the run's summary; without App Store Connect's API key, the step is named as not run and why; held by CI's macOS job"
       - "Given the listing, when it is made, then its screenshots are D137's views at the sizes App Store Connect asks for the Mac, in French and English, and its review notes say why the transcription models are downloaded after installation and that Kitokey works without Ollama (2.4.5 iv, 4.2.3 i); held by a test of the listing's files"
@@ -236,7 +236,7 @@ deliverables:
   - id: D266
     title: "Technical error reports reach us through an address of our own, and the server that reads them is changed by one setting"
     module: site
-    state: ready          # observability complete in this cycle, the server chosen later, decided by the decider, 2026-12-24
+    state: deferred       # observability complete in this cycle, the server chosen later, decided by the decider, 2026-12-24
     acceptance:
       - "Given a report in Sentry's format sent to the address on kitokey.com, when the relay receives it, then the server that its one setting names receives it, under that server's own project and key; the setting changed, the next report reaches the other server and nothing else changes, Kitokey included; held by the module's tests on two fake servers, red on main today"
       - "Given GlitchTip and Bugsink, each in a container, when the same report is sent through the relay and the setting is changed between the two, then each shows it with its version, its program and its place in the code; held by the sheet"
@@ -626,6 +626,44 @@ is short, F goes first: the shots wait for it.
 
 ## Closure
 
-<Written at the end.>
+**Closed early, <day>**, before its end of 2027-01-21, with the outcome **shipped**, under the decider's standing decision of
+2026-10-29 that dates are estimates. What is left waits for gestures and for a store, while cycle 21's lots are ready and wait for
+this closure. The decider's approval of this pull request is their word for it.
 
-**Documents brought current:** <at closure>
+**Accepted (21 of 24)**, from their records (`nstack deliver --write-states`). Each line says only what the pull requests said was
+not proven.
+
+| | Deliverable | Its pull requests | Not proven |
+|---|---|---|---|
+| D242 | The minutes' model by the computer's memory | #1915 | Gemma 4 26B was never run; the 12B once, on an invented meeting; a long meeting asked in parts |
+| D247 | The drawing of a meeting read again | #1908 | — |
+| D248 | Mistral's service for the transcription | #1909 | A call to the real service |
+| D250, D251 | A service for one meeting; only the models that give times | #1915 | A call to a real service; a real Mac or Windows |
+| D252, D253 | The names read in a transcript, and their contract | #1910, #1913 | A right name on the wrong voice is not seen |
+| D254 | The voices told again | #1923 | After a restart, that nothing leaves unasked: read in the code, not played |
+| D255 | The names proposed on the page | #1927, #1928 | A real model's proposals on a real call |
+| D256, D257 | A title proposed; the playback's speed | #1929 | The speeds on a real Mac or Windows |
+| D259 | The publishing secrets, for main and tags alone | #1919 | The environment `linux-packages`, until a `v*` tag |
+| D260, D263, D264 | The dates; the steps; the calendar and the details | #1917 | — |
+| D261 | A start that fails is told, and a report written | #1922, #1931 | A start that really fails, on a Mac or Windows; Ubuntu's own crash reporter |
+| D262 | The symbols that name a crash | #1919 | The Store's reading of them; Copr's and Launchpad's packages |
+| D265, D269 | The reports sent until the person turns it off; a wrong result can be told | #1940 | A panic's place on a real Windows program; the time given to find the server's name; no released build has an address yet (D266) |
+| D267 | A native fault says where | #1914, #1926 | A real graphics card through the whole program; a C++ exception on Windows |
+| D268 | The errors that leave Kitokey running | #1931 | The page's process lost on Windows and on a Mac |
+
+**Deferred (3)**: D258, back in cycle 21, its last lot; D140, which waits for the testers' install and call; D266, whose contract
+(#1918) and relay (#1920) are merged, and which waits for a server, its setting and the decider's word to publish the site.
+
+**The trials still owed by a person**; none holds cycle 21: the 26B on a computer of 32 GB (D242); a real service for the
+transcription (D248, D251); the page's process ended on Windows (#482) and on a Mac (#426); the `.msixupload` in Partner Center (D262).
+
+**The open issues**, sorted on 2026-12-26 by a session that did not frame this cycle: none to close, #1884 and #1442 apart, closed by
+#1945. In no plan, and so in cycle 21's *Later*: #1946, #1939, #1912, and the trials on real computers #482, #449, #426 and #255.
+
+**Success criteria moved**: none recorded.
+
+**Due at this closure**: none by its date. ADR-0025, PDR-0012 and PDR-0013 name this cycle's testers and are read on their own dates
+(2027-01-31, 2027-03-31). ADR-0013, ADR-0014, PDR-0002, PDR-0006 and PDR-0009 fall due on **2026-12-31**: <read here if the closure is
+later, else at cycle 21's>.
+
+**Documents brought current:** <from the notes, section 2; the front page and the module map first>.
