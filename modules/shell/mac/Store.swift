@@ -38,7 +38,7 @@ enum Store {
     /// What is owned, a refund counted as nothing. An application not from the store is answered « nothing », without an
     /// error: its own transaction, read first, tells the two apart (seen on GitHub's Mac, 2026-12-26).
     static func owned(within seconds: TimeInterval = reading) async throws -> Owned {
-        try await answered(within: seconds) {
+        try await answered(within: seconds) { () async throws -> Owned in
             guard case .verified = try await AppTransaction.shared else { throw StoreFailure.unread }
             var found = Owned.nothing
             var unread = false
