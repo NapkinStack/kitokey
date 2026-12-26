@@ -29,6 +29,7 @@ pub mod flac;
 pub mod folders;
 pub mod folding;
 pub mod formats;
+pub mod keeping;
 pub mod keys;
 pub mod levels;
 pub mod licence;
