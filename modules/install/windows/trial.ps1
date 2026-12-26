@@ -22,7 +22,9 @@ function Wait-For([string]$What, [int]$Seconds, [scriptblock]$Until) {
 
 # Windows gives the package no data of its own for a folder already in the real AppData: the logs awaited
 # below would never come, and a user's own Kitokey is no place for a trial. Said here, not after a wait.
-foreach ($folder in (Join-Path $env:LOCALAPPDATA 'Kitokey'), (Join-Path $env:APPDATA 'kitokey')) {
+# The third is the web engine's, named after the application's id.
+foreach ($folder in (Join-Path $env:LOCALAPPDATA 'Kitokey'), (Join-Path $env:APPDATA 'kitokey'),
+    (Join-Path $env:LOCALAPPDATA 'com.napkinstack.Kitokey')) {
     Check "no Kitokey outside a package has left its folder here: $folder" (-not (Test-Path $folder))
 }
 
