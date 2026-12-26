@@ -746,7 +746,7 @@ fn each_failure_has_its_reason_is_asked_once_keeps_the_number_and_run_again_tell
         ("silent", SILENT, String::new(), "provider.too_slow"),
         ("silent midway", STALLED, said(Shape::Words), "provider.too_slow"),
         ("cut midway", CUT, said(Shape::Words), "provider.failed"),
-        ("another refusal", 409, "{}".into(), "provider.failed"),
+        ("another refusal", 409, "{}".into(), "provider.refused_request"),
         ("not JSON", 200, format!("<html>{HEARD}"), "provider.failed"),
         ("no answer of the route's", 200, format!("\"{HEARD}\""), "provider.failed"),
         (

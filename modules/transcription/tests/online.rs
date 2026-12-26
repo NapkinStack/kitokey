@@ -11,6 +11,7 @@ use std::{
 
 use kitokey_transcription::{
     online::{Service, asks},
+    speech::write_span,
     step::{Engine, RATE},
 };
 
@@ -455,6 +456,74 @@ fn the_program_writes_the_transcript_from_the_service_its_host_in_the_header() {
     );
 }
 
+/// A meeting of five seconds with its context, asked of a service that answers `status` and `body`: whether it
+/// succeeded, the lines it printed, its sentence, and its transcript.
+fn asked_of_a_meeting(status: u16, body: &'static str) -> (bool, Vec<serde_json::Value>, String, String) {
+    let (address, _asked) = served(status, body);
+    let folder = tempfile::tempdir().unwrap();
+    let file = |name: &str| folder.path().join(name);
+    std::fs::write(
+        file("session.json"),
+        r#"{"contract":"session-audio/v1","started":"2026-10-26T10:00:00+01:00","stopped":"2026-10-26T10:00:05+01:00"}"#,
+    )
+    .unwrap();
+    let mut audio = Vec::new();
+    write_span(&mut audio, &vec![0.25f32; RATE * 5]).unwrap();
+    std::fs::write(file("me.wav"), &audio).unwrap();
+    std::fs::write(file("others.wav"), &audio).unwrap();
+    std::fs::write(file("context.txt"), "Avec Dupont, le budget secret.").unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_kitokey-transcription"))
+        .arg(folder.path())
+        .args(["--provider", &address, "--model", "a-model", "--language", "fr"])
+        .env("KITOKEY_LOG_DIR", file("logs"))
+        .env("KITOKEY_PROVIDER_KEY", "a-key-of-the-test")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&output.stdout);
+    (
+        output.status.success(),
+        said.lines().map(|line| serde_json::from_str(line).unwrap()).collect(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+        std::fs::read_to_string(file("transcript.jsonl")).unwrap_or_default(),
+    )
+}
+
+#[test]
+fn a_meeting_a_service_fails_says_its_cause_on_the_output_s_last_line_as_a_test_does() {
+    for (status, body, code) in [
+        (
+            422,
+            r#"{"message":"unreadable: Dupont, a-key-of-the-test"}"#,
+            Some("provider.refused_request"),
+        ),
+        (422, "{}", Some("provider.refused_request")),
+        (401, "{}", Some("provider.refused_key")),
+        (503, "{}", Some("provider.down")),
+        // In the service's own words: the sentence alone says it, as for a test.
+        (400, r#"{"message":"no such model"}"#, None),
+    ] {
+        let (passed, lines, sentence, transcript) = asked_of_a_meeting(status, body);
+        assert!(!passed, "{status}");
+        let failed = lines.iter().position(|line| line["event"] == "failed");
+        assert_eq!(failed, code.map(|_| lines.len() - 1), "{status} {lines:?}");
+        assert_eq!(lines.last().unwrap()["code"].as_str(), code, "{status} {lines:?}");
+        assert!(
+            sentence.starts_with("kitokey-transcription: ") && sentence.contains(&format!("(HTTP {status})")),
+            "{sentence}"
+        );
+        for secret in ["a-key-of-the-test", "Dupont", "secret"] {
+            assert!(
+                !sentence.contains(secret) && !format!("{lines:?}").contains(secret),
+                "{status} {sentence}"
+            );
+        }
+        assert!(
+            !transcript.contains("\"complete\"") && !transcript.contains("\"segment\""),
+            "{transcript}"
+        );
+    }
+}
+
 /// Whether a `made_in` says no more than the run took, as the test measured it around the program.
 /// The program rounds to the nearest hundredth, so the run is rounded the same way: rounding keeps
 /// the order, and a step that took no longer than the run never reads above it.
@@ -550,7 +619,15 @@ fn a_test_that_fails_says_its_cause_on_the_output_s_last_line() {
         (429, "{}", "provider.too_many"),
         (500, "{}", "provider.down"),
         (503, "{}", "provider.down"),
-        (418, "{}", "provider.failed"),
+        // Asked again, it would refuse again; a request that came too late may pass.
+        (405, "{}", "provider.refused_request"),
+        (407, "{}", "provider.refused_request"),
+        (408, "{}", "provider.failed"),
+        (409, "{}", "provider.refused_request"),
+        (413, "{}", "provider.refused_request"),
+        (418, "{}", "provider.refused_request"),
+        (428, "{}", "provider.refused_request"),
+        (430, "{}", "provider.refused_request"),
         (300, "{}", "provider.redirected"),
         (301, "{}", "provider.redirected"),
         (302, "{}", "provider.redirected"),
@@ -559,7 +636,7 @@ fn a_test_that_fails_says_its_cause_on_the_output_s_last_line() {
         (308, "{}", "provider.redirected"),
         (304, "{}", "provider.failed"),
         (305, "{}", "provider.failed"),
-        (499, "{}", "provider.failed"),
+        (499, "{}", "provider.refused_request"),
         (600, "{}", "provider.failed"),
         (599, "{}", "provider.down"),
         (200, "[]", "provider.failed"),
@@ -568,8 +645,9 @@ fn a_test_that_fails_says_its_cause_on_the_output_s_last_line() {
         (200, r#"{"segments":[{"start":0.0,"end":1.0}]}"#, "provider.failed"),
         (200, r#"{"segments":[{"text":"sans temps"}]}"#, "provider.no_times"),
         (400, "{}", "provider.no_times"),
-        // The contract's code, whatever the sentence says.
-        (422, r#"{"detail":[{"msg":"no such model"}]}"#, "provider.failed"),
+        // The contract's code, whatever the sentence says, and when it says nothing.
+        (422, r#"{"detail":[{"msg":"no such model"}]}"#, "provider.refused_request"),
+        (422, "not json", "provider.refused_request"),
         (200, r#"{"text":"no times"}"#, "provider.no_times"),
         (200, r#"{"text":"no times","segments":[]}"#, "provider.no_times"),
         (200, "not json", "provider.failed"),

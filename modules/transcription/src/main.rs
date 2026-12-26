@@ -106,19 +106,22 @@ fn main() -> ExitCode {
 
 /// A test of a service: what failed, for the log, and its cause on the output's last line (`transcript/v1`).
 fn test(provider: &str, model: &str) -> Result<(), String> {
-    let refused = match Service::new(provider, model, key().as_deref()) {
-        Ok(service) => service.tested().err(),
-        Err(why) => Some(Refused {
+    match Service::new(provider, model, key().as_deref()) {
+        Ok(service) => service.tested().map_err(caused),
+        Err(why) => Err(caused(Refused {
             code: Some("settings.invalid"),
             why,
-        }),
-    };
-    let Some(refused) = refused else { return Ok(()) };
+        })),
+    }
+}
+
+/// The sentence of what a service failed, its cause said on the output's last line when it has a code (`transcript/v1`).
+fn caused(refused: Refused) -> String {
     if let Some(code) = refused.code {
         // An output that closed takes no line: the sentence is still said.
-        let _ = writeln!(std::io::stdout(), "{}", serde_json::json!({ "event": "failed", "code": code }));
+        let _ = writeln!(std::io::stdout(), "{}", json!({ "event": "failed", "code": code }));
     }
-    Err(refused.why)
+    refused.why
 }
 
 fn run(folder: &Path, hearer: Hearer, language: Option<&str>) -> Result<(), String> {
@@ -172,7 +175,8 @@ fn run(folder: &Path, hearer: Hearer, language: Option<&str>) -> Result<(), Stri
         "{}",
         json!({ "event": "hearing", "engine": name, "model": model, "language": language, "audio": form, "times": times })
     );
-    let whole = hear_since(folder, session, engine.as_mut(), language, SPAN, began).map_err(|error| error.to_string())?;
+    let whole = hear_since(folder, session, engine.as_mut(), language, SPAN, began)
+        .map_err(|error| error.downcast::<Refused>().map_or_else(|error| error.to_string(), caused))?;
     let file = folder.join("transcript.jsonl");
     // A transcript already whole is left as it was: said so, never said written (D214).
     let said = if whole {

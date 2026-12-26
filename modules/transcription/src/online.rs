@@ -155,6 +155,8 @@ pub fn refusal(host: &str, status: u16) -> Refused {
             format!("{host} sent the request elsewhere, and it was not followed (HTTP {status})"),
         ),
         500..=599 => ("provider.down", format!("{host} failed (HTTP {status})")),
+        // Asked again, it would refuse again; not a request that came too late (HTTP 408).
+        400 | 405..=407 | 409..=499 => ("provider.refused_request", format!("{host} refused the request (HTTP {status})")),
         _ => ("provider.failed", format!("{host} failed (HTTP {status})")),
     };
     Refused { code: Some(code), why }
@@ -244,7 +246,7 @@ impl Service {
             let answer = answer.unwrap_or_default();
             let refusal = refusal(host, status);
             // Another status says its cause by itself.
-            if refusal.code != Some("provider.failed") || !(400..500).contains(&status) {
+            if refusal.code != Some("provider.refused_request") {
                 return Err(refusal);
             }
             // In a sentence: no code at HTTP 400, as `transcript/v1` has it; none is ever read from the words.
