@@ -327,10 +327,11 @@ def problem_told(now: dt.datetime) -> None:
             row = privacy(browser)
             check(f"{short}: not received: it says it will leave by itself, and Settings say not yet (D269)",
                   later and len(received) == 2 and bool(row) and row[1].endswith(said["waits"]), [browser.execute_script(TOAST), len(received), row])
-            # The one not received leaves with it: the person asked for both.
+            # The one not received leaves with it: the person asked for both. Another reason: told twice alike in one second
+            # they would be one report, refused once.
             answers[0] = 400
             dialog(browser)
-            key(browser, Keys.SPACE)
+            key(browser, Keys.TAB, Keys.SPACE)
             browser.execute_script("document.getElementById('tell-send').focus()")
             key(browser, Keys.ENTER)
             never = wait_for(browser, lambda b: b.execute_script(PLAIN + " return plain(document.getElementById('tell-said').textContent)") == said["never"], 10)
