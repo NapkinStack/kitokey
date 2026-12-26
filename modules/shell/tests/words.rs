@@ -261,7 +261,7 @@ fn no_notice_of_a_failure_carries_what_a_program_or_the_system_said() {
             words::trouble(&Trouble::NoRecorder(SAID.into()), language),
             words::trouble(&Trouble::Shortcut(SAID.into()), language),
             words::trouble(&Trouble::NoTranscriber(SAID.into()), language),
-            words::made(&Made::Failed(SAID.into()), language),
+            words::made(&Made::Failed(SAID.into(), None), language),
             words::minutes(&Minutes::Failed(None), language),
             words::minutes(&Minutes::RedoFailed(None), language),
             words::fetched(&Err(SAID.into()), true, language),
@@ -366,7 +366,7 @@ fn a_transcript_is_said_ready_or_not_with_how_to_have_it_again() {
     assert!(!ready(Language::French).body.contains("dossier"));
     // Failed: the recording safe, the menu's entry by its name — never what the program said.
     let failed = words::made(
-        &Made::Failed("kitokey-transcription: the model cannot be loaded".into()),
+        &Made::Failed("kitokey-transcription: the model cannot be loaded".into(), None),
         Language::English,
     );
     assert!(
@@ -375,12 +375,12 @@ fn a_transcript_is_said_ready_or_not_with_how_to_have_it_again() {
         failed.body
     );
     assert!(!failed.body.contains("cannot be loaded"), "{}", failed.body);
-    let french = words::made(&Made::Failed(String::new()), Language::French);
+    let french = words::made(&Made::Failed(String::new(), None), Language::French);
     assert!(french.body.contains("Transcrire le dernier enregistrement") && !french.body.contains('('));
     // The entry named in the sentences is the menu's own.
     for language in BOTH {
         let entry = words::menu(language).transcribe;
-        assert!(words::made(&Made::Failed(String::new()), language).body.contains(entry), "{entry}");
+        assert!(words::made(&Made::Failed(String::new(), None), language).body.contains(entry));
         assert!(
             words::trouble(&Trouble::NoModel(String::new()), language).body.contains(entry),
             "{entry}"
@@ -2134,7 +2134,7 @@ fn an_answer_holds_a_failure_as_a_sentence_or_for_developer_mode_never_as_raw_te
     // Those of `makings`, the page's reading of the makings: what a program said, through
     // `shown_detail`, and its cause's sentence.
     // `kitokey-llm`'s fetch: its notice's body, a sentence of `llm_fetched` (D143).
-    const THROUGH_THE_WORDS: [&str; 4] = ["failed", "transcripts_failed", "failed_said", "llm_failed"];
+    const THROUGH_THE_WORDS: [&str; 3] = ["failed", "failed_said", "llm_failed"];
     let payloads = payloads();
     let mut read = 0;
     for (name, fields) in &payloads {
@@ -2144,7 +2144,7 @@ fn an_answer_holds_a_failure_as_a_sentence_or_for_developer_mode_never_as_raw_te
             }
             read += 1;
             assert!(
-                !kind.contains("String") || (name == "Makings" && THROUGH_THE_WORDS.contains(&field.as_str())),
+                !kind.contains("String") || (name == "Makings" && THROUGH_THE_WORDS.contains(&field.trim_start_matches("transcripts_"))),
                 "{name}.{field}: {kind} hands the page raw text"
             );
         }
@@ -2658,9 +2658,9 @@ fn every_notice(language: Language) -> Vec<Notice> {
         }
         notices.push(words::trouble(&trouble, language));
     }
-    for made in [Made::Written(PathBuf::from("/s/transcript.jsonl")), Made::Failed("x".into())] {
+    for made in [Made::Written(PathBuf::from("/s/transcript.jsonl")), Made::Failed("x".into(), None)] {
         match made {
-            Made::Written(_) | Made::Failed(_) => {}
+            Made::Written(_) | Made::Failed(..) => {}
         }
         notices.push(words::made(&made, language));
     }

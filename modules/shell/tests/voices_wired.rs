@@ -55,7 +55,7 @@ fn a_transcript_written_starts_the_voices_step_after_a_stop_as_after_a_refaire()
     // In `transcribe`, on the transcript written, never on a failure.
     let made = body("transcribe");
     let written = made.find("Made::Written(folder) => {").expect("transcribe's written arm");
-    let failed = made.find("Made::Failed(_) =>").expect("transcribe's failed arm");
+    let failed = made.find("Made::Failed(..) =>").expect("transcribe's failed arm");
     let called = made.find("voices_after_written(").unwrap();
     assert!(written < called && called < failed, "{made}");
 }
@@ -156,7 +156,7 @@ fn trying_again_is_a_gesture_and_telling_them_here_is_not() {
     assert_eq!(callers("voices.forgotten("), ["heard", "making_cancelled", "retranscribe"]);
     let ended = body("heard");
     assert!(
-        ended.find("Made::Failed(_) = made").unwrap() < ended.find("voices.forgotten(").unwrap(),
+        ended.find("Made::Failed(..) = made").unwrap() < ended.find("voices.forgotten(").unwrap(),
         "{ended}"
     );
     // A transcript made again follows Settings again.

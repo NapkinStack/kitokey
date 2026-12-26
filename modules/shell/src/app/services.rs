@@ -280,14 +280,19 @@ pub(crate) async fn transcription_tested(shell: State<'_, Shell>) -> Result<(), 
     }
     let said = summarising::last_said(&String::from_utf8_lossy(&output.stderr), "kitokey-transcription", output.status);
     tracing::warn!(detail = %said, "shell.transcription_test_failed");
-    Err(test_told(&shell, &output, &said))
+    Err(test_told(&shell, &output, &said, words::hearing_cause))
 }
 
 /// What a test that failed tells: the cause on its output's last line (D72), read by its code alone;
-/// a code unknown, or none: the sentence for no cause.
-pub(crate) fn test_told(shell: &Shell, output: &std::process::Output, said: &str) -> Told {
+/// a code unknown, or none: the sentence for no cause. `sentence`: the cause's, for the step tested.
+pub(crate) fn test_told(
+    shell: &Shell,
+    output: &std::process::Output,
+    said: &str,
+    sentence: fn(summarising::Cause, Language) -> &'static str,
+) -> Told {
     match summarising::test_cause(&String::from_utf8_lossy(&output.stdout)) {
-        Some(cause) => words::test_caused(cause, said, shell.language(), shell.settings().developer),
+        Some(cause) => words::test_said(sentence(cause, shell.language()), said, shell.settings().developer),
         None => words::test_refused(shell.said(Failure::TestRefused, said), shell.language()),
     }
 }
@@ -331,6 +336,7 @@ pub(crate) async fn minutes_tested(shell: State<'_, Shell>) -> Result<(), Told> 
             &shell,
             &output,
             &summarising::last_said(&String::from_utf8_lossy(&output.stderr), "kitokey-summary", output.status),
+            words::cause,
         )),
         Err(error) => Err(failed(shell.said(
             Failure::ProgramNotStarted,

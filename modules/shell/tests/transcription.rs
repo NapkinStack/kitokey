@@ -4,7 +4,10 @@
 
 use std::{fs, os::unix::fs::PermissionsExt, path::Path, sync::Mutex, time::Duration};
 
-use kitokey_shell::transcription::{Hearer, Made, Transcription};
+use kitokey_shell::{
+    summarising::Cause,
+    transcription::{Hearer, Made, Transcription},
+};
 
 /// The end of a transcript made by a script — a test that waits ten seconds has failed. One
 /// at a time: a script still open for writing while another starts cannot be run.
@@ -65,17 +68,44 @@ fn a_transcript_that_failed_says_the_programs_last_sentence() {
         folder.path(),
         "echo 'loading' >&2\necho 'kitokey-transcription: the model cannot be loaded' >&2\necho '' >&2\nexit 1",
     );
-    assert_eq!(end(&said), Made::Failed("kitokey-transcription: the model cannot be loaded".into()));
+    assert_eq!(
+        end(&said),
+        Made::Failed("kitokey-transcription: the model cannot be loaded".into(), None)
+    );
     // A transcript only grows: one that failed halfway is there, and is not whole.
     let (_, said) = made(
         folder.path(),
         "echo '{}' > \"$1/transcript.jsonl\"\necho 'the engine stopped' >&2\nexit 1",
     );
-    assert_eq!(end(&said), Made::Failed("the engine stopped".into()));
+    assert_eq!(end(&said), Made::Failed("the engine stopped".into(), None));
     // Ended well without the file is no transcript either.
     fs::remove_file(folder.path().join("session/transcript.jsonl")).unwrap();
     let (_, said) = made(folder.path(), "exit 0");
-    assert_eq!(end(&said), Made::Failed(String::new()));
+    assert_eq!(end(&said), Made::Failed(String::new(), None));
+}
+
+/// A service that fails a meeting's transcript says why on its output's last line (`transcript/v1`, D273).
+#[test]
+fn a_transcript_a_service_failed_says_the_cause_it_named_and_none_it_did_not() {
+    let folder = tempfile::tempdir().unwrap();
+    fs::create_dir(folder.path().join("session")).unwrap();
+    let service = Hearer::Service {
+        provider: "http://127.0.0.1:9/v1".into(),
+        model: "scribe".into(),
+    };
+    for (line, cause) in [
+        (
+            r#"{"event":"failed","code":"provider.refused_request"}"#,
+            Some(Cause::RefusedRequest),
+        ),
+        (r#"{"event":"failed","code":"provider.failed"}"#, Some(Cause::ProviderFailed)),
+        (r#"{"event":"failed","code":"provider.of_a_later_version"}"#, None),
+        (r#"{"event":"hearing","code":"provider.down"}"#, None),
+    ] {
+        let script = format!("echo '{{\"event\":\"hearing\"}}'\necho '{line}'\necho 'the service failed' >&2\nexit 1");
+        let (_, said) = made_by(folder.path(), &script, &service);
+        assert_eq!(end(&said), Made::Failed("the service failed".into(), cause), "{line}");
+    }
 }
 
 /// Whether a process of this number is still there.
@@ -101,7 +131,7 @@ fn a_transcript_ended_by_kitokey_ends_with_what_it_started_and_is_not_written() 
     let child = fs::read_to_string(&started).unwrap();
     assert!(alive(&child));
     transcription.end();
-    assert_eq!(end(&said), Made::Failed(String::new()));
+    assert_eq!(end(&said), Made::Failed(String::new(), None));
     // Its group killed, the child is gone once the KILL is delivered and it is reaped — by the
     // system, its parent gone: a moment after the answer on a loaded machine, a zombie meanwhile,
     // which `kill -0` still finds (#845). Waited for as a state, within half a second.
@@ -124,7 +154,7 @@ fn what_the_program_said_last_is_kept_when_what_it_started_holds_its_error_strea
     let script = format!("echo 'the engine stopped' >&2\nsleep 30 &\necho $! > {}\nexit 1", started.display());
     let (_, said) = made(folder.path(), &script);
     let begun = std::time::Instant::now();
-    assert_eq!(end(&said), Made::Failed("the engine stopped".into()));
+    assert_eq!(end(&said), Made::Failed("the engine stopped".into(), None));
     assert!(begun.elapsed() < Duration::from_secs(3), "{:?}", begun.elapsed());
     let child = fs::read_to_string(&started).unwrap();
     std::process::Command::new("kill").arg(child.trim()).status().unwrap();
@@ -357,7 +387,7 @@ sleep 60"#,
     transcription.cancel();
     let ended = said.recv_timeout(Duration::from_secs(2)).expect("not ended within two seconds");
     let answered = pressed.elapsed();
-    assert!(matches!(ended, Made::Failed(_)), "{ended:?}");
+    assert!(matches!(ended, Made::Failed(..)), "{ended:?}");
     assert!(answered <= Duration::from_secs(2), "{answered:?}");
     // The child is gone by the KILL that ends the grace, which the answer does not wait for, and once the kernel has
     // reaped it (#845): waited for as a state, within the two seconds « Annuler » promises, counted from the press (D92).

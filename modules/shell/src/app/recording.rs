@@ -468,8 +468,8 @@ pub(crate) fn heard(shell: &Shell, folder: &Path, made: &Made, cancelled: bool) 
     }
     match made {
         Made::Written(_) => *shell.transcripts_made.lock().unwrap().entry(folder.to_path_buf()).or_default() += 1,
-        Made::Failed(_) if here || cancelled => {}
-        Made::Failed(why) => {
+        Made::Failed(..) if here || cancelled => {}
+        Made::Failed(why, cause) => {
             let why = if why.trim().is_empty() {
                 "kitokey-transcription stopped without saying why"
             } else {
@@ -479,11 +479,11 @@ pub(crate) fn heard(shell: &Shell, folder: &Path, made: &Made, cancelled: bool) 
                 .transcripts_failed
                 .lock()
                 .unwrap()
-                .insert(folder.to_path_buf(), why.to_string());
+                .insert(folder.to_path_buf(), (why.to_string(), *cause));
         }
     }
     // No transcript for its voices to follow: another gesture asks for them (D239).
-    if let Made::Failed(_) = made {
+    if let Made::Failed(..) = made {
         shell.voices.forgotten(folder);
     }
     match (cancelled, here) {

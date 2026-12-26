@@ -147,7 +147,7 @@ fn a_second_start_that_ends_as_well_is_said_once_and_no_third_is_made() {
         on("Vulkan0")
     );
     let run = Run::new("twice", None, &script);
-    assert_eq!(run.end(), Made::Failed("kitokey-transcription: out of memory".into()));
+    assert_eq!(run.end(), Made::Failed("kitokey-transcription: out of memory".into(), None));
     assert_eq!(run.starts(), [CARD, PROCESSOR]);
     assert!(run.made.recv_timeout(Duration::from_millis(500)).is_err(), "said once");
 }
@@ -162,7 +162,7 @@ fn a_whisper_that_ends_after_it_wrote_a_segment_is_not_started_again() {
     let run = Run::new("after-a-segment", None, &script);
     assert_eq!(
         run.end(),
-        Made::Failed("kitokey-transcription: the graphics device was lost".into())
+        Made::Failed("kitokey-transcription: the graphics device was lost".into(), None)
     );
     assert_eq!(run.starts(), [CARD], "taken up as today, at the next run (D93)");
 }
@@ -177,7 +177,7 @@ fn a_whisper_taken_up_that_ends_after_a_new_segment_is_not_started_again() {
         on("Vulkan0")
     );
     let run = Run::new("taken-up", Some(already), &script);
-    assert!(matches!(run.end(), Made::Failed(_)));
+    assert!(matches!(run.end(), Made::Failed(..)));
     assert_eq!(run.starts(), [CARD]);
 }
 
@@ -192,7 +192,7 @@ fn a_segment_written_as_soon_as_whisper_starts_is_this_runs_never_an_earlier_one
         on("Vulkan0")
     );
     let run = Run::new("long-taken-up", Some(&already), &script);
-    assert!(matches!(run.end(), Made::Failed(_)));
+    assert!(matches!(run.end(), Made::Failed(..)));
     assert_eq!(run.starts(), [CARD], "taken up as today, at the next run (D93)");
 }
 
@@ -215,7 +215,7 @@ fn a_whisper_taken_up_that_ends_on_the_graphics_card_before_a_new_segment_is_sta
 fn a_whisper_that_ran_on_the_processor_already_is_not_started_again() {
     let _one = one_at_a_time();
     let run = Run::new("processor", None, &format!("{}\n{CARD_LOST}", on("processor")));
-    assert!(matches!(run.end(), Made::Failed(_)));
+    assert!(matches!(run.end(), Made::Failed(..)));
     assert_eq!(run.starts(), [CARD]);
 }
 
@@ -224,7 +224,7 @@ fn a_whisper_that_never_said_where_it_runs_is_not_started_again() {
     let _one = one_at_a_time();
     // The model refused before whisper.cpp started: no device was taken, none failed it.
     let run = Run::new("unsaid", None, CARD_LOST);
-    assert!(matches!(run.end(), Made::Failed(_)));
+    assert!(matches!(run.end(), Made::Failed(..)));
     assert_eq!(run.starts(), [CARD]);
 }
 
@@ -243,7 +243,7 @@ fn a_whisper_stopped_by_kitokey_on_the_graphics_card_is_not_started_again() {
         // Its place said before it is stopped.
         std::thread::sleep(Duration::from_millis(300));
         stop(&run.transcription);
-        assert!(matches!(run.end(), Made::Failed(_)), "{name}");
+        assert!(matches!(run.end(), Made::Failed(..)), "{name}");
         std::thread::sleep(Duration::from_millis(500));
         assert_eq!(
             run.starts(),
@@ -258,7 +258,7 @@ fn a_second_start_still_on_the_graphics_card_makes_no_third() {
     let _one = one_at_a_time();
     // A program that took a device though told `--processor`: two starts at most, whatever it says.
     let run = Run::new("still-on-the-card", None, &format!("{}\n{CARD_LOST}", on("Vulkan0")));
-    assert!(matches!(run.end(), Made::Failed(_)));
+    assert!(matches!(run.end(), Made::Failed(..)));
     assert!(run.made.recv_timeout(Duration::from_millis(500)).is_err(), "said once");
     assert_eq!(run.starts(), [CARD, PROCESSOR]);
 }

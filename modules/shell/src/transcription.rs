@@ -18,7 +18,10 @@ use std::{
 };
 use tracing::{error, info, warn};
 
-use crate::errors::Watch;
+use crate::{
+    errors::Watch,
+    summarising::{self, Cause},
+};
 
 /// How a transcript ended.
 #[derive(Debug, Clone, PartialEq)]
@@ -26,8 +29,8 @@ pub enum Made {
     /// Written whole, in this session's folder.
     Written(PathBuf),
     /// Not written, or not whole: the program's own sentence, when it gave one. Run again,
-    /// the program goes on from where it was.
-    Failed(String),
+    /// the program goes on from where it was. With its cause, when the program named one this version knows.
+    Failed(String, Option<Cause>),
 }
 
 /// Who hears it: a Whisper model file, or Apple's SpeechAnalyzer in a language (D42), as
@@ -211,7 +214,7 @@ impl Transcription {
                 Some(status) if !halted.load(Ordering::SeqCst) => heard.watch.ended_with(status, written),
                 _ => heard.watch.stopped(),
             };
-            let (status, why) = loop {
+            let (status, why, cause) = loop {
                 // Asked, not waited on with the program held: `end` may need it meanwhile.
                 let status = loop {
                     match waited.lock().map(|mut child| child.try_wait()) {
@@ -223,21 +226,22 @@ impl Transcription {
                 // A second for what it wrote last to be read; then what was read is what it said.
                 let until = Instant::now() + Duration::from_secs(1);
                 let (why, place) = (heard.said(until), heard.place(until));
+                let cause = heard.cause();
                 let written = status.is_some_and(|status| status.success()) && transcript.is_file();
                 end(&heard, status, written);
                 if written || !again {
-                    break (status, why);
+                    break (status, why, cause);
                 }
                 // Ended on a graphics device before its first segment, and not by Kitokey: started
                 // once more on the processor, as the minutes' engine is (D184). A run that wrote a
                 // segment is taken up as it is today, at its next start (D93).
                 if place.as_deref().is_none_or(|place| place == crate::llm::PROCESSOR) || segments(&transcript) > before {
-                    break (status, why);
+                    break (status, why, cause);
                 }
                 again = false;
-                let Ok(mut child) = waited.lock() else { break (status, why) };
+                let Ok(mut child) = waited.lock() else { break (status, why, cause) };
                 if halted.load(Ordering::SeqCst) {
-                    break (status, why);
+                    break (status, why, cause);
                 }
                 warn!(session = %named(&folder), ran_on = place.as_deref().unwrap_or_default(), detail = %crate::log::without(&why, folder.parent()), "shell.transcript_on_processor");
                 match started.spawn(&["--processor"]) {
@@ -245,7 +249,7 @@ impl Transcription {
                         *child = next;
                         heard = listened;
                     }
-                    Err(_) => break (status, why),
+                    Err(_) => break (status, why, cause),
                 }
             };
             let written = status.is_some_and(|status| status.success()) && transcript.is_file();
@@ -253,7 +257,7 @@ impl Transcription {
                 true => info!("shell.transcript_written"),
                 false => error!(detail = %crate::log::without(&why, folder.parent()), status = ?status, "shell.transcript_failed"),
             }
-            let _ = tell.send(if written { Made::Written(folder) } else { Made::Failed(why) });
+            let _ = tell.send(if written { Made::Written(folder) } else { Made::Failed(why, cause) });
         });
         Ok((Self { program, stopped }, made))
     }
@@ -308,11 +312,12 @@ struct Started {
     trace: String,
 }
 
-/// What a started program says: its last sentence on the error stream, and where it runs.
+/// What a started program says: its last sentence on the error stream, where it runs, and the cause of its failure.
 struct Heard {
     watch: Watch,
     last: Arc<Mutex<String>>,
     place: Arc<Mutex<Option<String>>>,
+    cause: Arc<Mutex<Option<Cause>>>,
     errors_read: Receiver<()>,
     output_read: Receiver<()>,
 }
@@ -329,6 +334,11 @@ impl Heard {
     fn place(&self, until: Instant) -> Option<String> {
         let _ = self.output_read.recv_timeout(until.saturating_duration_since(Instant::now()));
         self.place.lock().ok().and_then(|place| place.clone())
+    }
+
+    /// The cause it named, once `place` waited for its output.
+    fn cause(&self) -> Option<Cause> {
+        self.cause.lock().ok().and_then(|cause| *cause)
     }
 }
 
@@ -357,6 +367,7 @@ impl Started {
             return Err(io::Error::other("the program that hears could not be listened to"));
         };
         let (last, place) = (Arc::new(Mutex::new(String::new())), Arc::new(Mutex::new(None)));
+        let cause = Arc::new(Mutex::new(None));
         let ((errors_done, errors_read), (output_done, output_read)) = (mpsc::channel(), mpsc::channel());
         let (kept, watched) = (Arc::clone(&last), watch.clone());
         thread::spawn(move || {
@@ -364,10 +375,10 @@ impl Started {
             let _ = errors_done.send(());
         });
         // Its output is read to its end, so that it never fills and holds the program up; where it
-        // runs is kept from it (`ran_on`, D203).
-        let (told, says) = (Arc::clone(&place), watch.clone());
+        // runs is kept from it (`ran_on`, D203), and why it failed (D283).
+        let (told, named, says) = (Arc::clone(&place), Arc::clone(&cause), watch.clone());
         thread::spawn(move || {
-            ran_on(output, &told, &says);
+            ran_on(output, &told, &named, &says);
             let _ = output_done.send(());
         });
         // A service is bounded by the program itself, and SpeechAnalyzer computes in a program of the Mac's.
@@ -382,6 +393,7 @@ impl Started {
                 watch,
                 last,
                 place,
+                cause,
                 errors_read,
                 output_read,
             },
@@ -389,12 +401,16 @@ impl Started {
     }
 }
 
-/// Reads the program's output to its end, keeping the last place it said it runs on, and for `watch` the code it
-/// said its failure by.
-fn ran_on(stream: impl Read, place: &Mutex<Option<String>>, watch: &Watch) {
+/// Reads the program's output to its end, keeping the last place it said it runs on, the cause it said its failure by,
+/// and for `watch` its code.
+fn ran_on(stream: impl Read, place: &Mutex<Option<String>>, cause: &Mutex<Option<Cause>>, watch: &Watch) {
     for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
         watch.spoke();
-        watch.says(&String::from_utf8_lossy(&line));
+        let text = String::from_utf8_lossy(&line);
+        watch.says(&text);
+        if let (Some(code), Ok(mut cause)) = (summarising::failed(&text), cause.lock()) {
+            *cause = Cause::of(&code);
+        }
         let Ok(said) = serde_json::from_slice::<serde_json::Value>(&line) else {
             continue;
         };

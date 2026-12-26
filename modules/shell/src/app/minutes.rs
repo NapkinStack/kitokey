@@ -583,6 +583,8 @@ pub(crate) struct Makings {
     /// A making not made, by its meeting's name: what its program said of it in developer mode,
     /// else nothing — the page says it in plain words (D29).
     transcripts_failed: HashMap<String, String>,
+    /// The transcript's cause and its gesture, in the user's language, when one was named (D283).
+    transcripts_failed_said: HashMap<String, String>,
     transcripts_made: HashMap<String, u64>,
     failed: HashMap<String, String>,
     /// The minutes' cause and its gesture, in the user's language, when one was named (D29).
@@ -663,6 +665,13 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .filter_map(|(folder, (_, cause, own))| Some((named(folder), words::cause_said((*cause)?, own.as_deref(), shell.language()))))
             .collect();
         (failed, causes)
+    };
+    let transcripts_failed_said = {
+        let failures = shell.transcripts_failed.lock().unwrap();
+        let caused = failures
+            .iter()
+            .filter_map(|(folder, (_, cause))| Some((named(folder), words::hearing_cause((*cause)?, shell.language()).to_string())));
+        caused.collect()
     };
     // Read in the order a meeting goes through them — its transcript, between the two steps, its
     // summary —, each set before the one before is cleared: a meeting made is never read in none (D92).
@@ -754,8 +763,9 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .lock()
             .unwrap()
             .iter()
-            .map(|(folder, why)| (named(folder), said(why)))
+            .map(|(folder, (why, _))| (named(folder), said(why)))
             .collect(),
+        transcripts_failed_said,
         transcripts_made: shell
             .transcripts_made
             .lock()

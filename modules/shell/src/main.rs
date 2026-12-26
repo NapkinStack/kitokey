@@ -173,8 +173,8 @@ struct Shell {
     examples: Mutex<std::collections::HashSet<PathBuf>>,
     /// The model making the transcript, and since when: said on the meeting's page (D25).
     hearing_by: Mutex<Option<(String, Instant)>>,
-    /// Why a meeting's last transcript was not made, until one is begun (D25).
-    transcripts_failed: Mutex<HashMap<PathBuf, String>>,
+    /// Why a meeting's last transcript was not made, its cause when named, until one is begun (D25, D283).
+    transcripts_failed: Mutex<HashMap<PathBuf, (String, Option<summarising::Cause>)>>,
     /// How many transcripts each meeting got since the start: its page drawn with fewer is drawn
     /// again (D25).
     transcripts_made: Mutex<HashMap<PathBuf, u64>>,

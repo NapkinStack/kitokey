@@ -15,7 +15,7 @@ from selenium.webdriver.support.wait import WebDriverWait
 from e2e.look import shot, shot_themed
 from e2e.page import TOAST_WATCH, advanced_unfolded, choose, free, press, tester_click, toast_said
 from e2e.report import check, lines_seen
-from e2e.standins import TEST_CAUSES, WORK, transcribing
+from e2e.standins import HEARING_CAUSES, TEST_CAUSES, WORK, transcribing
 from e2e.window import Window, session, wait_for
 
 
@@ -244,7 +244,7 @@ def service_named(now: dt.datetime) -> None:
         # Each cause its own sentence (D72); the raw text never, outside developer mode.
         code = WORK / "test-code"
         try:
-            for cause, sentence in TEST_CAUSES:
+            for cause, sentence in TEST_CAUSES + HEARING_CAUSES:
                 free(browser, "transcription-test", f"a service, {cause}")
                 code.write_text(cause)
                 tester_click(browser, "transcription-test", f"a service, {cause}")
@@ -259,6 +259,23 @@ def service_named(now: dt.datetime) -> None:
             check("a code unknown is read as no code: today's sentence", unknown and "vérifiez l’adresse, le nom du modèle et la clé" in browser.execute_script(said), browser.execute_script(said))
         finally:
             code.unlink(missing_ok=True)
+        # The same service failing a meeting (D283): refused, what to change is said; failing, to try later.
+        failing = WORK / "fail-hearing"
+        row = "return document.getElementById('making-step')?.textContent || ''"
+        try:
+            for at, (cause, sentence) in enumerate(HEARING_CAUSES):
+                name = f"asked-{at}"
+                session(meetings / name, now - dt.timedelta(hours=2 + at), 2, {"local.wav": 1000})
+                failing.write_text(cause)
+                browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
+                wait_for(browser, lambda b, name=name: b.execute_script("return document.getElementById('meeting').dataset.name") == name, 10)
+                browser.execute_script("window.__TAURI__.core.invoke('transcript_asked', {name: arguments[0]})", name)
+                wanted = f"La transcription n’a pas pu être faite. L’audio est intact. {sentence}"
+                told = wait_for(browser, lambda b, wanted=wanted: b.execute_script(row) == wanted, 15)
+                check(f"a meeting its service fails, {cause}: the row says why and what to do (D283)", told, browser.execute_script(row))
+                shot(browser, f"d283-{at}")
+        finally:
+            failing.unlink(missing_ok=True)
         browser.execute_script("location.hash = '#/'")
         wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 5)
         browser.execute_script("location.hash = '#/settings/listening'")

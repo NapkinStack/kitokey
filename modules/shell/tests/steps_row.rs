@@ -24,7 +24,7 @@ const ROW: &str = r#"
 const words = { transcript_not_made: "T-failed.", minutes_not_made: "M-failed.", minutes_redo_failed: "M-redo-failed.", voices_not_told: "V-failed.",
   minutes_other_version: "M-other.", corrected_since: "M-corrected.", voices_other_version: "V-other.", both_other_version: "Both-other." };
 const none = { minutes: null, minutes_waiting: [], transcript: null, between: [], voices: [], voices_next: [], voices_untold: [], voices_made: {},
-  transcripts_waiting: [], transcripts_failed: {}, transcripts_made: {}, failed: {}, failed_said: {}, awaiting: {}, made: {}, llm_waiting: {}, stopped: {} };
+  transcripts_waiting: [], transcripts_failed: {}, transcripts_failed_said: {}, transcripts_made: {}, failed: {}, failed_said: {}, awaiting: {}, made: {}, llm_waiting: {}, stopped: {} };
 const read = (drawn, now) => {
   const { rowOf } = new Function("words", "asked", "drawn", `${src}; makings = asked; stepsDrawn = drawn; return { rowOf };`)(words,
     { ...none, ...now }, { name: "m", transcript: "done", voices: "done", minutes: "done", why: null, made: { transcript: 0, voices: 0, minutes: 0 }, ...drawn });
@@ -127,6 +127,7 @@ fn a_failure_is_said_once_by_the_row_with_the_cause_named() {
         r#"row({ minutes: "todo" }, { failed: { m: "" }, failed_said: { m: "Because." } }),
         row({}, { failed: { m: "" } }),
         row({ transcript: "todo", voices: "todo", minutes: "todo" }, { transcripts_failed: { m: "" } }),
+        row({ transcript: "todo", voices: "todo", minutes: "todo" }, { transcripts_failed: { m: "" }, transcripts_failed_said: { m: "Because." } }),
         row({ voices: "todo" }, { voices_untold: ["m"] }),
         row({ minutes: "stale", why: "version" }, { voices_untold: ["m"] }),
         row({ voices: "todo", minutes: "todo" }, { voices_untold: ["m"], minutes: making })"#,
@@ -139,6 +140,7 @@ fn a_failure_is_said_once_by_the_row_with_the_cause_named() {
             ["done", "done", "failed", null, "M-failed. Because.", false],
             ["done", "done", "failed", null, "M-redo-failed.", false],
             ["failed", "todo", "todo", null, "T-failed.", false],
+            ["failed", "todo", "todo", null, "T-failed. Because.", false],
             ["done", "failed", "done", null, "V-failed.", false],
             ["done", "failed", "stale", null, "V-failed. M-other.", false],
             // Never « done » while the summary is still written (#1770 F1).
