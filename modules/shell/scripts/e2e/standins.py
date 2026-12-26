@@ -64,7 +64,8 @@ SUMMARY.chmod(0o755)
 
 # kitokey-export played here, as exporting/v1 says it (D108, D109): its arguments and its input
 # kept beside it; the file asked for written whole at `to` — the meeting's minutes, as an md would
-# hold them —, then `written`; with `export-refuse` there, `failed` with `file.unwritable`, nothing written.
+# hold them —, then `written`; with `export-refuse` there, `failed` with `file.unwritable`, nothing written;
+# with `export-slow` there, it waits for that file to go, 10 s at most.
 EXPORTER = WORK / "kitokey-export"
 
 
@@ -73,6 +74,8 @@ EXPORTER.write_text(
 here=$(dirname "$0")
 printf '%s\\n' "$*" > "$here/export-args"
 cat > "$here/export-input"
+waited=0
+while [ -e "$here/export-slow" ] && [ $waited -lt 100 ]; do sleep 0.1; waited=$((waited + 1)); done
 if [ -e "$here/export-refuse" ]; then
   echo '{"event": "failed", "code": "file.unwritable"}'
   echo "kitokey-export: the file could not be written" >&2

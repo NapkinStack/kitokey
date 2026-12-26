@@ -4,6 +4,7 @@ import datetime as dt
 import json
 import shutil
 import time
+import tomllib
 import wave
 from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
@@ -44,9 +45,9 @@ def meeting_exported(now: dt.datetime) -> None:
             " asked === 'export_file_chosen' ? Promise.resolve(arguments[0]) : real.invoke(asked, ...rest)};"
             " window.restore = () => { window.__TAURI__.core = real; };")
     for language, theme, words in (
-        ("fr_FR.UTF-8", "light", {"pdf": "Exporter en PDF", "md": "Exporter en Markdown", "done": "Exporté\u00a0: «\u00a0{}\u00a0».",
+        ("fr_FR.UTF-8", "light", {"pdf": "Exporter en PDF", "md": "Exporter en Markdown", "done": "Exporté\u00a0: «\u00a0{}\u00a0».", "making": "Export en cours…",
                                   "failed": "Le fichier n’a pas pu être écrit", "note": "Confidentielle"}),
-        ("en_US.UTF-8", "dark", {"pdf": "Export to PDF", "md": "Export to Markdown", "done": "Exported: “{}”.",
+        ("en_US.UTF-8", "dark", {"pdf": "Export to PDF", "md": "Export to Markdown", "done": "Exported: “{}”.", "making": "Exporting…",
                                  "failed": "The file couldn’t be written", "note": "Confidential"}),
     ):
         short = language[:2]
@@ -137,6 +138,29 @@ def meeting_exported(now: dt.datetime) -> None:
             time.sleep(1)
             check(f"{short}: the dialog closed, nothing written, nothing said", not (WORK / "export-args").exists() and browser.execute_script(said) == "", browser.execute_script(said))
             browser.execute_script("window.restore()")
+            # A slow export (#1884): said while it is made, and the shell answers the page meanwhile.
+            to = WORK / f"slow-{short}.pdf"
+            to.unlink(missing_ok=True)
+            (WORK / "export-slow").write_bytes(b"")
+            try:
+                browser.execute_script(stub, str(to))
+                press(browser, "share-open")
+                wait_for(browser, lambda b: b.execute_script(menu), 3)
+                press(browser, "share-pdf")
+                wait_for(browser, lambda b: b.execute_script(said) == words["making"] and (WORK / "export-args").is_file(), 5)
+                asked = time.monotonic()
+                answered = browser.execute_async_script(
+                    "const done = arguments[0]; window.__TAURI__.core.invoke('makings').then(() => done('answered'), (why) => done(String(why)))")
+                took = time.monotonic() - asked
+                check(f"{short}: a slow export: « {words['making']} » said, the window answers while it is made, no file yet (#1884)",
+                      browser.execute_script(said) == words["making"] and answered == "answered" and took < 3 and not to.exists(),
+                      [browser.execute_script(said), answered, round(took, 1), to.exists()])
+            finally:
+                (WORK / "export-slow").unlink(missing_ok=True)
+            wait_for(browser, lambda b: b.execute_script(said) == words["done"].format(to.name), 10)
+            check(f"{short}: the slow export made: its « {words['done'].split(' ')[0]} » line in place of it",
+                  browser.execute_script(said) == words["done"].format(to.name) and to.is_file(), browser.execute_script(said))
+            browser.execute_script("window.restore()")
             # Refused by the program: said, one action, the file not there.
             to = WORK / f"refused-{short}.pdf"
             (WORK / "export-refuse").write_bytes(b"")
@@ -193,7 +217,10 @@ def meeting_trashed(now: dt.datetime) -> None:
         older, newer = meetings / f"2026-10-2{1 if short == 'fr' else 3}_09-00", meetings / f"2026-10-2{2 if short == 'fr' else 4}_09-00"
         made(older, now - dt.timedelta(days=2))
         made(newer, now - dt.timedelta(days=1))
-        window = Window(meetings, language, 'after = "nothing"\nreminder = false\n')
+        # Both agreed to a service set up for one meeting (D250): one gone is named there no more, the other still is.
+        window = Window(meetings, language, 'after = "nothing"\nreminder = false\n\n[[meeting_services]]\nstep = "minutes"\n'
+                        f'address = "https://writes.example/v1"\nmodel = "m"\nmeetings = ["{older.name}", "{newer.name}"]\n')
+        agreed = lambda: tomllib.loads(window.file.read_text()).get("meeting_services")
         with window as browser:
             browser.set_window_size(1100, 800)
             browser.execute_script(f"location.hash = '#/meeting/{newer.name}'")
@@ -217,6 +244,9 @@ def meeting_trashed(now: dt.datetime) -> None:
             check(f"{short}: confirmed, the meeting is in the system's trash, whole; the list next, the focus on the next meeting (D100)",
                   on == said["confirm"] and moved and listed and (trashed / newer.name / "minutes.md").is_file(),
                   [on, moved, browser.execute_script("return location.hash"), browser.execute_script(focused)])
+            left = [{"step": "minutes", "address": "https://writes.example/v1", "model": "m", "meetings": [older.name]}]
+            wait_for(None, lambda _: agreed() == left, 5)
+            check(f"{short}: the meeting in the trash is named by no service kept, the other still is (D250)", agreed() == left, agreed())
             # The last one: the focus on the list itself.
             browser.execute_script(f"location.hash = '#/meeting/{older.name}'")
             wait_for(browser, lambda b: b.find_elements(By.ID, "more-open"), 10)
