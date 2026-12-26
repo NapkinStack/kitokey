@@ -555,6 +555,14 @@ def bar_after_stop(now: dt.datetime) -> None:
                     browser, lambda b: b.execute_script(said).endswith(refused) and b.execute_script(shown), 20)
                 check(f"{short}: its summary written, not to the export folder: the bar says so as its page does, « Ouvrir » beside it (D109)",
                       noted and not any(folder.iterdir()), [browser.execute_script(said), browser.execute_script(shown)])
+                late = {"fr": "Le compte rendu a mis trop longtemps à s’écrire dans le dossier d’export. Exportez-le depuis «\u00a0Partager\u00a0».",
+                        "en": "The summary took too long to write to the export folder. Export it from “Share”."}[short]
+                browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: async (asked, ...rest) => {"
+                                       " const got = await real.invoke(asked, ...rest); if (asked === 'makings') for (const name in got.not_exported) got.not_exported[name] = true; return got; }};"
+                                       " window.restore = () => { window.__TAURI__.core = real; };")
+                check(f"{short}: an export that took too long says so in the bar, not another folder (#1884)",
+                      wait_for(browser, lambda b: b.execute_script(said).endswith(late), 5), browser.execute_script(said))
+                browser.execute_script("window.restore()")
             finally:
                 for gate in gates:
                     gate.unlink(missing_ok=True)

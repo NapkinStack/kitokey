@@ -117,6 +117,17 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .meeting-head .named .on { flex: 1 1 100%; }
 /* D152 (the UX audit's M3): from 840 px the date and « Titre proposé par Kitokey » hold one line; the title keeps that
    line's width, and the bar goes under it when both do not fit (D121). */
+/* « Proposer un titre » (D256) shares the date's line, as Kitokey's mark: the head keeps its height whichever the title. */
+.meeting-head .named .on:has(#title-propose) { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-2); }
+.meeting-head .named .on:has(#title-propose) .guessed { margin: 0; }
+#title-propose { min-height: 24px; height: 24px; padding: 0 var(--sp-1); color: var(--color-accent); }
+#title-propose.icon-button { width: 24px; min-width: 24px; padding: 0; }
+#title-propose[aria-disabled="true"] { opacity: 1; color: var(--color-text-soft); }
+#title-propose:hover svg { animation: title-wink var(--d-picture) var(--ease-out); }
+@keyframes title-wink { 40% { transform: rotate(18deg) scale(1.18); } }
+.named.arrives .rename { animation: title-arrives var(--d-slow) var(--ease-out); }
+@keyframes title-arrives { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { #title-propose:hover svg, .named.arrives .rename { animation: none; } }
 @media (min-width: 840px) { .meeting-head .named .on { white-space: nowrap; } .meeting-head .meeting-title { min-width: min-content; } }
 .meeting-head .named h1 { min-width: 0; }
 .drawn { padding: 14px 18px 10px; display: flex; flex-direction: column; gap: 8px; }
@@ -352,6 +363,9 @@ select:hover { border-color: var(--edge); }
 /* Play, round and filled, 36 px, as v5 and the site draw it (D164): the player's one primary control. */
 #play { width: 36px; height: 36px; min-height: 36px; border-radius: var(--r-pill); background: var(--color-accent); color: var(--color-on-accent); transition: background-color var(--d-instant) var(--ease-out); }
 #play:hover { background: var(--color-accent-hover); }
+/* Its speeds at the row's end (D257), each as wide as the widest. */
+.drawn .player .speeds { margin-inline-start: auto; flex-wrap: nowrap; }
+.speeds > label { justify-content: center; min-width: 40px; padding: 0 var(--sp-2); box-sizing: border-box; font-variant-numeric: tabular-nums; }
 .drawn .player .at { font: 12.5px var(--font-text); color: var(--soft); font-variant-numeric: tabular-nums; }
 .lines li { cursor: pointer; border-radius: var(--r-sm); }
 .lines li.now { background: var(--raised); box-shadow: 0 0 0 6px var(--raised); }
@@ -787,10 +801,10 @@ html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
   body.no-meeting[data-at="list"] .pane { display: block; }
   /* A sentence of the pane said at the list's address: it alone above the list, the pane's other
      children — what to do with no meeting — staying under the header. */
-  body[data-at="list"]:has(#pane-said:not([hidden]), #settings-banner) .frame { flex-direction: column; align-items: stretch; }
-  body[data-at="list"]:has(#pane-said:not([hidden]), #settings-banner) .pane { display: contents; }
-  body[data-at="list"]:has(#pane-said:not([hidden])) #pane-said, body[data-at="list"]:has(#pane-said:not([hidden])) #pane-again, body[data-at="list"] #settings-banner-live { order: -1; }
-  body[data-at="list"]:has(#pane-said:not([hidden]), #settings-banner) .pane > .back { display: none; }
+  body[data-at="list"]:has(#pane-said:not([hidden]), #settings-banner, #offer-banner) .frame { flex-direction: column; align-items: stretch; }
+  body[data-at="list"]:has(#pane-said:not([hidden]), #settings-banner, #offer-banner) .pane { display: contents; }
+  body[data-at="list"]:has(#pane-said:not([hidden])) #pane-said, body[data-at="list"]:has(#pane-said:not([hidden])) #pane-again, body[data-at="list"] #settings-banner-live, body[data-at="list"] #offer-live { order: -1; }
+  body[data-at="list"]:has(#pane-said:not([hidden]), #settings-banner, #offer-banner) .pane > .back { display: none; }
   .pane > .back { display: inline-block; margin: 8px 0 0 16px; }
   .pane > main { padding: 12px 16px 40px; }
   .meeting-head { margin: 0 calc(var(--sp-4) * -1); padding: var(--sp-2) var(--sp-4); }

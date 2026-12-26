@@ -707,13 +707,13 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
     grouped = {shot: page["groups"] for shot, page in shown.items() if shot.endswith("3-list.png")}
     check("D176: the list shot shows the search's results grouped, two groups at least, each under its heading (D127a)",
           len(grouped) == 2 and all(len(heads) >= 2 for heads in grouped.values()), grouped)
-    # D176, D223: « Rien ne quitte cet ordinateur. » on the transcription's card whole, its last line 8 px at least above the frame's bottom edge (the backlog: 3 px).
+    # D176, D223: « Rien de vos réunions ne part pour cette étape. » on the transcription's card whole, its last line 8 px at least above the frame's bottom edge (the backlog: 3 px).
     hinted = {shot: page["hint"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     # On the Mac (D140, the coordinator, 2026-12-19): 900 points high at a whole scale keep D123's tabs whole and leave the
     # hint under the frame; it may lie wholly below the bottom edge there, never across it. 1.5 would make 3840 × 2400 under
     # GTK 3, whose scale is whole.
     below = label == "Mac: "
-    check("D176, D223: Settings' shot shows the transcription's « Rien ne quitte cet ordinateur. » whole, its last line at least 8 px above the frame's bottom edge"
+    check("D176, D223: Settings' shot shows the transcription's « Rien de vos réunions ne part pour cette étape. » whole, its last line at least 8 px above the frame's bottom edge"
           + ("; or wholly below that edge, never cut by it" if below else ""),
           len(hinted) == 2 and all(said and all((h["top"] >= 0 and h["gap"] is not None and h["gap"] >= 8) or (below and h["top"] >= height)
                                                 for h in said) for said in hinted.values()),

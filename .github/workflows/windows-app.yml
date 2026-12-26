@@ -266,7 +266,8 @@ jobs:
           $unpacked = Join-Path $env:RUNNER_TEMP 'zip-started'
           Expand-Archive (Get-Item dist/install/Kitokey-*-windows-x64.zip).FullName $unpacked
           $env:KITOKEY_LOG_DIR = Join-Path $env:RUNNER_TEMP 'zip-started-logs'
-          $made = @((Join-Path $env:LOCALAPPDATA 'Kitokey'), (Join-Path $env:APPDATA 'kitokey') |
+          $engine = Join-Path $env:LOCALAPPDATA 'com.napkinstack.Kitokey'
+          $made = @((Join-Path $env:LOCALAPPDATA 'Kitokey'), (Join-Path $env:APPDATA 'kitokey'), $engine |
             Where-Object { -not (Test-Path $_) })
           $program = Join-Path $unpacked 'Kitokey\kitokey.exe'
           $started = Start-Process $program -WorkingDirectory (Split-Path $program) -PassThru
@@ -290,8 +291,11 @@ jobs:
           if ($started.HasExited) { throw "Kitokey ended after its first window, code $($started.ExitCode)" }
           'still running 15 s later'
           $opened = @([Consoles]::Visible() | Where-Object { $before -notcontains $_ })
-          # Its programs with it, and all of them ended: none writes again in what is removed.
-          $running = @(Get-Process | Where-Object { $_.Path -like "$unpacked*" })
+          # Its programs with it, and all of them ended: none writes again in what is removed. The web engine is
+          # Windows' own program, told from another application's by the folder it was given.
+          $web = @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" |
+            Where-Object { $_.CommandLine -like "*$engine*" } | ForEach-Object { $_.ProcessId })
+          $running = @(Get-Process | Where-Object { $_.Path -like "$unpacked*" -or $web -contains $_.Id })
           $running | Stop-Process -Force -ErrorAction SilentlyContinue
           foreach ($one in $running) {
             if (-not $one.WaitForExit(30000)) { throw "$($one.Name) still runs 30 s after its end was asked" }

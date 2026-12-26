@@ -41,6 +41,9 @@ pub struct Window {
     /// Shows: a meeting's page, as an error under its summary (D109). When: its summary could not be
     /// written to the export folder. At most: two lines. Placeholders: none.
     pub export_failed: &'static str,
+    /// The same, its writing given up (#1884): another folder would change nothing. Shows and at most: as `export_failed`.
+    /// When: the program that writes it no longer worked. Placeholders: none.
+    pub export_too_long: &'static str,
     /// Shows: the recording bar and « Vérifier le son », as a label. When: meter name: the user's
     /// mic. At most: about 20 characters. Placeholders: none.
     pub small_mic: &'static str,
@@ -225,6 +228,7 @@ pub fn window(language: Language) -> Window {
             remote_described: "Others (the call’s audio)",
             who_spoke: "Who spoke when: you on top, others below",
             unread: "{} unreadable line(s) skipped.",
+            export_too_long: "The summary took too long to write to the export folder. Export it from “Share”.",
             export_failed: "Kitokey could not write the summary to the export folder. Choose another folder in Settings.",
             small_mic: "Your microphone",
             small_meeting: "Meeting audio",
@@ -291,6 +295,7 @@ pub fn window(language: Language) -> Window {
             remote_described: "Les autres (le son de l’appel)",
             who_spoke: "Temps de parole au fil de la réunion\u{a0}: vous en haut, les autres en bas",
             unread: "{} ligne(s) illisible(s) ignorée(s).",
+            export_too_long: "Le compte rendu a mis trop longtemps à s’écrire dans le dossier d’export. Exportez-le depuis «\u{a0}Partager\u{a0}».",
             export_failed: "Impossible d’écrire le compte rendu dans le dossier d’export. Choisissez un autre dossier dans les Réglages.",
             small_mic: "Votre micro",
             small_meeting: "Le son de la réunion",

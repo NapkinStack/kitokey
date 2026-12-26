@@ -183,6 +183,8 @@ pub(crate) struct Header {
     /// Every window's look (D98): asked by each window as it asks the rest, so that one chosen in
     /// Settings reaches the bar too.
     appearance: Appearance,
+    /// An error to offer to send, the sending turned off (D265): the page then asks for it, once.
+    reports_due: bool,
     /// The meeting last stopped, for the bar at rest to say with its stage (D92).
     last: Option<Last>,
 }
@@ -208,6 +210,7 @@ pub(crate) fn header(shell: State<'_, Shell>) -> Header {
         refused: *shell.refused.lock().unwrap(),
         offered: *shell.offered.lock().unwrap(),
         appearance: shell.settings().appearance,
+        reports_due: reports_due(&shell.settings()),
         last: last.map(|(folder, ended)| Last {
             name: named(&folder),
             said: capitalised(&meeting_said(&folder, shell.language())),

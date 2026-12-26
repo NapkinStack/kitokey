@@ -76,6 +76,8 @@ setInterval(async () => {
   // Never taken away while Apple is asked from it: its answer draws the window anew.
   if (offered !== offerDrawn && (offered || !storeAsked)) refresh();
   takeAppearance(asked.appearance);
+  // Where its banner is seen: neither the small window nor the first run's assistant (D265).
+  if (asked.reports_due && document.querySelector(".frame").checkVisibility()) offerReports();
   // The shortcut, granted or changed meanwhile: in the recording's tooltip and the empty state (D89).
   recordKeys = shortcut ?? null;
   paintRecord(recording, stopping);
