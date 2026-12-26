@@ -54,7 +54,7 @@ jobs:
           set +e
           said=$RUNNER_TEMP/said
           { cargo build --locked && cargo test --locked --no-fail-fast --test licence --test purchases &&
-            otool -L target/debug/kitokey-shell | grep -i swift &&
+            otool -L target/debug/kitokey | grep -i swift &&
             MACOSX_DEPLOYMENT_TARGET=$(<../install/mac/minimum) \
               cargo test --locked --no-fail-fast --test licence --test purchases; } >"$said" 2>&1
           ended=$?
