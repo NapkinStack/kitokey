@@ -26,6 +26,13 @@ Two defects, apart from one another (#1454):
 Every other `role="status"` and `aria-live` of Kitokey on Linux rests on the same code: the toasts, the settings' refusals, a
 download's progress. They were not measured one by one; expect them silent too.
 
+## Decision (2026-12-26)
+
+The defect is reported to WebKit, where it is, and Kitokey builds no way around it of its own: no ATK signal from its window.
+Until a corrected WebKitGTK reaches the distributions, the page's status sentences stay silent to Orca on Linux: WCAG 2.2's
+4.1.3 (AA) is not met there, a known limit. The page's own defect, the results found never said, is corrected in the page
+(#1946). The recommendation of a shell deliverable, below, is not followed.
+
 ## What was measured
 
 Kitokey at 358f86aa, its real window in the e2e's own GNOME session, nobody in it: WebKitGTK 2.54.5, Orca 51.2, at-spi2-core
@@ -69,11 +76,12 @@ This refutes the workaround #1454 proposed: emptying the text, then setting it a
   `assertive` is presented; `children-changed` is ignored on purpose, to avoid saying a message twice.
 
 Another project reports the same silence on WebKitGTK 2.54.1, nine variants, where Chromium's are announced [3]. No WebKit bug
-for it was found, but Bugzilla refused part of the search: **look again before reporting**.
+for it was found: Bugzilla was searched again on 2026-12-26, by the titles and the comments (live region, announce, ATSPI,
+Orca, GTK). WebKit's own expectations for its GLib ports skip a test because « AXObjectCache::announce not implemented » [4].
 
 ## The defect, ready to be reported
 
-Whether it is sent, and under which name, is the decider's. To: <https://bugs.webkit.org>, product WebKit, component
+To be sent (see *Decision*), its text read once more first. To: <https://bugs.webkit.org>, product WebKit, component
 Accessibility.
 
 > **[GTK] AT-SPI: no event is emitted when an ARIA live region changes, so Orca never announces it**
@@ -103,7 +111,7 @@ The steps are written from the probe's variants; this very page was not opened o
 **The page's own defect is corrected in the page**: a sentence to create, that says how many meetings are found, written in a
 status. It is heard at once where live regions work.
 
-**For Linux, recommended: a deliverable of the shell** that says the page's status sentences through ATK's `notification` signal
+**For Linux, recommended by the study, not followed (see *Decision*): a deliverable of the shell** that says the page's status sentences through ATK's `notification` signal
 on its GTK 3 window, once per sentence. The probe's window was heard by Orca this way, and another project reached the same
 proposal [3]. To hold in its criteria: Orca's log says « Recherche… », « Aucune réunion trouvée. » and the new sentence; nothing
 is said twice the day WebKitGTK is corrected. To read before it: the signal dates from ATK 2.50, and the ATK and Orca of Ubuntu
@@ -125,3 +133,4 @@ Read on 2026-12-26. Orca was read as installed (51.2-1.fc45).
 1. <https://github.com/WebKit/WebKit/blob/webkitglib/2.54/Source/WebCore/accessibility/AXObjectCache.cpp>
 2. <https://github.com/WebKit/WebKit/blob/main/Source/WebCore/accessibility/atspi/AXObjectCacheAtspi.cpp>
 3. <https://github.com/Runic-Artifex/runic-sdk/issues/318>
+4. <https://github.com/WebKit/WebKit/blob/main/LayoutTests/platform/glib/TestExpectations>
