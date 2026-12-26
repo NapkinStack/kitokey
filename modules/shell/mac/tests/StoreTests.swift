@@ -76,4 +76,44 @@ final class StoreTests: XCTestCase {
             XCTFail("bought")
         } catch { XCTAssertEqual(error as? StoreFailure, .noProduct) }
     }
+
+    // PROBE alone, never in the product's clone: each says what it saw by failing.
+    private func seen(_ since: Date) async -> String {
+        let owned = (try? await Store.owned()).map { "\($0)".prefix(12) } ?? "error"
+        let all = session.allTransactions().map { $0.productIdentifier.suffix(7) }.joined(separator: ",")
+        return "\(Int(Date().timeIntervalSince(since) * 1000))ms \(owned) [\(all)]"
+    }
+
+    func testProbeLag() async throws {
+        var said: [String] = []
+        for _ in 0..<3 {
+            session.clearTransactions()
+            _ = try await Store.buy(Store.trial)
+            _ = try await Store.buy(Store.unlock)
+            let since = Date()
+            for _ in 0..<8 {
+                said.append(await seen(since))
+                try await Task.sleep(nanoseconds: 150_000_000)
+            }
+            said.append("/")
+        }
+        XCTFail("PROBE lag " + said.joined(separator: " "))
+    }
+
+    func testProbeDate() async throws {
+        var said: [String] = []
+        for (name, id, options) in [
+            ("none", Store.trial, []), ("date-now", Store.trial, [.purchaseDate(Date())]),
+            ("date-1min", Store.trial, [.purchaseDate(Date(timeIntervalSinceNow: -60))]),
+            ("date-15d-unlock", Store.unlock, [.purchaseDate(Date(timeIntervalSinceNow: -15 * 86_400))]),
+        ] as [(String, String, Set<Product.PurchaseOption>)] {
+            session.clearTransactions()
+            try await Task.sleep(nanoseconds: 500_000_000)
+            do {
+                let one = try await session.buyProduct(identifier: id, options: options)
+                said.append("\(name): \(Int(one.purchaseDate.timeIntervalSinceNow))s")
+            } catch { said.append("\(name): \(String(reflecting: error))") }
+        }
+        XCTFail("PROBE date " + said.joined(separator: " | "))
+    }
 }
