@@ -66,23 +66,35 @@ jobs:
         run: cargo test --locked --no-fail-fast
 
       # Compared with the first parent: a pull request's base, or main before the merge. On demand, always.
-      - name: Whether this change touches transcription
+      - name: Whether this change touches the module
         id: touched
-        if: ${{ !cancelled() && matrix.module == 'transcription' }}
+        if: ${{ !cancelled() && contains(fromJSON('["transcription", "shell"]'), matrix.module) }}
         shell: bash
+        env:
+          MODULE: ${{ matrix.module }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] ||
-            ! git diff --quiet HEAD^1 HEAD -- modules/transcription .github/workflows/windows.yml; then
-            echo "faults=true" >> "$GITHUB_OUTPUT"
+            ! git diff --quiet HEAD^1 HEAD -- "modules/$MODULE" .github/workflows/windows.yml; then
+            echo "module=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Native faults as shipped: not run — transcription unchanged (Run workflow runs it)"
+            echo "Its last step: not run — $MODULE unchanged (Run workflow runs it)"
           fi
+
+      # D280: the shell's HTTPS as shipped, against a real server; Linux's is shell-download.yml. A test not
+      # played fails.
+      - name: A shipped model, downloaded over HTTPS
+        if: ${{ !cancelled() && matrix.module == 'shell' && steps.touched.outputs.module == 'true' }}
+        working-directory: modules/shell
+        shell: bash
+        run: |
+          cargo test --locked --test model -- --include-ignored | tee "$RUNNER_TEMP/download.txt"
+          grep -q '^test a_shipped_model_is_downloaded_over_https .* ok$' "$RUNNER_TEMP/download.txt"
 
       # D267's first criterion, in both programs built as windows-app.yml ships them: under `+crt-static` C's own
       # `abort` is inside the program, which src/fault/windows.rs tells apart, and `cargo test` above is built
       # without it. In the short folder release.sh builds in (#1634). A file that plays no test fails.
       - name: Native faults, provoked in both programs as shipped
-        if: ${{ !cancelled() && steps.touched.outputs.faults == 'true' }}
+        if: ${{ !cancelled() && matrix.module == 'transcription' && steps.touched.outputs.module == 'true' }}
         working-directory: modules/transcription
         shell: bash
         env:
