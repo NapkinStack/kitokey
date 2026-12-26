@@ -1,0 +1,24 @@
+name: Hosted
+options: { bundleIdPrefix: com.napkinstack.kitokey }
+settings:
+  base:
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    GENERATE_INFOPLIST_FILE: "YES"
+targets:
+  Host:
+    type: application
+    platform: macOS
+    sources: [Host.swift]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.napkinstack.kitokey.hosted } }
+  HostedTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [../tests/StoreTests.swift, { path: ../Probe.storekit, buildPhase: resources }]
+    dependencies: [{ target: Host }]
+schemes:
+  Hosted:
+    build: { targets: { Host: all } }
+    test: { targets: [HostedTests] }

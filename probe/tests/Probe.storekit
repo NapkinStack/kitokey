@@ -1,0 +1,27 @@
+{
+  "identifier" : "D139D139",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "0.00",
+      "familyShareable" : false,
+      "internalID" : "6500000001",
+      "localizations" : [{ "description" : "Fourteen days", "displayName" : "14-day Trial", "locale" : "en_US" }],
+      "productID" : "com.napkinstack.kitokey.probe.trial14",
+      "referenceName" : "14-day Trial",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "69.00",
+      "familyShareable" : false,
+      "internalID" : "6500000002",
+      "localizations" : [{ "description" : "Unlock", "displayName" : "Kitokey", "locale" : "en_US" }],
+      "productID" : "com.napkinstack.kitokey.probe.unlock",
+      "referenceName" : "Unlock",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : { "_failTransactionsEnabled" : false, "_locale" : "en_US", "_storefront" : "USA", "_storeKitErrors" : [] },
+  "subscriptionGroups" : [],
+  "version" : { "major" : 4, "minor" : 0 }
+}

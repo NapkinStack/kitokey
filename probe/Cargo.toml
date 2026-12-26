@@ -1,0 +1,11 @@
+[package]
+name = "probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Tests' own: the StoreKitTest framework, never in what ships.
+[features]
+store-test = []
+
+[workspace]
