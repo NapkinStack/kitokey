@@ -32,3 +32,15 @@ fn every_program_is_started_without_a_console_of_its_own() {
     // The shell's sixteen starts, counted on 2026-12-14: a scan that finds none read nothing.
     assert!(started >= 16, "only {started} starts through background::command");
 }
+
+#[test]
+fn work_seen_begins_the_half_second_again() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    // Busy at the fifth look alone: five more are free before it says so.
+    let looked = AtomicUsize::new(0);
+    assert!(kitokey_shell::background::free(
+        &|| looked.fetch_add(1, Ordering::SeqCst) == 4,
+        &|| false
+    ));
+    assert_eq!(looked.load(Ordering::SeqCst), 10);
+}
