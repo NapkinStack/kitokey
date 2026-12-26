@@ -19,6 +19,7 @@ use kitokey_shell::{
     errors::reports::{Report, keep_in, kept},
     exporting::{self, Input},
     llm::{self, Engine, Launch},
+    names,
     recording::{self, Recording},
     registry,
     sound_check::SoundCheck,
@@ -163,6 +164,35 @@ fn minutes_whose_program_panics_or_faults_are_reported() {
         last(&events);
         assert_eq!(is_of("kitokey-summary", code).model.as_deref(), Some(llm::model()));
     }
+}
+
+/// The names of a meeting's voices, asked as the shell asks them (D255), of Kitokey's own engine.
+fn named(alone: &Alone, script: &str, cancel: &Cancel) -> Result<names::Found, String> {
+    let (program, address) = (alone.script(script), "http://127.0.0.1:1/v1");
+    names::ask(&program, &alone.meeting(), address, llm::model(), MARK, cancel)
+}
+
+#[test]
+fn a_search_for_names_whose_program_ends_on_an_error_is_reported() {
+    for (script, code) in [(PANICS, "panic"), (FAULTS, "fault.memory")] {
+        let alone = Alone::new();
+        let why = named(&alone, script, &Cancel::default()).unwrap_err();
+        assert!(!why.contains("kitokey-fault"), "a line written for a report alone is told: {why}");
+        assert_eq!(is_of("kitokey-summary", code).model.as_deref(), Some(llm::model()));
+    }
+    let alone = Alone::new();
+    named(&alone, &fails("provider.failed"), &Cancel::default()).unwrap_err();
+    let report = reported();
+    assert_eq!(
+        (report.program.as_str(), report.code.as_str()),
+        ("kitokey-summary", "provider.failed")
+    );
+    drop(alone);
+    // Given way to a recording: Kitokey stopped it.
+    let (alone, cancel) = (Alone::new(), Cancel::default());
+    cancel.cancel();
+    named(&alone, "sleep 10", &cancel).unwrap_err();
+    assert_eq!(kept(), []);
 }
 
 #[test]
