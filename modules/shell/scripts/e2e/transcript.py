@@ -281,6 +281,14 @@ def marks_coloured(now: dt.datetime) -> None:
         beats = [move for m in live for move in m["moves"]]
         check("the recording's dot beats by its opacity alone, at 1 s or slower, for as long as it records (D159 2)",
               bool(live) and bool(beats) and all(props == ["opacity"] and (duration or 0) >= 1000 for props, duration, _ in beats), beats[:4])
+        # Held on the row's state for longer than the makings take to be read again (1.5 s): WebKit gives no click when the
+        # words under the finger are written again meanwhile, were they the same.
+        chip = f'.sidebar a.session[href="#/meeting/{failed}"] .chip.making.failed'
+        ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, chip)).click_and_hold().pause(1.7).release().perform()
+        opened = wait_for(browser, lambda b: b.execute_script("return location.hash") == f"#/meeting/{failed}", 3)
+        glyphs = browser.execute_script("return document.querySelectorAll(arguments[0] + ' > svg').length", chip)
+        check("a meeting pressed on its row's state while the makings are read again: opened, the state's triangle still one",
+              [opened, glyphs] == [True, 1], [browser.execute_script("return location.hash"), glyphs])
         # The page's header (D121 4b: its holdings compact): while it records, the recording's dot as drawn on the row, and
         # no word chip of « Compte rendu », « Transcription » or the audio's size — those are the row's marks, icons.
         browser.execute_script(f"location.hash = '#/meeting/{recorded}'")
