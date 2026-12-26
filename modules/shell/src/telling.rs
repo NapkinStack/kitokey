@@ -733,7 +733,7 @@ impl Steps {
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let watch = Watch::of(PROGRAM, Some(&model));
-        let heard = watch.clone();
+        let (heard, says) = (watch.clone(), watch.clone());
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -750,10 +750,12 @@ impl Steps {
         let (heard_cause, sent, of, read) = (Arc::clone(&cause), Arc::clone(&self.sent), folder.to_path_buf(), done.clone());
         thread::spawn(move || {
             for line in BufReader::new(output).lines().map_while(Result::ok) {
+                says.spoke();
                 if let Some(host) = sending(&line) {
                     info!(host, "shell.voices_sending");
                     sent.lock().unwrap().insert(of.clone(), host);
                 } else if let Some(code) = summarising::failed(&line) {
+                    says.says(&line);
                     *heard_cause.lock().unwrap() = Cause::of(&code);
                 }
             }
@@ -763,6 +765,10 @@ impl Steps {
             last_line(errors, &said, &heard);
             let _ = done.send(());
         });
+        // A service is bounded by the program itself.
+        if service.is_none() {
+            watch.works_within(crate::errors::frozen::WORKS, child.id(), || 0);
+        }
         let run = Run {
             program: Arc::new(Mutex::new(child)),
             stopped: Arc::new(AtomicBool::new(false)),
@@ -785,11 +791,11 @@ impl Steps {
             for _ in 0..2 {
                 let _ = all_read.recv_timeout(until.saturating_duration_since(Instant::now()));
             }
+            let made = status.is_some_and(|status| status.success()) && kept_file(&folder).is_some_and(|kept| kept["made"].is_string());
             match status {
-                Some(status) if !stopped.load(Ordering::SeqCst) => watch.ended(status),
+                Some(status) if !stopped.load(Ordering::SeqCst) => watch.ended_with(status, made),
                 _ => watch.stopped(),
             }
-            let made = status.is_some_and(|status| status.success()) && kept_file(&folder).is_some_and(|kept| kept["made"].is_string());
             let ended = if stopped.load(Ordering::SeqCst) {
                 Told::Stopped
             } else if made {
