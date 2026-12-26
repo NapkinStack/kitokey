@@ -313,16 +313,23 @@ def voices_told_again(now: dt.datetime) -> None:
         check("Settings list it under the voices, and forget it once asked", listed and gone, window.file.read_text())
     server.shutdown()
 
-    # In English and dark, a service chosen in Settings; then the step off.
+    # In English and dark, a service chosen in Settings, two kept beside it for a meeting; then the step off.
     RUNS.unlink(missing_ok=True)
+    its, last = (f"https://{name}.example/v1" for name in ("its-own", "kept-last"))
+    kept = ", ".join(f'{{step = "voices", address = "{address}", model = "{model}", meetings = ["{following}"]}}'
+                     for address, model in ((its, "m-its-own"), (last, "m-kept-last")))
     window = Window(meetings, "en_US.UTF-8", 'after = "nothing"\nreminder = false\nappearance = "dark"\n'
-                    f'voices_provider = "https://{HOST}/v1"\nvoices_model = "m-diarize"\nvoices_agreed = "{HOST}"\n')
+                    f'voices_provider = "https://{HOST}/v1"\nvoices_model = "m-diarize"\nvoices_agreed = "{HOST}"\n'
+                    f"meeting_services = [{kept}]\n")
     window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=str(TELLER))
     with window as browser:
         settings_before = window.file.read_text()
         page(browser, told)
         got = opened(browser)
         check("a service chosen in Settings: its card is the one chosen", got.get("place") == "online" and got["title"] == "Tell the voices apart again", got)
+        named = "return modelSaid(arguments[0])"
+        got = [(browser.execute_script(REDO_DIALOG) or {}).get("models"), browser.execute_script(named, "m-diarize")]
+        check("two services kept for another meeting beside it: the card names Settings' own", (got[0] or {}).get("online") == got[1], got)
         seen(browser, "the voices to redo, English dark", "d254-redo-voices-en-dark", "dark")
         press(browser, "redo-voices-engine-here")
         press(browser, "redo-voices-do")
@@ -343,6 +350,19 @@ def voices_told_again(now: dt.datetime) -> None:
         seen(browser, "a confidential meeting, English dark", "d254-confidential-en-dark", "dark")
         press(browser, "redo-voices-do")
         check("pressed, it is told here", wait_for(browser, lambda b: runs()[2:] == [(fresh, 2, False)], 10) and redo_closed(browser), runs())
+        # Told by one kept for it, another kept since and Settings having theirs.
+        page(browser, following)
+        asked = browser.execute_async_script(
+            "const done = arguments[2]; window.__TAURI__.core.invoke('voices_given', {name: arguments[0], hint: 2, here: false, kept: arguments[1], agreed: false})"
+            ".then(() => done('told'), (why) => done(JSON.stringify(why)))", following, its)
+        sent = wait_for(browser, lambda b: runs()[3:] == [(following, 2, True)], 10)
+        page(browser, following)
+        place = opened(browser).get("place")
+        got = [(browser.execute_script(REDO_DIALOG) or {}).get("models"), browser.execute_script(named, "m-its-own")]
+        check("a meeting told by a service kept for it, opened again: the card names that one, neither the last kept nor Settings'",
+              asked == "told" and sent and place == "online" and (got[0] or {}).get("online") == got[1], [asked, runs(), place, got])
+        keys(browser, Keys.ESCAPE)
+        redo_closed(browser)
         browser.execute_script("window.__TAURI__.core.invoke('settings_saved', {change: {voices: false}})")
         wait_for(browser, lambda b: "voices = false" in window.file.read_text(), 5)
         page(browser, told)
