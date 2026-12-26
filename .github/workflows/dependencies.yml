@@ -12,6 +12,8 @@ on:
       - "modules/install/dependencies/**"
       - "modules/install/scripts/dependencies.py"
       - ".github/workflows/dependencies.yml"
+  push:  # the probe alone, never merged
+    branches: [probe-d285]
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
