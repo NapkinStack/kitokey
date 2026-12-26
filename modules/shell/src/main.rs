@@ -156,6 +156,8 @@ struct Shell {
     minutes_failed: Mutex<HashMap<PathBuf, MinutesFailed>>,
     /// The meetings whose summary could not be written to the export folder, and why (D109).
     not_exported: Mutex<HashMap<PathBuf, String>>,
+    /// The folder of the last file exported from a meeting's page (D282): the only one « Afficher » opens.
+    exported: Mutex<Option<PathBuf>>,
     /// The loopback server the opened meeting is played from, started with the first (D26).
     served: Mutex<Option<player::Served>>,
     /// How many times each meeting's minutes were written since the start: a page drawn with
@@ -505,6 +507,7 @@ fn main() {
             app::transcripts::transcript_again,
             app::meetings::opened,
             app::files::open_folder,
+            app::files::open_exported,
             app::files::dates_resolved,
             app::files::date_google,
             app::files::about_open,
@@ -686,6 +689,7 @@ fn main() {
                 awaiting: Mutex::new(Vec::new()),
                 minutes_failed: Mutex::new(HashMap::new()),
                 not_exported: Mutex::new(HashMap::new()),
+                exported: Mutex::new(None),
                 served: Mutex::new(None),
                 minutes_made: Mutex::new(HashMap::new()),
                 minutes_tried: Mutex::new(HashMap::new()),

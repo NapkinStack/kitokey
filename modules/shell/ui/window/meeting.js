@@ -375,16 +375,30 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const shared = element("p", "note");
   shared.id = "share-said";
   shared.setAttribute("role", "status");
+  // Its folder opened in the system's file manager, as a browser offers it for a download (D282).
+  const show = element("button", "button ghost", words.export_show);
+  show.type = "button";
+  show.id = "share-show";
+  show.hidden = true;
+  show.setAttribute("aria-describedby", shared.id);
+  show.addEventListener("click", () => {
+    pageRefused("");
+    window.__TAURI__.core.invoke("open_exported").catch((why) => pageRefused(why));
+  });
+  const sharing = element("div", "sharing");
+  sharing.append(shared, show);
   // « Partager »'s exports (D121): the summary alone, as a PDF or Markdown, where the user chooses in the system's
   // dialog, written by `kitokey-export` (exporting/v1). Nothing when the dialog is closed.
   const exportTo = (format) => async () => {
     shared.textContent = "";
+    show.hidden = true;
     pageRefused("");
     const to = await window.__TAURI__.core.invoke("export_file_chosen", { name, format }).catch(() => null);
     if (!to) return;
     try {
       await window.__TAURI__.core.invoke("meeting_export", { name, format, to });
       shared.textContent = fill(words.export_done, to.split(/[\\/]/).pop());
+      show.hidden = false;
     } catch (why) {
       pageRefused(sentenceOf(String(why)));
     }
@@ -487,7 +501,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   title.append(named, lasts, held);
   // What an export became, on its own line under the bar (the audit of #1320 against v5): never beside it, where a long
   // file name would push the bar out of sight.
-  head.append(title, top, shared);
+  head.append(title, top, sharing);
   const said = transcript.state === "present" ? transcript.segments : [];
   const total = session.seconds || said.reduce((end, s) => Math.max(end, s.end), 0) || 1;
   const drawn = element("section", "card drawn");
