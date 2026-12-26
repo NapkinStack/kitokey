@@ -47,6 +47,8 @@ pub(crate) struct Opened {
     /// The number of people who spoke on the call is asked on the page (PDR-0011 4, D202): the voices step on, a
     /// dated transcript, a line on the call's track.
     voices_asked: bool,
+    /// Why its voices cannot be told, its transcript complete (D254); none when they can.
+    voices_blocked: Option<telling::Untold>,
     /// The number a person gave, as `voices.json` keeps it; none, not given.
     voices_given: Option<u32>,
     /// The number of voices a service told, when it is not the number given (D239).
@@ -229,6 +231,7 @@ fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
         voices: speakers::voices(&folder),
         voices_lost,
         voices_asked: telling::asked(&folder, shell.settings().voices),
+        voices_blocked: telling::untold(&folder, shell.settings().voices),
         voices_given: telling::hint(&folder),
         voices_told_other: telling::told_other(&folder),
         voices_stage: telling::stage(&folder, shell.settings().voices),

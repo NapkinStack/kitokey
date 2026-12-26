@@ -27,6 +27,7 @@ use tracing::{error, info};
 use crate::{
     confidential, correction,
     errors::Watch,
+    meeting_models::Step,
     model::{self, Published},
     providers,
     registry::Voices,
@@ -105,6 +106,35 @@ pub fn service(settings: &crate::settings::Settings, folder: &Path) -> Option<Se
     (!confidential::marked(folder)).then(|| Service {
         provider: provider.into(),
         model: model.clone(),
+        key: None,
+    })
+}
+
+/// Who tells one meeting's voices in place of Settings' choice, as its page said (D239, D254).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Own {
+    /// This computer.
+    Here,
+    /// A service kept for a meeting (D250), by its address.
+    Kept(String),
+}
+
+/// The service that tells this meeting's voices, its `own` choice first: one kept only while it is, and agreed to for
+/// this meeting; forgotten since, Settings' again.
+pub fn service_of(settings: &crate::settings::Settings, folder: &Path, own: Option<&Own>) -> Option<Service> {
+    let address = match own {
+        Some(Own::Here) => return None,
+        Some(Own::Kept(address)) => address,
+        None => return service(settings, folder),
+    };
+    let meeting = folder.file_name().unwrap_or_default().to_string_lossy();
+    let mut kept = settings.meeting_services.iter();
+    let Some(one) = kept.find(|one| one.step == Step::Voices && one.address == *address && one.agreed(&meeting)) else {
+        return service(settings, folder);
+    };
+    (!confidential::marked(folder)).then(|| Service {
+        provider: one.address.clone(),
+        model: one.model.clone(),
         key: None,
     })
 }
@@ -325,10 +355,38 @@ pub fn keep(folder: &Path, hint: u32) -> io::Result<()> {
     correction::replace(&folder.join(FILE), &format!("{kept}\n"))
 }
 
+/// Why a complete transcript's voices cannot be told (D254).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Untold {
+    /// The step is off in Settings.
+    Off,
+    /// A transcript made before `made` was written: nothing to tie the voices to.
+    Old,
+    /// No segment on the call's track.
+    Alone,
+}
+
+/// The one reason why the voices of a complete transcript cannot be told, what nothing mends first; none when they can,
+/// or while it is not complete.
+pub fn untold(folder: &Path, on: bool) -> Option<Untold> {
+    if !complete(folder) {
+        None
+    } else if !heard_remote(folder) {
+        Some(Untold::Alone)
+    } else if !on {
+        Some(Untold::Off)
+    } else if made_of(&lines(folder)).is_none() {
+        Some(Untold::Old)
+    } else {
+        None
+    }
+}
+
 /// Whether the number is asked for this meeting (ADR-0023): the step on, a complete transcript
 /// with a `made` to tie the voices to, and a segment on the call's track.
 pub fn asked(folder: &Path, on: bool) -> bool {
-    on && made_of(&lines(folder)).is_some() && heard_remote(folder)
+    complete(folder) && untold(folder, on).is_none()
 }
 
 /// Whether a segment is on the call's track.
@@ -435,9 +493,9 @@ pub struct Steps {
     sent: Arc<Mutex<HashMap<PathBuf, String>>>,
     /// Why each meeting's voices were not told, until its step starts again.
     failed: Arc<Mutex<HashMap<PathBuf, Failed>>>,
-    /// The service chosen, by its address, and the meetings a gesture was made on since (D239): in memory alone, so
-    /// that nothing leaves unasked once Kitokey is started again.
-    gestures: Mutex<(Option<String>, HashSet<PathBuf>)>,
+    /// The service Settings chose, by its address, and the meetings a gesture was made on since, each for the service it
+    /// was made for (D239, D254): in memory alone, so that nothing leaves unasked once Kitokey is started again.
+    gestures: Mutex<(Option<String>, HashMap<PathBuf, String>)>,
     /// Kitokey is quitting: none starts any more.
     ended: AtomicBool,
 }
@@ -455,26 +513,26 @@ impl Steps {
         }
     }
 
-    /// The service chosen, by its address, none on this computer: another than before, the gestures made until now no
+    /// The service Settings chose, by its address, none on this computer: another than before, the gestures made until now no
     /// longer count.
     pub fn chosen(&self, service: Option<&str>) {
         let mut gestures = self.gestures.lock().unwrap();
         if gestures.0.as_deref() != service {
-            *gestures = (service.map(str::to_string), HashSet::new());
+            *gestures = (service.map(str::to_string), HashMap::new());
         }
     }
 
-    /// A gesture made on the meeting while `service` is chosen: a number given, its transcript made again, « try again ».
+    /// A gesture made on the meeting for `service`, the one that tells its voices, none on this computer: a number given, its transcript made again, « try again ».
     /// It counts for one run; the failure before it is no longer said. Made while the meeting is confidential, it is for
     /// this computer alone: it counts for no service once the meeting no longer is.
     pub fn gesture(&self, folder: &Path, service: Option<&str>) {
-        self.chosen(service);
         self.failed.lock().unwrap().remove(folder);
         // Read under the lock `withdrawn` removes it under: said confidential right after, it goes there.
         let mut gestures = self.gestures.lock().unwrap();
-        if !confidential::marked(folder) {
-            gestures.1.insert(folder.to_path_buf());
-        }
+        match service.filter(|_| !confidential::marked(folder)) {
+            Some(service) => gestures.1.insert(folder.to_path_buf(), service.into()),
+            None => gestures.1.remove(folder),
+        };
     }
 
     /// The making a gesture was for never came, cancelled or failed: it no longer counts, a run begun goes on.
@@ -482,10 +540,14 @@ impl Steps {
         self.gestures.lock().unwrap().1.remove(folder);
     }
 
-    /// Whether a gesture still counts for the meeting, with this service: read alone, the one chosen since is kept.
+    /// Whether a gesture still counts for the meeting, with this service.
     fn gestured(&self, folder: &Path, service: &str) -> bool {
-        let gestures = self.gestures.lock().unwrap();
-        gestures.0.as_deref() == Some(service) && gestures.1.contains(folder)
+        self.gestures
+            .lock()
+            .unwrap()
+            .1
+            .get(folder)
+            .is_some_and(|made_for| made_for == service)
     }
 
     /// The host the meeting's sound began to leave to since the start.
@@ -530,13 +592,12 @@ impl Steps {
             return Ok(None);
         }
         // The run on the number before stopped first: it would write over the number given. The gesture it used is this
-        // number's, its service still the one chosen: two numbers given at once are one gesture.
+        // number's, unless one was made for another service since: two numbers given at once are one gesture.
         let mut running = self.running.lock().unwrap();
         if let Some(run) = running.remove(folder) {
             run.stop();
-            let mut gestures = self.gestures.lock().unwrap();
-            if run.service.is_some() && gestures.0 == run.service {
-                gestures.1.insert(folder.to_path_buf());
+            if let Some(service) = run.service {
+                self.gestures.lock().unwrap().1.entry(folder.to_path_buf()).or_insert(service);
             }
         }
         drop(running);

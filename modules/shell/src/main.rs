@@ -249,8 +249,9 @@ struct Shell {
     /// The meetings a gesture asked the voices of before their files were here: told once they came, even when told on
     /// another transcript (D263).
     voices_awaited: Mutex<std::collections::HashSet<PathBuf>>,
-    /// The meetings the person said « On this computer » for after a service failed: theirs alone, until Kitokey quits (D239).
-    voices_told_here: Mutex<std::collections::HashSet<PathBuf>>,
+    /// Who tells a meeting's voices in place of Settings' choice, as its page said: this computer, or a service kept for a
+    /// meeting (D239, D254); its alone, until Kitokey quits.
+    voices_own: Mutex<HashMap<PathBuf, telling::Own>>,
 }
 
 impl Shell {
@@ -638,7 +639,7 @@ fn main() {
                 voices: telling::Steps::new(program(telling::PROGRAM, "KITOKEY_VOICES")),
                 voices_coming: Mutex::default(),
                 voices_awaited: Mutex::default(),
-                voices_told_here: Mutex::default(),
+                voices_own: Mutex::default(),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
                 corpus: search::Corpus::default(),
