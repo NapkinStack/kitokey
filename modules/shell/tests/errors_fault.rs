@@ -5,26 +5,17 @@ use std::{
     alloc::{GlobalAlloc, Layout, System},
     fs,
     path::Path,
-    process::{Command, ExitStatus, Output},
     sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst},
 };
 
-use kitokey_shell::errors::{
-    Seen,
-    running::{self, Run, Stopped},
-};
+use kitokey_shell::errors::running::{self, Run};
 
-/// Names the fault the process started again provokes, and the folder it runs in.
-const PROVOKED: &str = "KITOKEY_TEST_FAULT";
-const FOLDER: &str = "KITOKEY_TEST_FOLDER";
-const PROGRAM: &str = if cfg!(windows) { "kitokey.exe" } else { "kitokey" };
-/// It stands for what a person says, held in the memory of the program that faults.
-const MARK: &str = "zirconium-perroquet";
+mod faults;
+use faults::{FOLDER, MARK, PROVOKED, TOOK_MEMORY, ended, engine_aborts, faulted, offset, provokes, wrong_address};
 
 /// From here on the program is broken: a handler that takes memory ends it with this code, on any thread but the test
 /// harness's, which may still be settling to wait.
 static BROKEN: AtomicBool = AtomicBool::new(false);
-const TOOK_MEMORY: i32 = 77;
 
 /// The test harness's thread, the program's first to take memory: the test, and so the fault, is on another.
 static HARNESS: AtomicUsize = AtomicUsize::new(0);
@@ -92,22 +83,6 @@ fn provoked() {
     std::hint::black_box(held);
 }
 
-/// Reads an address no program holds, as a driver would.
-#[inline(never)]
-unsafe fn wrong_address() {
-    let nowhere = std::hint::black_box(16 as *const u64);
-    std::hint::black_box(unsafe { nowhere.read_volatile() });
-}
-
-/// Aborts as a C++ library does, by C's own `abort`.
-#[inline(never)]
-unsafe fn engine_aborts() {
-    unsafe extern "C" {
-        fn abort() -> !;
-    }
-    unsafe { abort() }
-}
-
 /// Panics where C called it: Rust cannot unwind, and aborts.
 #[inline(never)]
 unsafe fn panics_with_no_way_out() {
@@ -124,58 +99,6 @@ unsafe fn stack_filled() {
     let held = std::hint::black_box([0u8; 256]);
     unsafe { stack_filled() };
     std::hint::black_box(held);
-}
-
-/// Where a function of this program is from the start of its file.
-#[cfg(unix)]
-fn offset(function: unsafe fn()) -> usize {
-    let mut found: libc::Dl_info = unsafe { std::mem::zeroed() };
-    assert_ne!(unsafe { libc::dladdr(function as *const _, &mut found) }, 0);
-    function as usize - found.dli_fbase as usize
-}
-
-#[cfg(windows)]
-fn offset(function: unsafe fn()) -> usize {
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn GetModuleHandleW(name: *const u16) -> usize;
-    }
-    function as usize - unsafe { GetModuleHandleW(std::ptr::null()) }
-}
-
-/// A run that does `fault` in `folder`, under the name of Kitokey's own program: a report says no other's.
-fn provokes(fault: &str) -> (tempfile::TempDir, Output) {
-    let this = std::env::current_exe().unwrap();
-    let folder = tempfile::tempdir_in(this.parent().unwrap()).unwrap();
-    let program = folder.path().join(PROGRAM);
-    fs::hard_link(this, &program).unwrap();
-    let output = Command::new(program)
-        .args(["provoked", "--exact", "--ignored", "--nocapture", "--test-threads=1"])
-        .env(PROVOKED, fault)
-        .env(FOLDER, folder.path())
-        .output()
-        .unwrap();
-    assert_ne!(output.status.code(), Some(TOOK_MEMORY), "{fault}: the handler took memory");
-    (folder, output)
-}
-
-/// What the next start says of a run that did `fault`, how that run ended, and whether its place is where it was made.
-fn faulted(fault: &str) -> (Seen, Output) {
-    let (folder, output) = provokes(fault);
-    let file = folder.path().join("running");
-    let left = String::from_utf8_lossy(&fs::read(&file).unwrap()).into_owned();
-    assert!(!left.contains(MARK), "{left}");
-    let Stopped { version, seen } = Run::begin(&file, "another", None).unwrap().1.expect(&left);
-    assert_eq!(version, kitokey_shell::VERSION);
-    let (module, at) = seen.place.as_deref().expect(&left).rsplit_once("+0x").unwrap();
-    assert_eq!(module, PROGRAM, "{fault}");
-    let function: usize = fs::read_to_string(folder.path().join("function")).unwrap().parse().unwrap();
-    let at = usize::from_str_radix(at, 16).unwrap();
-    assert!(
-        (function..function + 512).contains(&at),
-        "{fault}: {at:#x} is not in the function at {function:#x}"
-    );
-    (seen, output)
 }
 
 #[test]
@@ -225,20 +148,4 @@ fn a_full_stack_is_said_with_its_place_and_ends_as_rust_ends_it() {
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(said.contains("has overflowed its stack"), "{said}");
     assert_eq!(std::os::unix::process::ExitStatusExt::signal(&output.status), Some(6), "{said}");
-}
-
-/// It ended as it would have, unwatched, and the report says so.
-fn ended(seen: &Seen, status: ExitStatus, signal: i32, exception: u32) {
-    #[cfg(unix)]
-    {
-        let _ = exception;
-        assert_eq!(std::os::unix::process::ExitStatusExt::signal(&status), Some(signal), "{status}");
-        assert_eq!(seen.ended, format!("signal {signal}"));
-    }
-    #[cfg(windows)]
-    {
-        let _ = signal;
-        assert_eq!(status.code().unwrap() as u32, exception, "{status}");
-        assert_eq!(seen.ended, format!("exception {exception:#x}"));
-    }
 }

@@ -42,6 +42,7 @@ pub(crate) fn build_full(app: &AppHandle, page: &str) {
     else {
         return;
     };
+    page_watched(&window);
     let (red, green, blue) = canvas::ground(app.state::<Shell>().settings().appearance, system_dark(window.theme()));
     let _ = window.set_background_color(Some(tauri::window::Color(red, green, blue, 255)));
     let _ = window.show();
@@ -127,6 +128,7 @@ pub(crate) fn show_small(app: &AppHandle) {
     #[cfg(not(target_os = "macos"))]
     let bar = bar.transparent(true).shadow(false);
     if let Ok(window) = bar.build() {
+        page_watched(&window);
         bar_rounded(&window);
         bar_shown(app, true);
         let app = app.clone();

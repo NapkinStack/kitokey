@@ -177,12 +177,15 @@ if [ -e "$(dirname "$0")/hold-hearing" ]; then
   echo $$ > "$(dirname "$0")/held-hearing"; ( trap '' TERM; exec sleep 60 ) & echo $! > "$(dirname "$0")/held-hearing-child"; sleep 60; exit 0
 fi
 context=$(python3 -c "$CONTEXT" "$1")
+# As long as its recording when that one lasted: less sound than was recorded is an error Kitokey reports (D269).
+sound=1.0
+[ -e "$(dirname "$0")/recorded" ] && read -r seconds folder < "$(dirname "$0")/recorded" && [ "$folder" = "$1" ] && [ "$seconds" -ge 10 ] && sound=$seconds.0
 # A call heard (D232): its transcript holds a line of the call's track and is dated, so that the voices step follows it.
 if [ -e "$(dirname "$0")/call-hearing" ]; then
   printf '{"type":"header","contract":"transcript/v1","engine":"%s","model":"%s","language":null,"context":%s}\\n{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"On commence ?"}\\n{"type":"segment","speaker":"others","track":"remote","start":1.5,"end":2.5,"text":"Oui."}\\n{"type":"complete","duration":3.0,"made":"2026-12-14T10:30:00+01:00"}\\n' "$engine" "$model" "$context" > "$1/transcript.jsonl"
   exit 0
 fi
-printf '{"type":"header","contract":"transcript/v1","engine":"%s","model":"%s","language":null,"context":%s}\\n{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Refait avec %s."}\\n{"type":"complete","duration":1.0}\\n' "$engine" "$model" "$context" "$model" > "$1/transcript.jsonl"
+printf '{"type":"header","contract":"transcript/v1","engine":"%s","model":"%s","language":null,"context":%s}\\n{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Refait avec %s."}\\n{"type":"complete","duration":%s}\\n' "$engine" "$model" "$context" "$model" "$sound" > "$1/transcript.jsonl"
 """
 )
 
@@ -223,9 +226,11 @@ if [ "$1" = listen ]; then
   headset=false; [ -e "$here/listen-headset" ] && headset=true
   echo '{"event":"device","source":"me","device":"Kitokey e2e mic","headset":'$headset'}'
   echo '{"event":"device","source":"others","device":"Kitokey e2e output"}'
+  told=
   while :; do
-    read -t 0.1 line; got=$?
-    if [ "$got" = 0 ]; then echo "$line" > "$here/listen-told"; ended told; fi
+    # Its time up on a line half come, `read` gives that half and the next one the rest: both kept, or « stop » reads « top ».
+    read -t 0.1 line; got=$?; told+=$line
+    if [ "$got" = 0 ]; then echo "$told" > "$here/listen-told"; ended told; fi
     [ "$got" -gt 128 ] || ended eof
     loud=0.05; [ -e "$here/listen-loud" ] && loud=0.8
     # The call never heard, where the scenario says so (D227's silent line).
@@ -244,6 +249,7 @@ printf '{"contract":"session-audio/v2","started":"%s","tracks":{}}' "$at" > "$fo
 tracks='{}'; track=""
 if [ -e "$2/playable-track" ]; then tracks='{"local":{"device":"Mic"}}'; track="$2/playable-track"; fi
 written() {
+  echo "$SECONDS $folder" > "$here/recorded"
   if [ -n "$track" ]; then cp "$track" "$folder/local.wav"; echo '{"track":"local","sample":0,"at":0.0}' > "$folder/clock.jsonl"; fi
   printf '{"contract":"session-audio/v2","started":"%s","stopped":"%s","tracks":%s}' "$at" "$until" "$tracks" > "$folder/session.json"
 }

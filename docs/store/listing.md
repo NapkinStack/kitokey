@@ -32,8 +32,8 @@ The shots to upload are those of 2026-12-14, in [`shots/en/`](shots/en/) and [`s
 the head of D176's pull request on main `909b6aec` (cycle 15's lots in). Shot 1's transcript names who spoke, as
 its owner named them (#1205, D131: no voice told by the app); shots 1 and 3 draw the meeting's waveform. Shot 2 is a minute into its recording, both
 meters drawn from a seed the run reports (`STORE_SEEDS`); shot 3 shows the search's results under their group
-headings (D127a); shot 4, made again on 2026-12-22 (D223), shows « Nothing leaves
-this computer. » whole on the transcription's card, 8 px at least above the bottom edge (D176). Each
+headings (D127a); shot 4, made again on 2026-12-22 (D223), shows what stays
+on the transcription's card whole, 8 px at least above the bottom edge (D176). Each
 shot's words, as its page drew them, sit beside it as `<n>-<what>.txt`: `tests/words.rs` reads them (D145, D152,
 D160, D137).
 
@@ -42,7 +42,7 @@ D160, D137).
 | 1 | `1-meeting.png` | No bot joins your calls: Kitokey records on your computer, then writes the minutes with decisions, actions and who does what. | Aucun robot ne rejoint vos appels : Kitokey enregistre sur votre ordinateur, puis rédige le compte rendu avec les décisions, les actions et qui fait quoi. |
 | 2 | `2-recording.png` | Records any call, in any app: your voice and the others', each heard on its own. You see it recording, with the time and both levels. | Enregistre n'importe quel appel, dans n'importe quelle application : votre voix et celle des autres, chacune à part. Vous le voyez enregistrer, avec le temps et les deux niveaux. |
 | 3 | `3-list.png` | Every meeting with a client, in one search. | Toutes vos réunions avec un client, en une recherche. |
-| 4 | `4-settings.png` | By default, transcription runs on your computer: nothing is sent. An online service stays your choice. | Par défaut, la transcription se fait sur votre ordinateur : rien n'est envoyé. Un service en ligne reste votre choix. |
+| 4 | `4-settings.png` | By default, transcription runs on your computer: the sound of your meetings isn't sent. An online service stays your choice. | Par défaut, la transcription se fait sur votre ordinateur : le son de vos réunions n'est pas envoyé. Un service en ligne reste votre choix. |
 
 ## English
 
@@ -182,7 +182,7 @@ by its letter and function), a module's tests, or a decision. A promise nothing 
 | Promise | Held by |
 |---|---|
 | Records your microphone and your computer's sound, in any call application | `capture`: `tests/session_audio_v2.rs`, `tests/call.rs` (Linux's graph); contract `session-audio`. **On Windows**: the default input and the default output's sound through cpal, with no automated test — held by the [private audience's test](private-audience-test.md), step 6, a real call recorded from the Store's install, both tracks heard (#482), before Kitokey goes public (the coordinator, 2026-11-21) |
-| No bot in the call, no account | Kitokey records the computer's own sound and joins nothing; it has no account or server ([PDR-0001](../pdr/0001-wholeheard-open-on-linux-paid-on-macos-and-windows.md), [privacy policy](../privacy.md)) |
+| No bot in the call, no account | Kitokey records the computer's own sound and joins nothing; it has no account, and no meeting goes through us ([PDR-0001](../pdr/0001-wholeheard-open-on-linux-paid-on-macos-and-windows.md), [privacy policy](../privacy.md)) |
 | Transcript and minutes on your computer by default | AH `context_gaps` (« in private mode the context goes to Whisper and Kitokey's own engine on this computer alone »); Y `first_run` (D58) |
 | A service only if you choose it, with your own key; where a meeting goes seen before it is sent | Z `service_named` (its host agreed to first); CB `key_kept_to_its_host` (#964); AG `corrections_gated` |
 | A confidential meeting never leaves | AA `confidential_kept`, AI `confidential_every_way` (D60) |
