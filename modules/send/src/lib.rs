@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
-use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
+use ureq::unversioned::transport::{ConnectionDetails, Connector, DefaultConnector, NextTimeout, Transport};
 use url::{Host, Url};
 
 // ---------------------------------------------------------------------------------------------------
@@ -244,6 +244,33 @@ impl Resolver for Judging {
     }
 }
 
+/// The connection not made, its TLS handshake included: the request leaves only once it is, so nothing was sent.
+#[derive(Debug)]
+struct NotConnected;
+
+impl fmt::Display for NotConnected {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("the connection could not be made")
+    }
+}
+
+impl std::error::Error for NotConnected {}
+
+/// ureq's own connector, its failures told apart by their moment and not their kind: a TLS error may also come
+/// once the request left, and a certificate refused comes as a plain I/O error (D275).
+#[derive(Debug, Default)]
+struct Connecting(DefaultConnector);
+
+impl Connector<()> for Connecting {
+    type Out = Box<dyn Transport>;
+
+    fn connect(&self, details: &ConnectionDetails, chained: Option<()>) -> Result<Option<Self::Out>, ureq::Error> {
+        self.0
+            .connect(details, chained)
+            .map_err(|_| ureq::Error::Other(Box::new(NotConnected)))
+    }
+}
+
 /// Whether a name's resolved addresses may be connected to: every one of them reachable, so that a name
 /// answering a public address and a local one is refused whole.
 pub fn admitted(addresses: &[SocketAddr], reachable: fn(IpAddr) -> bool) -> bool {
@@ -286,12 +313,14 @@ pub(crate) fn retry_after<B>(answer: &ureq::http::Response<B>) -> Option<u64> {
         .and_then(|value| value.trim().parse().ok())
 }
 
-/// A request's error as an outcome: the judging resolver's refusals first, then [`failed`].
+/// A request's error as an outcome: only a failure to resolve or to connect says that nothing left.
 pub(crate) fn unsent(error: ureq::Error) -> Outcome {
     match error {
         ureq::Error::Other(error) if error.is::<LocalAddress>() => Outcome::Refused,
-        ureq::Error::Other(error) if error.is::<Unresolved>() => Outcome::Unreachable,
-        error => failed(&error),
+        ureq::Error::Other(error) if error.is::<Unresolved>() || error.is::<NotConnected>() => Outcome::Unreachable,
+        // ureq's own words for a connection not made: its time spent before the connector was asked.
+        ureq::Error::ConnectionFailed | ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect) => Outcome::Unreachable,
+        _ => Outcome::Silent,
     }
 }
 
@@ -309,7 +338,7 @@ pub(crate) fn agent(policy: Policy) -> Agent {
         .build();
     Agent::with_parts(
         config,
-        DefaultConnector::default(),
+        Connecting::default(),
         Judging {
             resolver: DefaultResolver::default(),
             reachable: policy.reachable,
@@ -327,34 +356,6 @@ fn tls() -> TlsConfig {
             .build()
     } else {
         TlsConfig::default()
-    }
-}
-
-/// Whether a failure came before anything was sent, or after: only a failure to resolve or to connect
-/// says that nothing left.
-fn failed(error: &ureq::Error) -> Outcome {
-    use ureq::Error::*;
-    match error {
-        HostNotFound | ConnectionFailed | Tls(_) => Outcome::Unreachable,
-        // The handshake refused, by the TLS this system's program links (D140): nothing was sent.
-        #[cfg(not(target_os = "macos"))]
-        Rustls(_) => Outcome::Unreachable,
-        #[cfg(target_os = "macos")]
-        NativeTls(_) => Outcome::Unreachable,
-        Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect) => Outcome::Unreachable,
-        Io(error)
-            if matches!(
-                error.kind(),
-                io::ErrorKind::ConnectionRefused
-                    | io::ErrorKind::NotFound
-                    | io::ErrorKind::AddrNotAvailable
-                    | io::ErrorKind::NetworkUnreachable
-                    | io::ErrorKind::HostUnreachable
-            ) =>
-        {
-            Outcome::Unreachable
-        }
-        _ => Outcome::Silent,
     }
 }
 

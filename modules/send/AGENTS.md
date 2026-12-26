@@ -35,4 +35,7 @@
   proves nothing (`no_proxy_of_the_environment_is_followed`).
 - A name the system cannot resolve fails as a generic I/O error: `Judging` marks it `Unresolved`, else it
   would read « maybe arrived » (`a_name_not_resolved_is_unreachable`).
-- ureq's resolver API is « unversioned »: an upgrade of ureq is read against `Judging` and its tests.
+- A failure before the connection is made, its TLS included, is `network.unreachable`; any after it, « maybe arrived »:
+  `Connecting` tells them apart by their moment, never by ureq's kinds (a certificate refused is a plain I/O error).
+- ureq's resolver and connector APIs are « unversioned »: an upgrade of ureq is read against `Judging`, `Connecting`
+  and their tests.
