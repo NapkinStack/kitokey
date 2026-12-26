@@ -13,6 +13,7 @@ from e2e.window import Window, session, tray_click, wait_for
 PRICE = "69,00\u00a0€"
 SAID = "return [...document.querySelectorAll('#offer > h1, #offer > .says')].filter((e) => e.checkVisibility()).map((e) => e.textContent)"
 BUTTONS = "return [...document.querySelectorAll('#offer button')].filter((e) => e.checkVisibility()).map((e) => [e.textContent, e.getAttribute('aria-disabled')])"
+CARD = "return [...document.querySelectorAll('#trial-left .says, #trial-left button')].filter((e) => e.checkVisibility()).map((e) => e.textContent)"
 FR = ["Essayez Kitokey gratuitement pendant 14 jours.", "Enregistrez toutes vos réunions, sans rien en moins.",
       "Après 14 jours, les nouveaux enregistrements s’arrêtent. Vos réunions restent à vous\u00a0: vous pouvez toujours les lire, les écouter et les exporter.",
       f"Pour continuer à enregistrer, achetez Kitokey une seule fois, à {PRICE}."]
@@ -54,6 +55,10 @@ def store_sold(now: dt.datetime) -> None:
         wait_for(browser, lambda b: False, 1)
         press(browser, "record")
         return live and wait_for(browser, lambda b: "live" not in b.find_element(By.ID, "record").get_attribute("class"), 5)
+
+    def shots(browser, name: str) -> None:
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d139-{name}-{theme}", theme)
 
     def opened(locale: str) -> Window:
         window = Window(meetings, locale, 'reminder = false\nafter = "nothing"\n')
@@ -109,13 +114,11 @@ def store_sold(now: dt.datetime) -> None:
         press(browser, "offer-start")
         check("the trial started: the page gone, the next recording records, without a restart", gone(browser) and records(browser))
         browser.execute_script("location.hash = '#/settings/general'")
-        card = "return [...document.querySelectorAll('#trial-left .says, #trial-left button')].filter((e) => e.checkVisibility()).map((e) => e.textContent)"
         wait_for(browser, lambda b: b.find_elements(By.ID, "trial-left"), 10)
-        got = browser.execute_script(card)
+        got = browser.execute_script(CARD)
         check("Settings say the days left, with « Acheter Kitokey » and « Restaurer les achats »",
               got == ["Il reste 12 jours.", "Restaurer les achats", "Acheter Kitokey"], got)
-        for theme in ("light", "dark"):
-            shot_themed(browser, f"d139-settings-fr-{theme}", theme)
+        shots(browser, "settings-fr")
         store(begun, unlock="unread")
         press(browser, "trial-buy")
         check("bought from Settings, Apple silent: said there", wait_for(browser, lambda b: text(b, "trial-said") == said, 5), text(browser, "trial-said"))
@@ -123,6 +126,7 @@ def store_sold(now: dt.datetime) -> None:
         press(browser, "trial-buy")
         check("bought during the trial, from Settings: nothing more said of a trial", wait_for(browser, lambda b: b.find_elements(By.ID, "sessions")
               and not b.find_elements(By.ID, "trial-left"), 10))
+        shots(browser, "bought-fr")
     store("not bought", price="unread", unlock="bought")
     with opened("fr_FR.UTF-8") as browser:
         offered(browser)
@@ -131,7 +135,7 @@ def store_sold(now: dt.datetime) -> None:
         got = [text(browser, "offer-price"), browser.execute_script(BUTTONS)]
         check("the price not said: the trial cannot start before it, and it is asked again",
               got[0] == unread and ["Commencer l’essai", "true"] in got[1] and ["Réessayer", None] in got[1], got)
-        shot_themed(browser, "d139-offer-unread-fr-light", "light")
+        shots(browser, "offer-unread-fr")
         store("not bought", unlock="bought")
         press(browser, "offer-again")
         check("asked again, said: the trial can start", wait_for(browser, lambda b: text(b, "offer-price") == FR[3], 5)
@@ -147,8 +151,7 @@ def store_sold(now: dt.datetime) -> None:
         got = [text(browser, one) for one in ("buy", "restore", "store-said")]
         check("a recording asked for: nothing recorded, « Acheter Kitokey » and « Restaurer les achats »",
               got == ["Acheter Kitokey", "Restaurer les achats", None] and not asked.exists(), got)
-        for theme in ("light", "dark"):
-            shot_themed(browser, f"d139-over-fr-{theme}", theme)
+        shots(browser, "over-fr")
         press(browser, "restore")
         nothing = "Ce compte Apple n’a aucun achat à restaurer."
         check("a trial over given back is nothing to record with: said", wait_for(browser, lambda b: text(b, "store-said") == nothing, 5), text(browser, "store-said"))
@@ -162,5 +165,30 @@ def store_sold(now: dt.datetime) -> None:
         wait_for(browser, lambda b: PRICE in (text(b, "offer-price") or ""), 5)
         got = [browser.execute_script(SAID), [one[0] for one in browser.execute_script(BUTTONS)]]
         check("in English: the same, before the trial", got == [EN, ["Buy Kitokey", "Start the trial", "Restore Purchases", "Later"]], got)
-        for theme in ("light", "dark"):
-            shot_themed(browser, f"d139-offer-en-{theme}", theme)
+        shots(browser, "offer-en")
+        press(browser, "offer-start")
+        gone(browser)
+        browser.execute_script("location.hash = '#/settings/general'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "trial-left"), 10)
+        got = browser.execute_script(CARD)
+        check("in English: the days left, in Settings", got == ["12 days left.", "Restore Purchases", "Buy Kitokey"], got)
+        shots(browser, "settings-en")
+        store(begun, unlock="bought")
+        press(browser, "trial-buy")
+        check("in English: bought, nothing more said of a trial", wait_for(browser, lambda b: b.find_elements(By.ID, "sessions")
+              and not b.find_elements(By.ID, "trial-left"), 10))
+        shots(browser, "bought-en")
+    store("not bought", price="unread")
+    with opened("en_GB.UTF-8") as browser:
+        offered(browser)
+        unread = "The App Store didn’t give the price. Check your connection, then try again."
+        check("in English: the price not said", wait_for(browser, lambda b: text(b, "offer-price") == unread, 5), text(browser, "offer-price"))
+        shots(browser, "offer-unread-en")
+    store(over)
+    with opened("en_GB.UTF-8") as browser:
+        gone(browser)
+        press(browser, "record")
+        wait_for(browser, lambda b: text(b, "buy"), 5)
+        got = [text(browser, one) for one in ("buy", "restore")]
+        check("in English: the trial over, « Buy Kitokey » and « Restore Purchases »", got == ["Buy Kitokey", "Restore Purchases"], got)
+        shots(browser, "over-en")

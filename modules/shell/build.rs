@@ -56,4 +56,6 @@ fn store() {
         .expect("swiftc is in a folder of tools");
     println!("cargo:rustc-link-search=native={}", sdk.join("usr/lib/swift").display());
     println!("cargo:rustc-link-search=native={}", tools.join("lib/swift/macosx").display());
+    // Linked for a macOS older than 12, Rust's default, the system's libswift_Concurrency is asked for by @rpath.
+    println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
 }

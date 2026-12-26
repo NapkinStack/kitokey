@@ -53,10 +53,13 @@ jobs:
         run: |
           set +e
           said=$RUNNER_TEMP/said
-          { cargo build --locked && cargo test --locked --no-fail-fast --test licence --test purchases; } >"$said" 2>&1
+          { cargo build --locked && cargo test --locked --no-fail-fast --test licence --test purchases &&
+            otool -L target/debug/kitokey-shell | grep -i swift &&
+            MACOSX_DEPLOYMENT_TARGET=$(<../install/mac/minimum) \
+              cargo test --locked --no-fail-fast --test licence --test purchases; } >"$said" 2>&1
           ended=$?
           cat "$said"
-          grep -E '^error|error:|ld: |Undefined symbols|referenced from|panicked at' "$said" |
+          grep -E '^error|error:|dyld|ld: |Undefined symbols|referenced from|panicked at' "$said" |
             sort -u | head -7 | sed 's/^/::warning::/'
           grep -E '^test result|^test .*FAILED|Finished' "$said" | paste -sd'|' - | sed 's/^/::notice::/'
           exit "$ended"
