@@ -24,6 +24,7 @@ pub mod engines;
 pub mod errors;
 pub mod example;
 pub mod exporting;
+pub mod fit;
 pub mod flac;
 pub mod folders;
 pub mod folding;

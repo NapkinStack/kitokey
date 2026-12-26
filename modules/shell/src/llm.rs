@@ -34,6 +34,7 @@ use crate::{
     cancel::Cancel,
     context,
     errors::Watch,
+    fit::{self, Fit},
     meeting,
     model::{self, Failed, Published},
     registry, speakers,
@@ -54,6 +55,13 @@ pub fn model() -> &'static str {
     let list = registry::list();
     let local = list.recommended(memory()).local.as_ref();
     model::file(&local.expect("a model of this computer is read with its file").published)
+}
+
+/// Whether this computer's memory holds the engine started for `context` tokens (D279). A model of no list is not judged.
+pub fn fits(model: &str, context: usize) -> Fit {
+    registry::list()
+        .run(model)
+        .map_or(Fit::Whole, |model| fit::of(model, context, memory()))
 }
 
 fn memory() -> u64 {
@@ -575,6 +583,7 @@ fn start(
         .args(SAYS_WHERE)
         .args(ONE_REQUEST)
         .args(["-c", &context.to_string()])
+        .args(fits(model, context).options())
         // Port 0: the engine binds a free port itself and says which. A port picked here and
         // released before the engine binds it can be taken meanwhile: the engine was lost, or
         // another server's answer taken for its own (#1481).
