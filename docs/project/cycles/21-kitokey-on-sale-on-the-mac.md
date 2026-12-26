@@ -105,7 +105,7 @@ deliverables:
     state: ready
     issues: ["#1437"]
     acceptance:
-      - "Given the invented meeting of 370 lines where some 240 assign a task (`modules/summary/scripts/repro_minutes.py`), when its minutes are written ten times by the recommended model of least memory, then none is cut by the length, and each tenth of the meeting that assigns a task has one at least in the minutes, grouped by subject; the counts before and after are in the pull request"
+      - "Given a transcript of any length, when its minutes are asked, then it is asked for in parts whose answer fits under the engine's limit, an answer cut is asked again in smaller parts, and putting the parts together loses no task and groups them by subject; held by the module's tests with the engine stood in, on the invented meeting of 370 lines where some 240 assign a task (`modules/summary/scripts/repro_minutes.py`), red on main today; one run by the recommended model of least memory gives whole minutes with a task from each tenth that assigns one, its counts and times an example, never a threshold (rule 4 of `docs/project/rules/always.md`)"
       - "Given the ordinary meeting of the bench, when its minutes are written before and after, then no task, decision or time that was there is lost; read by the verifier, both texts kept"
       - "Given these two cannot both be held, when that is measured, then the prompt stays as it is, the record says so with its figures, and #1437 is closed as a known limit, said in `docs/support.md`"
   - id: D277
