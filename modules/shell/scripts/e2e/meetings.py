@@ -207,7 +207,7 @@ def left_tracks_kept(now: dt.datetime) -> None:
     #1215): the meeting still plays, is transcribed again and exported. What starts meanwhile goes first, a deletion too."""
     print("EX. a track left as WAV is kept as FLAC when Kitokey has nothing else to do; a recording and a deletion go first (D278)")
     example = Path(__file__).resolve().parents[2] / "ui" / "example" / "fr"
-    folders = {name: WORK / f"left-{name}" / "2026-11-26_10-00" for name in ("kept", "recorded", "freed")}
+    folders = {name: WORK / f"left-{name}" / "2026-11-26_10-00" for name in ("kept", "recorded", "after", "freed")}
     keeps, slow, runs, told = (WORK / name for name in ("keeps", "keep-slow", "keep-runs", "keep-told"))
     lines = lambda file: file.read_text().splitlines() if file.is_file() else []
     model = WORK / "left-model.bin"
@@ -240,11 +240,15 @@ def left_tracks_kept(now: dt.datetime) -> None:
             "const done = arguments[2]; window.__TAURI__.core.invoke(arguments[0], arguments[1]).then(() => done(null), (why) => done(JSON.stringify(why)))",
             command, given)
 
+    live = lambda b: "live" in b.find_element(By.ID, "record").get_attribute("class")
     held = lambda folder: sorted(file.name for file in folder.iterdir() if file.name.startswith("local"))
     # What the window says, the weights aside: a FLAC weighs less than its WAV.
     says = lambda b: re.sub(r"[\d,.]+\s(?:o|ko|Mo|Go)\b", "", b.execute_script("return document.body.innerText"))
-    for folder in folders.values():
-        left(folder)
+    for name, folder in folders.items():
+        if name == "after":
+            folder.parent.mkdir(parents=True, exist_ok=True)
+        else:
+            left(folder)
         (keeps / folder.name).mkdir(parents=True, exist_ok=True)
     shutil.copy(example / "local.flac", keeps / "2026-11-26_10-00" / "local.flac")
     try:
@@ -288,7 +292,6 @@ def left_tracks_kept(now: dt.datetime) -> None:
             file.unlink(missing_ok=True)
         slow.write_bytes(b"")
         with Window(folder.parent, "fr_FR.UTF-8", settings) as browser:
-            live = lambda b: "live" in b.find_element(By.ID, "record").get_attribute("class")
             taken = wait_for(browser, lambda _: len(lines(runs)) == 1, 15)
             press(browser, "record")
             started = wait_for(browser, live, 10)
@@ -300,6 +303,19 @@ def left_tracks_kept(now: dt.datetime) -> None:
             press(browser, "record")
             kept = wait_for(browser, lambda b: held(folder) == ["local.flac"] and not live(b), 15)
             check("the recording stopped, the track is kept", kept and len(lines(runs)) == 2, [lines(runs), held(folder)])
+        # Nothing left at the start: a track left since is taken up at a recording's end, Kitokey not started again.
+        folder = folders["after"]
+        for file in (runs, told):
+            file.unlink(missing_ok=True)
+        with Window(folder.parent, "fr_FR.UTF-8", settings) as browser:
+            press(browser, "record")
+            started = wait_for(browser, live, 10)
+            left(folder)
+            time.sleep(2)
+            check("a track left since Kitokey started: not taken up while it records", started and lines(runs) == [] and held(folder) == ["local.wav"], [started, lines(runs), held(folder)])
+            press(browser, "record")
+            kept = wait_for(browser, lambda b: held(folder) == ["local.flac"] and not live(b), 15)
+            check("the recording's end takes it up, with no other start of Kitokey", kept, [lines(runs), held(folder)])
         # A meeting's audio deleted while its track is being kept: nothing of it comes back.
         folder = folders["freed"]
         for file in (runs, told):

@@ -221,12 +221,15 @@ fn the_audio_deleted_the_tracks_of_the_others_are_kept_undisturbed() {
 }
 
 #[test]
-fn a_program_deaf_to_its_order_is_ended_before_the_audio_is_deleted() {
+fn a_program_deaf_to_its_order_is_ended_before_the_audio_is_deleted_and_the_rest_is_taken_up() {
     // Told to stop, it goes on, and would put its FLAC in place later. Never told, it fails after eight seconds, as LONG does.
+    // Started again, it keeps what is left.
     let tried = Tried::new(
-        r#": > "$flac.part"; (sleep 8; kill $$) > /dev/null 2>&1 & end=$!; read line; kill $end; sleep 8; mv "$flac.part" "$flac""#,
+        r#"if [ -e "$2/../deaf-once" ]; then mv "$wav" "$flac"; else
+  : > "$2/../deaf-once"; : > "$flac.part"; (sleep 8; kill $$) > /dev/null 2>&1 & end=$!; read line; kill $end; sleep 8; mv "$flac.part" "$flac"; fi"#,
     );
     let folder = tried.meeting("a", "v3", true, &["local.wav"]);
+    let other = tried.meeting("b", "v3", true, &["local.wav"]);
     thread::scope(|scope| {
         let taken = scope.spawn(|| tried.take_up());
         until("the FLAC begun", || folder.join("local.flac.part").exists());
@@ -242,6 +245,7 @@ fn a_program_deaf_to_its_order_is_ended_before_the_audio_is_deleted() {
         thread::sleep(Duration::from_secs(9).saturating_sub(asked.elapsed()));
     });
     assert_eq!(holds(&folder, FILES), [false; 3], "a file came back");
+    assert_eq!(holds(&other, FILES), [false, true, false], "the other meeting's track was given up");
 }
 
 /// Each of the shell's deletions of audio holds the keeping off before it lists what goes: a FLAC put in place after the
