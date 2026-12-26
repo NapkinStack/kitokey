@@ -57,6 +57,8 @@ def store_sold(now: dt.datetime) -> None:
         return live and wait_for(browser, lambda b: "live" not in b.find_element(By.ID, "record").get_attribute("class"), 5)
 
     def shots(browser, name: str) -> None:
+        # The picture at rest, its motion run once.
+        wait_for(browser, lambda b: b.execute_script("return document.getAnimations().every((a) => a.playState !== 'running')"), 3)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d139-{name}-{theme}", theme)
 
@@ -75,8 +77,8 @@ def store_sold(now: dt.datetime) -> None:
               came and got == [FR, [["Acheter Kitokey", None], ["Commencer l’essai", None], ["Restaurer les achats", None], ["Plus tard", None]]], got)
         check("its heading holds the focus, the window behind is not there",
               browser.execute_script("return document.activeElement.id") == "offer-heading" and not browser.find_element(By.ID, "frame").is_displayed())
+        shots(browser, "offer-fr")
         for theme in ("light", "dark"):
-            shot_themed(browser, f"d139-offer-fr-{theme}", theme)
             broken = axe_themed(browser, theme)
             check(f"the page before the trial, {theme}: no accessibility violation", broken == [], broken)
         reached = []

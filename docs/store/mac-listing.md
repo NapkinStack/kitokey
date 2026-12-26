@@ -117,7 +117,7 @@ recording ». No account and no sign-in: there is no demo account to give.
 In-app purchases (2.1 (b), 3.1.1). Two non-consumables: « 14-day Trial », free, and the full unlock. The app opens on a
 page that says the trial's length, what stops when it ends and the unlock's price, before the trial can start, with
 « Start the trial », « Buy Kitokey » and « Restore Purchases ». « Later » closes it; clicking « Record » brings it
-back. During the trial, both « Buy Kitokey » and « Restore Purchases » are in Settings, General. 14 days after the trial
+back. During the trial, both « Buy Kitokey » and « Restore Purchases » are at the top of Settings. 14 days after the trial
 was started, no new recording starts and both are shown in the window; every meeting still opens, plays and exports.
 
 Models downloaded after installation (2.4.5 (iv), 4.2.3 (ii)). Kitokey transcribes and writes minutes with
