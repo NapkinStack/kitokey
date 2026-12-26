@@ -10,6 +10,8 @@ function voicesPlaces(shown, words, locked, save, here) {
   const { invoke } = window.__TAURI__.core;
   const { chosen, answers } = guided.voices;
   const saved = shown.voices_service;
+  // Come from « Refaire les voix »: the service is that meeting's alone (D250).
+  const awaiting = redoAwaits?.step === "voices" ? redoAwaits : null;
   const preset = shown.telling.findIndex((service) => service.address === saved?.address);
   const own = saved !== null && preset < 0;
   const setup = guidedButton("voices-setup", words.place_set_up, locked);
@@ -108,13 +110,15 @@ function voicesPlaces(shown, words, locked, save, here) {
     says("");
     // Settings left meanwhile: nothing is asked over another page, and nothing is saved.
     if (!document.getElementById("voices-check")) return;
-    if (warned && !(await voicesWarned(shown, words, asked.provider))) return;
+    if (!awaiting && warned && !(await voicesWarned(shown, words, asked.provider))) return;
     let notKept;
     try {
-      notKept = await settingsSaved(() => invoke("voices_saved", { ...asked, agreed: warned }));
+      notKept = awaiting ? await redoKeeps(words, awaiting, asked.provider, asked.model, asked.key, (address) => voicesWarned(shown, words, address))
+        : await settingsSaved(() => invoke("voices_saved", { ...asked, agreed: warned }));
     } catch (why) {
       return says(fill(words.not_saved, why));
     }
+    if (notKept === undefined) return;
     if (notKept === null) {
       keyed.forget(keyId);
       delete chosen.typed;
@@ -122,13 +126,14 @@ function voicesPlaces(shown, words, locked, save, here) {
     delete chosen.way;
     voicesTry.said = notKept === null ? "" : fill(words.key_not_kept, notKept);
     await refresh();
+    if (notKept === null) redoBack("voices");
   });
 
   const form = element("div", "fields");
   form.id = "voices-away";
   const actions = element("div", "actions");
   actions.append(cancel, check);
-  form.append(serviceWrap, keyWrap, modelsWrap, listSaid, toggle, advanced, sends, said, actions);
+  form.append(...(awaiting ? [redoForOne(words, "voices", servicePick)] : []), serviceWrap, keyWrap, modelsWrap, listSaid, toggle, advanced, sends, said, actions);
   const drawWhere = () => {
     form.hidden = !awayRadio.checked;
     setup.hidden = awayRadio.checked;
@@ -184,9 +189,9 @@ function voicesPlaces(shown, words, locked, save, here) {
 
 // The warning before a service first gets a call's sound (D239, ADR-0013): to which address, whose voices, what never
 // leaves, and what Kitokey cannot promise. True once accepted.
-function voicesWarned(shown, words, address) {
+function voicesWarned(shown, words, address, confirm = words.voices_warn_accept) {
   const says = [words.voices_warn_sound];
   if (address === shown.telling[0].address) says.push(words.voices_warn_openrouter);
   says.push(words.voices_warn_terms);
-  return ask({ title: fill(words.voices_warn_title, keyHost(address)), says, cancel: words.trash_cancel, confirm: words.voices_warn_accept });
+  return ask({ title: fill(words.voices_warn_title, keyHost(address)), says, cancel: words.trash_cancel, confirm });
 }

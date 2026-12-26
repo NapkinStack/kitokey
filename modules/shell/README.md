@@ -192,7 +192,8 @@ transcript, its minutes, *Réessayer*, *Refaire la transcription et le compte re
 Whisper model is found by its file's name among the models this computer lists
 (`settings::whisper_models`), never joined to a folder; a service to hear only if it is the one
 Settings set, or one kept for a meeting; a provider to write only one of those — another of its models — or one on this
-computer, which sends nothing away. A service **kept for a meeting** (D250, `src/services_kept.rs`) is set up from its
+computer, which sends nothing away. The voices' service is kept so too (D254), under the same agreement; that a meeting
+chose it is held in memory alone (`voices_own`), as « Sur cet ordinateur » is: nothing leaves unasked after a restart. A service **kept for a meeting** (D250, `src/services_kept.rs`) is set up from its
 *Refaire…* and written in the settings' `meeting_services`, never in place of Settings' own choice, its key in the keyring
 as Settings' are (`meeting_service_kept`). Its address and what leaves are read and accepted first, once for each meeting
 that chooses it, and that agreement is written with the service (`meetings`): `meeting_models_chosen` refuses it otherwise, and

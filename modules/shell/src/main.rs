@@ -49,7 +49,7 @@ use kitokey_shell::{
     meeting_models, migrate,
     minutes::{self, Minutes},
     model::{self, Published},
-    named, player,
+    named, names, player,
     providers::{self, OnlineOffered},
     recording::{self, Recording, Said, Source},
     registry, search, sending, services_kept,
@@ -249,8 +249,11 @@ struct Shell {
     /// The meetings a gesture asked the voices of before their files were here: told once they came, even when told on
     /// another transcript (D263).
     voices_awaited: Mutex<std::collections::HashSet<PathBuf>>,
-    /// The meetings the person said « On this computer » for after a service failed: theirs alone, until Kitokey quits (D239).
-    voices_told_here: Mutex<std::collections::HashSet<PathBuf>>,
+    /// Who tells a meeting's voices in place of Settings' choice, as its page said: this computer, or a service kept for a
+    /// meeting (D239, D254); its alone, until Kitokey quits.
+    voices_own: Mutex<HashMap<PathBuf, telling::Own>>,
+    /// The searches for the names of a meeting's voices (D255).
+    names: names::Searches,
 }
 
 impl Shell {
@@ -478,6 +481,7 @@ fn main() {
             app::writing::previous_back,
             app::writing::previous_forgotten,
             app::meetings::title_saved,
+            app::meetings::title_suggested,
             app::meetings::confidential_set,
             app::sending::sending_of,
             app::sending::summary_sent,
@@ -485,6 +489,10 @@ fn main() {
             app::transcripts::transcript_corrected,
             app::meetings::line_named,
             app::meetings::voice_named,
+            app::names::names_again,
+            app::names::name_set_aside,
+            app::names::name_given,
+            app::names::name_taken_back,
             app::transcripts::transcript_asked,
             app::transcripts::example_tried,
             app::transcripts::transcript_again,
@@ -638,7 +646,8 @@ fn main() {
                 voices: telling::Steps::new(program(telling::PROGRAM, "KITOKEY_VOICES")),
                 voices_coming: Mutex::default(),
                 voices_awaited: Mutex::default(),
-                voices_told_here: Mutex::default(),
+                voices_own: Mutex::default(),
+                names: names::Searches::default(),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
                 corpus: search::Corpus::default(),
@@ -738,6 +747,7 @@ fn main() {
             ends_on_sigterm(app.handle());
             first_resumed(app.handle());
             voices_caught_up(app.handle());
+            names_taken_up(app.handle());
             // The audio kept longer than the settings say goes to the trash, now and every hour.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -770,6 +780,7 @@ fn main() {
                 errors::running::leaves();
                 let shell = app.state::<Shell>();
                 shell.voices.end();
+                shell.names.end();
                 shell.llm.stop_within(Duration::from_millis(500));
             }
             _ => {}
@@ -799,6 +810,8 @@ fn ends_on_sigterm(app: &AppHandle) {
         let shell = app.state::<Shell>();
         // The engine first: at a logout the display goes with the bus that sent SIGTERM, and GDK then
         // ends the process at once, RunEvent::Exit never reached (D143, the release run of 2026-12-07).
+        // The search for names before it: one that saw its engine die would say it failed (D255).
+        shell.names.end();
         shell.llm.stop_within(Duration::from_millis(500));
         shell.voices.end();
         tracing::info!("shell.terminated");

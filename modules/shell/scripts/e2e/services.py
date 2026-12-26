@@ -174,13 +174,17 @@ def service_named(now: dt.datetime) -> None:
         check("another model saved while Tester asks: the answer is not said, the button given back",
               moved and back and not browser.execute_script(said).startswith(hears), browser.execute_script(said))
         browser.execute_script("window.restore()")
-        browser.execute_script(model_to, "whisper-1")
-        wait_for(browser, lambda b: 'transcription_model = "whisper-1"' in window.file.read_text(), 5)
+        # Its end awaited in the page, not its file's writing: ended later, it would clear what Tester said meanwhile (#1487).
+        browser.execute_script("const real = window.__TAURI__.core; window.saves = 0; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " asked === 'transcription_saved' ? real.invoke(asked, ...rest).finally(() => { window.saves += 1; }) : real.invoke(asked, ...rest) };"
+                               " window.restore = () => { window.__TAURI__.core = real; }; " + model_to, "whisper-1")
+        saved = wait_for(browser, lambda b: b.execute_script("return window.saves") == 1, 5)
+        browser.execute_script("window.restore()")
         # What was saved cannot be read to bind the answer: said, the button given back.
         browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'settings_shown' ? Promise.reject('REFUS') : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; }; document.getElementById('transcription-test').click()")
         told = wait_for(browser, lambda b: b.execute_script(said) == "REFUS" and not b.execute_script(testing), 5)
         browser.execute_script("window.restore()")
-        check("what was saved not read: said, the button given back", told, browser.execute_script(said))
+        check("what was saved not read: said, the button given back", saved and told, browser.execute_script(said))
         # Who heard a meeting, said where it is read: the service's host, never « sur cet ordinateur ».
         browser.execute_script("location.hash = '#/meeting/heard'")
         makers = lambda b: lines_seen(b, "#meeting .maker")
