@@ -13,25 +13,8 @@ name: Windows app
 # kit's report, for the private audience's testers (docs/store/private-audience-test.md).
 
 on:
-  pull_request:
-    paths:
-      - "modules/install/**"
-      # C and C++ linked into the programs under +crt-static, which windows.yml does not build
-      # with: libFLAC in capture, whisper.cpp in transcription (#794's LNK2019, seen by hand).
-      - "modules/capture/**"
-      - "modules/transcription/**"
-      - ".github/workflows/windows-app.yml"
   push:
-    branches: [main]
-    paths:
-      - "modules/capture/**"
-      - "modules/summary/**"
-      - "modules/export/**"
-      - "modules/send/**"
-      - "modules/transcription/**"
-      - "modules/shell/**"
-      - "modules/install/**"
-      - ".github/workflows/windows-app.yml"
+    branches: [probe-d286]
   release:
     types: [published]
   workflow_dispatch:
@@ -308,54 +291,9 @@ jobs:
           'no console window opened beside it'
 
       # The Server Core proof below needs Docker's engine; GitHub's Windows runner may leave its service stopped.
-      - name: Docker's engine, started
-        shell: pwsh
-        run: |
-          if ((Get-Service docker).Status -ne 'Running') { Start-Service docker }
-          $deadline = (Get-Date).AddSeconds(60)
-          while ($true) {
-            docker version *> $null
-            if ($LASTEXITCODE -eq 0) { break }
-            if ((Get-Date) -gt $deadline) { Write-Error "Docker's engine did not answer within 60 s"; exit 1 }
-            Start-Sleep -Seconds 2
-          }
-          docker version --format 'Docker engine {{.Server.Version}}'
-
       # D183's second and third criteria: the zip's Whisper hears a sound on GitHub's runner, which has no
       # graphics card, and says it heard on the processor (D185); then where Vulkan's loader is absent —
       # the runner, if it has none, else a Windows Server Core container — it still starts and hears.
-      - name: Whisper on Windows, on the processor, and with no Vulkan loader
-        run: |
-          model=$RUNNER_TEMP/ggml-small-q8_0.bin
-          # The model the app offers as « faster », its sum as the shell's registry holds it.
-          curl -fsSL -o "$model" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q8_0.bin
-          echo "49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f  $model" | sha256sum -c
-          unpacked=$(mktemp -d)
-          python -m zipfile -e dist/install/Kitokey-*-windows-x64.zip "$unpacked"
-          program=$unpacked/Kitokey/kitokey-transcription.exe
-          python modules/transcription/scripts/where_it_ran.py "$program" "$model" --want processor
-          if [ ! -e /c/Windows/System32/vulkan-1.dll ]; then
-            echo "Vulkan's loader: absent on this runner — the run above is the proof"
-            exit 0
-          fi
-          echo "Vulkan's loader: present on this runner — the proof is made in a Windows Server Core container"
-          # The container's Windows is the runner's own: process isolation wants the same build.
-          build=$(cmd //c ver | sed -n 's/.*10\.0\.\([0-9]*\).*/\1/p')
-          case $build in
-            26100) tag=ltsc2025 ;;
-            20348) tag=ltsc2022 ;;
-            *) echo "no Server Core for build $build"; exit 1 ;;
-          esac
-          image=mcr.microsoft.com/windows/servercore:$tag
-          docker pull -q "$image"
-          if docker run --rm "$image" cmd /c "if exist C:\Windows\System32\vulkan-1.dll (exit 1)"; then
-            echo "Vulkan's loader: absent in $image"
-          else
-            echo "Vulkan's loader: present in $image too — no Windows here without it"
-            exit 1
-          fi
-          python modules/transcription/scripts/where_it_ran.py "$program" "$model" --want processor --container "$image"
-
       - name: The programs' symbols, kept with the zip
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -385,69 +323,41 @@ jobs:
           cp dist/install/Kitokey-*-symbols.zip dist/store/
           ls dist/store
 
-      # D54's second criterion. The certificate is made in the script and thrown away with the runner.
-      - name: The package, signed for the run, installed, upgraded and removed
+      - name: The pages as on main
+        run: git checkout 4c9ad05b -- docs/privacy.md docs/support.md
+      - name: Red
+        id: red
         shell: pwsh
         timeout-minutes: 15
-        run: modules/install/windows/trial.ps1 -Artefacts dist -Out dist/install
-
-      # D77: the certification kit reads the package before the Store does; its report kept beside it.
-      - name: The package, read by the certification kit
-        shell: pwsh
-        timeout-minutes: 20
-        run: modules/install/windows/certify.ps1 -Out dist/install
-
-      - name: The package, kept for the colleagues
-        # Kept when the kit fails too (D102): its report is the run's evidence.
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: kitokey-windows-x64-msix
-          path: |
-            dist/install/Kitokey-*-x64.msix
-            dist/install/Kitokey-this-run.cer
-            dist/install/appcert-report.xml
-          if-no-files-found: error
-          retention-days: 7
-
-      # D229: what the release job attaches; kept one day, the time the job takes to come.
-      - name: The package Partner Center takes, for the release
-        if: env.RELEASE_TAG != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: kitokey-windows-x64-store
-          path: |
-            dist/store/Kitokey-*-x64.msix
-            dist/store/Kitokey-*-x64.msixupload
-            dist/store/Kitokey-*-symbols.zip
-            dist/install/appcert-report.xml
-          if-no-files-found: error
-          retention-days: 1
-
-  # D229: attached to the release, in a job of its own: it alone may write to the repository's releases,
-  # and it runs nothing of the build. Only when the package and the kit passed.
-  release:
-    name: Windows — the package attached to the release
-    needs: app
-    if: github.event.release.tag_name != '' || inputs.tag != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: kitokey-windows-x64-store
-          path: store
-      - name: Attached to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        continue-on-error: true
+        run: >-
+          modules/install/windows/trial.ps1 -Artefacts dist -Out dist/install *>&1 |
+          Tee-Object $env:RUNNER_TEMP/red.txt
+      - name: Red, said
+        if: always()
         run: |
-          find store -type f -print
-          # Kept under their common folder, dist/: store/Kitokey-<version>-x64.msix and install/appcert-report.xml;
-          # the package with its symbols for Partner Center, and the symbols (D262).
-          gh release upload "$TAG" store/store/Kitokey-*-x64.msix store/store/Kitokey-*-x64.msixupload \
-            store/store/Kitokey-*-symbols.zip store/install/appcert-report.xml \
-            --repo "$GITHUB_REPOSITORY" --clobber
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+          grep -aE 'FAIL|stays:|files in the web|trial:|do not name' "$RUNNER_TEMP/red.txt" | cut -c1-400 |
+            while IFS= read -r l; do echo "::notice title=red::$l"; done
+          echo "::notice title=red outcome::${{ steps.red.outcome }}"
+      - name: Between the two
+        shell: pwsh
+        run: |
+          foreach ($one in "$env:LOCALAPPDATA\Kitokey", "$env:APPDATA\kitokey",
+              "$env:LOCALAPPDATA\com.napkinstack.Kitokey", "$env:RUNNER_TEMP\zip-before-the-package") {
+            Remove-Item $one -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          git checkout -q HEAD -- docs
+      - name: Green
+        id: green
+        shell: pwsh
+        timeout-minutes: 15
+        continue-on-error: true
+        run: >-
+          modules/install/windows/trial.ps1 -Artefacts dist -Out dist/install *>&1 |
+          Tee-Object $env:RUNNER_TEMP/green.txt
+      - name: Green, said
+        if: always()
+        run: |
+          grep -aE 'FAIL|stays:|files in the web|trial:|do not name' "$RUNNER_TEMP/green.txt" | cut -c1-400 |
+            while IFS= read -r l; do echo "::notice title=green::$l"; done
+          echo "::notice title=green outcome::${{ steps.green.outcome }}"
