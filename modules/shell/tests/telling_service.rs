@@ -466,6 +466,36 @@ fn a_service_refused_at_its_start_the_voices_are_told_on_this_computer() {
     }
 }
 
+/// D254: a number given while a service runs passes that run's gesture on to the number, but never over one the person
+/// made since for another service.
+#[test]
+fn a_gesture_made_for_another_service_while_one_runs_stays_its_own_once_a_number_is_given() {
+    const OTHER: &str = "https://other.example/v1";
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    let _one = one_at_a_time();
+    let steps = program(
+        root.path(),
+        &format!("case \"$*\" in *{OTHER}*) {WRITES} ;; *) {SENDS}; exec sleep 30 ;; esac"),
+    );
+    let first = given(&steps, &folder, 3).expect("the first service starts");
+    assert_eq!(sent_soon(&steps, &folder).as_deref(), Some(HOST));
+    steps.gesture(&folder, Some(OTHER));
+    let other = Teller::Service(Service {
+        provider: OTHER.into(),
+        model: "m-other".into(),
+        key: None,
+    });
+    let told = steps.given(&folder, 4, Some(&other), true).unwrap();
+    assert_eq!(end(&first), Told::Stopped);
+    assert_eq!(end(&told.expect("the other service starts on its own gesture")), Told::Made);
+    let runs = runs(root.path());
+    assert_eq!(runs.len(), 2, "{runs:?}");
+    assert!(runs[1].contains(&format!("--provider {OTHER} --model m-other")), "{runs:?}");
+    // The first's gesture was not kept beside it.
+    assert!(!steps.may(&folder, &service()));
+}
+
 #[test]
 fn another_service_chosen_between_the_first_read_and_its_start_neither_is_sent_anything() {
     let root = tempfile::tempdir().unwrap();

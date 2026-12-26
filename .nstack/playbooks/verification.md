@@ -22,7 +22,15 @@ still applies.
 | Report the gaps against the need or against correctness | Report a preference as a gap |
 
 The session that wrote the change cannot verify it: start another session, with a fresh
-context, or hand the sheet to a human. Sign the sheet with your session's identifier —
+context, or hand the sheet to a human. To a session you start, say where the change is and nothing
+of what you think of it (`coordination.md`, *Name the verifier*).
+
+Opened with no word of what to verify, find it yourself: your own note when you have one
+(`pause-and-resume.md`), then the open pull requests that name your account, in their description or a
+comment, or, with no forge, the test sheets that name you. None: say so and stop. An opinion of the
+change given to you as you start is not evidence: say in your sheet that you received it.
+
+Sign the sheet with your session's identifier —
 `Verifier: session <id>` — or, as a person, `Verifier: @<handle>`. CI compares it with the
 change's authors and refuses a match; each person named must have signed the sheet, or reviewed or
 commented on the pull request, under their own account.
@@ -84,7 +92,8 @@ You verify on someone's machine, beside work that goes on. Leave it as you found
 3. **Run each scenario**, in order:
    - *automated* — the module's `e2e` verb, or its `test` verb when it declares no `e2e`;
      the evidence is the CI run on the head commit, or its artefact — where checks are attested,
-     the evidence branch below — for a change to a
+     the evidence branch below, save an end-to-end run left to the forge, whose run you cite
+     (`.nstack/handbook/07-governance.md` §7) — for a change to a
      visible surface, read the run's screenshots and logs (`.evidence/e2e/`, its `audit.json`)
      and cite what they showed: never "rendering not seen" on a scenario passed. An audit
      `not run` (exit 77) ran no scenario: each one it stood for is *not verified*, or run where

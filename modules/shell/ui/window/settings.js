@@ -967,7 +967,7 @@ function showSettings(shown, minutes, words, engines = null) {
       ["listening", listeningName, engineBlocks],
       ["after", afterName, [after, formatsSection(words, locked)]],
       ["sharing", sharingName, card(sharingName, sending, underTyping(exporting))],
-      ["storage", storageName, card(words.storage_title, underTyping(where), underTyping(keep))],
+      ["storage", storageName, [card(words.storage_title, underTyping(where), underTyping(keep)), reportsCard(shown.report, words)]],
       ["general", generalName, more],
     ],
     settingsTab(),

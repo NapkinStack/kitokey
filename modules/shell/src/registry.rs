@@ -172,6 +172,15 @@ impl List {
         self.named(file).or_else(left)
     }
 
+    /// Whether `model`, a file's name or a service's id, is named by this list or left one (D261, PDR-0014).
+    pub fn lists(&self, model: &str) -> bool {
+        let minutes = self.places.iter().flat_map(|place| &place.models).chain(&self.left.minutes);
+        let voices = [&self.voices].into_iter().chain(&self.left.voices);
+        let files = self.listed.iter().map(|listed| listed.published);
+        let mut files = files.chain(voices.flat_map(|voices| [voices.segmentation, voices.embedding]));
+        files.any(|published| model::file(&published) == model) || minutes.into_iter().any(|listed| listed.id == model)
+    }
+
     /// Whether the minutes model `file` needs a later engine than this build's, as the latest entry that names it says
     /// (D246): it is never written with, on disk or not. One of no list is not known to.
     pub fn needs_later_engine(&self, file: &str) -> bool {

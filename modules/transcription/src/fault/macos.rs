@@ -1,6 +1,7 @@
 //! macOS: an exception of Mach, handled by a thread of crash-handler's while every other one is held.
 //! One of them may hold the loader's lock, so the modules are listed as they are loaded, and the
-//! stack of the thread that faulted is read through the kernel, which refuses a wrong address.
+//! stack of the thread that faulted is read through the kernel, which refuses a wrong address. An abort is no exception
+//! of Mach: its signal is handled here, on the thread that asked it.
 
 use std::{
     ffi::{CStr, c_char, c_int, c_void},
@@ -30,32 +31,27 @@ pub fn prepare() {
     }
 }
 
-/// What crash-handler answers an abort's signal with.
-static HEARD: AtomicUsize = AtomicUsize::new(0);
-
-/// Has an abort's signal end the program, whoever sent it. crash-handler's answer, here, has the fault said then goes
-/// back to the program: C's `abort` ends it by itself, but one sent from outside would be swallowed.
-pub fn end_on_abort() {
-    // SAFETY: the system's calls, on an action it fills; the function given lives as long as the program.
+/// Takes the abort's signal from crash-handler (0.8.1): its own hands it to its thread and waits on a parking_lot
+/// condition, which takes memory the first time — a program that aborts in its allocator may never end.
+pub fn watch_aborts() {
+    // SAFETY: `aborted` takes no memory and no lock; the system's own action comes back as it is called.
     unsafe {
         let mut action: libc::sigaction = std::mem::zeroed();
-        if libc::sigaction(libc::SIGABRT, std::ptr::null(), &mut action) == 0 {
-            HEARD.store(action.sa_sigaction, Relaxed);
-            action.sa_sigaction = aborted as *const () as usize;
-            libc::sigaction(libc::SIGABRT, &action, std::ptr::null_mut());
-        }
+        action.sa_sigaction = aborted as *const () as usize;
+        action.sa_flags = libc::SA_SIGINFO | libc::SA_RESETHAND;
+        libc::sigaction(libc::SIGABRT, &action, std::ptr::null_mut());
     }
 }
 
-unsafe extern "C" fn aborted(signal: c_int, info: *mut libc::siginfo_t, context: *mut c_void) {
-    type Answer = unsafe extern "C" fn(c_int, *mut libc::siginfo_t, *mut c_void);
-    // SAFETY: crash-handler's own function, kept before this one took its place, given what it was to be given. The
-    // signal sent again waits for this function's end, then ends the program: calls a signal's handler may make.
-    unsafe {
-        std::mem::transmute::<usize, Answer>(HEARD.load(Relaxed))(signal, info, context);
-        libc::signal(signal, libc::SIG_DFL);
-        libc::raise(signal);
-    }
+extern "C" fn aborted(signal: c_int, _: *mut libc::siginfo_t, context: *mut c_void) {
+    // SAFETY: the system gives a signal's handler the state its thread was in, for as long as it runs.
+    let frame = unsafe { (*(*context.cast::<libc::ucontext_t>()).uc_mcontext).__ss.__fp };
+    super::say("abort", signal as u64, || match UNCAUGHT_AT.load(Relaxed) {
+        0 => caller(frame as usize),
+        address => Some(address),
+    });
+    // SAFETY: held until this returns, then the program ends by it, whoever sent the first.
+    unsafe { libc::raise(signal) };
 }
 
 /// A module as `mach-o/loader.h` has it, its commands behind it.
@@ -172,37 +168,24 @@ pub fn cause(context: &CrashContext) -> (&'static str, u64) {
         kind if kind == ExceptionType::BadInstruction as u32 => "instruction",
         kind if kind == ExceptionType::Arithmetic as u32 => "arithmetic",
         kind if kind == ExceptionType::Breakpoint as u32 => "trap",
-        // No exception of Mach: crash-handler gives the signal, under the kind of what a program raises itself.
-        kind if kind == ExceptionType::Software as u32 => return ("abort", libc::SIGABRT as u64),
         _ => "other",
     };
     (kind, exception.kind.into())
 }
 
-pub fn address(context: &CrashContext, kind: &str) -> Option<usize> {
+pub fn address(context: &CrashContext, _kind: &str) -> Option<usize> {
     let mut state = arm_thread_state64_t::new();
     let mut count = arm_thread_state64_t::count();
     // SAFETY: a state of the size said, of a thread that is held.
     let read = unsafe { thread_get_state(context.thread, ARM_THREAD_STATE64, (&raw mut state).cast(), &mut count) };
-    if read != KERN_SUCCESS {
-        return None;
-    }
-    if kind == "abort" {
-        match UNCAUGHT_AT.load(Relaxed) {
-            0 => caller(state.__fp as usize),
-            address => Some(address),
-        }
-    } else {
-        Some(state.__pc as usize)
-    }
+    (read == KERN_SUCCESS).then_some(state.__pc as usize)
 }
 
-/// Where the abort was asked: the first call met past what only carries an abort. The frames before
-/// the system calls a signal's handler are this handler's.
+/// Where the abort was asked: the first call met, from `frame` or the frame it was asked under, that does not only
+/// carry it.
 fn caller(mut frame: usize) -> Option<usize> {
     let under = ASKED_UNDER.load(Relaxed);
-    let mut carried = under != 0;
-    if carried {
+    if under != 0 {
         frame = under;
     }
     for _ in 0..128 {
@@ -210,9 +193,7 @@ fn caller(mut frame: usize) -> Option<usize> {
         // A system's library signs where it returns to: the address is the low 47 bits.
         let address = (back & 0x7fff_ffff_ffff).wrapping_sub(1);
         let (name, _) = module(address)?;
-        if name.as_bytes() == b"libsystem_platform.dylib" {
-            carried = true;
-        } else if carried && !carries(&name) {
+        if !carries(&name) {
             return Some(address);
         }
         frame = next;

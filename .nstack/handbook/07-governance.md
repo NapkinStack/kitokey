@@ -329,7 +329,11 @@ across commits — a merge of the default branch that touched nothing they read:
 those they consume from or assemble, `contracts/`, `platform/` and the files outside the modules but the
 project's records (`docs/project/`, `docs/adr/`, `docs/pdr/`) and the Markdown files at the
 repository's root — while the
-digest of what they read is unchanged, for 7 days and 20 default-branch commits at most. A record
+digest of what they read is unchanged, for 7 days and 20 default-branch commits at most. The record also says,
+under *Module checks*, each module's result and its seconds (`modules`: `name`, `passed`, `seconds`, the last absent
+when the check is kept, and `e2e: "not run"` where the module's end-to-end run said it cannot run here).
+`nstack attest` shows them under the check's line when it passes, so that what a slow module costs is
+never timed by hand; the notes keep it (`git notes --ref=nstack/checks show <commit>`). A record
 known to be unsound — two runs that shared what a run must not share, a tool found lying — is
 voided: `nstack attest --void <commit> --reason "<why>"` adds a line naming who, why and every
 run the commit's note holds. None of them is a record afterwards, nor kept from — on its commit, or
@@ -362,6 +366,28 @@ A checkout whose identity is unknown there — a fresh clone falls back on the w
 often personal — is refused before any check runs; set the checkout's identity, or, for a first
 record of a new contributor, `nstack attest --accept-identity`. GitHub's noreply address is always
 accepted, and enough. A repository with no remote is never refused: nothing travels.
+
+**One long run left to the forge, where checks are attested.** A module's end-to-end run may be too
+long for a workstation and fine on the forge's runners. No record ever takes a result from the
+forge: a pull request's run judges its merge with the base, not the commit the record names. The run
+is left out of the record and required at the forge instead, and both gates hold:
+
+1. **The module's `e2e` steps aside only while attesting**: `if [ -n "${NSTACK_ATTESTING:-}" ]; then
+   echo "left to the forge: Module checks"; exit 77; fi`. `nstack attest` then says `e2e not run
+   here` with the module's name, and the record keeps it.
+2. **The forge runs it on every pull request.** `Module checks` already does, on each changed module.
+   A project that switched that workflow off gives the run a job of its own, on `pull_request` and
+   `merge_group`, with no `paths` filter — a filtered workflow leaves its required check pending
+   for ever — and no `if:` on the job, since a skipped job counts as passed. The job checks out the
+   whole history (`fetch-depth: 0`) and installs the engine (`bash .nstack/install-engine.sh`), as
+   `.github/workflows/module-checks.yml` does. Its own step then reads
+   `nstack modules --root . --changed-since "$BASE" --with-contract-sides`: when the module is listed
+   it runs `nstack bootstrap <module>` then `nstack e2e <module>`, and when it is not it says so.
+3. **The ruleset requires that check**, from GitHub Actions as its source, with the branch up to date
+   before merging.
+
+Never the first without the other two: the record would pass with the scenarios run nowhere. The test
+sheet's rows those scenarios prove cite the forge's run, never the record.
 
 **A dependency bot's pull request, where checks are attested.** Dependabot's — or Renovate's —
 pull requests carry no record, and the bot takes commands only from people with push access: an
@@ -409,10 +435,15 @@ settings close that door, and they only hold together:
    git configuration out of its environment; a sandbox, a container or a dedicated system user
    keeps it out of their files. The agent's tool still reads the person's own configuration — its
    sandbox, hooks and permissions: for Claude Code, the command adds settings of the agent's own
-   that open the forge to its sandbox, nothing else. A person's hook that refuses `gh`, against
+   that open the forge to its sandbox and deny reading the other agents' keys and `gh` folders
+   on the workstation, nothing else. It is a barrier for a session that honours it, not a
+   separation: a tool that reads no such setting opens them, and so does a shell command with the
+   sandbox off; independence then holds by restraint. A person's hook that refuses `gh`, against
    their own account, lets an agent's session through on one test only — its `gh` is the App's:
    `[[ -n "${NSTACK_AGENT:-}" && "$(command -v gh)" == "$(dirname "$GH_CONFIG_DIR")/bin/gh" ]] && exit 0`
    — the agent's `gh` folder sits beside its shim, wherever the agents' folder is.
+   Where git or `gh` says *the forge gave no answer*, the network or the forge failed, not the App:
+   try again before touching its installation.
    Inside that sandbox the agent writes its clone, `.git/config` excepted, and a cache of its own
    (`XDG_CACHE_HOME`; uv and pre-commit keep the person's); a build writing elsewhere, such as
    Cargo's `~/.cargo`, needs the person to add that folder to their sandbox's `allowWrite`. It
@@ -462,6 +493,10 @@ The forge does the sorting, path by path:
   changes as two contributors' agents would. What a second agent cannot do, nobody's can: approve
   what a human must, or what it pushed. So the answer changes nothing until a second agent works
   under an identity of its own; `doctor` says so while the history shows a single one.
+- **On one OS user, independence holds by restraint.** A session that user runs can start another
+  agent and approve under its name, and the forge cannot tell; denying it the other agents' keys
+  narrows this, and does not end it. A verifier that the author's sessions truly cannot impersonate
+  runs under another OS user or on another machine.
 - **Two agents never loop.** The reviewing agent approves or comments — never *request
   changes*, a block only it can lift — and never pushes to the change it reviews: it names what
   is wrong, the author fixes. One round (`05-workflow.md`): its findings once; then it confirms
