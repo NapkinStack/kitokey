@@ -179,7 +179,8 @@ as WAV, its compressing stopped, killed or failed, and keeps each as FLAC as `re
   neither, each whole —, and it opens them by the same rule. A reader need not know that `keep` runs.
 - **What it says**: one `kept` for each track it is done with, and nothing else. `as` is what the folder then
   holds: `flac`, its FLAC alone; `wav`, its WAV alone, for no FLAC could be written whole or read back equal;
-  `both`, its FLAC and the WAV the system would not remove, as Windows refuses one a player holds open. Neither of
+  `both`, its WAV and a FLAC: the WAV the system would not remove, as Windows refuses one a player holds open, or a
+  FLAC found there, not read back equal to it, no other made: the WAV is the track, as `session-audio/v3` says. Neither of
   the last two is a failure, nor a loss: the log says why, and the next `keep` tries again. No line: nothing was left.
 - **One program at a time on a session**, `record` at its end included: the second leaves that session as it is,
   saying no `kept` of it, for a later `keep`, and goes on.

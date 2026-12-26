@@ -215,7 +215,7 @@
           "$ref": "#/$defs/source"
         },
         "as": {
-          "description": "flac: its FLAC alone. wav: its WAV alone, no FLAC could be made of it. both: its whole FLAC, and its WAV that could not be removed.",
+          "description": "flac: its FLAC alone. wav: its WAV alone, no FLAC could be made of it. both: its WAV that could not be removed beside its FLAC, or beside a FLAC not read back equal to it, no other made. The WAV is the track while it is there.",
           "enum": [
             "flac",
             "wav",
