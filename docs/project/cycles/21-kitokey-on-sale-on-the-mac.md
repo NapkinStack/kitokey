@@ -1,0 +1,329 @@
+---
+goal: "Kitokey can be sold on the Mac App Store: its trial and its purchase work there; and what still costs a person something for nothing is gone: recordings left ten times too large, a refusal that says « try again later » when trying again changes nothing, a long meeting's tasks cut short, a small computer that is told nothing"
+status: proposed          # proposed | accepted | closed | stopped: the decider accepts
+appetite_weeks: 2         # (framer, to confirm)
+start: 2026-12-28         # becomes cycle 20's closure day
+end: 2027-01-11           # start + appetite: the circuit breaker
+lots:  # the order planned; no person, state or size (docs/project/tools/lots.py checks it)
+  - {id: A, deliverables: [D139], after: []}
+  - {id: '0', deliverables: [D249, D287, D288], after: []}
+  - {id: K, deliverables: [D270, D271], after: []}
+  - {id: S, deliverables: [D275], after: []}
+  - {id: I, deliverables: [D285, D286], after: []}
+  - {id: C, deliverables: [D272], after: [K]}
+  - {id: T, deliverables: [D273, D274], after: [K, S]}
+  - {id: M, deliverables: [D276, D277], after: [S]}
+  - {id: E, deliverables: [D281, D282, D283, D284], after: [A, K]}
+  - {id: B, deliverables: [D278, D279, D280], after: [C, S, E]}
+deliverables:
+  - id: D139
+    title: "On macOS, the trial and the purchase are the Mac App Store's: a « 14-day Trial » at Tier 0 and the unlock through StoreKit, said before the trial starts; the meetings never locked (PDR-0010)"
+    module: shell
+    state: ready          # deferred by cycle 13; back under its id and title, its criteria written again from what the probe of 2026-12-26 showed
+    acceptance:
+      - "Given StoreKit's test configuration, when the Swift file that talks to the store is run by `xcodebuild test` in a host application on CI's Mac, then the trial is listed at 0, bought, read back with its date, and the unlock is bought, restored and refunded; every call ends within a written time, and « nothing owned » is an answer only once the app's own transaction could be read"
+      - "Given a purchase date stood in, when the rule is asked, then the thirteenth day records and the fifteenth is refused with the unlock offered; bought or restored, it records with no restart; the store unreadable, it records and the log says so once; a build from the sources has no limit; a recording under way is never cut; held by the shell's tests, red on main today"
+      - "Given Kitokey from the Mac App Store and no purchase, when it starts the first time, then it says before the trial starts how long it lasts, what stops when it ends and the price of the unlock, as Apple gives it and never written in the code; « Start the trial », « Buy » and « Restore » are reached by the keyboard, and Settings say the days left; held by the window's e2e with the store stood in, in French and in English, red on main today"
+      - "Given the trial ended and no unlock, when a meeting already made is opened, then it opens, plays and exports as before (PDR-0001); held by the same e2e; the stand-in of the store is in no release build, held by a test"
+  - id: D249
+    title: "Study: would Parakeet v3 and the voices run better through transcribe.cpp than through the engines Kitokey ships?"
+    module: null
+    state: ready          # taken out of cycle 20 on 2026-12-24
+    acceptance:
+      - "Given transcribe.cpp at a named version, when it is studied, then a record says, each with its source and date: the models it runs, the systems and graphics cards it covers, its licence, its releases and open defects, what it would replace in Kitokey and what that would cost; and it concludes keep, or change, read against this threshold: a change is proposed only if one engine replaces at least two of today's and loses no system"
+  - id: D287
+    title: "Study: which differences between Kitokey and its accepted drawings are still worth correcting before testers see it?"
+    module: null
+    state: ready
+    acceptance:
+      - "Given the design differences noted since 2026-11-30 and the finished screens of cycle 20, when an agent that drew none of them reads each screen beside its accepted board, in light and dark, French and English, then a record sorts every difference as corrected already, to correct, or accepted as it is, each with its screenshot; those to correct are ranked by what a person notices, with their size"
+      - "Given that list, when the decider reads it, then their answer is recorded: which enter a cycle, and which are closed for good"
+  - id: D288
+    title: "Study: why does a screen reader on Linux say nothing of the search's results?"
+    module: null
+    state: ready
+    acceptance:
+      - "Given the search as shipped, when the accessibility events the page's engine sends are read on a session with no person in it, then a record says whether the event a screen reader waits for is sent, with its attributes, and names where it is lost: our page, WebKitGTK or the screen reader; if ours, the smallest correction is tried and its event shown; if not, the defect is ready to be reported to who holds it (#1454)"
+  - id: D270
+    title: "The recording's contract says how a track left as WAV becomes its FLAC later, the same samples"
+    module: contracts
+    state: ready
+    acceptance:
+      - "Given `recording/v1`, when it is read, then it names the command that compresses what was left, what it takes, its lines and its end, and what a reader sees while it runs: the WAV, the FLAC or both, never neither; what `record` promises at its end is said for that run; nothing a consumer reads today is removed; held by the contract's checks"
+  - id: D271
+    title: "The transcript's contract names a request the service refused, apart from a service that failed"
+    module: contracts
+    state: ready
+    acceptance:
+      - "Given `transcript/v1`, when a service refuses a request with another status than those it names already (a 422, for one), then the page gives that refusal its own code and what the person can do; a reader that does not know the code still ends on a failure; held by the contract's checks"
+  - id: D275
+    title: "Sending uses the TLS provider its libraries maintain, and the choice is proven on the three systems"
+    module: send
+    state: ready
+    acceptance:
+      - "Given `kitokey-send` built for Linux and Windows, when what it links is read, then it is aws-lc-rs and *ring* is absent; the Mac is unchanged; held by the module's test, red on main today"
+      - "Given the pull request, when it is read, then it gives the size of the program and the time of its build before and after, and how Windows is built (prebuilt objects, or NASM installed), with the reason; every package that carries it is built by CI (deb, rpm, PPA, Windows)"
+      - "Given a system's build that refuses it, when that is known, then every module stays as it is, a test says why, and D274, D277 and D280 are dropped: a refusal proven closes this deliverable"
+  - id: D285
+    title: "A dependency with a known vulnerability or a licence we do not accept is refused before it is merged"
+    module: install
+    state: ready
+    issues: ["#1155"]
+    acceptance:
+      - "Given the lock file of each of the six modules in Rust, when a pull request changes one, and once a week, then `cargo-deny` reads its advisories and its licences; one with a known vulnerability, withdrawn, or under a licence not accepted fails the check; held by a case of each kind, seen red"
+      - "Given what the first run finds, when it ends, then each finding is corrected, or is an exception with its reason and the date it is read again; the accepted licences are written once, and the notices use the same list"
+  - id: D286
+    title: "What stays on a Windows computer after Kitokey is removed is said truly, with how to delete it"
+    module: install
+    state: ready
+    issues: ["#1933"]
+    acceptance:
+      - "Given a person who used the zip and then the Store's package, when the package is removed, then the folders that stay are those `docs/privacy.md` and `docs/support.md` name, each with how to delete it; held by the package's trial on Windows, which compares the folders with the pages, red on main today"
+  - id: D272
+    title: "A recording whose compression was interrupted is compressed later, and never at the cost of a sample"
+    module: capture
+    state: ready
+    after: [D270]
+    acceptance:
+      - "Given a WAV left alone, one beside a FLAC half written, and one beside its whole FLAC, when the command runs, then each ends as one FLAC read back equal, sample by sample; the WAV goes only after that; held by the module's tests, red on main today"
+      - "Given the command stopped at each of its steps, when the folder is read, then the track is there whole; given two programs on one meeting, a recording included, then one works and the other leaves it for later; held by the module's tests"
+      - "Given a meeting older than FLAC, or one a crash ended, when the command runs, then it is not touched; given a player that holds the WAV on Windows, then nothing is lost and the WAV is said kept; held by the module's tests, run by CI on the three systems"
+  - id: D273
+    title: "A transcription service's refusal reaches the person as a refusal"
+    module: transcription
+    state: ready
+    after: [D271]
+    acceptance:
+      - "Given a service that answers 422, or another refusal the contract does not name one by one, when it is asked, then the failure carries the contract's code for a refused request, and neither the key nor the context is in the sentence; held by the module's tests on a fake service, red on main today"
+      - "Given the refusals named already (400 to 404, 429, 500 and over), when they come, then their codes are today's; held by the same tests"
+  - id: D274
+    title: "Transcription uses the same TLS provider as sending"
+    module: transcription
+    state: ready
+    after: [D275]
+    acceptance:
+      - "Given the module's two programs built for Linux and Windows, when what they link is read, then it is aws-lc-rs and *ring* is absent, what a build script alone uses set apart; the Mac is unchanged; held by the module's test, red on main today"
+  - id: D276
+    title: "On a long meeting full of tasks, the minutes come whole and the tasks of its end are there"
+    module: summary
+    state: ready
+    issues: ["#1437"]
+    acceptance:
+      - "Given the invented meeting of 370 lines where some 240 assign a task (`modules/summary/scripts/repro_minutes.py`), when its minutes are written ten times by the recommended model of least memory, then none is cut by the length, and each tenth of the meeting that assigns a task has one at least in the minutes, grouped by subject; the counts before and after are in the pull request"
+      - "Given the ordinary meeting of the bench, when its minutes are written before and after, then no task, decision or time that was there is lost; read by the verifier, both texts kept"
+      - "Given these two cannot both be held, when that is measured, then the prompt stays as it is, the record says so with its figures, and #1437 is closed as a known limit, said in `docs/support.md`"
+  - id: D277
+    title: "The minutes use the same TLS provider as sending"
+    module: summary
+    state: ready
+    after: [D275]
+    acceptance:
+      - "Given `kitokey-summary` built for Linux and Windows, when what it links is read, then it is aws-lc-rs and *ring* is absent; the Mac is unchanged; held by the module's test, red on main today"
+  - id: D281
+    title: "A duration is written one way on every screen, and an English hour too"
+    module: shell
+    state: ready
+    issues: ["#1578"]
+    acceptance:
+      - "Given a meeting's page, its player, its transcript, the search and what is copied, when a duration is shown or read aloud, then the same value is written the same way everywhere; given English, then an hour has no leading zero, in the window as in a notification; held by the shell's tests and the e2e, red on main today"
+  - id: D282
+    title: "After an export, one press shows the file where it was put"
+    module: shell
+    state: ready
+    issues: ["#1326"]
+    acceptance:
+      - "Given an export written, when the page says so, then « Show » is beside the sentence and opens the file's folder in the system's own file manager; a dialog closed or a file refused shows no button; a folder that cannot be opened is said; held by the e2e in French and in English, red on main today"
+  - id: D283
+    title: "When a transcription service refuses a request, Kitokey says what to change instead of « try again later »"
+    module: shell
+    state: ready
+    after: [D271]
+    acceptance:
+      - "Given a service that answers 422 in Settings' test and in a meeting, when the failure is shown, then the sentence says the request was refused and what can be changed (the model, or this computer's engine), and never to try again later; a failing service still says to; held by the shell's tests and the e2e on a fake service, red on main today"
+  - id: D284
+    title: "Settings' switches are drawn by one piece of code, and nothing seen changes"
+    module: shell
+    state: ready
+    issues: ["#1756"]
+    acceptance:
+      - "Given every switch of Settings, in each of its states, French and English, when it is drawn before and after, then what is drawn is identical, attribute for attribute; held by a comparison in the pull request and the e2e of Settings"
+  - id: D278
+    title: "A recording left too large is made small by itself, when Kitokey has nothing else to do"
+    module: shell
+    state: ready
+    issues: ["#1215"]
+    after: [D272]
+    acceptance:
+      - "Given a meeting whose track stayed WAV, when no recording, transcript or minutes is under way or waiting, then it becomes FLAC with nothing asked and nothing shown, and it plays, is transcribed again and exports as before; held by the e2e, red on main today"
+      - "Given that work under way, when a recording starts, then it starts as fast as with none, and the work stops and is taken up later; given the audio deleted meanwhile, then no file of it comes back; held by the shell's tests and the e2e"
+  - id: D279
+    title: "On a computer with little memory, the minutes take less of it, and the person is told before a long wait"
+    module: shell
+    state: ready
+    issues: ["#1798"]
+    acceptance:
+      - "Given a model on this computer, when its engine starts, then its context takes no more than half of what it takes today, on the three systems, by an option the shipped engine documents; what the option does to a text is said from published results, with their source and date; if they show a loss, it is used only where the memory would not be enough; held by the shell's tests, red on main today"
+      - "Given a meeting whose minutes need more memory than the computer has, calculated from the file and its context, when they are asked for, then the page says so before it starts and offers what fits; given minutes the processor will write, then the page says beforehand that it takes longer, with a duration only when this computer has measured one; held by the shell's tests and the e2e, the memory stood in"
+  - id: D280
+    title: "The window's own downloads use the same TLS provider as sending"
+    module: shell
+    state: ready
+    after: [D275]
+    acceptance:
+      - "Given Kitokey built for Linux and Windows, when what it links is read, then it is aws-lc-rs and *ring* is absent; the Mac is unchanged; a model is downloaded on both by CI; held by the shell's test, which names the provider, red on main today"
+---
+
+# Cycle 21 — Kitokey on sale on the Mac
+
+> The framework's words: `.nstack/handbook/glossary.md`. *(framer, to confirm)* marks what the framer proposes and the
+> decider has not confirmed.
+
+## Goal
+
+Cycle 20 finishes what the stores show. On Windows and Linux nothing more is needed to sell or to give Kitokey; on the
+Mac, its trial and its purchase do not exist yet: D139 is what stands between a finished Kitokey and its sale there. It
+goes first. Beside it, other modules correct what still costs a person something for nothing, so that the shell's queue
+no longer holds everyone.
+
+## Lots
+
+```mermaid
+flowchart LR
+    LA["A · The Mac's trial<br/>D139"]:::free
+    L0["0 · Studies<br/>D249, D287, D288"]:::free
+    LK["K · Contracts<br/>D270, D271"]:::free
+    LS["S · The pilot of the TLS provider<br/>D275"]:::free
+    LI["I · Dependencies and what stays<br/>D285, D286"]:::free
+    LC["C · The recording kept<br/>D272"]
+    LT["T · Refusals and TLS<br/>D273, D274"]:::last
+    LM["M · Long meetings and TLS<br/>D276, D277"]:::last
+    LE["E · Details<br/>D281, D282, D283, D284"]:::shell
+    LB["B · At rest, and on a small computer<br/>D278, D279, D280"]:::last
+    LK --> LC
+    LK --> LT
+    LS --> LT
+    LS --> LM
+    LA --> LE
+    LK --> LE
+    LC --> LB
+    LS --> LB
+    LE --> LB
+    classDef free fill:#065f46,color:#fff
+    classDef shell fill:#1e3a8a,color:#fff
+    classDef last fill:#7c2d12,color:#fff
+```
+
+**Legend** — green: waits for no lot · blue: the shell · red-brown: last · no colour: another module · an arrow: must be
+merged before. Drawn from `lots` by `docs/project/tools/lots.py --diagram`.
+
+| Lot | Name | Module | Pull requests | Why this lot | Main risk |
+|---|---|---|---|---|---|
+| A | The Mac's trial | shell | 2: the rule, then what is seen | Alone: it is what the sale waits for, and nothing may hold it | Apple's review of how the trial is presented |
+| 0 | Studies | none | 1 | Three records, no product code | None |
+| K | Contracts | contracts | 1 | Two pages only, merged before the modules that follow them | A promise read otherwise by the shell |
+| S | The pilot of the TLS provider | send | 1 | Alone: the smallest module proves the choice before three others make it | Windows' build |
+| I | Dependencies and what stays | install | 1 | Two: all that `install` has in this cycle | The first audit finds more than expected |
+| C | The recording kept | capture | 1 | Alone: a critical module, with people's recordings, is read alone | A sample lost: hence the WAV goes last |
+| T | Refusals and TLS | transcription | 1 | Two: all that the module has in this cycle | None |
+| M | Long meetings and TLS | summary | 1 | Two: all that the module has in this cycle | Complete and short may not both be possible: the third criterion says what then |
+| E | Details | shell | 1 | Four small corrections of one window, paid with one end-to-end run | None |
+| B | At rest, and on a small computer | shell | 1 | What the shell does with the computer's disk and memory; last, since it waits for C | Work at rest that slows a recording |
+
+**Size** *(estimates, not measures)*: about 3,000 written lines, tests included, 1,900 of them in the shell; four whole
+end-to-end runs. D139 is 800 of them, the recordings 600, the TLS provider 190.
+
+## The models read against the market
+
+@@MODELS@@
+
+## Deliverables
+
+### D139
+
+The product is decided: PDR-0010 and ADR-0022 (free download, a 14-day trial, one unlock; on a doubt, it records). The
+probe of 2026-12-26 on CI's Mac showed that one Swift file links with the application and uses StoreKit 2; that a test
+session works only under `xcodebuild test`, in a host application, hence the first criterion; and that, outside the
+store, StoreKit answers « nothing owned » with no error while a restore never answers, hence its time limit. The 14 days
+are counted from Apple's date; « 14 days or 10 meetings » stays Windows' rule.
+
+The purchase in Apple's sandbox is not a criterion: it waits on the decider and on Apple (*What needs a person*). It is
+required before the version is submitted for sale, not before this deliverable is done.
+
+### D270, D272, D278
+
+One subject in three modules, in this order (#1215): the contract, the command, then when it runs. Recordings of people
+are changed: the `data-migration` playbook applies to D272 and D278. No recording older than FLAC is touched.
+
+### D271, D273, D283
+
+One subject in three modules, in this order. Seen in cycle 20: a 422 is shown as « Try again later » while the log has the
+true cause.
+
+### D275, D274, D277, D280
+
+*ring* is deprecated by the library that uses it, which now takes aws-lc-rs by default (#1866). No vulnerability is known:
+this is debt, and it never goes before D139. #1866 is closed by D280.
+
+### D276
+
+The decider allowed a trial on 2026-12-22. The rules of the prompt that protect fidelity stay as they are.
+
+### D279
+
+Calculated, not measured: Qwen3-4B on a 37-minute meeting takes 10.3 GB with the system, and about 8.1 GB with its context
+kept at 8 bits. An 8 GB computer therefore stays at its limit: the second criterion is what makes that honest.
+
+### D249, D287, D288
+
+Studies: a negative answer is a delivered one. D288 may end with a defect to report outside; what is reported, and under
+which name, is the decider's.
+
+### D281, D282, D284, D285, D286
+
+Nothing to add to the front matter, but for D285: one check for the six modules, not six copies *(framer, to confirm)*.
+
+## What needs a person
+
+| Deliverable | Who | The literal gesture |
+|---|---|---|
+| this cycle | the decider | approve, on the forge, the pull request that carries it |
+| D139 | the decider | in App Store Connect, *Business*: accept the Paid Apps agreement, and give the bank and tax details |
+| D139 | the decider | in App Store Connect → Kitokey → *In-App Purchases*: create the two products with the names and prices the pull request gives |
+| D139 | the decider | once a build is on TestFlight: start the trial, buy, then restore with a sandbox account, and say to the coordinator what was seen |
+| D272, D286, D285 | the decider | approve their pull requests on the forge: `capture`, `docs/` and `.github/` are theirs |
+| D287 | the decider | read the ranked list and say which enter a cycle |
+
+## Risks and dated dependencies
+
+| Risk or dependency | Who | What it blocks | Date |
+|---|---|---|---|
+| The Paid Apps agreement is not accepted | the decider, Apple | the purchase in the sandbox and the sale; no deliverable | 2027-01-08 *(framer, to confirm)* |
+| Apple refuses the way the trial is presented | Apple | the sale; the texts are in one file, corrected in a version | none |
+| D275 finds a system that refuses the provider | the team | D274, D277, D280, dropped then | the cycle's fourth day |
+| OpenAI stops `whisper-1` | OpenAI | nothing: no longer offered since D251 | 2027-02-26 |
+
+## Out of scope
+
+A voice remembered from one meeting to the next (#1230); a new transcription or voices engine built; the error reports'
+sending off by default.
+
+## Later
+
+- What D287 ranks and the decider does not take at once; what D249 proposes.
+- The error reports' sending off by default, in a later version: wanted by the decider (2026-12-24), no date.
+- The verifiers' mutants played on the forge's machines rather than on the workstation.
+
+## Open questions
+
+**Blocking:** none for the framer; the appetite is the decider's.
+
+**Not blocking:** none.
+
+**If 2027-01-11 comes with work left**, cut in this order *(framer, to confirm)*: D284, D288, D280 with D277 and D274, D276,
+then D279. D139 is not cut.
+
+## Closure
+
+<Written at the end.>
+
+**Documents brought current:** <at closure>
