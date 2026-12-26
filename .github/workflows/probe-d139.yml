@@ -32,7 +32,7 @@ jobs:
           cat "$RUNNER_TEMP/said"
           # Ten annotations at most are kept for a step: the errors first.
           grep -E 'error:' "$RUNNER_TEMP/said" | sort -u | head -6 |
-            sed 's/^.*modules\/shell\//::warning::/; t; s/^/::warning::/'
+            sed -E 's/^(.*modules.shell.)?/::warning::/'
           grep -E 'Test Case.*(passed|failed)' "$RUNNER_TEMP/said" |
             sed -E 's/.*StoreTests ([A-Za-z]+).. (passed|failed) \((.*) seconds.*/\1 \2 \3/' |
             paste -sd'|' - | sed 's/^/::notice::/'
