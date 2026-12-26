@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, TcpListener};
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use kitokey_send::notion::{VERSION, check, send};
 use kitokey_send::{Outcome, Policy};
@@ -27,6 +27,8 @@ struct Answers {
     database: Option<&'static str>,
     source: Option<&'static str>,
     page: Option<&'static str>,
+    /// How long each is made to wait.
+    after: Duration,
 }
 
 fn ok(body: &str) -> String {
@@ -45,6 +47,7 @@ fn notion() -> Answers {
         database: Some(leak(ok(ONE_SOURCE))),
         source: Some(leak(ok(DESCRIBED))),
         page: Some(leak(ok(r#"{"object":"page","id":"p"}"#))),
+        after: Duration::ZERO,
     }
 }
 
@@ -87,6 +90,7 @@ fn server(answers: Answers) -> (Url, mpsc::Receiver<String>) {
                     Some("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n")
                 };
                 tell.send(request).ok();
+                thread::sleep(answers.after);
                 match answer {
                     Some(answer) => {
                         stream.write_all(answer.as_bytes()).ok();
@@ -236,6 +240,35 @@ fn the_post_not_answered_is_silent_maybe_created_and_never_sent_again() {
     assert_eq!((got, got.code()), (Outcome::Silent, Some("destination.silent")));
     thread::sleep(Duration::from_millis(1500));
     assert_eq!(lines.iter().filter(|l| l.starts_with("POST")).count(), 1, "{lines:?}");
+}
+
+/// posting/v1: two reads then one creation, within the same 30 s — never 30 s for each (#1884).
+#[test]
+fn the_three_requests_share_one_bound() {
+    let bound = Duration::from_secs(2);
+    let policy = Policy { bound, ..here() };
+    let slow = |after| server(Answers { after, ..notion() });
+    let posted = |heard: mpsc::Receiver<String>| heard.try_iter().filter(|r| r.starts_with("POST")).count();
+
+    // Each read within the bound, the two together past it: nothing created, and nothing posted.
+    let (api, heard) = slow(Duration::from_millis(1200));
+    let started = Instant::now();
+    let outcome = send(&api, KEY, DATABASE, "Point hebdo", children(), policy);
+    let took = started.elapsed();
+    thread::sleep(Duration::from_millis(200));
+    assert_eq!((outcome, posted(heard)), (Outcome::Unanswered, 0));
+    assert!(took < bound + Duration::from_millis(350), "{took:?}");
+
+    let (api, _heard) = slow(Duration::from_millis(1200));
+    assert_eq!(check(&api, KEY, DATABASE, policy), Err(Outcome::Unanswered));
+
+    // The reads within it, the creation asked and not answered by its end: maybe created.
+    let (api, heard) = slow(Duration::from_millis(800));
+    let started = Instant::now();
+    let outcome = send(&api, KEY, DATABASE, "Point hebdo", children(), policy);
+    let took = started.elapsed();
+    assert_eq!((outcome, posted(heard)), (Outcome::Silent, 1));
+    assert!(took < bound + Duration::from_millis(350), "{took:?}");
 }
 
 #[test]
