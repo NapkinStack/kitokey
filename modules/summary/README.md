@@ -161,7 +161,9 @@ subject together where it was first said (the same words, whatever their capital
 each part holds, in order. Nothing is left out but a line said the same twice: a part that says it has no task says
 so beside the others'. Asked at once, `qwen3:8b` left out some
 nine tasks in ten of a 37-min meeting, or was cut (2026-12-05); in two halves, Qwen3-4B kept a task from three tenths
-of it in ten, or copied it into the actions until cut (two runs, 2026-12-26). Each of these requests is asked once more as one
+of it in ten, or copied it into the actions until cut (two runs, 2026-12-26). In parts, the same model kept a task from
+nine tenths in ten, 11 subjects in 12 groups (one run, 2026-12-26; an example, no threshold): a model may still leave a
+task of a long meeting out, or give it a wrong time. Each of these requests is asked once more as one
 is, and a failure of any writes nothing. `sending` is said once, and counts the parts' requests. Its wording was
 tried on two halves, on Qwen3-8B alone. A shorter meeting is asked at once, unless its answer is
 cut; another structure, a person's format and an online service are never asked in parts.
