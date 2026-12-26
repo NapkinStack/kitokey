@@ -9,7 +9,7 @@
   "app": {
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; media-src http://127.0.0.1:*"
+      "csp": "default-src 'self'; media-src http://127.0.0.1:* blob:"
     },
     "withGlobalTauri": true
   },

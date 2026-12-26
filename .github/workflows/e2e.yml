@@ -24,6 +24,6 @@ jobs:
           KITOKEY_E2E_ENGINE: docker
           KITOKEY_E2E_ONLY: meeting_listened_to
         run: |
-          [ "$N" -le 4 ] || touch modules/shell/.probe-load
+          [ "$N" -le 1 ] || touch modules/shell/.probe-load
           modules/shell/scripts/e2e_in_container.sh || true
           grep -E 'PROBE|FAIL|^e2e' modules/shell/.evidence/e2e.txt
