@@ -18,6 +18,7 @@ use kitokey_shell::{
     cancel::Cancel,
     errors::{frozen::SHORTER, reports},
     llm::{self, Engine, Launch},
+    names,
     recording::Recording,
     summarising::Summarising,
     telling::{Model, Service, Steps, Teller},
@@ -148,8 +149,16 @@ fn what_hangs_is_reported_once_and_what_computes_or_waits_for_a_service_is_not()
         (&hangs, "j", HERE, "their-own"),
     ]
     .map(|(program, name, provider, model)| Summarising::start(program, &meeting(name), provider, model, None).unwrap());
+    // The search for names asks the same engine, or a service.
+    let search = Cancel::default();
+    let searches = [("l", HERE), ("m", SERVICE)].map(|(name, provider)| {
+        let (program, meeting, search) = (hangs.clone(), meeting(name), Cancel::clone(&search));
+        thread::spawn(move || names::ask(&program, &meeting, provider, llm::model(), "", &search))
+    });
     let begun = Instant::now();
-    let all = frozen_once(&["kitokey-capture", "kitokey-summary", "kitokey-transcription", "kitokey-voices"]);
+    let mut all = frozen_once(&["kitokey-capture", "kitokey-summary", "kitokey-transcription", "kitokey-voices"]);
+    // The minutes, and the names searched for here: the same program, one report that counts both.
+    all[1].2 = 2;
     waited(4, 20);
     // Those that must not be have had their time too.
     thread::sleep(Duration::from_secs(13).saturating_sub(begun.elapsed()));
@@ -157,6 +166,8 @@ fn what_hangs_is_reported_once_and_what_computes_or_waits_for_a_service_is_not()
     assert_eq!(heard[0].1.try_recv().unwrap_err(), TryRecvError::Empty, "stopped for it");
     assert!(matches!(voices[0].1.try_recv(), Err(TryRecvError::Empty)), "stopped for it");
     assert!(matches!(written[0].1.try_recv(), Err(TryRecvError::Empty)), "stopped for it");
+    assert!(searches.iter().all(|search| !search.is_finished()), "stopped for it");
+    search.cancel();
     heard.iter().for_each(|(making, _)| making.end());
     voices.iter().for_each(|(steps, _)| steps.end());
     written.iter().for_each(|(making, _)| making.end());
