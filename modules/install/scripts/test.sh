@@ -755,6 +755,22 @@ with tempfile.TemporaryDirectory() as work:
 certification = open(os.path.join(os.path.dirname(mac), "windows", "certification.md"), encoding="utf-8").read()
 check("the notes for certification say why runFullTrust and the microphone, and what removal keeps",
       all(word in certification for word in ("runFullTrust", "microphone", "both sides", "Documents", "removes")))
+# What stays on Windows after the package goes, for who had used the zip (D286): the two pages, their two languages.
+import stays
+pages = {page: open(os.path.join(os.path.dirname(mac), "..", "..", "docs", page), encoding="utf-8").read() for page in ("privacy.md", "support.md")}
+try:
+    folders = stays.agreed(pages)
+except ValueError as error:
+    folders = str(error)
+check("privacy.md and support.md name the same Windows folders, in English and in French, and the notes for certification too",
+      isinstance(folders, list) and all(f"`{folder}`" in certification for folder in folders), folders)
+for page in pages:
+    try:
+        stays.agreed({**pages, page: "".join(pages[page].rsplit("`%APPDATA%\\kitokey`", 1))})
+        refused = False
+    except ValueError:
+        refused = True
+    check(f"a folder missing from {page}'s French half is refused", refused)
 # The certification kit's report (D77): written on Windows by appcert.exe, read here from a report it wrote.
 import appcert
 said = appcert.said(os.path.join(os.path.dirname(mac), "tests", "appcert-report.xml"))

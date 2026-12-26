@@ -1,6 +1,6 @@
 # Kitokey — support / assistance
 
-Last changed / dernière modification: 2026-11-21. Publisher / éditeur: c12c (NapkinStack).
+Last changed / dernière modification: 2026-12-26. Publisher / éditeur: c12c (NapkinStack).
 [English](#english) · [Français](#français)
 
 ```mermaid
@@ -71,6 +71,20 @@ your copy, and tell us at [support@kitokey.com](mailto:support@kitokey.com): say
 (the meeting's page names it) and what was wrong, without the meeting's words if they are private. We
 read every report.
 
+### How do I remove Kitokey from Windows?
+
+1. In Windows' **Settings**, **Apps**, **Installed apps**, find Kitokey and choose **Uninstall**. If you
+   used Kitokey from its zip, delete the folder you unpacked it in.
+2. Your meetings stay in `Documents\Kitokey`: delete that folder if you no longer want them.
+3. If you had used Kitokey from its zip, even before installing it from the Store, three folders
+   stay, with your settings, the models downloaded and the logs. For each one, press **Windows + R**,
+   paste its name, press **Enter**; if Windows finds it, go up one folder and delete it:
+   - `%LOCALAPPDATA%\Kitokey`
+   - `%APPDATA%\kitokey`
+   - `%LOCALAPPDATA%\com.napkinstack.Kitokey`
+
+Other systems, and a key you gave: the [privacy policy](privacy.md#how-to-remove-it-all).
+
 ### How do I report a problem?
 
 1. On the meeting's page, open **More actions**, then **Copy a diagnostic**. It copies the steps
@@ -140,6 +154,22 @@ Le compte rendu de Kitokey est rédigé par un modèle de langage (IA), qui peut
 qu'il faut dans votre copie, et dites-le-nous à [support@kitokey.com](mailto:support@kitokey.com) :
 quel modèle l'a rédigé (la page de la réunion le nomme) et ce qui n'allait pas, sans les mots de la
 réunion s'ils sont privés. Nous lisons chaque signalement.
+
+### Comment retirer Kitokey de Windows ?
+
+1. Dans les **Paramètres** de Windows, **Applications**, **Applications installées**, trouvez Kitokey et
+   choisissez **Désinstaller**. Si vous utilisiez Kitokey depuis son zip, supprimez le dossier où vous
+   l'aviez décompressé.
+2. Vos réunions restent dans `Documents\Kitokey` : supprimez ce dossier si vous n'en voulez plus.
+3. Si vous aviez utilisé Kitokey depuis son zip, même avant de l'installer depuis le Store, trois
+   dossiers restent, avec vos réglages, les modèles téléchargés et les journaux. Pour chacun, appuyez
+   sur **Windows + R**, collez son nom, appuyez sur **Entrée** ; si Windows le trouve, remontez d'un
+   dossier et supprimez-le :
+   - `%LOCALAPPDATA%\Kitokey`
+   - `%APPDATA%\kitokey`
+   - `%LOCALAPPDATA%\com.napkinstack.Kitokey`
+
+Autres systèmes, et une clé donnée : la [politique de confidentialité](privacy.md#comment-tout-supprimer).
 
 ### Comment signaler un problème ?
 

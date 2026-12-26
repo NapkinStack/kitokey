@@ -97,7 +97,7 @@ commands:
     copr/srpm.sh copr/project.sh copr/build.sh copr/upgrade.sh copr/upgrade-inside.sh
     deb/build.sh mac/build.sh llm/build.sh llm/fetch.sh llm/notices.sh
     ppa/source.sh ppa/build.sh ppa/upload.sh ppa/wait.sh ppa/check.sh ppa/check-inside.sh
-    && python3 -m py_compile windows/build.py windows/msix.py windows/notices.py windows/llm.py windows/appcert.py
+    && python3 -m py_compile windows/build.py windows/msix.py windows/notices.py windows/llm.py windows/appcert.py windows/stays.py
     scripts/start-as-user.py scripts/programs.py scripts/minutes-fit.py mac/info.py mac/accepted.py
     scripts/secrets-by-environment.py scripts/symbols.py scripts/symbols-test.py
     scripts/fault-named.py windows/msixupload.py
