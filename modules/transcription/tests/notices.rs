@@ -176,3 +176,28 @@ fn the_notices_hold_no_source_code() {
         );
     }
 }
+
+/// No crate's licence text is the licence's blank form, « Copyright (c) <year> <owner> »: cargo-about, when a crate
+/// ships no licence file, or none it recognises, prints the form, and the names the licence asks to keep are lost
+/// (#1949). The « [yyyy] » of the Apache licence's appendix is its own text, and KISS FFT publishes its licence's
+/// form beside its own notice: a library of the voices' archive, no crate.
+#[test]
+fn the_notices_name_the_authors_and_no_blank_form() {
+    for program in PROGRAMS {
+        let notices = page(program);
+        let blank: Vec<_> = notices
+            .split("<h3>")
+            .filter(|licence| licence.contains("data-crate=\""))
+            .filter(|licence| {
+                ["&lt;year&gt;", "&lt;owner&gt;", "&lt;copyright holders&gt;"]
+                    .iter()
+                    .any(|form| licence.contains(form))
+            })
+            .map(|licence| licence.split("<pre").next().unwrap())
+            .collect();
+        assert!(
+            blank.is_empty(),
+            "{program}: the notices hold a licence's blank form: a clarify in about.toml, then make the page again: {blank:?}"
+        );
+    }
+}

@@ -126,3 +126,13 @@ checksum = "85b7daebe41ecc11f8cfd5fce1f654a73fdadec09f89fd61a9e0b2e3409865eb"
 path = "flac/COPYING.Xiph"
 license = "BSD-3-Clause"
 checksum = "7866ee98760fc1f0156b4fe6bf530257e02be487ab3fd94e2b63799dd32d6b2c"
+
+# Crates published without their licence's file, so that cargo-about prints its blank form, « Copyright (c) <year>
+# <owner> » (#1949): the authors' own file, from their repository at the commit the version was published from.
+[sonora-aec3.clarify]
+license = "BSD-3-Clause"
+
+[[sonora-aec3.clarify.git]]
+path = "LICENSE"
+license = "BSD-3-Clause"
+checksum = "d130affc26760004865ad4fb009f8daf7f6d4b1b738f01fb7623e99c1a275a4a"
