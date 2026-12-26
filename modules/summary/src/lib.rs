@@ -583,11 +583,15 @@ pub fn request_named(segments: &[Segment], context: Option<&str>, structure: Opt
 /// meeting uncut (2026-11-26); of a 37-min one, it was cut or left out some nine tasks in ten (2026-12-05).
 const LONG: f64 = 30.0 * 60.0;
 
+/// The most a part of a long meeting lasts, in seconds (D276): of a 37-min meeting asked at once, Qwen3-4B's true points
+/// came from the first fifth, seven minutes and a half, all but one or none in two runs of three (#1437, 2026-12-22).
+const PART: f64 = 8.0 * 60.0;
+
 /// The most of a silence, in seconds, that counts in how long a part is: it holds nothing to write, and a recording
 /// left on would be cut around each line heard since.
 const SILENCE: f64 = 60.0;
 
-/// The parts a meeting's minutes are asked in, by its lines, in order: the fewest that each last less than [`LONG`], of
+/// The parts a meeting's minutes are asked in, by its lines, in order: one under [`LONG`], else the fewest that each last less than [`PART`], of
 /// equal time, a line in the part it starts in — one may end a line later —, a part without a line left out. One, asked
 /// once. Only v4's sections and `general`'s: another structure's have no one summary to join.
 pub fn parts<'a>(segments: &'a [Segment], structure: Option<&Structure>) -> Vec<&'a [Segment]> {
@@ -603,7 +607,7 @@ pub fn parts<'a>(segments: &'a [Segment], structure: Option<&Structure>) -> Vec<
         lasted += (segment.end - segment.start.max(heard)).max(0.0);
         heard = heard.max(segment.end);
     }
-    let count = (lasted / LONG).floor() + 1.0;
+    let count = if lasted < LONG { 1.0 } else { (lasted / PART).floor() + 1.0 };
     // A last line said wholly during another starts at the very end: it is the last part's.
     let part = |line: usize| (starts[line] * count / lasted).min(count - 1.0) as usize;
     let mut parts = Vec::new();
