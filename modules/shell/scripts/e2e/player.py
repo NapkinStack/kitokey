@@ -163,12 +163,12 @@ def waveform_drawn(now: dt.datetime) -> None:
         check("what was played drawn whole, what remains at 45 % (D164): at 0 none, at 30 s half of it (#1201)",
               start["played"] == 0 and abs(middle["played"] - middle["count"] / 2) <= 1 and middle["opacity"] == ["1", "0.45"],
               [start["played"], middle["played"], middle["count"], middle["opacity"]])
-        # The pointer over a quarter of it is told 00:15.
+        # The pointer over a quarter of it is told 0:15.
         box = browser.execute_script("const r = document.querySelector('#meeting .drawing .wave').getBoundingClientRect(); return [r.width, r.height]")
         ActionChains(browser).move_to_element_with_offset(browser.find_element(By.CSS_SELECTOR, "#meeting .drawing .wave"), int(-box[0] / 4), 0).perform()
         told = wait_for(browser, lambda b: b.execute_script("const t = document.querySelector('#meeting .wave .tip'); return t && !t.hidden ? t.textContent : null"), 3)
         tip = browser.execute_script("const t = document.querySelector('#meeting .wave .tip'); return t && !t.hidden ? t.textContent : null")
-        check("the pointer over a quarter of it is told the time there, 00:15 (#1201)", bool(told) and tip in ("00:14", "00:15", "00:16"), tip)
+        check("the pointer over a quarter of it is told the time there, 0:15 (#1201)", bool(told) and tip in ("0:14", "0:15", "0:16"), tip)
         for width in (1100, 420):
             browser.set_window_size(width, 800)
             time.sleep(0.6)
@@ -360,7 +360,7 @@ def player_drawn(now: dt.datetime) -> None:
         hovered = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("ghost") is not None, 3)
         over = browser.execute_script(READ) or {}
         check("the pointer over it: a ghost head where it is, its time in a tip (D164 1)",
-              hovered and abs(over["ghost"] - box["width"] / 2) <= 3 and bool(re.fullmatch(r"\d?\d:\d\d", over.get("tip") or "")), over)
+              hovered and abs(over["ghost"] - box["width"] / 2) <= 3 and bool(re.fullmatch(r"[1-9]?\d:\d\d", over.get("tip") or "")), over)
         # The keys, from the start: each step's time read in aria-valuenow, said in aria-valuetext.
         browser.execute_script("arguments[0].focus()", slider)
         end = got.get("max", 80)
@@ -415,9 +415,9 @@ def player_drawn(now: dt.datetime) -> None:
 
 
 def clock_said(seconds: float) -> str:
-    """The start of the slider's aria-valuetext at a time: the page's `clock`, « mm:ss » under an hour."""
+    """The start of the slider's aria-valuetext at a time: the page's `clock`, « m:ss » under an hour."""
     whole = int(seconds + 0.05)
-    return f"{whole // 60:02d}:{whole % 60:02d}"
+    return f"{whole // 60}:{whole % 60:02d}"
 
 
 def player_when_it_plays(now: dt.datetime) -> None:
@@ -500,7 +500,7 @@ def player_when_it_plays(now: dt.datetime) -> None:
               and bool(re.fullmatch(r"0:\d\d / [1-9]?\d:\d\d", moving.get("at") or ""))
               and (moving.get("at") or "").split(" / ")[-1] == (rest.get("at") or "").split(" / ")[-1], [rest, moving])
         # Past an hour, « h:mm:ss » (ines on #1556): read from the page's own clock, no sound an hour long needed.
-        clocks = browser.execute_script("return typeof playClock === 'function' ? [0, 65.9, 600, 3725].map((s) => playClock(s)) : null")
+        clocks = browser.execute_script("return [0, 65.9, 600, 3725].map((s) => clock(s))")
         check("the player's clock: « 0:00 », « 1:05 », « 10:00 », and « 1:02:05 » past an hour (D155)",
               clocks == ["0:00", "1:05", "10:00", "1:02:05"], clocks)
         press(browser, "play")

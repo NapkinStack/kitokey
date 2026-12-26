@@ -101,7 +101,7 @@ function paintState(said, shown, of) {
   // keyboard's focus stays the same one —; while it is made, only its time moves.
   const { seconds, ...same } = shown ?? {};
   const key = shown === null ? "" : JSON.stringify(same);
-  const minutes = `${Math.floor((seconds ?? 0) / 60)}:${String((seconds ?? 0) % 60).padStart(2, "0")}`;
+  const minutes = clock(seconds ?? 0);
   const by = shown?.kind !== "making" ? "" : shown.host === undefined ? spoken(shown.model) : `${modelSaid(shown.model)} · ${shown.host}`;
   if (said.dataset.key === key && said.childElementCount > 0) {
     const time = said.querySelector(".by");

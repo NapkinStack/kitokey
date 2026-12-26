@@ -97,7 +97,7 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             check(f"{short}, each group its meeting, its passage, the word marked; the transcript's with its time",
                   drawn and [[r[0] for r in g[2]] for g in got] == [[titled.name], [summarised.name], [heard.name]]
                   and got[0][2][0][1] == "Budget 2027" and got[1][2][0][1] == "Le budget est revu en janvier."
-                  and got[2][2][0][1] == "Le Budget, on en parle jeudi." and got[2][2][0][3] == "01:15"
+                  and got[2][2][0][1] == "Le Budget, on en parle jeudi." and got[2][2][0][3] == "1:15"
                   and [r[2] for g in got for r in g[2]] == [["Budget"], ["budget"], ["Budget"]]
                   and got[0][2][0][3] is None and got[1][2][0][3] is None, got)
             # Beneath a result, what the passage does not already say: a title's result its meeting's date, as its row

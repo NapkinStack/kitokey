@@ -125,7 +125,7 @@ function playerBar(session, listened, total, words, drawing, kept = [false, fals
       toggleTip.firstChild.textContent = said;
       toggle.replaceChildren(icon(shown.playing() ? "pause" : "play"));
     }
-    at.textContent = `${playClock(time)} / ${playClock(span())}`;
+    at.textContent = `${clock(time)} / ${clock(span())}`;
     head.style.left = `${Math.min(100, (time / total) * 100)}%`;
     drawing.querySelector(".wave")?.played(time);
     drawing.setAttribute("aria-valuemax", String(Number(span().toFixed(1))));
