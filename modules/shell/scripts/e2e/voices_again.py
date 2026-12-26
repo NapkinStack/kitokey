@@ -340,7 +340,7 @@ def voices_told_again(now: dt.datetime) -> None:
         opened(browser)
         cards = browser.execute_script(REDO_DIALOG) or {}
         check("a confidential meeting: the service's card is locked and says why, this computer's is chosen", cards.get("free") == ["here"]
-              and cards["checked"] == "here" and cards["says"]["online"] == "Confidential meeting: nothing leaves this computer.", cards)
+              and cards["checked"] == "here" and cards["says"]["online"] == "Confidential meeting: it stays on this computer.", cards)
         seen(browser, "a confidential meeting, English dark", "d254-confidential-en-dark", "dark")
         press(browser, "redo-voices-do")
         check("pressed, it is told here", wait_for(browser, lambda b: runs()[2:] == [(fresh, 2, False)], 10) and redo_closed(browser), runs())

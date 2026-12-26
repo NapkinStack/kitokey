@@ -7,6 +7,7 @@ import json
 import os
 import re
 import signal
+import time
 from pathlib import Path
 from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.action_chains import ActionChains
@@ -182,7 +183,7 @@ def last_report_read(now: dt.datetime) -> None:
 
 def page_lost_drawn_again(now: dt.datetime) -> None:
     """ER. D268: an error the page throws, then a promise it leaves refused, make reports of the file and the line, never
-    the sentence. The page's process lost, the report says the engine and the reason the system gives, and the page is
+    the sentence. A window that answers no more is said frozen, once, and nothing is stopped. The page's process lost, the report says the engine and the reason the system gives, and the page is
     drawn again without a gesture; Settings then shows that report."""
     print("ER. An error of the page's, then its process lost: reported, never its sentence, and the page drawn again (D268)")
     meetings, state = WORK / "page-lost", WORK / "page-lost-state"
@@ -204,11 +205,36 @@ def page_lost_drawn_again(now: dt.datetime) -> None:
             check("an error of the page's is one report: its file and its line (D268)",
                   len(thrown) == 1 and thrown[0][:3] == ["kitokey", "page.failed", "TypeError"]
                   and re.fullmatch(r"reports\.js:\d+", thrown[0][3] or "") is not None, thrown)
-            browser.execute_script("setTimeout(() => Promise.reject(new RangeError('Réunion avec Paul-Scenario')))")
+            # Refused in the page's own code, which nobody waits for.
+            browser.execute_script("setTimeout(() => { Promise.resolve(null).then(weekOf); })")
             wait_for(None, lambda _: len(said()) == 2, 10)
-            check("a promise refused is one too, and no sentence of either is kept (D268)",
-                  [one[1:3] for one in said()][1:] == [["page.failed", "RangeError"]] and "Paul" not in file.read_text(), said())
-            before = pages()
+            refused = said()[1:]
+            check("a promise refused is one too: its file and its line (D268)",
+                  len(refused) == 1 and refused[0][:3] == ["kitokey", "page.failed", "TypeError"]
+                  and re.fullmatch(r"page\.js:\d+", refused[0][3] or "") is not None, refused)
+            browser.execute_script("setTimeout(() => Promise.reject(new RangeError('Réunion avec Paul-Scenario')))")
+            wait_for(None, lambda _: len(said()) == 3, 10)
+            check("a sentence an error carries is never kept (D268)",
+                  [one[1:3] for one in said()][2:] == [["page.failed", "RangeError"]] and "Paul" not in file.read_text(), said())
+            frozen = lambda: [one for one in said() if one[1] == "window.frozen"]
+            before, held = pages(), time.monotonic()
+            try:
+                for pid in before:
+                    os.kill(pid, signal.SIGSTOP)
+                # A minute with no answer (`ANSWERS`), looked at every ten seconds.
+                wait_for(None, lambda _: frozen(), 100)
+                held = time.monotonic() - held
+                once = frozen()
+            finally:
+                for pid in before:
+                    with contextlib.suppress(ProcessLookupError):
+                        os.kill(pid, signal.SIGCONT)
+            check("a window that answers no more: one report, after its minute and not before (D268)",
+                  before != [] and once == [["kitokey", "window.frozen", None, None, 1]] and held >= 60, [before, held, said()])
+            time.sleep(12)  # one more question, answered
+            check("nothing is stopped for it: the same page answers again, and nothing more is said (D268)",
+                  pages() == before and browser.execute_script("return document.readyState") == "complete" and frozen() == once,
+                  [before, pages(), said()])
             for pid in before:
                 os.kill(pid, signal.SIGKILL)  # as the system does when memory runs out; the engine may catch a SIGSEGV sent
             drawn = wait_for(None, lambda _: pages() and not set(pages()) & set(before), 20)
@@ -222,4 +248,5 @@ def page_lost_drawn_again(now: dt.datetime) -> None:
     with opened() as browser:
         row = privacy(browser)
         check("started again, Settings show the last of them, and nothing more was kept (D268)",
-              bool(row) and row[2] == [SAID["fr"]["see"]] and [one[1] for one in said()] == ["page.failed", "page.failed", "page.lost"], [row, said()])
+              bool(row) and row[2] == [SAID["fr"]["see"]] and [one[1] for one in said()] == ["page.failed"] * 3 + ["window.frozen", "page.lost"],
+              [row, said()])
