@@ -1,0 +1,36 @@
+# What every lock file of Kitokey's Rust programs is held to (D285): one configuration for all of them, read by
+# scripts/dependencies.py with the version of cargo-deny pinned there.
+[graph]
+# What Kitokey is built for, as in each module's about.toml.
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]
+all-features = true
+
+[advisories]
+db-urls = ["https://github.com/rustsec/advisory-db"]
+yanked = "deny"
+# An exception: { id = "RUSTSEC-…" or crate = "name@version", reason = "why — read again on YYYY-MM-DD" }.
+# scripts/dependencies.py refuses one without its date, and one whose date is past.
+ignore = []
+
+[licenses]
+# The licences accepted, for the check and for the notices: the lists of the about.toml files, together, are this
+# one (scripts/dependencies.py). What only builds a program is not shipped with it, and owes no notice.
+include-build = false
+unused-allowed-license = "allow"
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+
+[licenses.private]
+# Kitokey's own programs, under LICENSE, are nobody else's.
+ignore = true
