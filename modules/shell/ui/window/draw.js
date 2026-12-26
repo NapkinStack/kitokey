@@ -241,6 +241,24 @@ async function refresh(again = false) {
   }
 }
 
+// The press under way, over once its click is given: what is under it is never replaced meanwhile, or WebKitGTK gives no
+// click. Over too when the window is left: a list's menu keeps the release to itself.
+let pressing = null;
+addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || pressing) return;
+  const over = new AbortController();
+  pressing = new Promise((done) => {
+    // The click comes after the release, in the same task: judged in the next one.
+    const ended = (event) => {
+      // `blur` on its way to a field is that field's: the press itself takes its focus away.
+      if (event.type === "blur" && event.target !== window) return;
+      over.abort();
+      setTimeout(() => (pressing = null, done()));
+    };
+    for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, ended, { capture: true, signal: over.signal });
+  });
+}, true);
+
 // When the reading of the meeting to draw was asked: what is typed later is newer than what it says (#1842).
 let meetingRead = 0;
 async function draw(mine, again) {
@@ -268,6 +286,7 @@ async function draw(mine, again) {
   const pageAsked = location.hash.match(/^#\/meeting\/(.+)$/);
   if (languageRefused && !(pageAsked && decodeURIComponent(pageAsked[1]) === languageRefused.name)) languageRefused = null;
   const listing = await window.__TAURI__.core.invoke("listed");
+  await pressing;
   if (mine !== drawing) return;
   words = listing.words;
   modelNames = listing.model_names;
@@ -373,6 +392,7 @@ async function draw(mine, again) {
       if (!again) return refresh(true);
     }
   }
+  await pressing;
   if (mine !== drawing) return;
   if (pageNotShown) document.getElementById("pane-said").hidden = true;
   notShown(false);
@@ -463,6 +483,7 @@ async function draw(mine, again) {
       window.__TAURI__.core.invoke("minutes_shown"),
       window.__TAURI__.core.invoke("models_offered", { name: null }).catch(() => null),
     ]);
+    await pressing;
     if (mine !== drawing) return;
     if (asked === makingsAsked) makings = seen;
     // Read while a save was under way, or before one began: that save's own drawing shows what it saved.

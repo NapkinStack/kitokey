@@ -132,8 +132,6 @@ new MutationObserver(() => {
 }).observe(document.getElementById("pane"),
   { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "class", "open"] });
 
-// The list as it was last drawn, before what is painted on its rows since: the search, the meeting open, a making.
-let drawnList = "";
 // A first run just ended (D126): its third screen is the empty window, said ready, until a meeting is there.
 let firstRunEnded = false;
 
@@ -242,7 +240,7 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   const groups = document.getElementById("groups");
   // Drawn anew at each reading: the row that held the focus holds it again.
   const focused = document.activeElement?.closest?.("#groups .session")?.getAttribute("href");
-  const fresh = document.createElement("div");
+  groups.replaceChildren();
   let current = null;
   for (const session of sessions) {
     const name = group(dayOf(session), now, words);
@@ -253,15 +251,10 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
       heading.textContent = name;
       const list = document.createElement("ol");
       section.append(heading, list);
-      fresh.append(section);
+      groups.append(section);
       current = { name, list };
     }
     current.list.append(row(session, words));
-  }
-  // Read again and unchanged, the rows stay: one replaced under a press never gets its click (`relabel`).
-  if (fresh.innerHTML !== drawnList) {
-    drawnList = fresh.innerHTML;
-    groups.replaceChildren(...fresh.childNodes);
   }
   rowStop();
   if (focused) groups.querySelector(`.session[href="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
