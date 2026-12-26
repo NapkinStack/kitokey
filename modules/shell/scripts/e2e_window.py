@@ -119,6 +119,7 @@ def main() -> int:
         meeting_listened_to(now)
         # main()'s own scenarios, H to R, timed as one (#862).
         print(f"    (main: {time.monotonic() - began:.1f} s)")
+    meeting_listened_to(now)
     model_offered(now)
     models_listed(now)
     list_refreshed(now)

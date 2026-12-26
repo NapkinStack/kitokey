@@ -239,6 +239,63 @@ def meeting_listened_to(now) -> None:
         check("from the start, past the end of the shorter track, it plays on", past and playing(browser), at(browser))
         ended = wait_for(browser, lambda b: browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter", 5)
         check("at the end of the last, the meeting stops", ended and not playing(browser))
+        # PROBE, never merged: the end, then play again, many times; the product's player, then a bare sound of the same address.
+        import subprocess, sys
+        browser.set_script_timeout(60)
+        loaded = Path(".probe-load").exists()
+        watch = ("window.watched = (a, ev) => { for (const e of ['play','playing','pause','ended','seeking','seeked','waiting','stalled','error','emptied','timeupdate'])"
+                 " a.addEventListener(e, () => ev.push([Math.round(performance.now()), e, +a.currentTime.toFixed(3), a.paused, a.ended, a.readyState])); };")
+        browser.execute_script(watch + "window.__ev = []; window.watched(document.querySelector('audio.track'), window.__ev);"
+            "document.getElementById('play').addEventListener('click', () => window.__ev.push([Math.round(performance.now()), 'CLICK']), true)")
+        state = "const a = document.querySelector('audio.track'); return [a.paused, a.ended, a.seeking, a.readyState, a.networkState, a.currentTime, document.getElementById('play').getAttribute('aria-label')]"
+        def sink():
+            said = subprocess.run(["pactl", "list", "sink-inputs"], capture_output=True, text=True).stdout
+            sinks = subprocess.run(["pactl", "list", "short", "sinks"], capture_output=True, text=True).stdout
+            return [l.strip() for l in said.splitlines() if any(k in l for k in ("Sink Input", "Corked", "Sink:", "application.name =", "Latency"))] + sinks.splitlines()
+        def product(whole):
+            if playing(browser):
+                press(browser, "play"); wait_for(browser, lambda b: not playing(b), 5)
+            time.sleep(0.3)
+            browser.find_element(By.CSS_SELECTOR, ".drawing").send_keys(Keys.HOME if whole else Keys.END)
+            time.sleep(0.4)
+            browser.execute_script("window.__ev.length = 0")
+            press(browser, "play")
+            wait_for(browser, playing, 5)
+            wait_for(browser, lambda b: b.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter", 15)
+            press(browser, "play")
+            ok = wait_for(browser, lambda b: 0 < at(b) < 1.4, 5)
+            if ok: return True
+            first, heard = browser.execute_script(state), sink()
+            time.sleep(8)
+            later = browser.execute_script(state)
+            press(browser, "play"); time.sleep(1); paused = browser.execute_script(state)
+            press(browser, "play"); time.sleep(2)
+            print("    PROBE STUCK product", "whole" if whole else "near", first, "later", later, "pause", paused, "play", browser.execute_script(state), heard, browser.execute_script("return window.__ev.slice(-45)"), flush=True)
+            return False
+        BARE = """const [whole, done] = arguments; const a = new Audio(document.querySelector('audio.track').src); a.preload = 'metadata'; document.body.append(a);
+          const ev = []; window.watched(a, ev); const pause = (ms) => new Promise((r) => setTimeout(r, ms)); const now = () => [a.paused, a.ended, a.seeking, a.readyState, a.networkState, a.currentTime];
+          (async () => { for (let i = 0; i < 100 && !a.duration; i++) await pause(50); if (!whole) { a.currentTime = a.duration - 0.1; await pause(400); }
+            const end = new Promise((r) => a.addEventListener('ended', r, { once: true })); a.play().catch((e) => ev.push([0, String(e)]));
+            const came = await Promise.race([end.then(() => true), pause(15000).then(() => false)]); await pause(60); a.play().catch((e) => ev.push([0, String(e)]));
+            let ok = false; for (let i = 0; i < 100 && !ok; i++) { await pause(50); ok = !a.paused && a.currentTime > 0 && a.currentTime < 1.4; }
+            const first = now(); if (!ok) await pause(8000); const later = now(); a.pause(); a.remove(); a.src = ''; done([ok, came, first, later, ok ? [] : ev.slice(-45)]); })();"""
+        def bare(whole):
+            ok, came, first, later, ev = browser.execute_async_script(BARE, whole)
+            if not ok: print("    PROBE STUCK bare", "whole" if whole else "near", "ended", came, first, "later", later, sink(), ev, flush=True)
+            return ok
+        burn = [subprocess.Popen([sys.executable, "-c", "while True: pass"]) for _ in range(2 * (os.cpu_count() or 4))] if loaded else []
+        began, got = time.monotonic(), {"product": [], "bare": []}
+        try:
+            for i in range(10000):
+                if time.monotonic() - began > 840: break
+                got["product"].append(product(i % 5 == 0))
+                if playing(browser): press(browser, "play")
+                got["bare"].append(bare(i % 5 == 0))
+        finally:
+            for one in burn: one.kill()
+        for name, all_ in got.items():
+            print(f"    PROBE TOTAL {name} loaded={loaded}: {len(all_) - sum(all_)} stuck of {len(all_)}", flush=True)
+        return
         press(browser, "play")
         anew = wait_for(browser, lambda b: 0 < at(b) < 1.4, 5)
         check("played again, it starts over", anew, at(browser))
