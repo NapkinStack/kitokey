@@ -1,9 +1,10 @@
 ---
 goal: "Kitokey can be sold on the Mac App Store: its trial and its purchase work there; and what still costs a person something for nothing is gone: recordings left ten times too large, a refusal that says « try again later » when trying again changes nothing, a long meeting's tasks cut short, a small computer that is told nothing"
-status: proposed          # proposed | accepted | closed | stopped: the decider accepts
-appetite_weeks: 2         # (framer, to confirm)
+status: proposed          # accepted on the day below; cycle 20's closure starts it (C5)
+appetite_weeks: 2
 start: 2026-12-28         # becomes cycle 20's closure day
 end: 2027-01-11           # start + appetite: the circuit breaker
+accepted_on: 2026-12-26   # the decider accepted the content, the four lots, two weeks and the order of the cuts, in their conversation with the coordinator
 lots:  # the order planned; no person, state or size (docs/project/tools/lots.py checks it)
   - {id: A, deliverables: [D139, D279, D281, D282, D284], after: []}
   - {id: B, deliverables: [D271, D275, D273, D274, D276, D277], after: []}
@@ -314,11 +315,11 @@ sending off by default.
 
 ## Open questions
 
-**Blocking:** none for the framer; the appetite is the decider's.
+**Blocking:** none.
 
 **Not blocking:** none.
 
-**If 2027-01-11 comes with work left**, cut in this order *(framer, to confirm)*: D284, D288, D280 with D277 and D274, D276,
+**If 2027-01-11 comes with work left**, cut in this order, accepted by the decider on 2026-12-26: D284, D288, D280 with D277 and D274, D276,
 then D279. D139 is not cut.
 
 ## Closure
