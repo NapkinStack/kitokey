@@ -43,3 +43,51 @@ checksum = "7866ee98760fc1f0156b4fe6bf530257e02be487ab3fd94e2b63799dd32d6b2c"
 path = "ogg/COPYING"
 license = "BSD-3-Clause"
 checksum = "d2ab5758336489da61c12cc5bb757da5339c4ae9001f9bb0562b4370249af814"
+
+# Crates published without their licence's file, so that cargo-about prints its blank form, « Copyright (c) <year>
+# <owner> » (#1949): the authors' own file, from their repository at the commit the version was published from.
+[cookie-factory.clarify]
+license = "MIT"
+
+[[cookie-factory.clarify.git]]
+path = "LICENSES/MIT.txt"
+license = "MIT"
+checksum = "d09216dc1ea5f273997667935a8d6514d80f00b89fb6954ecc3a43e0a6e360de"
+
+# The objc2 crates under MIT alone: no version of them was published with a copyright notice. Their author's, from the
+# first commit that holds one, 2026-03-18; the one of the crates they are derived from is in about.hbs.
+[block2.clarify]
+license = "MIT"
+override-git-commit = "ee9a7ada2131f5944b8750428e265c15632f2a19"
+
+[[block2.clarify.git]]
+path = "LICENSE-MIT.txt"
+license = "MIT"
+checksum = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070"
+
+[objc2.clarify]
+license = "MIT"
+override-git-commit = "ee9a7ada2131f5944b8750428e265c15632f2a19"
+
+[[objc2.clarify.git]]
+path = "LICENSE-MIT.txt"
+license = "MIT"
+checksum = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070"
+
+[objc2-encode.clarify]
+license = "MIT"
+override-git-commit = "ee9a7ada2131f5944b8750428e265c15632f2a19"
+
+[[objc2-encode.clarify.git]]
+path = "LICENSE-MIT.txt"
+license = "MIT"
+checksum = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070"
+
+[objc2-foundation.clarify]
+license = "MIT"
+override-git-commit = "ee9a7ada2131f5944b8750428e265c15632f2a19"
+
+[[objc2-foundation.clarify.git]]
+path = "LICENSE-MIT.txt"
+license = "MIT"
+checksum = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070"
