@@ -32,3 +32,12 @@ fn every_program_is_started_without_a_console_of_its_own() {
     // The shell's sixteen starts, counted on 2026-12-14: a scan that finds none read nothing.
     assert!(started >= 16, "only {started} starts through background::command");
 }
+
+/// The system's `open`, refused by the Mac's sandbox, ends with 1: said to the page (D282).
+#[cfg(unix)]
+#[test]
+fn a_program_that_ends_refused_is_an_error() {
+    let started = |ends: &str| kitokey_shell::background::command("sh").args(["-c", ends]).spawn().unwrap();
+    assert!(kitokey_shell::background::ended(started("exit 0")).is_ok());
+    assert!(kitokey_shell::background::ended(started("exit 1")).is_err());
+}

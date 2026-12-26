@@ -23,6 +23,22 @@ fn a_folder_chosen_is_kept_on_the_mac_and_opened_again() {
     );
 }
 
+/// The Mac App Store's sandbox opens the file saved, never its folder: `open <folder>` fails there with -54, and
+/// `open -R <file>` shows it (measured on macOS 26.7.3).
+#[test]
+fn an_exported_file_is_shown_selected_on_the_mac_and_by_its_folder_elsewhere() {
+    let place = tempfile::tempdir().unwrap();
+    let file = place.path().join("summary.md");
+    assert_eq!(folders::shown(&file, true), None, "the file gone");
+    fs::write(&file, "x").unwrap();
+    assert_eq!(folders::shown(&file, true).unwrap(), ["-R".as_ref(), file.as_os_str()]);
+    assert_eq!(folders::shown(&file, false).unwrap(), [place.path().as_os_str()]);
+    // Elsewhere the folder is enough, as before; without it, nothing.
+    fs::remove_file(&file).unwrap();
+    assert!(folders::shown(&file, false).is_some());
+    assert_eq!(folders::shown(&place.path().join("gone").join("summary.md"), false), None);
+}
+
 #[test]
 fn with_no_folder_or_one_that_cannot_be_kept_the_one_before_is_forgotten() {
     let place = tempfile::tempdir().unwrap();
