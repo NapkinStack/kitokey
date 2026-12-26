@@ -72,6 +72,34 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(try Store.told(.unlock, doubted: true), .unlock)
     }
 
+    func testAPurchaseThatWaitsForAnApprovalGivesNothingUntilItIsGiven() async throws {
+        session.askToBuyEnabled = true
+        let bought = try await Store.buy(Store.unlock)
+        XCTAssertEqual(bought, .pending)
+        let before = try await Store.owned()
+        XCTAssertEqual(before, .nothing)
+        let asked = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == Store.unlock })
+        try session.approveAskToBuyTransaction(identifier: .init(asked.identifier))
+        let after = try await owned { $0 == .unlock }
+        XCTAssertEqual(after, .unlock)
+    }
+
+    func testAPurchaseThePersonClosedIsCancelled() async throws {
+        try await session.setSimulatedError(.generic(.userCancelled), forAPI: .purchase)
+        let bought = try await Store.buy(Store.unlock)
+        XCTAssertEqual(bought, .cancelled)
+        let owned = try await Store.owned()
+        XCTAssertEqual(owned, .nothing)
+    }
+
+    func testAPurchaseNotVerifiedIsUnreadAndNeverGiven() async throws {
+        try await session.setSimulatedError(.verification(.invalidSignature), forAPI: .verification)
+        do {
+            let bought = try await Store.buy(Store.unlock)
+            XCTFail("\(bought)")
+        } catch { XCTAssertEqual(error as? StoreFailure, .unread, "\(error)") }
+    }
+
     func testACallThatNeverEndsIsNoAnswer() async throws {
         do {
             try await Store.answered(within: 0.2) { await withUnsafeContinuation { (_: UnsafeContinuation<Void, Never>) in } }
