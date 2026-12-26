@@ -1,5 +1,6 @@
 //! The licence as the shell sees it, and the trial's gate before a recording (PDR-0005, D83):
-//! refused only on a trial licence whose trial is over; anything else records, as today.
+//! refused on a trial licence whose trial is over, and on the Mac App Store before the trial is
+//! started or Kitokey bought (PDR-0010, D139); anything else records.
 
 use std::{fs, path::Path};
 
@@ -103,6 +104,33 @@ fn settings_say_the_meetings_left_once_the_days_have_passed() {
     );
 }
 
+/// The Mac App Store's trial is fourteen days from Apple's own date (PDR-0010): never the ten meetings of Windows'.
+#[test]
+fn the_mac_app_stores_trial_records_its_thirteenth_day_and_is_refused_its_fifteenth() {
+    // No meeting made here: Windows' rule would not be over.
+    let meetings = tempfile::tempdir().unwrap();
+    let trial = Ok(Licence::TrialSince(first()));
+    for records in [first() + 12 * DAY, first() + 14 * DAY - 1, first() - 400 * DAY] {
+        assert!(!licence::refused(&trial, meetings.path(), records), "{records}");
+    }
+    for refused in [first() + 14 * DAY, first() + 400 * DAY] {
+        assert!(licence::refused(&trial, meetings.path(), refused), "{refused}");
+    }
+    assert_eq!(
+        licence::left(&trial, meetings.path(), first() + 12 * DAY),
+        Some(Left { days: 2, meetings: 0 })
+    );
+    assert_eq!(licence::left(&trial, meetings.path(), first() + 14 * DAY), None);
+}
+
+/// Neither the trial nor the unlock: nothing records until the person chooses one (PDR-0010).
+#[test]
+fn neither_tried_nor_bought_on_the_mac_app_store_records_nothing() {
+    let meetings = tempfile::tempdir().unwrap();
+    assert!(licence::refused(&Ok(Licence::NotBought), meetings.path(), first()));
+    assert_eq!(licence::left(&Ok(Licence::NotBought), meetings.path(), first()), None);
+}
+
 #[test]
 fn outside_windows_there_is_nothing_to_buy_from() {
     // Off Windows, no Store: no Store ID, and a purchase that says so at once. The stand-in, which
@@ -162,10 +190,14 @@ fn the_stand_in_is_read_anew_at_each_start_and_by_a_build_for_the_tests_alone() 
         assert_eq!(says(&file, "bought\n"), Ok(Licence::Bought));
         assert_eq!(says(&file, "inactive"), Ok(Licence::Inactive));
         assert_eq!(says(&file, "none"), Ok(Licence::NotFromStore));
-        assert!(says(&file, "unread").is_err());
+        assert_eq!(says(&file, "not bought"), Ok(Licence::NotBought));
+        assert_eq!(says(&file, "trial since 1793869200\n"), Ok(Licence::TrialSince(1_793_869_200)));
+        for unread in ["unread", "trial since", "trial since yesterday"] {
+            assert!(says(&file, unread).is_err(), "{unread}");
+        }
     } else {
         // A build made for release never reads it: `cargo test --release --test licence`.
-        for word in ["trial", "bought", "inactive", "unread"] {
+        for word in ["trial", "bought", "inactive", "not bought", "trial since 0", "unread"] {
             assert_eq!(says(&file, word), Ok(Licence::NotFromStore), "{word}");
         }
     }
