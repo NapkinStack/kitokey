@@ -4,10 +4,15 @@
 //! `kitokey-gpu`. The sentence of an error is never taken: it may quote a meeting's words.
 //! A code is the same on the three systems; what the system itself said is beside it, in `ended`.
 
+pub mod codes;
 pub mod fault;
+pub mod frozen;
+pub mod page;
 pub mod reports;
 pub mod running;
+pub mod steps;
 mod watch;
+pub mod working;
 
 use std::io;
 
@@ -56,6 +61,17 @@ pub enum End {
     Signal(i32),
     /// Windows' exception, which is the program's exit code.
     Exception(u32),
+}
+
+impl End {
+    /// As a report gives it: what the system itself said.
+    fn said(self) -> String {
+        match self {
+            End::Code(code) => format!("exit {code}"),
+            End::Signal(signal) => format!("signal {signal}"),
+            End::Exception(exception) => format!("exception {exception:#x}"),
+        }
+    }
 }
 
 /// The card a program computed on, as its driver names both.
@@ -127,11 +143,7 @@ impl Witness {
         };
         Some(Seen {
             code,
-            ended: match end {
-                End::Code(code) => format!("exit {code}"),
-                End::Signal(signal) => format!("signal {signal}"),
-                End::Exception(exception) => format!("exception {exception:#x}"),
-            },
+            ended: end.said(),
             place,
             // Only of a program that was stopped: one that went on, or said its failure and left, says no card.
             graphics: self.graphics.filter(|_| by_status.is_some()),
