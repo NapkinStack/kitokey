@@ -161,11 +161,12 @@ fn a_task_whose_time_is_in_round_brackets_is_at_its_time() {
     assert_eq!(code, 0, "{said}");
 }
 
+/// Named, never refused: what one model keeps is an example, no threshold (D276).
 #[test]
-fn minutes_without_the_tasks_of_the_end_fail_whatever_their_points_say() {
+fn a_tenth_without_its_task_is_named_whatever_the_points_say() {
     let Some((code, said)) = tenths(&EVERY[..7]) else { return };
     assert!(said.contains("tenths with a task kept: 7 of 9; missing: 9, 10"), "{said}");
-    assert_eq!(code, 1, "{said}");
+    assert_eq!(code, 0, "{said}");
 }
 
 #[test]
@@ -181,7 +182,7 @@ fn a_task_at_a_time_that_is_not_its_own_or_given_to_another_keeps_no_tenth() {
         actions[8] = last;
         let Some((code, said)) = tenths(&actions) else { return };
         assert!(said.contains("tenths with a task kept: 8 of 9; missing: 10"), "{last}: {said}");
-        assert_eq!(code, 1, "{last}: {said}");
+        assert_eq!(code, 0, "{last}: {said}");
     }
 }
 
@@ -194,7 +195,7 @@ fn a_subject_come_back_to_after_another_is_not_grouped() {
         said.contains("missing: none") && said.contains("subjects: 8, written in 9 groups"),
         "{said}"
     );
-    assert_eq!(code, 1, "{said}");
+    assert_eq!(code, 0, "{said}");
 }
 
 /// The replay itself, against an engine played here: what `answer` makes of each request, its pieces' text and why it ended.
@@ -234,7 +235,7 @@ fn a_replay_reads_the_answer_of_an_engine_in_pieces_and_judges_the_minutes_it_wr
     assert!(said.contains("run 1: rc=0 answers=1"), "{said}");
     assert!(said.contains("--- answer 1: done_reason=stop"), "{said}");
     assert!(said.contains("tenths with a task kept: 0 of 10"), "{said}");
-    assert_eq!(code, 1, "{said}");
+    assert_eq!(code, 0, "{said}");
 }
 
 /// D276: the meeting whose answer was cut is asked in parts, then joined: no request is the same again, the cut is counted.
