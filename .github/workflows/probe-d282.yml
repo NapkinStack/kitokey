@@ -14,21 +14,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  probe:
-    name: macOS — the folder shown, ${{ matrix.place }}
-    strategy:
-      fail-fast: false
-      matrix:
-        place: [home, Documents]
+  fix:
+    name: macOS — the fix's own tests
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Each way, in the sandbox and out of it
-        env:
-          PLACE: ${{ matrix.place }}
+      - name: The folders and the programs started, on the Mac
+        working-directory: modules/shell
+        shell: bash
         run: |
-          if [ "$PLACE" = home ]; then folder=$HOME; else folder=$HOME/$PLACE; fi
-          bash .github/probe/run.sh "$folder"
+          set -o pipefail
+          cargo test --locked --test folders --test background 2>&1 | tee "$RUNNER_TEMP/said.txt"
+          said=$(grep '^test ' "$RUNNER_TEMP/said.txt")
+          echo "::notice title=tests::${said//$'\n'/'%0A'}"
