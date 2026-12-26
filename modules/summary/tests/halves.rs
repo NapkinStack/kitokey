@@ -628,15 +628,14 @@ fn the_tasks_of_one_subject_are_written_together_over_the_whole_meeting() {
         })
         .to_string()
     };
-    let answers = vec![
+    let answers = [
         part(json!([{ "subject": "La salle", "tasks": ["Réserver la salle — Hugo [00:00]"] },
                     { "subject": "Budget", "tasks": ["- Tenir le budget\n— Léa [00:10]"] }])),
         part(json!([{ "subject": "L'assurance", "tasks": ["Appeler l'assureur — Léa [00:00]"] },
                     { "subject": "la salle", "tasks": ["Payer la salle — Léa [29:40]"] }])),
         joined(),
     ];
-    // As many parts as the meeting's length asks: the last part's answer comes again, then the joining's.
-    let (address, received) = providing(whole(vec![answers[0].clone(), answers[1].clone(), answers[2].clone()]));
+    let (address, received) = providing(whole(answers.to_vec()));
     let output = run(folder.path(), &address, &[]);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let requests = sent(&received);
@@ -648,7 +647,7 @@ fn the_tasks_of_one_subject_are_written_together_over_the_whole_meeting() {
         asked(&requests[0])
     );
     let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
-    // The third task's time is the first part's: taken out of the second's, as before.
+    // The insurer's time is the first part's: taken out of the second's, as before.
     assert!(
         written.contains(
             "## Actions\n\n- Réserver la salle — Hugo [00:00]\n- Payer la salle — Léa [29:40]\n\
