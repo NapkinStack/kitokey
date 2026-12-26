@@ -102,33 +102,29 @@ function modelValue(step, chosen) {
 // chosen in one press (`use`) or downloaded in Settings; else, that its processor writes, with the time measured here.
 // `show`: for the model of this computer named, or null, another place: nothing.
 function fitNote(words, id) {
-  const box = element("div", "fit-note");
-  box.id = id;
-  box.setAttribute("role", "status");
-  box.hidden = true;
+  let does = null;
+  const box = noLongerRow(id, "", "", false, () => does());
+  const [says, button] = [box.querySelector(".says"), box.querySelector("button")];
   const show = (offered, model, use) => {
     const { models = {}, instead = null, processor = false } = offered?.minutes_fits ?? {};
     const fits = model === null ? undefined : models[model];
     const parts = [];
-    let button = null;
+    let label = "";
     if (fits && !fits.held) {
       parts.push(fill(words.fit_too_large, modelSaid(model)));
-      const here = instead && offered.minutes_here.some((one) => one.id === instead && one.here);
-      if (here) {
-        button = guidedButton(`${id}-use`, fill(words.fit_use, modelSaid(instead)), false);
-        button.addEventListener("click", () => use(instead));
+      if (instead && offered.minutes_here.some((one) => one.id === instead && one.here)) {
+        [label, does] = [fill(words.fit_use, modelSaid(instead)), () => use(instead)];
       } else if (instead) {
         parts.push(fill(words.fit_to_download, modelSaid(instead)));
-        button = guidedButton(`${id}-settings`, words.voices_off_do, false);
-        button.addEventListener("click", () => (location.hash = "#/settings/listening"));
+        [label, does] = [words.voices_off_do, () => (location.hash = "#/settings/listening")];
       } else if (!offered.confidential) parts.push(words.fit_none);
-      button?.classList.add("small");
     } else if (fits && processor) {
       parts.push(words.fit_processor);
       if (fits.minutes !== null) parts.push(fill(words.fit_processor_time, fits.minutes));
     }
-    box.hidden = parts.length === 0;
-    box.replaceChildren(...(box.hidden ? [] : [element("p", fits.held ? "note" : "note warn", parts.join(" "))]), ...(button ? [button] : []));
+    says.textContent = parts.join(" ");
+    button.textContent = label;
+    button.hidden = label === "";
   };
   return { box, show };
 }

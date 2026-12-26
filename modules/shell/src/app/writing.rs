@@ -41,11 +41,7 @@ pub(crate) fn held_back(shell: &Shell, folder: &Path) -> bool {
     };
     let (wanted, waited) = writer_of(&settings, folder, None);
     let writer = waited.map(|file| (llm::MARKER.to_string(), file)).or(wanted);
-    let held = writer.is_some_and(|(provider, model)| llm::held_back(folder, (&provider, &model), llm::memory()));
-    if held {
-        tracing::info!("shell.minutes_held_back");
-    }
-    held
+    writer.is_some_and(|(provider, model)| llm::held_back(folder, (&provider, &model), llm::memory()))
 }
 
 /// Another writer chosen in Settings: the minutes that waited for a model are offered again on their page, a

@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 from e2e.look import axe_themed, shot_themed
-from e2e.page import REDO_DIALOG, model_said, press, redo_choose, redo_closed, redo_open
+from e2e.page import REDO_DIALOG, model_said, press, redo_choose, redo_closed, redo_open, show_tab
 from e2e.report import check
 from e2e.standins import LESS_MEMORY, LLM_MARKER, LLM_MODEL, SMALLER_MODEL, WORK, own_engine
 from e2e.window import Window, session, wait_for
@@ -29,9 +29,10 @@ def redo_says_what_fits(now: dt.datetime) -> None:
             head + json.dumps({"type": "segment", "speaker": "me", "track": "local", "start": 0.0, "end": 1.0, "text": text})
             + '\n{"type":"complete","duration":1.0}\n')
     (written / "minutes.md").write_text("---\ncontract: minutes/v1\nmodel: m\ncontext: null\n---\n\n## A\n\n## B\n\n## C\n")
-    settings = f'after = "nothing"\nreminder = false\nminutes_provider = "{LLM_MARKER}"\nminutes_model = "{LLM_MODEL}"\n'
-    fit = ("const f = document.getElementById(arguments[0]); if (!f || !f.checkVisibility()) return null;"
-           " return [f.querySelector('p').textContent.replace(/\\s+/g, ' ').trim(), f.querySelector('button:not([hidden])')?.id ?? null];")
+    # A summary that would start by itself (`minutes`): held back, the page opens on the tab that says so.
+    settings = f'after = "minutes"\nreminder = false\nminutes_provider = "{LLM_MARKER}"\nminutes_model = "{LLM_MODEL}"\n'
+    fit = ("const f = document.getElementById(arguments[0]); const said = f?.querySelector('.says').textContent.replace(/\\s+/g, ' ').trim();"
+           " if (!said || !f.checkVisibility()) return null; return [said, f.querySelector('button:not([hidden])')?.textContent ?? null];")
     page, dialog = "page-minutes-fit", "redo-dialog-fit"
 
     def opened(browser, meeting) -> None:
@@ -47,6 +48,8 @@ def redo_says_what_fits(now: dt.datetime) -> None:
     def while_written(browser, meeting) -> list:
         """What the page says once « make-minutes » is pressed, the summary held; then whether it is written."""
         opened(browser, meeting)
+        if meeting == slow:
+            show_tab(browser, "minutes")
         before = said(browser, page)
         gate.touch()
         try:
@@ -55,7 +58,7 @@ def redo_says_what_fits(now: dt.datetime) -> None:
             # Painted once more: what the page says is read after it knows the summary is being written.
             wait_for(browser, lambda b: (b.execute_script(fit, page) or [None, 0])[1] is None, 5)
             during = browser.execute_script("return makings?.minutes?.name") == meeting.name and browser.execute_script(fit, page)
-            button = browser.execute_script("return [...document.querySelectorAll('.fit-note button')].some((b) => b.checkVisibility())")
+            button = browser.execute_script("return [...document.querySelectorAll('#page-minutes-fit button')].some((b) => b.checkVisibility())")
         finally:
             gate.unlink()
         wait_for(browser, lambda b: (meeting / "minutes.md").exists(), 15)
@@ -64,15 +67,16 @@ def redo_says_what_fits(now: dt.datetime) -> None:
     with Window(meetings, "fr_FR.UTF-8", settings, env={**engine, "KITOKEY_MEMORY": str(LESS_MEMORY)}) as browser:
         large, small = model_said(browser, LLM_MODEL), model_said(browser, SMALLER_MODEL)
         too_large = f"{large} demande plus de mémoire que cet ordinateur n’en a pour cette réunion. Ce peut être très long."
+        use = f"Utiliser {small}"
         opened(browser, written)
         redo_open(browser, "minutes")
         got = said(browser, dialog)
         for theme in ("light", "dark"):
             shot_themed(browser, f"redo-fits-dialog-{theme}", theme)
-        check("Refaire, an engine this memory does not hold: said before it starts, what fits one press away", got == [too_large, f"{dialog}-use"], got)
+        check("Refaire, an engine this memory does not hold: said before it starts, what fits one press away", got == [too_large, use], got)
         broken = {theme: axe_themed(browser, theme) for theme in ("light", "dark")}
         check("the dialog with it: no accessibility violation, light and dark (axe-core)", not any(broken.values()), broken)
-        press(browser, f"{dialog}-use")
+        press(browser, f"{dialog}-seen")
         shown = browser.execute_script(REDO_DIALOG) or {}
         focus = browser.execute_script("return document.activeElement?.id")
         check("what fits pressed: that engine on the card, nothing more said, the focus on the card's change",
@@ -83,15 +87,15 @@ def redo_says_what_fits(now: dt.datetime) -> None:
         got = said(browser, page)
         for theme in ("light", "dark"):
             shot_themed(browser, f"redo-fits-page-{theme}", theme)
-        check("a summary not written yet: the same said beside its button", got == [too_large, f"{page}-use"], got)
-        press(browser, f"{page}-use")
+        check("a summary not written yet: the same said beside its button", got == [too_large, use], got)
+        press(browser, f"{page}-seen")
         kept = lambda: json.loads((waiting / "models.json").read_text()) if (waiting / "models.json").is_file() else {}  # noqa: E731
         wait_for(browser, lambda b: kept() and b.execute_script(fit, page) is None, 5)
         check("what fits pressed on the page: kept for the meeting, no more said, nothing written yet",
               (kept().get("minutes") or {}).get("model") == SMALLER_MODEL and browser.execute_script(fit, page) is None and not (waiting / "minutes.md").exists(), kept())
         got = while_written(browser, pressed)
         check("too large, its button pressed all the same: written, the same said meanwhile, nothing else offered",
-              got == [[too_large, f"{page}-use"], [too_large, None], False, True], got)
+              got == [[too_large, use], [too_large, None], False, True], got)
         opened(browser, long)
         got = said(browser, page)
         check("no engine of this computer fits: a service said, no button",
@@ -106,7 +110,7 @@ def redo_says_what_fits(now: dt.datetime) -> None:
         redo_open(browser, "minutes")
         got = said(browser, dialog)
         check("what fits not on this computer: named, Settings one press away",
-              got == [f"{too_large} {small} convient. Téléchargez-le dans les Réglages.", f"{dialog}-settings"], got)
+              got == [f"{too_large} {small} convient. Téléchargez-le dans les Réglages.", "Ouvrir les Réglages"], got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
 

@@ -66,6 +66,8 @@ pub(crate) struct Opened {
     minutes_other_version: bool,
     /// Its summary is the first, which offers « Change what happens after a recording » (D227).
     after_offered: bool,
+    /// Its summary did not start by itself, this computer's memory too small for it (D279): the page opens where it says so.
+    minutes_held_back: bool,
 }
 
 pub(crate) fn versions(folder: &Path, sections: [&str; 3]) -> Versions {
@@ -244,6 +246,9 @@ fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
         kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).meeting.minutes_sections).minutes_on_other(),
         after_offered,
+        minutes_held_back: shell.settings().after == settings::After::Minutes
+            && matches!(meeting::transcript(&folder), Read::Present(transcript) if transcript.complete)
+            && held_back(shell, &folder),
     })
 }
 
