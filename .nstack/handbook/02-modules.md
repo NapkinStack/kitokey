@@ -259,7 +259,7 @@ shell or an installer, goes `active` with none. What CI holds:
 
 | Situation | CI result |
 |---|---|
-| A frozen contract version of a `maintenance` module changed | **Red** (V1): a version consumed or stable changes only with the merged proof |
+| A frozen contract version of a `maintenance` module changed | **Red** (V1): a version consumed, stable or deprecated changes only with the merged proof |
 | A `deprecated` module with a consumer | Reported (B8), and **red** once its removal date has passed (M5) |
 | A `deprecated` module whose removal date has passed | **Red** (M5) |
 | A module with no declared owner, whatever its status | **Red** (M2) |
@@ -326,7 +326,7 @@ flowchart LR
 **Legend** — green: the authorised channel · dark grey: what may be shared · dotted: the
 forbidden paths.
 
-**Forbidden, and automatically detectable:**
+**Forbidden** — the fitness functions see the first three (`B2`, `B5`, `B3`), a review the others:
 
 - a direct import of another module's internal code;
 - direct access to another module's database;
