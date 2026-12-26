@@ -140,6 +140,7 @@ fn exported(program: &Path, folder: &Path, args: &[&str], input: &Input) -> Resu
             Ok(Some(status)) => break status,
             Ok(None) if Instant::now() < until => std::thread::sleep(Duration::from_millis(20)),
             _ => {
+                watch.frozen();
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err(format!("kitokey-export did not end within {} s", BOUND.as_secs()));
@@ -149,6 +150,7 @@ fn exported(program: &Path, folder: &Path, args: &[&str], input: &Input) -> Resu
     let (mut out, mut err) = (String::new(), String::new());
     child.stdout.take().map(|mut stdout| stdout.read_to_string(&mut out));
     child.stderr.take().map(|mut stderr| stderr.read_to_string(&mut err));
+    out.lines().for_each(|line| watch.says(line));
     let err = watch.read(err.as_bytes(), status);
     let last = out
         .lines()

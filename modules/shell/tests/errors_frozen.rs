@@ -1,0 +1,125 @@
+//! A program that says nothing for its written time (D268): reported once as frozen, and never stopped for it; the
+//! time a computer slept is not counted.
+#![cfg(unix)]
+
+use std::{
+    os::unix::process::ExitStatusExt as _,
+    process::{Command, ExitStatus},
+    sync::{
+        OnceLock,
+        atomic::{AtomicU64, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+use kitokey_shell::errors::{Watch, frozen::Quiet, reports, working};
+
+const LIMIT: Duration = Duration::from_secs(60);
+
+/// One folder for this whole program: its tests run side by side, each with programs named for it.
+fn kept_apart() {
+    static FOLDER: OnceLock<tempfile::TempDir> = OnceLock::new();
+    reports::keep_in(FOLDER.get_or_init(|| tempfile::tempdir().unwrap()).path());
+}
+
+#[test]
+fn a_silence_is_too_long_once_and_again_only_after_a_word() {
+    let (mut quiet, start) = (Quiet::of(LIMIT), Instant::now());
+    let mut looks = |from: u64, to: u64, said: u64| -> Vec<u64> {
+        (from..to)
+            .filter(|second| quiet.too_long(start + Duration::from_secs(*second), said))
+            .collect()
+    };
+    assert_eq!(looks(0, 200, 7), [60]);
+    // A word, then as long a silence.
+    assert_eq!(looks(200, 300, 8), [260]);
+}
+
+#[test]
+fn what_is_said_in_time_is_never_too_long() {
+    let (mut quiet, start) = (Quiet::of(LIMIT), Instant::now());
+    assert!((0..600).all(|second| !quiet.too_long(start + Duration::from_secs(second), second / 50)));
+}
+
+#[test]
+fn the_time_a_computer_slept_is_not_counted() {
+    let (mut quiet, start) = (Quiet::of(LIMIT), Instant::now());
+    assert!(!quiet.too_long(start, 0));
+    // Asleep for eight hours, then again.
+    let night = Duration::from_secs(8 * 3600);
+    assert!(!quiet.too_long(start + night, 0));
+    assert!(!quiet.too_long(start + 2 * night, 0));
+    let awake = (1..=60).position(|second| quiet.too_long(start + 2 * night + Duration::from_secs(second), 0));
+    assert!(awake.is_some(), "awake again, the silence counts");
+}
+
+#[test]
+fn a_program_that_hangs_is_reported_once_and_goes_on() {
+    kept_apart();
+    let of = |program: &str| -> Vec<_> { reports::kept().into_iter().filter(|report| report.program == program).collect() };
+    let mut child = Command::new("sleep").arg("30").spawn().unwrap();
+    let limit = Duration::from_millis(300);
+    let hangs = Watch::of("hangs", None);
+    hangs.speaks_within(limit, || 0);
+    // One that speaks, one whose file grows, one that ended: none is frozen.
+    let speaks = Watch::of("speaks", None);
+    speaks.speaks_within(limit, || 0);
+    let grows = Watch::of("grows", None);
+    let size = AtomicU64::new(0);
+    grows.speaks_within(limit, move || size.fetch_add(1, Ordering::Relaxed));
+    let stopped = Watch::of("stopped", None);
+    stopped.speaks_within(limit, || 0);
+    stopped.stopped();
+    let until = Instant::now() + Duration::from_millis(1500);
+    while Instant::now() < until {
+        speaks.spoke();
+        thread::sleep(Duration::from_millis(20));
+    }
+    let said = of("hangs");
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert_eq!((said[0].code.as_str(), said[0].count), ("program.frozen", 1));
+    for program in ["speaks", "grows", "stopped"] {
+        assert_eq!(of(program), [], "{program}");
+    }
+    assert!(child.try_wait().unwrap().is_none(), "stopped for it");
+    // It goes on being watched: what ends it later is reported too.
+    hangs.hears("thread 'main' (7) panicked at src/step.rs:12:5:");
+    hangs.read(b"", ExitStatus::from_raw(101 << 8));
+    assert_eq!(of("hangs").last().unwrap().code, "panic");
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
+
+#[test]
+fn a_program_that_computes_is_slow_and_not_frozen() {
+    kept_apart();
+    let run = |script: &str| Command::new("sh").args(["-c", script]).spawn().unwrap();
+    let (mut waits, mut computes) = (run("exec sleep 60"), run("while :; do :; done"));
+    // Two seconds of a processor in all of these, on a computer busy with ten others.
+    let limit = Duration::from_secs(10);
+    let watches = [("waits", waits.id()), ("computes", computes.id())].map(|(name, pid)| {
+        let watch = Watch::of(name, None);
+        watch.works_within(limit, pid, || 0);
+        watch
+    });
+    thread::sleep(limit + Duration::from_secs(3));
+    let (idle, busy) = (working::worked(waits.id()), working::worked(computes.id()));
+    for child in [&mut waits, &mut computes] {
+        child.kill().unwrap();
+        child.wait().unwrap();
+    }
+    drop(watches);
+    let of = |program: &str| reports::kept().into_iter().filter(|report| report.program == program).count();
+    assert_eq!((of("waits"), of("computes")), (1, 0), "{idle:?} {busy:?}");
+    assert_eq!(idle, Some(0));
+    assert!(busy.is_some_and(|seconds| (1..=14).contains(&seconds)), "{busy:?}");
+}
+
+#[test]
+fn what_cannot_be_measured_is_never_a_silence() {
+    let mut gone = Command::new("true").spawn().unwrap();
+    gone.wait().unwrap();
+    assert_eq!(working::worked(gone.id()), None);
+    assert_ne!(working::computed(gone.id()), working::computed(gone.id()));
+}

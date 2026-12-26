@@ -123,10 +123,10 @@ fn a_list_signed_by_the_key_is_taken_whole() {
 
 #[test]
 fn the_list_is_read_again_from_main_on_the_forge() {
-    assert_eq!(
-        registry::ADDRESS,
-        "https://raw.githubusercontent.com/NapkinStack/wholeheard/main/modules/shell/registry/models.json"
-    );
+    // Where the contract says it is, to those who read it elsewhere (contracts/models-list/v1).
+    let contract = include_str!("../../../contracts/models-list/v1/address.json");
+    let contract: serde_json::Value = serde_json::from_str(contract).unwrap();
+    assert_eq!(registry::ADDRESS, contract["address"]);
     assert_eq!(registry::host(registry::ADDRESS), "raw.githubusercontent.com");
 }
 
