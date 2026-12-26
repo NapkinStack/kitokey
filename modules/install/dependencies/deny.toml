@@ -10,7 +10,24 @@ db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "deny"
 # An exception: { id = "RUSTSEC-…" or crate = "name@version", reason = "why — read again on YYYY-MM-DD" }.
 # scripts/dependencies.py refuses one without its date, and one whose date is past.
-ignore = []
+ignore = [
+    # zip 8.6.0, which docx-rs 0.4.22 asks for, its latest: all are of reading or extracting an archive. The export only
+    # writes one (docx-rs' `pack`), and opens none it is given.
+    { id = "RUSTSEC-2026-0367", reason = "zip, by docx-rs: Kitokey writes a .docx and reads none — read again on 2027-03-31" },
+    { id = "RUSTSEC-2026-0368", reason = "zip, by docx-rs: Kitokey writes a .docx and reads none — read again on 2027-03-31" },
+    { id = "RUSTSEC-2026-0369", reason = "zip, by docx-rs: Kitokey writes a .docx and reads none — read again on 2027-03-31" },
+    { id = "RUSTSEC-2026-0429", reason = "zip, by docx-rs: Kitokey writes a .docx and reads none — read again on 2027-03-31" },
+    { id = "RUSTSEC-2026-0545", reason = "zip, by docx-rs: Kitokey writes a .docx and reads none — read again on 2027-03-31" },
+    { id = "RUSTSEC-2026-0546", reason = "zip, by docx-rs: Kitokey writes a .docx and reads none — read again on 2027-03-31" },
+    { id = "RUSTSEC-2026-0547", reason = "zip, by docx-rs: Kitokey writes a .docx and reads none — read again on 2027-03-31" },
+    { id = "RUSTSEC-2026-0548", reason = "zip, by docx-rs: Kitokey writes a .docx and reads none — read again on 2027-03-31" },
+    # quick-xml 0.38.4, by typst's citationberg, which reads citation styles: the PDF asks for no bibliography, no file is
+    # given to it (pdf.rs, `Paper::file`), and what a person wrote enters as an escaped string.
+    { id = "RUSTSEC-2026-0194", reason = "quick-xml, by typst: no text of a person reaches it — read again on 2027-03-31" },
+    { id = "RUSTSEC-2026-0195", reason = "quick-xml, by typst: no text of a person reaches it — read again on 2027-03-31" },
+    # No known vulnerability: nobody maintains it.
+    { id = "RUSTSEC-2026-0543", reason = "chrono: to be replaced, #1939 — read again on 2027-03-31" },
+]
 
 [licenses]
 # The licences accepted, for the check and for the notices: the lists of the about.toml files, together, are this
