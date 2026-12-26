@@ -1,4 +1,4 @@
-# D139's probe, on its own branch alone, never merged: the shell built and linked with its Swift files on GitHub's Mac.
+# D139's probe, on its own branch alone, never merged: the store's Swift tests on GitHub's Mac.
 name: Probe D139
 
 on:
@@ -13,53 +13,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Named as macos.yml's job, to restore what it kept on main; nothing is saved from here.
-  check:
-    name: The shell, linked
+  probe:
+    name: The store's tests
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The Swift files alone, for the oldest macOS supported
-        shell: bash
-        working-directory: modules/shell
+      - name: The store's tests, said as annotations
         run: |
-          set +e
-          sw_vers; xcodebuild -version
-          (for minimum in 13.0 "$(<../install/mac/minimum)"; do
-            xcrun swiftc -typecheck -parse-as-library -swift-version 5 -module-name kitokeystore \
-              -target "arm64-apple-macosx$minimum" mac/Store.swift mac/Bridge.swift || exit 1
-          done) >"$RUNNER_TEMP/swift" 2>&1
-          ended=$?
-          cat "$RUNNER_TEMP/swift"
-          grep -E '(error|warning):' "$RUNNER_TEMP/swift" | sort -u | head -8 | sed 's/^/::warning::/'
-          exit "$ended"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: |
-            modules/capture -> target
-            modules/summary -> target
-            modules/export -> target
-            modules/send -> target
-            modules/transcription -> target
-            modules/shell -> target
-          key: macos-check
-          save-if: false
-      - name: The program built and linked, then the tests of the licence and of the purchases
-        shell: bash
-        working-directory: modules/shell
-        run: |
-          set +e
-          said=$RUNNER_TEMP/said
-          { cargo build --locked && cargo test --locked --no-fail-fast --test licence --test purchases &&
-            otool -L target/debug/kitokey | grep -i swift &&
-            MACOSX_DEPLOYMENT_TARGET=$(<../install/mac/minimum) \
-              cargo test --locked --no-fail-fast --test licence --test purchases; } >"$said" 2>&1
-          ended=$?
-          cat "$said"
-          grep -E '^error|error:|dyld|ld: |Undefined symbols|referenced from|panicked at' "$said" |
-            sort -u | head -7 | sed 's/^/::warning::/'
-          grep -E '^test result|^test .*FAILED|Finished' "$said" | paste -sd'|' - | sed 's/^/::notice::/'
-          exit "$ended"
+          bash modules/shell/scripts/mac-store.sh >out 2>&1 && ended=0 || ended=$?
+          cat out
+          grep -E 'error:|Test Case .*(passed|failed)|Executed|::error' out | tail -40 | sed 's/::error:://' | awk '{ printf "%s%%0A", $0 }' | sed 's/^/::notice::/'
+          exit $ended

@@ -40,6 +40,8 @@ enum Store {
 
     /// What is owned, a refund counted as nothing. An application not from the store is answered « nothing », without an
     /// error: its own transaction, read first, tells the two apart (seen on GitHub's Mac, 2026-12-26).
+    /// Limit: Apple says that every transaction is there at the first launch on a new Mac, but not what is read before they
+    /// have come, nor without a network. A buyer read as owning nothing there has « Restore ».
     static func owned(within seconds: TimeInterval = reading) async throws -> Owned {
         try await answered(within: seconds) {
             guard case .verified = try await AppTransaction.shared else { throw StoreFailure.unread }
@@ -54,9 +56,15 @@ enum Store {
                 case .unverified: unread = true
                 }
             }
-            if found == .nothing && unread { throw StoreFailure.unread }
-            return found
+            return try told(found, doubted: unread)
         }
+    }
+
+    /// `found`, unless an entitlement that could not be verified stood beside it: it may be the unlock, and a trial that
+    /// is over would then refuse a recording on a doubt (PDR-0010).
+    static func told(_ found: Owned, doubted: Bool) throws -> Owned {
+        if doubted && found != .unlock { throw StoreFailure.unread }
+        return found
     }
 
     /// A product's price, as Apple writes it for this account's country.
@@ -64,7 +72,8 @@ enum Store {
         try await answered(within: seconds) { try await product(id).displayPrice }
     }
 
-    /// Asks Apple for the purchase, its dialog shown: no limit once shown, a person reads it.
+    /// Asks Apple for the purchase, its dialog shown: no limit once shown, a person reads it, and the window
+    /// goes on meanwhile.
     static func buy(_ id: String, within seconds: TimeInterval = reading) async throws -> Bought {
         let offered = try await answered(within: seconds) { try await product(id) }
         switch try await offered.purchase() {
