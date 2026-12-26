@@ -23,10 +23,10 @@ pub(crate) async fn diagnostic(shell: State<'_, Shell>, name: String) -> Result<
 }
 
 /// A failure of the window's page, as it reports its own (D29): an error, its kind and where in
-/// the page's code — never its sentence ([`log::page_failed`]).
+/// the page's code — never its sentence ([`errors::page::failed`]).
 #[tauri::command]
 pub(crate) fn page_failed(kind: String, file: String, line: u32, column: u32) {
-    log::page_failed(&kind, &file, line, column);
+    errors::page::failed(&kind, &file, line, column);
 }
 
 /// Opens the logs' folder in the system's file manager, made when nothing was logged yet.

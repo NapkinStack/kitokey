@@ -223,9 +223,11 @@ if [ "$1" = listen ]; then
   headset=false; [ -e "$here/listen-headset" ] && headset=true
   echo '{"event":"device","source":"me","device":"Kitokey e2e mic","headset":'$headset'}'
   echo '{"event":"device","source":"others","device":"Kitokey e2e output"}'
+  told=
   while :; do
-    read -t 0.1 line; got=$?
-    if [ "$got" = 0 ]; then echo "$line" > "$here/listen-told"; ended told; fi
+    # Its time up on a line half come, `read` gives that half and the next one the rest: both kept, or « stop » reads « top ».
+    read -t 0.1 line; got=$?; told+=$line
+    if [ "$got" = 0 ]; then echo "$told" > "$here/listen-told"; ended told; fi
     [ "$got" -gt 128 ] || ended eof
     loud=0.05; [ -e "$here/listen-loud" ] && loud=0.8
     # The call never heard, where the scenario says so (D227's silent line).
