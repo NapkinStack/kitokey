@@ -379,6 +379,7 @@ EXAMPLES = {
     "transcript/v1/test.schema.json": (
         [
             {"event": "failed", "code": "provider.no_times"},
+            {"event": "failed", "code": "provider.refused_request"},
             {"event": "failed", "code": "a code of a later version"},
             {"event": "an event of a later version"},
         ],
@@ -1224,6 +1225,36 @@ def test_recording_v1_shows_listening_in_lines_a_recording_says_and_neither_star
     # Only what a recording says too, of its sources: no folder, so no `started`, no `stopped`.
     assert {line["event"] for line in lines} == {"device", "level"}
     assert [line["source"] for line in lines if line["event"] == "device"][:2] == ["me", "others"]
+
+
+def test_transcript_v1_tells_a_request_refused_from_a_service_that_failed():
+    page = (CONTRACTS / "transcript/v1/README.md").read_text()
+    section = page.split("## A test of a service", 1)[1].split("\n## ", 1)[0]
+    rows = [
+        [cell.strip() for cell in line.strip("|").split("|")] for line in section.splitlines() if line.startswith("| `")
+    ]
+    codes = {code.strip("`"): (cause, does) for code, cause, does in rows}
+    assert len(codes) == len(rows)
+    # The statuses with no code of their own are refusals of the request, and trying again changes nothing.
+    cause, does = codes["provider.refused_request"]
+    assert "HTTP 405 to 499, but 408 and 429" in cause
+    assert "model" in does and "this computer" in does and "again later" not in does
+    # What failed is no refusal, and may pass later; the codes named before are said as they were.
+    cause, does = codes["provider.failed"]
+    assert "refus" not in cause and does == "Try again later"
+    for code, status in (
+        ("provider.refused_key", "HTTP 401 or 403"),
+        ("provider.no_credit", "HTTP 402"),
+        ("provider.unknown_model", "HTTP 404"),
+        ("provider.no_times", "HTTP 400"),
+        ("provider.too_many", "HTTP 429"),
+        ("provider.down", "HTTP 500 to 599"),
+    ):
+        assert status in codes[code][0], code
+    # A meeting's transcript says it too, and a reader that does not know the code still ends on a failure.
+    flat = " ".join(section.split())
+    assert "A transcript a service was asked for ends on the same line" in flat
+    assert "it ends in failure, whatever the code" in flat
 
 
 def test_recording_v1_shows_listening_say_whether_me_is_a_headset_s():
