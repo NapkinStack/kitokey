@@ -680,6 +680,17 @@ fn the_tasks_of_one_subject_are_written_together_over_the_whole_meeting() {
     let requests = sent(&received);
     let schema = &requests[0]["response_format"]["json_schema"]["schema"]["properties"]["actions"];
     assert_eq!(schema["required"], json!(["title", "tasks"]), "{schema}");
+    // Each key is asked for; who, by when and the time may be empty: nobody is made up to fill one.
+    let (said, maybe) = (json!({ "type": "string", "minLength": 1 }), json!({ "type": "string" }));
+    assert_eq!(
+        schema["properties"]["tasks"]["items"],
+        json!({
+            "type": "object",
+            "properties": { "about": said, "task": said, "who": maybe, "when": maybe, "time": maybe },
+            "required": ["about", "task", "who", "when", "time"],
+            "additionalProperties": false,
+        })
+    );
     assert!(
         asked(&requests[0]).contains("The actions are a list of \"tasks\"") && !asked(&requests[0]).contains("a bullet each."),
         "{}",
