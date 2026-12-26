@@ -44,11 +44,11 @@ def cargo_deny(folder):
     return f"{folder}/{name}/cargo-deny"
 
 
-def refused(program, manifest, offline):
+def refused(program, manifest, offline, config=CONFIG):
     """What cargo-deny refuses in the lock file beside this manifest: (kind, crate, version, what it says)."""
     ran = subprocess.run(
         [program, "--format", "json", "--manifest-path", str(manifest), "--locked", *(["--offline"] if offline else []),
-         "--config", str(CONFIG), "check", "advisories", "licenses"], capture_output=True, text=True, timeout=600)
+         "--config", str(config), "check", "advisories", "licenses"], capture_output=True, text=True, timeout=600)
     found, ended = set(), False
     for line in ran.stderr.splitlines():
         try:
@@ -134,8 +134,13 @@ def test(program, offline):
         failed |= not held
 
     with tempfile.TemporaryDirectory() as folder:
+        # Judged without the exceptions: one of them would let its case pass.
+        bare = pathlib.Path(folder, "deny.toml")
+        bare.write_text(re.sub(r"^ignore = \[.*?^\]", "ignore = []", CONFIG.read_text(encoding="utf-8"), flags=re.M | re.S), encoding="utf-8")
+        check("the cases are judged without the exceptions", tomllib.loads(bare.read_text(encoding="utf-8"))["advisories"]["ignore"] == [], "some left")
+
         def kinds(*crate):
-            got = refused(program, case(folder, *crate), offline)
+            got = refused(program, case(folder, *crate), offline, bare)
             return {(kind, name) for kind, name, _, _ in got}
         got = kinds("held", "1.0.0", "MIT")
         check("a crate under an accepted licence, with nothing against it, passes", got == set(), got)
