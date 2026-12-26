@@ -10,7 +10,7 @@ lots:  # the order planned; no person, state or size (docs/project/tools/lots.py
   - {id: B, deliverables: [D271, D275, D273, D274, D276, D277], after: []}
   - {id: C, deliverables: [D270, D272, D278, D280, D283], after: [A, B]}
   - {id: D, deliverables: [D285, D286, D249, D287, D288], after: []}
-  - {id: E, deliverables: [D258], after: [C]}
+  - {id: E, deliverables: [D258], after: [C, D]}
 deliverables:
   - id: D139
     title: "On macOS, the trial and the purchase are the Mac App Store's: a « 14-day Trial » at Tier 0 and the unlock through StoreKit, said before the trial starts; the meetings never locked (PDR-0010)"
@@ -67,7 +67,7 @@ deliverables:
     state: ready
     issues: ["#1155"]
     acceptance:
-      - "Given the lock file of each of the six modules in Rust, when a pull request changes one, and once a week, then `cargo-deny` reads its advisories and its licences; one with a known vulnerability, withdrawn, or under a licence not accepted fails the check; held by a case of each kind, seen red"
+      - "Given the seven lock files of the six modules in Rust (`modules/transcription/voices` has its own), when a pull request changes one, and once a week, then `cargo-deny` reads its advisories and its licences; one with a known vulnerability, withdrawn, or under a licence not accepted fails the check; held by a case of each kind, seen red"
       - "Given what the first run finds, when it ends, then each finding is corrected, or is an exception with its reason and the date it is read again; the accepted licences are written once, and the notices use the same list"
   - id: D286
     title: "What stays on a Windows computer after Kitokey is removed is said truly, with how to delete it"
@@ -134,7 +134,7 @@ deliverables:
     title: "When a transcription service refuses a request, Kitokey says what to change instead of « try again later »"
     module: shell
     state: ready
-    after: [D271]
+    after: [D273]
     acceptance:
       - "Given a service that answers 422 in Settings' test and in a meeting, when the failure is shown, then the sentence says the request was refused and what can be changed (the model, or this computer's engine), and never to try again later; a failing service still says to; held by the shell's tests and the e2e on a fake service, red on main today"
   - id: D284
@@ -152,7 +152,7 @@ deliverables:
     after: [D272]
     acceptance:
       - "Given a meeting whose track stayed WAV, when no recording, transcript or minutes is under way or waiting, then it becomes FLAC with nothing asked and nothing shown, and it plays, is transcribed again and exports as before; held by the e2e, red on main today"
-      - "Given that work under way, when a recording starts, then it starts as fast as with none, and the work stops and is taken up later; given the audio deleted meanwhile, then no file of it comes back; held by the shell's tests and the e2e"
+      - "Given that work under way, when a recording starts, then it starts without waiting for that work to end, and the work stops and is taken up later; given the audio deleted meanwhile, then no file of it comes back; held by the shell's tests and the e2e"
   - id: D279
     title: "On a computer with little memory, the minutes take less of it, and the person is told before a long wait"
     module: shell
@@ -172,11 +172,12 @@ deliverables:
     title: "The stores show Kitokey as it is: the screenshots made once, on the finished screens"
     module: install
     state: ready          # deferred by cycle 20 (the decider, 2026-12-26); back under its id and title, its first criterion widened to this cycle's screens
-    after: [D139, D279, D281, D282, D283, D284]
+    after: [D139, D279, D281, D282, D283, D284, D287]
     acceptance:
       - "Given the stores' four shots, when the screens of D250, D251, D254 to D257, D260, D263, D264 and D269, and of this cycle's D139, D279 and D281 to D284, are merged, or cut, then they are made once, in French and English, for Windows and the Mac, from an invented meeting, at the sizes each store asks for; until then a pull request makes one again only when a test of the shots fails; held by the sheet, and the decider's approval of `docs/store/`"
       - "Given the listings, when their files are read, then every shot they name exists at its size, in both languages, and no sentence promises what the shots do not show; held by the test of the listings' files and the sheet"
       - "Given the shots and the system's requests for the microphone and the sound (`modules/install/mac/words.json`), when their words are read in both languages, then what they promise is said of the meetings and none says that nothing leaves the computer or the Mac; held by a test that refuses the old sentences of D247's table there, D265's exception for the shots gone, red on main today; merged before a version is given the address"
+      - "Given the server the decider chose for the error reports, when `docs/privacy.md`, each store's declaration and the release notes are read in both languages, then they say that technical error reports are sent by default, what leaves, to whom, how long it is kept and how to turn it off (taken from cycle 20's D265); held by the sheet; no server chosen, then no version is given the address, D265's test refuses the build, and the closure says so"
 ---
 
 # Cycle 21 — Kitokey on sale on the Mac
@@ -203,6 +204,7 @@ flowchart LR
     LA --> LC
     LB --> LC
     LC --> LE
+    LD --> LE
     classDef free fill:#065f46,color:#fff
     classDef shell fill:#1e3a8a,color:#fff
     classDef last fill:#7c2d12,color:#fff
@@ -222,7 +224,7 @@ merged before. Drawn from `lots` by `docs/project/tools/lots.py --diagram`.
 A lot has one verifier, who wrote none of it; a pull request stays within one module.
 
 **Size** *(estimates, not measures)*: about 3,000 written lines, tests included, 1,900 of them in the shell; twelve pull
-requests and three whole end-to-end runs. D139 is 800 of the lines, the recordings 600, the TLS provider 190.
+requests, up to four more of lock files alone (D285), and three whole end-to-end runs. D139 is 800 of the lines, the recordings 600, the TLS provider 190.
 
 ## The models read against the market
 
@@ -299,7 +301,9 @@ picture Apple's review asks for with a purchase is D139's, not one of these.
 
 ### D281, D282, D284, D285, D286
 
-Nothing to add to the front matter, but for D285: one check for the six modules, not six copies *(framer, to confirm)*.
+Nothing to add to the front matter, but for D285: one check for the seven lock files, not seven copies
+*(framer, to confirm)*. What its first run finds is corrected module by module, in lock files and notices alone, before the
+check refuses anything: up to four pull requests more (`capture`, `export`, `send`, `transcription`).
 
 ## What needs a person
 
@@ -309,7 +313,7 @@ Nothing to add to the front matter, but for D285: one check for the six modules,
 | D139 | the decider | in App Store Connect, *Business*: accept the Paid Apps agreement, and give the bank and tax details |
 | D139 | the decider | in App Store Connect → Kitokey → *In-App Purchases*: create the two products with the names and prices the pull request gives |
 | D139 | the decider | once a build is on TestFlight: start the trial, buy, then restore with a sandbox account, and say to the coordinator what was seen |
-| D272, D286, D285 | the decider | approve their pull requests on the forge: `capture`, `docs/` and `.github/` are theirs |
+| D270, D271, D272, D285, D286, the records of D249, D287 and D288, and D276 if its third criterion applies | the decider | approve their pull requests on the forge: `contracts/`, `capture`, `docs/` and `.github/` are theirs |
 | D258 | the decider | look at the screenshots in the pull request and approve it: `docs/store/` is yours |
 | D287 | the decider | read the ranked list and say which enter a cycle |
 
@@ -329,6 +333,8 @@ sending off by default.
 
 ## Later
 
+- #1884 (a slow export ended at 60 s) and #1442 (a test of the shell), if their pull request is not merged when cycle 20
+  closes.
 - What D287 ranks and the decider does not take at once; what D249 proposes.
 - The error reports' sending off by default, in a later version: wanted by the decider (2026-12-24), no date.
 - The verifiers' mutants played on the forge's machines rather than on the workstation.
