@@ -151,6 +151,72 @@ fn a_session_another_program_compresses_is_left_to_it_and_the_next_is_kept() {
     assert_eq!(names(&busy), ["local.flac", "remote.flac", "session.json"]);
 }
 
+/// On ALSA's null device, no sound server within its reach: nothing real is opened.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_recording_starts_stops_and_is_kept_while_another_session_is_compressed() {
+    use std::io::{BufRead, BufReader, Write};
+    let (sessions, logs, nowhere) = (
+        tempfile::tempdir().unwrap(),
+        tempfile::tempdir().unwrap(),
+        tempfile::tempdir().unwrap(),
+    );
+    let busy = session(sessions.path(), "1-busy", v2::V3, STOPPED, 1);
+    let alsa = nowhere.path().join("alsa.conf");
+    fs::write(&alsa, "pcm.!default { type null }\n").unwrap();
+    // Its whole run, from its start to its end, inside one step of the other session's compressing: were it
+    // to wait for that one, it would never end; were it refused, its tracks would stay WAV.
+    let mut recorded = None;
+    let record = || {
+        let mut run = Command::new(env!("CARGO_BIN_EXE_kitokey-capture"))
+            .arg("record")
+            .arg(sessions.path())
+            .env("KITOKEY_LOG_DIR", logs.path())
+            .env("PIPEWIRE_REMOTE", "kitokey-none")
+            .env("PULSE_SERVER", format!("unix:{}/none", nowhere.path().display()))
+            .env("XDG_RUNTIME_DIR", nowhere.path())
+            .env("ALSA_CONFIG_PATH", &alsa)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let (tell, told) = std::sync::mpsc::channel();
+        let lines = BufReader::new(run.stdout.take().unwrap()).lines();
+        std::thread::spawn(move || lines.map_while(Result::ok).for_each(|line| drop(tell.send(line))));
+        let mut folder = None;
+        let ended = loop {
+            // Levels come ten times a second: ten seconds without a line is a run that waits.
+            match told.recv_timeout(std::time::Duration::from_secs(10)) {
+                Ok(line) => {
+                    let line: serde_json::Value = serde_json::from_str(&line).unwrap();
+                    if line["event"] == "started" {
+                        folder = Some(PathBuf::from(line["folder"].as_str().unwrap()));
+                    }
+                    if line["event"] == "level" && folder.is_some() {
+                        let _ = run.stdin.as_mut().unwrap().write_all(b"stop\n");
+                    }
+                }
+                Err(why) => break why == std::sync::mpsc::RecvTimeoutError::Disconnected,
+            }
+        };
+        if !ended {
+            let _ = run.kill();
+        }
+        let output = run.wait_with_output().unwrap();
+        assert!(ended && output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        folder.expect("no `started`")
+    };
+    keep::keep(&busy, &["local", "remote"], |_, _| {
+        recorded.get_or_insert_with(record);
+        true
+    });
+    let recorded = names(&recorded.unwrap());
+    assert!(recorded.iter().any(|name| name.ends_with(".flac")), "{recorded:?}");
+    assert!(!recorded.iter().any(|name| name.ends_with(".wav")), "{recorded:?}");
+    assert_eq!(names(&busy), ["local.flac", "remote.flac", "session.json"]);
+}
+
 #[test]
 fn a_track_no_flac_can_be_made_of_is_said_kept_as_its_wav() {
     let sessions = tempfile::tempdir().unwrap();
