@@ -84,7 +84,14 @@ pub const LIST: &[(&str, Whose)] = &[
     ("download.no_room", Kitokey),
     ("download.not_published", Kitokey),
     ("download.cut", Person),
+    // A result that is wrong, with no failure (D269): a transcript made from less sound than was recorded.
+    (super::shorter::CODE, Kitokey),
 ];
+
+/// The step a result that is wrong comes from, by its code; none for a failure.
+pub fn step(code: &str) -> Option<&'static str> {
+    (code == super::shorter::CODE).then_some("transcript")
+}
 
 /// Whose failure `code` is; none for a code that is not on the list.
 pub fn whose(code: &str) -> Option<Whose> {

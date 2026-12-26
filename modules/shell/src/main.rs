@@ -511,6 +511,11 @@ fn main() {
             app::meetings::peaks_of,
             app::settings::settings_shown,
             app::settings::settings_saved,
+            app::reports::reports_offered,
+            app::reports::reports_turned,
+            app::reports::report_sent,
+            app::reports::problem_shown,
+            app::reports::problem_told,
             app::windows::text_scale,
             app::settings::minutes_shown,
             app::settings::minutes_saved,
@@ -530,6 +535,7 @@ fn main() {
         ])
         .setup(|app| {
             windows_answer(app.handle());
+            errors::sending::begin();
             // Where the bar was left, on Windows and macOS (D231): its place alone — its size is the
             // bar's, its being shown the user's —, opened again only on a screen present; GNOME chooses.
             #[cfg(not(target_os = "linux"))]
@@ -864,21 +870,6 @@ fn ends_on_sigterm(app: &AppHandle) {
 
 #[cfg(not(unix))]
 fn ends_on_sigterm(_: &AppHandle) {}
-
-/// Minutes asked while others were being written, as they were asked.
-struct Queued {
-    folder: PathBuf,
-    agreed: Option<String>,
-    chosen: Option<(String, String)>,
-    /// Its own token, from the line to its end (D92).
-    cancel: Cancel,
-}
-
-/// Minutes made again with a model, asked before the user agreed to send them.
-struct AskedAgain {
-    choice: (String, String),
-    named: Option<(String, String)>,
-}
 
 /// Seconds since 1970, by the system's clock.
 fn seconds_now() -> i64 {

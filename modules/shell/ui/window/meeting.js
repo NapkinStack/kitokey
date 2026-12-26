@@ -359,7 +359,7 @@ function voicesFetch(shown, coming, name) {
     coming, task: words.fetching_voices, fetch: () => invoke("voices_fetch", { name }), stop: () => invoke("voices_cancel") })];
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_blocked, voices_given, voices_told_other, voices_stage, voices_told_at, names, minutes_ran_on, after_offered, title_offered, title_kept, speed, speeds }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_blocked, voices_given, voices_told_other, voices_stage, voices_told_at, names, minutes_ran_on, after_offered, title_offered, title_kept, speed, speeds, problem_told }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -464,6 +464,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     }]);
     top.append(copied);
   }
+  if (problem_told) rarer.push(["problem-tell", words.problem_tell, () => problemDialog(name, words)]);
   rarer.push(["trash-meeting", words.trash_meeting, () => trashAsked(session, transcript, minutes, words), true]);
   actions.append(share, moreActions(rarer, words));
   // The way back is the pane's, under 840 px alone (D61).

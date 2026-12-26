@@ -120,8 +120,8 @@ function minutesCard(read, words, session, transcript, onPage, previous) {
 }
 
 // « Dates mentionnées » (D115): the dates the actions' by when and any other line (D260) name, read by the shell
-// against the meeting's day, offered to the user's calendar. Offered only when one names a date. Nothing is ticked, and nothing leaves this
-// computer before an item is ticked and a destination chosen; a confidential meeting is offered no link (PDR-0007).
+// against the meeting's day, offered to the user's calendar. Offered only when one names a date. Nothing is ticked, and no date leaves
+// before an item is ticked and a destination chosen; a confidential meeting is offered no link (PDR-0007).
 // Granola, Otter and Fireflies list actions and leave their dates as words; Gmail and Apple Mail detect a date
 // in a message and offer to make an event of it, one at a time: here the same, the date said in full, its passage
 // beside it, the user choosing.

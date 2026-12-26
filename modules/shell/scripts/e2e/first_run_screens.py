@@ -125,8 +125,8 @@ def first_run_screens(now: dt.datetime) -> None:
 
     try:
         # D218's words, in French; the English ones are the same keys' (words.rs).
-        for locale, lang, words, words2 in (("fr_FR.UTF-8", "fr", "Tout reste sur cet ordinateur.", "Vérifions le son."),
-                                            ("en_US.UTF-8", "en", "Everything stays on this computer.", "Let’s check the sound.")):
+        for locale, lang, words, words2 in (("fr_FR.UTF-8", "fr", "Vos réunions restent sur cet ordinateur.", "Vérifions le son."),
+                                            ("en_US.UTF-8", "en", "Your meetings stay on this computer.", "Let’s check the sound.")):
             asked.clear()
             flowing.clear()
             silent.unlink(missing_ok=True)

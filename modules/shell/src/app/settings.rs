@@ -270,8 +270,9 @@ pub(crate) struct SettingsShown {
     /// Every window's look (D98).
     appearance: Appearance,
     unreadable: Option<Told>,
-    /// The last error seen (D261).
-    report: Option<errors::reports::Report>,
+    /// The last error seen (D261), what became of its report, and the sending (D265).
+    report: Option<errors::reports::Kept>,
+    reports_sending: Option<ReportsSending>,
     /// What is left of the trial, said on a trial licence alone, read anew (D83).
     trial: Option<String>,
 }
@@ -337,6 +338,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         Ok(settings) => (settings, None),
         Err(why) => (shell.settings(), Some(shell.told(Failure::SettingsLocked(why.refused), why))),
     };
+    let reports_sending = reports_sending(&settings);
     let models = settings::whisper_models(&models_folder(), &settings)
         .into_iter()
         .map(|path| Model {
@@ -410,7 +412,8 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         log: settings.log,
         appearance: settings.appearance,
         unreadable,
-        report: errors::reports::kept().pop(),
+        report: errors::reports::last(),
+        reports_sending,
         trial,
     })
 }

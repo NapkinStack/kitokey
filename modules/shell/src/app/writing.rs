@@ -2,6 +2,21 @@
 
 use crate::*;
 
+/// Minutes asked while others were being written, as they were asked.
+pub(crate) struct Queued {
+    pub(crate) folder: PathBuf,
+    pub(crate) agreed: Option<String>,
+    pub(crate) chosen: Option<(String, String)>,
+    /// Its own token, from the line to its end (D92).
+    pub(crate) cancel: Cancel,
+}
+
+/// Minutes made again with a model, asked before the user agreed to send them.
+pub(crate) struct AskedAgain {
+    pub(crate) choice: (String, String),
+    pub(crate) named: Option<(String, String)>,
+}
+
 /// The same, `agreed_now` naming the host the user just agreed to send this meeting to, once:
 /// the gate is passed only if that is still the host the settings name as it is read here.
 pub(crate) fn write_minutes(app: &AppHandle, folder: PathBuf, agreed_now: Option<&str>, chosen: Option<(String, String)>) {
