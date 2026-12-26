@@ -3,15 +3,12 @@ name: Dependencies
 # D285: the Rust dependencies of every program, held to modules/install/dependencies/deny.toml — a known vulnerability,
 # a version withdrawn or a licence not accepted is refused on the pull request that changes a lock file, and once a
 # week on main, since an advisory is published without any change here.
+#
+# Made to be a required check: it starts on every pull request, with no `paths`, for a check that never starts blocks
+# the merge. One that changes nothing the audit reads ends green at once, whatever advisory came out meanwhile.
 
 on:
   pull_request:
-    paths:
-      - "modules/**/Cargo.lock"
-      - "modules/**/about.toml"
-      - "modules/install/dependencies/**"
-      - "modules/install/scripts/dependencies.py"
-      - ".github/workflows/dependencies.yml"
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
@@ -32,9 +29,56 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # A pull request is checked out merged: its first parent is the branch it goes to.
+          fetch-depth: 2
+
+      # Unread is not unchanged: git failing here leaves the audit to run.
+      - name: What the audit reads, changed or not
+        id: read
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 HEAD -- \
+            ':(glob)modules/**/Cargo.lock' ':(glob)modules/**/about.toml' modules/install/dependencies \
+            modules/install/scripts/dependencies.py .github/workflows/dependencies.yml
+          then
+            echo "no lock file changed"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: The check refuses each kind it is there for
+        if: steps.read.outputs.changed
         run: python3 modules/install/scripts/dependencies.py test
 
       - name: Every lock file
+        if: steps.read.outputs.changed
         run: python3 modules/install/scripts/dependencies.py audit
+
+  # Nobody looks at a weekly run: its red is an issue, one alone, completed while it is open. A job of its own, so that
+  # the right to write issues is never beside a pull request's code.
+  tell:
+    name: The week's red, said in an issue
+    needs: audit
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.audit.result != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: The issue, opened or completed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: The weekly audit of the dependencies is red on main
+        run: |
+          body="The audit did not pass: $RUN says each crate and why.
+          How a finding is corrected or excepted: \`modules/install/AGENTS.md\`, \`scripts/dependencies.py\`."
+          open=$(gh issue list --state open --limit 100 --search "in:title \"$TITLE\"" --json number,title \
+            --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi
