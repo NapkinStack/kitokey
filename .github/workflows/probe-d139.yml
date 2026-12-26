@@ -1,4 +1,4 @@
-# D139's probe, on its own branch alone, never merged: what StoreKit 2 answers to a Rust program and to a test.
+# D139's probe, on its own branch alone, never merged: the shell's Swift file and its tests on GitHub's Mac.
 name: Probe D139
 
 on:
@@ -17,58 +17,23 @@ jobs:
     name: StoreKit 2
     runs-on: macos-latest
     timeout-minutes: 25
-    defaults:
-      run:
-        shell: bash
-        working-directory: probe
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The machine, and what StoreKitTest offers
+      - name: The machine
+        run: sw_vers; xcodebuild -version
+      - name: mac/Store.swift and its tests, as macos.yml would play them
+        shell: bash
         run: |
-          sw_vers; xcodebuild -version; rustc --version
-          echo "MACOSX_DEPLOYMENT_TARGET=$(<../modules/install/mac/minimum)" >>"$GITHUB_ENV"
-          platform=$(xcrun --sdk macosx --show-sdk-platform-path)
-          find "$platform/Developer" -path '*StoreKitTest*' -name '*arm64*-macos*.swiftinterface' -print \
-            -exec grep -n -i -E 'purchaseDate|func |init\(' {} \; | head -80
-      - name: What ships, linked and signed
-        if: always()
-        run: |
-          cargo build --release
-          otool -L target/release/probe
-          otool -l target/release/probe | grep -A2 -E 'LC_RPATH|minos'
-          ./bundle.sh target/release/probe "$RUNNER_TEMP/ships" "$MACOSX_DEPLOYMENT_TARGET" \
-            ../modules/install/mac/Kitokey.entitlements
-          codesign --verify --strict --verbose=2 "$RUNNER_TEMP/ships/Probe.app"
-      - name: What ships, sandboxed, answers
-        if: always()
-        run: perl -e 'alarm 120; exec @ARGV' "$RUNNER_TEMP/ships/Probe.app/Contents/MacOS/probe"
-      - name: The test's build
-        if: always()
-        run: |
-          PROBE_PURCHASE_DATE=1 cargo build --features store-test --target-dir target/test ||
-            {
-              echo "PROBE purchase date option = refused by the compiler"
-              cargo build --features store-test --target-dir target/test
-            }
-          otool -L target/test/debug/probe | grep -i -E 'storekit|xctest'
-          ./bundle.sh target/test/debug/probe "$RUNNER_TEMP/free" "$MACOSX_DEPLOYMENT_TARGET"
-          ./bundle.sh target/test/debug/probe "$RUNNER_TEMP/boxed" "$MACOSX_DEPLOYMENT_TARGET" \
-            ../modules/install/mac/Kitokey.entitlements
-      - name: The Rust program with a test session, no sandbox
-        if: always()
-        run: perl -e 'alarm 240; exec @ARGV' "$RUNNER_TEMP/free/Probe.app/Contents/MacOS/probe"
-      - name: The Rust program with a test session, sandboxed
-        if: always()
-        run: perl -e 'alarm 240; exec @ARGV' "$RUNNER_TEMP/boxed/Probe.app/Contents/MacOS/probe"
-      - name: swift test, no host application
-        if: always()
-        run: perl -e 'alarm 240; exec @ARGV' swift test 2>&1 | tail -40
-      - name: xcodebuild test, a host application
-        if: always()
-        run: |
-          command -v xcodegen || brew install --quiet xcodegen
-          cd hosted && xcodegen generate
-          perl -e 'alarm 420; exec @ARGV' xcodebuild test -project Hosted.xcodeproj -scheme Hosted \
-            -destination 'platform=macOS' 2>&1 | grep -E 'PROBE|error|Test Case|TEST|Executed' | tail -40
+          set +e
+          perl -e 'alarm 900; exec @ARGV' bash modules/shell/scripts/mac-store.sh >"$RUNNER_TEMP/said" 2>&1
+          ended=$?
+          cat "$RUNNER_TEMP/said"
+          # Ten annotations at most are kept for a step: the errors first.
+          grep -E 'error:' "$RUNNER_TEMP/said" | sort -u | head -6 |
+            sed 's/^.*modules\/shell\//::warning::/; t; s/^/::warning::/'
+          grep -E 'Test Case.*(passed|failed)' "$RUNNER_TEMP/said" |
+            sed -E 's/.*StoreTests ([A-Za-z]+).. (passed|failed) \((.*) seconds.*/\1 \2 \3/' |
+            paste -sd'|' - | sed 's/^/::notice::/'
+          exit "$ended"
