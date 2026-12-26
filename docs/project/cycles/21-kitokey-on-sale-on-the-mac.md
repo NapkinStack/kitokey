@@ -5,16 +5,10 @@ appetite_weeks: 2         # (framer, to confirm)
 start: 2026-12-28         # becomes cycle 20's closure day
 end: 2027-01-11           # start + appetite: the circuit breaker
 lots:  # the order planned; no person, state or size (docs/project/tools/lots.py checks it)
-  - {id: A, deliverables: [D139], after: []}
-  - {id: '0', deliverables: [D249, D287, D288], after: []}
-  - {id: K, deliverables: [D270, D271], after: []}
-  - {id: S, deliverables: [D275], after: []}
-  - {id: I, deliverables: [D285, D286], after: []}
-  - {id: C, deliverables: [D272], after: [K]}
-  - {id: T, deliverables: [D273, D274], after: [K, S]}
-  - {id: M, deliverables: [D276, D277], after: [S]}
-  - {id: E, deliverables: [D281, D282, D283, D284], after: [A, K]}
-  - {id: B, deliverables: [D278, D279, D280], after: [C, S, E]}
+  - {id: A, deliverables: [D139, D279, D281, D282, D284], after: []}
+  - {id: B, deliverables: [D271, D275, D273, D274, D276, D277], after: []}
+  - {id: C, deliverables: [D270, D272, D278, D280, D283], after: [A, B]}
+  - {id: D, deliverables: [D285, D286, D249, D287, D288], after: []}
 deliverables:
   - id: D139
     title: "On macOS, the trial and the purchase are the Mac App Store's: a « 14-day Trial » at Tier 0 and the unlock through StoreKit, said before the trial starts; the meetings never locked (PDR-0010)"
@@ -190,25 +184,12 @@ no longer holds everyone.
 
 ```mermaid
 flowchart LR
-    LA["A · The Mac's trial<br/>D139"]:::free
-    L0["0 · Studies<br/>D249, D287, D288"]:::free
-    LK["K · Contracts<br/>D270, D271"]:::free
-    LS["S · The pilot of the TLS provider<br/>D275"]:::free
-    LI["I · Dependencies and what stays<br/>D285, D286"]:::free
-    LC["C · The recording kept<br/>D272"]
-    LT["T · Refusals and TLS<br/>D273, D274"]:::last
-    LM["M · Long meetings and TLS<br/>D276, D277"]:::last
-    LE["E · Details<br/>D281, D282, D283, D284"]:::shell
-    LB["B · At rest, and on a small computer<br/>D278, D279, D280"]:::last
-    LK --> LC
-    LK --> LT
-    LS --> LT
-    LS --> LM
-    LA --> LE
-    LK --> LE
-    LC --> LB
-    LS --> LB
-    LE --> LB
+    LA["A · The Mac's trial and the window<br/>D139, D279, D281, D282, D284"]:::free
+    LB["B · Services and long meetings<br/>D271, D275, D273, D274, D276, D277"]:::free
+    LC["C · The recording kept<br/>D270, D272, D278, D280, D283"]:::last
+    LD["D · Dependencies and studies<br/>D285, D286, D249, D287, D288"]:::free
+    LA --> LC
+    LB --> LC
     classDef free fill:#065f46,color:#fff
     classDef shell fill:#1e3a8a,color:#fff
     classDef last fill:#7c2d12,color:#fff
@@ -219,19 +200,15 @@ merged before. Drawn from `lots` by `docs/project/tools/lots.py --diagram`.
 
 | Lot | Name | Module | Pull requests | Why this lot | Main risk |
 |---|---|---|---|---|---|
-| A | The Mac's trial | shell | 2: the rule, then what is seen | Alone: it is what the sale waits for, and nothing may hold it | Apple's review of how the trial is presented |
-| 0 | Studies | none | 1 | Three records, no product code | None |
-| K | Contracts | contracts | 1 | Two pages only, merged before the modules that follow them | A promise read otherwise by the shell |
-| S | The pilot of the TLS provider | send | 1 | Alone: the smallest module proves the choice before three others make it | Windows' build |
-| I | Dependencies and what stays | install | 1 | Two: all that `install` has in this cycle | The first audit finds more than expected |
-| C | The recording kept | capture | 1 | Alone: a critical module, with people's recordings, is read alone | A sample lost: hence the WAV goes last |
-| T | Refusals and TLS | transcription | 1 | Two: all that the module has in this cycle | None |
-| M | Long meetings and TLS | summary | 1 | Two: all that the module has in this cycle | Complete and short may not both be possible: the third criterion says what then |
-| E | Details | shell | 1 | Four small corrections of one window, paid with one end-to-end run | None |
-| B | At rest, and on a small computer | shell | 1 | What the shell does with the computer's disk and memory; last, since it waits for C | Work at rest that slows a recording |
+| A | The Mac's trial and the window | shell | 2: the trial's rule with D279; then what is seen of the trial with D281, D282 and D284 | What the sale waits for goes first, and the window's small corrections share its end-to-end runs; one that fails leaves the lot, D139 never waits for it | Apple's review of how the trial is presented |
+| B | Services and long meetings | contracts, send, transcription, summary | 4, one for each module: D271; D275; D273 with D274; D276 with D277 | What the engines' programs say and how they reach a service; none touches the window, so it goes beside A. `send` proves the TLS provider before the others take it | Windows' build; complete and short minutes may not both be possible |
+| C | The recording kept | contracts, capture, shell | 3: D270; D272; D278 with D280 and D283 | One subject from the contract to the window; its last pull request takes what the shell owes to B. D270 and D272 wait for nothing outside the lot and start at once: only the last pull request comes after A and B | A sample lost: hence the WAV goes last |
+| D | Dependencies and studies | install, then none | 2: D285 with D286; the three records | What touches no program of Kitokey's, done beside the rest | The first audit finds more than expected |
 
-**Size** *(estimates, not measures)*: about 3,000 written lines, tests included, 1,900 of them in the shell; four whole
-end-to-end runs. D139 is 800 of them, the recordings 600, the TLS provider 190.
+A lot has one verifier, who wrote none of it; a pull request stays within one module.
+
+**Size** *(estimates, not measures)*: about 3,000 written lines, tests included, 1,900 of them in the shell; eleven pull
+requests and three whole end-to-end runs. D139 is 800 of the lines, the recordings 600, the TLS provider 190.
 
 ## The models read against the market
 
