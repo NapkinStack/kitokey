@@ -112,8 +112,8 @@ whatever the code, and what was heard before stays in `transcript.jsonl`.
 | `provider.unknown_model` | The service does not know this model or this address (HTTP 404) | Choose the model or the address again |
 | `provider.no_times` | The service's answer gives no times for its segments, or it refused the request (HTTP 400) without saying why, as one that gives none does | Choose a model that gives each segment's times |
 | `provider.redirected` | The service sent the request elsewhere (HTTP 300, 301, 302, 303, 307 or 308), which is not followed | Check the address, or give the one it sends to |
-| `provider.refused_request` | The service refused the request itself, for a reason no other code names (HTTP 405 to 499, but 408 and 429): asked again, it would refuse again | Choose another model, or an engine on this computer |
-| `provider.failed` | The service answered with any other status (HTTP 408, for one), or left its answer unreadable | Try again later |
+| `provider.refused_request` | The service refused the request itself, for a reason no other code names (HTTP 405 to 499, but 408, 425 and 429): asked again, it would refuse again | Choose another model, or an engine on this computer |
+| `provider.failed` | The service answered with any other status (HTTP 408 and 425 among them), or left its answer unreadable | Try again later |
 | `settings.invalid` | The address, the model's name or the key cannot be used as given | Correct them where they were chosen |
 
 A consumer reads a code this page does not list as no code: a later code is added here, never a new
