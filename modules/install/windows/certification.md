@@ -34,9 +34,9 @@ read 2026-10-30). `windows/trial.ps1` holds both on GitHub's Windows runner, at 
 `.github/workflows/windows-app.yml`.
 
 **One exception, seen on that runner on 2026-12-26**: where `%LOCALAPPDATA%\Kitokey` or `%APPDATA%\kitokey` already
-exists, left by the zip's Kitokey, the package writes in it, and it stays when the package is removed. The zip's
-Kitokey was seen to leave a third, the web engine's, which holds nothing of a meeting:
-`%LOCALAPPDATA%\com.napkinstack.Kitokey`. That the package writes in it too, and that it stays, is deduced, not seen.
+exists, left by the zip's Kitokey, the package writes in it, and it stays when the package is removed. So does a
+third, the web engine's, which holds nothing of a meeting: `%LOCALAPPDATA%\com.napkinstack.Kitokey`. The package's
+trial compares what stays with what `docs/privacy.md` and `docs/support.md` name, `windows/stays.py`.
 
 ## What stands between the package and a submission
 
