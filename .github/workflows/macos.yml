@@ -113,6 +113,28 @@ jobs:
             echo "::error::cargo check failed on:$failed"; exit 1
           fi
 
+      # The system's TLS, played: a crate that links it and compiles no connector passes `cargo check`, and every
+      # HTTPS request then ends by a panic (ureq 3.4). No network: the service is this computer. The shell's own is
+      # played with its errors, below; a module's file that plays no test fails.
+      - name: HTTPS through the system's TLS
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          MODULES: ${{ steps.touched.outputs.modules }}
+        run: |
+          failed=
+          for m in summary transcription; do
+            case " $MODULES " in *" $m "*) ;; *) echo "$m: not touched"; continue ;; esac
+            if ! (cd "modules/$m" && cargo test --locked --test tls) | tee "$RUNNER_TEMP/tls-$m.txt"; then
+              failed="$failed $m"
+            elif ! grep -q '^test an_https_service_.* ok$' "$RUNNER_TEMP/tls-$m.txt"; then
+              failed="$failed $m:not-played"
+            fi
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::HTTPS on the Mac failed on:$failed"; exit 1
+          fi
+
       # D267's first criterion: a native fault, provoked, is said in one line on this system too. On the
       # runner `check` already has, where transcription changed or on demand. A file that plays no test fails.
       - name: Native faults, provoked in both programs
