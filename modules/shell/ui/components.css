@@ -109,6 +109,38 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .report-said svg { width: 16px; height: 16px; flex: none; margin-top: 2px; fill: none; stroke: var(--color-success); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .dialog .report-said[data-state] { color: var(--color-text); }
 .report-said[data-state="failed"] svg { stroke: var(--color-warning); }
+/* « Report a problem » (D269): the reasons, two by two, then what leaves, shorter than a report read alone. */
+.tell-reasons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 0 var(--sp-4); min-width: 0; margin: 0; padding: 0; border: 0; }
+.tell-reasons legend { padding: 0; margin-bottom: var(--sp-1); font-weight: 600; }
+.tell-reasons label { display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; cursor: pointer; }
+.tell-reasons input { flex: none; margin: 0; }
+.dialog .tell-leaves { margin: 0 0 calc(-1 * var(--sp-1)); color: var(--color-text); font-weight: 600; }
+.tell-dialog .report { height: min(200px, 26vh); }
+@media (max-width: 559px) { .tell-dialog .report { height: 112px; } }
+/* The reports' sending (D265): the switch beside its words, then what leaves and what never does, side by side where there
+   is room. */
+#report-auto-row { flex-wrap: nowrap; }
+#report-auto-row > label { flex-basis: 0; }
+.report-both { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--sp-4) var(--sp-6); margin: var(--sp-4) 0; }
+.report-both h3 { margin: 0 0 var(--sp-2); font: 600 var(--fs-body) var(--font-text); }
+.report-both ul { display: grid; gap: var(--sp-2); list-style: none; margin: 0; padding: 0; color: var(--color-text-soft); }
+.report-both li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--sp-2); }
+.report-both svg { width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+#report-settings .report-ip { margin: 0 0 var(--sp-4); color: var(--color-text-soft); }
+.report-line + #report-row { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--color-divider); }
+/* The banner once the sending is turned off: its refusal as large as its press; under 840 px, above the list. */
+#offer-banner { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: var(--sp-2) var(--sp-3); margin: var(--sp-4) var(--sp-6); }
+#offer-banner .button { flex: none; margin-left: 0; }
+.offer-said .offer-title { font-weight: 600; }
+.offer-said > p + p { margin-top: 2px; }
+.offer-said .offer-wrong { color: var(--color-warning); }
+.offer-does { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+#offer-banner #offer-see { margin-right: auto; }
+@media (max-width: 839px) { #offer-banner { margin: var(--sp-3) var(--sp-4); } }
+@media (max-width: 559px) {
+  #offer-banner .button { flex: 1 1 auto; }
+  #offer-banner #offer-see { flex: 1 0 100%; }
+}
 
 /* The engine card (`placeCards()`, D223): a group per step, each card a native radio in its label — name, where it runs,
    its state —, its model and its button under it. */
