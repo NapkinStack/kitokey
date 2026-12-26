@@ -10,10 +10,10 @@ from e2e.window import Window, session, wait_for
 
 
 def redo_says_what_fits(now: dt.datetime) -> None:
-    """ES. D279, criterion 2: before this computer writes a summary, the page and Refaire's dialog say that its memory does
+    """EV. D279, criterion 2: before this computer writes a summary, the page and Refaire's dialog say that its memory does
     not hold the meeting with the engine chosen, and offer what fits — in one press, or to download —, a service when
     nothing does, never for a confidential meeting; and that its processor writes, with a time only once measured."""
-    print("ES. a summary this computer's memory does not hold, or its processor writes: said before it starts (D279)")
+    print("EV. a summary this computer's memory does not hold, or its processor writes: said before it starts (D279)")
     data = WORK / "data-redo-fits"
     engine = own_engine(data)
     models = data / "kitokey" / "models"
