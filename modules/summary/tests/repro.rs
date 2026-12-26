@@ -150,6 +150,17 @@ fn minutes_with_a_task_of_every_tenth_grouped_by_subject_pass() {
     assert_eq!(code, 0, "{said}");
 }
 
+/// A time in round brackets is that time: Qwen3-4B wrote 28 of 74 so (2026-12-26).
+#[test]
+fn a_task_whose_time_is_in_round_brackets_is_at_its_time() {
+    let round = EVERY.map(|action| action.replace('[', "(").replace(']', ")"));
+    let Some((code, said)) = tenths(&round.each_ref().map(String::as_str)) else {
+        return;
+    };
+    assert!(said.contains("actions: 9, true at their time: 9"), "{said}");
+    assert_eq!(code, 0, "{said}");
+}
+
 #[test]
 fn minutes_without_the_tasks_of_the_end_fail_whatever_their_points_say() {
     let Some((code, said)) = tenths(&EVERY[..7]) else { return };

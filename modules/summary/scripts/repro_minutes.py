@@ -83,7 +83,7 @@ def judged(folder):
     kept, true, subjects = set(), 0, []
     for action in actions:
         subjects += named(WHAT, action)[:1]
-        time = re.search(r"\[(\d+):(\d\d)\]\.?\s*$", action)
+        time = re.search(r"[\[(](\d+):(\d\d)[\])]\.?\s*$", action)  # in round brackets too, as some models write it
         at = int(time[1]) * 60 + int(time[2]) if time else None
         found = [line for line in tasks if at is not None and abs(int(line["start"]) - at) <= 5
                  and set(named(WHAT, line["text"])) & set(named(WHAT, action))
