@@ -5,8 +5,14 @@
 //! transcription's, and the voices' (`voices/`, its own Cargo.lock, ADR-0023), which reaches HTTPS through
 //! this crate.
 
+use std::io::Read;
+use std::net::TcpListener;
 use std::path::Path;
 use std::process::Command;
+use std::thread;
+use std::time::Duration;
+
+use kitokey_transcription::online::asked;
 
 /// The module's programs: the folder of each one's Cargo.toml, under the module's.
 const PROGRAMS: [&str; 2] = [".", "voices"];
@@ -173,4 +179,20 @@ fn on_macos_the_tls_is_the_systems_with_the_systems_roots() {
     for given in [".provider(TlsProvider::NativeTls)", ".root_certs(RootCerts::PlatformVerifier)"] {
         assert!(mac.contains(given), "the Mac's TLS lacks {given}: {mac}");
     }
+}
+
+/// Each system's TLS, played with no network: up to 3.4, ureq's `native-tls-no-default` linked native-tls and compiled no
+/// connector, and every HTTPS request of the Mac's program ended by a panic.
+#[test]
+fn an_https_service_is_spoken_to_and_one_that_hangs_up_is_unreachable() {
+    let service = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("https://{}/v1", service.local_addr().unwrap());
+    let heard = thread::spawn(move || {
+        let mut first = [0];
+        service.accept().unwrap().0.read_exact(&mut first).map(|()| first[0])
+    });
+    let refused = asked(&address, "the service", None, "text/plain", b"a body", Duration::from_secs(5)).unwrap_err();
+    assert_eq!(refused.code, Some("provider.unreachable"));
+    // 22: a TLS handshake was begun.
+    assert_eq!(heard.join().unwrap().unwrap(), 22);
 }
