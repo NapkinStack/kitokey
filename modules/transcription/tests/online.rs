@@ -619,11 +619,12 @@ fn a_test_that_fails_says_its_cause_on_the_output_s_last_line() {
         (429, "{}", "provider.too_many"),
         (500, "{}", "provider.down"),
         (503, "{}", "provider.down"),
-        // Asked again, it would refuse again; a request that came too late may pass.
+        // Asked again, it would refuse again; a request that came too late, or too early, may pass.
         (405, "{}", "provider.refused_request"),
         (407, "{}", "provider.refused_request"),
         (408, "{}", "provider.failed"),
         (409, "{}", "provider.refused_request"),
+        (425, "{}", "provider.failed"),
         (413, "{}", "provider.refused_request"),
         (418, "{}", "provider.refused_request"),
         (428, "{}", "provider.refused_request"),
