@@ -1261,6 +1261,19 @@ def test_recording_v1_shows_a_track_left_as_wav_kept_later_in_lines_of_its_own()
     section = page.split("## Keeping later", 1)[1].split("\n## ", 1)[0]
     assert "`kitokey-capture keep <sessions-folder>`" in section
     assert "for that run" in page.split("**The tracks final**", 1)[1].split("\n\n", 1)[0]
+    # What a consumer leans on while it runs, once it is stopped, and beside another: its lines wrap where they may.
+    said = " ".join(section.split())
+    assert "the track's WAV, its FLAC, or both, never neither, each whole" in said
+    assert "removes the `.flac.part` being written, and ends well, with no `kept` for the track it leaves" in said
+    assert "**One program at a time on a session**, `record` at its end included" in said
+    # `both` is not always a FLAC equal to its WAV: the WAV is the track, on the page and in the schema.
+    assert "or a FLAC found there, not read back equal to it, no other made: the WAV is the track" in said
+    assert "The WAV is the track" in kept[0]["properties"]["as"]["description"]
+    audio = " ".join((CONTRACTS / "session-audio/v3/README.md").read_text().split())
+    assert (
+        "- **Later**: a track still WAV after that run may be kept as FLAC by another, `recording/v1`'s `keep`" in audio
+    )
+    assert "in the same order and under the same rules" in audio.split("- **Later**", 1)[1]
 
 
 def test_session_audio_v3_shows_a_meetings_own_models_its_schema_allows():
