@@ -129,7 +129,8 @@ def title_proposed(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(asks) is not None, 3)
         browser.execute_script("document.querySelector('dialog[open] .button.primary').click()")
         soon = wait_for(browser, lambda b: b.execute_script(button) == ["Titre à venir avec le compte rendu", "true"], 10)
-        check("accepted, the summary is written and the button says the title comes with it", soon and ran() == [bare], [browser.execute_script(button), ran()])
+        # The button says it before the program, started beside it, has written that it runs.
+        check("accepted, the summary is written and the button says the title comes with it", soon and wait_for(browser, lambda b: ran() == [bare], 5), [browser.execute_script(button), ran()])
         HELD.unlink()
         written = wait_for(browser, lambda b: b.execute_script(button) == ["Proposer un titre", None] and (meetings / bare / "minutes.md").is_file(), 15)
         check("written, the person's title is still theirs and the summary's is one press away", written and browser.execute_script(head) == "Appel Camille"
