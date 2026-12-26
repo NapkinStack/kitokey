@@ -1237,7 +1237,7 @@ def test_transcript_v1_tells_a_request_refused_from_a_service_that_failed():
     assert len(codes) == len(rows)
     # The statuses with no code of their own are refusals of the request, and trying again changes nothing.
     cause, does = codes["provider.refused_request"]
-    assert "HTTP 405 to 499, but 408 and 429" in cause
+    assert "HTTP 405 to 499, but 408, 425 and 429" in cause
     assert "model" in does and "this computer" in does and "again later" not in does
     # What failed is no refusal, and may pass later; the codes named before are said as they were.
     cause, does = codes["provider.failed"]
