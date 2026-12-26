@@ -22,36 +22,52 @@ func opened(_ what: String) {
     lines.append("open ended \(code) \(said.trimmingCharacters(in: .whitespacesAndNewlines))")
 }
 
-func show(_ file: URL) {
-    let parent = file.deletingLastPathComponent()
-    lines.append("saved in the folder asked: \(parent.standardizedFileURL.path == folder)")
-    do { try "x".write(to: file, atomically: false, encoding: .utf8); lines.append("written") } catch { lines.append("not written: \(error.localizedDescription)") }
-    lines.append("is_dir \(seen(parent.path)), folder listed \((try? FileManager.default.contentsOfDirectory(atPath: parent.path)) != nil)")
-    switch mode {
-    case "open": opened(parent.path)
-    case "openR": opened("-R\n" + file.path)
-    case "workspace": lines.append("NSWorkspace.open answered \(NSWorkspace.shared.open(parent))")
-    case "reveal": NSWorkspace.shared.activateFileViewerSelecting([file]); lines.append("asked")
-    default: lines.append("nothing asked")
-    }
+let kept = URL(fileURLWithPath: home + "/kept.bookmark")
+
+/// A meeting's folder under the one chosen, opened as « Open folder » does.
+func meeting(_ chosen: String, _ how: String) {
+    let folder = chosen + "/2026-12-26_10-00"
+    lines.append("is_dir \(seen(folder)), listed \((try? FileManager.default.contentsOfDirectory(atPath: folder)) != nil)")
+    opened(how + folder)
 }
 
 final class Delegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if mode == "own" { // a folder of the app's own container, as a meeting's
-            let own = home + "/own"
+        switch mode {
+        case "logs":
+            let logs = home + "/Library/Logs/Kitokey"
+            try? FileManager.default.createDirectory(atPath: logs, withIntermediateDirectories: true)
+            opened(logs)
+        case "own":
+            let own = home + "/own/2026-12-26_10-00"
             try? FileManager.default.createDirectory(atPath: own, withIntermediateDirectories: true)
             opened(own)
-        } else if mode == "link" {
-            opened("https://example.com/")
-        } else {
-            let panel = NSSavePanel()
+        case "link": opened("https://example.com/")
+        case "bundle": opened(Bundle.main.bundlePath + "/Contents/Resources/licences.html")
+        case "chosen":
+            let panel = NSOpenPanel()
+            panel.canChooseDirectories = true
+            panel.canChooseFiles = false
             panel.directoryURL = URL(fileURLWithPath: folder)
-            panel.nameFieldStringValue = "summary.md"
             NSApp.activate(ignoringOtherApps: true)
-            if panel.runModal() == .OK, let url = panel.url { show(url) } else { lines.append("the dialog gave nothing") }
+            if panel.runModal() == .OK, let url = panel.url {
+                lines.append("the folder asked: \(url.standardizedFileURL.path == folder)")
+                try? FileManager.default.createDirectory(atPath: url.path + "/2026-12-26_10-00", withIntermediateDirectories: true)
+                do {
+                    try url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil).write(to: kept)
+                    lines.append("bookmark kept")
+                } catch { lines.append("no bookmark: \(error.localizedDescription)") }
+                meeting(url.path, "")
+            } else { lines.append("the dialog gave nothing") }
+        case "again", "againR":
+            var stale = false
+            do {
+                let url = try URL(resolvingBookmarkData: Data(contentsOf: kept), options: [.withSecurityScope, .withoutUI, .withoutMounting], relativeTo: nil, bookmarkDataIsStale: &stale)
+                lines.append("stale \(stale), access \(url.startAccessingSecurityScopedResource())")
+                meeting(url.path, mode == "againR" ? "-R\n" : "")
+            } catch { lines.append("not resolved: \(error.localizedDescription)") }
+        default: meeting(folder, "") // no right at all: what a refusal looks like
         }
-        // Left alive a moment, as Kitokey is: a request to the Finder is not cut by the end of its asker.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { done() }
     }
 }

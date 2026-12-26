@@ -10,23 +10,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: probe-d282
+  group: probe-d282-opened
   cancel-in-progress: true
 
 jobs:
-  fix:
-    name: macOS — the fix's own tests
+  opened:
+    name: macOS — what Kitokey opens
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The folders and the programs started, on the Mac
-        working-directory: modules/shell
-        shell: bash
-        run: |
-          set -o pipefail
-          cargo test --locked --test folders --test background 2>&1 | tee "$RUNNER_TEMP/said.txt"
-          said=$(grep '^test ' "$RUNNER_TEMP/said.txt")
-          echo "::notice title=tests::${said//$'\n'/'%0A'}"
+      - name: Each thing opened, in the sandbox
+        run: bash .github/probe/run.sh "$HOME"
