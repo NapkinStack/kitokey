@@ -121,6 +121,7 @@ pub fn ics(program: &Path, folder: &Path, language: &str, input: &Input) -> Resu
 }
 
 fn exported(program: &Path, folder: &Path, args: &[&str], input: &Input) -> Result<(), String> {
+    let watch = crate::errors::Watch::of("kitokey-export", None);
     let mut child = crate::background::command(program)
         .arg(folder)
         .args(args)
@@ -128,6 +129,7 @@ fn exported(program: &Path, folder: &Path, args: &[&str], input: &Input) -> Resu
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
+        .inspect_err(|error| watch.not_started(error))
         .map_err(|error| format!("kitokey-export could not be started ({error})"))?;
     let given = serde_json::to_vec(input).map_err(|error| error.to_string())?;
     // Written, then closed: the end of its input is the end of the object.
@@ -147,6 +149,7 @@ fn exported(program: &Path, folder: &Path, args: &[&str], input: &Input) -> Resu
     let (mut out, mut err) = (String::new(), String::new());
     child.stdout.take().map(|mut stdout| stdout.read_to_string(&mut out));
     child.stderr.take().map(|mut stderr| stderr.read_to_string(&mut err));
+    let err = watch.read(err.as_bytes(), status);
     let last = out
         .lines()
         .last()

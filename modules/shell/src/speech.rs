@@ -3,6 +3,7 @@
 //! by macOS on the user's word. Where the program is not, nothing is offered.
 
 use std::{
+    io::Read,
     path::Path,
     process::Stdio,
     time::{Duration, Instant},
@@ -43,13 +44,21 @@ pub fn install(program: &Path, language: &str) -> Result<(), String> {
 
 /// The program run with `args`, its output once it ended well — or its own sentence.
 fn run(program: &Path, args: &[&str], within: Duration) -> Result<String, String> {
+    let watch = crate::errors::Watch::of("kitokey-speech", None);
     let mut child = crate::background::command(program)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
+        .inspect_err(|error| {
+            // Asked what it offers where it is not, as anywhere but on the Mac: an answer, no error.
+            if args[0] != "status" || error.kind() != std::io::ErrorKind::NotFound {
+                watch.not_started(error);
+            }
+        })
         .map_err(|error| format!("{} could not be started ({error})", program.display()))?;
+    let said = watch.follows(child.stderr.take());
     let given = Instant::now();
     let status = loop {
         match child.try_wait() {
@@ -62,18 +71,12 @@ fn run(program: &Path, args: &[&str], within: Duration) -> Result<String, String
             }
         }
     };
-    let read = |stream: Option<&mut dyn std::io::Read>| {
-        let mut text = String::new();
-        if let Some(stream) = stream {
-            let _ = stream.read_to_string(&mut text);
-        }
-        text
-    };
-    let out = read(child.stdout.as_mut().map(|out| out as &mut dyn std::io::Read));
+    let mut out = String::new();
+    child.stdout.take().map(|mut stdout| stdout.read_to_string(&mut out));
+    let err = watch.ended_saying(status, &said);
     if status.success() {
         return Ok(out);
     }
-    let err = read(child.stderr.as_mut().map(|err| err as &mut dyn std::io::Read));
     let said = err.lines().next().unwrap_or("it ended without saying why");
     Err(said.trim_start_matches("kitokey-speech: ").to_string())
 }

@@ -18,6 +18,8 @@ use std::{
 };
 use tracing::{error, info, warn};
 
+use crate::errors::Watch;
+
 /// How a transcript ended.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Made {
@@ -184,6 +186,7 @@ impl Transcription {
         };
         let started = Started {
             program: program.to_path_buf(),
+            model: model.clone(),
             args,
             key: key.map(str::to_string),
             trace,
@@ -202,6 +205,11 @@ impl Transcription {
         let making = making.clone();
         thread::spawn(move || {
             let _making = making.enter();
+            // Its end told to its watch: an error, unless Kitokey stopped it (D261).
+            let end = |heard: &Heard, status: Option<std::process::ExitStatus>| match status {
+                Some(status) if !halted.load(Ordering::SeqCst) => heard.watch.ended(status),
+                _ => heard.watch.stopped(),
+            };
             let (status, why) = loop {
                 // Asked, not waited on with the program held: `end` may need it meanwhile.
                 let status = loop {
@@ -214,6 +222,7 @@ impl Transcription {
                 // A second for what it wrote last to be read; then what was read is what it said.
                 let until = Instant::now() + Duration::from_secs(1);
                 let why = heard.said(until);
+                end(&heard, status);
                 let written = status.is_some_and(|status| status.success()) && transcript.is_file();
                 if written || !again {
                     break (status, why);
@@ -290,6 +299,8 @@ impl Transcription {
 /// How a transcript's program is started, kept to start it once more on the processor (D204).
 struct Started {
     program: PathBuf,
+    /// Who hears, as the log names it.
+    model: String,
     args: Vec<std::ffi::OsString>,
     key: Option<String>,
     trace: String,
@@ -297,6 +308,7 @@ struct Started {
 
 /// What a started program says: its last sentence on the error stream, and where it runs.
 struct Heard {
+    watch: Watch,
     last: Arc<Mutex<String>>,
     place: Arc<Mutex<Option<String>>>,
     errors_read: Receiver<()>,
@@ -329,20 +341,22 @@ impl Started {
         // A group of its own: ended, whatever it started ends with it.
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let watch = Watch::of("kitokey-transcription", Some(&self.model));
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
+            .inspect_err(|error| watch.not_started(error))
             .inspect_err(|error| error!(detail = %error, "shell.transcript_failed"))?;
         let (Some(output), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
             return Err(io::Error::other("the program that hears could not be listened to"));
         };
         let (last, place) = (Arc::new(Mutex::new(String::new())), Arc::new(Mutex::new(None)));
         let ((errors_done, errors_read), (output_done, output_read)) = (mpsc::channel(), mpsc::channel());
-        let kept = Arc::clone(&last);
+        let (kept, watched) = (Arc::clone(&last), watch.clone());
         thread::spawn(move || {
-            last_line(errors, &kept);
+            last_line(errors, &kept, &watched);
             let _ = errors_done.send(());
         });
         // Its output is read to its end, so that it never fills and holds the program up; where it
@@ -355,6 +369,7 @@ impl Started {
         Ok((
             child,
             Heard {
+                watch,
                 last,
                 place,
                 errors_read,
@@ -428,10 +443,14 @@ pub(crate) fn named(path: &Path) -> String {
     path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-/// Reads a stream to its end, keeping its last line that is not blank as it goes.
-pub(crate) fn last_line(stream: impl Read, kept: &Mutex<String>) {
+/// Reads a program's error stream to its end, keeping its last line that is not blank as it goes; those written
+/// for a report alone go to its watch.
+pub(crate) fn last_line(stream: impl Read, kept: &Mutex<String>, watch: &Watch) {
     for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
         let line = String::from_utf8_lossy(&line).trim().to_string();
+        if watch.hears(&line) {
+            continue;
+        }
         if let (false, Ok(mut kept)) = (line.is_empty(), kept.lock()) {
             *kept = line;
         }

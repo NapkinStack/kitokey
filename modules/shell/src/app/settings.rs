@@ -270,6 +270,8 @@ pub(crate) struct SettingsShown {
     /// Every window's look (D98).
     appearance: Appearance,
     unreadable: Option<Told>,
+    /// The last error seen (D261).
+    report: Option<errors::reports::Report>,
     /// What is left of the trial, said on a trial licence alone, read anew (D83).
     trial: Option<String>,
 }
@@ -371,7 +373,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         autostart,
         autostart_offered,
         destinations: settings.destinations.clone(),
-        version: VERSION,
+        version: kitokey_shell::VERSION,
         updates: if cfg!(windows) {
             Some("store")
         } else if cfg!(target_os = "linux") {
@@ -408,6 +410,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         log: settings.log,
         appearance: settings.appearance,
         unreadable,
+        report: errors::reports::kept().pop(),
         trial,
     })
 }
@@ -831,6 +834,7 @@ pub(crate) enum Judged {
 /// never among its arguments, which every user of the machine can read (`posting/v1`).
 pub(crate) fn judged(address: &str, name: &str) -> Judged {
     use std::io::Write as _;
+    let watch = Watch::of("kitokey-send", None);
     let started = kitokey_shell::background::command(program("kitokey-send", "KITOKEY_SEND"))
         .arg("--check")
         .stdin(std::process::Stdio::piped())
@@ -839,7 +843,10 @@ pub(crate) fn judged(address: &str, name: &str) -> Judged {
         .spawn();
     let mut child = match started {
         Ok(child) => child,
-        Err(error) => return Judged::Failed(format!("kitokey-send could not start ({error})")),
+        Err(error) => {
+            watch.not_started(&error);
+            return Judged::Failed(format!("kitokey-send could not start ({error})"));
+        }
     };
     let input = serde_json::json!({ "address": address, "name": name }).to_string();
     if let Some(mut stdin) = child.stdin.take() {
@@ -848,6 +855,7 @@ pub(crate) fn judged(address: &str, name: &str) -> Judged {
     let Ok(output) = child.wait_with_output() else {
         return Judged::Failed("kitokey-send could not be waited for".into());
     };
+    let said = watch.read(&output.stderr, output.status);
     let last = String::from_utf8_lossy(&output.stdout)
         .lines()
         .last()
@@ -858,12 +866,6 @@ pub(crate) fn judged(address: &str, name: &str) -> Judged {
         (Some("checked"), _) if output.status.success() => Judged::Checked,
         (Some("failed"), Some("address.refused")) => Judged::Refused,
         // Its sentence never holds the address (`posting/v1`): it may go to the log.
-        _ => Judged::Failed(
-            String::from_utf8_lossy(&output.stderr)
-                .lines()
-                .last()
-                .unwrap_or("kitokey-send said nothing")
-                .to_string(),
-        ),
+        _ => Judged::Failed(said.lines().last().unwrap_or("kitokey-send said nothing").to_string()),
     }
 }

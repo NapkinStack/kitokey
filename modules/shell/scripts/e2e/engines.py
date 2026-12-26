@@ -281,6 +281,8 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     left = [pid for pid in quitters if living(pid)]
     check("« Quitter » while kitokey-llm is still starting: the engine killed by its pid, said once, Kitokey gone within 1.5 s (#1493)",
           clicked and logged("shell.llm_killed") - kills == 1 and gone is not None and gone < 1.5, [clicked, logged("shell.llm_killed") - kills, gone, left])
+    run = (WORK / "state" / "kitokey" / "reports" / "running").read_text()
+    check("« Quitter »: this run says it leaves, no error said at the next start (D261)", clicked and not left and "leaves" in run.splitlines(), [clicked, left, run])
     for pid in left + ([int(read(deaf_pid))] if read(deaf_pid).strip().isdigit() else []):
         with contextlib.suppress(ProcessLookupError):
             os.kill(pid, signal.SIGKILL)

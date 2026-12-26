@@ -31,7 +31,7 @@ pub fn watch() {
         Ok(handler) => {
             std::mem::forget(handler);
             #[cfg(target_os = "macos")]
-            system::end_on_abort();
+            system::watch_aborts();
         }
         Err(why) => tracing::warn!(detail = %why, "fault.unwatched"),
     }
@@ -47,15 +47,21 @@ pub fn watch() {
 static SAID: AtomicBool = AtomicBool::new(false);
 
 fn on_fault(context: &CrashContext) -> CrashEventResult {
+    let (kind, code) = system::cause(context);
+    say(kind, code, || system::address(context, kind));
+    // Not handled: the system, or what watched before, ends the program as without this.
+    CrashEventResult::Handled(false)
+}
+
+/// Writes the line, once, its place at the address `at` finds.
+fn say(kind: &str, code: u64, at: impl FnOnce() -> Option<usize>) {
     if !SAID.swap(true, Relaxed) {
-        let (kind, code) = system::cause(context);
         let mut line = Line::new();
         line.text(b"\nkitokey-fault: 1 kind=");
         line.text(kind.as_bytes());
         line.text(b" code=");
         line.hex(code);
-        let address = system::address(context, kind);
-        let place = address.and_then(|address| system::module(address).map(|(name, base)| (name, address.wrapping_sub(base))));
+        let place = at().and_then(|address| system::module(address).map(|(name, base)| (name, address.wrapping_sub(base))));
         line.text(b" module=");
         match place {
             Some((name, offset)) => {
@@ -68,8 +74,6 @@ fn on_fault(context: &CrashContext) -> CrashEventResult {
         line.text(b"\n");
         system::write(line.as_bytes());
     }
-    // Not handled: the system, or what watched before, ends the program as without this.
-    CrashEventResult::Handled(false)
 }
 
 /// The module that holds an address of this program, and the address's offset in it.

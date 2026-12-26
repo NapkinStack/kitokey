@@ -67,14 +67,24 @@ def ends_on_sigterm(now: dt.datetime) -> None:
         except OSError:
             return {}
 
-    def ended_on_sigterm(what: str) -> list[int]:
-        """SIGTERM to this session's Kitokey; within two seconds, it and everything under it gone, its name released."""
+    # What this run leaves the next start to read (D261): that it leaves, its end is no error.
+    run = WORK / "state" / "kitokey" / "reports" / "running"
+
+    def ended_on_sigterm(what: str, deaf: list[int] | None = None) -> list[int]:
+        """SIGTERM to this session's Kitokey; within two seconds, it and everything under it gone, its name released.
+        `deaf`, the making it waits for: by then its own end is already known as asked for."""
         ours = instances()
         under = [pid for kitokey in ours for pid in descendants(kitokey)]
         before = {pid: state(pid) for pid in ours}
+        begun = run.read_text()
         sent = time.monotonic()
         for pid in ours:
             os.kill(pid, signal.SIGTERM)
+        if deaf:
+            said = wait_for(None, lambda _: "leaves" in run.read_text().splitlines(), 2)
+            waiting = [pid for pid in deaf if alive(pid)]
+            check(f"{what}: SIGTERM heard, Kitokey's end is known as asked for before it waits for the making: no error at its next start (D261)",
+                  begun.startswith("run ") and said and waiting != [], [begun[:20], said, waiting])
         gone = wait_for(None, lambda _: not any(alive(pid) for pid in ours + under) and not single_instance_held(), 2)
         check(f"{what}: SIGTERM ends Kitokey within 2 s, its processes with it, its single-instance name released (#961)",
               bool(ours) and gone,
@@ -113,7 +123,7 @@ def ends_on_sigterm(now: dt.datetime) -> None:
         if not running:
             return []
         pids = [int(held.read_text()), int(child.read_text())]
-        return ended_on_sigterm("a summary being made") + pids
+        return ended_on_sigterm("a summary being made", pids) + pids
 
     hold.touch()
     try:
@@ -142,7 +152,7 @@ def ends_on_sigterm(now: dt.datetime) -> None:
         if not running:
             return []
         pids = [int(held_h.read_text()), int(child_h.read_text())]
-        return ended_on_sigterm("a transcript being made") + pids
+        return ended_on_sigterm("a transcript being made", pids) + pids
 
     hold_h.touch()
     try:
