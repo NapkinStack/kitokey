@@ -12,13 +12,31 @@ pub(crate) fn minutes_asked(app: AppHandle, shell: State<'_, Shell>, name: Strin
 }
 
 /// The number of voices a person gave a meeting (ADR-0023, D200): kept, and the voices step started
-/// with it once its transcript is complete — the one running stopped first. Returns at once.
+/// with it once its transcript is complete — the one running stopped first. `here`, chosen with it (D254): on this
+/// computer for this meeting alone, or by Settings' service; none, whichever tells them already. `kept`: by that service,
+/// kept for a meeting (D250), its warning accepted for this one (`agreed`) or before. Returns at once.
 #[tauri::command]
-pub(crate) fn voices_given(app: AppHandle, shell: State<'_, Shell>, name: String, hint: u32) -> Result<(), Told> {
+pub(crate) fn voices_given(
+    app: AppHandle,
+    shell: State<'_, Shell>,
+    name: String,
+    hint: u32,
+    here: Option<bool>,
+    kept: Option<String>,
+    agreed: Option<bool>,
+) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
     let on = shell.settings().voices;
-    // Said while its transcript is made too: a gesture (D239).
-    voices_gesture(&shell, &folder);
+    if let Some(address) = kept {
+        voices_by_kept(&shell, &folder, &name, address, agreed == Some(true))?;
+    } else {
+        match here {
+            Some(true) => voices_kept_here(&shell, &folder),
+            Some(false) => voices_as_settings(&shell, &folder),
+            // Said while its transcript is made too: a gesture (D239).
+            None => voices_gesture(&shell, &folder),
+        }
+    }
     // Kept before the page is answered, the run on another number stopped: the page drawn again says it at once.
     shell
         .voices
@@ -117,21 +135,64 @@ fn voices_held(shell: &Shell) -> bool {
         || !shell.voices.running().is_empty()
 }
 
-/// A gesture made on the meeting, for the service chosen now and agreed to (D239): its voices may be told by it, once.
+/// A gesture made on the meeting, for the service that tells its voices now, agreed to (D239): it may, once.
 pub(crate) fn voices_gesture(shell: &Shell, folder: &Path) {
-    shell.voices.gesture(folder, telling::agreed(&shell.settings()));
+    shell.voices.chosen(telling::agreed(&shell.settings()));
+    let service = voices_online(shell, folder).map(|service| service.provider);
+    shell.voices.gesture(folder, service.as_deref());
 }
 
-/// The same for a transcript made again: its voices are told as Settings say again, even once said here (D239).
+/// The same for a transcript made again: its voices are told as Settings say again, whatever was said for it (D239).
 pub(crate) fn voices_as_settings(shell: &Shell, folder: &Path) {
-    shell.voices_told_here.lock().unwrap().remove(folder);
+    shell.voices_own.lock().unwrap().remove(folder);
     voices_gesture(shell, folder);
+}
+
+/// A meeting's voices told on this computer, whatever Settings chose; a service's run on it is stopped (D239).
+fn voices_kept_here(shell: &Shell, folder: &Path) {
+    shell.voices_own.lock().unwrap().insert(folder.to_path_buf(), telling::Own::Here);
+    shell.voices.withdrawn(folder);
+}
+
+/// A meeting's voices told by a service kept (D250), Settings unchanged; a run by another is stopped, and this is its
+/// gesture. Refused, nothing changed: a confidential meeting (D60), none kept there, its warning not accepted for it.
+fn voices_by_kept(shell: &Shell, folder: &Path, name: &str, address: String, agreed: bool) -> Result<(), Told> {
+    if confidential::marked(folder) {
+        return Err(shell.told(Failure::Unexpected, "a meeting said confidential is sent to no service"));
+    }
+    {
+        let _saving = shell.saving.lock().unwrap();
+        let mut settings = shell.read_or_told()?;
+        let mut kept = settings.meeting_services.iter();
+        let one = kept.find(|one| one.step == meeting_models::Step::Voices && one.address == address);
+        let known = one
+            .map(|one| one.agreed(name))
+            .ok_or_else(|| shell.told(Failure::Unexpected, "no such service is kept for the voices"))?;
+        if !known {
+            if !agreed {
+                return Err(shell.told(Failure::Unexpected, "the voices' service is not agreed to for this meeting"));
+            }
+            services_kept::agree(&mut settings.meeting_services, meeting_models::Step::Voices, &address, name);
+            shell.write_or_told(&settings)?;
+            *shell.settings.lock().unwrap() = settings;
+        }
+    }
+    shell
+        .voices_own
+        .lock()
+        .unwrap()
+        .insert(folder.to_path_buf(), telling::Own::Kept(address));
+    shell.voices.withdrawn(folder);
+    voices_gesture(shell, folder);
+    Ok(())
 }
 
 /// What a meeting's page says of the service that tells its voices (D239).
 #[derive(serde::Serialize)]
 pub(crate) struct VoicesService {
     host: String,
+    /// Its address, when it is one kept for a meeting (D250) and not Settings'.
+    kept: Option<String>,
     state: VoicesState,
     /// Why it did not, and what to do, when the program named a cause.
     said: Option<&'static str>,
@@ -150,6 +211,8 @@ enum VoicesState {
 pub(crate) fn voices_service(shell: &Shell, folder: &Path) -> Option<VoicesService> {
     let service = voices_online(shell, folder)?;
     let host = providers::host(&service.provider)?;
+    let own = shell.voices_own.lock().unwrap().get(folder).cloned();
+    let kept = Some(service.provider.clone()).filter(|address| own == Some(telling::Own::Kept(address.clone())));
     // Another service's failure is not this one's.
     let failed = shell.voices.failed(folder).filter(|failed| failed.host.as_ref() == Some(&host));
     let waits = telling::waits(folder, shell.settings().voices)
@@ -163,13 +226,13 @@ pub(crate) fn voices_service(shell: &Shell, folder: &Path) -> Option<VoicesServi
     let said = failed
         .and_then(|failed| failed.cause)
         .map(|cause| words::cause(cause, shell.language()));
-    Some(VoicesService { host, state, said })
+    Some(VoicesService { host, kept, state, said })
 }
 
 /// The service that tells a meeting's voices, its key not read: none once said to be told here.
 fn voices_online(shell: &Shell, folder: &Path) -> Option<telling::Service> {
-    let here = shell.voices_told_here.lock().unwrap().contains(folder);
-    (!here).then(|| telling::service(&shell.settings(), folder)).flatten()
+    let own = shell.voices_own.lock().unwrap().get(folder).cloned();
+    telling::service_of(&shell.settings(), folder, own.as_ref())
 }
 
 /// Whether a voices step can follow the transcript being made: a gesture made for a service, or the files here (#1795).
@@ -194,8 +257,7 @@ pub(crate) fn voices_again(app: AppHandle, shell: State<'_, Shell>, name: String
 #[tauri::command]
 pub(crate) fn voices_on_this_computer(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
-    shell.voices_told_here.lock().unwrap().insert(folder.clone());
-    shell.voices.withdrawn(&folder);
+    voices_kept_here(&shell, &folder);
     voices_after_written(&app, &folder);
     Ok(())
 }
