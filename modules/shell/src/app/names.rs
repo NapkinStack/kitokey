@@ -48,9 +48,9 @@ pub(crate) fn names_taken_up(app: &AppHandle) {
     });
 }
 
-/// What a search for names gives way to: a recording, a transcript or voices being made (`voices_held`) or on their way,
+/// What a search for names, and the tracks kept as FLAC (D278), give way to: a recording, a transcript or voices being made (`voices_held`) or on their way,
 /// a summary being written, in line, or about to be.
-fn names_held(shell: &Shell) -> bool {
+pub(crate) fn names_held(shell: &Shell) -> bool {
     voices_held(shell)
         || !shell.voices_coming.lock().unwrap().is_empty()
         || !shell.between.lock().unwrap().is_empty()
