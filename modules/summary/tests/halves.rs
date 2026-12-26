@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use common::{answering, logged, program, providing};
+use common::{answering, logged, program, providing, reading};
 use serde_json::{Value, json};
 
 /// A meeting of four lines whose last one ends at `end`, in seconds.
@@ -653,6 +653,179 @@ fn the_tasks_of_one_subject_are_written_together_over_the_whole_meeting() {
             "## Actions\n\n- Réserver la salle — Hugo [00:00]\n- Payer la salle — Léa [29:40]\n\
              - Tenir le budget — Léa [00:10]\n- Appeler l'assureur — Léa\n\n## Points clés"
         ),
+        "{written}"
+    );
+}
+
+/// A meeting of `lines` lines over `minutes`, each of some 200 bytes, one task a line: « Tâche n ».
+fn dense(minutes: f64, lines: usize) -> tempfile::TempDir {
+    let folder = tempfile::tempdir().unwrap();
+    let mut text = format!(
+        "{}\n",
+        json!({ "type": "header", "contract": "transcript/v1", "engine": "e", "model": "m", "language": "fr", "context": null })
+    );
+    let long = minutes * 60.0 / lines as f64;
+    for n in 0..lines {
+        let said = format!("Tâche {n}. {}", "à faire ".repeat(20));
+        let start = n as f64 * long;
+        let line = json!({ "type": "segment", "speaker": "me", "start": start, "end": start + long, "text": said });
+        text.push_str(&format!("{line}\n"));
+    }
+    fs::write(folder.path().join("transcript.jsonl"), text).unwrap();
+    folder
+}
+
+/// The lines of [`dense`] a request holds, and how many bytes its transcript takes there.
+fn held(asked: &str) -> (Vec<usize>, usize) {
+    let from = asked.find("Transcript:\n").expect("a transcript") + "Transcript:\n".len();
+    let said = asked[from..].lines().filter(|line| line.contains(" me: Tâche "));
+    let number = |line: &str| line.split("Tâche ").nth(1).unwrap().split('.').next().unwrap().parse().unwrap();
+    let lines: Vec<&str> = said.collect();
+    (
+        lines.iter().map(|line| number(line)).collect(),
+        lines.iter().map(|line| line.len() + 1).sum(),
+    )
+}
+
+/// A provider that reads what it is asked, as an engine does: of a part, one task for each line it holds, all under one
+/// subject; of a joining, one summary. An answer to a transcript longer than `most` bytes is cut at its limit.
+fn engine(most: usize) -> (String, Receiver<(String, String)>) {
+    reading(move |body| {
+        let body: Value = serde_json::from_str(body).unwrap();
+        let asked = asked(&body);
+        if !asked.contains("Transcript:\n") {
+            return ("200 OK", answering(&joined(), "stop"));
+        }
+        let (lines, bytes) = held(asked);
+        let tasks: Vec<String> = lines.iter().map(|n| format!("Faire {n}.")).collect();
+        let actions = if asked.contains("The actions are listed by subject") {
+            json!({ "title": "Actions", "subjects": [{ "subject": "Le projet", "tasks": tasks }] })
+        } else {
+            json!({ "title": "Actions", "content": format!("- {}", tasks.join("\n- ")) })
+        };
+        let part = json!({
+            "title": "Une partie",
+            "summary": { "title": "Résumé", "content": "Une partie." },
+            "actions": actions,
+            "key_points": { "title": "Points clés", "content": "- Le projet avance" },
+        });
+        ("200 OK", answering(&part.to_string(), if bytes > most { "length" } else { "stop" }))
+    })
+}
+
+/// Each transcript [`engine`] was sent: its lines, its bytes.
+fn transcripts(received: &Receiver<(String, String)>) -> Vec<(Vec<usize>, usize)> {
+    let requests = sent(received);
+    requests
+        .iter()
+        .map(asked)
+        .filter(|asked| asked.contains("Transcript:\n"))
+        .map(held)
+        .collect()
+}
+
+/// Each task of [`dense`]'s `lines` lines, once and in order.
+fn all_written(folder: &Path, lines: usize) {
+    let written = fs::read_to_string(folder.join("minutes.md")).unwrap();
+    let tasks: Vec<&str> = written.lines().filter(|line| line.starts_with("- Faire ")).collect();
+    let expected: Vec<String> = (0..lines).map(|n| format!("- Faire {n}.")).collect();
+    assert_eq!(tasks, expected);
+}
+
+/// What a part of a long meeting takes in its request, at most: half of what an answer may hold, at three bytes a token.
+const PART: usize = 6144;
+
+/// D276: whatever a long meeting holds, no answer has to say more than fits: each part is bounded by its text, not by its
+/// time alone; each line is asked once, in order, and every part's tasks are written, those of one subject together.
+#[test]
+fn a_long_meeting_s_parts_hold_no_more_text_than_an_answer_can_and_no_task_is_lost() {
+    for (minutes, lines) in [(37.0, 150), (37.0, 600), (31.0, 31), (180.0, 700)] {
+        let folder = dense(minutes, lines);
+        let (address, received) = engine(PART);
+        let output = run(folder.path(), &address, &[]);
+        assert!(
+            output.status.success(),
+            "{minutes} min, {lines} lines: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let heard = transcripts(&received);
+        assert!(
+            heard.iter().all(|(_, bytes)| *bytes <= PART),
+            "{minutes} min, {lines} lines: {heard:?}"
+        );
+        let asked: Vec<usize> = heard.iter().flat_map(|(lines, _)| lines.clone()).collect();
+        assert_eq!(asked, (0..lines).collect::<Vec<_>>(), "each line is asked once, in order");
+        all_written(folder.path(), lines);
+    }
+}
+
+/// D276: a meeting under half an hour is asked at once, as before; its answer cut, it is asked in parts, not the same
+/// again. A part cut is asked in smaller ones, down to a quarter: no line is left out.
+#[test]
+fn a_cut_answer_s_lines_are_asked_again_in_smaller_parts() {
+    for (minutes, lines, most, first) in [(20.0, 100, PART, 100), (37.0, 150, PART / 2, 30), (20.0, 100, PART / 4, 100)] {
+        let folder = dense(minutes, lines);
+        let (address, received) = engine(most);
+        let output = run(folder.path(), &address, &[]);
+        assert!(output.status.success(), "{most}: {}", String::from_utf8_lossy(&output.stderr));
+        let heard = transcripts(&received);
+        assert_eq!(heard[0].0.len(), first, "the first request: {:?}", heard[0]);
+        let whole: Vec<usize> = heard
+            .iter()
+            .filter(|(_, bytes)| *bytes <= most)
+            .flat_map(|(lines, _)| lines.clone())
+            .collect();
+        assert_eq!(
+            whole,
+            (0..lines).collect::<Vec<_>>(),
+            "each line is in one answer that was whole, in order"
+        );
+        let cut: Vec<_> = heard.iter().filter(|(_, bytes)| *bytes > most).collect();
+        assert!(
+            (1..cut.len()).all(|n| !cut[..n].contains(&cut[n])),
+            "a cut request is sent again as it was"
+        );
+        all_written(folder.path(), lines);
+    }
+}
+
+/// D276: a model that never ends is not asked for ever: the smallest part is asked once more, then the cut is said and
+/// the minutes that were there are kept.
+#[test]
+fn an_answer_cut_however_small_its_part_is_ends_in_the_failure_said() {
+    let folder = dense(37.0, 150);
+    fs::write(folder.path().join("minutes.md"), "before").unwrap();
+    let (address, received) = engine(0);
+    let output = run(folder.path(), &address, &[]);
+    assert_eq!(code(&output), "answer.cut_short");
+    let bytes: Vec<usize> = transcripts(&received).iter().map(|(_, bytes)| *bytes).collect();
+    assert_eq!(bytes.len(), 4, "{bytes:?}");
+    assert!(
+        bytes[0] <= PART && bytes[1] <= PART / 2 && bytes[2] <= PART / 4 && bytes[3] == bytes[2],
+        "{bytes:?}"
+    );
+    assert_eq!(fs::read_to_string(folder.path().join("minutes.md")).unwrap(), "before");
+}
+
+/// Said the same by two parts, a task is written once, as each other section's content is.
+#[test]
+fn a_line_two_parts_say_the_same_is_written_once() {
+    let folder = session(LONG, Some("fr"));
+    let part = |task: &str| {
+        json!({
+            "title": "Une partie",
+            "summary": { "title": "Résumé", "content": "Une partie." },
+            "actions": { "title": "Actions", "subjects": [{ "subject": "Salle", "tasks": ["Réserver la salle", task] }] },
+            "key_points": { "title": "Points clés", "content": "- 40 euros" },
+        })
+        .to_string()
+    };
+    let (address, _) = providing(whole(vec![part("Payer"), part("Ranger"), joined()]));
+    let output = run(folder.path(), &address, &[]);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
+    assert!(
+        written.contains("## Actions\n\n- Réserver la salle\n- Payer\n- Ranger\n\n"),
         "{written}"
     );
 }

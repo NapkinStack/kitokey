@@ -32,7 +32,7 @@ const ANSWER: usize = 16_384;
 /// How much an engine ([`Provider::is_engine`]) may answer, its thinking counted (D141): llama.cpp's server
 /// wrote a 30-min meeting's minutes in 1 328 and 1 467 tokens (2026-11-26); an answer that loops is
 /// cut in some 11 min on a laptop's iGPU, rather than 45 (S5 at 040f6abc, 2026-12-04).
-const SHAPED_ANSWER: usize = 4096;
+pub const SHAPED_ANSWER: usize = 4096;
 
 /// What Qwen asks of Qwen3 in thinking mode, `presence_penalty` against endless repetitions
 /// (huggingface.co/Qwen/Qwen3-8B, Best Practices, read 2026-12-04: « between 0 and 2 »; 1.5 is D141's

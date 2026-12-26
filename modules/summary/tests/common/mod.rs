@@ -51,7 +51,7 @@ pub const ONLINE: &str = r#"{"remote_model":"gpt-oss:120b","remote_host":"https:
 
 /// An Ollama that says this of the model it is asked about: that question and its version's are handed back too.
 pub fn ollama_showing(show: (&'static str, &'static str), answers: Vec<(&'static str, String)>) -> (String, Receiver<(String, String)>) {
-    playing(Some(OLLAMA), Some(show), answers)
+    playing(Some(OLLAMA), Some(show), in_turn(answers))
 }
 
 /// What Ollama answers when asked its version.
@@ -62,7 +62,21 @@ const SILENT: &str = "";
 
 /// `version`: what it answers to `GET /api/version`, without that taking a turn; None, 404 and not handed back.
 pub fn played(version: Option<&'static str>, answers: Vec<(&'static str, String)>) -> (String, Receiver<(String, String)>) {
-    playing(version, None, answers)
+    playing(version, None, in_turn(answers))
+}
+
+/// A provider that answers each request with what this makes of its body.
+pub fn reading(answer: impl FnMut(&str) -> (&'static str, String) + Send + 'static) -> (String, Receiver<(String, String)>) {
+    playing(None, None, answer)
+}
+
+/// These answers in turn, the last one again after them.
+fn in_turn(answers: Vec<(&'static str, String)>) -> impl FnMut(&str) -> (&'static str, String) + Send + 'static {
+    let mut turn = 0;
+    move |_| {
+        turn += 1;
+        answers[(turn - 1).min(answers.len() - 1)].clone()
+    }
 }
 
 /// `show`: what it answers to `POST /api/show`, without that taking a turn; None, a model of this computer and not
@@ -70,13 +84,13 @@ pub fn played(version: Option<&'static str>, answers: Vec<(&'static str, String)
 fn playing(
     version: Option<&'static str>,
     show: Option<(&'static str, &'static str)>,
-    answers: Vec<(&'static str, String)>,
+    mut answer: impl FnMut(&str) -> (&'static str, String) + Send + 'static,
 ) -> (String, Receiver<(String, String)>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}/v1", listener.local_addr().unwrap());
     let (sent, received) = mpsc::channel();
     thread::spawn(move || {
-        let (mut turn, mut held) = (0, Vec::new());
+        let mut held = Vec::new();
         loop {
             let Ok((stream, _)) = listener.accept() else { return };
             let mut reader = BufReader::new(stream);
@@ -106,8 +120,7 @@ fn playing(
                 let (status, body) = show.unwrap_or(("200 OK", HERE));
                 (status, body.to_string())
             } else {
-                turn += 1;
-                answers[(turn - 1).min(answers.len() - 1)].clone()
+                answer(&String::from_utf8_lossy(&asked))
             };
             if status == SILENT {
                 held.push(reader);

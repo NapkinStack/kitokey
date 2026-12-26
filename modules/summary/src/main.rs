@@ -26,10 +26,11 @@ use std::{
 };
 
 use kitokey_summary::{
-    JOINED, Made, Refused, Segment, Structure, TEST, format, half, half_of_two, in_language, joined, language_of, log, minutes_in, naming,
-    parts,
+    JOINED, Made, Refused, Segment, Structure, TEST, divided, format, half, half_of_two, in_language, joined, language_of, log, minutes_in,
+    naming, parts,
     provider::{Answer, Provider},
-    read_transcript, reported, request_joined, request_named, request_shaped, shape, shape_of_part, speakers, structure, write_minutes,
+    read_transcript, reported, request_joined, request_named, request_shaped, shape, shape_of_part, smaller, speakers, structure,
+    write_minutes,
 };
 use serde_json::json;
 use tracing::{error, info, warn};
@@ -163,13 +164,19 @@ const PATIENCE: Duration = Duration::from_secs(600);
 
 /// What `read` makes of the provider's answer. An answer that is not minutes is asked for once more — a model's form
 /// varies from one answer to the next (#366); so is, in that same once, an answer an engine cut short, a loop being a
-/// draw (D141); any other failure is not.
-fn answered<T>(provider: &Provider, key: Option<&str>, asked: &str, read: impl Fn(&Answer) -> Result<T, Refused>) -> Result<T, Refused> {
+/// draw (D141), unless what it was asked can be `divided` (D276); any other failure is not.
+fn answered<T>(
+    provider: &Provider,
+    key: Option<&str>,
+    asked: &str,
+    divided: bool,
+    read: impl Fn(&Answer) -> Result<T, Refused>,
+) -> Result<T, Refused> {
     let mut again = true;
     loop {
         let sent = Instant::now();
         let answer = match provider.ask(asked) {
-            Err(Refused(why, Some("answer.cut_short"))) if provider.is_engine() && std::mem::take(&mut again) => {
+            Err(Refused(why, Some("answer.cut_short"))) if provider.is_engine() && !divided && std::mem::take(&mut again) => {
                 info!(detail = %why, "summary.asked_again");
                 continue;
             }
@@ -243,12 +250,14 @@ fn propose(folder: &Path, address: &str, model: &str) -> Result<(), Refused> {
     }
     for asked in &requests {
         let provider = Provider::new(address, model, key.as_deref(), PATIENCE)?.shaped(asked.shape.clone());
-        let read =
-            answered(&provider, key.as_deref(), &asked.text, |answer| voices.read(&answer.text, asked)).map_err(|why| match why {
-                // The code that has it asked again; names are not minutes (summarising/v1).
-                Refused(why, Some("answer.not_minutes")) => Refused(why, Some("provider.failed")),
-                other => other,
-            })?;
+        let read = answered(&provider, key.as_deref(), &asked.text, false, |answer| {
+            voices.read(&answer.text, asked)
+        })
+        .map_err(|why| match why {
+            // The code that has it asked again; names are not minutes (summarising/v1).
+            Refused(why, Some("answer.not_minutes")) => Refused(why, Some("provider.failed")),
+            other => other,
+        })?;
         for (voice, name) in read {
             proposed.entry(voice).or_insert(name);
         }
@@ -304,23 +313,23 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
         // The language the header names, said to the model by its name (#1473); none, the request as before.
         in_language(asked, language.as_deref())
     };
-    // An engine's answer is bounded: a long meeting is asked in parts, then one summary of each two (#1437).
-    let parts = if provider.is_engine() {
-        parts(&segments, structure)
-    } else {
-        vec![&segments[..]]
+    // An engine's answer is bounded: a long meeting is asked in parts, then one summary of each two (#1437), and no part
+    // holds more text than an answer can (D276).
+    let parts: Vec<&[Segment]> = match provider.is_engine().then(|| parts(&segments, structure)) {
+        Some(parts) if parts.len() > 1 => parts.into_iter().flat_map(divided).collect(),
+        _ => vec![&segments[..]],
     };
+    let smaller = |part| smaller(part, structure).filter(|_| provider.is_engine());
     // A part's actions come by subject, to be put together over the whole meeting (D276).
     let schema = if parts.len() > 1 {
         shape_of_part(structure)
     } else {
         shape(structure)
     };
-    let requests: Vec<(&[Segment], String)> = parts.into_iter().map(|part| (part, asked_for(part, &schema))).collect();
-    let characters: usize = requests.iter().map(|(_, asked)| asked.chars().count()).sum();
-    let provider = provider.shaped(schema);
+    let characters: usize = parts.iter().map(|part| asked_for(part, &schema).chars().count()).sum();
     say_sending(&provider, characters)?;
-    info!(host = %provider.host(), model, key = key.is_some(), characters, parts = requests.len(), "summary.sending");
+    info!(host = %provider.host(), model, key = key.is_some(), characters, parts = parts.len(), "summary.sending");
+    let shaped = |schema: &str| Ok::<_, Refused>(Provider::new(address, model, key.as_deref(), PATIENCE)?.shaped(schema.into()));
     let finished = |answer: &str, usage: &serde_json::Value| {
         let cost = reported(&provider.host(), usage);
         let made = Made {
@@ -334,18 +343,38 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
         };
         Ok((minutes_in(answer, &made, structure)?, cost))
     };
-    let (written, cost, removed) = if let [(_, asked)] = &requests[..] {
-        let (written, cost) = answered(&provider, key.as_deref(), asked, |answer| finished(&answer.text, &answer.usage))?;
+    let mut left: std::collections::VecDeque<&[Segment]> = parts.into();
+    let mut once = None;
+    if left.len() == 1 {
+        let whole = smaller(&segments);
+        let asked = asked_for(&segments, &schema);
+        match answered(&shaped(&schema)?, key.as_deref(), &asked, whole.is_some(), |answer| {
+            finished(&answer.text, &answer.usage)
+        }) {
+            Err(Refused(_, Some("answer.cut_short"))) if whole.is_some() => left = whole.unwrap_or_default().into(),
+            done => once = Some(done?),
+        }
+    }
+    let (written, cost, removed) = if let Some((written, cost)) = once {
         (written, cost, 0)
     } else {
         let mut held = Vec::new();
-        for (part, asked) in &requests {
-            held.push(answered(&provider, key.as_deref(), asked, |answer| {
+        let schema = shape_of_part(structure);
+        let provider = shaped(&schema)?;
+        while let Some(part) = left.pop_front() {
+            let fewer = smaller(part);
+            match answered(&provider, key.as_deref(), &asked_for(part, &schema), fewer.is_some(), |answer| {
                 half(&answer.text, part, structure)
-            })?);
+            }) {
+                Err(Refused(why, Some("answer.cut_short"))) if fewer.is_some() => {
+                    info!(detail = %why, "summary.divided");
+                    fewer.into_iter().flatten().rev().for_each(|part| left.push_front(part));
+                }
+                done => held.push(done?),
+            }
         }
         let mut removed: usize = held.iter().map(|half| half.removed).sum();
-        let joining = Provider::new(address, model, key.as_deref(), PATIENCE)?.shaped(JOINED.into());
+        let joining = shaped(JOINED)?;
         // Neighbours, two by two, until two are left: what they hold is the meeting's, and its summary is written.
         while held.len() > 2 {
             let mut fewer = Vec::new();
@@ -356,7 +385,7 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
                     break;
                 };
                 let asked = request_joined(&first, &second, language.as_deref());
-                let both = answered(&joining, key.as_deref(), &asked, |answer| {
+                let both = answered(&joining, key.as_deref(), &asked, false, |answer| {
                     half_of_two(&first, &second, &answer.text, &segments, structure)
                 })?;
                 removed += both.removed;
@@ -365,7 +394,7 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
             held = fewer;
         }
         let asked = request_joined(&held[0], &held[1], language.as_deref());
-        let (written, cost) = answered(&joining, key.as_deref(), &asked, |answer| {
+        let (written, cost) = answered(&joining, key.as_deref(), &asked, false, |answer| {
             finished(&joined(&held[0], &held[1], &answer.text)?, &answer.usage)
         })?;
         (written, cost, removed)

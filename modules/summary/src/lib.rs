@@ -599,7 +599,7 @@ const SILENCE: f64 = 60.0;
 /// equal time, a line in the part it starts in — one may end a line later —, a part without a line left out. One, asked
 /// once. Only v4's sections and `general`'s: another structure's have no one summary to join.
 pub fn parts<'a>(segments: &'a [Segment], structure: Option<&Structure>) -> Vec<&'a [Segment]> {
-    if structure.is_some_and(|structure| structure.name != STRUCTURES[0].name) {
+    if !joins(structure) {
         return vec![segments];
     }
     // When each line starts, two said at once counted once and a silence for SILENCE at most.
@@ -624,6 +624,49 @@ pub fn parts<'a>(segments: &'a [Segment], structure: Option<&Structure>) -> Vec<
     }
     parts.push(&segments[from..]);
     parts
+}
+
+/// The most a part of a meeting takes in its request, in bytes, for its answer to fit in what an engine may write
+/// (D276): half of it holds every line of the part copied out, at three bytes a token — French is 3.1, a Chinese or
+/// Japanese character three —, the other half its thinking and the rest. Qwen3-4B copied 18 kB of a 37-min meeting into
+/// its actions, line after line, until it was cut (2026-12-26). The number is the answer's, no model's.
+const PART: usize = provider::SHAPED_ANSWER / 2 * 3;
+
+/// A part as those that each hold [`PART`] of text at most, in order, or one line longer than that.
+pub fn divided(part: &[Segment]) -> Vec<&[Segment]> {
+    divided_by(part, PART)
+}
+
+fn divided_by(part: &[Segment], most: usize) -> Vec<&[Segment]> {
+    let (mut parts, mut from, mut held) = (Vec::new(), 0, 0);
+    for (n, line) in part.iter().enumerate() {
+        let long = in_request(line);
+        if n > from && held + long > most {
+            parts.push(&part[from..n]);
+            (from, held) = (n, 0);
+        }
+        held += long;
+    }
+    parts.push(&part[from..]);
+    parts
+}
+
+/// The smaller parts to ask of one whose answer was cut (D276): of [`PART`], else of its half, else of its quarter,
+/// where a copy fits in each section. None from there, one line alone or a structure not joined: it is asked once more.
+pub fn smaller<'a>(part: &'a [Segment], structure: Option<&Structure>) -> Option<Vec<&'a [Segment]>> {
+    let held: usize = part.iter().map(in_request).sum();
+    let most = [PART, PART / 2, PART / 4].into_iter().find(|most| held > *most)?;
+    (joins(structure) && part.len() > 1).then(|| divided_by(part, most))
+}
+
+/// Whether a structure's sections are joined, part after part: v4's and `general`'s; another's have no one summary.
+fn joins(structure: Option<&Structure>) -> bool {
+    structure.is_none_or(|structure| structure.name == STRUCTURES[0].name)
+}
+
+/// What a line takes in a request, in bytes, its time and its speaker's side counted.
+fn in_request(line: &Segment) -> usize {
+    "[00:00] : \n".len() + line.speaker.len() + line.text.len()
 }
 
 /// The minutes of one half, accepted: each section's title as it is written, and its content.
@@ -687,7 +730,8 @@ pub fn half_of_two(
     Ok(both)
 }
 
-/// The actions of two halves, those of one subject together, where it was first said, and each line's subject. None when
+/// The actions of two halves, those of one subject together, where it was first said, and each line's subject; a line
+/// both say the same, once. None when
 /// a half's lines are not one for each task: they are written one half after the other then.
 fn by_subject(first: &Half, second: &Half) -> Option<(String, Vec<String>)> {
     let mut lines: Vec<(&String, &str)> = Vec::new();
@@ -704,6 +748,8 @@ fn by_subject(first: &Half, second: &Half) -> Option<(String, Vec<String>)> {
             order.push(subject);
         }
     }
+    let mut said = std::collections::HashSet::new();
+    lines.retain(|line| said.insert(*line));
     lines.sort_by_key(|(subject, _)| order.iter().position(|one| one == subject));
     let written = lines.iter().map(|(_, line)| *line).collect::<Vec<_>>().join("\n");
     Some((written, lines.into_iter().map(|(subject, _)| subject.clone()).collect()))
