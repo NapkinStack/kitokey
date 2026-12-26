@@ -629,8 +629,8 @@ pub fn parts<'a>(segments: &'a [Segment], structure: Option<&Structure>) -> Vec<
 }
 
 /// The most a part of a meeting takes in its request, in bytes, for its answer to fit in what an engine may write
-/// (D276): half of it holds every line of the part copied out, at three bytes a token — French is 3.1, a Chinese or
-/// Japanese character three —, the other half its thinking and the rest. Qwen3-4B copied 18 kB of a 37-min meeting into
+/// (D276): about half of it holds every line of the part copied out, at three bytes a token — French is 2.6 to 3.2, a
+/// Chinese or Japanese character three —, the rest its thinking. Qwen3-4B copied 18 kB of a 37-min meeting into
 /// its actions, line after line, until it was cut (2026-12-26). The number is the answer's, no model's.
 const PART: usize = provider::SHAPED_ANSWER / 2 * 3;
 
