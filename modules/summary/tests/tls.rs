@@ -3,8 +3,14 @@
 //! answered « no non-exempt encryption ». Neither rustls nor ring is linked into the program built for
 //! the Mac; Linux and Windows keep rustls, with ring alone.
 
+use std::io::Read;
+use std::net::TcpListener;
 use std::path::Path;
 use std::process::Command;
+use std::thread;
+use std::time::Duration;
+
+use kitokey_summary::provider::Provider;
 
 /// The crates linked into the program built for `target`, as `name` alone: the normal dependencies,
 /// as Cargo resolves them at the lock's versions. Not offline, as `tests/notices.rs` says why.
@@ -154,4 +160,21 @@ fn on_macos_the_tls_is_the_systems_with_the_systems_roots() {
     for given in [".provider(TlsProvider::NativeTls)", ".root_certs(RootCerts::PlatformVerifier)"] {
         assert!(mac.contains(given), "the Mac's TLS lacks {given}: {mac}");
     }
+}
+
+/// Each system's TLS, played with no network: up to 3.4, ureq's `native-tls-no-default` linked native-tls and compiled no
+/// connector, and every HTTPS request of the Mac's program ended by a panic.
+#[test]
+fn an_https_service_is_spoken_to_and_one_that_hangs_up_is_unreachable() {
+    let service = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("https://{}/v1", service.local_addr().unwrap());
+    let heard = thread::spawn(move || {
+        let mut first = [0];
+        service.accept().unwrap().0.read_exact(&mut first).map(|()| first[0])
+    });
+    let provider = Provider::new(&address, "a-model", Some("a-key"), Duration::from_secs(5)).unwrap();
+    let refused = provider.ask("the request").expect_err("no answer to read");
+    assert_eq!(refused.1, Some("provider.unreachable"));
+    // 22: a TLS handshake was begun.
+    assert_eq!(heard.join().unwrap().unwrap(), 22);
 }
