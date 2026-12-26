@@ -210,7 +210,9 @@ def left_tracks_kept(now: dt.datetime) -> None:
     folders = {name: WORK / f"left-{name}" / "2026-11-26_10-00" for name in ("kept", "recorded", "freed")}
     keeps, slow, runs, told = (WORK / name for name in ("keeps", "keep-slow", "keep-runs", "keep-told"))
     lines = lambda file: file.read_text().splitlines() if file.is_file() else []
-    settings = 'after = "nothing"\nreminder = false\n'
+    model = WORK / "left-model.bin"
+    model.write_bytes(b"\0" * 16)
+    settings = f'after = "nothing"\nreminder = false\nmodel = "{model}"\n'
 
     def left(folder: Path) -> None:
         """The example's meeting, its microphone's track a WAV of the same form and length, as a killed compressing leaves it."""
@@ -270,8 +272,10 @@ def left_tracks_kept(now: dt.datetime) -> None:
                   browser.execute_script("const a = document.querySelector('audio.track'); return a && [a.duration, a.currentTime, a.paused, a.error?.message]"))
             press(browser, "play")
             refused = asked(browser, "transcript_redo_own", {"name": folder.name})
-            again = wait_for(browser, lambda _: "Refait avec" in (folder / "transcript.jsonl").read_text(), 15)
-            check("its transcript is made again", kept and refused is None and again, [refused, (folder / "transcript.jsonl").read_text()])
+            # Its version before is set aside first: for a moment the file is absent.
+            heard = lambda: (folder / "transcript.jsonl").read_text() if (folder / "transcript.jsonl").is_file() else ""
+            again = wait_for(browser, lambda _: "Refait avec" in heard(), 15)
+            check("its transcript is made again", kept and refused is None and again, [refused, heard()])
             to = WORK / "left-exported.md"
             refused = asked(browser, "meeting_export", {"name": folder.name, "format": "md", "to": str(to)})
             check("its summary is exported", kept and refused is None and to.is_file(), refused)
