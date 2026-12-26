@@ -309,6 +309,9 @@ sending off by default.
 
 ## Later
 
+- D258, the stores' screenshots, put off by the decider on 2026-12-26: made once, after the last screen this cycle changes,
+  in cycle 22. Before them, no version is submitted for sale and none is given the error reports' address (D258's third
+  criterion). The picture Apple's review asks for with a purchase is D139's, not one of these.
 - What D287 ranks and the decider does not take at once; what D249 proposes.
 - The error reports' sending off by default, in a later version: wanted by the decider (2026-12-24), no date.
 - The verifiers' mutants played on the forge's machines rather than on the workstation.
