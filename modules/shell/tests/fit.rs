@@ -94,6 +94,7 @@ fn a_first_summary_too_large_for_the_memory_does_not_start_by_itself() {
     written(&"Bonjour. ".repeat(9000));
     assert!(held(llm::MARKER, EIGHT), "a long meeting, 8 GB");
     assert!(!held(llm::MARKER, 16 << 30), "the same, 16 GB");
+    assert!(!held(llm::MARKER, 10_400_000_000), "the same, held with its context at 8 bits");
     assert!(!held("https://api.mistral.ai/v1", EIGHT), "a service writes it");
     assert!(
         !llm::held_back(&folder, (llm::MARKER, "mine.gguf"), EIGHT),
