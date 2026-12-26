@@ -202,6 +202,35 @@
       ]
     },
     {
+      "description": "Printed by `keep`, never by a recording: what a track left as WAV is kept as now.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "kept"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "as": {
+          "description": "flac: its FLAC alone. wav: its WAV alone, no FLAC could be made of it. both: its whole FLAC, and its WAV that could not be removed.",
+          "enum": [
+            "flac",
+            "wav",
+            "both"
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "folder",
+        "source",
+        "as"
+      ]
+    },
+    {
       "description": "An event this version does not name: a consumer ignores it.",
       "type": "object",
       "properties": {
@@ -218,7 +247,8 @@
               "device",
               "microphone_gone",
               "microphone",
-              "microphone_back"
+              "microphone_back",
+              "kept"
             ]
           }
         }

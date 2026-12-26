@@ -1,12 +1,13 @@
 # recording — version 1
 
-What the program that records says while it records — or while it only listens, before one —, and
-how it is told to stop: one line of text per event, for whoever started it.
+What the program that records says while it records — or while it only listens, before one, or keeps
+later what one left as WAV —, and how it is told to stop: one line of text per event, for whoever started it.
 
 ```mermaid
 flowchart LR
     S["shell — or a script,<br/>a terminal"]:::consumer -->|"starts: kitokey-capture record <sessions-folder>, with --microphone <name>, or with --as v1"| C["capture"]:::producer
     S -->|"asks: kitokey-capture microphones · listen, with --microphone <name>"| C
+    S -->|"later, at rest: kitokey-capture keep <sessions-folder>"| C
     C -->|"its output: one JSON object per line"| S
     S -->|"its input: the line stop"| C
     S -.->|"its environment: KITOKEY_TRACE, its log's id"| C
@@ -45,6 +46,7 @@ order of the events, and what each means, are said here and nowhere else.
 | `device` | `source`; `device`: the name the system gives the device, or `null` | This source is now recorded from another device: the user chose another default, or the one recorded was taken away and the system named another — or, for `others`, a call plays on an output other than the default, or left it for the default (cycle 04, D41) — or, for `me`, a call holds a microphone other than the one recorded, or no longer does (cycle 05, D66). Its track goes on, in the form it opened with (`session-audio`). `null`: the system names no device for it, or the call let go of it, and nothing comes from it before a `device` names one. Said at each change, after `started` and before `stopped`; of a source said `unavailable`, as *A microphone that waits* says, below. While listening, as *Listening* says, with `headset` — optional: `true` when `me`'s device is a Bluetooth headset's microphone, `false` when it is not; absent, not known. `headset`: never said by a recording |
 | `stopped` | `folder`; `seconds`: the recording's length, a number | The session's files are whole and `session.json` says `stopped`. **Last**, and only when the recording was stopped as below |
 | `microphone` | `name`: what the start takes; `description`: as a person reads it | One microphone of what `microphones` lists (*A microphone named*, below). Never said by a recording |
+| `kept` | `folder`: a session's folder, a path; `source`; `as`: `flac`, `wav` or `both` | What `keep` has done with one track left as WAV (*Keeping later*, below). Never said by a recording |
 
 **Stopping**: the line `stop` on the program's input, an interrupt or a termination signal.
 All three end the same way: `stopped`, then the program ends well. Closing a recording's input
@@ -52,8 +54,9 @@ stops nothing; closing `listen`'s stops it (*Listening*).
 
 **The tracks final**: in a session of `session-audio/v3`, between `stopped` and its end, the program
 keeps each track as FLAC in place of its WAV, as that version says (cycle 09, D87). **Its end, well — a
-success —, tells that the session's tracks are final**: each is the file or files it stays — its FLAC,
-its WAV, or both, as that version allows. No event is added after `stopped`, which stays the last line.
+success —, tells that the session's tracks are final** for that run: each is the file or files it leaves — its
+FLAC, its WAV, or both, as that version allows —, and only `keep`, when someone starts it, may later take a WAV
+left there to its FLAC, the same samples (*Keeping later*). No event is added after `stopped`, which stays the last line.
 
 - **A track not compressed is no failure**: a FLAC that cannot be written whole — a disk full — or whose
   samples decode other than the WAV's leaves that track's WAV, its `.flac.part` removed, said in the
@@ -161,6 +164,33 @@ session's folder, no file anywhere; only its log, as any run (*Its log*).
 - **Never during a recording.** Whoever starts it does not while one runs: it is no part of one, and the
   local side a recording opens passively would gain an active stream beside it.
 
+## Keeping later
+
+Cycle 21, D270; additive: a consumer that never asks it sees no change.
+
+`kitokey-capture keep <sessions-folder>` — the folder `record` is given — takes up the tracks a recording left
+as WAV, its compressing stopped, killed or failed, and keeps each as FLAC as `record` does at its end: in
+`session-audio/v3`'s order, every sample read back equal before the WAV goes. It opens no device.
+
+- **What it takes**: in each session of `session-audio/v3` whose `session.json` says `stopped`, each track that
+  has a WAV, whether alone, beside a `.flac.part` or beside its FLAC. **Nothing else is touched**: a session of
+  an earlier version, one still recording or ended by a crash, one whose `session.json` does not read.
+- **What a reader sees while it runs**: what it sees after `stopped` — the track's WAV, its FLAC, or both, never
+  neither, each whole —, and it opens them by the same rule. A reader need not know that `keep` runs.
+- **What it says**: one `kept` for each track it is done with, and nothing else. `as` is what the folder then
+  holds: `flac`, its FLAC alone; `wav`, its WAV alone, for no FLAC could be written whole or read back equal;
+  `both`, its FLAC and the WAV the system would not remove, as Windows refuses one a player holds open. Neither of
+  the last two is a failure, nor a loss: the log says why, and the next `keep` tries again. No line: nothing was left.
+- **One program at a time on a session**, `record` at its end included: the second leaves that session as it is,
+  saying no `kept` of it, for a later `keep`, and goes on.
+- **Stopping**: the line `stop`, an interrupt, a termination signal, or its input closed, as `listen`. It
+  begins nothing more, removes the `.flac.part` being written, and ends well, with no `kept` for the track it
+  leaves; what is left is taken up by the next `keep`. Killed, each track is there whole all the same.
+- **Its end is told by its exit status alone**: a success, it went through the folder or stopped as asked; a
+  failure — the folder could not be read, or a wrong use —, said in one sentence on its error stream.
+- **Whoever deletes a session, or its audio, stops it first and waits for its end**: a FLAC could otherwise be put
+  in place after the files to delete were listed. **When to run it is its consumer's to choose**; a recording may start while it runs.
+
 ## What it never does
 
 - It never says anything of what was said: a `level` is how loud, not what — it was added for
@@ -266,6 +296,17 @@ Valid — a headset's microphone named, gone, then back with no call on it:
 {"event":"device","source":"me","device":"Digital Microphone"}
 {"event":"microphone_back"}
 {"event":"device","source":"me","device":null}
+```
+
+Valid — what `keep` prints: a meeting made small, then one whose second track found no room, then one whose WAV a
+player held open:
+
+```text
+{"event":"kept","folder":"<sessions-folder>/2026-10-13_14-05","source":"me","as":"flac"}
+{"event":"kept","folder":"<sessions-folder>/2026-10-13_14-05","source":"others","as":"flac"}
+{"event":"kept","folder":"<sessions-folder>/2026-10-14_09-30","source":"me","as":"flac"}
+{"event":"kept","folder":"<sessions-folder>/2026-10-14_09-30","source":"others","as":"wav"}
+{"event":"kept","folder":"<sessions-folder>/2026-10-15_16-00","source":"others","as":"both"}
 ```
 
 Valid — listening, the microphone and the meeting's sound heard, then stopped by the line `stop`:
