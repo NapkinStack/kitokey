@@ -6,9 +6,9 @@ product does on macOS today. Limits, as App Store Connect counts them: name and 
 text 170, description 4000, keywords 100, notes for App Review 4000; `modules/install/scripts/test.sh` checks each,
 in bytes, which is stricter for the French accents.
 
-Not said yet, on purpose: the Mac App Store's trial ([PDR-0010](../pdr/0010-on-macos-a-14-day-trial-through-the-mac-app-store.md))
-is D139's, deferred while testers do not buy (cycle 19). Its paragraph, and the notes' word on the two in-app
-purchases (App Review 2.1 (b)), are added with it, before the paid release.
+The trial and the purchase are [PDR-0010](../pdr/0010-on-macos-a-14-day-trial-through-the-mac-app-store.md)'s (D139): two
+non-consumable in-app purchases, sent to App Review with the first version that sells them. The price is Apple's to
+show, in each country's currency: no text here says it.
 
 Not submitted before D221 is merged: the notes below describe its first start, amended by the decider on
 2026-12-19 for App Review 4.2.3 (ii) — the first screen says the total size, and nothing is downloaded before its
@@ -52,6 +52,10 @@ What it downloads: at first start, Kitokey says the size of its models — the s
 summary model (2.5, 7.0 or 14.4 GB, the one for your Mac's memory) and the voices' model (34 MB) — and downloads them when you click « Download ».
 Choose a service instead, and neither the speech nor the summary model is needed.
 
+Try Kitokey free for 14 days: record all your meetings, with nothing left out. After that, one purchase keeps
+you recording, and it is not a subscription. If you don't buy, new recordings stop, and your meetings stay
+yours to read, play and export.
+
 Features:
 - Records your microphone and your Mac's sound, in any call application
 - No bot in the call, no account
@@ -89,6 +93,11 @@ Ce qu'il télécharge : au premier démarrage, Kitokey dit la taille de ses mod�
 cliquez sur « Télécharger ». Choisissez plutôt un service, et ni le modèle de parole ni celui de rédaction
 n'est nécessaire.
 
+Essayez Kitokey gratuitement pendant 14 jours : enregistrez toutes vos réunions, sans rien en moins.
+Ensuite, un seul achat, sans abonnement, pour continuer à enregistrer. Sans achat, les nouveaux
+enregistrements s'arrêtent, et vos réunions restent à vous : vous pouvez toujours les lire, les écouter et
+les exporter.
+
 Fonctionnalités :
 - Enregistre votre micro et le son de votre Mac, dans toute application d'appel
 - Pas de robot dans l'appel, pas de compte
@@ -104,6 +113,12 @@ Fonctionnalités :
 
 Kitokey records a meeting from its window (« Record ») or its menu bar item (« Start recording »), then « Stop
 recording ». No account and no sign-in: there is no demo account to give.
+
+In-app purchases (2.1 (b), 3.1.1). Two non-consumables: « 14-day Trial », free, and the full unlock. The app opens on a
+page that says the trial's length, what stops when it ends and the unlock's price, before the trial can start, with
+« Start the trial », « Buy Kitokey » and « Restore Purchases ». « Later » closes it; clicking « Record » brings it
+back. During the trial, both « Buy Kitokey » and « Restore Purchases » are in Settings, General. 14 days after the trial
+was started, no new recording starts and both are shown in the window; every meeting still opens, plays and exports.
 
 Models downloaded after installation (2.4.5 (iv), 4.2.3 (ii)). Kitokey transcribes and writes minutes with
 machine-learning models run on the Mac. They are data files read by the code you review — the speech model
