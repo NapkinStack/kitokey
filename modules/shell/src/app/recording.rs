@@ -286,6 +286,7 @@ pub(crate) fn start_recording(app: &AppHandle, owner: licence::Owner) {
     sound_check_stopped(app);
     if let Err(error) = sessions::writable(&sessions) {
         tracing::error!(detail = %error, "shell.sessions_refused");
+        errors::steps::failed("meetings.unwritable", &error.to_string(), None);
         return tell(
             app,
             &words::trouble(&Trouble::NoFolder(sessions.display().to_string()), shell.language()),
