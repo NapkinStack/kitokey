@@ -1,0 +1,121 @@
+// What Kitokey asks of the Mac App Store, by StoreKit 2 (D139, PDR-0010, ADR-0022): what this Apple Account owns, the
+// two products as Apple says them, a purchase, a restore. It judges nothing: the fourteen days are src/licence.rs's.
+import Foundation
+import StoreKit
+
+/// What the account owns of Kitokey.
+enum Owned: Equatable, Sendable {
+    case unlock
+    /// The trial, since the date Apple gives its purchase.
+    case trial(Date)
+    case nothing
+}
+
+enum Bought: Equatable, Sendable {
+    case bought, cancelled
+    /// Waits for someone's approval (Ask to Buy): Apple says it later.
+    case pending
+}
+
+enum StoreFailure: Error, Equatable {
+    /// Nothing within the time given.
+    case noAnswer
+    /// Not told apart from a store that cannot be read: never « nothing owned ».
+    case unread
+    /// The store lists no such product.
+    case noProduct
+}
+
+enum Store {
+    static let trial = "com.napkinstack.kitokey.trial14"
+    static let unlock = "com.napkinstack.kitokey.unlock"
+
+    /// A recording waits on a reading: src/licence.rs's five seconds.
+    static let reading: TimeInterval = 5
+    /// A restore signs in with Apple: a person types. Outside the store, it never answers.
+    static let restoring: TimeInterval = 120
+
+    /// What is owned, a refund counted as nothing. An application not from the store is answered « nothing », without an
+    /// error: its own transaction, read first, tells the two apart (seen on GitHub's Mac, 2026-12-26).
+    static func owned(within seconds: TimeInterval = reading) async throws -> Owned {
+        try await answered(within: seconds) {
+            guard case .verified = try await AppTransaction.shared else { throw StoreFailure.unread }
+            var found = Owned.nothing
+            var unread = false
+            for await entitled in Transaction.currentEntitlements {
+                switch entitled {
+                case .verified(let one) where one.productID == unlock: return .unlock
+                case .verified(let one) where one.productID == trial: found = .trial(one.purchaseDate)
+                case .verified: break
+                case .unverified: unread = true
+                }
+            }
+            if found == .nothing && unread { throw StoreFailure.unread }
+            return found
+        }
+    }
+
+    /// A product's price, as Apple writes it for this account's country.
+    static func price(of id: String, within seconds: TimeInterval = reading) async throws -> String {
+        try await answered(within: seconds) { try await product(id).displayPrice }
+    }
+
+    /// Asks Apple for the purchase, its dialog shown: no limit once shown, a person reads it.
+    static func buy(_ id: String, within seconds: TimeInterval = reading) async throws -> Bought {
+        let product = try await answered(within: seconds) { try await product(id) }
+        switch try await product.purchase() {
+        case .success(.verified(let one)):
+            await one.finish()
+            return .bought
+        case .success(.unverified): throw StoreFailure.unread
+        case .userCancelled: return .cancelled
+        case .pending: return .pending
+        @unknown default: throw StoreFailure.unread
+        }
+    }
+
+    /// Asked by « Restore » alone: Apple may ask for the account's password.
+    static func restore(within seconds: TimeInterval = restoring) async throws -> Owned {
+        try await answered(within: seconds) { try await AppStore.sync() }
+        return try await owned()
+    }
+
+    private static func product(_ id: String) async throws -> Product {
+        guard let one = try await Product.products(for: [id]).first else { throw StoreFailure.noProduct }
+        return one
+    }
+
+    /// `body`'s answer, or `noAnswer` once the time is up. Never a task group: it waits for a call that never ends.
+    static func answered<Answer: Sendable>(
+        within seconds: TimeInterval, _ body: @escaping @Sendable () async throws -> Answer
+    ) async throws -> Answer {
+        let first = First()
+        return try await withCheckedThrowingContinuation { waiting in
+            let asked = Task.detached {
+                let answer: Result<Answer, Error>
+                do { answer = .success(try await body()) } catch { answer = .failure(error) }
+                if first.taken() { waiting.resume(with: answer) }
+            }
+            Task.detached {
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                if first.taken() {
+                    asked.cancel()
+                    waiting.resume(throwing: StoreFailure.noAnswer)
+                }
+            }
+        }
+    }
+}
+
+/// True for the first who asks.
+private final class First: @unchecked Sendable {
+    private let lock = NSLock()
+    private var gone = false
+
+    func taken() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        defer { gone = true }
+        return !gone
+    }
+}

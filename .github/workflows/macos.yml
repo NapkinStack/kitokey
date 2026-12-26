@@ -141,6 +141,13 @@ jobs:
           [ "$played" = "$files" ] ||
             { echo "::error::$played of the $files files of errors were played"; exit 1; }
 
+      # D139's first criterion: the Swift file that talks to the Mac App Store, against StoreKit's test
+      # configuration, in a host application. Where the shell changed or on demand.
+      - name: The Mac App Store's trial and purchase, against StoreKit's test session
+        if: ${{ !cancelled() && contains(steps.touched.outputs.modules, 'shell') }}
+        timeout-minutes: 10
+        run: bash modules/shell/scripts/mac-store.sh
+
   # D42's second criterion: Apple's SpeechAnalyzer through kitokey-speech, heard on a French
   # sentence `say` speaks. A runner that offers no SpeechTranscriber or no French voice says it was
   # not run — as a warning, never as a pass of the criterion (ADR-0012). It runs where `check`
