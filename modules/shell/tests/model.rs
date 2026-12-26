@@ -11,7 +11,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use kitokey_shell::model::{self, Published};
+use kitokey_shell::{
+    model::{self, Published},
+    registry,
+};
 use sha2::{Digest, Sha256};
 
 /// How the played server answers.
@@ -456,4 +459,16 @@ fn a_slow_host_is_never_cut_for_the_time_the_whole_file_takes() {
         "the file came in less than twice the silence allowed: nothing is proven"
     );
     assert_eq!(fs::read(&to).unwrap(), file());
+}
+
+/// A model as Kitokey ships it, the smallest, over the internet and the TLS the program links (D280): no other test
+/// leaves this computer.
+#[test]
+#[ignore = "reaches the internet: CI asks for it by name, on Linux and on Windows"]
+fn a_shipped_model_is_downloaded_over_https() {
+    let model = registry::shipped().voices.segmentation;
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join(model::file(&model));
+    model::fetch(&model, model.address, &to, &mut |_| {}).unwrap();
+    assert_eq!(fs::metadata(&to).unwrap().len(), model.bytes);
 }

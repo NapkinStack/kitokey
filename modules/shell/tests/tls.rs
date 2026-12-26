@@ -1,7 +1,7 @@
 //! On macOS, HTTPS through the system's TLS (D140, the decider on 2026-12-19): Security.framework, by
 //! ureq's native-tls, and the system's trusted roots, so that the Mac App Store's export compliance is
 //! answered « no non-exempt encryption ». Neither rustls nor ring is linked into the program built for
-//! the Mac; Linux and Windows keep rustls.
+//! the Mac; Linux and Windows keep rustls, with aws-lc-rs alone, the provider rustls and ureq maintain (D280).
 
 use std::path::Path;
 use std::process::Command;
@@ -27,7 +27,10 @@ fn linked(target: &str) -> Vec<String> {
 #[test]
 fn on_macos_the_program_links_the_system_tls_and_neither_rustls_nor_ring() {
     let mac = linked("aarch64-apple-darwin");
-    let own: Vec<_> = mac.iter().filter(|name| ["rustls", "ring"].contains(&name.as_str())).collect();
+    let own: Vec<_> = mac
+        .iter()
+        .filter(|name| ["rustls", "ring"].contains(&name.as_str()) || name.starts_with("aws-lc"))
+        .collect();
     assert!(own.is_empty(), "the Mac's program links its own TLS: {own:?}");
     assert!(
         mac.iter().any(|name| name == "native-tls") && mac.iter().any(|name| name == "security-framework"),
@@ -36,13 +39,18 @@ fn on_macos_the_program_links_the_system_tls_and_neither_rustls_nor_ring() {
 }
 
 #[test]
-fn on_linux_and_windows_the_program_keeps_rustls() {
+fn on_linux_and_windows_the_program_keeps_rustls_with_aws_lc_rs_alone() {
     for target in ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"] {
         let linked = linked(target);
         assert!(linked.iter().any(|name| name == "rustls"), "{target}: no rustls in {linked:?}");
         assert!(
             !linked.iter().any(|name| name == "native-tls"),
             "{target}: native-tls in {linked:?}"
+        );
+        // ureq 3.6 takes aws-lc-rs where 3.5 takes ring: a lock put back drifts there unseen (#1785).
+        assert!(
+            linked.iter().any(|name| name == "aws-lc-rs") && !linked.iter().any(|name| name == "ring"),
+            "{target}: rustls with another cryptography than aws-lc-rs alone in {linked:?}"
         );
     }
 }
