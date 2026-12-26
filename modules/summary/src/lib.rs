@@ -467,8 +467,16 @@ pub fn request_shaped(segments: &[Segment], context: Option<&str>, structure: Op
          the meeting said, once. What each section holds, under its key, in this order:\n"
     );
     asked.replace_range(from..to, &form);
+    if shape.contains(r#""subjects":"#) {
+        let alone = "In the actions, one action a line, a bullet each.";
+        let by_subject = "The actions are listed by subject: each \"subject\", what its tasks are about in a few words, comes \
+                          once, with all its \"tasks\", one action each, without a bullet; a meeting without a task has one \
+                          subject, whose one task says so.";
+        asked = asked.replacen(alone, by_subject, 1);
+    }
+    let from_sections = asked[from..].find("under its key, in this order:\n").expect("the form ends") + from;
     // The sections listed « 1. … » after it, each named by its key.
-    let mut at = from + form.len() - 1;
+    let mut at = from_sections;
     for (n, section) in sections.iter().enumerate() {
         let item = format!("\n{}. ", n + 1);
         at += asked[at..].find(&item).expect("the request lists each section") + item.len();
@@ -628,6 +636,8 @@ pub struct Half {
     sections: Vec<(String, String)>,
     /// How many times its answer held that were not written.
     pub removed: usize,
+    /// The subject of each line of its actions; none where the answer lists none.
+    subjects: Vec<String>,
 }
 
 /// A provider's answer to a half's request — or the reason it is not minutes.
@@ -657,8 +667,54 @@ pub fn half(answer: &str, segments: &[Segment], structure: Option<&Structure>) -
             (body[title.clone()].trim_end().to_string(), content.to_string())
         })
         .collect();
-    Ok(Half { sections, removed })
+    let subjects = match titled(without_thought(answer)) {
+        Ok((_, said)) if said.get("actions").is_some() => tasks_of(&said).into_iter().map(|(subject, _)| subject).collect(),
+        _ => Vec::new(),
+    };
+    Ok(Half {
+        sections,
+        removed,
+        subjects,
+    })
 }
+
+/// Two neighbours' minutes as one half, for the joining that follows: [`joined`], its subjects known.
+pub fn half_of_two(
+    first: &Half,
+    second: &Half,
+    answer: &str,
+    segments: &[Segment],
+    structure: Option<&Structure>,
+) -> Result<Half, Refused> {
+    let mut both = half(&joined(first, second, answer)?, segments, structure)?;
+    both.subjects = by_subject(first, second).map_or(Vec::new(), |(_, subjects)| subjects);
+    Ok(both)
+}
+
+/// The actions of two halves, those of one subject together, where it was first said, and each line's subject. None when
+/// a half's lines are not one for each task: they are written one half after the other then.
+fn by_subject(first: &Half, second: &Half) -> Option<(String, Vec<String>)> {
+    let mut lines: Vec<(&String, &str)> = Vec::new();
+    for half in [first, second] {
+        let written: Vec<&str> = half.sections.get(ACTIONS)?.1.lines().collect();
+        if written.is_empty() || written.len() != half.subjects.len() {
+            return None;
+        }
+        lines.extend(half.subjects.iter().zip(written));
+    }
+    let mut order: Vec<&String> = Vec::new();
+    for (subject, _) in &lines {
+        if !order.contains(subject) {
+            order.push(subject);
+        }
+    }
+    lines.sort_by_key(|(subject, _)| order.iter().position(|one| one == subject));
+    let written = lines.iter().map(|(_, line)| *line).collect::<Vec<_>>().join("\n");
+    Some((written, lines.into_iter().map(|(subject, _)| subject.clone()).collect()))
+}
+
+/// Where the actions are, of the sections a long meeting is asked in: v4's and `general`'s.
+const ACTIONS: usize = 1;
 
 /// What a provider is asked for the one summary of a meeting's two halves (#1437): measured on Qwen3-8B, its words
 /// are the trial's.
@@ -691,8 +747,10 @@ pub fn joined(first: &Half, second: &Half, answer: &str) -> Result<String, Refus
         return no_minutes("its JSON holds no summary");
     };
     let mut written = format!("# {title}\n\n{}\n\n{summary}\n\n", first.sections[0].0);
-    for ((named, one), (_, two)) in first.sections.iter().zip(&second.sections).skip(1) {
-        written.push_str(&format!("{named}\n\n{}\n\n", both(one, two)));
+    let actions = by_subject(first, second).map(|(actions, _)| actions);
+    for (n, ((named, one), (_, two))) in first.sections.iter().zip(&second.sections).enumerate().skip(1) {
+        let held = actions.clone().filter(|_| n == ACTIONS).unwrap_or_else(|| both(one, two));
+        written.push_str(&format!("{named}\n\n{held}\n\n"));
     }
     Ok(written)
 }
@@ -869,6 +927,20 @@ pub fn shape(structure: Option<&Structure>) -> String {
     )
 }
 
+/// The same for a part of a long meeting (D276): its actions listed by subject, for [`joined`] to put those of one
+/// subject together, whichever part they come from.
+pub fn shape_of_part(structure: Option<&Structure>) -> String {
+    let text = r#"{"type":"string","minLength":1}"#;
+    let content = format!(r#""content":{text}}},"required":["title","content"]"#);
+    let listed = format!(
+        r#""subjects":{{"type":"array","minItems":1,"items":{{"type":"object","properties":{{"subject":{text},"tasks":{{"type":"array","minItems":1,"items":{text}}}}},"required":["subject","tasks"],"additionalProperties":false}}}}}},"required":["title","subjects"]"#
+    );
+    let whole = shape(structure);
+    let at = whole.find(r#""actions":{"#).expect("the parts' structure has actions");
+    let (before, actions) = whole.split_at(at);
+    format!("{before}{}", actions.replacen(&content, &listed, 1))
+}
+
 fn no_minutes<T>(why: impl std::fmt::Display) -> Result<T, Refused> {
     refused("answer.not_minutes", format!("the provider's answer is not minutes: {why}"))
 }
@@ -905,15 +977,35 @@ fn in_sections<'a>(answer: &'a str, structure: Option<&Structure>) -> Result<std
     let mut written = format!("# {title}\n\n");
     for section in structure.unwrap_or(&STRUCTURES[0]).sections {
         let part = &said.get(section.id);
-        let (Some(named), Some(content)) = (
-            part.and_then(|part| part["title"].as_str()),
-            part.and_then(|part| part["content"].as_str()),
-        ) else {
+        let by_subject = part.and_then(|part| part["subjects"].as_array()).map(|_| {
+            let tasks = tasks_of(&said);
+            tasks.iter().map(|(_, task)| format!("- {task}")).collect::<Vec<_>>().join("\n")
+        });
+        let content = part.and_then(|part| part["content"].as_str());
+        let (Some(named), Some(content)) = (part.and_then(|part| part["title"].as_str()), by_subject.as_deref().or(content)) else {
             return no_minutes(format!("its JSON holds no section {}", section.id));
         };
         written.push_str(&format!("## {named}\n\n{content}\n\n"));
     }
     Ok(written.into())
+}
+
+/// The actions a part's answer lists by subject ([`shape_of_part`]), in order: each task on one line, without the bullet
+/// it may come with, and its subject.
+fn tasks_of(said: &serde_json::Map<String, serde_json::Value>) -> Vec<(String, String)> {
+    let one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut tasks = Vec::new();
+    for listed in said["actions"]["subjects"].as_array().into_iter().flatten() {
+        let subject = one_line(listed["subject"].as_str().unwrap_or_default()).to_lowercase();
+        for task in listed["tasks"].as_array().into_iter().flatten().filter_map(|task| task.as_str()) {
+            let task = one_line(task);
+            let task = task.trim_start_matches(['-', '*', '+']).trim_start();
+            if !task.is_empty() {
+                tasks.push((subject.clone(), task.to_string()));
+            }
+        }
+    }
+    tasks
 }
 
 /// An answer without the one title of first level it opens on (#353, D48): never judged as a

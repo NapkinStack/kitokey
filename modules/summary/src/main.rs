@@ -26,9 +26,10 @@ use std::{
 };
 
 use kitokey_summary::{
-    JOINED, Made, Refused, Segment, Structure, TEST, format, half, in_language, joined, language_of, log, minutes_in, naming, parts,
+    JOINED, Made, Refused, Segment, Structure, TEST, format, half, half_of_two, in_language, joined, language_of, log, minutes_in, naming,
+    parts,
     provider::{Answer, Provider},
-    read_transcript, reported, request_joined, request_named, request_shaped, shape, speakers, structure, write_minutes,
+    read_transcript, reported, request_joined, request_named, request_shaped, shape, shape_of_part, speakers, structure, write_minutes,
 };
 use serde_json::json;
 use tracing::{error, info, warn};
@@ -293,11 +294,10 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     let key = key()?;
     let provider = Provider::new(address, model, key.as_deref(), PATIENCE)?;
     // An engine is sent the schema, and asked in its words for that JSON (D141).
-    let schema = shape(structure);
     let language = language_of(&transcript);
-    let asked_for = |segments: &[Segment]| {
+    let asked_for = |segments: &[Segment], schema: &str| {
         let asked = if provider.is_engine() {
-            request_shaped(segments, context.as_deref(), structure, &names, &schema)
+            request_shaped(segments, context.as_deref(), structure, &names, schema)
         } else {
             request_named(segments, context.as_deref(), structure, &names)
         };
@@ -310,7 +310,13 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     } else {
         vec![&segments[..]]
     };
-    let requests: Vec<(&[Segment], String)> = parts.into_iter().map(|part| (part, asked_for(part))).collect();
+    // A part's actions come by subject, to be put together over the whole meeting (D276).
+    let schema = if parts.len() > 1 {
+        shape_of_part(structure)
+    } else {
+        shape(structure)
+    };
+    let requests: Vec<(&[Segment], String)> = parts.into_iter().map(|part| (part, asked_for(part, &schema))).collect();
     let characters: usize = requests.iter().map(|(_, asked)| asked.chars().count()).sum();
     let provider = provider.shaped(schema);
     say_sending(&provider, characters)?;
@@ -351,7 +357,7 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
                 };
                 let asked = request_joined(&first, &second, language.as_deref());
                 let both = answered(&joining, key.as_deref(), &asked, |answer| {
-                    half(&joined(&first, &second, &answer.text)?, &segments, structure)
+                    half_of_two(&first, &second, &answer.text, &segments, structure)
                 })?;
                 removed += both.removed;
                 fewer.push(both);

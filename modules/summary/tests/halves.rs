@@ -614,3 +614,46 @@ fn an_online_service_is_asked_a_long_meeting_once() {
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert_eq!(sent(&received).len(), 1);
 }
+
+/// D276: a subject the meeting comes back to is written once, its tasks together, whichever part they come from.
+#[test]
+fn the_tasks_of_one_subject_are_written_together_over_the_whole_meeting() {
+    let folder = session(LONG, Some("fr"));
+    let part = |subjects: Value| {
+        json!({
+            "title": "Une partie",
+            "summary": { "title": "Résumé", "content": "Une partie." },
+            "actions": { "title": "Actions", "subjects": subjects },
+            "key_points": { "title": "Points clés", "content": "- 40 euros" },
+        })
+        .to_string()
+    };
+    let answers = vec![
+        part(json!([{ "subject": "La salle", "tasks": ["Réserver la salle — Hugo [00:00]"] },
+                    { "subject": "Budget", "tasks": ["- Tenir le budget\n— Léa [00:10]"] }])),
+        part(json!([{ "subject": "L'assurance", "tasks": ["Appeler l'assureur — Léa [00:00]"] },
+                    { "subject": "la salle", "tasks": ["Payer la salle — Léa [29:40]"] }])),
+        joined(),
+    ];
+    // As many parts as the meeting's length asks: the last part's answer comes again, then the joining's.
+    let (address, received) = providing(whole(vec![answers[0].clone(), answers[1].clone(), answers[2].clone()]));
+    let output = run(folder.path(), &address, &[]);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let requests = sent(&received);
+    let schema = &requests[0]["response_format"]["json_schema"]["schema"]["properties"]["actions"];
+    assert_eq!(schema["required"], json!(["title", "subjects"]), "{schema}");
+    assert!(
+        asked(&requests[0]).contains("The actions are listed by subject"),
+        "{}",
+        asked(&requests[0])
+    );
+    let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
+    // The third task's time is the first part's: taken out of the second's, as before.
+    assert!(
+        written.contains(
+            "## Actions\n\n- Réserver la salle — Hugo [00:00]\n- Payer la salle — Léa [29:40]\n\
+             - Tenir le budget — Léa [00:10]\n- Appeler l'assureur — Léa\n\n## Points clés"
+        ),
+        "{written}"
+    );
+}
