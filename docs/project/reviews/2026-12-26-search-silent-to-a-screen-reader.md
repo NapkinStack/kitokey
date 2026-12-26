@@ -2,20 +2,26 @@
 
 ```mermaid
 flowchart LR
-    P["Kitokey's page<br/>changes the status"]:::ok --> C["WebKit's core<br/>queues LiveRegionChanged"]:::ok
-    C --> A["WebKitGTK's AT-SPI code<br/>has no case for it"]:::lost
+    P["Kitokey's page<br/>shows « Recherche… »,<br/>« Aucune réunion trouvée. »"]:::ok --> C["WebKit's core<br/>notes the change"]:::ok
+    F["Results are found:<br/>the page writes no sentence"]:::lost
+    C --> A["WebKitGTK's AT-SPI code<br/>has no case for a live region"]:::lost
     A -. nothing sent .-> O["Orca waits for<br/>text-changed:insert"]:::ok
     S["Kitokey's GTK window<br/>ATK signal « notification »"]:::way -. not tried in Kitokey .-> O
 ```
 
-**Legend** — green: does its part · red: where the announcement is lost · blue: a way around, heard from a GTK 3 window of
-the probe, not from Kitokey · dotted: what does not arrive, or is not built.
+**Legend** — green: does its part · red: where the announcement is lost, once in the page, once in WebKitGTK · blue: a way
+around, heard from a GTK 3 window of the probe, not from Kitokey · dotted: what does not arrive, or is not built.
 
 ## Conclusion
 
-**The event is not sent, and it is lost in WebKitGTK**, not in Kitokey's page nor in Orca (#1454). WebKitGTK exposes the status
-with the attributes Orca asks for, then drops the notification of its change. No correction of the page alone was found: every
-usual way to write a live region was tried, and none sends an event.
+Two defects, apart from one another (#1454):
+
+1. **« Recherche… » and « Aucune réunion trouvée. » are lost in WebKitGTK.** The page shows them in a status; WebKitGTK exposes
+   it with the attributes Orca asks for, and sends no event Orca waits for. No correction of the page alone was found: every
+   usual way to write a live region was tried, and none sends that event.
+2. **That results are found is lost in our page, on every system.** When a search finds, `found()` (`ui/window/search.js`) hides
+   « Recherche… » and leaves « Aucune réunion trouvée. » hidden: no status says that there are results, nor how many, and
+   Kitokey has no such sentence. No correction of WebKitGTK would make it heard.
 
 Every other `role="status"` and `aria-live` of Kitokey on Linux rests on the same code: the toasts, the settings' refusals, a
 download's progress. They were not measured one by one; expect them silent too.
@@ -55,6 +61,10 @@ This refutes the workaround #1454 proposed: emptying the text, then setting it a
 - WebKitGTK, `atspi/AXObjectCacheAtspi.cpp`: the switch that turns notifications into AT-SPI events has no case for
   `LiveRegionChanged` nor for `TextChanged`; both end in `default: break;`. `text-changed:insert` comes only from the hooks of an
   **edit**. The same on `main`, read on 2026-12-26 [2].
+- **Not shown: that this case, once added, would be enough for the page as it is.** `handleTextChanged` is for a text that
+  changes; the page shows a hidden status whose text is already in it. For a region that appears, `handleLiveRegionCreated`
+  posts its notification on Apple's systems alone [1]; whether another path (`handleChildrenChanged`) queues it was not settled.
+  The page may also need a status always there, whose text changes.
 - Orca 51.2, `live_region_presenter.py`: only `object:text-changed:insert` from a source whose `container-live` is `polite` or
   `assertive` is presented; `children-changed` is ignored on purpose, to avoid saying a message twice.
 
@@ -66,7 +76,7 @@ for it was found, but Bugzilla refused part of the search: **look again before r
 Whether it is sent, and under which name, is the decider's. To: <https://bugs.webkit.org>, product WebKit, component
 Accessibility.
 
-> **[GTK][WPE] AT-SPI: no event is emitted when an ARIA live region changes, so Orca never announces it**
+> **[GTK] AT-SPI: no event is emitted when an ARIA live region changes, so Orca never announces it**
 >
 > WebKitGTK 2.54.5 (webkit2gtk-4.1), Orca 51.2, at-spi2-core 2.62.2, Fedora 45, Wayland.
 >
@@ -81,6 +91,8 @@ Accessibility.
 >
 > Text inserted into a `contenteditable` live region by an edit does emit the event, and Orca announces it.
 >
+> Measured on GTK alone; WPE shares the file.
+>
 > `AXObjectCache::liveRegionChangedNotificationPostTimerFired()` posts `AXNotification::LiveRegionChanged`, but the switch in
 > `AXObjectCacheAtspi.cpp` has no case for it and falls to `default`.
 
@@ -88,10 +100,14 @@ The steps are written from the probe's variants; this very page was not opened o
 
 ## What Kitokey can do without waiting
 
-**Recommended: a deliverable of the shell, on Linux alone**, that says the page's status sentences through ATK's `notification`
-signal on its GTK 3 window, once per sentence. The probe's window was heard by Orca this way, and another project reached the
-same proposal [3]. To hold in its criteria: Orca's log says « Recherche… », the number of results and « Aucune réunion
-trouvée. »; nothing is said twice the day WebKitGTK is corrected.
+**The page's own defect is corrected in the page**: a sentence to create, that says how many meetings are found, written in a
+status. It is heard at once where live regions work.
+
+**For Linux, recommended: a deliverable of the shell** that says the page's status sentences through ATK's `notification` signal
+on its GTK 3 window, once per sentence. The probe's window was heard by Orca this way, and another project reached the same
+proposal [3]. To hold in its criteria: Orca's log says « Recherche… », « Aucune réunion trouvée. » and the new sentence; nothing
+is said twice the day WebKitGTK is corrected. To read before it: the signal dates from ATK 2.50, and the ATK and Orca of Ubuntu
+24.04 and Debian 13, which Kitokey supports, were not read.
 
 Set aside: an editable status (above), and waiting for WebKitGTK alone, which leaves WCAG 2.2's 4.1.3 (AA) unmet on Linux until
 a version not yet written reaches the distributions.
@@ -99,7 +115,7 @@ a version not yet written reaches the distributions.
 ## What was not verified
 
 - A person hearing it: no sound was made. What Orca would say is read in its log.
-- Other versions of WebKitGTK, Orca or distributions; the pages other than the search.
+- Other versions of WebKitGTK, Orca or distributions, Ubuntu 24.04 and Debian 13 among them; the pages other than the search.
 - The ATK signal sent from Kitokey's own window.
 
 ## Sources
