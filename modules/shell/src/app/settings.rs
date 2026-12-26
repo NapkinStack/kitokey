@@ -636,10 +636,12 @@ pub(crate) fn expire(app: &AppHandle, refused: &mut Option<Refusal>) {
     let shell = app.state::<Shell>();
     let Ok(settings) = shell.reread() else { return };
     let KeepAudio::Days(days) = settings.keep_audio else { return };
-    let gone = sessions::expired_audio(&settings.sessions, days, seconds_now());
-    if gone.is_empty() {
+    if sessions::expired_audio(&settings.sessions, days, seconds_now()).is_empty() {
         return;
     }
+    // Listed again once no track is being kept as FLAC: its file would come back (D278).
+    let _held = shell.keeping.held();
+    let gone = sessions::expired_audio(&settings.sessions, days, seconds_now());
     let meetings: std::collections::HashSet<_> = gone
         .iter()
         .filter_map(|path| path.strip_prefix(&settings.sessions).ok()?.components().next())

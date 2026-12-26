@@ -3,7 +3,7 @@
 //! they are started without one (`CREATE_NO_WINDOW`), their output still read through their pipes.
 //! Elsewhere nothing changes. A person who runs one of them in a terminal still sees it there.
 
-use std::{ffi::OsStr, process::Command};
+use std::{ffi::OsStr, process::Command, thread, time::Duration};
 
 /// A command for `program`, which opens no console window of its own on Windows.
 pub fn command(program: impl AsRef<OsStr>) -> Command {
@@ -18,4 +18,21 @@ pub fn command(program: impl AsRef<OsStr>) -> Command {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     command
+}
+
+/// How often what work gives way to is looked at.
+pub const LOOK: Duration = Duration::from_millis(100);
+
+/// Waits until nothing is `busy` for half a second — between two steps of a meeting, nothing says one runs —: false once
+/// `ended`, Kitokey quitting.
+pub fn free(busy: &dyn Fn() -> bool, ended: &dyn Fn() -> bool) -> bool {
+    let mut free = 0;
+    while free < 5 {
+        if ended() {
+            return false;
+        }
+        thread::sleep(LOOK);
+        free = if busy() { 0 } else { free + 1 };
+    }
+    true
 }

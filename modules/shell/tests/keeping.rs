@@ -65,7 +65,9 @@ impl Tried {
         let folder = self.sessions().join(name);
         fs::create_dir(&folder).unwrap();
         let end = if stopped { r#","stopped":"2026-12-26T10:01:00+01:00""# } else { "" };
-        let said = format!(r#"{{"contract":"session-audio/{form}","started":"2026-12-26T10:00:00+01:00"{end},"tracks":{{"local":{{"device":"Mic"}}}}}}"#);
+        let said = format!(
+            r#"{{"contract":"session-audio/{form}","started":"2026-12-26T10:00:00+01:00"{end},"tracks":{{"local":{{"device":"Mic"}}}}}}"#
+        );
         fs::write(folder.join("session.json"), said).unwrap();
         for file in files {
             fs::write(folder.join(file), "sound").unwrap();
@@ -75,13 +77,16 @@ impl Tried {
 
     fn take_up(&self) {
         let program = self.root.path().join("kitokey-capture");
-        self.keeping.take_up(&program, &|| self.sessions(), &|| self.busy.load(Ordering::SeqCst));
+        self.keeping
+            .take_up(&program, &|| self.sessions(), &|| self.busy.load(Ordering::SeqCst));
     }
 
     /// Each time the program was started, and each order it was told.
     fn ran(&self) -> Vec<String> {
         let said = fs::read_to_string(self.root.path().join("ran")).unwrap_or_default();
-        said.lines().map(|line| line.replace(self.sessions().to_str().unwrap(), "<sessions>")).collect()
+        said.lines()
+            .map(|line| line.replace(self.sessions().to_str().unwrap(), "<sessions>"))
+            .collect()
     }
 }
 
@@ -133,7 +138,11 @@ fn work_that_starts_stops_it_at_once_and_it_is_taken_up_after() {
         let meanwhile = (tried.ran().len(), holds(&folder, FILES));
         tried.busy.store(false, Ordering::SeqCst);
         taken.join().unwrap();
-        assert_eq!(meanwhile, (2, [true, false, false]), "the track is left as it was until the work is over");
+        assert_eq!(
+            meanwhile,
+            (2, [true, false, false]),
+            "the track is left as it was until the work is over"
+        );
     });
     assert_eq!(tried.ran(), ["keep <sessions>", "told stop", "keep <sessions>"]);
     assert_eq!(holds(&folder, FILES), [false, true, false]);
@@ -227,8 +236,13 @@ fn each_deletion_of_audio_holds_the_keeping_off_before_it_lists_the_files() {
         let from = source[..at].rfind("\nfn ").unwrap() + 1;
         let body = &source[from..at];
         let name = &body[3..body.find('(').unwrap()];
-        let held = body.find("let _held = shell.keeping.held();").unwrap_or_else(|| panic!("{name} deletes audio while it may be kept"));
-        let listed = body.rfind("sessions::audio_of(").or(body.rfind("let gone = sessions::expired_audio(")).unwrap();
+        let held = body
+            .find("let _held = shell.keeping.held();")
+            .unwrap_or_else(|| panic!("{name} deletes audio while it may be kept"));
+        let listed = body
+            .rfind("sessions::audio_of(")
+            .or(body.rfind("let gone = sessions::expired_audio("))
+            .unwrap();
         assert!(held < listed, "{name} lists the files, then stops what may add one");
         deletions.push(name.to_string());
     }

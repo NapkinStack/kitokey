@@ -42,7 +42,7 @@ use kitokey_shell::{
     confidential::{self, Left, What},
     context, correction, dates, desktop, engines,
     errors::{self, Watch},
-    example, exporting, fit, folders, formats, keys,
+    example, exporting, fit, folders, formats, keeping, keys,
     licence::{self, Licence},
     llm, log,
     meeting::{self, Read, Transcript},
@@ -259,6 +259,8 @@ struct Shell {
     voices_own: Mutex<HashMap<PathBuf, telling::Own>>,
     /// The searches for the names of a meeting's voices (D255).
     names: names::Searches,
+    /// The tracks left as WAV kept as FLAC while nothing else is under way (D278).
+    keeping: keeping::Keeping,
 }
 
 impl Shell {
@@ -668,6 +670,7 @@ fn main() {
                 voices_awaited: Mutex::default(),
                 voices_own: Mutex::default(),
                 names: names::Searches::default(),
+                keeping: keeping::Keeping::default(),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
                 corpus: search::Corpus::default(),
@@ -756,6 +759,7 @@ fn main() {
             first_resumed(app.handle());
             voices_caught_up(app.handle());
             names_taken_up(app.handle());
+            tracks_kept(app.handle());
             // The audio kept longer than the settings say goes to the trash, now and every hour.
             let handle = app.handle().clone();
             std::thread::spawn(move || {

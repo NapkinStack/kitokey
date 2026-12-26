@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
+    background::{self, LOOK},
     beside,
     cancel::Cancel,
     errors::Watch,
@@ -217,8 +218,6 @@ pub fn nobody(file: &Path, folder: &Path) -> bool {
         && !unnamed(folder).is_empty()
 }
 
-const LOOK: Duration = Duration::from_millis(100);
-
 /// The searches for names, one at a time: each waits for everything the person asked for, gives way to it as soon as it
 /// is asked, and is taken up again after it. Due on disk (`due`), one left by a quit is taken up at the next start.
 #[derive(Default)]
@@ -250,14 +249,8 @@ impl Searches {
     ) {
         let _one = held(&self.one);
         while let Some(folder) = all_wanted(file, meetings).into_iter().rfind(|folder| !self.failed(folder)) {
-            // Free for half a second: between two steps of a meeting, nothing says one runs.
-            let mut free = 0;
-            while free < 5 {
-                if self.ended.load(Ordering::SeqCst) {
-                    return;
-                }
-                thread::sleep(LOOK);
-                free = if busy() { 0 } else { free + 1 };
+            if !background::free(busy, &|| self.ended.load(Ordering::SeqCst)) {
+                return;
             }
             // Read again: named, or told again, while it waited.
             let Some(told) = telling::told_at(&folder).filter(|_| wanted(file, &folder)) else {
@@ -336,7 +329,7 @@ impl Searches {
 /// sentence. An answer that is not whole is a failure, never a meeting that names nobody.
 pub fn ask(program: &Path, folder: &Path, address: &str, model: &str, key: &str, cancel: &Cancel) -> Result<Found, String> {
     let (trace, _) = crate::log::making();
-    let mut command = crate::background::command(program);
+    let mut command = background::command(program);
     command
         .arg("--names")
         .arg(folder)

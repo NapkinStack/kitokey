@@ -407,6 +407,7 @@ pub(crate) fn listen(app: &AppHandle, said: &Receiver<Said>, trial: Option<&Path
     if let Some(ended) = ended {
         ended.wait();
     }
+    tracks_kept(app);
     // Quitting, the stop's transcript is not begun: it is made from the menu next time.
     if let Some(folder) = stopped.filter(|_| !*shell.leaving.lock().unwrap()) {
         // Kept before its transcript is in line, however soon it ends: said by the bar at rest (D92).
@@ -491,4 +492,18 @@ pub(crate) fn heard(shell: &Shell, folder: &Path, made: &Made, cancelled: bool) 
         (false, true) => Heard::Here,
         (false, false) => Heard::Ended,
     }
+}
+
+/// The tracks a recording left as WAV kept as FLAC, on a thread of its own, once no recording, transcript, voices or minutes
+/// is under way or waiting, nor the names looked for (D278): at Kitokey's start, and after each recording.
+pub(crate) fn tracks_kept(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let shell = app.state::<Shell>();
+        shell.keeping.take_up(
+            &program("kitokey-capture", "KITOKEY_CAPTURE"),
+            &|| shell.settings().sessions,
+            &|| names_held(&shell) || shell.names.running(),
+        );
+    });
 }
