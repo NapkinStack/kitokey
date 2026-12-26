@@ -2,12 +2,16 @@
 from __future__ import annotations
 import datetime as dt
 import json
+import re
+import shutil
 import time
+import wave
+from pathlib import Path
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import GROUND, shot
-from e2e.page import group, rows, week_of
-from e2e.report import check
+from e2e.page import group, press, rows, week_of
+from e2e.report import check, page_said
 from e2e.standins import WORK
 from e2e.window import Window, session, wait_for
 
@@ -196,3 +200,113 @@ def meetings_in_english(now) -> None:
             " window.__TAURI_INTERNALS__.invoke('plugin:notification|is_permission_granted')"
             ".then(() => done('answered'), (why) => done('refused: ' + why))")
         check("the notification plugin's question at a page's start is answered", asked == "answered", asked)
+
+
+def left_tracks_kept(now: dt.datetime) -> None:
+    """EX. A track a recording left as WAV is kept as FLAC once nothing else is under way, nothing asked nor shown (D278,
+    #1215): the meeting still plays, is transcribed again and exported. What starts meanwhile goes first, a deletion too."""
+    print("EX. a track left as WAV is kept as FLAC when Kitokey has nothing else to do; a recording and a deletion go first (D278)")
+    example = Path(__file__).resolve().parents[2] / "ui" / "example" / "fr"
+    folders = {name: WORK / f"left-{name}" / "2026-11-26_10-00" for name in ("kept", "recorded", "freed")}
+    keeps, slow, runs, told = (WORK / name for name in ("keeps", "keep-slow", "keep-runs", "keep-told"))
+    lines = lambda file: file.read_text().splitlines() if file.is_file() else []
+    settings = 'after = "nothing"\nreminder = false\n'
+
+    def left(folder: Path) -> None:
+        """The example's meeting, its microphone's track a WAV of the same form and length, as a killed compressing leaves it."""
+        session(folder, now - dt.timedelta(days=1), 37 / 60, {}, form="v3")
+        record = json.loads((folder / "session.json").read_text())
+        record["tracks"] = {"local": {"device": "Mic"}, "remote": {"device": "Speaker"}}
+        (folder / "session.json").write_text(json.dumps(record))
+        for name in ("clock.jsonl", "remote.flac"):
+            shutil.copy(example / name, folder / name)
+        with wave.open(str(folder / "local.wav"), "wb") as made:
+            made.setnchannels(1)
+            made.setsampwidth(3)
+            made.setframerate(24000)
+            made.writeframes(bytes(3 * 869_589))
+        (folder / "transcript.jsonl").write_text(
+            '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+            '{"type":"segment","speaker":"me","track":"local","start":4.0,"end":7.0,"text":"On valide le devis."}\n'
+            '{"type":"complete","duration":36.0}\n')
+        (folder / "minutes.md").write_text(
+            "---\ncontract: minutes/v3\nmade: 2026-11-26T11:00:00+01:00\nprovider: local\nmodel: m\ncontext: null\n---\n\n"
+            "## 1.\n\nLe devis est validé.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+
+    def asked(browser, command: str, given: dict) -> str | None:
+        return browser.execute_async_script(
+            "const done = arguments[2]; window.__TAURI__.core.invoke(arguments[0], arguments[1]).then(() => done(null), (why) => done(JSON.stringify(why)))",
+            command, given)
+
+    held = lambda folder: sorted(file.name for file in folder.iterdir() if file.name.startswith("local"))
+    # What the window says, the weights aside: a FLAC weighs less than its WAV.
+    says = lambda b: re.sub(r"[\d,.]+\s(?:o|ko|Mo|Go)\b", "", b.execute_script("return document.body.innerText"))
+    for folder in folders.values():
+        left(folder)
+        (keeps / folder.name).mkdir(parents=True, exist_ok=True)
+    shutil.copy(example / "local.flac", keeps / "2026-11-26_10-00" / "local.flac")
+    try:
+        folder = folders["kept"]
+        slow.write_bytes(b"")
+        with Window(folder.parent, "fr_FR.UTF-8", settings) as browser:
+            taken = wait_for(browser, lambda _: lines(runs) == [str(folder.parent)], 15)
+            browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "play") and b.find_elements(By.ID, "share-open"), 10)
+            time.sleep(1)
+            before = says(browser)
+            check("Kitokey started, a track left as WAV: capture's keep is asked for the meetings' folder, once", taken and lines(runs) == [str(folder.parent)], lines(runs))
+            slow.unlink()
+            kept = wait_for(browser, lambda _: held(folder) == ["local.flac"], 10)
+            check("the track is kept: its FLAC there, its WAV gone", kept, held(folder))
+            time.sleep(1.5)
+            after = says(browser)
+            check("nothing shown nor said, while it is kept and after", taken and before == after and not page_said(browser).get("shown"),
+                  [set(before.splitlines()) ^ set(after.splitlines()), page_said(browser)])
+            check("kept, it is not taken up again", len(lines(runs)) == 1, lines(runs))
+            lasts = wait_for(browser, lambda b: abs((b.execute_script("return document.querySelector('audio.track')?.duration") or 0) - 869_589 / 24000) < 0.3, 10)
+            press(browser, "play")
+            playing = wait_for(browser, lambda b: b.execute_script("const a = document.querySelector('audio.track'); return !!a && !a.paused && a.currentTime > 0.5"), 10)
+            check("the meeting plays, as long as it lasted", kept and lasts and playing,
+                  browser.execute_script("const a = document.querySelector('audio.track'); return a && [a.duration, a.currentTime, a.paused, a.error?.message]"))
+            press(browser, "play")
+            refused = asked(browser, "transcript_redo_own", {"name": folder.name})
+            again = wait_for(browser, lambda _: "Refait avec" in (folder / "transcript.jsonl").read_text(), 15)
+            check("its transcript is made again", kept and refused is None and again, [refused, (folder / "transcript.jsonl").read_text()])
+            to = WORK / "left-exported.md"
+            refused = asked(browser, "meeting_export", {"name": folder.name, "format": "md", "to": str(to)})
+            check("its summary is exported", kept and refused is None and to.is_file(), refused)
+        # A recording starts while a track is being kept: it goes first, and the track is taken up after it.
+        folder = folders["recorded"]
+        for file in (runs, told):
+            file.unlink(missing_ok=True)
+        slow.write_bytes(b"")
+        with Window(folder.parent, "fr_FR.UTF-8", settings) as browser:
+            live = lambda b: "live" in b.find_element(By.ID, "record").get_attribute("class")
+            taken = wait_for(browser, lambda _: len(lines(runs)) == 1, 15)
+            press(browser, "record")
+            started = wait_for(browser, live, 10)
+            stopped = wait_for(browser, lambda _: lines(told) == ["stop"], 5)
+            check("a recording starts while a track is kept: it records, the keeping told to stop", taken and started and stopped, [lines(runs), started, lines(told)])
+            slow.unlink()
+            time.sleep(3)
+            check("nothing is kept while it records", taken and len(lines(runs)) == 1 and held(folder) == ["local.wav"], [lines(runs), held(folder)])
+            press(browser, "record")
+            kept = wait_for(browser, lambda b: held(folder) == ["local.flac"] and not live(b), 15)
+            check("the recording stopped, the track is kept", kept and len(lines(runs)) == 2, [lines(runs), held(folder)])
+        # A meeting's audio deleted while its track is being kept: nothing of it comes back.
+        folder = folders["freed"]
+        for file in (runs, told):
+            file.unlink(missing_ok=True)
+        slow.write_bytes(b"")
+        with Window(folder.parent, "fr_FR.UTF-8", settings) as browser:
+            taken = wait_for(browser, lambda _: len(lines(runs)) == 1, 15)
+            refused = asked(browser, "freed", {"names": [folder.name], "whole": False})
+            gone = held(folder)
+            slow.unlink()
+            time.sleep(2)
+            check("its audio deleted while a track is kept: the keeping told to stop, the audio gone, nothing back",
+                  taken and refused is None and lines(told) == ["stop"] and gone == [] and held(folder) == [] and not (folder / "remote.flac").exists(),
+                  [lines(runs), refused, lines(told), gone, sorted(file.name for file in folder.iterdir())])
+    finally:
+        slow.unlink(missing_ok=True)
+        shutil.rmtree(keeps, ignore_errors=True)
