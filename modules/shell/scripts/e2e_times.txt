@@ -152,3 +152,5 @@ trial_left 3.5
 zoomed_with_keys 4.4
 last_report_read 21.7
 page_lost_drawn_again 82.9
+reports_sent 60.0
+problem_told 45.0

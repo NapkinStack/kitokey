@@ -86,7 +86,7 @@ names*).
 | Slack, Discord, a webhook | canal | channel | « destination », « webhook » as a noun, « adresse du webhook » |
 | Sending to a channel | envoyer | send | « partager » (that is the menu), « publier » |
 | Writing a file | exporter | export | « enregistrer un fichier », « télécharger » |
-| Per meeting, nothing leaves | confidentielle | confidential | « Mode privé », « privé », « secret » |
+| Per meeting, it stays on this computer | confidentielle | confidential | « Mode privé », « privé », « secret » |
 | Deleted, recoverable | corbeille, « mettre à la corbeille » | trash, “move to trash” | « supprimer », « effacer », « libérer » when it is the trash |
 | A third party online | service en ligne | online service | « fournisseur », "provider", « API » |
 | What the user tells of a meeting | contexte | context | « prompt », « notes » |
