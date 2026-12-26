@@ -13,7 +13,7 @@ use std::{
 };
 
 use common::{answering, logged, program, providing, reading};
-use kitokey_summary::{Segment, divided, smaller, structure};
+use kitokey_summary::{Segment, divided, shape, smaller, structure};
 use serde_json::{Value, json};
 
 /// A meeting of four lines whose last one ends at `end`, in seconds.
@@ -395,6 +395,14 @@ fn a_shorter_meeting_and_another_structure_are_asked_once() {
         assert_eq!(requests.len(), 1, "{end} {more:?}");
         let asked = asked(&requests[0]);
         assert!(asked.contains("Hugo réserve") && asked.contains("On se revoit"), "{asked}");
+        // D276's second criterion: what an ordinary meeting is asked did not change, its actions not listed by subject.
+        assert!(
+            asked.contains("In the actions, one action a line, a bullet each.") && !asked.contains("by subject"),
+            "{asked}"
+        );
+        let schema = &requests[0]["response_format"]["json_schema"]["schema"];
+        let named = more.get(1).map(|name| structure(name).unwrap());
+        assert_eq!(*schema, serde_json::from_str::<Value>(&shape(named)).unwrap(), "{end} {more:?}");
     }
 }
 
