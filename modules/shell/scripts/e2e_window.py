@@ -46,6 +46,7 @@ from e2e.previous import previous_summary_back, previous_transcript_back, versio
 from e2e.redo import redo_adds_a_service, redo_changes_the_model, redo_choice_starts_nothing, redo_from_the_bar, redo_offers_the_services_models, redo_says_what_follows, redo_says_what_is_wrong
 from e2e.redo_service import redo_one_meeting_online
 from e2e.report import FAILED, section, timed
+from e2e.reports import last_report_read
 from e2e.search import actions_rows, found_by_what_was_said, titled_from_highlight
 from e2e.sending import sent_on_the_word
 from e2e.services import destinations_kept, example_tried, key_kept_to_its_host, service_named, summary_sent
@@ -203,6 +204,7 @@ def main() -> int:
     focus_kept(now)
     settings_tabbed(now)
     settings_menu_beside(now)
+    last_report_read(now)
     focus_swept_fr(now)
     focus_swept_en(now)
     meeting_actions_bar(now)

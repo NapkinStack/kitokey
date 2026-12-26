@@ -11,7 +11,7 @@ from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
 from e2e.report import check
-from e2e.standins import PRIVATE
+from e2e.standins import PRIVATE, WORK
 from e2e.window import Window, wait_for
 
 
@@ -487,10 +487,11 @@ RING_INSIDE = (".button.ghost, .button.icon:not(.primary, .secondary, .destructi
                " button:not(.button, .privpill, .setting), a[href]:not(.button), summary, [role=tab]:not(button)")
 
 
-# PANEL, a tab's panel, in the Tab order as WAI-ARIA APG's tabs pattern has it: its ring 2 px in with no tint — a
+# PANEL, a tab's panel, in the Tab order as WAI-ARIA APG's tabs pattern has it, and a text that scrolls, an error
+# report's (D261): its ring 2 px in with no tint — a
 # deliberate exception to INSIDE's, a whole panel never tinted (a tinted one is a fault: ines's mP1) —, at 3:1 against
 # the page's ground under it.
-RING_PANEL = "[role=tabpanel]"
+RING_PANEL = "[role=tabpanel], .report"
 
 
 RING_FIELD = "input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select:not(.setting select), textarea"
@@ -576,6 +577,23 @@ def contrast(one: list[float], other: list[float]) -> float:
         return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
     light, dark = sorted((luminance(one), luminance(other)), reverse=True)
     return (light + 0.05) / (dark + 0.05)
+
+
+def drawn_ring(browser) -> dict:
+    """The focused control's inside ring as the page draws it, read on a screenshot by ImageMagick, not from the computed
+    style (#1582: a style read was not what was drawn): at its middle height, the ring 1 px in from its box's left edge,
+    its neighbour inside 3.5 px in, its neighbour outside 1 px out, the ground beyond 3 px out; with the ring's contrast
+    against each neighbour — a ring inside the edge contrasts with both (WCAG 2.2 Understanding 1.4.11)."""
+    x, y, d = browser.execute_script("const r = document.activeElement.getBoundingClientRect(); return [r.left, r.top + r.height / 2, devicePixelRatio]")
+    png = WORK / "drawn-ring.png"
+    browser.save_screenshot(str(png))
+    channel = lambda at, c: f"%[fx:int(255*p{{{round(at * d)},{round(y * d)}}}.{c}+0.5)]"
+    said = {name: subprocess.run(["magick", str(png), "-format", ",".join(channel(at, c) for c in "rgb"), "info:"],
+                                 capture_output=True, text=True).stdout.strip() for name, at in (("ring", x + 1), ("inside", x + 3.5), ("outside", x - 1), ("ground", x - 3))}
+    rgb = {name: [float(n) for n in value.split(",")] if value.count(",") == 2 else None for name, value in said.items()}
+    if None in rgb.values():
+        return {"read": said}
+    return {"read": said, "on_inside": round(contrast(rgb["ring"], rgb["inside"]), 2), "on_outside": round(contrast(rgb["ring"], rgb["outside"]), 2)}
 
 
 # axe-core, vendored for the e2e alone (D106; its README beside it), checked by its SHA-256 before it is

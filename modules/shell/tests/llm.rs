@@ -49,7 +49,8 @@ fn stand_in() {
         .append(true)
         .open(model.with_file_name("starts"))
         .unwrap();
-    writeln!(starts, "{} {device}", std::process::id()).unwrap();
+    // In one write: a test reads the file meanwhile, and half a line has no device.
+    starts.write_all(format!("{} {device}\n", std::process::id()).as_bytes()).unwrap();
     drop(starts);
     // The model it is given (D224), beside.
     let mut heard = std::fs::OpenOptions::new()

@@ -544,7 +544,8 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
                     browser.execute_script("const f = document.getElementById('find'); f.value = ''; f.dispatchEvent(new Event('input'))")
             # Settings' shot at « Moteurs », the tab that holds the models (D123).
             browser.execute_script("location.hash = '#/settings/listening'")
-            wait_for(browser, lambda b: b.find_element(By.ID, "settings").is_displayed(), 10)
+            # Its tabs drawn: Settings show empty first, and an empty `main` has its padding, so it is displayed already.
+            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#settings [role=tablist]"), 10)
             # From its top (D123, the coordinator, 2026-11-28): the tabs, then the models —
             # on this computer, nothing sent —; the card under them going on past the image's edge between two rows;
             # the page's scrollbar, an artefact of the shot's height, hidden for it alone.
