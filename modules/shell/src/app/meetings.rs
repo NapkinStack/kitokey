@@ -55,6 +55,10 @@ pub(crate) struct Opened {
     voices_told_other: Option<usize>,
     /// Where its voices stand on the transcript shown, for the row of its steps (D263).
     voices_stage: telling::Stage,
+    /// When its voices were told: what an answer to the names proposed holds for (D255).
+    voices_told_at: Option<String>,
+    /// The names proposed for its voices, or where their search stands (D255); none, nothing to say of them.
+    names: Option<NamesShown>,
     /// Every transcript kept, the same way (D113, D189).
     kept_transcripts: Vec<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -62,6 +66,12 @@ pub(crate) struct Opened {
     minutes_other_version: bool,
     /// Its summary is the first, which offers « Change what happens after a recording » (D227).
     after_offered: bool,
+    /// Whether its minutes hold another title than the person's, and the person's set aside for theirs (D256).
+    title_offered: bool,
+    title_kept: Option<String>,
+    /// How fast it is played, and the speeds offered (D257).
+    speed: f64,
+    speeds: [f64; 3],
 }
 
 pub(crate) fn versions(folder: &Path, sections: [&str; 3]) -> Versions {
@@ -235,9 +245,15 @@ fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
         voices_given: telling::hint(&folder),
         voices_told_other: telling::told_other(&folder),
         voices_stage: telling::stage(&folder, shell.settings().voices),
+        voices_told_at: telling::told_at(&folder),
+        names: names_shown(shell, &folder),
         kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).meeting.minutes_sections).minutes_on_other(),
         after_offered,
+        title_offered: named::offered(&folder),
+        title_kept: named::kept(&titles_file(), &folder),
+        speed: shell.settings().speed,
+        speeds: settings::SPEEDS,
     })
 }
 
@@ -263,10 +279,9 @@ pub(crate) fn speakers_named(
     Ok(SpeakersShown::from(kept))
 }
 
-/// Who spoke on one line of a meeting's transcript, named on the user's word (D131): that line alone given a voice
-/// of the person's own when `everywhere` is false, else every line of its voice. Once complete, never while it is
-/// made, waits to be made again or its minutes are written — as a correction (D62). No name is logged.
-pub(crate) fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, who: &str, everywhere: bool) -> Result<(), Told> {
+/// A change of who spoke in a meeting's transcript. Once complete, never while it is made, waits to be made again or its
+/// minutes are written — as a correction (D62).
+pub(crate) fn voice_changed<T>(shell: &Shell, name: &str, change: impl FnOnce(&Path) -> Result<T, voices::Refused>) -> Result<T, Told> {
     let folder = session_folder(shell, name)?;
     let running = shell.transcription.lock().unwrap();
     let hearing = shell.hearing.lock().unwrap().as_deref() == Some(folder.as_path());
@@ -277,22 +292,37 @@ pub(crate) fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, wh
     if shell.writing_minutes.lock().unwrap().as_deref() == Some(folder.as_path()) {
         return Err(shell.told(Failure::Busy, format!("the minutes of {name} are being written")));
     }
-    let when = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
-    let given = if everywhere {
-        voices::voice_named(&folder, track, start, who, &when)
-    } else {
-        voices::line_named(&folder, track, start, who, &when).map(|_| ())
-    };
-    given.map_err(|refused| match refused {
+    change(&folder).map_err(|refused| voices_refused(shell, name, refused))
+}
+
+/// Why who spoke was not changed, for the page.
+pub(crate) fn voices_refused(shell: &Shell, name: &str, refused: voices::Refused) -> Told {
+    match refused {
         voices::Refused::NotComplete => shell.told(Failure::NotComplete, format!("the transcript of {name} is not complete")),
         voices::Refused::NoSuchLine => shell.told(Failure::Unexpected, "no line of the transcript starts there"),
         voices::Refused::Name | voices::Refused::NotOffered => shell.told(Failure::Unexpected, "a name or a meeting the page never offers"),
         voices::Refused::Changed => shell.told(Failure::VoicesChanged, "its voices were told again or named otherwise since"),
         voices::Refused::File(why) => shell.told(Failure::MeetingFile, why),
+    }
+}
+
+/// Who spoke on one line of a meeting's transcript, named on the user's word (D131): that line alone given a voice
+/// of the person's own when `everywhere` is false, else every line of its voice. No name is logged.
+pub(crate) fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, who: &str, everywhere: bool) -> Result<(), Told> {
+    voice_changed(shell, name, |folder| {
+        if everywhere {
+            voices::voice_named(folder, track, start, who, &given_now())
+        } else {
+            voices::line_named(folder, track, start, who, &given_now()).map(drop)
+        }
     })?;
-    drop(running);
     tracing::info!(track, everywhere, "shell.voice_given");
     Ok(())
+}
+
+/// When a voice is given, as the transcript keeps it.
+pub(crate) fn given_now() -> String {
+    chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
 }
 
 #[tauri::command]
@@ -552,17 +582,37 @@ pub(crate) fn meeting_models_chosen(
 #[tauri::command]
 pub(crate) fn title_saved(shell: State<'_, Shell>, name: String, title: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
-    named::write(&folder, &title).map_err(|error| {
-        // A text the page's field never lets through; else the folder.
-        let failure = if error.kind() == std::io::ErrorKind::InvalidInput {
-            Failure::Unexpected
-        } else {
-            Failure::MeetingFile
-        };
-        shell.told(failure, error)
-    })?;
+    named::typed(&titles_file(), &folder, &title).map_err(|error| title_refused(&shell, error))?;
     tracing::info!(given = !named::blank(&title), "shell.title_set");
     Ok(())
+}
+
+/// Where the titles set aside for the minutes' are kept: `titles-kept.json` beside the settings, the shell's own (D256).
+pub(crate) fn titles_file() -> PathBuf {
+    settings::file().map_or_else(|| PathBuf::from("titles-kept.json"), |file| file.with_file_name("titles-kept.json"))
+}
+
+/// The minutes' title in the place of the person's, or theirs taken back (D256): no model is asked, and neither is logged.
+#[tauri::command]
+pub(crate) fn title_suggested(shell: State<'_, Shell>, name: String, back: bool) -> Result<(), Told> {
+    let folder = session_folder(&shell, &name)?;
+    let changed = if back {
+        named::take_back(&titles_file(), &folder)
+    } else {
+        named::suggest(&titles_file(), &folder)
+    };
+    changed.map_err(|error| title_refused(&shell, error))?;
+    tracing::info!(given = back, "shell.title_set");
+    Ok(())
+}
+
+fn title_refused(shell: &Shell, error: std::io::Error) -> Told {
+    // A text the page's field never lets through, a title it does not offer; else the folder.
+    let failure = match error.kind() {
+        std::io::ErrorKind::InvalidInput | std::io::ErrorKind::NotFound => Failure::Unexpected,
+        _ => Failure::MeetingFile,
+    };
+    shell.told(failure, error)
 }
 
 /// Whether a meeting is said confidential, and what had left before it was (D60).

@@ -121,7 +121,7 @@ function voicesQuestion(session, given, words, same, by = { service: null, other
     && voicesQuestion(session, given, words, true, { ...by, service });
   const open = voicesOpen?.name === name ? voicesOpen.mode : given === null ? "ask" : "said";
   const key = JSON.stringify([given, open, by]);
-  const kept = same && document.getElementById("voices-asked");
+  const kept = same && document.querySelector("#voices-asked:not(.names-card)");
   const region = kept || element("section", "voices-asked");
   region.dataset.name = name;
   // The voices made since this page was drawn: it is drawn again to show them (`readMakings`).
@@ -359,7 +359,7 @@ function voicesFetch(shown, coming, name) {
     coming, task: words.fetching_voices, fetch: () => invoke("voices_fetch", { name }), stop: () => invoke("voices_cancel") })];
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_blocked, voices_given, voices_told_other, voices_stage, minutes_ran_on, after_offered }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_blocked, voices_given, voices_told_other, voices_stage, voices_told_at, names, minutes_ran_on, after_offered, title_offered, title_kept, speed, speeds }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -476,6 +476,11 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // Named by its minutes (D48): the date above the name.
   if (session.title) named.append(guessedOn(session, words, true));
   named.append(meetingName(session, words));
+  const proposing = titleButton(session, { transcript, minutes, title_offered, title_kept }, words);
+  // On the date's line; with no title the date is the name, and that line is the name's: the head stays 56 px (D89).
+  if (proposing) (named.querySelector(".on") ?? named).append(proposing);
+  named.classList.toggle("arrives", titleArrives);
+  titleArrives = false;
   const lasts = element("span", "lasts");
   if (session.seconds !== null) lasts.append(element("span", "length", length(session.seconds)));
   const held = holdings(session, words, true);
@@ -546,8 +551,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // A sound that does not play has no card (D121 criterion 5, the audit of 2026-11-26: a card with nothing to play read
   // as a fault): one muted line says why in its place, above the tabs, as Otter and Granola draw no player without audio.
   const sound = live || listened ? drawn
-    : playerBar(session, listened, total, words, drawing, [transcript.state === "present", minutes.state === "present"]);
-  if (!live && listened) drawn.append(playerBar(session, listened, total, words, drawing));
+    : playerBar(session, listened, total, words, drawing, { speed, speeds }, [transcript.state === "present", minutes.state === "present"]);
+  if (!live && listened) drawn.append(playerBar(session, listened, total, words, drawing, { speed, speeds }));
   const columns = element("div", "columns");
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
@@ -580,7 +585,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     : null;
   if (correction) correcting.dataset.redrawn = "";
   // And the caret of a field the page always has — the context, the search —, its text put back with it (#1842).
-  const caretBack = same ? caretKept("#context-text, #search") : null;
+  const caretBack = same ? caretKept("#context-text, #search, .name-does input") : null;
   page.dataset.name = nameOf(session);
   const [secret, left, secretDescribed] = confidentialCard(session, confidential, words);
   const [spoken, spokenSaid] = languageRow(
@@ -652,7 +657,10 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   }
   // The question after a call (D202), under the making; the focus it held given back once the page is drawn again.
   const voicesHeld = document.activeElement?.closest?.("#voices-asked") ? document.activeElement.id : null;
-  const asking = voices_asked ? [voicesQuestion(session, voices_given ?? null, words, same, { service: confidential.voices_service, other: voices_told_other })] : [];
+  // Its voices told, the names proposed for them take its place (D255).
+  const segments = transcript.state === "present" ? transcript.segments : [];
+  const asking = namesStand(session, names, voices_told_at, voices, same) ? [namesCard(session, names, segments, { ...speakers, voices }, words)]
+    : voices_asked ? [voicesQuestion(session, voices_given ?? null, words, same, { service: confidential.voices_service, other: voices_told_other })] : [];
   page.replaceChildren(head, making, ...asking, details, sound, banner, columns);
   if (voicesHeld && document.activeElement?.id !== voicesHeld) document.getElementById(voicesHeld)?.focus();
   paintBar();
