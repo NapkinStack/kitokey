@@ -67,8 +67,8 @@ pub struct Window {
 pub fn window(language: Language) -> Window {
     match language {
         Language::English => Window {
-            first_title: "Everything stays on this computer.",
-            first_lead: "Kitokey listens to your calls, then writes the transcript and the summary right here. Nothing is sent anywhere.",
+            first_title: "Your meetings stay on this computer.",
+            first_lead: "Kitokey listens to your calls, then writes the transcript and the summary right here. An online service is used only if you choose one.",
             first_next: "Continue",
             first_download: "Download ({})",
             first_step: "Step {} of 3",
@@ -86,8 +86,8 @@ pub fn window(language: Language) -> Window {
             first_skip: "Skip",
         },
         Language::French => Window {
-            first_title: "Tout reste sur cet ordinateur.",
-            first_lead: "Kitokey écoute vos appels, puis écrit la transcription et le compte rendu ici même. Rien n’est envoyé nulle part.",
+            first_title: "Vos réunions restent sur cet ordinateur.",
+            first_lead: "Kitokey écoute vos appels, puis écrit la transcription et le compte rendu ici même. Un service en ligne ne sert que si vous le choisissez.",
             first_next: "Continuer",
             first_download: "Télécharger ({})",
             first_step: "Étape {} sur 3",

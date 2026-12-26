@@ -23,10 +23,10 @@ pub(crate) async fn diagnostic(shell: State<'_, Shell>, name: String) -> Result<
 }
 
 /// A failure of the window's page, as it reports its own (D29): an error, its kind and where in
-/// the page's code — never its sentence ([`log::page_failed`]).
+/// the page's code — never its sentence ([`errors::page::failed`]).
 #[tauri::command]
 pub(crate) fn page_failed(kind: String, file: String, line: u32, column: u32) {
-    log::page_failed(&kind, &file, line, column);
+    errors::page::failed(&kind, &file, line, column);
 }
 
 /// Opens the logs' folder in the system's file manager, made when nothing was logged yet.
@@ -140,7 +140,7 @@ pub(crate) async fn export_file_chosen(app: AppHandle, name: String, format: exp
 
 /// Writes a meeting's summary at `to` as a PDF or Markdown, by `kitokey-export` (`exporting/v1`, D121): the summary
 /// alone, its title the meeting's, in the page's language.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn meeting_export(shell: State<'_, Shell>, name: String, format: exporting::Format, to: PathBuf) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
     let language = shell.language();
@@ -165,12 +165,12 @@ pub(crate) fn meeting_export(shell: State<'_, Shell>, name: String, format: expo
     };
     exporting::file(&program("kitokey-export", "KITOKEY_EXPORT"), &folder, format, tag, &input)
         .inspect(|()| tracing::info!(format = format.name(), "shell.meeting_exported"))
-        .map_err(|why| shell.told(Failure::ExportNotWritten, why))
+        .map_err(|why| shell.told(why.told(Failure::ExportNotWritten), why))
 }
 
 /// Writes the ticked dates at `to` as an `.ics`, by `kitokey-export` (`exporting/v1`'s `ics`, D115): each a
 /// whole day, its title and notes as the page shows them, its UID stable for the summary and the action.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn dates_ics(shell: State<'_, Shell>, name: String, to: PathBuf, dates: Vec<exporting::Dated>) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
     let language = shell.language();
@@ -196,7 +196,7 @@ pub(crate) fn dates_ics(shell: State<'_, Shell>, name: String, to: PathBuf, date
     };
     exporting::ics(&program("kitokey-export", "KITOKEY_EXPORT"), &folder, tag, &input)
         .inspect(|()| tracing::info!(dates = dates.len(), "shell.dates_saved"))
-        .map_err(|why| shell.told(Failure::DatesNotSaved, why))
+        .map_err(|why| shell.told(why.told(Failure::DatesNotSaved), why))
 }
 
 /// « À propos »'s links (D123): a closed list of addresses the shell opens in the system's browser. The page names
@@ -308,7 +308,7 @@ pub(crate) fn export_written(shell: &Shell, folder: &Path) {
         }
         Err(why) => {
             tracing::warn!(detail = %why, "shell.export_failed");
-            shell.not_exported.lock().unwrap().insert(folder.to_path_buf(), why);
+            shell.not_exported.lock().unwrap().insert(folder.to_path_buf(), why.late());
         }
     }
 }

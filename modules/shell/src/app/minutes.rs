@@ -426,7 +426,28 @@ pub(crate) fn freed(shell: State<'_, Shell>, names: Vec<String>, whole: bool) ->
         }
     }
     // Its reason alone: the system's own wording names a file.
-    trash::delete_all(&gone).map_err(|error| shell.told(Failure::Trash(refusal(&error)), "the system's trash refused"))
+    let trashed = trash::delete_all(&gone);
+    if whole {
+        // Those it took before it refused one, too.
+        let taken: Vec<String> = names
+            .iter()
+            .zip(&gone)
+            .filter(|(_, folder)| !folder.exists())
+            .map(|(name, _)| name.clone())
+            .collect();
+        agreements_forgotten(&shell, &taken);
+    }
+    trashed.map_err(|error| shell.told(Failure::Trash(refusal(&error)), "the system's trash refused"))
+}
+
+/// The meetings gone, named no more by the services kept: settings hold no trace of them. Settings that cannot be read or
+/// written keep it, which the log says; the meetings are gone all the same.
+fn agreements_forgotten(shell: &Shell, names: &[String]) {
+    let _saving = shell.saving.lock().unwrap();
+    let Ok(mut settings) = shell.read_or_told() else { return };
+    if services_kept::meetings_gone(&mut settings.meeting_services, names) && shell.write_or_told(&settings).is_ok() {
+        *shell.settings.lock().unwrap() = settings;
+    }
 }
 
 /// Has a session's minutes written by whoever the settings name. Nothing leaves this machine for
@@ -603,9 +624,9 @@ pub(crate) struct Makings {
     /// The minutes left of a meeting's making, by its name, from the speeds measured here: none
     /// measured for one of its steps, or thirty seconds or less, none (D92).
     left: HashMap<String, u64>,
-    /// Every summary is written to a folder too (D109); those not written there, by their meeting.
+    /// Every summary is written to a folder too (D109); those not written there, by their meeting, and whether it took too long.
     export: bool,
-    not_exported: Vec<String>,
+    not_exported: HashMap<String, bool>,
 }
 
 #[derive(serde::Serialize)]
@@ -798,7 +819,13 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .collect(),
         left,
         export: settings.export.is_some(),
-        not_exported: shell.not_exported.lock().unwrap().keys().map(|folder| named(folder)).collect(),
+        not_exported: shell
+            .not_exported
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(folder, late)| (named(folder), *late))
+            .collect(),
     }
 }
 

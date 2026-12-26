@@ -680,6 +680,29 @@ def gestures_answer(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         browser.execute_script("location.hash = '#/'")
         time.sleep(0.5)
+        # The press that brings the window back: its list is read again under the finger, nothing in it changed. Asked for by
+        # the press itself, never before it.
+        browser.execute_script("window.addEventListener('mousedown', () => setTimeout(() => window.dispatchEvent(new Event('focus')), 200), { capture: true, once: true })")
+        ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, f"#groups .session[href='#/meeting/{written.name}']")) \
+            .click_and_hold().pause(1.2).release().perform()
+        check("a meeting pressed in the list while it is read again: opened",
+              wait_for(browser, lambda b: b.execute_script("return location.hash") == f"#/meeting/{written.name}", 3), browser.execute_script("return location.hash"))
+        browser.execute_script("location.hash = '#/'")
+        time.sleep(0.5)
+        # The same press on a page drawn whole, on a tab not chosen yet: the meeting's, then Settings'.
+        for page, tabs in ((f"#/meeting/{written.name}", "meeting-tabs"), ("#/settings", "settings")):
+            browser.execute_script("location.hash = arguments[0]", page)
+            other = f"[id^='{tabs}-tab-'][aria-selected=false]"
+            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, other), 10)
+            time.sleep(0.5)
+            browser.execute_script("window.addEventListener('mousedown', () => setTimeout(() => window.dispatchEvent(new Event('focus')), 200), { capture: true, once: true })")
+            tab = browser.find_element(By.CSS_SELECTOR, other)
+            pressed = tab.get_attribute("id")
+            ActionChains(browser).move_to_element(tab).click_and_hold().pause(1.2).release().perform()
+            chosen = lambda b: b.execute_script("return document.getElementById(arguments[0])?.getAttribute('aria-selected')", pressed)
+            check(f"a tab of {page.split('/')[1]} pressed while its page is read again: chosen", wait_for(browser, lambda b: chosen(b) == "true", 3), (pressed, chosen(browser)))
+        browser.execute_script("location.hash = '#/'")
+        time.sleep(0.5)
         # The real command, a double click: the second is the same press, and the button says so at once.
         browser.execute_script("const r = document.getElementById('record'); r.click(); setTimeout(() => r.click(), 200);")
         time.sleep(1)
@@ -688,6 +711,16 @@ def gestures_answer(now: dt.datetime) -> None:
         time.sleep(0.6)
         browser.execute_script("document.getElementById('record').click()")
         wait_for(browser, lambda b: not running(b), 10)
+        time.sleep(0.6)
+        # Held for longer than the header takes to be asked again (1.5 s): WebKit gives no click when the words under the
+        # finger are written again meanwhile, were they the same.
+        held = lambda: ActionChains(browser).move_to_element(browser.find_element(By.ID, "record")).click_and_hold().pause(1.7).release().perform()
+        held()
+        started = wait_for(browser, running, 3)
+        time.sleep(0.6)
+        held()
+        check("« Enregistrer » pressed while the header is read again: recording; « Arrêter » the same: stopped",
+              [started, wait_for(browser, lambda b: not running(b), 5)] == [True, True], started)
         time.sleep(0.6)
         # A press that does nothing, as a start that failed: the button comes back as soon as it is answered.
         browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'record' ? Promise.resolve() : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
