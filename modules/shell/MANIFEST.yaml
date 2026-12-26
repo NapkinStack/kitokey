@@ -538,6 +538,13 @@ evidence:
     - pattern: '^(?=.*"message":"shell\.names_not_proposed")(?=.*"detail":"the model''s answer is not names")'
       level: warning
       scenario: EO
+    # The window's EW: the Mac's store, stood in, answers no purchase, then no price; the page says each (D139).
+    - pattern: '"message":"shell\.store_failed"'
+      level: warning
+      scenario: EW
+    - pattern: '"message":"shell\.price_unread"'
+      level: warning
+      scenario: EW
 
 docs:
   readme: README.md
