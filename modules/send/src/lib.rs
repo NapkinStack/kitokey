@@ -318,8 +318,6 @@ pub(crate) fn unsent(error: ureq::Error) -> Outcome {
     match error {
         ureq::Error::Other(error) if error.is::<LocalAddress>() => Outcome::Refused,
         ureq::Error::Other(error) if error.is::<Unresolved>() || error.is::<NotConnected>() => Outcome::Unreachable,
-        // ureq's own words for a connection not made: its time spent before the connector was asked.
-        ureq::Error::ConnectionFailed | ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect) => Outcome::Unreachable,
         _ => Outcome::Silent,
     }
 }

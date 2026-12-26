@@ -19,6 +19,9 @@ ureq = "3.6"
 ureq = { version = "3.6", default-features = false, features = ["gzip", "native-tls-no-default"] }
 
 [dev-dependencies]
+# A service whose certificate no root vouches for: made by the test, so that no key is in the repository.
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 tempfile = "3"
 
 [[bin]]
