@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime as dt
 import os
 import threading
+import time
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -41,7 +42,10 @@ def store_sold(now: dt.datetime) -> None:
     over = f"trial since {int((now - dt.timedelta(days=15)).timestamp())}"
 
     def store(owned: str, price: str = PRICE, **answers: str) -> None:
-        licence.write_text("\n".join([owned, f"price {price}", *(f"{what} {answer}" for what, answer in answers.items())]) + "\n")
+        # Put in place whole: Kitokey reads it at any time.
+        written = licence.with_suffix(".written")
+        written.write_text("\n".join([owned, f"price {price}", *(f"{what} {answer}" for what, answer in answers.items())]) + "\n")
+        os.replace(written, licence)
 
     def offered(browser, seconds: float = 5) -> bool:
         return wait_for(browser, lambda b: b.find_element(By.ID, "offer").is_displayed(), seconds)
@@ -129,6 +133,8 @@ def store_sold(now: dt.datetime) -> None:
               and wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#groups .session"), 5))
         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
         check("a meeting still opens", wait_for(browser, lambda b: b.find_element(By.ID, "meeting").is_displayed(), 10))
+        # A press less than half a second after the last one is that one's double click (D68).
+        time.sleep(0.5)
         press(browser, "record")
         check("a recording asked for from the window: nothing recorded, the page back", offered(browser) and not asked.exists(), asked.exists())
         press(browser, "offer-later")
@@ -233,23 +239,13 @@ def store_sold(now: dt.datetime) -> None:
         got = [text(browser, one) for one in ("buy", "restore")]
         check("in English: the trial over, « Buy Kitokey » and « Restore Purchases »", got == ["Buy Kitokey", "Restore Purchases"], got)
         shots(browser, "over-en")
-    # The store silent as Kitokey starts: its word is asked for on a pipe nobody writes to until the window shows, 15 s at most.
-    store("not bought")
-    silent, shown = WORK / "licence-silent", threading.Event()
-    silent.unlink(missing_ok=True)
-    os.mkfifo(silent)
-    told = licence.read_text()
-    os.replace(silent, licence)
-
-    def answers() -> None:
-        shown.wait(15)
-        os.rename(licence, silent)
-        licence.write_text(told)
-        silent.write_text(told)
-
-    answering = threading.Thread(target=answers, daemon=True)
+    # The store silent as Kitokey starts, until the window is drawn, 15 s at most.
+    store("silent")
+    answering = threading.Timer(15, store, ["not bought"])
     answering.start()
     with opened("fr_FR.UTF-8") as browser:
-        before = wait_for(browser, lambda b: b.find_element(By.ID, "frame").is_displayed(), 5) and answering.is_alive()
-        shown.set()
-        check("the store silent as Kitokey starts: the window shows before its answer, the trial's page once it comes", before and offered(browser), before)
+        before = (wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#groups .session") and b.find_element(By.ID, "frame").is_displayed(), 5)
+                  and answering.is_alive() and not browser.find_elements(By.ID, "offer"))
+        answering.cancel()
+        store("not bought")
+        check("the store silent as Kitokey starts: the window is drawn before its answer, the trial's page once it comes", before and offered(browser), before)

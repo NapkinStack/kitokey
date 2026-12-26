@@ -116,8 +116,14 @@ pub fn page(id: &str) -> String {
 
 #[cfg(debug_assertions)]
 fn stand_in(file: &Path) -> Result<Licence, String> {
-    let said = std::fs::read_to_string(file).map_err(|error| error.to_string())?;
-    named(said.lines().next().unwrap_or_default())
+    loop {
+        let said = std::fs::read_to_string(file).map_err(|error| error.to_string())?;
+        match said.lines().next().unwrap_or_default() {
+            // A store that has not answered yet: waited for until the file says something else.
+            "silent" => std::thread::sleep(std::time::Duration::from_millis(50)),
+            word => return named(word),
+        }
+    }
 }
 
 /// The licence a word of the stand-in names.
