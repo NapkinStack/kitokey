@@ -201,7 +201,15 @@ def meeting_exported(now: dt.datetime) -> None:
                 told = wait_for(browser, lambda b: b.execute_script(shown) == private.name and page_said(b).get("text", "").startswith(words["failed"]), 5)
                 check(f"{short}: refused while another meeting's page is open: nothing said there, said on its own page",
                       other and quiet == [""] * 4 and told and browser.execute_script(said) == "", [other, quiet, page_said(browser), browser.execute_script(said)])
-                browser.execute_script("window.restore()")
+                # Read: the page drawn anew says it no more, nor over what was said since.
+                since = []
+                for sentence in ("", "Another refusal."):
+                    browser.execute_script("pageRefused(arguments[0])", sentence)
+                    drawn = browser.execute_async_script(back)[0]
+                    since.append([drawn, page_said(browser).get("text", "")])
+                check(f"{short}: its refusal read, the page drawn anew: not said again, nor over another said since",
+                      since == [[True, ""], [True, "Another refusal."]], since)
+                browser.execute_script("pageRefused(''); window.restore()")
                 browser.execute_script("location.hash = '#/'")
                 wait_for(browser, lambda b: b.execute_script(shown) != private.name, 5)
                 browser.execute_script(f"location.hash = '#/meeting/{private.name}'")
@@ -256,8 +264,8 @@ def meeting_trashed(now: dt.datetime) -> None:
             "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
 
     for language, (short, said) in {
-        "fr_FR.UTF-8": ("fr", {"ask": "Mettre cette réunion à la corbeille ?", "cancel": "Annuler", "confirm": "Mettre à la corbeille"}),
-        "en_US.UTF-8": ("en", {"ask": "Move this meeting to the trash?", "cancel": "Cancel", "confirm": "Move to trash"}),
+        "fr_FR.UTF-8": ("fr", {"ask": "Mettre cette réunion à la corbeille ?", "cancel": "Annuler", "confirm": "Mettre à la corbeille", "refused": "Pas mise à la corbeille"}),
+        "en_US.UTF-8": ("en", {"ask": "Move this meeting to the trash?", "cancel": "Cancel", "confirm": "Move to trash", "refused": "Not moved to the trash"}),
     }.items():
         meetings = WORK / f"trashing-{short}"
         older, newer = meetings / f"2026-10-2{1 if short == 'fr' else 3}_09-00", meetings / f"2026-10-2{2 if short == 'fr' else 4}_09-00"
@@ -279,6 +287,18 @@ def meeting_trashed(now: dt.datetime) -> None:
             check(f"{short}: « Plus » then « Mettre à la corbeille » asks « {said['ask']} »; « {said['cancel']} » leaves everything as it was, the focus back on « Plus » (D100, D121)",
                   opened and title.replace("\u202f", " ") == said["ask"] and gone and newer.is_dir() and browser.execute_script(focused) == "more-open",
                   [title, browser.execute_script(focused)])
+            # The system's trash, its folder read-only, refuses it: the meeting stays, still agreed to (D250).
+            kept, notes = agreed(), trashed.parent / "info"
+            notes.mkdir(parents=True, exist_ok=True)
+            notes.chmod(0o500)
+            try:
+                ask_to_trash(browser)
+                keys(browser, Keys.TAB, Keys.ENTER)
+                refused = wait_for(browser, lambda b: page_said(b).get("text", "").startswith(said["refused"]), 10)
+            finally:
+                notes.chmod(0o700)
+            check(f"{short}: refused by the system's trash: said, the meeting still there and still named by the service kept (D250)",
+                  refused and newer.is_dir() and agreed() == kept and newer.name in kept[0]["meetings"], [page_said(browser), agreed()])
             # Confirmed: to the system's trash, never deleted; the list next, the focus on the next meeting.
             ask_to_trash(browser)
             keys(browser, Keys.TAB)
