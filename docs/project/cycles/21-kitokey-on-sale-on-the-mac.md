@@ -26,11 +26,12 @@ deliverables:
       - "Given Kitokey from the Mac App Store and no purchase, when it starts the first time, then it says before the trial starts how long it lasts, what stops when it ends and the price of the unlock, as Apple gives it and never written in the code; « Start the trial », « Buy » and « Restore » are reached by the keyboard, and Settings say the days left; held by the window's e2e with the store stood in, in French and in English, red on main today"
       - "Given the trial ended and no unlock, when a meeting already made is opened, then it opens, plays and exports as before (PDR-0001); held by the same e2e; the stand-in of the store is in no release build, held by a test"
   - id: D249
-    title: "Study: would Parakeet v3 and the voices run better through transcribe.cpp than through the engines Kitokey ships?"
+    title: "Study: which engine should hear the meeting and tell its voices apart next, and does one do both?"
     module: null
-    state: ready          # taken out of cycle 20 on 2026-12-24
+    state: ready          # taken out of cycle 20 on 2026-12-24 as Parakeet v3 through transcribe.cpp; widened by the reading of the models, 2026-12-26
     acceptance:
-      - "Given transcribe.cpp at a named version, when it is studied, then a record says, each with its source and date: the models it runs, the systems and graphics cards it covers, its licence, its releases and open defects, what it would replace in Kitokey and what that would cost; and it concludes keep, or change, read against this threshold: a change is proposed only if one engine replaces at least two of today's and loses no system"
+      - "Given the engines shipped (whisper.cpp, sherpa-onnx) and transcribe.cpp, each at a named version, when they are compared for the transcript and for the voices, then a record says, each with its source and date: the models each runs, whether they give times, their published errors in French and in English, the systems and graphics cards covered, the licences, the open defects, and what a change would cost in Kitokey"
+      - "Given that record, when it concludes, then it says keep or change for each of the two steps, read against this threshold: a change is proposed only if the published errors are lower in French and in English, no system is lost and the times are kept; where no French figure exists, it says so; and it says whether « faster », whisper small, still keeps its promise in French"
   - id: D287
     title: "Study: which differences between Kitokey and its accepted drawings are still worth correcting before testers see it?"
     module: null
@@ -234,7 +235,28 @@ end-to-end runs. D139 is 800 of them, the recordings 600, the TLS provider 190.
 
 ## The models read against the market
 
-@@MODELS@@
+Read on 2026-12-26, against the reading of 2026-12-24 in cycle 20 (rule 1 of `docs/project/rules/framing.md`). Published
+figures only; nothing was run here.
+
+| Step | Offered | Newer or better, as published | What this framing does |
+|---|---|---|---|
+| Transcription | whisper large-v3-turbo, 5.51 % of words wrong in French and 4.38 % in English; whisper small, « faster », **13.3 %** and 6.51 % [1] | Cohere Transcribe 2.0 nano (2026-12-07, Apache-2.0, 528 MB): 4.86 % and 4.05 %; Parakeet v3 (CC-BY-4.0, 740 MB): 5.30 % and 4.83 % [1] | Another engine, or a newer one: D249 |
+| Voices | pyannote segmentation 3.0 with CAM++ : no published figure found for the pair | Nemotron 3 Diarization (OpenMDW 1.1, 109 MB, eight voices at most): 9.25 % of the time on the wrong voice on AMI, headsets [2]; no figure found in French. Merged in sherpa-onnx, the library Kitokey ships, on 2026-12-21, in no published version yet [3] | D249 |
+| Minutes | Qwen3-4B, Qwen3-14B, Gemma 4 12B and 26B-A4B, all still published | Gemma 4 E4B ranks before Qwen3-4B in both languages [4], but its file is twice as large and a defect of its cache is open [5] | Nothing changes |
+| Online | the services' models | Voxtral Transcribe 3.1 (2026-12-21) is a service, with no open weights; `whisper-1` still stops on 2027-02-26 [6] | Nothing changes |
+
+The figures of [1] are measured on transcribe.cpp, not on the engine shipped, and on sentences read aloud, not on meetings.
+
+**Qwen4 stays out**: the llama.cpp shipped (b12774) does not run it, b12969 is the first that does; no size of it is
+published as fitting 8 GB; and defects of its text are open [7].
+
+[1] <https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/catalog.db>, 2026-12-07 ·
+[2] <https://huggingface.co/nvidia/Nemotron-3-Diarization> ·
+[3] <https://github.com/k2-fsa/sherpa-onnx/pull/4561> ·
+[4] <https://euroeval.com/leaderboards/Monolingual/french/>, read on 2026-12-26 ·
+[5] <https://github.com/ggml-org/llama.cpp/issues/35662> ·
+[6] <https://developers.openai.com/api/docs/deprecations> ·
+[7] <https://github.com/ggml-org/llama.cpp/issues/34491>, <https://github.com/ggml-org/llama.cpp/issues/35582>
 
 ## Deliverables
 
