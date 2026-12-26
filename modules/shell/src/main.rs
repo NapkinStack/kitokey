@@ -156,7 +156,7 @@ struct Shell {
     minutes_failed: Mutex<HashMap<PathBuf, MinutesFailed>>,
     /// The meetings whose summary could not be written to the export folder (D109), and whether it took too long (#1884).
     not_exported: Mutex<HashMap<PathBuf, bool>>,
-    /// The folder of the last file exported from each meeting's page (D282): the only one its « Afficher » opens.
+    /// The last file exported from each meeting's page (D282): the only one its « Afficher » shows.
     exported: Mutex<HashMap<PathBuf, PathBuf>>,
     /// The loopback server the opened meeting is played from, started with the first (D26).
     served: Mutex<Option<player::Served>>,

@@ -3,7 +3,11 @@
 //! they are started without one (`CREATE_NO_WINDOW`), their output still read through their pipes.
 //! Elsewhere nothing changes. A person who runs one of them in a terminal still sees it there.
 
-use std::{ffi::OsStr, process::Command};
+use std::{
+    ffi::OsStr,
+    io,
+    process::{Child, Command},
+};
 
 /// A command for `program`, which opens no console window of its own on Windows.
 pub fn command(program: impl AsRef<OsStr>) -> Command {
@@ -18,4 +22,13 @@ pub fn command(program: impl AsRef<OsStr>) -> Command {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     command
+}
+
+/// Waits for a program to end; one that did not do what it was asked is an error, never a silence (D282).
+pub fn ended(mut started: Child) -> io::Result<()> {
+    let status = started.wait()?;
+    if status.success() {
+        return Ok(());
+    }
+    Err(io::Error::other(status.to_string()))
 }
