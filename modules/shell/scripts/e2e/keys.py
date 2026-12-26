@@ -680,6 +680,15 @@ def gestures_answer(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         browser.execute_script("location.hash = '#/'")
         time.sleep(0.5)
+        # The press that brings the window back: its list is read again under the finger, nothing in it changed. Asked for by
+        # the press itself, never before it.
+        browser.execute_script("window.addEventListener('mousedown', () => setTimeout(() => window.dispatchEvent(new Event('focus')), 200), { capture: true, once: true })")
+        ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, f"#groups .session[href='#/meeting/{written.name}']")) \
+            .click_and_hold().pause(1.2).release().perform()
+        check("a meeting pressed in the list while it is read again: opened",
+              wait_for(browser, lambda b: b.execute_script("return location.hash") == f"#/meeting/{written.name}", 3), browser.execute_script("return location.hash"))
+        browser.execute_script("location.hash = '#/'")
+        time.sleep(0.5)
         # The real command, a double click: the second is the same press, and the button says so at once.
         browser.execute_script("const r = document.getElementById('record'); r.click(); setTimeout(() => r.click(), 200);")
         time.sleep(1)
