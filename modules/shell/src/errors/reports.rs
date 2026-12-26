@@ -323,8 +323,8 @@ impl Reports {
         })
     }
 
-    /// The person turned the sending on or off, which `keep` writes. Off, what had not left then stays: were it not to be
-    /// written, nothing that waits leaves while the sending is off.
+    /// The person turned the sending on or off, which `keep` writes. Off, what had not left then stays. Where that cannot
+    /// be written, nothing that waits leaves while the sending is off; what the person had asked for still does.
     pub fn turned<E>(&self, on: bool, keep: impl FnOnce() -> Result<(), E>) -> Result<(), E> {
         keep()?;
         if !on && let Err(error) = self.turned_off() {
