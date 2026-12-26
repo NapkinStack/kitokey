@@ -140,8 +140,8 @@ fn a_program_that_computes_is_slow_and_not_frozen() {
     drop(watches);
     let of = |program: &str| reports::kept().into_iter().filter(|report| report.program == program).count();
     assert_eq!((of("waits"), of("computes")), (1, 0), "{idle:?} {busy:?}");
-    assert_eq!(idle, Some(0));
-    assert!(busy.is_some_and(|seconds| (1..=14).contains(&seconds)), "{busy:?}");
+    assert!(idle.is_some_and(|used| used < 1000), "{idle:?}");
+    assert!(busy.is_some_and(|used| (1000..15_000).contains(&used)), "{busy:?}");
 }
 
 #[test]
