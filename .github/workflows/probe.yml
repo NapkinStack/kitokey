@@ -1,0 +1,33 @@
+name: probe-d272
+on:
+  push:
+    branches: [probe-d272-systems]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    defaults:
+      run:
+        working-directory: modules/capture
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: cargo test
+        run: |
+          set -o pipefail
+          cargo test --locked --no-fail-fast 2>&1 | tee "$RUNNER_TEMP/test.txt"
+      - name: said
+        if: always()
+        run: |
+          grep -E '^test |^test result|panicked' "$RUNNER_TEMP/test.txt" |
+            grep -E 'FAILED|player|keep|lock|stop|session|flac|wav|result|panicked' > "$RUNNER_TEMP/said.txt"
+          cat "$RUNNER_TEMP/said.txt"
+          echo "::notice::$(grep -E 'FAILED|panicked|player' "$RUNNER_TEMP/said.txt" | tr '\n' ';')"
