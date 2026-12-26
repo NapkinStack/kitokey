@@ -1,13 +1,15 @@
 //! A stopped track kept as FLAC (`contracts/session-audio/v3`, *Once stopped, a track kept as FLAC*):
 //! written by libFLAC, its verify on, as `<track>.flac.part`; read back from the disk by Symphonia
 //! and compared with the WAV sample by sample (ADR-0016); renamed `<track>.flac` once equal; and only
-//! then the WAV removed. Killed at any step, each track is a whole WAV, a whole FLAC, or both.
+//! then the WAV removed. Killed at any step, each track is a whole WAV, a whole FLAC, or both. What a
+//! recording left as WAV is taken up later the same way (`contracts/recording/v1`, *Keeping later*);
+//! one program at a time works on a session, `Alone`.
 
 use std::{
     ffi::CString,
     fs::{self, File, OpenOptions},
     io::{self, BufReader, Read, Seek, SeekFrom},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use libflac_sys::*;
@@ -20,12 +22,15 @@ use symphonia::{
     default::{codecs::FlacDecoder, formats::FlacReader},
 };
 
+use crate::v2;
+
 /// Where a track is, told before each step it takes: whoever is told may stop it there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     /// A block of frames is about to be written to the `.flac.part`; told for each.
     Writing,
-    /// The `.flac.part` is whole on the disk, and a block of it is about to be read back; told for each.
+    /// The `.flac.part`, or the FLAC found beside its WAV, is on the disk, and a block of it is about to be
+    /// read back; told for each.
     Checking,
     /// `<track>.flac` is in place, the WAV still beside it.
     Renamed,
@@ -39,32 +44,145 @@ pub enum Kept {
     Flac,
     /// Its WAV alone, and why: no FLAC could be written whole, or read back equal.
     Wav(String),
-    /// Its FLAC, and its WAV left beside it, and why: stopped there, or the system refused to remove it.
+    /// A FLAC, and its WAV left beside it, and why: the system refused to remove it, or the FLAC found
+    /// there is not its WAV and no other could be made.
     Both(String),
-    /// Stopped while it was compressed: its WAV, the `.flac.part` removed.
+    /// Stopped before its WAV was removed: that WAV, the `.flac.part` removed — or already its FLAC beside it.
     Stopped,
+    /// Not begun: another program is compressing the session, and its tracks are left to it.
+    Left,
 }
 
 /// Frames handed to the encoder at a time: never a whole track in memory.
 const BLOCK: u64 = 4_096;
 
+/// The sessions of `sessions` that `keep` may take up, in the order of their names: `session-audio/v3`,
+/// and stopped. One of an earlier version, still recording, ended by a crash or unread is not among them.
+pub fn stopped(sessions: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut folders: Vec<PathBuf> = fs::read_dir(sessions)?
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|folder| {
+            let read = fs::read(folder.join("session.json")).ok();
+            let session = read.and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+            session.is_some_and(|session| session["contract"] == v2::V3 && session["stopped"].is_string())
+        })
+        .collect();
+    folders.sort();
+    Ok(folders)
+}
+
+/// A session held for this program alone while it compresses, by `capture.lock` in its folder, which goes
+/// with it: two that shared a `.flac.part` could each remove what the other had just read back equal.
+/// Never a lock on a file of the session: on Windows, its readers would be refused.
+struct Alone {
+    #[cfg_attr(windows, allow(dead_code))]
+    path: PathBuf,
+    _held: File,
+}
+
+impl Alone {
+    /// None when another program holds the session.
+    #[cfg(not(windows))]
+    fn on(folder: &Path) -> io::Result<Option<Alone>> {
+        let path = folder.join("capture.lock");
+        let held = OpenOptions::new().write(true).create(true).truncate(false).open(&path)?;
+        Self::locked(held, path)
+    }
+
+    #[cfg(not(windows))]
+    fn locked(held: File, path: PathBuf) -> io::Result<Option<Alone>> {
+        use std::os::unix::fs::MetadataExt;
+        match held.try_lock() {
+            Ok(()) => {}
+            Err(fs::TryLockError::WouldBlock) => return Ok(None),
+            Err(fs::TryLockError::Error(error)) => return Err(error),
+        }
+        // Removed by the one who held it between the open and the lock: this one holds a name no longer
+        // there, and a third may hold the new one.
+        let ours = held.metadata()?;
+        match fs::metadata(&path) {
+            Ok(there) if (there.dev(), there.ino()) == (ours.dev(), ours.ino()) => Ok(Some(Alone { path, _held: held })),
+            _ => Ok(None),
+        }
+    }
+
+    /// The same: opened for this program alone, and removed by the system when it closes, killed too.
+    #[cfg(windows)]
+    fn on(folder: &Path) -> io::Result<Option<Alone>> {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_DELETE_ON_CLOSE: u32 = 0x0400_0000;
+        const ERROR_SHARING_VIOLATION: i32 = 32;
+        let path = folder.join("capture.lock");
+        let opened = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .share_mode(0)
+            .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
+            .open(&path);
+        match opened {
+            Ok(held) => Ok(Some(Alone { path, _held: held })),
+            Err(error) if error.raw_os_error() == Some(ERROR_SHARING_VIOLATION) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+#[cfg(not(windows))]
+impl Drop for Alone {
+    /// Removed while still held: whoever opened it before sees, above, that its name is gone.
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
 /// Keeps each of `tracks` that has a WAV in `folder` as FLAC, in that order. `go_on` is told each
 /// step; false stops there: the `.flac.part` being written is removed, the rest left as it is, and no
-/// other track is begun. Each track begun is returned with what it is kept as.
+/// other track is begun. A FLAC already beside its WAV and equal to it is kept, not written again. Each
+/// track begun is returned with what it is kept as; all are `Left` when another program is at work there.
 pub fn keep(folder: &Path, tracks: &[&str], mut go_on: impl FnMut(&str, Step) -> bool) -> Vec<(String, Kept)> {
     let mut kept = Vec::new();
-    for &track in tracks {
+    let left: Vec<&str> = tracks
+        .iter()
+        .copied()
+        .filter(|track| folder.join(format!("{track}.wav")).exists())
+        .collect();
+    if left.is_empty() {
+        return kept;
+    }
+    let all = |outcome: Kept| left.iter().map(|track| (track.to_string(), outcome.clone())).collect();
+    let _alone = match Alone::on(folder) {
+        Ok(Some(alone)) => alone,
+        Ok(None) => return all(Kept::Left),
+        Err(error) => return all(Kept::Wav(format!("not held alone: {}", error.kind()))),
+    };
+    for track in left {
         let wav = folder.join(format!("{track}.wav"));
         if !wav.exists() {
             continue;
         }
         let (part, flac) = (folder.join(format!("{track}.flac.part")), folder.join(format!("{track}.flac")));
         let mut go_on = |step| go_on(track, step);
-        let checked = written(&wav, &part, &mut go_on).and_then(|go| Ok(go && checked(&wav, &part, &mut go_on)?));
-        let outcome = match checked {
-            Ok(true) => fs::rename(&part, &flac).map_err(|error| Kept::Wav(format!("not renamed: {}", error.kind()))),
-            Ok(false) => Err(Kept::Stopped),
-            Err(error) => Err(Kept::Wav(error.to_string())),
+        // Killed between the rename and the removal, a track has its FLAC already: read back equal, it is
+        // the one. Any other is made again from the WAV, which is the track while it is there.
+        let there = match flac.exists().then(|| checked(&wav, &flac, &mut go_on)) {
+            Some(Ok(false)) => {
+                kept.push((track.to_string(), Kept::Stopped));
+                break;
+            }
+            found => matches!(found, Some(Ok(true))),
+        };
+        let outcome = if there {
+            let _ = fs::remove_file(&part);
+            Ok(())
+        } else {
+            // A FLAC still there, though none could be made: its WAV is not alone.
+            let refused = |why: String| if flac.exists() { Kept::Both(why) } else { Kept::Wav(why) };
+            match written(&wav, &part, &mut go_on).and_then(|go| Ok(go && checked(&wav, &part, &mut go_on)?)) {
+                Ok(true) => fs::rename(&part, &flac).map_err(|error| refused(format!("not renamed: {}", error.kind()))),
+                Ok(false) => Err(Kept::Stopped),
+                Err(error) => Err(refused(error.to_string())),
+            }
         };
         if let Err(outcome) = outcome {
             let _ = fs::remove_file(&part);
@@ -77,7 +195,7 @@ pub fn keep(folder: &Path, tracks: &[&str], mut go_on: impl FnMut(&str, Step) ->
         }
         synced(folder);
         if !go_on(Step::Renamed) {
-            kept.push((track.to_string(), Kept::Both("stopped before its WAV was removed".into())));
+            kept.push((track.to_string(), Kept::Stopped));
             break;
         }
         // On Windows, a WAV another program holds open may be refused: both stay, either is the track.
@@ -280,4 +398,27 @@ fn checked(wav: &Path, part: &Path, go_on: &mut impl FnMut(Step) -> bool) -> io:
         return refused("read back shorter than its WAV, or not as libFLAC summed it");
     }
     Ok(true)
+}
+
+#[cfg(all(test, not(windows)))]
+mod tests {
+    use super::*;
+
+    /// Between one program's open of `capture.lock` and its lock, a moment no test can stop from outside.
+    #[test]
+    fn a_lock_whose_name_went_with_the_one_who_held_it_holds_nothing() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("capture.lock");
+        let first = Alone::on(folder.path()).unwrap().unwrap();
+        let opened = || OpenOptions::new().write(true).open(&path).unwrap();
+        let (second, third) = (opened(), opened());
+        drop(first);
+        // The name gone, then a fourth's: a lock taken on the old file is no hold on the session.
+        assert!(Alone::locked(second, path.clone()).unwrap().is_none());
+        let fourth = Alone::on(folder.path()).unwrap().unwrap();
+        assert!(Alone::locked(third, path.clone()).unwrap().is_none());
+        assert!(path.exists(), "the one refused removed the name of the one who holds");
+        drop(fourth);
+        assert!(!path.exists());
+    }
 }

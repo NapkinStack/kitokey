@@ -6,6 +6,7 @@
 //!     kitokey-capture record <sessions-folder> --as v2     the same, its tracks kept as WAV
 //!     kitokey-capture record <sessions-folder> --as v1     the same, in the first form
 //!     kitokey-capture record <sessions-folder> --microphone <name>     `me` from that one
+//!     kitokey-capture keep <sessions-folder>       the tracks a recording left as WAV, kept as FLAC
 //!     kitokey-capture listen [--microphone <name>]  each source's device and level, recording nothing
 //!     kitokey-capture microphones                  what can be named, one JSON object per line
 //!     kitokey-capture devices                      what the system offers
@@ -105,7 +106,8 @@ fn say(event: Event) {
         Event::Device { source, device, headset } => info!(source = SOURCES[source], device, headset, "capture.device"),
         Event::MicrophoneGone => warn!("capture.microphone_gone"),
         Event::MicrophoneBack => info!("capture.microphone_back"),
-        Event::Level { .. } | Event::Microphone { .. } => {}
+        // `kept` is logged where it is known why (`logged_kept`).
+        Event::Level { .. } | Event::Microphone { .. } | Event::Kept { .. } => {}
     }
 }
 
@@ -132,12 +134,13 @@ fn main() -> ExitCode {
             record_v2(Path::new(sessions), Some(name), v2::CONTRACT)
         }
         ["record", sessions, "--as", "v1"] => record(Path::new(sessions)),
+        ["keep", sessions] => keep_later(Path::new(sessions)),
         ["listen"] => listen_only(None),
         ["listen", "--microphone", name] => listen_only(Some(name)),
         ["microphones"] => microphones(),
         ["devices"] => devices(),
         _ => Err(
-            "usage: kitokey-capture record <sessions-folder> [--as v1|v2] [--microphone <name>, not with v1] | kitokey-capture listen [--microphone <name>] | kitokey-capture microphones | kitokey-capture devices"
+            "usage: kitokey-capture record <sessions-folder> [--as v1|v2] [--microphone <name>, not with v1] | kitokey-capture keep <sessions-folder> | kitokey-capture listen [--microphone <name>] | kitokey-capture microphones | kitokey-capture devices"
                 .into(),
         ),
     };
@@ -1217,12 +1220,47 @@ fn record_v2(sessions: &Path, microphone: Option<&str>, contract: &str) -> Resul
     // Between `stopped` and its end, the tracks made final: a track not compressed is no failure.
     if contract == v2::V3 {
         for (track, kept) in keep::keep(&folder, &TRACKS, |_, _| !abandon.load(Ordering::SeqCst)) {
-            match kept {
-                Kept::Flac => info!(track, "capture.kept"),
-                Kept::Wav(reason) => warn!(track, kept = "wav", reason, "capture.not_kept"),
-                Kept::Both(reason) => warn!(track, kept = "both", reason, "capture.not_kept"),
-                Kept::Stopped => warn!(track, kept = "wav", reason = "a second signal", "capture.not_kept"),
-            }
+            logged_kept(&track, &kept, "a second signal");
+        }
+    }
+    Ok(())
+}
+
+/// What a track is kept as, in the log: a track not compressed is no failure, and says why.
+fn logged_kept(track: &str, kept: &Kept, stopped: &str) {
+    match kept {
+        Kept::Flac => info!(track, "capture.kept"),
+        Kept::Wav(reason) => warn!(track, kept = "wav", reason, "capture.not_kept"),
+        Kept::Both(reason) => warn!(track, kept = "both", reason, "capture.not_kept"),
+        Kept::Stopped => warn!(track, kept = "wav", reason = stopped, "capture.not_kept"),
+        Kept::Left => info!(track, "capture.left_to_another"),
+    }
+}
+
+/// `keep`: what recordings left as WAV in `sessions` is kept as FLAC, a line a track, until nothing is
+/// left or it is stopped (`recording/v1`, *Keeping later*). No device is opened.
+fn keep_later(sessions: &Path) -> Result<(), String> {
+    let (stop, _) = stop_asked(true)?;
+    let stopped = || stop.load(Ordering::SeqCst);
+    let folders = keep::stopped(sessions).map_err(|error| format!("the sessions' folder cannot be read: {}", error.kind()))?;
+    for folder in folders {
+        if stopped() {
+            break;
+        }
+        for (track, kept) in keep::keep(&folder, &TRACKS, |_, _| !stopped()) {
+            logged_kept(&track, &kept, "asked to stop");
+            let as_now = match kept {
+                Kept::Flac => "flac",
+                Kept::Wav(_) => "wav",
+                Kept::Both(_) => "both",
+                Kept::Stopped | Kept::Left => continue,
+            };
+            let source = usize::from(track == TRACKS[1]);
+            say(Event::Kept {
+                folder: &folder,
+                source,
+                kept: as_now,
+            });
         }
     }
     Ok(())

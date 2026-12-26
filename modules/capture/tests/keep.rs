@@ -68,10 +68,12 @@ fn flac(path: &Path) -> (u32, usize, u32, Option<u64>, Vec<i32>) {
     (said.sample_rate.unwrap(), channels, said.bits_per_sample.unwrap(), frames, all)
 }
 
+/// What a session's folder holds, but `capture.lock`: never part of the session (`session-audio/v3`).
 fn names(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(folder)
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name != "capture.lock")
         .collect();
     names.sort();
     names
@@ -224,11 +226,8 @@ fn stopped_once_renamed_its_wav_stays_beside_its_flac_and_no_other_track_starts(
     let folder = tempfile::tempdir().unwrap();
     let samples = session(folder.path());
     let kept = keep::keep(folder.path(), &["local", "remote"], |_, step| step != Step::Renamed);
-    assert!(
-        matches!(&kept[0], (track, Kept::Both(_) | Kept::Stopped) if track == "local"),
-        "{kept:?}"
-    );
-    assert_eq!(kept.len(), 1, "{kept:?}");
+    // Stopped, not refused: `keep` says no line of it, and takes it up again (`recording/v1`).
+    assert_eq!(kept, [("local".to_string(), Kept::Stopped)]);
     assert_eq!(names(folder.path()), ["local.flac", "local.wav", "remote.wav"]);
     whole(folder.path(), &samples);
 }
@@ -249,5 +248,144 @@ fn a_wav_the_system_will_not_remove_is_said_kept_beside_its_flac() {
     fs::set_permissions(folder.path(), fs::Permissions::from_mode(0o755)).unwrap();
     assert!(matches!(&kept[0], (track, Kept::Both(_)) if track == "local"), "{kept:?}");
     assert_eq!(names(folder.path()), ["local.flac", "local.wav", "remote.wav"]);
+    whole(folder.path(), &samples);
+}
+
+/// `folder` as it is now, copied to a folder of its own: what a kill there would leave.
+fn copied(folder: &Path, to: &Path) {
+    fs::create_dir(to).unwrap();
+    for name in names(folder) {
+        fs::copy(folder.join(&name), to.join(&name)).unwrap();
+    }
+}
+
+#[test]
+fn a_track_left_at_any_step_ends_as_its_flac_at_the_next_run() {
+    let folder = tempfile::tempdir().unwrap();
+    let samples = session(folder.path());
+    // A kill at each step, then at each step of the run that takes up a WAV beside its whole FLAC.
+    let seen = tempfile::tempdir().unwrap();
+    let (mut count, mut last) = (0, None);
+    let mut kill = |folder: &Path, track: &str, step: Step| {
+        // A block is like the one before it: the first of each step is enough.
+        if last.replace((track.to_string(), step)) != last {
+            copied(folder, &seen.path().join(count.to_string()));
+            count += 1;
+        }
+        true
+    };
+    let both = tempfile::tempdir().unwrap();
+    keep::keep(folder.path(), &["local", "remote"], |track, step| {
+        if (track, step) == ("local", Step::Renamed) {
+            copied(folder.path(), &both.path().join("both"));
+        }
+        kill(folder.path(), track, step)
+    });
+    let both = both.path().join("both");
+    assert_eq!(names(&both), ["local.flac", "local.wav", "remote.wav"]);
+    keep::keep(&both, &["local", "remote"], |track, step| kill(&both, track, step));
+    assert!(count >= 14, "{count} steps seen");
+    for number in 0..count {
+        let left = seen.path().join(number.to_string());
+        whole(&left, &samples);
+        let kept = keep::keep(&left, &["local", "remote"], |_, _| true);
+        assert!(kept.iter().all(|(_, kept)| *kept == Kept::Flac), "{number}: {kept:?}");
+        assert_eq!(names(&left), ["local.flac", "remote.flac"], "{number}");
+        whole(&left, &samples);
+    }
+}
+
+#[test]
+fn a_wav_beside_its_whole_flac_goes_with_no_flac_written_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let samples = session(folder.path());
+    keep::keep(folder.path(), &["local"], |_, step| step != Step::Renamed);
+    let mut steps = Vec::new();
+    let kept = keep::keep(folder.path(), &["local"], |_, step| {
+        steps.push(step);
+        true
+    });
+    assert_eq!(kept, [("local".to_string(), Kept::Flac)]);
+    assert!(steps.contains(&Step::Checking) && !steps.contains(&Step::Writing), "{steps:?}");
+    assert_eq!(names(folder.path()), ["local.flac", "remote.wav"]);
+    whole(folder.path(), &samples);
+}
+
+#[test]
+fn a_flac_that_is_not_its_wav_never_makes_the_wav_go() {
+    let folder = tempfile::tempdir().unwrap();
+    let samples = session(folder.path());
+    keep::keep(folder.path(), &["local"], |_, step| step != Step::Renamed);
+    let flac = folder.path().join("local.flac");
+    let mut bytes = fs::read(&flac).unwrap();
+    let middle = bytes.len() / 2;
+    bytes[middle] ^= 0x10;
+    fs::write(&flac, bytes).unwrap();
+    // Refused while the new one is made, the WAV is still there beside it, and it is said.
+    let part = folder.path().join("local.flac.part");
+    fs::create_dir(&part).unwrap();
+    let kept = keep::keep(folder.path(), &["local"], |_, _| true);
+    assert!(matches!(&kept[..], [(_, Kept::Both(_))]), "{kept:?}");
+    assert_eq!(wav_samples(&folder.path().join("local.wav")), samples[0]);
+    fs::remove_dir(&part).unwrap();
+    // Then made again from the WAV, which is the track while it is there.
+    let kept = keep::keep(folder.path(), &["local"], |_, _| true);
+    assert_eq!(kept, [("local".to_string(), Kept::Flac)]);
+    assert_eq!(names(folder.path()), ["local.flac", "remote.wav"]);
+    whole(folder.path(), &samples);
+}
+
+#[test]
+fn two_at_once_on_a_session_one_works_and_the_other_leaves_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let samples = session(folder.path());
+    let mut others = Vec::new();
+    let kept = keep::keep(folder.path(), &["local", "remote"], |_, _| {
+        let before = names(folder.path());
+        others.extend(keep::keep(folder.path(), &["local", "remote"], |_, _| true));
+        assert_eq!(names(folder.path()), before, "the other touched the session");
+        true
+    });
+    assert_eq!(kept, [("local".to_string(), Kept::Flac), ("remote".to_string(), Kept::Flac)]);
+    assert!(
+        !others.is_empty() && others.iter().all(|(_, kept)| *kept == Kept::Left),
+        "{others:?}"
+    );
+    whole(folder.path(), &samples);
+    assert!(!folder.path().join("capture.lock").exists(), "the lock goes with the work");
+}
+
+#[test]
+fn a_lock_left_by_a_kill_holds_nobody() {
+    let folder = tempfile::tempdir().unwrap();
+    let samples = session(folder.path());
+    fs::write(folder.path().join("capture.lock"), "").unwrap();
+    let kept = keep::keep(folder.path(), &["local", "remote"], |_, _| true);
+    assert_eq!(kept, [("local".to_string(), Kept::Flac), ("remote".to_string(), Kept::Flac)]);
+    assert!(!folder.path().join("capture.lock").exists());
+    whole(folder.path(), &samples);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_wav_a_player_holds_open_is_said_kept_beside_its_flac() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let folder = tempfile::tempdir().unwrap();
+    let samples = session(folder.path());
+    // As a player opens a file: others may read it (FILE_SHARE_READ), none may remove it.
+    let player = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(folder.path().join("local.wav"))
+        .unwrap();
+    let kept = keep::keep(folder.path(), &["local"], |_, _| true);
+    assert!(matches!(&kept[..], [(_, Kept::Both(_))]), "{kept:?}");
+    assert_eq!(names(folder.path()), ["local.flac", "local.wav", "remote.wav"]);
+    whole(folder.path(), &samples);
+    drop(player);
+    assert_eq!(
+        keep::keep(folder.path(), &["local"], |_, _| true),
+        [("local".to_string(), Kept::Flac)]
+    );
     whole(folder.path(), &samples);
 }
