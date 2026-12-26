@@ -689,6 +689,16 @@ def gestures_answer(now: dt.datetime) -> None:
         browser.execute_script("document.getElementById('record').click()")
         wait_for(browser, lambda b: not running(b), 10)
         time.sleep(0.6)
+        # Held for longer than the header takes to be asked again (1.5 s): WebKit gives no click when the words under the
+        # finger are written again meanwhile, were they the same.
+        held = lambda: ActionChains(browser).move_to_element(browser.find_element(By.ID, "record")).click_and_hold().pause(1.7).release().perform()
+        held()
+        started = wait_for(browser, running, 3)
+        time.sleep(0.6)
+        held()
+        check("« Enregistrer » pressed while the header is read again: recording; « Arrêter » the same: stopped",
+              [started, wait_for(browser, lambda b: not running(b), 5)] == [True, True], started)
+        time.sleep(0.6)
         # A press that does nothing, as a start that failed: the button comes back as soon as it is answered.
         browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'record' ? Promise.resolve() : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
         browser.execute_script("document.getElementById('record').click()")
