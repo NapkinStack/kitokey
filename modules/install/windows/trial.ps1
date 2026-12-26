@@ -119,6 +119,7 @@ try {
         if (Test-Path $own) { Get-ChildItem $own -Recurse | ForEach-Object { Write-Output $_.FullName } }
     }
     Check "its logs are in the package's own data, as Windows redirects them" (Test-Path (Join-Path $own 'Local\Kitokey\logs'))
+    Check "its web engine's folder is there too" (Test-Path (Join-Path $own 'Local\com.napkinstack.Kitokey'))
 
     $meeting = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Kitokey\trial-meeting'
     New-Item -ItemType Directory -Force $meeting | Out-Null
