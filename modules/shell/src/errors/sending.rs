@@ -29,8 +29,15 @@ impl Address {
     /// This Kitokey's: given as it was built (`KITOKEY_REPORTS_URL`) — or, for whoever tries it, `KITOKEY_REPORTS`.
     /// None, and nothing is ever sent nor offered.
     pub fn built() -> Option<Self> {
-        let tried = std::env::var("KITOKEY_REPORTS").ok();
-        Self::of(tried.as_deref().or(option_env!("KITOKEY_REPORTS_URL"))?)
+        match std::env::var("KITOKEY_REPORTS") {
+            Ok(tried) => Self::tried(&tried),
+            Err(_) => Self::of(option_env!("KITOKEY_REPORTS_URL")?),
+        }
+    }
+
+    /// One given as Kitokey starts: a server on this computer alone, as the build never compared it with the policy.
+    pub fn tried(url: &str) -> Option<Self> {
+        Self::of(url).filter(|_| url.starts_with("http://"))
     }
 
     /// Its host, as the person is shown it.
@@ -141,6 +148,9 @@ enum Tried {
 fn post(address: &Address, report: &Report, limits: Limits) -> Tried {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(limits.a_try))
+        // Shorter, to be told from a server that was reached and does not answer.
+        .timeout_resolve(Some(limits.a_try / 4))
+        .timeout_connect(Some(limits.a_try / 2))
         .http_status_as_error(false)
         .max_redirects(0)
         .user_agent("kitokey")
@@ -157,7 +167,11 @@ fn post(address: &Address, report: &Report, limits: Limits) -> Tried {
     {
         Ok(answer) if answer.status().is_success() => Tried::Taken,
         Ok(answer) if matches!(answer.status().as_u16(), 400 | 413 | 415) => Tried::Never,
-        Err(ureq::Error::HostNotFound | ureq::Error::ConnectionFailed) => Tried::Unreached,
+        Err(
+            ureq::Error::HostNotFound
+            | ureq::Error::ConnectionFailed
+            | ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect),
+        ) => Tried::Unreached,
         Err(ureq::Error::Io(error)) if error.kind() == std::io::ErrorKind::ConnectionRefused => Tried::Unreached,
         Ok(_) | Err(_) => Tried::Refused,
     }

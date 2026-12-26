@@ -133,6 +133,8 @@ fn a_program_that_computes_is_slow_and_not_frozen() {
     });
     thread::sleep(limit + Duration::from_secs(3));
     let (idle, busy) = (working::worked(waits.id()), working::worked(computes.id()));
+    let counted = working::computed(computes.id());
+    let after = working::worked(computes.id());
     for child in [&mut waits, &mut computes] {
         child.kill().unwrap();
         child.wait().unwrap();
@@ -142,6 +144,9 @@ fn a_program_that_computes_is_slow_and_not_frozen() {
     assert_eq!((of("waits"), of("computes")), (1, 0), "{idle:?} {busy:?}");
     assert!(idle.is_some_and(|used| used < 1000), "{idle:?}");
     assert!(busy.is_some_and(|used| (1000..15_000).contains(&used)), "{busy:?}");
+    // What counts as computing is a whole second of a processor, never less.
+    let seconds = |used: Option<u64>| used.unwrap() / 1000;
+    assert!((seconds(busy)..=seconds(after)).contains(&counted), "{busy:?} {counted} {after:?}");
 }
 
 #[test]

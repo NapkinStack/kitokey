@@ -166,6 +166,21 @@ fn minutes_whose_program_panics_or_faults_are_reported() {
     }
 }
 
+/// A script that says it began in the meeting's `folder`, its argument, then panics as it is told to leave.
+fn leaves(folder: &str) -> String {
+    format!(
+        "trap '{}' TERM; echo > \"{folder}/began\"; while :; do sleep 0.05; done",
+        PANICS.replace('\'', "'\\''")
+    )
+}
+
+fn began(folder: &Path) {
+    let until = Instant::now() + Duration::from_secs(5);
+    while !folder.join("began").exists() && Instant::now() < until {
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
 /// The names of a meeting's voices, asked as the shell asks them (D255), of Kitokey's own engine.
 fn named(alone: &Alone, script: &str, cancel: &Cancel) -> Result<names::Found, String> {
     let (program, address) = (alone.script(script), "http://127.0.0.1:1/v1");
@@ -188,10 +203,17 @@ fn a_search_for_names_whose_program_ends_on_an_error_is_reported() {
         ("kitokey-summary", "provider.failed")
     );
     drop(alone);
-    // Given way to a recording: Kitokey stopped it.
+    // Given way to a recording: Kitokey stopped it, and it panics as it is told to leave.
     let (alone, cancel) = (Alone::new(), Cancel::default());
-    cancel.cancel();
-    named(&alone, "sleep 10", &cancel).unwrap_err();
+    let asked = cancel.clone();
+    let meeting = alone.meeting();
+    let stops = thread::spawn(move || {
+        began(&meeting);
+        asked.cancel();
+    });
+    named(&alone, &leaves("$2"), &cancel).unwrap_err();
+    stops.join().unwrap();
+    assert!(alone.meeting().join("began").exists(), "stopped before it could panic");
     assert_eq!(kept(), []);
 }
 
@@ -215,18 +237,8 @@ fn voices_whose_program_panics_or_faults_are_reported() {
 #[test]
 fn a_step_kitokey_stopped_makes_no_report() {
     // It dies of the signal it is stopped with, or panics as it is told to leave.
-    let leaves = format!(
-        "trap '{}' TERM; echo > \"$1/began\"; while :; do sleep 0.05; done",
-        PANICS.replace('\'', "'\\''")
-    );
-    let began = |folder: &Path| {
-        let until = Instant::now() + Duration::from_secs(5);
-        while !folder.join("began").exists() && Instant::now() < until {
-            thread::sleep(Duration::from_millis(10));
-        }
-    };
     let alone = Alone::new();
-    let (program, meeting) = (alone.script(&leaves), alone.meeting());
+    let (program, meeting) = (alone.script(&leaves("$1")), alone.meeting());
     let hearer = Hearer::Model(alone.path().join(whisper()));
     for quits in [true, false] {
         let _ = fs::remove_file(meeting.join("began"));
