@@ -21,16 +21,19 @@ WER: words wrong in a hundred. DER: time given to the wrong voice, missed or mad
 | Step | Conclusion | Why |
 |---|---|---|
 | Transcript, recommended | **Keep** whisper large-v3-turbo on whisper.cpp | Cohere Transcribe 2.0 passes the threshold on read sentences, but no French **meeting** figure exists for it, and it loses three things Kitokey uses: the meeting's context, the language it detected, and 86 of 100 languages |
-| Transcript, « faster » | **Change proposed**: Cohere Transcribe 2.0 nano, for its 14 languages, whisper small staying for the others | whisper small does not keep its promise in French: 13.30 against turbo's 5.51, and 28 to 37 on spontaneous French. Nano: 4.86, and faster on the one processor published |
+| Transcript, « faster » | **Change proposed**: Cohere Transcribe 2.0 nano, for its 14 languages, whisper small staying for the others | whisper small does not keep its promise in French: 13.30 against turbo's 5.51, and 28 to 37 on spontaneous French. Nano: 4.86, and faster on the one machine where both are published, a Ryzen 4750U; on a Mac, no speed of nano is published |
 | Voices | **Keep** segmentation 3.0 and CAM++ on sherpa-onnx | No figure is published for our pair, so no lower one can be shown; the best candidate takes no number of voices and is uneven in French |
 | One model for both | **No** | See [Both at once](#both-at-once) |
 
-The change is a proposal: it needs a deliverable, whose first criterion is a French meeting transcribed by both models.
+The change is a proposal: it needs a deliverable, whose criteria hold at least these two: a French meeting transcribed by both
+models, and nano at least as fast as whisper small on a Mac, where small is published at 39.8 × real time on an M4 and 88.2 × on
+an M4 Max, by Metal [1].
 
 ## Transcript
 
 Threshold (cycle 21): lower errors in French **and** in English, no system lost, times kept.
-WER on FLEURS, sentences read aloud, 8-bit files, 95 % interval in brackets [1].
+WER on FLEURS, sentences read aloud, 8-bit files, 95 % interval in brackets [1]. Speed: the computing alone, on the
+catalogue's 35 s sample, « dots »; its 11 s one gives others (turbo on the processor: 1.1 ×).
 
 | Model | French | English | File | Speed, Ryzen 4750U: processor / Vulkan [1] | Licence | Threshold |
 |---|---|---|---|---|---|---|
@@ -40,6 +43,9 @@ WER on FLEURS, sentences read aloud, 8-bit files, 95 % interval in brackets [1].
 | Cohere Transcribe 2.0 nano | 4.86 (4.40–5.34) | 4.05 (3.62–4.53) | 0.53 GB | 17.0 × / 30.2 × | Apache-2.0 | Lower in both, within the intervals of turbo |
 | Cohere Transcribe 2.0 | 3.68 (3.20–4.21) | 3.27 (2.88–3.67) | 2.35 GB | 4.6 × / 9.2 × | Apache-2.0 | Lower in both, outside them |
 
+The change proposed for « faster » is nano against **small**, read by the same threshold: 4.86 against 13.30 in French, 4.05 against
+6.51 in English, the intervals apart in both; no system lost; times by word.
+
 How far these figures go:
 
 - The rows are not one measure: whisper's are marked « legacy-published », Cohere's « asr-publication-v2 » [1]. All were made
@@ -47,6 +53,10 @@ How far these figures go:
 - **No French meeting figure was found for any of the five.** The nearest is spontaneous French, Quebec's public inquiries:
   turbo 6.30 to 9.86, small 28.22 to 36.83 over four sets; neither Cohere nor Parakeet is in it. Its authors say that FLEURS
   does not predict what they observe [2].
+- Cohere's own runs on FLEURS in French [3]: 2.0 2.73, nano 4.31, Parakeet v3 4.81, whisper large-v3 5.01. Turbo is not in them,
+  but a model derived from it is, TheStage AI's `thewhisper-large-v3-turbo` [8]: 4.21, ahead of nano in French and in English
+  meetings (AMI: 7.01 against 7.70), behind it on FLEURS in English (4.05 against 3.95). It is not the file Kitokey ships; that a
+  turbo can stand level with nano is one more reason to keep turbo, and changes nothing against small.
 - In English meetings (AMI), Cohere's own card gives 6.52 for 2.0, 7.70 for nano, 9.01 for Parakeet v3, 13.63 for whisper
   large-v3; turbo is not in it [3]. The Open ASR Leaderboard itself could not be opened: no figure here is read from it.
 
@@ -54,7 +64,7 @@ How far these figures go:
 |---|---|---|
 | Version | 1.8.3 inside `whisper-rs-sys` 0.15.0, shipped; 1.9.6 is the last (2026-11-23) [5] | The last; « pre-1.0 », its binary interface may break between minor versions |
 | Models | Whisper | Whisper, Parakeet, Cohere and others |
-| Times | Segment | Whisper: segment. Parakeet and Cohere: word; the segments would be ours to build |
+| Times | Segment | Whisper: segment. Parakeet and Cohere: word. Cohere's segment is a whole piece of up to 35 s, so ours would be to build |
 | Context of the meeting | Yes, `context.txt` is given | Whisper: yes. Parakeet: a vocabulary alone. Cohere 2.0: not in the list of models that take either |
 | Language | Detected and written | Cohere 2.0: 14 languages; detected, but not said which |
 | Systems, prebuilt | Built with Kitokey: processor, Metal, Vulkan | Linux and Windows x86_64 (processor, Vulkan, CUDA), Linux arm64 (processor, Vulkan), Mac arm64 (Metal) and x86_64 (processor) |
@@ -69,7 +79,7 @@ languages each hears; and the loss of `context.txt` for that model, said to the 
 
 ## Voices
 
-| | sherpa-onnx 2.0.4 (2026-12-09), shipped | Nemotron 3 Diarization (2026-11-10) |
+| | sherpa-onnx 2.0.4 (2026-12-09), shipped | Nemotron 3 Diarization (2026-09-23) |
 |---|---|---|
 | Models | Segmentation 3.0 with 3D-Speaker CAM++ | One model, 8 voices at most |
 | Times | Yes | Yes |
@@ -80,7 +90,8 @@ languages each hears; and the loss of `context.txt` for that model, said to the 
 | Licence | Apache-2.0; the models' in ADR-0023 | OpenMDW-1.1; whether the GPL accepts it was **not assessed** |
 | Open defects | [4315](https://github.com/k2-fsa/sherpa-onnx/issues/4315): two voices merged by AVX2; [1466](https://github.com/k2-fsa/sherpa-onnx/issues/1466): worse without the number; [4269](https://github.com/k2-fsa/sherpa-onnx/issues/4269): cannot be stopped midway | — |
 
-The one French comparison found is LINAGORA's [7], DER with the number of voices unknown, then given:
+The one French comparison found is LINAGORA's [7], DER with the number of voices unknown, then given. Its page says neither the
+margin allowed around a change of voice (the collar) nor how voices that overlap are counted:
 
 | System | ETAPE (3 files) | LINAGORA's meetings (10) | SUMM-RE (34) | Simsamu (23) |
 |---|---|---|---|---|
@@ -112,3 +123,4 @@ Multitalker in English.
 5. whisper.cpp's releases: <https://github.com/ggml-org/whisper.cpp/releases>
 6. Nemotron 3 Diarization's card, collar 0 but for CALLHOME: <https://huggingface.co/nvidia/Nemotron-3-Diarization>
 7. LINAGORA's benchmark: <https://github.com/linagora-labs/speaker-diarization-benchmark>
+8. TheStage AI's card, « quantized » from openai/whisper-large-v3-turbo: <https://huggingface.co/TheStageAI/thewhisper-large-v3-turbo>
