@@ -2,14 +2,20 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use super::frozen::SHORTER;
+
 /// The seconds of processor time `pid` used, whole; one more at each call when the system does not say, so that what
-/// cannot be measured is never taken for a silence.
+/// cannot be measured is never taken for a silence. A test that makes the times shorter makes this second as much
+/// shorter: a program that computes on a busy computer has the same share of a processor to show.
 pub fn computed(pid: u32) -> u64 {
     static UNSAID: AtomicU64 = AtomicU64::new(0);
-    worked(pid).unwrap_or_else(|| UNSAID.fetch_add(1, Ordering::Relaxed))
+    worked(pid).map_or_else(
+        || UNSAID.fetch_add(1, Ordering::Relaxed),
+        |used| used * u64::from(SHORTER.load(Ordering::Relaxed)) / 1000,
+    )
 }
 
-/// The same; none when the system does not say, a program that is gone included.
+/// Its processor time in milliseconds; none when the system does not say, a program that is gone included.
 #[cfg(target_os = "linux")]
 pub fn worked(pid: u32) -> Option<u64> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
@@ -18,7 +24,7 @@ pub fn worked(pid: u32) -> Option<u64> {
     let ticks = fields.next()?.parse::<u64>().ok()? + fields.next()?.parse::<u64>().ok()?;
     // SAFETY: it reads one of the system's constants.
     let second = u64::try_from(unsafe { libc::sysconf(libc::_SC_CLK_TCK) }).ok()?;
-    ticks.checked_div(second)
+    (ticks * 1000).checked_div(second)
 }
 
 #[cfg(target_os = "macos")]
@@ -36,7 +42,7 @@ pub fn worked(pid: u32) -> Option<u64> {
     }
     // In the clock's own ticks, a nanosecond on Intel and some forty on Apple's processors.
     let ticks = u128::from(task.pti_total_user) + u128::from(task.pti_total_system);
-    u64::try_from(ticks * u128::from(base.numer) / u128::from(base.denom) / 1_000_000_000).ok()
+    u64::try_from(ticks * u128::from(base.numer) / u128::from(base.denom) / 1_000_000).ok()
 }
 
 #[cfg(windows)]
@@ -55,5 +61,5 @@ pub fn worked(pid: u32) -> Option<u64> {
     }
     // In tenths of a microsecond.
     let of = |time: FILETIME| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
-    Some((of(system) + of(user)) / 10_000_000)
+    Some((of(system) + of(user)) / 10_000)
 }

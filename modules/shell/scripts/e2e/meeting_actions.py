@@ -477,6 +477,17 @@ def renaming(now: dt.datetime) -> None:
         browser.execute_script("window.restore()")
         name(browser, "Point budget Q4", Keys.ENTER)
         wait_for(browser, lambda b: head(b) == "Point budget Q4", 5)
+        # Gone elsewhere while the save is on its way, the focus stays where the person put it.
+        browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'title_saved' ? new Promise((go) => (window.letSave = go)).then(() => real.invoke(asked, ...rest)) : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
+        opened(browser)
+        typed(browser, "Ailleurs" + Keys.ENTER)
+        browser.execute_script("document.getElementById('find').focus()")
+        away = focused(browser)
+        browser.execute_script("window.restore(); letSave()")
+        check("the focus put elsewhere during a save stays there once saved and read again",
+              away == "find" and wait_for(browser, lambda b: row(b, with_minutes) == "Ailleurs", 5) and focused(browser) == "find", [away, focused(browser)])
+        name(browser, "Point budget Q4", Keys.ENTER)
+        wait_for(browser, lambda b: head(b) == "Point budget Q4", 5)
         # Made again: it stays. Emptied: the minutes' title.
         written("Refait")
         browser.execute_script("refresh()")
