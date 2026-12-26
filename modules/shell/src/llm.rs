@@ -32,7 +32,9 @@ use std::{
 
 use crate::{
     cancel::Cancel,
-    context, meeting,
+    context,
+    errors::Watch,
+    meeting,
     model::{self, Failed, Published},
     registry, speakers,
     store::{self, Store},
@@ -387,6 +389,7 @@ impl Engine {
 
 struct Running {
     child: Child,
+    watch: Watch,
     /// The model it holds, a file's name in the models folder.
     model: String,
     /// The tokens it was started for.
@@ -537,6 +540,11 @@ fn model_file(launch: &Launch, model: &str) -> Result<PathBuf, String> {
 
 fn stop(running: &mut Option<Running>, launch: &Launch) {
     if let Some(mut engine) = running.take() {
+        // Ended already, it ended by itself: an error, seen now (D261).
+        match engine.child.try_wait() {
+            Ok(Some(status)) => engine.watch.ended(status),
+            _ => engine.watch.stopped(),
+        }
         let _ = engine.child.kill();
         let _ = engine.child.wait();
         let _ = fs::remove_file(&launch.pid_file);
@@ -594,8 +602,10 @@ fn start(
             });
         }
     }
+    let watch = Watch::of("kitokey-llm", Some(model));
     let mut child = command
         .spawn()
+        .inspect_err(|error| watch.not_started(error))
         .map_err(|error| format!("kitokey-llm could not be started ({error})"))?;
     *last_pid = Some(child.id());
     *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((child.id(), since));
@@ -619,6 +629,7 @@ fn start(
             }
             if let Ok(Some(status)) = child.try_wait() {
                 *held = None;
+                watch.ended(status);
                 break format!("{ENDED} ({status})");
             }
         }
@@ -642,6 +653,7 @@ fn start(
             );
             return Ok(Running {
                 child,
+                watch,
                 model: model.into(),
                 context,
                 port,
@@ -655,6 +667,7 @@ fn start(
         }
         thread::sleep(Duration::from_millis(250));
     };
+    watch.stopped();
     let _ = child.kill();
     let _ = child.wait();
     let _ = fs::remove_file(&launch.pid_file);

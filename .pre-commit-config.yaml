@@ -130,7 +130,7 @@ repos:
       # a session git does not read as a trailer is refused, with the correction. A rebase or a
       # cherry-pick never runs this hook: .nstack/fitness-before-push.sh reads the same before a push.
       # In an agent's session (NSTACK_AGENT, set by nstack agent run), a message with no session is
-      # refused: git merge runs this hook too; pr-check reads an agent's merges in CI (D301, #557).
+      # refused: git merge runs this hook too; pr-check reads an agent's merges in CI (#557).
       - id: agent-session-trailer
         name: "Agent-Session in the last paragraph: no blank line inside the trailer block"
         language: system
@@ -158,7 +158,8 @@ repos:
         stages: [pre-commit]
 
       # Before a push, the fitness functions CI runs on every pull request — a fault seen here,
-      # not after a round trip. The skills are left to CI: what they are generated from is
+      # not after a round trip. The commit pushed is judged, not the files left uncommitted
+      # beside it. The skills are left to CI: what they are generated from is
       # the engine's version, which a contributor's may not be. Where nstack is not
       # installed, it says so and lets the push go: CI still judges. An engine behind the
       # project's version is refused, never trusted: .nstack/fitness-before-push.sh.
@@ -168,4 +169,5 @@ repos:
         entry: sh .nstack/fitness-before-push.sh
         pass_filenames: false
         always_run: true
+        verbose: true  # else pre-commit hides, on a push that passes, what was judged
         stages: [pre-push]

@@ -218,13 +218,15 @@ pub(crate) fn sent(folder: &Path, kind: &str, address: &str, meeting: &str, conf
         code: None,
         retry_after: None,
     };
+    let watch = Watch::of("kitokey-send", None);
     let started = kitokey_shell::background::command(program("kitokey-send", "KITOKEY_SEND"))
         .arg(folder)
         .args(["--kind", kind])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
-        .spawn();
+        .spawn()
+        .inspect_err(|error| watch.not_started(error));
     let Ok(mut child) = started else {
         return none;
     };
@@ -254,7 +256,10 @@ pub(crate) fn sent(folder: &Path, kind: &str, address: &str, meeting: &str, conf
         }
     }
     match child.wait_with_output() {
-        Ok(output) => sending::read(&String::from_utf8_lossy(&output.stdout)),
+        Ok(output) => {
+            watch.read(&output.stderr, output.status);
+            sending::read(&String::from_utf8_lossy(&output.stdout))
+        }
         Err(_) => none,
     }
 }

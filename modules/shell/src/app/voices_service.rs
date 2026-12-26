@@ -33,7 +33,7 @@ pub(crate) async fn voices_tried(shell: State<'_, Shell>, provider: String, mode
     let output = tauri::async_runtime::spawn_blocking(move || {
         let key = key.or_else(|| keys::key(&telling::key_account(&host)).ok().flatten());
         tracing::info!(host = %host, model = %model.trim(), key = key.is_some(), "shell.voices_testing");
-        service_tried(&program, provider.trim(), model.trim(), key)
+        service_tried((telling::PROGRAM, &program), provider.trim(), model.trim(), key, None)
     })
     .await
     .map_err(|error| shell.told(Failure::Unexpected, error))?

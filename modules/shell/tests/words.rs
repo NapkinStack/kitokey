@@ -1621,7 +1621,7 @@ fn broken(text: &str) -> Vec<&'static str> {
 /// The sentences right to keep against a rule of D124, each by its key, with its reason: an action
 /// in progress or an entry that opens a dialog keeps its « … » (V3, GNOME HIG and Apple HIG); a raw
 /// value shown under « Avancé », « Détails » or the developer mode keeps it (V1). Never a pattern.
-const KEPT: [(&str, &str, &str); 50] = [
+const KEPT: [(&str, &str, &str); 52] = [
     (
         "model",
         r#"cause "This model doesn’t tell voices apart. Choose another one in Settings.""#,
@@ -1642,6 +1642,8 @@ const KEPT: [(&str, &str, &str); 50] = [
         r#"cause "Le service a refusé la demande. Le modèle ne distingue peut-être pas les voix, ou la réunion est trop longue. Distinguez ses voix sur cet ordinateur ou choisissez un autre modèle dans les Réglages.""#,
         "D239's criteria",
     ),
+    ("model", r#"window.report_lines[10] "Model in use: {}""#, "D247 (D261)"),
+    ("model", r#"window.report_lines[10] "Modèle en cours\u{a0}: {}""#, "D247 (D261)"),
     ("model", r#"window.place_change[0] "Change model""#, "D218's words (D223)"),
     ("model", r#"window.place_change[0] "Changer de modèle""#, "D218's words (D223)"),
     ("model", r#"window.model_choice_others[0] "Other models ({})""#, "D218 (D224)"),
@@ -1693,11 +1695,7 @@ const KEPT: [(&str, &str, &str); 50] = [
         r#"menu.stopping[0] "Arrêt en cours…""#,
         "an action in progress, in the tray's menu",
     ),
-    (
-        "ellipsis",
-        r#"menu.stopping[0] "Stopping…""#,
-        "an action in progress, in the tray's menu",
-    ),
+    ("ellipsis", r#"menu.stopping[0] "Stopping…""#, "in progress, in the tray's menu"),
     (
         "ellipsis",
         r#"menu.transcribing[0] "Transcribing…""#,
