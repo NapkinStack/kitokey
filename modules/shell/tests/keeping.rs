@@ -44,7 +44,7 @@ impl Tried {
         fs::write(
             &program,
             format!(
-                "#!/bin/sh\necho \"$*\" >> \"$2/../ran\"\nfor wav in \"$2\"/*/local.wav; do\n[ -e \"$wav\" ] || continue\nflac=\"${{wav%.wav}}.flac\"\n{does}\ndone\n"
+                "#!/bin/sh\necho \"$*\" >> \"$2/../ran\"\nfor wav in \"$2\"/*/*.wav; do\n[ -e \"$wav\" ] || continue\nflac=\"${{wav%.wav}}.flac\"\n{does}\ndone\n"
             ),
         )
         .unwrap();
@@ -222,8 +222,10 @@ fn the_audio_deleted_the_tracks_of_the_others_are_kept_undisturbed() {
 
 #[test]
 fn a_program_deaf_to_its_order_is_ended_before_the_audio_is_deleted() {
-    // Told to stop, it goes on, and would put its FLAC in place later.
-    let tried = Tried::new(r#": > "$flac.part"; read line; sleep 8; mv "$flac.part" "$flac""#);
+    // Told to stop, it goes on, and would put its FLAC in place later. Never told, it fails after eight seconds, as LONG does.
+    let tried = Tried::new(
+        r#": > "$flac.part"; (sleep 8; kill $$) > /dev/null 2>&1 & end=$!; read line; kill $end; sleep 8; mv "$flac.part" "$flac""#,
+    );
     let folder = tried.meeting("a", "v3", true, &["local.wav"]);
     thread::scope(|scope| {
         let taken = scope.spawn(|| tried.take_up());
