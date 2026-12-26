@@ -165,16 +165,7 @@ pub(crate) fn meeting_export(shell: State<'_, Shell>, name: String, format: expo
     };
     exporting::file(&program("kitokey-export", "KITOKEY_EXPORT"), &folder, format, tag, &input)
         .inspect(|()| tracing::info!(format = format.name(), "shell.meeting_exported"))
-        .map_err(|why| shell.told(not_exported(&why, Failure::ExportNotWritten), why))
-}
-
-/// How an export that failed is told: `otherwise`, unless it took too long, which another folder would not change (#1884).
-fn not_exported(why: &exporting::Why, otherwise: Failure) -> Failure {
-    if *why == exporting::Why::TooLong {
-        Failure::ExportTooLong
-    } else {
-        otherwise
-    }
+        .map_err(|why| shell.told(why.told(Failure::ExportNotWritten), why))
 }
 
 /// Writes the ticked dates at `to` as an `.ics`, by `kitokey-export` (`exporting/v1`'s `ics`, D115): each a
@@ -205,7 +196,7 @@ pub(crate) fn dates_ics(shell: State<'_, Shell>, name: String, to: PathBuf, date
     };
     exporting::ics(&program("kitokey-export", "KITOKEY_EXPORT"), &folder, tag, &input)
         .inspect(|()| tracing::info!(dates = dates.len(), "shell.dates_saved"))
-        .map_err(|why| shell.told(not_exported(&why, Failure::DatesNotSaved), why))
+        .map_err(|why| shell.told(why.told(Failure::DatesNotSaved), why))
 }
 
 /// « À propos »'s links (D123): a closed list of addresses the shell opens in the system's browser. The page names
@@ -317,11 +308,7 @@ pub(crate) fn export_written(shell: &Shell, folder: &Path) {
         }
         Err(why) => {
             tracing::warn!(detail = %why, "shell.export_failed");
-            shell
-                .not_exported
-                .lock()
-                .unwrap()
-                .insert(folder.to_path_buf(), why == exporting::Why::TooLong);
+            shell.not_exported.lock().unwrap().insert(folder.to_path_buf(), why.late());
         }
     }
 }

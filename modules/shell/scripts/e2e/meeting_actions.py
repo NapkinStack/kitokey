@@ -41,6 +41,9 @@ def meeting_exported(now: dt.datetime) -> None:
             " note: m.querySelector('.menu-note')?.textContent.trim() ?? null,"
             " described: m.getAttribute('aria-describedby'), heard: document.getElementById(m.getAttribute('aria-describedby') ?? '')?.textContent.trim() ?? null}")
     said = "return document.getElementById('share-said')?.textContent.trim() ?? null"
+    back = ("const done = arguments[0], old = document.getElementById('share-said'); window.dispatchEvent(new Event('focus'));"
+                    " const until = Date.now() + 5000; (function look() { const now = document.getElementById('share-said');"
+                    " if ((now && now !== old) || Date.now() > until) return done([now !== old, now?.textContent.trim() ?? null]); setTimeout(look, 50); })()")
     stub = ("const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
             " asked === 'export_file_chosen' ? Promise.resolve(arguments[0]) : real.invoke(asked, ...rest)};"
             " window.restore = () => { window.__TAURI__.core = real; };")
@@ -90,7 +93,7 @@ def meeting_exported(now: dt.datetime) -> None:
                     press(browser, "share-open")
                     wait_for(browser, lambda b: b.execute_script(menu), 3)
                     press(browser, opener)
-                    written = wait_for(browser, lambda b: to.is_file() and (b.execute_script(said) or "") != "", 10)
+                    written = wait_for(browser, lambda b: to.is_file() and b.execute_script(said) == words["done"].format(to.name), 10)
                     args = (WORK / "export-args").read_text().split() if (WORK / "export-args").is_file() else []
                     given = json.loads((WORK / "export-input").read_text()) if (WORK / "export-input").is_file() else {}
                     first = to.read_bytes()[:len(head)] if to.is_file() else b""
@@ -155,11 +158,17 @@ def meeting_exported(now: dt.datetime) -> None:
                 check(f"{short}: a slow export: « {words['making']} » said, the window answers while it is made, no file yet (#1884)",
                       browser.execute_script(said) == words["making"] and answered == "answered" and took < 3 and not to.exists(),
                       [browser.execute_script(said), answered, round(took, 1), to.exists()])
+                # Back to the window, as from the system's own dialog: the page is drawn anew, what it says stays.
+                got = browser.execute_async_script(back)
+                check(f"{short}: back to the window while it is made, the page drawn anew: « {words['making']} » still said",
+                      got == [True, words["making"]], got)
             finally:
                 (WORK / "export-slow").unlink(missing_ok=True)
             wait_for(browser, lambda b: b.execute_script(said) == words["done"].format(to.name), 10)
             check(f"{short}: the slow export made: its « {words['done'].split(' ')[0]} » line in place of it",
                   browser.execute_script(said) == words["done"].format(to.name) and to.is_file(), browser.execute_script(said))
+            got = browser.execute_async_script(back)
+            check(f"{short}: back to the window once it is made: its line still said", got == [True, words["done"].format(to.name)], got)
             browser.execute_script("window.restore()")
             # Refused by the program: said, one action, the file not there.
             to = WORK / f"refused-{short}.pdf"
@@ -173,8 +182,45 @@ def meeting_exported(now: dt.datetime) -> None:
                 check(f"{short}: a file refused is said in the page's banner, not under the bar, what to do with it, nothing written (D121 4b-2b)",
                       refused and browser.execute_script(said) == "" and not to.exists(), [page_said(browser), browser.execute_script(said)])
                 browser.execute_script("window.restore()")
+                # Refused while another meeting's page is open: nothing said there, its own page says it, once.
+                shown = "return document.getElementById('meeting').dataset.name ?? null"
+                (WORK / "export-args").unlink(missing_ok=True)
+                (WORK / "export-slow").write_bytes(b"")
+                browser.execute_script(stub, str(to))
+                press(browser, "share-open")
+                wait_for(browser, lambda b: b.execute_script(menu), 3)
+                press(browser, "share-pdf")
+                wait_for(browser, lambda b: b.execute_script(said) == words["making"] and (WORK / "export-args").is_file(), 5)
+                browser.execute_script(f"location.hash = '#/meeting/{plain.name}'")
+                other = wait_for(browser, lambda b: b.execute_script(shown) == plain.name, 5)
+                quiet = [page_said(browser).get("text", ""), browser.execute_script(said)]
+                (WORK / "export-slow").unlink()
+                time.sleep(2)
+                quiet += [page_said(browser).get("text", ""), browser.execute_script(said)]
+                browser.execute_script(f"location.hash = '#/meeting/{private.name}'")
+                told = wait_for(browser, lambda b: b.execute_script(shown) == private.name and page_said(b).get("text", "").startswith(words["failed"]), 5)
+                check(f"{short}: refused while another meeting's page is open: nothing said there, said on its own page",
+                      other and quiet == [""] * 4 and told and browser.execute_script(said) == "", [other, quiet, page_said(browser), browser.execute_script(said)])
+                browser.execute_script("window.restore()")
+                browser.execute_script("location.hash = '#/'")
+                wait_for(browser, lambda b: b.execute_script(shown) != private.name, 5)
+                browser.execute_script(f"location.hash = '#/meeting/{private.name}'")
+                wait_for(browser, lambda b: b.execute_script(shown) == private.name, 5)
+                check(f"{short}: read there and left, no longer said", page_said(browser).get("text", "") == "", page_said(browser))
             finally:
                 (WORK / "export-refuse").unlink(missing_ok=True)
+                (WORK / "export-slow").unlink(missing_ok=True)
+            # « Partager » pressed by the gesture that brings the window back: its menu opens and stays, the page drawn once it is closed.
+            time.sleep(0.6)
+            browser.execute_script("window.oldSaid = document.getElementById('share-said');"
+                                   " window.addEventListener('mousedown', () => setTimeout(() => window.dispatchEvent(new Event('focus')), 20), { capture: true, once: true })")
+            ActionChains(browser).move_to_element(browser.find_element(By.ID, "share-open")).click_and_hold().pause(0.6).release().perform()
+            time.sleep(1.2)
+            opened = browser.execute_script(menu) is not None and browser.execute_script("return window.oldSaid.isConnected")
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            drawn = wait_for(browser, lambda b: b.execute_script("return !window.oldSaid.isConnected"), 5)
+            check(f"{short}: « Partager » pressed as the window comes back: its menu open, the page drawn anew once it is closed",
+                  opened and drawn, [opened, drawn])
             shot_themed(browser, f"me-exported-{short}-{theme}", theme)
 
 

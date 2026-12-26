@@ -221,7 +221,9 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
   const ticked = () => shown.filter((item) => item.box.checked);
   const painted = () => {
     const now = ticked();
-    google.disabled = ics.disabled = now.length === 0;
+    google.disabled = now.length === 0;
+    // Never while its file is made: the focus is kept on it.
+    ics.disabled = now.length === 0 && !ics.hasAttribute("aria-disabled");
     google.textContent = fill(words.dates_google[Math.min(now.length, 2)], now.length);
     all.textContent = words.dates_all[now.length === shown.length ? 1 : 0];
     for (const cell of strip.children) cell.classList.toggle("is-chosen", now.some((item) => item.date === cell.dataset.day));
@@ -309,11 +311,11 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
   };
   ics.addEventListener("click", async () => {
     said.hidden = true;
+    waiting(ics, true);
     const to = await window.__TAURI__.core.invoke("dates_file_chosen", { name }).catch(() => null);
-    if (!to) return;
+    if (!to) return waiting(ics, false);
     const chosen = ticked();
     const file = to.split(/[\\/]/).pop();
-    ics.disabled = true;
     making.textContent = words.export_making;
     try {
       await window.__TAURI__.core.invoke("dates_ics", { name, to, dates: chosen.map(({ id, date, action, passage }) => ({ id, date, what: action.what, who: action.who, passage })) });
@@ -325,7 +327,8 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
     } catch (why) {
       said.textContent = fill(words.not_saved, why);
       said.hidden = false;
-      ics.disabled = false;
+      waiting(ics, false);
+      painted();
       making.textContent = "";
     }
   });

@@ -43,6 +43,7 @@ function leavePage() {
   document.getElementById("settings-link").setAttribute("aria-current", "false");
   if (location.hash === `#/meeting/${encodeURIComponent(page.dataset.name ?? "")}`) return;
   page.replaceChildren();
+  if (shareSaid.get(page.dataset.name)?.read) shareSaid.delete(page.dataset.name);
   delete page.dataset.name;
   delete page.dataset.at;
   document.querySelector("#groups .session[aria-current]")?.removeAttribute("aria-current");
@@ -258,6 +259,21 @@ addEventListener("pointerdown", (event) => {
     for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, ended, { capture: true, signal: over.signal });
   });
 }, true);
+// What a drawing waits for: the press under way, then the menu of the page it opened — drawn anew, the page would close it.
+async function pressed() {
+  if (!pressing) return;
+  await pressing;
+  const menu = document.querySelector("#meeting .menu:not([hidden])");
+  if (!menu) return;
+  await new Promise((done) => {
+    const watch = new MutationObserver(() => {
+      if (menu.isConnected && !menu.hidden) return;
+      watch.disconnect();
+      done();
+    });
+    watch.observe(document.getElementById("meeting"), { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] });
+  });
+}
 
 // When the reading of the meeting to draw was asked: what is typed later is newer than what it says (#1842).
 let meetingRead = 0;
@@ -286,7 +302,7 @@ async function draw(mine, again) {
   const pageAsked = location.hash.match(/^#\/meeting\/(.+)$/);
   if (languageRefused && !(pageAsked && decodeURIComponent(pageAsked[1]) === languageRefused.name)) languageRefused = null;
   const listing = await window.__TAURI__.core.invoke("listed");
-  await pressing;
+  await pressed();
   if (mine !== drawing) return;
   words = listing.words;
   modelNames = listing.model_names;
@@ -392,7 +408,7 @@ async function draw(mine, again) {
       if (!again) return refresh(true);
     }
   }
-  await pressing;
+  await pressed();
   if (mine !== drawing) return;
   if (pageNotShown) document.getElementById("pane-said").hidden = true;
   notShown(false);
@@ -483,7 +499,7 @@ async function draw(mine, again) {
       window.__TAURI__.core.invoke("minutes_shown"),
       window.__TAURI__.core.invoke("models_offered", { name: null }).catch(() => null),
     ]);
-    await pressing;
+    await pressed();
     if (mine !== drawing) return;
     if (asked === makingsAsked) makings = seen;
     // Read while a save was under way, or before one began: that save's own drawing shows what it saved.

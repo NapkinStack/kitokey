@@ -14,6 +14,7 @@ use std::{
 use kitokey_shell::{
     errors::frozen::SHORTER,
     exporting::{self, Dated, Input, Why},
+    words::Failure,
 };
 use serde_json::{Value, json};
 
@@ -165,4 +166,14 @@ fn an_export_that_no_longer_works_is_ended_and_leaves_the_earlier_file_alone() {
     let left: Vec<_> = fs::read_dir(&chosen).unwrap().map(|one| one.unwrap().file_name()).collect();
     assert_eq!(left, ["x.md"], "no file left half written");
     assert_eq!(fs::read_to_string(to).unwrap(), "earlier");
+}
+
+#[test]
+fn an_export_too_long_is_told_of_its_time_any_other_failure_of_where_it_is_written() {
+    let failed = Why::Failed("file.unwritable".into());
+    for otherwise in [Failure::ExportNotWritten, Failure::DatesNotSaved] {
+        assert_eq!(Why::TooLong.told(otherwise), Failure::ExportTooLong);
+        assert_eq!(failed.told(otherwise), otherwise);
+    }
+    assert!(Why::TooLong.late() && !failed.late());
 }

@@ -426,11 +426,18 @@ pub(crate) fn freed(shell: State<'_, Shell>, names: Vec<String>, whole: bool) ->
         }
     }
     // Its reason alone: the system's own wording names a file.
-    trash::delete_all(&gone).map_err(|error| shell.told(Failure::Trash(refusal(&error)), "the system's trash refused"))?;
+    let trashed = trash::delete_all(&gone);
     if whole {
-        agreements_forgotten(&shell, &names);
+        // Those it took before it refused one, too.
+        let taken: Vec<String> = names
+            .iter()
+            .zip(&gone)
+            .filter(|(_, folder)| !folder.exists())
+            .map(|(name, _)| name.clone())
+            .collect();
+        agreements_forgotten(&shell, &taken);
     }
-    Ok(())
+    trashed.map_err(|error| shell.told(Failure::Trash(refusal(&error)), "the system's trash refused"))
 }
 
 /// The meetings gone, named no more by the services kept: settings hold no trace of them. Settings that cannot be read or

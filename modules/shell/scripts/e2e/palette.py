@@ -391,6 +391,30 @@ def dates_mentioned(now: dt.datetime) -> None:
             check(f"{language}: the .ics refused: the dialog stays open, the refusal said in it, nothing said by the toast (#1487)",
                   refused and kept[0] and toast_said(browser) == [], [kept, toast_said(browser)])
             browser.execute_script("window.restoreIcs()")
+            # Slow, then refused: said while it is made, the focus kept on its button, a date ticked meanwhile asks for no second
+            # file; refused with none ticked, nothing left to save (#1884).
+            browser.execute_script("const real = window.__TAURI__.core; window.icsAsked = 0; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
+                                   " asked === 'dates_ics' ? (window.icsAsked += 1, new Promise((_, no) => (window.icsRefuse = () => no('REFUS')))) : real.invoke(asked, ...rest)};"
+                                   " window.restoreIcs = () => { window.__TAURI__.core = real; };")
+            browser.execute_script("document.getElementById('dates-ics').focus()")
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+            making = {"fr": "Export en cours…", "en": "Exporting…"}[language[:2]]
+            state = ("const b = document.getElementById('dates-ics'); return [document.getElementById('dates-making').textContent, document.activeElement?.id ?? null,"
+                     " b.disabled || b.getAttribute('aria-disabled') === 'true', window.icsAsked]")
+            wait_for(browser, lambda b: b.execute_script(state)[3] == 1, 5)
+            during = browser.execute_script(state)
+            tick = "document.querySelector('#dates .dates-item input:checked')?.click()"
+            browser.execute_script("window.icsTicked = document.querySelector('#dates .dates-item input:checked')")
+            browser.execute_script(tick)
+            press(browser, "dates-ics")
+            time.sleep(0.3)
+            twice = browser.execute_script(state)
+            browser.execute_script("document.getElementById('dates-ics').focus(); window.icsRefuse()")
+            wait_for(browser, lambda b: b.execute_script(state)[0] == "", 5)
+            none = browser.execute_script("return [document.querySelectorAll('#dates .dates-item input:checked').length, document.getElementById('dates-ics').disabled]")
+            browser.execute_script("window.restoreIcs(); window.icsTicked.click()")
+            check(f"{language}: a slow .ics: « {making} » said, the focus on its button, one file asked for; refused with no date ticked, its button off (#1884)",
+                  during == [making, "dates-ics", True, 1] and twice[2:] == [True, 1] and none[0] == 0 and none[1] is True, [during, twice, none])
             browser.execute_script(TOAST_WATCH)
             press(browser, "dates-ics")
             done = {"fr": f"Enregistré dans {ics.name}.", "en": f"Saved in {ics.name}."}[language[:2]]

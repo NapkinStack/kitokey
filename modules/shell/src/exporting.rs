@@ -14,6 +14,7 @@ use crate::errors::{
     frozen::{Quiet, SHORTER},
     working::computed,
 };
+use crate::words::Failure;
 
 /// What the program is given on its input: where to write, and the file's words (`exporting/v1`).
 #[derive(Clone, Copy, serde::Serialize)]
@@ -74,6 +75,18 @@ pub enum Why {
     TooLong,
     /// For the logs: its own sentence, or its code.
     Failed(String),
+}
+
+impl Why {
+    /// Whether it took too long, which another folder would not change (#1884).
+    pub fn late(&self) -> bool {
+        *self == Why::TooLong
+    }
+
+    /// How it is told: `otherwise`, unless it took too long.
+    pub fn told(&self, otherwise: Failure) -> Failure {
+        if self.late() { Failure::ExportTooLong } else { otherwise }
+    }
 }
 
 impl std::fmt::Display for Why {
