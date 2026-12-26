@@ -46,95 +46,6 @@ pub(crate) fn voices_given(
     Ok(())
 }
 
-/// A transcript written, after a stop or a Refaire: the voices step started when a number is kept, on a
-/// thread of its own, the minutes never waiting for it (ADR-0023, D200).
-pub(crate) fn voices_after_written(app: &AppHandle, folder: &Path) {
-    let on = app.state::<Shell>().settings().voices;
-    let (app, folder) = (app.clone(), folder.to_path_buf());
-    std::thread::spawn(move || voices_run(&app, &folder, on, None));
-}
-
-/// The voices step for a meeting, started with the number given, or with the one kept when the transcript was
-/// written. Its model's files not here, nothing is fetched (#1795): its page offers them, and the step runs once
-/// they came (`voices_caught_up`). A failure is logged only: the meeting keeps « Les autres ».
-pub(crate) fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option<u32>) {
-    if !on || (given.is_none() && telling::hint(folder).is_none()) {
-        return;
-    }
-    // On its way until its run starts, or it cannot: the page says it « next » meanwhile (#1770 F1).
-    let shell = app.state::<Shell>();
-    if voices_online(&shell, folder).is_none() && voices_here().is_none() {
-        shell.voices_awaited.lock().unwrap().insert(folder.to_path_buf());
-    }
-    shell.voices_coming.lock().unwrap().insert(folder.to_path_buf());
-    let started = voices_started(&shell, folder, given, on);
-    shell.voices_coming.lock().unwrap().remove(folder);
-    if let Err(error) = started {
-        tracing::error!(detail = %error, "shell.voices_not_started");
-    }
-}
-
-/// The voices step's run started, a service chosen or its model here — registered among those running before it is no longer said on its
-/// way.
-pub(crate) fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, on: bool) -> std::io::Result<()> {
-    shell.voices.told_by(folder, given, || voices_teller(shell, folder), on).map(drop)
-}
-
-/// The voices of every meeting whose number is kept and whose voices are not made, newest first and one at a time:
-/// their files came (#1795), or Kitokey starts, a quit having left some. Told on another transcript, only where a
-/// gesture waits for the files: the row of its steps offers it (D263). On this computer alone: no gesture is made
-/// here, so a service is sent nothing and its page offers it (D239).
-pub(crate) fn voices_caught_up(app: &AppHandle) {
-    static ONE: Mutex<()> = Mutex::new(());
-    let app = app.clone();
-    std::thread::spawn(move || {
-        let _one = ONE.lock().unwrap();
-        let shell = app.state::<Shell>();
-        for listed in sessions::list(&shell.settings().sessions, None) {
-            let asked = shell.voices_awaited.lock().unwrap().contains(&listed.folder);
-            if !telling::left_to_tell(&listed.folder, shell.settings().voices, asked) {
-                continue;
-            }
-            if !matches!(voices_teller(&shell, &listed.folder), Some(telling::Teller::Here(_))) {
-                continue;
-            }
-            // Free twice in a row: between a recording's end and its transcript's start, nothing says it runs.
-            let mut free = 0;
-            while free < 2 {
-                std::thread::sleep(Duration::from_millis(500));
-                free = if voices_held(&shell) { 0 } else { free + 1 };
-            }
-            // Read again: a service chosen while it waited.
-            let Some(here @ telling::Teller::Here(_)) = voices_teller(&shell, &listed.folder) else {
-                continue;
-            };
-            match shell.voices.written(&listed.folder, &here, shell.settings().voices) {
-                Ok(Some(told)) => {
-                    shell.voices_awaited.lock().unwrap().remove(&listed.folder);
-                    drop(told.recv());
-                }
-                Ok(None) => {}
-                Err(error) => tracing::error!(detail = %error, "shell.voices_not_started"),
-            }
-        }
-    });
-}
-
-/// What the voices caught up wait for: a recording, a transcript being made or whose turn comes, another voices step.
-/// A transcript that waits for its model's download holds nothing.
-fn voices_held(shell: &Shell) -> bool {
-    let settings = shell.settings();
-    shell.recording.lock().unwrap().is_some()
-        || shell.hearing.lock().unwrap().is_some()
-        || shell
-            .waiting
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|(folder, again, _)| may_begin(&settings, folder, again.as_ref()))
-        || !shell.voices.running().is_empty()
-}
-
 /// A gesture made on the meeting, for the service that tells its voices now, agreed to (D239): it may, once.
 pub(crate) fn voices_gesture(shell: &Shell, folder: &Path) {
     shell.voices.chosen(telling::agreed(&shell.settings()));
@@ -230,7 +141,7 @@ pub(crate) fn voices_service(shell: &Shell, folder: &Path) -> Option<VoicesServi
 }
 
 /// The service that tells a meeting's voices, its key not read: none once said to be told here.
-fn voices_online(shell: &Shell, folder: &Path) -> Option<telling::Service> {
+pub(crate) fn voices_online(shell: &Shell, folder: &Path) -> Option<telling::Service> {
     let own = shell.voices_own.lock().unwrap().get(folder).cloned();
     telling::service_of(&shell.settings(), folder, own.as_ref())
 }
@@ -641,7 +552,8 @@ pub(crate) struct Makings {
     voices_next: Vec<String>,
     /// The meetings whose voices were not told, until their step starts again (D263).
     voices_untold: Vec<String>,
-    /// How many times each meeting's voices were made since the start, or a service failed to tell them, by its name:
+    /// How many times each meeting's voices were made since the start, or a service failed to tell them, and their names
+    /// were due or their search ended (D255), by its name:
     /// its page drawn before shows it.
     voices_made: HashMap<String, u64>,
     /// The voices' files, offered on a meeting's page while they are not here (#1795).
@@ -814,7 +726,13 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .chain(shell.voices_coming.lock().unwrap().iter().map(|folder| named(folder)))
             .collect(),
         voices_untold: shell.voices.failures().iter().map(|folder| named(folder)).collect(),
-        voices_made: shell.voices.made().iter().map(|(folder, times)| (named(folder), *times)).collect(),
+        voices_made: {
+            let mut made = shell.voices.made();
+            for (folder, times) in shell.names.all_told() {
+                *made.entry(folder).or_default() += times;
+            }
+            made.iter().map(|(folder, times)| (named(folder), *times)).collect()
+        },
         voices_offer,
         voices_newer,
         transcripts_waiting,
@@ -961,6 +879,9 @@ pub(crate) fn look_again(app: &AppHandle) {
             .remove(&folder)
             .filter(|asked| asked.named == named)
             .map(|asked| asked.choice);
+        if chosen.is_none() && held_back(&shell, &folder) {
+            continue;
+        }
         write_minutes_from(app, folder, None, chosen, true, Cancel::default());
     }
 }

@@ -290,7 +290,9 @@ async function draw(mine, again) {
   }
   const settings = /^#\/settings(\/[a-z]+)?$/.test(location.hash);
   // The first run's assistant, alone in the window: no header, no other page (D58).
-  const welcoming = /^#\/welcome(\/again)?$/.test(location.hash);
+  // Before it, once, what the Mac's trial is and what Kitokey costs (D139): whatever the address, which it leaves as it is.
+  const offering = listing.offered;
+  const welcoming = offering || /^#\/welcome(\/again)?$/.test(location.hash);
   const gallery = document.getElementById("gallery");
   gallery.hidden = location.hash !== "#/gallery";
   if (!gallery.hidden) {
@@ -309,13 +311,17 @@ async function draw(mine, again) {
     for (const other of ["meeting", "settings", "agree", "free"]) document.getElementById(other).hidden = true;
     // Drawn once while it is shown: the page read again meanwhile — a model come, a fetch ended —
     // never takes the answers from under the user.
-    if (welcome.dataset.shown === location.hash) return;
-    welcome.dataset.shown = location.hash;
+    const shown = offering ? "offer" : location.hash;
+    if (welcome.dataset.shown === shown) return;
+    welcome.dataset.shown = shown;
+    offerDrawn = offering;
+    if (offering) return showOffer(words);
     // The first start's screens, and Settings' « Run setup again » (D227, ui/first-run.js).
     return showFirstRun(words);
   }
   welcome.replaceChildren();
   delete welcome.dataset.shown;
+  offerDrawn = false;
   const freeing = location.hash === "#/free";
   document.getElementById("free").hidden = !freeing;
   if (freeing) {

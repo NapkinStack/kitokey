@@ -1,6 +1,5 @@
 //! Kitokey's licence, as the shell sees it, and the trial's gate before a recording (PDR-0005,
-//! D83). The gate is the same on every system; only reading the Store's licence, and buying
-//! there, is Windows' own.
+//! D83; PDR-0010, D139). The gate is the same on every system; each store's trial has its own rule.
 
 use std::path::Path;
 
@@ -15,10 +14,15 @@ pub type Owner = Option<isize>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Licence {
     Bought,
+    /// The Microsoft Store's trial, whose days and meetings Kitokey counts (`trial`).
     Trial,
+    /// The Mac App Store's « 14-day Trial », since the date Apple gives its purchase, in seconds since 1970.
+    TrialSince(i64),
+    /// The Mac App Store's download, neither its trial started nor Kitokey bought.
+    NotBought,
     /// The Store answers a licence that is not active.
     Inactive,
-    /// Not installed from the Store: the zip, a package signed for a run, Linux, macOS.
+    /// Not installed from the Store: the zip, a package signed for a run, Linux.
     NotFromStore,
 }
 
@@ -26,13 +30,14 @@ pub enum Licence {
 /// recording. An error is a licence that could not be read.
 ///
 /// With `KITOKEY_LICENCE` naming a file, in a build for trying Kitokey only, the file's word
-/// stands in for it — `bought`, `trial`, `inactive` or `none`, anything else not read —: the
-/// window's end-to-end scenario holds the gate on Linux. A build made for release has no such
-/// reading.
+/// stands in for it — `bought`, `trial`, `trial since <seconds>`, `not bought`, `inactive` or `none`,
+/// anything else not read; the lines after it stand in for the Mac's store (`purchases`) —: the window's end-to-end scenario holds the gate on Linux. A build made
+/// for release has no such reading.
 ///
 /// On Windows, the Store's own answer (`StoreContext.GetAppLicenseAsync`): a process Windows did
 /// not start from a package — the zip — is not from the Store, asked nothing; a package answers
-/// what the Store says of it. Elsewhere, not from the Store.
+/// what the Store says of it. On the Mac, what the Apple Account owns of Kitokey (`purchases::owned`); a build that is
+/// not the Mac App Store's is not read, and records. Elsewhere, not from the Store.
 pub fn read(owner: Owner) -> Result<Licence, String> {
     #[cfg(debug_assertions)]
     if let Some(file) = std::env::var_os("KITOKEY_LICENCE") {
@@ -40,7 +45,12 @@ pub fn read(owner: Owner) -> Result<Licence, String> {
     }
     #[cfg(windows)]
     return store::licence(owner);
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let _ = owner;
+        crate::purchases::owned()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = owner;
         Ok(Licence::NotFromStore)
@@ -106,29 +116,52 @@ pub fn page(id: &str) -> String {
 
 #[cfg(debug_assertions)]
 fn stand_in(file: &Path) -> Result<Licence, String> {
-    match std::fs::read_to_string(file).map_err(|error| error.to_string())?.trim() {
+    let said = std::fs::read_to_string(file).map_err(|error| error.to_string())?;
+    named(said.lines().next().unwrap_or_default())
+}
+
+/// The licence a word of the stand-in names.
+#[cfg(debug_assertions)]
+pub(crate) fn named(said: &str) -> Result<Licence, String> {
+    let said = said.trim();
+    if let Some(since) = said.strip_prefix("trial since ").and_then(|since| since.parse().ok()) {
+        return Ok(Licence::TrialSince(since));
+    }
+    match said {
         "bought" => Ok(Licence::Bought),
         "trial" => Ok(Licence::Trial),
+        "not bought" => Ok(Licence::NotBought),
         "inactive" => Ok(Licence::Inactive),
         "none" => Ok(Licence::NotFromStore),
         other => Err(format!("the stand-in licence says {other:?}")),
     }
 }
 
-/// Whether a recording starting now is refused: on a trial licence whose trial is over, and on
-/// nothing else. A licence not read, not active or not from the Store records, as before the trial
-/// existed: a recording is never refused on a doubt.
+/// Whether a recording starting now is refused: once a trial is over, and on the Mac App Store
+/// before the person starts the trial or buys. A licence not read, not active or not from a store
+/// records: a recording is never refused on a doubt.
 pub fn refused(licence: &Result<Licence, String>, meetings: &Path, now: i64) -> bool {
-    matches!(licence, Ok(Licence::Trial)) && trial::over(meetings, now)
+    match licence {
+        Ok(Licence::Trial) => trial::over(meetings, now),
+        Ok(Licence::TrialSince(first)) => trial::days_left(*first, now) == 0,
+        Ok(Licence::NotBought) => true,
+        Ok(Licence::Bought | Licence::Inactive | Licence::NotFromStore) | Err(_) => false,
+    }
 }
 
-/// What Settings say is left of the trial: on a trial licence whose trial is not over, and on
-/// nothing else. Over, the refusal says the rest; none either when it cannot be told.
+/// What Settings say is left of a trial that is not over, and of nothing else. Over, the refusal
+/// says the rest; none either when it cannot be told.
 pub fn left(licence: &Result<Licence, String>, meetings: &Path, now: i64) -> Option<trial::Left> {
-    if !matches!(licence, Ok(Licence::Trial)) {
-        return None;
+    match licence {
+        Ok(Licence::Trial) => trial::left(meetings, now),
+        // Apple's trial is days alone (PDR-0010).
+        Ok(Licence::TrialSince(first)) => Some(trial::Left {
+            days: trial::days_left(*first, now),
+            meetings: 0,
+        }),
+        _ => None,
     }
-    trial::left(meetings, now).filter(|left| !left.over())
+    .filter(|left| !left.over())
 }
 
 /// The Store, through `Windows.Services.Store` (Windows 10, version 1607 and later).

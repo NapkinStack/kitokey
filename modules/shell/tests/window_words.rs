@@ -173,6 +173,7 @@ fn the_window_s_words_are_one_object_each_screen_s_keys_its_own() {
             serde_json::to_value(&said.models).unwrap(),
             serde_json::to_value(&said.reports).unwrap(),
             serde_json::to_value(&said.settings).unwrap(),
+            serde_json::to_value(&said.store).unwrap(),
             serde_json::to_value(&said.transcript).unwrap(),
         ];
         let each: usize = screens.into_iter().map(keys).sum();
@@ -343,5 +344,36 @@ fn the_voices_told_again_say_the_boards_words() {
         let said = words::window(language).meeting;
         assert_eq!([said.voices_redo, said.voices_redo_note], [title, note]);
         assert_eq!([said.voices_off, said.voices_old, said.voices_alone], [off, old, alone]);
+    }
+}
+
+/// D255: the names proposed say D247's boards 5 and 6 in both languages, the French typeset as French.
+#[test]
+fn the_names_proposed_say_the_boards_words() {
+    for (language, title, searching, failed, is, dropped) in [
+        (
+            Language::French,
+            "Qui vous parlait\u{202f}?",
+            "Kitokey cherche leurs prénoms dans la transcription.",
+            "La recherche des prénoms n’a pas abouti.",
+            "C’est {}",
+            "Prénom écarté",
+        ),
+        (
+            Language::English,
+            "Who was talking to you?",
+            "Kitokey is looking for their names in the transcript.",
+            "The search for names didn’t finish.",
+            "It’s {}",
+            "Name dismissed",
+        ),
+    ] {
+        let said = words::window(language).meeting;
+        assert_eq!(
+            [said.names_title, said.names_searching, said.names_failed],
+            [title, searching, failed]
+        );
+        assert_eq!([said.names_is, said.names_dropped], [is, dropped]);
+        assert!(said.names_heard[1].contains("{}") && said.names_lines.iter().all(|lines| lines.contains("{}")));
     }
 }

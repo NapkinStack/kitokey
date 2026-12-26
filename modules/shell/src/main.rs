@@ -42,15 +42,16 @@ use kitokey_shell::{
     confidential::{self, Left, What},
     context, correction, dates, desktop, engines,
     errors::{self, Watch},
-    example, exporting, folders, formats, keys,
+    example, exporting, fit, folders, formats, keys,
     licence::{self, Licence},
     llm, log,
     meeting::{self, Read, Transcript},
     meeting_models, migrate,
     minutes::{self, Minutes},
     model::{self, Published},
-    named, player,
+    named, names, player,
     providers::{self, OnlineOffered},
+    purchases::{self, Answer, Product},
     recording::{self, Recording, Said, Source},
     registry, search, sending, services_kept,
     sessions::{self, Listed},
@@ -233,6 +234,8 @@ struct Shell {
     voices_failed: Mutex<Option<String>>,
     /// A recording was refused, the trial over: the window says why until one starts (D83).
     refused: Mutex<bool>,
+    /// Neither tried nor bought on the Mac App Store: the window shows what the trial is, until chosen or left (D139).
+    offered: Mutex<bool>,
     /// A licence that could not be read was said in the log: once (D83).
     licence_unread: Mutex<bool>,
     /// « Vérifier le son » (D88): capture listening while the panel shows (`sound_check::Slot`).
@@ -252,6 +255,8 @@ struct Shell {
     /// Who tells a meeting's voices in place of Settings' choice, as its page said: this computer, or a service kept for a
     /// meeting (D239, D254); its alone, until Kitokey quits.
     voices_own: Mutex<HashMap<PathBuf, telling::Own>>,
+    /// The searches for the names of a meeting's voices (D255).
+    names: names::Searches,
 }
 
 impl Shell {
@@ -302,7 +307,9 @@ impl Shell {
     /// during a recording (D83) —, kept for the window to say.
     fn refuses(&self, licence: &Result<Licence, String>, sessions: &Path) -> bool {
         let refused = licence::refused(licence, sessions, seconds_now());
-        *self.refused.lock().unwrap() = refused;
+        let offered = *licence == Ok(Licence::NotBought);
+        *self.refused.lock().unwrap() = refused && !offered;
+        *self.offered.lock().unwrap() = offered;
         refused
     }
 
@@ -451,6 +458,9 @@ fn main() {
             app::minutes::makings,
             app::recording::record,
             app::listing::buy,
+            app::selling::store_price,
+            app::selling::store_asked,
+            app::selling::offer_later,
             app::recording::recording_now,
             app::windows::small_window,
             app::windows::bar_fit,
@@ -486,6 +496,10 @@ fn main() {
             app::transcripts::transcript_corrected,
             app::meetings::line_named,
             app::meetings::voice_named,
+            app::names::names_again,
+            app::names::name_set_aside,
+            app::names::name_given,
+            app::names::name_taken_back,
             app::transcripts::transcript_asked,
             app::transcripts::example_tried,
             app::transcripts::transcript_again,
@@ -640,6 +654,7 @@ fn main() {
                 voices_coming: Mutex::default(),
                 voices_awaited: Mutex::default(),
                 voices_own: Mutex::default(),
+                names: names::Searches::default(),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
                 corpus: search::Corpus::default(),
@@ -705,6 +720,7 @@ fn main() {
                 llm_failed: Mutex::new(None),
                 voices_failed: Mutex::new(None),
                 refused: Mutex::new(false),
+                offered: Mutex::new(false),
                 licence_unread: Mutex::new(false),
                 sound_check: Mutex::default(),
                 holders: Mutex::default(),
@@ -725,6 +741,9 @@ fn main() {
                 .map_or_else(|_| "unread".to_string(), |licence| format!("{licence:?}"));
             let refused = licence::refused(&licence, &sessions, seconds_now());
             tracing::info!(licence = %answer, refused, "shell.licence_read");
+            // The Mac App Store's download opens on its trial's page, said before it starts (PDR-0010).
+            *shell.offered.lock().unwrap() = licence == Ok(Licence::NotBought);
+            store_changes(app.handle());
             if let Err(why) = read {
                 // The sentence of `settings.rs` to the log, by the file's name; the user is told which
                 // setting and what to do (#783).
@@ -739,6 +758,7 @@ fn main() {
             ends_on_sigterm(app.handle());
             first_resumed(app.handle());
             voices_caught_up(app.handle());
+            names_taken_up(app.handle());
             // The audio kept longer than the settings say goes to the trash, now and every hour.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -771,6 +791,7 @@ fn main() {
                 errors::running::leaves();
                 let shell = app.state::<Shell>();
                 shell.voices.end();
+                shell.names.end();
                 shell.llm.stop_within(Duration::from_millis(500));
             }
             _ => {}
@@ -800,6 +821,8 @@ fn ends_on_sigterm(app: &AppHandle) {
         let shell = app.state::<Shell>();
         // The engine first: at a logout the display goes with the bus that sent SIGTERM, and GDK then
         // ends the process at once, RunEvent::Exit never reached (D143, the release run of 2026-12-07).
+        // The search for names before it: one that saw its engine die would say it failed (D255).
+        shell.names.end();
         shell.llm.stop_within(Duration::from_millis(500));
         shell.voices.end();
         tracing::info!("shell.terminated");
@@ -850,59 +873,6 @@ fn ends_on_sigterm(app: &AppHandle) {
 #[cfg(not(unix))]
 fn ends_on_sigterm(_: &AppHandle) {}
 
-type MadeAt = Option<chrono::DateTime<chrono::FixedOffset>>;
-
-/// When each version of a meeting's transcript and summary was made (D113, D189, #1070): the one shown first,
-/// then each kept (`versions`) — none where the file is absent or says no time.
-struct Versions {
-    transcripts: Vec<(PathBuf, MadeAt)>,
-    minutes: Vec<(PathBuf, MadeAt)>,
-}
-
-impl Versions {
-    /// Whether the summary made at `summary` was made on the transcript made at `transcript`, among all of them.
-    fn on(&self, summary: MadeAt, transcript: MadeAt) -> bool {
-        let (Some(summary), Some(transcript)) = (summary, transcript) else {
-            return false;
-        };
-        let next = self
-            .transcripts
-            .iter()
-            .filter_map(|(_, made)| *made)
-            .filter(|made| *made > transcript)
-            .min();
-        made_on(summary, transcript, next)
-    }
-
-    /// A transcript and the summary made from it are one version (#1070, the coordinator's decision,
-    /// 2026-11-21): the kept summary made on the kept transcript at `kept`, the newest, that comes back with it
-    /// when the one shown was made on the transcript shown.
-    fn paired(&self, kept: &Path) -> Option<PathBuf> {
-        let made = self.transcripts.iter().find(|(file, _)| file == kept)?.1;
-        let shown = self.transcripts.first()?.1;
-        self.on(self.minutes.first()?.1, shown).then_some(())?;
-        self.summary_of(made)
-    }
-
-    /// The kept summary made on the transcript made at `transcript`, the newest.
-    fn summary_of(&self, transcript: MadeAt) -> Option<PathBuf> {
-        self.minutes
-            .iter()
-            .skip(1)
-            .filter(|(_, made)| self.on(*made, transcript))
-            .max_by_key(|(_, made)| *made)
-            .map(|(file, _)| file.clone())
-    }
-
-    /// The summary shown was made on a transcript kept, not on the one shown.
-    fn minutes_on_other(&self) -> bool {
-        let (Some((_, shown)), Some((_, minutes))) = (self.transcripts.first(), self.minutes.first()) else {
-            return false;
-        };
-        !self.on(*minutes, *shown) && self.transcripts.iter().skip(1).any(|(_, kept)| self.on(*minutes, *kept))
-    }
-}
-
 /// Minutes asked while others were being written, as they were asked.
 struct Queued {
     folder: PathBuf,
@@ -927,35 +897,7 @@ fn seconds_now() -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{Versions, system_dark};
-    use std::path::PathBuf;
-
-    #[test]
-    fn a_kept_transcript_comes_back_with_the_summary_made_on_it_among_three() {
-        let at = |hour: u32| Some(chrono::DateTime::parse_from_rfc3339(&format!("2026-12-14T{hour:02}:00:00+01:00")).unwrap());
-        let file = |name: &str| PathBuf::from(name);
-        // Three transcripts made at 9, 11 and 13 h, the one shown the newest; a summary made after each.
-        let all = Versions {
-            transcripts: vec![(file("t13"), at(13)), (file("t9"), at(9)), (file("t11"), at(11))],
-            minutes: vec![(file("m14"), at(14)), (file("m12"), at(12)), (file("m10"), at(10))],
-        };
-        assert_eq!(all.paired(&file("t9")), Some(file("m10")));
-        assert_eq!(all.paired(&file("t11")), Some(file("m12")));
-        assert!(!all.minutes_on_other());
-        // The summary shown made on the transcript of 11 h: none comes back with a kept one, and the page says so.
-        let other = Versions {
-            minutes: vec![(file("m12"), at(12)), (file("m10"), at(10))],
-            ..all
-        };
-        assert_eq!(other.paired(&file("t9")), None);
-        assert!(other.minutes_on_other());
-        // A kept transcript no summary was made on comes back alone.
-        let alone = Versions {
-            transcripts: vec![(file("t13"), at(13)), (file("t11"), at(11))],
-            minutes: vec![(file("m14"), at(14))],
-        };
-        assert_eq!(alone.paired(&file("t11")), None);
-    }
+    use super::system_dark;
 
     /// Those the window itself starts and waits for (D261): not there, then stopped by a panic.
     #[cfg(unix)]

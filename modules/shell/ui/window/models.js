@@ -98,6 +98,37 @@ function modelValue(step, chosen) {
   return JSON.stringify(chosen.engine === "whisper" ? { engine: "whisper", model: chosen.model } : { engine: chosen.engine });
 }
 
+// Said before this computer writes a summary (D279): its memory does not hold the meeting with that model, and what fits,
+// chosen in one press (`use`) or downloaded in Settings; else, that its processor writes, with the time measured here.
+// `show`: for the model of this computer named, or null, another place: nothing.
+function fitNote(words, id) {
+  let does = null;
+  const box = noLongerRow(id, "", "", false, () => does());
+  const [says, button] = [box.querySelector(".says"), box.querySelector("button")];
+  const show = (offered, model, use) => {
+    const { models = {}, instead = null, processor = false } = offered?.minutes_fits ?? {};
+    const fits = model === null ? undefined : models[model];
+    const parts = [];
+    let label = "";
+    if (fits && !fits.held) {
+      parts.push(fill(words.fit_too_large, modelSaid(model)));
+      if (instead && offered.minutes_here.some((one) => one.id === instead && one.here)) {
+        [label, does] = [fill(words.fit_use, modelSaid(instead)), () => use(instead)];
+      } else if (instead) {
+        parts.push(fill(words.fit_to_download, modelSaid(instead)));
+        [label, does] = [words.voices_off_do, () => (location.hash = "#/settings/listening")];
+      } else if (!offered.confidential) parts.push(words.fit_none);
+    } else if (fits && processor) {
+      parts.push(words.fit_processor);
+      if (fits.minutes !== null) parts.push(fill(words.fit_processor_time, fits.minutes));
+    }
+    says.textContent = parts.join(" ");
+    button.textContent = label;
+    button.hidden = label === "";
+  };
+  return { box, show };
+}
+
 // A version's line, its model's name a list in place (D93): the sentence around it as written.
 const IN_LINE = "\u{E000}";
 function lineWith(said, pick, kind = "maker") {
@@ -134,6 +165,8 @@ function modelOnPage(page, words, step, version, go, doing, fallback, box = go) 
   said.hidden = true;
   let made = "";
   let kept = "";
+  let offers = null;
+  const fit = fitNote(words, `page-${step}-fit`);
   const saidOf = (offered, value) => {
     const chosen = JSON.parse(value);
     if (step === "minutes") return modelSaid(chosen.model) + (chosen.provider === offered.auto_writing.provider ? "" : fill(words.written_via, via(chosen.provider)));
@@ -147,9 +180,23 @@ function modelOnPage(page, words, step, version, go, doing, fallback, box = go) 
     if (version) box.hidden = pick.value === made;
     pick.title = pick.options[pick.selectedIndex]?.textContent ?? "";
     fitToChoice(pick);
+    if (!offers) return;
+    // None named, « Auto » writes.
+    const writes = chosen ?? offers.auto_writing;
+    fit.show(offers, writes.provider === offers.auto_writing.provider ? writes.model : null, (model) => {
+      const value = modelValue(step, { provider: offers.auto_writing.provider, model });
+      if (![...pick.options].some((option) => option.value === value)) {
+        const option = element("option", "", saidOf(offers, value));
+        option.value = value;
+        pick.append(option);
+      }
+      pick.value = value;
+      changed().then(() => pick.focus());
+    });
   };
   if (version) box.hidden = true;
   const listed = (offered) => {
+    offers = offered;
     pick.replaceChildren(first);
     const values = [];
     if (step === "minutes") {
@@ -206,7 +253,7 @@ function modelOnPage(page, words, step, version, go, doing, fallback, box = go) 
   };
   pick.addEventListener("change", changed);
   name();
-  return [pick, said];
+  return [pick, said, fit.box];
 }
 
 // A folder as the desktop's choosers show one (#1232): its icon, then its path on one line — the folders before its

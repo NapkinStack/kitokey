@@ -25,6 +25,7 @@ html[data-theme="dark"] { background-color: #0F1115; }
 <script src="window/cards.js" defer></script>
 <script src="window/makings.js" defer></script>
 <script src="window/toast.js" defer></script>
+<script src="window/store.js" defer></script>
 <script src="window/list.js" defer></script>
 <script src="window/search.js" defer></script>
 <script src="window/context.js" defer></script>
@@ -34,6 +35,7 @@ html[data-theme="dark"] { background-color: #0F1115; }
 <script src="window/minutes.js" defer></script>
 <script src="window/transcript.js" defer></script>
 <script src="window/player.js" defer></script>
+<script src="window/names.js" defer></script>
 <script src="window/meeting.js" defer></script>
 <script src="window/fields.js" defer></script>
 <script src="window/model-choice.js" defer></script>
@@ -67,7 +69,7 @@ html[data-theme="dark"] { background-color: #0F1115; }
     </div>
     <button type="button" id="fold" class="icon-button" aria-keyshortcuts="Control+B Meta+B"></button>
   </div>
-  <div class="act"><button type="button" id="record" class="button primary"><span class="dot" aria-hidden="true"></span><span id="record-said"></span></button><p id="refused" class="note" role="status" hidden></p><button type="button" id="buy" class="button primary" hidden></button></div>
+  <div class="act"><button type="button" id="record" class="button primary"><span class="dot" aria-hidden="true"></span><span id="record-said"></span></button><p id="refused" class="note" role="status" hidden></p><button type="button" id="buy" class="button primary" hidden></button><button type="button" id="restore" class="button ghost" hidden></button><p id="store-said" class="note" role="status" hidden></p></div>
   <div class="finding"><input type="search" id="find" class="search" autocomplete="off" spellcheck="false"></div>
   <main id="list">
     <p id="none-found" class="none" role="status" hidden></p>

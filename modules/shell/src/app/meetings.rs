@@ -55,6 +55,10 @@ pub(crate) struct Opened {
     voices_told_other: Option<usize>,
     /// Where its voices stand on the transcript shown, for the row of its steps (D263).
     voices_stage: telling::Stage,
+    /// When its voices were told: what an answer to the names proposed holds for (D255).
+    voices_told_at: Option<String>,
+    /// The names proposed for its voices, or where their search stands (D255); none, nothing to say of them.
+    names: Option<NamesShown>,
     /// Every transcript kept, the same way (D113, D189).
     kept_transcripts: Vec<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -62,6 +66,8 @@ pub(crate) struct Opened {
     minutes_other_version: bool,
     /// Its summary is the first, which offers « Change what happens after a recording » (D227).
     after_offered: bool,
+    /// Its summary did not start by itself, this computer's memory too small for it (D279): the page opens where it says so.
+    minutes_held_back: bool,
 }
 
 pub(crate) fn versions(folder: &Path, sections: [&str; 3]) -> Versions {
@@ -235,9 +241,14 @@ fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
         voices_given: telling::hint(&folder),
         voices_told_other: telling::told_other(&folder),
         voices_stage: telling::stage(&folder, shell.settings().voices),
+        voices_told_at: telling::told_at(&folder),
+        names: names_shown(shell, &folder),
         kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).meeting.minutes_sections).minutes_on_other(),
         after_offered,
+        minutes_held_back: shell.settings().after == settings::After::Minutes
+            && matches!(meeting::transcript(&folder), Read::Present(transcript) if transcript.complete)
+            && held_back(shell, &folder),
     })
 }
 
@@ -263,10 +274,9 @@ pub(crate) fn speakers_named(
     Ok(SpeakersShown::from(kept))
 }
 
-/// Who spoke on one line of a meeting's transcript, named on the user's word (D131): that line alone given a voice
-/// of the person's own when `everywhere` is false, else every line of its voice. Once complete, never while it is
-/// made, waits to be made again or its minutes are written — as a correction (D62). No name is logged.
-pub(crate) fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, who: &str, everywhere: bool) -> Result<(), Told> {
+/// A change of who spoke in a meeting's transcript. Once complete, never while it is made, waits to be made again or its
+/// minutes are written — as a correction (D62).
+pub(crate) fn voice_changed<T>(shell: &Shell, name: &str, change: impl FnOnce(&Path) -> Result<T, voices::Refused>) -> Result<T, Told> {
     let folder = session_folder(shell, name)?;
     let running = shell.transcription.lock().unwrap();
     let hearing = shell.hearing.lock().unwrap().as_deref() == Some(folder.as_path());
@@ -277,22 +287,37 @@ pub(crate) fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, wh
     if shell.writing_minutes.lock().unwrap().as_deref() == Some(folder.as_path()) {
         return Err(shell.told(Failure::Busy, format!("the minutes of {name} are being written")));
     }
-    let when = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
-    let given = if everywhere {
-        voices::voice_named(&folder, track, start, who, &when)
-    } else {
-        voices::line_named(&folder, track, start, who, &when).map(|_| ())
-    };
-    given.map_err(|refused| match refused {
+    change(&folder).map_err(|refused| voices_refused(shell, name, refused))
+}
+
+/// Why who spoke was not changed, for the page.
+pub(crate) fn voices_refused(shell: &Shell, name: &str, refused: voices::Refused) -> Told {
+    match refused {
         voices::Refused::NotComplete => shell.told(Failure::NotComplete, format!("the transcript of {name} is not complete")),
         voices::Refused::NoSuchLine => shell.told(Failure::Unexpected, "no line of the transcript starts there"),
         voices::Refused::Name | voices::Refused::NotOffered => shell.told(Failure::Unexpected, "a name or a meeting the page never offers"),
         voices::Refused::Changed => shell.told(Failure::VoicesChanged, "its voices were told again or named otherwise since"),
         voices::Refused::File(why) => shell.told(Failure::MeetingFile, why),
+    }
+}
+
+/// Who spoke on one line of a meeting's transcript, named on the user's word (D131): that line alone given a voice
+/// of the person's own when `everywhere` is false, else every line of its voice. No name is logged.
+pub(crate) fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, who: &str, everywhere: bool) -> Result<(), Told> {
+    voice_changed(shell, name, |folder| {
+        if everywhere {
+            voices::voice_named(folder, track, start, who, &given_now())
+        } else {
+            voices::line_named(folder, track, start, who, &given_now()).map(drop)
+        }
     })?;
-    drop(running);
     tracing::info!(track, everywhere, "shell.voice_given");
     Ok(())
+}
+
+/// When a voice is given, as the transcript keeps it.
+pub(crate) fn given_now() -> String {
+    chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
 }
 
 #[tauri::command]
@@ -372,6 +397,8 @@ pub(crate) struct ModelsOffered {
     minutes_local: bool,
     /// This computer's models for the minutes, as « Changer de modèle » offers them (D225).
     minutes_here: Vec<CardShown>,
+    /// What each takes for this meeting (D279); none for the next recording.
+    minutes_fits: Option<MinutesFits>,
     whisper: Vec<String>,
     apple: bool,
     service: Option<(String, String)>,
@@ -387,6 +414,36 @@ pub(crate) struct ModelsOffered {
     /// What « Auto » is, for each job, whatever is chosen: the engine card says it (D122).
     auto_hearing: engines::Hearing,
     auto_writing: engines::Writing,
+}
+
+/// What is said before this computer writes a meeting's minutes (D279).
+#[derive(serde::Serialize)]
+pub(crate) struct MinutesFits {
+    /// Each model listed or here, by its file.
+    models: HashMap<String, fit::Said>,
+    /// The one that fits where another does not.
+    instead: Option<String>,
+    /// The engine wrote last on the processor.
+    processor: bool,
+}
+
+fn minutes_fits(shell: &Shell, folder: &Path) -> MinutesFits {
+    let listed = &registry::list().places[0].models;
+    let context = llm::context_for(folder, usize::MAX);
+    let speeds = shell.speeds.now();
+    let audio = sessions::length(folder);
+    let said = |model: &str| fit::Said {
+        held: llm::fits(model, context.min(llm::whole(model))) != fit::Fit::TooLarge,
+        minutes: audio
+            .and_then(|audio| speeds.left(&[(Step::Minutes, model, None)], audio))
+            .and_then(speeds::said),
+    };
+    let files = listed.iter().map(|model| model.id.clone()).chain(llm::files(&models_folder()));
+    MinutesFits {
+        models: files.map(|file| (file.clone(), said(&file))).collect(),
+        instead: fit::instead(listed, context, registry::this_computer_memory().unwrap_or(u64::MAX)).map(|model| model.id.clone()),
+        processor: llm::last_ran_on(&minutes_ran_file()).as_deref() == Some(llm::PROCESSOR),
+    }
 }
 
 /// A service kept, whether it is this machine — nothing leaves then —, and whether it was agreed to for this meeting.
@@ -484,6 +541,10 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
             .collect(),
         transcription_provider,
         transcription_model,
+        minutes_fits: match &name {
+            Some(name) => Some(minutes_fits(shell, &session_folder(shell, name)?)),
+            None => None,
+        },
         minutes_here: minutes_cards().remove("here").unwrap_or_default(),
         minutes_local: minutes_provider.as_deref().is_some_and(providers::local),
         minutes_provider,
@@ -668,7 +729,7 @@ pub(crate) fn confidential_set(app: AppHandle, shell: State<'_, Shell>, name: St
         shell.awaiting.lock().unwrap().retain(|(aside, _)| *aside != folder);
         shell.asked_again.lock().unwrap().remove(&folder);
     }
-    if !writing && !queued && (awaiting || by_service) {
+    if !writing && !queued && (awaiting || by_service) && !held_back(&shell, &folder) {
         write_minutes_from(&app, folder.clone(), None, None, true, Cancel::default());
     }
     Ok(confidential_of(&shell, &folder))

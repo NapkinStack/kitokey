@@ -44,6 +44,7 @@ from e2e.player import cloud_chip_left, player_drawn, player_when_it_plays, ring
 from e2e.pointer import press_on_the_page_left
 from e2e.previous import previous_summary_back, previous_transcript_back, versions_kept, versions_tidied
 from e2e.redo import redo_adds_a_service, redo_changes_the_model, redo_choice_starts_nothing, redo_from_the_bar, redo_offers_the_services_models, redo_says_what_follows, redo_says_what_is_wrong
+from e2e.redo_fits import redo_says_what_fits
 from e2e.redo_service import redo_one_meeting_online
 from e2e.report import FAILED, section, timed
 from e2e.reports import last_report_read
@@ -60,10 +61,12 @@ from e2e.sound import heard_checked, sound_checked
 from e2e.steps_row import steps_no_longer_matching
 from e2e.store import store_shots_mac, store_shots_microsoft
 from e2e.transcript import agreement_kept_drawn_again, corrections_gated, lines_play_from_their_time, marks_coloured, transcript_corrected, word_after_a_gap, words_folded
+from e2e.mac_store import store_sold
 from e2e.trial import trial_left, trial_over
 from e2e.voices import speakers_by_line, speakers_named, voices_number_asked, voices_on_the_lines
 from e2e.voices_files import voices_files_asked
 from e2e.voices_again import voices_told_again
+from e2e.voices_names import voices_names_proposed
 from e2e.voices_chosen import voices_service_chosen
 from e2e.voices_service import voices_by_a_service
 
@@ -179,6 +182,7 @@ def main() -> int:
     redo_adds_a_service(now)
     redo_one_meeting_online(now)
     redo_changes_the_model(now)
+    redo_says_what_fits(now)
     models_on_the_page(now)
     unsaved_choice_kept(now)
     key_kept_to_its_host(now)
@@ -196,6 +200,7 @@ def main() -> int:
     voices_by_a_service(now)
     voices_service_chosen(now)
     voices_told_again(now)
+    voices_names_proposed(now)
     waveform_drawn(now)
     waveform_at_first_opening(now)
     settings_version(now)
@@ -259,6 +264,7 @@ def main() -> int:
     meeting_renamed(now)
     trial_over(now)
     trial_left(now)
+    store_sold(now)
     zoomed_with_keys(now)
     return 1 if FAILED else 0
 

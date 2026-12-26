@@ -64,6 +64,7 @@ function showSettings(shown, minutes, words, engines = null) {
     const trialSaid = element("div", "said");
     trialSaid.append(element("span", "name", words.trial), element("span", "says", shown.trial));
     trial.append(trialSaid);
+    if (shown.sells) storeControls(trial, words);
     parts.push(trial);
   }
 

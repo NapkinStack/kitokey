@@ -63,6 +63,25 @@ pub struct Window {
     /// The graphics card a large model is made for (D226). Shows: a model's card, after its quality. When: the signed
     /// list says one. At most: about 40 characters. Placeholders: {} the card's memory, in GB.
     pub model_graphics: &'static str,
+    /// A meeting larger than this computer's memory (D279). Shows: a meeting's page and its Redo dialog, before the
+    /// summary is written. When: the engine chosen on this computer needs more memory than it has. At most: two
+    /// lines. Placeholders: {} the engine.
+    pub fit_too_large: &'static str,
+    /// What fits in its place (D279). Shows: after `fit_too_large`, as a button. When: that engine is on this
+    /// computer. At most: about 30 characters. Placeholders: {} the engine.
+    pub fit_use: &'static str,
+    /// The same, not on this computer yet (D279). Shows: after `fit_too_large`. When: it is to download first, a
+    /// button to Settings beside it. At most: one line. Placeholders: {} the engine.
+    pub fit_to_download: &'static str,
+    /// Nothing fits here (D279). Shows: after `fit_too_large`. When: no engine offered on this computer holds the
+    /// meeting, which is not confidential. At most: two lines. Placeholders: none.
+    pub fit_none: &'static str,
+    /// A summary the processor will write (D279). Shows: a meeting's page and its Redo dialog, before the summary is
+    /// written. When: this computer wrote its last one on its processor. At most: one line. Placeholders: none.
+    pub fit_processor: &'static str,
+    /// How long, after `fit_processor` (D279). Shows: with it. When: this computer has measured it. At most: one
+    /// line. Placeholders: {} the minutes.
+    pub fit_processor_time: &'static str,
     /// An engine's state (D122). Shows: an engine card, as its state. When: its model to download
     /// first. At most: about 25 characters. Placeholders: {} its size.
     pub engine_download: &'static str,
@@ -244,6 +263,12 @@ pub fn window(language: Language) -> Window {
             model_speeds: ["Speed: fast", "Speed: medium", "Speed: slow"],
             model_qualities: ["Quality: good", "Quality: very good", "Quality: the best"],
             model_graphics: "For a {} GB graphics card",
+            fit_too_large: "{} needs more memory than this computer has for this meeting. It may take very long.",
+            fit_use: "Use {}",
+            fit_to_download: "{} fits. Download it in Settings.",
+            fit_none: "No engine on this computer fits. An online service can write this summary.",
+            fit_processor: "This computer writes with its processor, which takes longer.",
+            fit_processor_time: "Allow about {} min.",
             engine_download: "To download · {}",
             engine_download_unsized: "To download",
             models_not_kept: "Choice not saved: {}",
@@ -351,6 +376,12 @@ pub fn window(language: Language) -> Window {
             model_speeds: ["Vitesse : rapide", "Vitesse : moyenne", "Vitesse : lente"],
             model_qualities: ["Qualité : bonne", "Qualité : très bonne", "Qualité : la meilleure"],
             model_graphics: "Pour une carte graphique de {}\u{a0}Go",
+            fit_too_large: "{} demande plus de mémoire que cet ordinateur n’en a pour cette réunion. Ce peut être très long.",
+            fit_use: "Utiliser {}",
+            fit_to_download: "{} convient. Téléchargez-le dans les Réglages.",
+            fit_none: "Aucun moteur de cet ordinateur ne convient. Un service en ligne peut rédiger ce compte rendu.",
+            fit_processor: "Cet ordinateur rédige avec son processeur, c’est plus long.",
+            fit_processor_time: "Comptez environ {}\u{a0}min.",
             engine_download: "À télécharger · {}",
             engine_download_unsized: "À télécharger",
             models_not_kept: "Choix non enregistré\u{a0}: {}",

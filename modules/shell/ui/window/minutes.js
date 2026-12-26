@@ -49,8 +49,8 @@ function minutesCard(read, words, session, transcript, onPage, previous) {
     if (read.state === "absent" && transcript.state === "present" && transcript.complete) {
       const ask = offer(card, words.make_minutes, "make-minutes", "minutes_asked", session, words);
       // The model it will be made by, a choice beside it, which the button names (D93).
-      const [pick, said] = modelOnPage(onPage, words, "minutes", null, ask, words.make_minutes_with, words.make_minutes);
-      ask.before(lineWith(IN_LINE, pick, "make-with"), said);
+      const [pick, said, fit] = modelOnPage(onPage, words, "minutes", null, ask, words.make_minutes_with, words.make_minutes);
+      ask.before(lineWith(IN_LINE, pick, "make-with"), said, fit);
     }
     return card;
   }

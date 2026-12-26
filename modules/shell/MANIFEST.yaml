@@ -360,9 +360,9 @@ commands:
     && { ! command -v node >/dev/null
     || for script in ui/*.js ui/window/*.js; do node --check "$script" || exit 1; done; }
     && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
-  # And the licence's tests built for release, where the stand-in licence must never be read
+  # And the licence's tests built for release, where the stand-in licence and store must never be read
   # (D83): a build for release is what the Store sells.
-  test: cargo test --locked && cargo test --locked --release --test licence
+  test: cargo test --locked && cargo test --locked --release --test licence --test purchases
   run: cargo run --locked --release --bin kitokey
   release: bash scripts/release.sh
   # GitHub's run of this commit, judged (ADR-0028); KITOKEY_E2E=local plays it here, in a GNOME of the
@@ -534,6 +534,10 @@ evidence:
     - pattern: '"message":"shell\.voices_test_failed"'
       level: warning
       scenario: EI
+    # The window's EO: a model whose answer is not names, asked for a meeting's voices; the page says it (D255).
+    - pattern: '^(?=.*"message":"shell\.names_not_proposed")(?=.*"detail":"the model''s answer is not names")'
+      level: warning
+      scenario: EO
 
 docs:
   readme: README.md

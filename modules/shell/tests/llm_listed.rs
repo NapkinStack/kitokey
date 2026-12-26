@@ -74,9 +74,13 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
     readable["address"] = "https://huggingface.co/other/minutes/resolve/main/unread.gguf".into();
     let mut unread = readable.clone();
     unread["engine"] = "b13000".into();
+    // And of one that asks for 20 GB more than its file at its whole context: 4 GB at the least a meeting asks for.
+    let mut tight = serde_json::from_str::<serde_json::Value>(&list).unwrap()["llm"][1].clone();
+    tight["address"] = "https://huggingface.co/other/minutes/resolve/main/tight.gguf".into();
+    tight["memory"] = (tight["bytes"].as_u64().unwrap() + 23_000_000_000).into();
     std::fs::write(
         kept.with_extension("known"),
-        serde_json::json!({ "llm": [left, earlier, unread, readable] }).to_string(),
+        serde_json::json!({ "llm": [left, earlier, unread, readable, tight] }).to_string(),
     )
     .unwrap();
     // The logs' level is read before the list is begun, from settings that name the model written with.
@@ -139,5 +143,13 @@ fn the_engine_is_started_as_the_kept_list_says_of_its_model() {
     assert_eq!(started("minutes-1.gguf"), common, "nothing said of it: as before");
     let left = "--reasoning off --temp 0.6";
     assert_eq!(started("left.gguf"), format!("{common} {left}"), "as its own entry said");
+    // On a computer whose memory its context would not fit in, that context at 8 bits (D279); no other start is.
+    engine.stop();
+    // SAFETY: the engine's thread alone reads the environment here, and it waits to be asked.
+    unsafe { std::env::set_var("KITOKEY_MEMORY", "9000000000") };
+    let eight = "--cache-type-k q8_0 --cache-type-v q8_0";
+    let halved = common.replace("8192 ", &format!("8192 {eight} "));
+    assert_eq!(started("tight.gguf"), halved);
+    assert_eq!(started("minutes-1.gguf"), common);
     engine.stop();
 }

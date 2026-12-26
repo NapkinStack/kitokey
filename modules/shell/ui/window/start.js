@@ -30,6 +30,8 @@ document.getElementById("empty-example").addEventListener("click", async () => {
 document.getElementById("buy").addEventListener("click", async () => {
   const buy = document.getElementById("buy");
   if (buy.disabled) return;
+  // On the Mac, Apple's answer is said under it (D139).
+  if (selling) return storeFromSidebar("unlock");
   buy.disabled = true;
   try {
     paintRefused((await window.__TAURI__.core.invoke("buy")).refused);
@@ -37,6 +39,11 @@ document.getElementById("buy").addEventListener("click", async () => {
     buy.disabled = false;
   }
 });
+document.getElementById("restore").addEventListener("click", () => storeFromSidebar("restore"));
+async function storeFromSidebar(what) {
+  const answer = await askStore(what, [document.getElementById("buy"), document.getElementById("restore")], document.getElementById("store-said"));
+  if (answer) paintRefused(answer.header.refused);
+}
 document.getElementById("pane-again").addEventListener("click", () => refresh());
 // Its new state at once, the command answering after it; a second click meanwhile asks nothing.
 // Answered, the shell's word: a press it took for the same one, or a start that failed, shows (D68).
@@ -49,9 +56,10 @@ document.getElementById("record").addEventListener("click", async () => {
   } finally {
     recordAsked = null;
   }
-  const { recording, stopping, refused } = await window.__TAURI__.core.invoke("header");
+  const { recording, stopping, refused, offered } = await window.__TAURI__.core.invoke("header");
   paintRecord(recording, stopping);
   paintRefused(refused);
+  if (offered) return refresh();
   // The recording says it started, or stopped, a moment later: then the header follows.
   setTimeout(refresh, 1200);
 });
@@ -63,7 +71,9 @@ setInterval(async () => {
   if (asked === null) return;
   lastStopped = asked.last ?? null;
   readMakings();
-  const { recording, stopping, shortcut, refused } = asked;
+  const { recording, stopping, shortcut, refused, offered } = asked;
+  // Bought or approved elsewhere, or a start refused from the tray: the page before the trial goes, or comes (D139).
+  if (offered !== offerDrawn && !storeAsked) refresh();
   takeAppearance(asked.appearance);
   // The shortcut, granted or changed meanwhile: in the recording's tooltip and the empty state (D89).
   recordKeys = shortcut ?? null;
