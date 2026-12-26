@@ -92,9 +92,13 @@ def redo_says_what_fits(now: dt.datetime) -> None:
         press(browser, f"{page}-seen")
         kept = lambda: json.loads((waiting / "models.json").read_text()) if (waiting / "models.json").is_file() else {}  # noqa: E731
         wait_for(browser, lambda b: kept() and b.execute_script(fit, page) is None, 5)
-        got = [(kept().get("minutes") or {}).get("model"), browser.execute_script(fit, page), browser.execute_script(tab), (waiting / "minutes.md").exists()]
-        check("what fits pressed on the page: kept for the meeting, no more said, its tab still shown, nothing written yet",
-              got == [SMALLER_MODEL, None, "minutes", False], got)
+        said_no_more = browser.execute_script(fit, page) is None
+        # Drawn again as the window comes forward, nothing held back any more.
+        browser.execute_script("window.drawnBefore = document.querySelector('#meeting .columns'); window.dispatchEvent(new Event('focus'))")
+        redrawn = wait_for(browser, lambda b: b.execute_script("const now = document.querySelector('#meeting .columns'); return !!now && now !== window.drawnBefore"), 5)
+        got = [(kept().get("minutes") or {}).get("model"), said_no_more, bool(redrawn), browser.execute_script(tab), (waiting / "minutes.md").exists()]
+        check("what fits pressed on the page: kept for the meeting, no more said, its tab still shown once drawn again, nothing written yet",
+              got == [SMALLER_MODEL, True, True, "minutes", False], got)
         got = while_written(browser, pressed)
         check("too large, its button pressed all the same: written, the same said meanwhile, nothing else offered",
               got == [[too_large, use], [too_large, None], False, True], got)
