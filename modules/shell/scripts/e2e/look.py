@@ -345,9 +345,29 @@ def layout_is(said: str, selector: str) -> bool:
     return box == selector if selector.startswith("#") else selector[1:] in box.split(".")[1:]
 
 
+# The page at rest, for what measures it: a promise kept once every CSS animation and transition that ends has ended. Those
+# that loop for ever (a recording's beat) are not waited for, nor a paused one, nor one on an element drawn nowhere:
+# WebKitGTK leaves the `finished` promise of a transition inside a closed <details> pending for ever, its time running past
+# its end (D156: « Détails de la réunion »'s buttons, then folded, their ground's 90 ms at 3049 ms, VE's axe timed out
+# twice), and what is not rendered cannot change what is measured. Told by `checkVisibility()` (CSSOM View), not by a box:
+# WebKitGTK gives buttons folded away a client rect all the same (D156's diag3: 1 rect, checkVisibility false).
+# Two frames more once something has moved: at its end, WebKitGTK says « finished » a dialog it still reads near the size it
+# popped in from, for one frame (12 px read 11.81 at 331 ms of its 320, then 12).
+AT_REST = ("(async () => { const moving = document.getAnimations().filter((a) => ['running', 'finished'].includes(a.playState) && a.effect?.getTiming().iterations !== Infinity"
+           " && (!(a.effect?.target instanceof Element) || a.effect.target.checkVisibility()));"
+           " await Promise.all(moving.map((a) => a.finished.catch(() => null)));"
+           " if (moving.length) await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))); })()")
+
+
+def layout_found(browser) -> dict:
+    """What LAYOUT_AUDIT finds on the page at rest: a dialog popping in is drawn from 98 % of its size, and its rows
+    12 px apart then read 11.76 to 11.99, never at rest (e2e 51946432709: 11.9)."""
+    return browser.execute_script(f"return {AT_REST}.then(() => {{ {LAYOUT_AUDIT} }})")
+
+
 def layout_audit(browser, name: str) -> None:
     """D157: the shot's layout measured (LAYOUT_AUDIT), one check per shot naming each fault, LAYOUT_ALLOWED's pairs left out."""
-    found = browser.execute_script(LAYOUT_AUDIT)
+    found = layout_found(browser)
     allowed = lambda item: any((layout_is(item[0], a) and layout_is(item[1], b)) or (layout_is(item[0], b) and layout_is(item[1], a))
                                for a, b in LAYOUT_ALLOWED)
     faults = {kind: [item for item in found[kind] if kind in ("clipped", "cards", "doubles") or not allowed(item)]
@@ -394,6 +414,25 @@ def ring_audit_sees(browser, name: str) -> None:
         browser.execute_script("document.getElementById('ring-witness')?.remove()")
     check(f"{name}: the audit of the rings sees one really cut and one on its neighbour, none that its focus scrolls into sight, and puts each scroll back (D264)",
           got == {"ring-cut": [1, 0, True], "ring-scrolled": [0, 0, True], "ring-foot": [0, 0, True], "ring-near": [0, 1, True]}, got)
+
+
+# A dialog of the window's own look, just opened, so popping in: its rows 11, then 12 px apart.
+ROWS_WITNESS = """const d = document.createElement('dialog'); d.id = 'rows-witness'; d.className = 'dialog';
+for (const [id, apart] of [['rows-first', 0], ['rows-near', 11], ['rows-apart', 12]]) { const p = document.createElement('div');
+  p.id = id; p.textContent = id; p.style.cssText = 'height:20px;margin-top:' + apart + 'px'; d.append(p); }
+d.style.gap = '0'; document.body.append(d); d.showModal(); return d.getAnimations().length;"""
+
+
+def rows_audit_sees(browser, name: str) -> None:
+    """LAYOUT_AUDIT's own witness for a dialog's rows: read while the dialog pops in, those really 11 px apart are flagged, as
+    11, and those 12 px apart are not."""
+    try:
+        moving = browser.execute_script(ROWS_WITNESS)
+        gaps = [[*(one.split(" ")[0] for one in item[:2]), item[2]] for item in layout_found(browser)["gaps"]]
+    finally:
+        browser.execute_script("document.getElementById('rows-witness')?.remove()")
+    check(f"{name}: the audit of a dialog's rows reads them at rest, though asked while it pops in: 11 px apart is flagged, 12 is not (D157)",
+          [moving, gaps] == [1, [["#rows-first", "#rows-near", 11]]], [moving, gaps])
 
 
 # D206 (#1236): the primary buttons a view shows — the top modal dialog's when one is open, else the page's outside any
@@ -635,12 +674,7 @@ def axe_violations(browser) -> list:
                          " v.nodes.slice(0, 3).map((n) => n.target.join(' '))])")
     # The page at rest: axe's color-contrast composes each colour with its ancestors' opacity, so a dialog still
     # fading in (D120's « pop », 320 ms) is measured below its contrast (#1345: 0.66 at 60 ms, a violation on its
-    # destructive button). Every CSS animation and transition that ends is waited for; those that loop for ever
-    # (a recording's beat) are not, nor a paused one, nor one on an element drawn nowhere: WebKitGTK leaves the
-    # `finished` promise of a transition inside a closed <details> pending for ever, its time running past its end
-    # (D156: « Détails de la réunion »'s buttons, then folded, their ground's 90 ms at 3049 ms, VE's axe timed out twice),
-    # and what is not rendered cannot change what axe measures. Told by `checkVisibility()` (CSSOM View), not by a box:
-    # WebKitGTK gives buttons folded away a client rect all the same (D156's diag3: 1 rect, checkVisibility false).
+    # destructive button): AT_REST is waited for.
     # #1357: what moved while axe ran, kept for the diagnosis below — each animation as its name, state, start and target.
     moving = ("document.getAnimations().map((a) => [a.animationName || a.transitionProperty || a.constructor.name, a.playState,"
               " Math.round(a.startTime ?? -1), a.effect?.target?.id || String(a.effect?.target?.className || a.effect?.target?.tagName || '')])")
@@ -652,9 +686,7 @@ def axe_violations(browser) -> list:
         "let t0 = 0; const sheet = document.styleSheets[document.styleSheets.length - 1]; let still = -1;"
         " const letGo = () => { if (still >= 0) sheet.deleteRule(still); void document.body.offsetWidth; for (const a of document.getAnimations())"
         " if (a.effect?.getTiming().iterations !== Infinity) a.finish(); };"
-        " return Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity"
-        " && (!(a.effect?.target instanceof Element) || a.effect.target.checkVisibility()))"
-        ".map((a) => a.finished.catch(() => null)))"
+        f" return {AT_REST}"
         f".then(() => {{ t0 = Math.round(document.timeline.currentTime); still = sheet.insertRule('*, *::before, *::after {{ animation: none !important; transition: none !important; }}', sheet.cssRules.length); return axe.run(document, {{runOnly: {{type: 'tag', values: arguments[0]}}, resultTypes: ['violations', 'incomplete']}}); }})"
         ".finally(letGo)"
         f".then((r) => ({{passes: r.passes.length, violations: {said('violations')}, incomplete: {said('incomplete')},"
