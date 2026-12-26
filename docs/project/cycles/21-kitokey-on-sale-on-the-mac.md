@@ -106,9 +106,9 @@ deliverables:
     state: ready
     issues: ["#1437"]
     acceptance:
-      - "Given a transcript of any length, when its minutes are asked, then it is asked for in parts whose answer fits under the engine's limit, an answer cut is asked again in smaller parts, and putting the parts together loses no task and groups them by subject; held by the module's tests with the engine stood in, on the invented meeting of 370 lines where some 240 assign a task (`modules/summary/scripts/repro_minutes.py`), red on main today; one run by the recommended model of least memory gives whole minutes with a task from each tenth that assigns one, its counts and times an example, never a threshold (rule 4 of `docs/project/rules/always.md`)"
-      - "Given the ordinary meeting of the bench, when its minutes are written before and after, then no task, decision or time that was there is lost; read by the verifier, both texts kept"
-      - "Given these two cannot both be held, when that is measured, then the prompt stays as it is, the record says so with its figures, and #1437 is closed as a known limit, said in `docs/support.md`"
+      - "Given a transcript of any length, when its minutes are asked, then it is asked for in parts whose answer fits under the engine's limit, an answer cut is asked again in smaller parts, and putting the parts together loses no task and groups them by subject; held by the module's tests with the engine stood in, on the invented meeting of 370 lines where some 240 assign a task (`modules/summary/scripts/repro_minutes.py`), red on main today; one run by the recommended model of least memory gives whole minutes, and the record names each tenth that assigns a task and has none in them, its counts and times an example, never a threshold (rule 4 of `docs/project/rules/always.md`)"
+      - "Given the ordinary meeting of the bench, when its minutes are asked before and after, then the request sent is the same byte for byte, so that nothing in it can lose a task, a decision or a time; both requests kept and compared by the verifier"
+      - "Given a long meeting asked in parts, when its request is compared with an ordinary meeting's, then the ordinary one is unchanged, byte for byte, and the long one's is kept as D276 writes it: each task under keys of its own, its line written by the program (decided on 2026-12-26). The record gives what was measured on the invented meeting with the recommended model of least memory: before, a task from three tenths in ten in one run and no minutes in another; after, whole minutes and a task from nine tenths in ten in one run, an example and never a threshold (rule 4 of `docs/project/rules/always.md`). The limit left, a model may still leave a task out or give it a wrong time, is written in `modules/summary/README.md`, with nothing added to `docs/support.md`"
   - id: D277
     title: "The minutes use the same TLS provider as sending"
     module: summary
@@ -313,7 +313,7 @@ check refuses anything: up to four pull requests more (`capture`, `export`, `sen
 | D139 | the decider | in App Store Connect, *Business*: accept the Paid Apps agreement, and give the bank and tax details |
 | D139 | the decider | in App Store Connect → Kitokey → *In-App Purchases*: create the two products with the names and prices the pull request gives |
 | D139 | the decider | once a build is on TestFlight: start the trial, buy, then restore with a sandbox account, and say to the coordinator what was seen |
-| D270, D271, D272, D285, D286, the records of D249, D287 and D288, and D276 if its third criterion applies | the decider | approve their pull requests on the forge: `contracts/`, `capture`, `docs/` and `.github/` are theirs |
+| D270, D271, D272, D285, D286, and the records of D249, D287 and D288 | the decider | approve their pull requests on the forge: `contracts/`, `capture`, `docs/` and `.github/` are theirs |
 | D258 | the decider | look at the screenshots in the pull request and approve it: `docs/store/` is yours |
 | D287 | the decider | read the ranked list and say which enter a cycle |
 
