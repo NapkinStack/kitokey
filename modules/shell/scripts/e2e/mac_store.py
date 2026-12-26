@@ -14,6 +14,9 @@ PRICE = "69,00\u00a0€"
 SAID = "return [...document.querySelectorAll('#offer > h1, #offer > .says')].filter((e) => e.checkVisibility()).map((e) => e.textContent)"
 BUTTONS = "return [...document.querySelectorAll('#offer button')].filter((e) => e.checkVisibility()).map((e) => [e.textContent, e.getAttribute('aria-disabled')])"
 CARD = "return [...document.querySelectorAll('#trial-left .says, #trial-left button')].filter((e) => e.checkVisibility()).map((e) => e.textContent)"
+# Read by script: the driver's own finder opens the tab that holds what it finds.
+UNTOLD = ("return !document.getElementById('trial-left')"
+          " && document.querySelector('#settings [role=tab][aria-selected=true]')?.dataset.key === 'general'")
 FR = ["Essayez Kitokey gratuitement pendant 14 jours.", "Enregistrez toutes vos réunions, sans rien en moins.",
       "Après 14 jours, les nouveaux enregistrements s’arrêtent. Vos réunions restent à vous\u00a0: vous pouvez toujours les lire, les écouter et les exporter.",
       f"Pour continuer à enregistrer, achetez Kitokey une seule fois, à {PRICE}."]
@@ -126,8 +129,7 @@ def store_sold(now: dt.datetime) -> None:
         check("bought from Settings, Apple silent: said there", wait_for(browser, lambda b: text(b, "trial-said") == said, 5), text(browser, "trial-said"))
         store(begun, unlock="bought")
         press(browser, "trial-buy")
-        check("bought during the trial, from Settings: nothing more said of a trial", wait_for(browser, lambda b: b.find_elements(By.ID, "sessions")
-              and not b.find_elements(By.ID, "trial-left"), 10))
+        check("bought during the trial, from Settings: nothing more said of a trial, the same tab open", wait_for(browser, lambda b: b.execute_script(UNTOLD), 10))
         shots(browser, "bought-fr")
     store("not bought", price="unread", unlock="bought")
     with opened("fr_FR.UTF-8") as browser:
@@ -177,8 +179,7 @@ def store_sold(now: dt.datetime) -> None:
         shots(browser, "settings-en")
         store(begun, unlock="bought")
         press(browser, "trial-buy")
-        check("in English: bought, nothing more said of a trial", wait_for(browser, lambda b: b.find_elements(By.ID, "sessions")
-              and not b.find_elements(By.ID, "trial-left"), 10))
+        check("in English: bought, nothing more said of a trial, the same tab open", wait_for(browser, lambda b: b.execute_script(UNTOLD), 10))
         shots(browser, "bought-en")
     store("not bought", price="unread")
     with opened("en_GB.UTF-8") as browser:

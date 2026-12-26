@@ -36,10 +36,7 @@ function storeControls(card, words) {
   said.hidden = true;
   const ask = async (what) => {
     const answer = await askStore(what, [buy, restore], said);
-    if (answer?.given) {
-      document.getElementById("settings").replaceChildren();
-      refresh();
-    }
+    if (answer?.given) refresh();
   };
   const restore = firstButton("trial-restore", "button ghost", words.restore, () => ask("restore"));
   const buy = firstButton("trial-buy", "button secondary", words.buy, () => ask("unlock"));
