@@ -519,6 +519,47 @@ check("its screenshots: D137's four views in each language, in their order, 2880
       named == [(language, view) for language in ("en", "fr") for view in VIEWS]
       and all(os.path.exists(path) and size(path) == (2880, 1800) for path in shots.values()),
       {key: size(path) if os.path.exists(path) else "missing" for key, path in shots.items()} or named)
+# D258 c2: every shot the listings name is there at its store's size, in both languages, its words beside it, and none
+# the listings do not name is left there.
+try:
+    microsoft = open(os.path.join(docs, "listing.md"), encoding="utf-8").read()
+except OSError:
+    microsoft = ""
+told = re.findall(r"^\| \d \| `([\w-]+\.png)` \|", microsoft, re.M)
+SIZES = {"": (1920, 1080), "mac": (2880, 1800)}
+wanted = {os.path.join(store, language, name): most for store, most in SIZES.items() for language in ("en", "fr") for name in VIEWS}
+def laid(path):
+    whole = os.path.join(docs, "shots", path)
+    return size(whole) if os.path.exists(whole) else "missing"
+found = {path: laid(path) for path in wanted}
+check("the Microsoft Store's listing names D137's four views in their order, and each listing's shots are at its store's size, in both languages (D258 c2)",
+      told == VIEWS and found == wanted, [told, {path: got for path, got in found.items() if got != wanted[path]}])
+folder = os.path.join(docs, "shots")
+held = {os.path.relpath(os.path.join(at, name), folder) for at, _, names in os.walk(folder) for name in names}
+expected = set(wanted) | {path[:-4] + ".txt" for path in wanted}
+check("each shot has its words beside it, and docs/store/shots holds nothing else (D258 c2)", held == expected, sorted(held ^ expected))
+# D258 c3: the old sentences of D247's table (docs/project/drawings/D247-a-meeting-read-again/sentences.md), as the shots
+# and the Mac's requests would say them: false once a technical report is sent. Read whatever the case, the spaces and the apostrophe.
+OLD = ["rien ne quitte cet ordinateur", "rien ne quitte votre", "nothing leaves this computer", "nothing leaves your", "it stays on your mac",
+       "tout reste sur cet ordinateur", "everything stays on this computer", "rien n'est envoyé", "nothing is sent",
+       "sur cet ordinateur, rien ne part", "on this computer, nothing leaves", "rien ne part jamais tout seul", "nothing ever leaves on its own"]
+def old(text):
+    flat = " ".join(text.replace("\u2019", "'").lower().split())
+    return [sentence for sentence in OLD if sentence in flat]
+said = {}
+for path in sorted(held):
+    if path.endswith(".txt"):
+        with open(os.path.join(folder, path), encoding="utf-8") as words:
+            said[path] = old(words.read())
+check("the shots, read in both languages, say none of the old sentences of D247's table (D258 c3)",
+      len(said) == len(wanted) and not any(said.values()), {path: sentences for path, sentences in said.items() if sentences})
+with open(os.path.join(mac, "words.json"), encoding="utf-8") as words:
+    asked = json.load(words)
+STAYS = {"en": "The sound stays on your Mac unless you choose an online service.",
+         "fr": "Le son reste sur votre Mac, sauf si vous choisissez un service en ligne."}
+check("the Mac's requests for the microphone and the sound end on D247's new sentence, in both languages, and say none of the old ones (D258 c3)",
+      set(asked) == set(STAYS) and all(len(requests) == 2 and all(one.endswith(" " + STAYS[language]) and not old(one) for one in requests.values())
+                                       for language, requests in asked.items()), asked)
 done, seen, _ = testflight(["VALID"], encryption=None)
 check("a build whose export compliance is not answered is offered to no one, and the run says why",
       done.returncode == 0 and not seen["posted"]
