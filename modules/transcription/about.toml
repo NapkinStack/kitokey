@@ -37,79 +37,45 @@ path = "whisper.cpp/LICENSE"
 license = "MIT"
 checksum = "e562a2ddfaf8280537795ac5ecd34e3012b6582a147ef69ba6a6a5c08c84757d"
 
-# ring 0.17.14: cargo-about's own workaround no longer matches its files and read whole sources
-# instead, code included. Its notices, each from the file that holds it: its ISC licence (Brian
-# Smith), BoringSSL's Apache licence, fiat-crypto's, once_cell's, and the ISC header of one source
-# file for each other author whose notice its sources carry — the header alone, not the code.
-[ring.clarify]
-license = "Apache-2.0 AND ISC AND MIT"
+# aws-lc: cargo-about recognises neither crate's LICENSE and prints the licences' blank forms, « Copyright <year>
+# <owner> ». aws-lc-sys's own file, whole, names every author it carries (Amazon, Google, the OpenSSL project,
+# fiat-crypto, Stephan Mueller…); the three other licences are its texts, from the same file.
+[aws-lc-sys.clarify]
+license = "Apache-2.0 AND BSD-3-Clause AND ISC AND MIT"
 
-[[ring.clarify.files]]
-path = "LICENSE-other-bits"
+[[aws-lc-sys.clarify.files]]
+path = "LICENSE"
 license = "ISC"
-checksum = "f025ccfb7dfb6bdfedc75ca0f67acc69e6fb4998143d834f7c2f38a29989680f"
+checksum = "728536b4160e051f86d7c9c388f704866b3d512cd7df97ac3516c65279523c4e"
 
-[[ring.clarify.files]]
-path = "LICENSE-BoringSSL"
+[[aws-lc-sys.clarify.files]]
+path = "LICENSE"
 license = "Apache-2.0"
-checksum = "005fc765ddc5115da796cca915baa9557abae13ff35e0a47c47affc56f6c414d"
+start = "Apache License\nVersion 2.0, January 2004"
+end = "END OF TERMS AND CONDITIONS"
+checksum = "3821bdb003dc2b1f07289dc4bf75ef45d6caa38f3e7e8351ef55bfadc79c9413"
 
-[[ring.clarify.files]]
-path = "third_party/fiat/LICENSE"
-license = "Apache-2.0"
-checksum = "9eacbcb81be660840c714a560a9d65ba07913db98dd4baf969f78dd499fdd60f"
+[[aws-lc-sys.clarify.files]]
+path = "LICENSE"
+license = "BSD-3-Clause"
+start = "Redistribution and use in source and binary forms"
+end = "OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."
+checksum = "a706755b059ee2c6b167fc53087e951d6d9e6886fb5e34fff10287b460b331ff"
 
-[[ring.clarify.files]]
-path = "src/polyfill/once_cell/LICENSE-APACHE"
-license = "Apache-2.0"
-checksum = "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-
-[[ring.clarify.files]]
-path = "src/polyfill/once_cell/LICENSE-MIT"
+[[aws-lc-sys.clarify.files]]
+path = "LICENSE"
 license = "MIT"
-checksum = "6ee2ed6c77710de911761acd5fc1ad1da00f476beb1a7ef27e78c2d1858deafc"
+start = "Permission is hereby granted, free of charge, to any person obtaining\n"
+end = "SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+checksum = "17eeb111a052462b64de9a5a56983f8d732922d8666ecbf20ede8f776b4c4df4"
 
-[[ring.clarify.files]]
-path = "crypto/fipsmodule/ec/ecp_nistz384.h"
+[aws-lc-rs.clarify]
 license = "ISC"
-start = "Copyright (c) 2014, Intel Corporation."
-end = "CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE."
-checksum = "4e622e20d04fd552b8b528b950c08a8125b0c7f934f20a2a1df75f8273a17773"
 
-[[ring.clarify.files]]
-path = "crypto/poly1305/poly1305.c"
+[[aws-lc-rs.clarify.files]]
+path = "LICENSE"
 license = "ISC"
-start = "Copyright (c) 2014, Google Inc."
-end = "CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE."
-checksum = "ed6813e62aea0e5af661f769415dc44e1d316c37487634181661d9c2ea974391"
-
-[[ring.clarify.files]]
-path = "crypto/fipsmodule/ec/ecp_nistz.h"
-license = "ISC"
-start = "Copyright (c) 2015, Google Inc."
-end = "CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE."
-checksum = "a4716a1ece644e3e80c2fab29012c567f6c4edb4a5ad8ff0590e42c2c751b34f"
-
-[[ring.clarify.files]]
-path = "crypto/fipsmodule/aes/aes_nohw.c"
-license = "ISC"
-start = "Copyright (c) 2019, Google Inc."
-end = "CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE."
-checksum = "a3e1cc5cfe20882b769f280a2090cbbee3d33f844901379401b6840f7861f7ae"
-
-[[ring.clarify.files]]
-path = "src/limb.rs"
-license = "ISC"
-start = "Copyright 2016 David Judd."
-end = "CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE."
-checksum = "b146bcea2f89d2e464f3d9cd13f1126e978c6228539bee216627c6366a05ee17"
-
-[[ring.clarify.files]]
-path = "src/debug.rs"
-license = "ISC"
-start = "Copyright 2018 Trent Clarke."
-end = "CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE."
-checksum = "14a67430aef942ebaf72deed89a78834d1725f7c99ebf5cbbad2585a44adeec5"
+checksum = "b50b376e7d24a0598488b730c3034ffcd0b58dd36c0913a24b9903a3cfd04bf7"
 
 # libflac-sys builds libFLAC into the voices program, without libogg: its notices are its own LICENSE
 # and Xiph.Org's file, and nothing else of its sources — not their C files, which carry the same

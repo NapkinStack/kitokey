@@ -50,9 +50,9 @@ Turns the audio of a session into a timestamped transcript.
 - A log line holds lengths, counts, durations, the echo and failures — never a word heard, the
   context, nor a session's path beyond its folder's name (`tests/log.rs`, `tests/program.rs`).
 - **On the Mac, the system's TLS**: ureq's native-tls with the system's roots, `tls()` in `src/online.rs`;
-  neither rustls nor ring is linked there (`tests/tls.rs`, D140: the Mac App Store's export compliance).
+  neither rustls nor its cryptography is linked there (`tests/tls.rs`, D140: the Mac App Store's export compliance).
   `voices/Cargo.lock` follows `Cargo.toml`: the voices program builds this library. Its ureq and rustls are
-  held at `Cargo.lock`'s versions, for both programs to link ring and never aws-lc-rs on Linux and Windows (#1785).
+  held at `Cargo.lock`'s versions, for both programs to link aws-lc-rs and never ring on Linux and Windows (#1785, D274).
 - **A native fault leaves one line and nothing else** (ADR-0026): no dump, not even the system's on Linux
   (`PR_SET_DUMPABLE`: a debugger attaches only as the administrator), no path, no sentence of an engine's. What
   `src/fault.rs` runs in a program already broken takes no memory and no lock of ours, and never panics. The forms of

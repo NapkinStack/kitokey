@@ -101,8 +101,8 @@ dependencies:
   - name: ureq
     purpose: >
       Sends a span to the transcription service the user named, OpenAI's /audio/transcriptions (D43),
-      and the call's track to the service that tells its voices (D240); its TLS rustls, but the system's on the
-      Mac (native-tls: Security.framework, D140)
+      and the call's track to the service that tells its voices (D240); its TLS rustls with aws-lc-rs (D274),
+      but the system's on the Mac (native-tls: Security.framework, D140)
     adr: docs/adr/0013-a-transcription-service-the-user-names-heard-as-the-minutes-are-written.md
     exit_strategy: >
       One function, `asked` in src/online.rs, held by both programs' tests/online.rs against a server

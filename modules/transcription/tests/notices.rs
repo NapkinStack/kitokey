@@ -140,6 +140,25 @@ fn the_notices_carry_whisper_cpps_licence_under_the_crate_that_links_it() {
     );
 }
 
+/// aws-lc's licences ask that its authors' names be kept: cargo-about recognises neither crate's LICENSE and prints
+/// the blank form, « Copyright <year> <owner> », without about.toml's `clarify` (D274).
+#[test]
+fn the_notices_name_aws_lcs_authors() {
+    for program in PROGRAMS {
+        let notices = page(program);
+        for (named, author) in [("aws-lc-sys", "Stephan Mueller"), ("aws-lc-rs", "Copyright Amazon.com, Inc.")] {
+            let held = notices
+                .split("<h3>")
+                .skip(1)
+                .any(|licence| licence.contains(&format!("data-crate=\"{named}@")) && licence.contains(author));
+            assert!(
+                held,
+                "{program}: {named}'s notice does not name {author}: about.toml's clarify, then make the page again"
+            );
+        }
+    }
+}
+
 /// No GNU licence's text on the page — GPL, LGPL, AGPL, FDL: about.toml accepts none, and a crate's
 /// sources may carry one for parts it does not build (libflac-sys, for FLAC's programs). Each opens
 /// with the sentence below; MPL-2.0, which names the GPL as a Secondary License, does not.

@@ -1,7 +1,8 @@
 //! On macOS, HTTPS through the system's TLS (D140, the decider on 2026-12-19): Security.framework, by
 //! ureq's native-tls, and the system's trusted roots, so that the Mac App Store's export compliance is
 //! answered « no non-exempt encryption ». Neither rustls nor ring is linked into the program built for
-//! the Mac; Linux and Windows keep rustls, with ring alone. Both programs of the module are held to it: the
+//! the Mac; Linux and Windows keep rustls, with aws-lc-rs alone, the provider rustls and ureq maintain (D274).
+//! What a build script alone uses is not read: it ships nothing. Both programs of the module are held to it: the
 //! transcription's, and the voices' (`voices/`, its own Cargo.lock, ADR-0023), which reaches HTTPS through
 //! this crate.
 
@@ -37,7 +38,10 @@ fn linked(program: &str, target: &str) -> Vec<String> {
 fn on_macos_the_program_links_the_system_tls_and_neither_rustls_nor_ring() {
     for program in PROGRAMS {
         let mac = linked(program, "aarch64-apple-darwin");
-        let own: Vec<_> = mac.iter().filter(|name| ["rustls", "ring"].contains(&name.as_str())).collect();
+        let own: Vec<_> = mac
+            .iter()
+            .filter(|name| ["rustls", "ring"].contains(&name.as_str()) || name.starts_with("aws-lc"))
+            .collect();
         assert!(own.is_empty(), "{program}: the Mac's program links its own TLS: {own:?}");
         assert!(
             mac.iter().any(|name| name == "native-tls") && mac.iter().any(|name| name == "security-framework"),
@@ -47,7 +51,7 @@ fn on_macos_the_program_links_the_system_tls_and_neither_rustls_nor_ring() {
 }
 
 #[test]
-fn on_linux_and_windows_the_program_keeps_rustls_with_ring_alone() {
+fn on_linux_and_windows_the_program_keeps_rustls_with_aws_lc_rs_alone() {
     for program in PROGRAMS {
         for target in ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"] {
             let linked = linked(program, target);
@@ -59,10 +63,10 @@ fn on_linux_and_windows_the_program_keeps_rustls_with_ring_alone() {
                 !linked.iter().any(|name| name == "native-tls"),
                 "{program}, {target}: native-tls in {linked:?}"
             );
-            // The two locks drift apart unseen: ureq 3.6 takes aws-lc-rs where 3.4 takes ring (#1785).
+            // The two locks drift apart unseen: ureq 3.6 takes aws-lc-rs where 3.5 takes ring (#1785).
             assert!(
-                linked.iter().any(|name| name == "ring") && !linked.iter().any(|name| name.starts_with("aws-lc")),
-                "{program}, {target}: rustls with another cryptography than ring alone in {linked:?}"
+                linked.iter().any(|name| name == "aws-lc-rs") && !linked.iter().any(|name| name == "ring"),
+                "{program}, {target}: rustls with another cryptography than aws-lc-rs alone in {linked:?}"
             );
         }
     }
