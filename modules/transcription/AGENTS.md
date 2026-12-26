@@ -8,7 +8,7 @@
 
 ## Responsibility
 
-Turns the audio of a session into a timestamped transcript.
+Turns the audio of a session into a timestamped transcript, and tells the voices of the call's track apart.
 
 ## What this module does not do
 
@@ -75,7 +75,7 @@ Turns the audio of a session into a timestamped transcript.
 
 ## Areas not to change without approval
 
-- The lines of `transcript.jsonl`: they are `contracts/transcript/v1`, read by `summary`.
+- The lines of `transcript.jsonl` and `voices.json`: they are `contracts/transcript/v1` and `contracts/voices/v1`, which other modules read.
 
 ## Non-standard commands
 

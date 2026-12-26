@@ -241,7 +241,8 @@ complete, no number was given.
 
 ## Contracts
 
-- Provided: [`transcript/v1`](../../contracts/transcript/v1/README.md), `experimental`
+- Provided: [`transcript/v1`](../../contracts/transcript/v1/README.md) and
+  [`voices/v1`](../../contracts/voices/v1/README.md), both `experimental`
 - Consumed: [`session-audio/v1`](../../contracts/session-audio/v1/README.md),
   [`session-audio/v2`](../../contracts/session-audio/v2/README.md) and
   [`session-audio/v3`](../../contracts/session-audio/v3/README.md) — `session.json` names
