@@ -105,16 +105,18 @@ fn a_program_that_panics_or_faults_makes_one_report_of_the_same_code_on_each_sys
 }
 
 #[test]
-fn a_program_that_said_its_failure_makes_no_report() {
+fn a_failure_said_with_no_code_is_a_step_that_failed_and_its_sentence_is_not_kept() {
     here();
     let output = Watch::of("failure", None).output(program("failure").output()).unwrap();
     assert_eq!(output.status.code(), Some(1));
-    assert_eq!(of("failure"), []);
+    let reports = of("failure");
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    assert_eq!((reports[0].code.as_str(), reports[0].ended.as_str()), ("step.failed", "exit 1"));
 }
 
-/// Windows gives the one it ended the exit code its killer chose, 1 for most: nothing tells it from a failure said.
+/// Windows gives the one it ended the exit code its killer chose, 1 for most: nothing tells it from a step that failed.
 #[test]
-fn a_program_killed_from_outside_is_reported_where_the_system_says_it_and_never_one_kitokey_stops() {
+fn a_program_killed_from_outside_is_reported_as_the_system_says_it_and_never_one_kitokey_stops() {
     here();
     for (name, stops) in [("outside", false), ("stopped", true)] {
         let watch = Watch::of(name, None);
@@ -125,8 +127,9 @@ fn a_program_killed_from_outside_is_reported_where_the_system_says_it_and_never_
         running.kill().unwrap();
         watch.ended(running.wait().unwrap());
         let reports = of(name);
-        assert_eq!(reports.len(), usize::from(!stops && cfg!(unix)), "{name}: {reports:?}");
-        assert!(reports.iter().all(|report| report.code.starts_with("killed")), "{reports:?}");
+        assert_eq!(reports.len(), usize::from(!stops), "{name}: {reports:?}");
+        let code = if cfg!(windows) { "step.failed" } else { "killed" };
+        assert!(reports.iter().all(|report| report.code.starts_with(code)), "{reports:?}");
     }
 }
 
