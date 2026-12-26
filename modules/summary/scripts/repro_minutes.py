@@ -30,11 +30,12 @@ def count(runs):
     """Each answer judged as summary judged it, from each run's exit code and its answers, each its done_reason and
     whether its request was asked again of the one before: an answer asked again was refused (answer.not_minutes),
     unless it was cut (length: answer.cut_retried); so was the last of a run that failed. A meeting asked in parts is
-    several requests (#1864): one that follows another is no refusal."""
+    several requests (#1864): one that follows another is no refusal. After a cut, any request counts: its lines are
+    asked again in smaller parts, not the same (D276)."""
     refused, cut_retried, without = 0, 0, 0
     for code, answers in runs:
         for (reason, _), (_, again) in zip(answers, answers[1:]):
-            cut_retried += again and reason == "length"
+            cut_retried += reason == "length"
             refused += again and reason != "length"
         if code != 0:
             refused += bool(answers)

@@ -186,9 +186,9 @@ fn a_subject_come_back_to_after_another_is_not_grouped() {
     assert_eq!(code, 1, "{said}");
 }
 
-/// The replay itself, against an engine played here: `answers`, each its pieces' text and why it ended.
-fn replay(answers: &[(&str, &str)]) -> Option<(i32, String)> {
-    let pieces = |(text, reason): &(&str, &str)| {
+/// The replay itself, against an engine played here: what `answer` makes of each request, its pieces' text and why it ended.
+fn replay(mut answer: impl FnMut(&str) -> (String, &'static str) + Send + 'static) -> Option<(i32, String)> {
+    let pieces = |(text, reason): (String, &str)| {
         let (one, two) = text.split_at(text.len() / 2);
         let piece = |delta: serde_json::Value, reason: serde_json::Value| {
             format!(
@@ -196,11 +196,11 @@ fn replay(answers: &[(&str, &str)]) -> Option<(i32, String)> {
                 serde_json::json!({ "choices": [{ "delta": delta, "finish_reason": reason }] })
             )
         };
-        let end = piece(serde_json::json!({}), (*reason).into());
+        let end = piece(serde_json::json!({}), reason.into());
         let said = |text: &str| piece(serde_json::json!({ "content": text }), serde_json::Value::Null);
         ("200 OK", said(one) + &said(two) + &end + "data: [DONE]\n\n")
     };
-    let (address, _received) = common::providing(answers.iter().map(pieces).collect());
+    let (address, _received) = common::reading(move |asked| pieces(answer(asked)));
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().join("replay");
     // Half the reproducer's turns: under 30 minutes, asked at once.
@@ -217,7 +217,7 @@ const NOTHING_KEPT: &str = r##"{"title":"T","summary":{"title":"S","content":"x"
 /// The engine Kitokey ships answers in OpenAI's pieces, and says 404 to Ollama's questions.
 #[test]
 fn a_replay_reads_the_answer_of_an_engine_in_pieces_and_judges_the_minutes_it_wrote() {
-    let Some((code, said)) = replay(&[(NOTHING_KEPT, "stop")]) else {
+    let Some((code, said)) = replay(|_| (NOTHING_KEPT.into(), "stop")) else {
         return;
     };
     assert!(said.contains("run 1: rc=0 answers=1"), "{said}");
@@ -226,13 +226,24 @@ fn a_replay_reads_the_answer_of_an_engine_in_pieces_and_judges_the_minutes_it_wr
     assert_eq!(code, 1, "{said}");
 }
 
+/// D276: the meeting whose answer was cut is asked in parts, then joined: no request is the same again, the cut is counted.
 #[test]
 fn a_replay_counts_an_answer_cut_by_the_length() {
-    let Some((_, said)) = replay(&[("{", "length"), (NOTHING_KEPT, "stop")]) else {
+    let mut turn = 0;
+    let Some((_, said)) = replay(move |asked| {
+        turn += 1;
+        match asked.contains("Transcript:") {
+            _ if turn == 1 => ("{".into(), "length"),
+            // Each part says its own, or two joinings would be one request.
+            true => (NOTHING_KEPT.replace(r#""x""#, &format!(r#""x{turn}""#)), "stop"),
+            false => (r#"{"title":"T","summary":"x"}"#.into(), "stop"),
+        }
+    }) else {
         return;
     };
-    assert!(said.contains("answer.not_minutes: 0 of 2 answers"), "{said}");
-    assert!(said.contains("answer.cut_retried: 1"), "{said}");
+    assert!(said.contains("run 1: rc=0") && !said.contains("asked_again=True"), "{said}");
+    assert!(said.contains("answer.not_minutes: 0 of "), "{said}");
+    assert!(said.contains("answer.cut_retried: 1\n"), "{said}");
 }
 
 /// Since #1864 a long meeting is several requests: only one asked again was refused.
