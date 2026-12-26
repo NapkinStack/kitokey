@@ -58,7 +58,13 @@ pub fn provokes(fault: &str) -> (tempfile::TempDir, Output) {
     let this = std::env::current_exe().unwrap();
     let folder = tempfile::tempdir_in(this.parent().unwrap()).unwrap();
     let program = folder.path().join(PROGRAM);
-    fs::hard_link(this, &program).unwrap();
+    // Linked, macOS may give it any name its file has: this test program's, or another run's. Copied, Linux may refuse
+    // to start it while another test's fork still holds it open for writing ("Text file busy").
+    if cfg!(target_os = "macos") {
+        fs::copy(this, &program).unwrap();
+    } else {
+        fs::hard_link(this, &program).unwrap();
+    }
     let output = Command::new(program)
         .args(["provoked", "--exact", "--ignored", "--nocapture", "--test-threads=1"])
         .env(PROVOKED, fault)
