@@ -50,7 +50,7 @@ fn on_linux_and_windows_the_program_keeps_rustls_with_ring_alone() {
             !linked.iter().any(|name| name == "native-tls"),
             "{target}: native-tls in {linked:?}"
         );
-        // ureq 3.6 takes aws-lc-rs where 3.4 takes ring: a lock drifts there unseen (#1785).
+        // ureq 3.6 takes aws-lc-rs where 3.5 takes ring: a lock drifts there unseen (#1785).
         assert!(
             linked.iter().any(|name| name == "ring") && !linked.iter().any(|name| name.starts_with("aws-lc")),
             "{target}: rustls with another cryptography than ring alone in {linked:?}"
