@@ -12,7 +12,10 @@ enum Owned: Equatable, Sendable {
 }
 
 enum Bought: Equatable, Sendable {
-    case bought, cancelled
+    /// What it gives, as its own transaction says it: read again at once, the account still owns nothing (0.6 s on
+    /// GitHub's Mac, 2026-12-26).
+    case bought(Owned)
+    case cancelled
     /// Waits for someone's approval (Ask to Buy): Apple says it later.
     case pending
 }
@@ -44,9 +47,10 @@ enum Store {
             var unread = false
             for await entitled in Transaction.currentEntitlements {
                 switch entitled {
-                case .verified(let one) where one.productID == unlock: return .unlock
-                case .verified(let one) where one.productID == trial: found = .trial(one.purchaseDate)
-                case .verified: break
+                case .verified(let one):
+                    let gives = given(by: one)
+                    if gives == .unlock { return gives }
+                    if gives != .nothing { found = gives }
                 case .unverified: unread = true
                 }
             }
@@ -66,7 +70,7 @@ enum Store {
         switch try await offered.purchase() {
         case .success(.verified(let one)):
             await one.finish()
-            return .bought
+            return .bought(given(by: one))
         case .success(.unverified): throw StoreFailure.unread
         case .userCancelled: return .cancelled
         case .pending: return .pending
@@ -78,6 +82,14 @@ enum Store {
     static func restore(within seconds: TimeInterval = restoring) async throws -> Owned {
         try await answered(within: seconds) { try await AppStore.sync() }
         return try await owned()
+    }
+
+    private static func given(by one: Transaction) -> Owned {
+        switch one.productID {
+        case unlock: return .unlock
+        case trial: return .trial(one.purchaseDate)
+        default: return .nothing
+        }
     }
 
     private static func product(_ id: String) async throws -> Product {
