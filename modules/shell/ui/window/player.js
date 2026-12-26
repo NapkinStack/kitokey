@@ -25,9 +25,10 @@ function listen(name, url) {
   };
   shown.time = () => audio.currentTime;
   shown.playing = () => !audio.paused;
-  // After a failure, the sound is asked for again before it is played.
+  // After a failure, the sound is asked for again before it is played; ended, too: taken back to its start, WebKitGTK may
+  // wait for good for what it had read, « playing » and its time still (e2e 52012267475; 35 in 1735, none once loaded again).
   shown.play = () => {
-    if (audio.error) audio.load();
+    if (audio.error || (audio.ended && !window.__old)) audio.load();
     return audio.play().catch(failed);
   };
   shown.pause = () => audio.pause();
@@ -44,6 +45,18 @@ function listen(name, url) {
     if (shown.wanted !== null && Math.abs(audio.currentTime - shown.wanted) > 0.05) audio.currentTime = shown.wanted;
     else shown.wanted = null;
     tell();
+  });
+  // The same after any other seek: said « stalled » and its time still, it is loaded again and goes on from where it was.
+  audio.addEventListener("stalled", () => {
+    if (window.__old) return;
+    window.__again = (window.__again ?? 0) + 1;
+    const at = audio.currentTime;
+    setTimeout(() => {
+      if (audio.paused || audio.seeking || audio.error || audio.currentTime !== at) return;
+      audio.addEventListener("loadedmetadata", () => at > 0 && shown.seek(at), { once: true });
+      audio.load();
+      audio.play().catch(failed);
+    }, 300);
   });
   shown.stop = () => {
     clearInterval(shown.ticking);

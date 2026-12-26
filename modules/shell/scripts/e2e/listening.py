@@ -252,27 +252,18 @@ def meeting_listened_to(now) -> None:
             said = subprocess.run(["pactl", "list", "sink-inputs"], capture_output=True, text=True).stdout
             sinks = subprocess.run(["pactl", "list", "short", "sinks"], capture_output=True, text=True).stdout
             return [l.strip() for l in said.splitlines() if any(k in l for k in ("Sink Input", "Corked", "Sink:", "application.name =", "Latency"))] + sinks.splitlines()
-        ARMS = """const [arm, done] = arguments; const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-          (async () => { const url = document.querySelector('audio.track').src; let src = url;
-            if (arm === 'blob') { if (!window.__blob) { const n = 360000 * 2, d = new DataView(new ArrayBuffer(44 + n * 2)); const w = (i, t) => [...t].forEach((c, k) => d.setUint8(i + k, c.charCodeAt(0)));
-              w(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 2, true); d.setUint32(24, 48000, true);
-              d.setUint32(28, 192000, true); d.setUint16(32, 4, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, n * 2, true);
-              for (let i = 0; i < n; i++) d.setInt16(44 + i * 2, 6000 * Math.sin(i / 20), true);
-              window.__blob = URL.createObjectURL(new Blob([d.buffer], { type: 'audio/wav' })); } src = window.__blob; }
-            const a = new Audio(src); a.preload = 'metadata'; document.body.append(a); const ev = []; window.watched(a, ev);
-            const now = () => [a.paused, a.ended, a.seeking, a.readyState, a.networkState, a.currentTime, a.error?.code ?? null];
-            for (let i = 0; i < 100 && !a.duration; i++) await pause(50);
-            const sought = (t) => { const s = new Promise((r) => a.addEventListener('seeked', r, { once: true })); a.currentTime = t; return Promise.race([s, pause(5000)]); };
-            await sought(a.duration - 0.1); await pause(300);
-            const end = new Promise((r) => a.addEventListener('ended', r, { once: true })); a.play().catch((e) => ev.push([0, String(e)]));
-            const came = await Promise.race([end.then(() => true), pause(8000).then(() => false)]); await pause(60);
-            if (arm === 'seekfirst') await sought(0);
-            if (arm === 'reload') a.load();
-            a.play().catch((e) => ev.push([0, String(e)]));
-            let ok = false; for (let i = 0; i < 100 && !ok; i++) { await pause(50); ok = !a.paused && a.currentTime > 0 && a.currentTime < 1.4; }
-            const first = now(); if (!ok) await pause(3000); const later = now(); a.pause(); a.remove(); a.src = ''; done([ok, came, first, later, ok ? [] : ev.slice(-30)]); })()
+        ARMS = """const [arm, done] = arguments; const [way, code] = arm.split('_'); window.__old = code === 'old'; window.__again = 0;
+          const pause = (ms) => new Promise((r) => setTimeout(r, ms)); const a = player.audio; const button = () => document.getElementById('play'); const ev = window.__ev; ev.length = 0;
+          const until = async (is, ms) => { const t = performance.now(); while (performance.now() - t < ms) { if (is()) return Math.round(performance.now() - t); await pause(20); } return -1; };
+          const now = () => [a.paused, a.ended, a.seeking, a.readyState, a.networkState, a.currentTime, a.error?.code ?? null, window.__again];
+          (async () => { player.pause(); await pause(100); a.load(); await until(() => a.readyState >= 1, 5000);
+            const from = way === 'home' ? 3 : a.duration; player.seek(from); await until(() => !a.seeking && player.wanted === null, 5000); await pause(200); button().click();
+            const came = way === 'home' ? (await until(() => a.currentTime > 3.2, 9000)) >= 0 : (await until(() => a.ended, 9000)) >= 0;
+            let to = 0; if (way === 'home') { player.pause(); await pause(100); player.seek(0); } else await pause(60);
+            button().click(); const took = await until(() => !a.paused && !a.seeking && a.currentTime > to && a.currentTime < 1.4, 9000);
+            const first = now(); player.pause(); done([took >= 0 && took < 5000, came, [took, ...first], button().getAttribute('aria-label'), took >= 0 && took < 1500 ? [] : ev.slice(-30)]); })()
             .catch((e) => done([null, String(e), 0, 0, []]));"""
-        names = ("bare", "blob", "seekfirst", "reload")
+        names = ("again_old", "again_new", "home_old", "home_new")
         burn = [subprocess.Popen([sys.executable, "-c", "while True: pass"]) for _ in range(2 * (os.cpu_count() or 4))] if loaded else []
         began, got = time.monotonic(), {n: [] for n in names}
         try:
@@ -281,7 +272,7 @@ def meeting_listened_to(now) -> None:
                 for n in names[i % 4:] + names[:i % 4]:
                     ok, came, first, later, ev = browser.execute_async_script(ARMS, n)
                     got[n].append("ok" if ok else "no end" if came is False else "STUCK" if came is True else "error")
-                    if not ok: print("    PROBE", got[n][-1], n, "ended", came, first, "later", later, sink(), ev, flush=True)
+                    if not ok or first[0] > 1500: print("    PROBE", got[n][-1], n, "ended", came, first, "later", later, sink(), ev, flush=True)
                 i += 1
         finally:
             for one in burn: one.kill()
