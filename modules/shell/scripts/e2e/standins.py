@@ -159,6 +159,8 @@ if [ "$1" = --test ]; then
   [ -e "$(dirname "$0")/test-code" ] && { echo '{"event": "started"}'; echo '{"event": "failed", "code": "'"$(cat "$(dirname "$0")/test-code")"'"}'; echo; echo "an earlier line" >&2; echo "kitokey-transcription: raw words of the service" >&2; exit 1; }
   exit 0
 fi
+# A service that fails a meeting names its cause (D273): the code the file holds, none when it is empty.
+[ -s "$(dirname "$0")/fail-hearing" ] && echo '{"event": "failed", "code": "'"$(cat "$(dirname "$0")/fail-hearing")"'"}'
 [ -e "$(dirname "$0")/fail-hearing" ] && { echo "kitokey-transcription: the engine stopped" >&2; exit 1; }
 engine=whisper.cpp
 model=$(basename "$3" .bin)
@@ -321,6 +323,12 @@ TEST_CAUSES = [
     ("provider.too_many", "Le service limite le nombre de demandes, ou votre quota est atteint. Patientez, ou vérifiez votre abonnement."),
     ("provider.down", "Le service rencontre un problème. Réessayez plus tard. Si le modèle tourne sur cet ordinateur, il est peut-être trop gros pour sa mémoire\u00a0: choisissez-en un plus petit."),
     ("provider.unreachable", "Impossible de joindre le service. Vérifiez votre connexion, ou qu’il est bien lancé s’il tourne sur cet ordinateur, puis réessayez."),
+]
+
+# What a transcription service says besides, or otherwise than the minutes' and the voices' (D283).
+HEARING_CAUSES = [
+    ("provider.refused_request", "Le service a refusé la demande. Choisissez un autre moteur dans les Réglages ou transcrivez sur cet ordinateur."),
+    ("provider.failed", "Le service n’a pas pu répondre. Réessayez plus tard."),
 ]
 
 

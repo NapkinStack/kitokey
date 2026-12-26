@@ -242,8 +242,12 @@ pub fn test_refused(told: Told, language: Language) -> Told {
 
 /// *Tester* failed for a cause its program named: that sentence alone, the raw text only in developer mode.
 pub fn test_caused(which: Cause, detail: &str, language: Language, developer: bool) -> Told {
+    test_said(cause(which, language), detail, developer)
+}
+
+/// The same, its sentence the one of the step tested.
+pub fn test_said(sentence: &str, detail: &str, developer: bool) -> Told {
     let shown = shown_detail(detail, developer);
-    let sentence = cause(which, language);
     Told(if shown.is_empty() {
         sentence.to_string()
     } else {
@@ -411,6 +415,22 @@ pub fn cause_own(cause: Cause, language: Language) -> Option<&'static str> {
         }
         _ => return None,
     })
+}
+
+/// Why a service did not transcribe, and what to do, as kitokey-transcription coded it (transcript/v1): `cause`'s
+/// sentence, but for a request refused, which the voices step says of the voices (D283).
+pub fn hearing_cause(cause: Cause, language: Language) -> &'static str {
+    // Shows: why a service did not transcribe, and the gesture, in Settings' test, on a meeting's page and in a
+    // notification. When: the service refused the request itself. At most: no limit. Placeholders: none.
+    match (cause, language) {
+        (Cause::RefusedRequest, Language::English) => {
+            "The service refused the request. Choose another engine in Settings or transcribe on this computer."
+        }
+        (Cause::RefusedRequest, Language::French) => {
+            "Le service a refusé la demande. Choisissez un autre moteur dans les Réglages ou transcrivez sur cet ordinateur."
+        }
+        _ => self::cause(cause, language),
+    }
 }
 
 /// Why minutes were not made, and what to do, as kitokey-summary coded it (summarising/v1).
@@ -638,7 +658,8 @@ pub fn made(made: &Made, language: Language) -> Notice {
                 "Click to open it."
             } else {
                 "Find it in the Kitokey window."
-            },
+            }
+            .to_string(),
         ),
         (Made::Written(_), French) => (
             "Transcription prête",
@@ -646,16 +667,29 @@ pub fn made(made: &Made, language: Language) -> Notice {
                 "Cliquez pour l’ouvrir."
             } else {
                 "Retrouvez-la dans la fenêtre de Kitokey."
-            },
+            }
+            .to_string(),
         ),
-        (Made::Failed(_), English) => (
+        // Shows: a notification, its title then its body. When: a service did not transcribe, its cause named.
+        // At most: the title, 50 characters; the body, no limit. Placeholders: {} the cause's sentence.
+        (Made::Failed(_, Some(cause)), English) => (
             "Transcription failed",
-            "The recording is safe. Choose “Transcribe last recording” in the Kitokey menu to resume where it stopped.",
+            format!("The recording is safe. {}", hearing_cause(*cause, language)),
         ),
-        (Made::Failed(_), French) => (
+        (Made::Failed(_, Some(cause)), French) => (
             "La transcription a échoué",
-            "L’enregistrement est intact. Choisissez «\u{a0}Transcrire le dernier enregistrement\u{a0}» dans le menu de Kitokey pour reprendre là où elle s’est arrêtée.",
+            format!("L’enregistrement est intact. {}", hearing_cause(*cause, language)),
+        ),
+        // Shows: a notification, its title then its body. When: a transcript was not made, no cause named.
+        // At most: the title, 50 characters; the body, no limit. Placeholders: none.
+        (Made::Failed(_, None), English) => (
+            "Transcription failed",
+            "The recording is safe. Choose “Transcribe last recording” in the Kitokey menu to resume where it stopped.".to_string(),
+        ),
+        (Made::Failed(_, None), French) => (
+            "La transcription a échoué",
+            "L’enregistrement est intact. Choisissez «\u{a0}Transcrire le dernier enregistrement\u{a0}» dans le menu de Kitokey pour reprendre là où elle s’est arrêtée.".to_string(),
         ),
     };
-    notice(title, body.to_string()).expect("a transcript's end is always said")
+    notice(title, body).expect("a transcript's end is always said")
 }

@@ -143,7 +143,7 @@ pub(crate) fn may_begin(settings: &Settings, folder: &Path, again: Option<&Again
 /// Made again as a Refaire… asked; one that cannot begin says why on its page.
 pub(crate) fn retranscribe_or_say(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) {
     if let Err((_, why)) = retranscribe(app, folder.clone(), again, cancel) {
-        app.state::<Shell>().transcripts_failed.lock().unwrap().insert(folder, why);
+        app.state::<Shell>().transcripts_failed.lock().unwrap().insert(folder, (why, None));
     }
 }
 
@@ -245,7 +245,7 @@ fn retranscribed(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel)
     transcribing(app, true);
     let app = app.clone();
     std::thread::spawn(move || {
-        let made = made.recv().unwrap_or(Made::Failed(String::new()));
+        let made = made.recv().unwrap_or(Made::Failed(String::new(), None));
         let shell = app.state::<Shell>();
         // Written, its summary following: between the two steps before the transcript is said ended (D92).
         let chained = minutes_after && matches!(made, Made::Written(_)) && !cancel.cancelled();
@@ -316,7 +316,7 @@ fn retranscribed(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel)
         match &made {
             Made::Written(_) if minutes_after => {}
             Made::Written(_) => tell_made(&app, &words::made(&made, shell.language()), &folder, true),
-            Made::Failed(_) => tell_made(&app, &words::made(&made, shell.language()), &folder, false),
+            Made::Failed(..) => tell_made(&app, &words::made(&made, shell.language()), &folder, false),
         }
         if let Some((name, not_put_back)) = kept_beside {
             tell(&app, &words::transcript_kept_beside(shell.language(), &name, not_put_back));
@@ -420,7 +420,7 @@ pub(crate) fn transcribe(app: &AppHandle, folder: PathBuf, cancel: Cancel) {
                 .transcripts_failed
                 .lock()
                 .unwrap()
-                .insert(folder.clone(), format!("{} is no model on this computer", model.display()));
+                .insert(folder.clone(), (format!("{} is no model on this computer", model.display()), None));
             // The meeting's last step, failed: told as its end is (D92).
             tell_made(app, &words::trouble(&trouble, shell.language()), &folder, false);
         }
@@ -438,7 +438,11 @@ pub(crate) fn transcribe(app: &AppHandle, folder: PathBuf, cancel: Cancel) {
     let (transcription, made) = match started {
         Ok(started) => started,
         Err(error) => {
-            shell.transcripts_failed.lock().unwrap().insert(folder.clone(), error.to_string());
+            shell
+                .transcripts_failed
+                .lock()
+                .unwrap()
+                .insert(folder.clone(), (error.to_string(), None));
             let notice = words::trouble(&Trouble::NoTranscriber(error.to_string()), shell.language());
             return tell_made(app, &notice, &folder, false);
         }
@@ -455,7 +459,7 @@ pub(crate) fn transcribe(app: &AppHandle, folder: PathBuf, cancel: Cancel) {
     let heard_folder = folder;
     let app = app.clone();
     std::thread::spawn(move || {
-        let made = made.recv().unwrap_or(Made::Failed(String::new()));
+        let made = made.recv().unwrap_or(Made::Failed(String::new(), None));
         let shell = app.state::<Shell>();
         // The minutes follow, when the settings say so — as they are now. Written, they do: between
         // the two steps before the transcript is said ended (D92).
@@ -503,7 +507,7 @@ pub(crate) fn transcribe(app: &AppHandle, folder: PathBuf, cancel: Cancel) {
                     tell_made(&app, &notice, &folder, true);
                 }
             }
-            Made::Failed(_) => tell_made(&app, &notice, &heard_folder, false),
+            Made::Failed(..) => tell_made(&app, &notice, &heard_folder, false),
         }
         transcribe_next(&app);
     });

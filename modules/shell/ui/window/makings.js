@@ -30,7 +30,7 @@ function transcriptState(name) {
     return { kind: "model", coming: makings.model_coming, busy: makings.model_fetching !== null && !makings.model_coming };
   }
   if (waiting >= 0) return { kind: "waiting", before: waiting + 1 };
-  if (makings.transcripts_failed[name] !== undefined) return { kind: "failed", why: makings.transcripts_failed[name] };
+  if (makings.transcripts_failed[name] !== undefined) return { kind: "failed", why: makings.transcripts_failed[name], said: makings.transcripts_failed_said[name] };
   if (makings.stopped[name] === "transcript") return { kind: "stopped" };
   return null;
 }
@@ -625,7 +625,7 @@ function rowOf(name) {
     on = "voices";
   }
   const says = on ? "" : [
-    states.transcript === "failed" && words.transcript_not_made,
+    states.transcript === "failed" && [words.transcript_not_made, heard.said].filter(Boolean).join(" "),
     // The minutes kept (#772): the redo failed, the ones shown are those before it. Its cause and gesture, when named (D29).
     states.minutes === "failed" && [minutes === "todo" ? words.minutes_not_made : words.minutes_redo_failed, writing.said].filter(Boolean).join(" "),
     states.voices === "failed" && words.voices_not_told,
