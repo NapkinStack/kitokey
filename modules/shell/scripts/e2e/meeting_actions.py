@@ -392,11 +392,17 @@ def renaming(now: dt.datetime) -> None:
         left = wait_for(browser, lambda b: not b.find_elements(By.ID, "naming"), 5) and browser.execute_script(placed)
         check("a title Kitokey's or the minutes': the field opened and left, the header the same height and the page under it unmoved",
               rest[2] is False and typing[2] is True and rest[:2] == typing[:2] == left[:2], [rest, typing, left])
+        # The page's reading after a save held until it is let go: the focus is not to wait for it.
+        browser.execute_script("const read = refresh; refresh = (...asked) => new Promise((go) => (window.letRead = go))"
+                               ".then(() => { refresh = read; return read(...asked); })")
+        focused = lambda b: b.execute_script("return document.activeElement.id || document.activeElement.tagName")
         name(browser, "Point budget Q4", Keys.ENTER)
         check("Enter: the page shows it at once", wait_for(browser, lambda b: head(b) == "Point budget Q4", 5), head(browser))
+        check("the focus is back on the heading, the page not read again yet", focused(browser) == "rename", focused(browser))
+        browser.execute_script("letRead()")
         check("the list too", wait_for(browser, lambda b: row(b, with_minutes) == "Point budget Q4", 5), row(browser, with_minutes))
         check("kept as one line in title.txt", given.read_text() == "Point budget Q4\n", given.read_text())
-        check("the focus is back on the heading", browser.execute_script("return document.activeElement.id") == "rename")
+        check("read again, the focus is still on the heading", focused(browser) == "rename", focused(browser))
         check("the folder keeps its name", with_minutes.is_dir() and (with_minutes / "session.json").is_file())
         name(browser, "Autre chose", Keys.ESCAPE)
         check("Escape: as it was", wait_for(browser, lambda b: head(b) == "Point budget Q4", 5) and given.read_text() == "Point budget Q4\n", head(browser))
