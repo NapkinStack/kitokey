@@ -33,3 +33,22 @@ license = "BSD-2-Clause"
 path = "LICENSE"
 license = "BSD-2-Clause"
 checksum = "17c496a77909a1f26006427d27e58a1d1514baa6a332240aa5fc543e3fa7295d"
+
+# Crates published without their licence's file, so that cargo-about prints its blank form, « Copyright (c) <year>
+# <owner> » (#1949): the authors' own file, from their repository at the commit the version was published from.
+[docx-rs.clarify]
+license = "MIT"
+
+[[docx-rs.clarify.git]]
+path = "LICENSE"
+license = "MIT"
+checksum = "718ca36cb18f8ee3ddf9fdffc5f12fc17fad6328d40d8f13bee0a6daa7e1416e"
+
+# Published with its licence's file, which cargo-about does not recognise and replaces by the blank form.
+[libm.clarify]
+license = "MIT"
+
+[[libm.clarify.files]]
+path = "LICENSE.txt"
+license = "MIT"
+checksum = "3823dda7cf046602f4b4e77ec8e227863dc4736037cc85bb33d9f19febe16bb7"
