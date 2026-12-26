@@ -1,0 +1,38 @@
+name: Probe D280
+
+# Never merged: the shell with aws-lc-rs built on Linux and Windows, nothing installed for it, and a shipped model
+# downloaded by it (D280).
+
+on:
+  push:
+    branches: [probe-d280]
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    name: A model downloaded — ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: What is on the runner
+        shell: bash
+        run: echo "::notice::nasm $(command -v nasm || echo absent), cmake $(command -v cmake || echo absent)"
+      - name: The headers
+        if: ${{ runner.os == 'Linux' }}
+        run: bash modules/shell/scripts/bootstrap.sh
+      - name: The provider, then the download
+        shell: bash
+        working-directory: modules/shell
+        run: |
+          cargo test --locked --test tls --test model -- --include-ignored | tee "$RUNNER_TEMP/played.txt"
+          grep -q '^test a_shipped_model_is_downloaded_over_https .* ok$' "$RUNNER_TEMP/played.txt"
+          grep -E '^test (result|a_shipped|on_linux)' "$RUNNER_TEMP/played.txt" | sed 's/^/::notice::/'
