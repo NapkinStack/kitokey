@@ -47,7 +47,9 @@ each span goes to OpenAI's `/audio/transcriptions` at the address given, its tim
 refused, never timed by guess. Mistral's own service is asked by the fields its pages name:
 `timestamp_granularities=segment`, and the context as one entry of `context_bias`. A request
 refused (HTTP 400, or another 4xx with no cause of its own) is said in the service's words, unless they repeat the key or
-the context. The key, when it wants one, is read from `KITOKEY_PROVIDER_KEY`.
+the context. The key, when it wants one, is read from `KITOKEY_PROVIDER_KEY`. When a service fails a test or a
+meeting's transcript, the output's last line gives the cause's `code`, where
+[`transcript/v1`](../../contracts/transcript/v1/README.md) names one.
 
 ```bash
 kitokey-transcription <session-folder> --provider https://api.groq.com/openai/v1 --model whisper-large-v3 --language fr
@@ -229,7 +231,7 @@ on the error stream, and as its last line:
 |---|---|---|
 | `provider.no_voices` | The answer was read whole and tells no voice | This program's own |
 | `provider.too_long` | HTTP 413; HTTP 400 of type `invalid_request_prompt_too_long`; or a sound over the size the service documents (25 MB at OpenRouter, 80 MB at Together, 2 GB at Mistral), which is then not sent | This program's own |
-| `provider.refused_request` | Any other HTTP 400 or 422. No cause is named: the model may tell no voices, or the call may be too long. The service's own words are in the log alone | This program's own |
+| `provider.refused_request` | Any other HTTP 400, **where `transcript/v1` says `provider.no_times` or no code**, and any other refusal of the request. The model may tell no voices, or the call may be too long. At HTTP 400 or 422 the service's own words are in the log alone | `transcript/v1`'s |
 | `provider.too_slow` | No answer in time: a minute beyond twice the track. HTTP 408, 504 and 524 too, **where `transcript/v1` says `provider.failed` or `provider.down`** | `transcript/v1`'s |
 | `provider.failed` | An answer that cannot be read. A voice without its times too, **where `transcript/v1` says `provider.no_times`**, which this program never says | `transcript/v1`'s |
 | `provider.unreachable`, `provider.refused_key`, `provider.no_credit`, `provider.too_many`, `provider.down`, `provider.unknown_model`, `provider.redirected`, `settings.invalid` | As [its table](../../contracts/transcript/v1/README.md) says | `transcript/v1`'s |
