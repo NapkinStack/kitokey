@@ -9,7 +9,7 @@ Writes the minutes of a transcript.
 ```mermaid
 flowchart LR
     T["transcript.jsonl<br/>context.txt<br/>speakers.json<br/>voices.json"]:::file --> P["kitokey-summary<br/>a program, no window"]:::mod
-    P -->|"one request, three for a long meeting on an engine"| V["The provider the user configured:<br/>a model on the machine, or online"]:::ext
+    P -->|"one request, several for a long meeting on an engine"| V["The provider the user configured:<br/>a model on the machine, or online"]:::ext
     V --> P
     P -->|"minutes/v4, whole or not at all"| M["minutes.md"]:::file
     P -.->|"sending · written"| W["Whoever started it"]:::user
@@ -131,7 +131,7 @@ an engine that ignores the schema and answers in sections is still read; a thoug
 the answer (`<think>…</think>`) is set aside. The schema's keys go in the minutes' order, the title
 first: the engine writes them in that order (llama.cpp's `common/json-schema-to-grammar.cpp`,
 `_build_object_rule`, read 2026-12-04). Such an engine may answer 4096 tokens, its thinking counted,
-and a cut answer is asked for once more, then said: on the iGPU, `qwen3:8b` looped in one section
+and a cut answer is asked for again, in smaller parts where the meeting can be divided, else once more, then said: on the iGPU, `qwen3:8b` looped in one section
 to 16 384 tokens, 45 min each, where llama.cpp's server wrote the minutes in 1 328 and 1 467
 (2026-11-26, 2026-12-04). A model named `qwen3`, and not a later one (`qwen3.5`, D243), is asked as Qwen asks of it in thinking mode —
 temperature 0.6, top_p 0.95, top_k 20, min_p 0 — with a `presence_penalty` of 1.5 against endless
@@ -148,16 +148,26 @@ service, reached with a key, is asked as before.
 **A long meeting is asked in parts** (#1437), by an engine alone, whose answer is bounded: from 30 minutes, in
 v4's sections or `general`'s, it is cut in the fewest parts under 30 minutes, of equal time, each line in the
 part it starts in, so that one may end a line later; a silence counts for a minute at most, and adds no part.
+Such a part is divided again so that it holds 6 144 bytes of the meeting at most (D276): half of the 4 096 tokens an
+answer may have, at three bytes a token, so that even every line copied out fits, the other half left to the
+thinking. The number is the answer's, no model's. An answer cut all the same is not asked again as it was: its lines
+are asked in parts of that size, then of half, then of a quarter — a meeting under 30 minutes too. A part of a
+quarter, one line alone or another structure is asked once more, then the cut is said.
 Each part is asked its minutes as any meeting is, then the summaries are asked as one, two neighbours at a time.
-The minutes keep that title and that summary, and in each other section what each part holds, in order, nothing
-left out: a part that says it has no task says so beside the others'. Asked at once, `qwen3:8b` left out some
-nine tasks in ten of a 37-min meeting, or was cut (2026-12-05). Each of these requests is asked once more as one
+The parts list their actions by subject, and the minutes keep that title and that summary, the actions of one
+subject together where it was first said (the same words, whatever their capitals), and in each other section what
+each part holds, in order. Nothing is left out but a line said the same twice: a part that says it has no task says
+so beside the others'. Asked at once, `qwen3:8b` left out some
+nine tasks in ten of a 37-min meeting, or was cut (2026-12-05); in two halves, Qwen3-4B kept a task from three tenths
+of it in ten, or copied it into the actions until cut (two runs, 2026-12-26). Each of these requests is asked once more as one
 is, and a failure of any writes nothing. `sending` is said once, and counts the parts' requests. Its wording was
-tried on two halves, on Qwen3-8B alone. A shorter meeting, another structure, a person's format and an online
-service are asked once.
+tried on two halves, on Qwen3-8B alone. A shorter meeting is asked at once, unless its answer is
+cut; another structure, a person's format and an online service are never asked in parts.
 `scripts/repro_minutes.py` replays #1221's meeting against an Ollama, outside a sandbox. It fails on an
 answer refused (`answer.not_minutes`) or a run without minutes, and counts an answer cut and asked
-again apart (`answer.cut_retried`); `--recount <log>` gives that verdict again from a replay's log.
+again, the same or in smaller parts, apart (`answer.cut_retried`); `--recount <log>` gives that verdict again from a
+replay's log. It fails too when a tenth of the meeting that assigns a task has none in the actions, or when a
+subject's are apart; `--tenths <folder>` judges that alone.
 
 What it does is logged — each step and each failure with its detail, never a word of the
 meeting, its context or a key (ADR-0007): one JSON line per step in

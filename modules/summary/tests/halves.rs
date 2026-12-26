@@ -13,6 +13,7 @@ use std::{
 };
 
 use common::{answering, logged, program, providing, reading};
+use kitokey_summary::{Segment, divided, smaller, structure};
 use serde_json::{Value, json};
 
 /// A meeting of four lines whose last one ends at `end`, in seconds.
@@ -615,6 +616,25 @@ fn an_online_service_is_asked_a_long_meeting_once() {
     assert_eq!(sent(&received).len(), 1);
 }
 
+/// D276: nor is it asked in parts when its answer is cut, however much the meeting holds: the cut is said.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_online_service_s_cut_answer_is_not_asked_again_in_parts() {
+    let folder = dense(37.0, 150);
+    let mut command = common::program_reaching("unshare", "api.example.com", folder.path());
+    let (address, received) = providing(vec![("200 OK", answering(common::MINUTES, "length"))]);
+    let output = command
+        .arg(folder.path())
+        .args(["--provider", &address.replace("127.0.0.1", "api.example.com")])
+        .args(["--model", "qwen3:8b"])
+        .env("KITOKEY_PROVIDER_KEY", "a-key-for-the-test")
+        .env("KITOKEY_LOG_DIR", folder.path().join("logs"))
+        .output()
+        .unwrap();
+    assert_eq!(code(&common::ran(output)), "answer.cut_short");
+    assert_eq!(sent(&received).len(), 1);
+}
+
 /// D276: a subject the meeting comes back to is written once, its tasks together, whichever part they come from.
 #[test]
 fn the_tasks_of_one_subject_are_written_together_over_the_whole_meeting() {
@@ -828,4 +848,100 @@ fn a_line_two_parts_say_the_same_is_written_once() {
         written.contains("## Actions\n\n- Réserver la salle\n- Payer\n- Ranger\n\n"),
         "{written}"
     );
+}
+
+/// Lines that take these many bytes each in a request, their time and their speaker counted.
+fn taking(bytes: &[usize]) -> Vec<Segment> {
+    let line = |bytes: &usize| Segment {
+        speaker: "me".into(),
+        start: 0.0,
+        end: 1.0,
+        text: "a".repeat(bytes - "[00:00] me: \n".len()),
+        voice: None,
+        given: false,
+    };
+    bytes.iter().map(line).collect()
+}
+
+fn lines_of(parts: &[&[Segment]]) -> Vec<usize> {
+    parts.iter().map(|part| part.len()).collect()
+}
+
+/// D276, on each side of the bound: a part holds [`PART`] bytes, not one more; a line longer than that is a part alone.
+#[test]
+fn a_part_is_full_at_its_bound_and_not_one_byte_past_it() {
+    for (bytes, parts) in [
+        (vec![PART - 100, 100], vec![2]),
+        (vec![PART - 100, 101], vec![1, 1]),
+        (vec![100, PART + 1, 100], vec![1, 1, 1]),
+    ] {
+        assert_eq!(lines_of(&divided(&taking(&bytes))), parts, "{bytes:?}");
+    }
+}
+
+/// D276, on each side of each bound: what a cut part is asked again in; nothing smaller from a quarter, of one line
+/// alone, or where the sections are not joined: it is asked once more then.
+#[test]
+fn a_cut_part_is_asked_in_smaller_ones_down_to_a_quarter() {
+    let again = |bytes: &[usize], named: Option<&str>| {
+        let part = taking(bytes);
+        smaller(&part, named.map(|named| structure(named).unwrap())).map(|parts| lines_of(&parts))
+    };
+    let (half, quarter) = (PART / 2, PART / 4);
+    for named in [None, Some("general")] {
+        assert_eq!(again(&[half, half, 100], named), Some(vec![2, 1]), "past the bound: of the bound");
+        assert_eq!(again(&[half, half], named), Some(vec![1, 1]), "at the bound: of its half");
+        assert_eq!(
+            again(&[quarter, quarter, 100], named),
+            Some(vec![2, 1]),
+            "past the half: of the half"
+        );
+        assert_eq!(again(&[quarter, quarter], named), Some(vec![1, 1]), "at the half: of its quarter");
+        assert_eq!(
+            again(&[quarter - 100, 101], named),
+            Some(vec![1, 1]),
+            "past the quarter: of the quarter"
+        );
+        assert_eq!(again(&[quarter - 100, 100], named), None, "at the quarter");
+        assert_eq!(again(&[PART + 1], named), None, "one line alone");
+    }
+    assert_eq!(again(&[half, half, 100], Some("stand_up")), None, "not joined");
+}
+
+/// D276: the subjects are kept from one joining to the next: a meeting of four parts groups them as one of two does.
+#[test]
+fn the_tasks_of_one_subject_are_together_however_many_joinings_it_takes() {
+    let folder = dense(37.0, 120);
+    let mut turn = 0;
+    let (address, received) = reading(move |body| {
+        let body: Value = serde_json::from_str(body).unwrap();
+        if !asked(&body).contains("Transcript:\n") {
+            return ("200 OK", answering(&joined(), "stop"));
+        }
+        turn += 1;
+        let part = json!({
+            "title": "Une partie",
+            "summary": { "title": "Résumé", "content": format!("La partie {turn}.") },
+            "actions": { "title": "Actions", "subjects": [
+                { "subject": "Salle", "tasks": [format!("Salle {turn}")] },
+                { "subject": "Budget", "tasks": [format!("Budget {turn}")] },
+            ] },
+            "key_points": { "title": "Points clés", "content": "- 40 euros" },
+        });
+        ("200 OK", answering(&part.to_string(), "stop"))
+    });
+    let output = run(folder.path(), &address, &[]);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let parts = transcripts(&received).len();
+    assert!(parts > 2, "{parts} parts: no joining of joinings");
+    let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
+    let tasks: Vec<&str> = written
+        .lines()
+        .filter(|line| line.starts_with("- Salle ") || line.starts_with("- Budget "))
+        .collect();
+    let expected: Vec<String> = ["Salle", "Budget"]
+        .iter()
+        .flat_map(|subject| (1..=parts).map(move |turn| format!("- {subject} {turn}")))
+        .collect();
+    assert_eq!(tasks, expected);
 }
