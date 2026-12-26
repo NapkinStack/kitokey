@@ -1,10 +1,8 @@
 //! A program that says nothing for its written time (D268): reported once as frozen, and never stopped for it; the
-//! time a computer slept is not counted.
-#![cfg(unix)]
+//! time a computer slept is not counted. On the three systems alike: a program it needs is this file's own, started again.
 
 use std::{
-    os::unix::process::ExitStatusExt as _,
-    process::{Command, ExitStatus},
+    process::{Command, Stdio},
     sync::{
         OnceLock,
         atomic::{AtomicU64, Ordering},
@@ -16,6 +14,37 @@ use std::{
 use kitokey_shell::errors::{Watch, frozen::Quiet, reports, working};
 
 const LIMIT: Duration = Duration::from_secs(60);
+/// Names what the program started again does.
+const PLAYED: &str = "KITOKEY_TEST_FROZEN";
+
+#[test]
+#[ignore = "waits or computes for a minute: started by the tests of this file, in a process of its own"]
+fn played() {
+    let Ok(part) = std::env::var(PLAYED) else {
+        return;
+    };
+    match part.as_str() {
+        "waits" => thread::sleep(LIMIT),
+        "computes" => {
+            let start = Instant::now();
+            while start.elapsed() < LIMIT {
+                std::hint::spin_loop();
+            }
+        }
+        "panics" => std::process::exit(101),
+        other => panic!("no such part: {other}"),
+    }
+}
+
+/// This file's program, to be started again for `part`.
+fn program(part: &str) -> Command {
+    let mut program = Command::new(std::env::current_exe().unwrap());
+    program
+        .args(["played", "--exact", "--ignored", "--test-threads=1"])
+        .env(PLAYED, part)
+        .stdout(Stdio::null());
+    program
+}
 
 /// One folder for this whole program: its tests run side by side, each with programs named for it.
 fn kept_apart() {
@@ -58,7 +87,7 @@ fn the_time_a_computer_slept_is_not_counted() {
 fn a_program_that_hangs_is_reported_once_and_goes_on() {
     kept_apart();
     let of = |program: &str| -> Vec<_> { reports::kept().into_iter().filter(|report| report.program == program).collect() };
-    let mut child = Command::new("sleep").arg("30").spawn().unwrap();
+    let mut child = program("waits").spawn().unwrap();
     let limit = Duration::from_millis(300);
     let hangs = Watch::of("hangs", None);
     hangs.speaks_within(limit, || 0);
@@ -85,7 +114,7 @@ fn a_program_that_hangs_is_reported_once_and_goes_on() {
     assert!(child.try_wait().unwrap().is_none(), "stopped for it");
     // It goes on being watched: what ends it later is reported too.
     hangs.hears("thread 'main' (7) panicked at src/step.rs:12:5:");
-    hangs.read(b"", ExitStatus::from_raw(101 << 8));
+    hangs.read(b"", program("panics").status().unwrap());
     assert_eq!(of("hangs").last().unwrap().code, "panic");
     child.kill().unwrap();
     child.wait().unwrap();
@@ -94,8 +123,7 @@ fn a_program_that_hangs_is_reported_once_and_goes_on() {
 #[test]
 fn a_program_that_computes_is_slow_and_not_frozen() {
     kept_apart();
-    let run = |script: &str| Command::new("sh").args(["-c", script]).spawn().unwrap();
-    let (mut waits, mut computes) = (run("exec sleep 60"), run("while :; do :; done"));
+    let (mut waits, mut computes) = (program("waits").spawn().unwrap(), program("computes").spawn().unwrap());
     // Two seconds of a processor in all of these, on a computer busy with ten others.
     let limit = Duration::from_secs(10);
     let watches = [("waits", waits.id()), ("computes", computes.id())].map(|(name, pid)| {
@@ -118,8 +146,10 @@ fn a_program_that_computes_is_slow_and_not_frozen() {
 
 #[test]
 fn what_cannot_be_measured_is_never_a_silence() {
-    let mut gone = Command::new("true").spawn().unwrap();
+    let mut gone = program("panics").spawn().unwrap();
     gone.wait().unwrap();
-    assert_eq!(working::worked(gone.id()), None);
-    assert_ne!(working::computed(gone.id()), working::computed(gone.id()));
+    // Windows still says what a program used once it is gone, as long as the one that started it holds it.
+    let unsaid = if cfg!(windows) { u32::MAX } else { gone.id() };
+    assert_eq!(working::worked(unsaid), None);
+    assert_ne!(working::computed(unsaid), working::computed(unsaid));
 }
