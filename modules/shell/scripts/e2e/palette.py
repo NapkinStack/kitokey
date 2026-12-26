@@ -411,10 +411,10 @@ def dates_mentioned(now: dt.datetime) -> None:
             twice = browser.execute_script(state)
             browser.execute_script("document.getElementById('dates-ics').focus(); window.icsRefuse()")
             wait_for(browser, lambda b: b.execute_script(state)[0] == "", 5)
-            none = browser.execute_script("return [document.querySelectorAll('#dates .dates-item input:checked').length, document.getElementById('dates-ics').disabled]")
+            unticked = browser.execute_script("return [document.querySelectorAll('#dates .dates-item input:checked').length, document.getElementById('dates-ics').disabled]")
             browser.execute_script("window.restoreIcs(); window.icsTicked.click()")
             check(f"{language}: a slow .ics: « {making} » said, the focus on its button, one file asked for; refused with no date ticked, its button off (#1884)",
-                  during == [making, "dates-ics", True, 1] and twice[2:] == [True, 1] and none[0] == 0 and none[1] is True, [during, twice, none])
+                  during == [making, "dates-ics", True, 1] and twice[2:] == [True, 1] and unticked[0] == 0 and unticked[1] is True, [during, twice, unticked])
             browser.execute_script(TOAST_WATCH)
             press(browser, "dates-ics")
             done = {"fr": f"Enregistré dans {ics.name}.", "en": f"Saved in {ics.name}."}[language[:2]]
