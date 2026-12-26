@@ -967,7 +967,7 @@ fn every_switch_of_the_settings_page_is_drawn_by_one_function() {
     // D284 (#1756): one switch drawn in place, and a sixth way to draw a row comes back.
     let page = page::script();
     assert_eq!(page.matches(r#"setAttribute("role", "switch")"#).count(), 1);
-    for id in ["voices-told", "reminder", "single-keys", "autostart", "developer"] {
+    for id in ["voices-told", "reminder", "single-keys", "autostart", "developer", "report-auto"] {
         assert_eq!(page.matches(&format!("switchRow(\"{id}\"")).count(), 1, "{id}");
     }
 }
