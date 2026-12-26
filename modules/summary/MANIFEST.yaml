@@ -103,8 +103,8 @@ dependencies:
     exit_strategy: One field of Made and one formatting call in src/lib.rs.
   - name: ureq
     purpose: >
-      The one connection of the module, to the provider the user configured; its TLS rustls, but the
-      system's on the Mac (native-tls: Security.framework, D140)
+      The one connection of the module, to the provider the user configured; its TLS rustls with
+      aws-lc-rs (D277), but the system's on the Mac (native-tls: Security.framework, D140)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: One function, Provider::ask in src/provider.rs; any blocking HTTP client replaces it.
   - name: tracing
