@@ -41,7 +41,7 @@ document.getElementById("buy").addEventListener("click", async () => {
 });
 document.getElementById("restore").addEventListener("click", () => storeFromSidebar("restore"));
 async function storeFromSidebar(what) {
-  const answer = await askStore(what, [document.getElementById("buy"), document.getElementById("restore")], document.getElementById("store-said"));
+  const answer = await askStore(what, document.getElementById("store-said"));
   if (answer) paintRefused(answer.header.refused);
 }
 document.getElementById("pane-again").addEventListener("click", () => refresh());
@@ -73,7 +73,8 @@ setInterval(async () => {
   readMakings();
   const { recording, stopping, shortcut, refused, offered } = asked;
   // Bought or approved elsewhere, or a start refused from the tray: the page before the trial goes, or comes (D139).
-  if (offered !== offerDrawn && !storeAsked) refresh();
+  // Never taken away while Apple is asked from it: its answer draws the window anew.
+  if (offered !== offerDrawn && (offered || !storeAsked)) refresh();
   takeAppearance(asked.appearance);
   // The shortcut, granted or changed meanwhile: in the recording's tooltip and the empty state (D89).
   recordKeys = shortcut ?? null;

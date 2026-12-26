@@ -725,24 +725,7 @@ fn main() {
                 sound_check: Mutex::default(),
                 holders: Mutex::default(),
             });
-            // The trial's first day, kept at the first start on a trial licence (PDR-0005).
-            let shell = app.state::<Shell>();
-            let licence = shell.licence(owner(app.handle()));
-            let sessions = shell.settings().sessions;
-            if licence == Ok(Licence::Trial)
-                && let Err(error) = trial::begin(&sessions, seconds_now())
-            {
-                tracing::warn!(kind = ?error.kind(), "shell.trial_not_begun");
-            }
-            // What the licence read at the start is, and whether a recording would be refused: what
-            // the Store answered, said once, for whoever reads after it (D83).
-            let answer = licence
-                .as_ref()
-                .map_or_else(|_| "unread".to_string(), |licence| format!("{licence:?}"));
-            let refused = licence::refused(&licence, &sessions, seconds_now());
-            tracing::info!(licence = %answer, refused, "shell.licence_read");
-            // The Mac App Store's download opens on its trial's page, said before it starts (PDR-0010).
-            *shell.offered.lock().unwrap() = licence == Ok(Licence::NotBought);
+            licence_at_start(app.handle());
             store_changes(app.handle());
             if let Err(why) = read {
                 // The sentence of `settings.rs` to the log, by the file's name; the user is told which

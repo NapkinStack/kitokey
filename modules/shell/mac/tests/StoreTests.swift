@@ -63,6 +63,15 @@ final class StoreTests: XCTestCase {
         guard case .trial = left else { return XCTFail("refunded, the account owns \(left)") }
     }
 
+    func testAnEntitlementNotVerifiedIsADoubtUnlessTheUnlockIsOwned() throws {
+        let trial = Owned.trial(Date(timeIntervalSince1970: 0))
+        for found in [Owned.nothing, trial] {
+            XCTAssertThrowsError(try Store.told(found, doubted: true)) { XCTAssertEqual($0 as? StoreFailure, .unread) }
+            XCTAssertEqual(try Store.told(found, doubted: false), found)
+        }
+        XCTAssertEqual(try Store.told(.unlock, doubted: true), .unlock)
+    }
+
     func testACallThatNeverEndsIsNoAnswer() async throws {
         do {
             try await Store.answered(within: 0.2) { await withUnsafeContinuation { (_: UnsafeContinuation<Void, Never>) in } }

@@ -82,6 +82,35 @@ pub(crate) fn offer_later(shell: State<'_, Shell>) {
     *shell.offered.lock().unwrap() = false;
 }
 
+/// The licence read as Kitokey starts, on a thread of its own: the store is given five seconds, during which the
+/// window's thread draws, and on the Mac shows Apple's dialogs.
+pub(crate) fn licence_at_start(app: &AppHandle) {
+    let owner = owner(app);
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let shell = app.state::<Shell>();
+        let licence = shell.licence(owner);
+        // The trial's first day, kept at the first start on a trial licence (PDR-0005).
+        let sessions = shell.settings().sessions;
+        if licence == Ok(Licence::Trial)
+            && let Err(error) = trial::begin(&sessions, seconds_now())
+        {
+            tracing::warn!(kind = ?error.kind(), "shell.trial_not_begun");
+        }
+        // What the licence read at the start is, and whether a recording would be refused: what
+        // the Store answered, said once, for whoever reads after it (D83).
+        let answer = licence
+            .as_ref()
+            .map_or_else(|_| "unread".to_string(), |licence| format!("{licence:?}"));
+        let refused = licence::refused(&licence, &sessions, seconds_now());
+        tracing::info!(licence = %answer, refused, "shell.licence_read");
+        // The Mac App Store's download opens on its trial's page, said before it starts (PDR-0010).
+        if licence == Ok(Licence::NotBought) {
+            *shell.offered.lock().unwrap() = true;
+        }
+    });
+}
+
 /// The licence read again, and what the window says of it.
 fn judged(app: &AppHandle) {
     let shell = app.state::<Shell>();

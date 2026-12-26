@@ -1,6 +1,8 @@
 """The window's e2e: the Mac App Store's trial and purchase, the store stood in (PDR-0010, D139)."""
 from __future__ import annotations
 import datetime as dt
+import os
+import threading
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -8,7 +10,7 @@ from e2e.look import axe_themed, shot_themed
 from e2e.page import press
 from e2e.report import check
 from e2e.standins import WORK
-from e2e.window import Window, session, tray_click, wait_for
+from e2e.window import Window, playable, session, tray_click, wait_for
 
 PRICE = "69,00\u00a0€"
 SAID = "return [...document.querySelectorAll('#offer > h1, #offer > .says')].filter((e) => e.checkVisibility()).map((e) => e.textContent)"
@@ -28,7 +30,7 @@ EN = ["Try Kitokey free for 14 days.", "Record all your meetings, with nothing l
 def store_sold(now: dt.datetime) -> None:
     """EW. The Mac App Store's download, neither tried nor bought: the page before the trial says its 14 days, what
     stops, what stays and Apple's price; nothing records until the trial or the unlock, either at once and without a
-    restart; every meeting still opens; over, « Restore Purchases » is beside « Buy Kitokey »."""
+    restart; every meeting still opens; over, it plays and is exported, and « Restore Purchases » is beside « Buy Kitokey »."""
     print("EW. the Mac's trial and purchase, the store stood in: said before it starts, started, bought, restored (D139)")
     asked = WORK / "recorder-args"
     meetings = WORK / "store-sold"
@@ -98,6 +100,25 @@ def store_sold(now: dt.datetime) -> None:
         press(browser, "offer-restore")
         said = "Ce compte Apple n’a aucun achat à restaurer."
         check("nothing to restore: said", wait_for(browser, lambda b: text(b, "offer-said") == said, 5), text(browser, "offer-said"))
+        # Apple asked, and not answering yet: a person reads its dialog, or no answer comes.
+        browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " asked === 'store_asked' ? new Promise((done) => { window.answered = () => { window.__TAURI__.core = real; done({ said: 'failed', given: false, header: {} }); }; })"
+                               " : real.invoke(asked, ...rest) }")
+        press(browser, "offer-buy")
+        held = browser.execute_script(BUTTONS)
+        check("while Apple is asked: nothing else is asked of it, « Plus tard » stays",
+              held == [["Acheter Kitokey", "true"], ["Commencer l’essai", "true"], ["Restaurer les achats", "true"], ["Plus tard", None]], held)
+        press(browser, "offer-later")
+        left = gone(browser)
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
+        check("« Plus tard » while Apple is asked: the window, a meeting opens",
+              left and wait_for(browser, lambda b: b.find_element(By.ID, "meeting").is_displayed(), 10))
+        browser.execute_script("location.hash = '#/'; answered()")
+        press(browser, "record")
+        wait_for(browser, lambda b: PRICE in (text(b, "offer-price") or ""), 5)
+        freed = browser.execute_script(BUTTONS)
+        check("Apple answered since: the page back at the next recording, each button to press",
+              freed == [["Acheter Kitokey", None], ["Commencer l’essai", None], ["Restaurer les achats", None], ["Plus tard", None]], freed)
         store("not bought", trial="unread")
         press(browser, "offer-start")
         said = "L’App Store n’a pas répondu. Vérifiez votre connexion, puis réessayez."
@@ -146,6 +167,10 @@ def store_sold(now: dt.datetime) -> None:
               and ["Commencer l’essai", None] in browser.execute_script(BUTTONS), browser.execute_script(BUTTONS))
         press(browser, "offer-buy")
         check("bought at once, no trial: the next recording records", gone(browser) and records(browser))
+    playable(meetings / name)
+    (meetings / name / "minutes.md").write_text(
+        "---\ncontract: minutes/v3\nmade: 2026-10-18T12:30:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
+        "## 1.\n\nLe devis est validé.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
     store(over, unlock="cancelled", restore=over)
     with opened("fr_FR.UTF-8") as browser:
         check("the trial over: the window opens on the meetings, never on a trial already had", gone(browser))
@@ -159,6 +184,19 @@ def store_sold(now: dt.datetime) -> None:
         press(browser, "restore")
         nothing = "Ce compte Apple n’a aucun achat à restaurer."
         check("a trial over given back is nothing to record with: said", wait_for(browser, lambda b: text(b, "store-said") == nothing, 5), text(browser, "store-said"))
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "play") and b.find_elements(By.ID, "share-open"), 10)
+        press(browser, "play")
+        played = wait_for(browser, lambda b: b.execute_script("const a = document.querySelector('audio.track'); return !!a && a.currentTime > 0"), 10)
+        written = WORK / "store-over.md"
+        written.unlink(missing_ok=True)
+        browser.execute_script("const real = window.__TAURI__.core, to = arguments[0]; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " asked === 'export_file_chosen' ? Promise.resolve(to) : real.invoke(asked, ...rest) }; window.restored = () => { window.__TAURI__.core = real; }", str(written))
+        press(browser, "share-open")
+        press(browser, "share-md")
+        exported = wait_for(browser, lambda b: written.exists() and "Le devis est validé." in written.read_text(), 10)
+        browser.execute_script("restored()")
+        check("the trial over: a meeting already made plays, and its summary is exported", played and exported, [played, exported])
         store(over, restore="bought")
         press(browser, "restore")
         check("restored: the refusal gone, the next recording records",
@@ -195,3 +233,23 @@ def store_sold(now: dt.datetime) -> None:
         got = [text(browser, one) for one in ("buy", "restore")]
         check("in English: the trial over, « Buy Kitokey » and « Restore Purchases »", got == ["Buy Kitokey", "Restore Purchases"], got)
         shots(browser, "over-en")
+    # The store silent as Kitokey starts: its word is asked for on a pipe nobody writes to until the window shows, 15 s at most.
+    store("not bought")
+    silent, shown = WORK / "licence-silent", threading.Event()
+    silent.unlink(missing_ok=True)
+    os.mkfifo(silent)
+    told = licence.read_text()
+    os.replace(silent, licence)
+
+    def answers() -> None:
+        shown.wait(15)
+        os.rename(licence, silent)
+        licence.write_text(told)
+        silent.write_text(told)
+
+    answering = threading.Thread(target=answers, daemon=True)
+    answering.start()
+    with opened("fr_FR.UTF-8") as browser:
+        before = wait_for(browser, lambda b: b.find_element(By.ID, "frame").is_displayed(), 5) and answering.is_alive()
+        shown.set()
+        check("the store silent as Kitokey starts: the window shows before its answer, the trial's page once it comes", before and offered(browser), before)

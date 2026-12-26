@@ -7,12 +7,20 @@ let storeAsked = false;
 // Whether the page before the trial is the one drawn: the header, asked often, says when it should be.
 let offerDrawn = false;
 
-// Asks the store (`trial`, `unlock` or `restore`), its buttons held back meanwhile; what came of it is said in `said`,
-// nothing when the person closed Apple's dialog.
-async function askStore(what, buttons, said) {
+// Every button that asks the store, wherever it is drawn: held back while Apple is asked, the trial's also until its
+// price is said. « Later » is never one of them: Apple's dialog has no time to end in, and the window is never locked.
+function holdStore() {
+  for (const one of document.querySelectorAll("#offer-start, #offer-buy, #offer-restore, #trial-buy, #trial-restore, #buy, #restore")) {
+    waiting(one, storeAsked || one.dataset.unpriced === "true");
+  }
+}
+
+// Asks the store (`trial`, `unlock` or `restore`); what came of it is said in `said`, nothing when the person closed
+// Apple's dialog.
+async function askStore(what, said) {
   if (storeAsked) return null;
   storeAsked = true;
-  for (const one of buttons) waiting(one, true);
+  holdStore();
   said.hidden = true;
   said.textContent = "";
   try {
@@ -23,7 +31,7 @@ async function askStore(what, buttons, said) {
     return answer;
   } finally {
     storeAsked = false;
-    for (const one of buttons) waiting(one, false);
+    holdStore();
   }
 }
 
@@ -35,11 +43,13 @@ function storeControls(card, words) {
   said.setAttribute("role", "status");
   said.hidden = true;
   const ask = async (what) => {
-    const answer = await askStore(what, [buy, restore], said);
+    const answer = await askStore(what, said);
     if (answer?.given) refresh();
   };
   const restore = firstButton("trial-restore", "button ghost", words.restore, () => ask("restore"));
   const buy = firstButton("trial-buy", "button secondary", words.buy, () => ask("unlock"));
+  // Drawn while Apple is still asked from another page.
+  for (const one of [restore, buy]) waiting(one, storeAsked);
   does.append(restore, buy);
   card.firstChild.append(said);
   card.append(does);
@@ -61,13 +71,11 @@ function showOffer(words) {
   said.setAttribute("role", "status");
   said.hidden = true;
   const ask = async (what) => {
-    const answer = await askStore(what, [start, buy, restore, later], said);
+    const answer = await askStore(what, said);
     if (answer?.given) {
       offerPut = false;
       refresh();
     }
-    // The price still unknown, the trial waits for it.
-    else waiting(start, !priced);
   };
   const start = firstButton("offer-start", "button primary", words.offer_start, () => ask("trial"));
   const buy = firstButton("offer-buy", "button secondary", words.buy, () => ask("unlock"));
@@ -78,20 +86,21 @@ function showOffer(words) {
     refresh();
   });
   // The trial never starts before the price was said (App Review Guidelines, 3.1.1).
-  let priced = false;
   const again = firstButton("offer-again", "button secondary small", words.try_again, () => read());
   again.hidden = true;
   const read = async () => {
     const focused = document.activeElement === again;
-    waiting(start, true);
+    start.dataset.unpriced = "true";
+    holdStore();
     again.hidden = true;
     if (focused) heading.focus();
     price.textContent = words.offer_price_coming;
     const told = await window.__TAURI__.core.invoke("store_price");
-    priced = told.price !== null;
+    const priced = told.price !== null;
     price.textContent = priced ? fill(words.offer_price, told.price) : words.offer_price_unread;
     again.hidden = priced;
-    waiting(start, !priced || storeAsked);
+    start.dataset.unpriced = String(!priced);
+    holdStore();
   };
   const first = element("div", "welcome-actions");
   first.append(buy, start);
