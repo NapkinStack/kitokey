@@ -30,6 +30,21 @@ fn the_file_in_the_repository_is_the_list_shipped_and_it_reads() {
 }
 
 #[test]
+fn the_list_shipped_is_what_the_contract_says_another_module_reads() {
+    // `models-list/v1`, which the site's relay reads (D266): `registry::read` skips what it does not know, so a
+    // list Kitokey reads whole could still lack what the contract promises.
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts/models-list/v1/models.schema.json");
+    let schema: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let contract = jsonschema::validator_for(&schema).unwrap();
+    let shipped: serde_json::Value = serde_json::from_str(registry::SHIPPED).unwrap();
+    let refused: Vec<String> = contract
+        .iter_errors(&shipped)
+        .map(|error| format!("{}: {error}", error.instance_path()))
+        .collect();
+    assert!(refused.is_empty(), "{refused:#?}");
+}
+
+#[test]
 fn a_model_reads_with_its_host_from_its_address() {
     let listed = registry::read(&one(&entry(
         "https://huggingface.co/a/b/resolve/main/ggml-x.bin",

@@ -20,6 +20,12 @@ function Wait-For([string]$What, [int]$Seconds, [scriptblock]$Until) {
     throw "trial: $What, not within $Seconds s"
 }
 
+# Windows gives the package no data of its own for a folder already in the real AppData: the logs awaited
+# below would never come, and a user's own Kitokey is no place for a trial. Said here, not after a wait.
+foreach ($folder in (Join-Path $env:LOCALAPPDATA 'Kitokey'), (Join-Path $env:APPDATA 'kitokey')) {
+    Check "no Kitokey outside a package has left its folder here: $folder" (-not (Test-Path $folder))
+}
+
 $identity = Get-Content (Join-Path $here 'identity.json') -Raw | ConvertFrom-Json
 $version = (Get-Content (Join-Path $Artefacts 'shell/VERSION') -Raw).Trim()
 $first = Join-Path $Out "Kitokey-$version-x64.msix"
