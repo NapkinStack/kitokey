@@ -24,7 +24,9 @@
   through the library; no flag of the program, no variable, loosens it.
 - Only the answer's status and `Retry-After` are read; never its body.
 - **On the Mac, the system's TLS**: ureq's native-tls with the system's roots, `tls()` in `src/lib.rs`;
-  neither rustls nor ring is linked there (`tests/tls.rs`, D140: the Mac App Store's export compliance).
+  neither rustls nor its cryptography is linked there (`tests/tls.rs`, D140: the Mac App Store's export compliance).
+- **On Linux and Windows, rustls with aws-lc-rs alone**, the provider ureq takes from 3.6 (D275). It needs a C compiler
+  and nothing else: on Windows, rustls asks for its prebuilt NASM objects; a NASM found on the machine is used instead.
   `tests/tls.rs` also reads the sources: an agent is made by `Agent::config_builder()` with `.tls_config(tls())` (#1776).
 
 ## Known traps

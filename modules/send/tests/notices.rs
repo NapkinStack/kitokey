@@ -141,3 +141,18 @@ fn the_notices_hold_no_source_code() {
         );
     }
 }
+
+/// No licence text is the licence's blank form, « Copyright <year> <owner> »: cargo-about, when a crate's licence
+/// file is none it recognises, prints the form, and the names the licence asks to keep are lost (aws-lc, D275).
+#[test]
+fn the_notices_name_the_authors_and_no_blank_form() {
+    let notices = include_str!("../THIRD-PARTY-NOTICES.html");
+    let blank: Vec<_> = notices
+        .lines()
+        .filter(|line| line.contains("&lt;year&gt;") || line.contains("&lt;owner&gt;"))
+        .collect();
+    assert!(
+        blank.is_empty(),
+        "the notices hold a licence's blank form: {blank:?}: a clarify in about.toml, then make the page again"
+    );
+}
