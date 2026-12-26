@@ -249,6 +249,9 @@ def left_tracks_kept(now: dt.datetime) -> None:
     shutil.copy(example / "local.flac", keeps / "2026-11-26_10-00" / "local.flac")
     try:
         folder = folders["kept"]
+        # The scenarios before leave meetings with a WAV, taken up too.
+        for file in (runs, told):
+            file.unlink(missing_ok=True)
         slow.write_bytes(b"")
         with Window(folder.parent, "fr_FR.UTF-8", settings) as browser:
             taken = wait_for(browser, lambda _: lines(runs) == [str(folder.parent)], 15)
