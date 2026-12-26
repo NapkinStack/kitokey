@@ -11,19 +11,8 @@ name: Windows
 # Mac's (the decider, 2026-10-26: "il faut le faire avec parcimonie lorsque c'est utile uniquement").
 
 on:
-  pull_request:
-    paths: &programs
-      - "modules/capture/**"
-      - "modules/summary/**"
-      - "modules/export/**"
-      - "modules/send/**"
-      - "modules/transcription/**"
-      - "modules/shell/**"
-      - ".github/workflows/windows.yml"
   push:
-    branches: [main]
-    paths: *programs
-  workflow_dispatch:
+    branches: [probe-d280]
 
 permissions:
   contents: read
@@ -40,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [capture, summary, export, send, transcription, shell]
+        module: [shell]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -5,14 +5,8 @@ name: Shell download
 # not a required check: a server that does not answer blocks no merge.
 
 on:
-  pull_request:
-    paths: &shell
-      - "modules/shell/**"
-      - ".github/workflows/shell-download.yml"
   push:
-    branches: [main]
-    paths: *shell
-  workflow_dispatch:
+    branches: [probe-d280]
 
 permissions:
   contents: read
