@@ -63,6 +63,16 @@ pub fn agree(kept: &mut [Kept], step: Step, address: &str, meeting: &str) {
     }
 }
 
+/// Meetings deleted: no service kept names them any more. Whether one did.
+pub fn meetings_gone(kept: &mut [Kept], gone: &[String]) -> bool {
+    let named = |kept: &[Kept]| kept.iter().map(|one| one.meetings.len()).sum::<usize>();
+    let before = named(kept);
+    for one in kept.iter_mut() {
+        one.meetings.retain(|meeting| !gone.contains(meeting));
+    }
+    named(kept) < before
+}
+
 impl Kept {
     /// Whether `meeting` may be made by it: on this computer, or its warning accepted for that meeting.
     pub fn agreed(&self, meeting: &str) -> bool {

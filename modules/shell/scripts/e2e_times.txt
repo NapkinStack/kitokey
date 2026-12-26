@@ -2,7 +2,8 @@
 # what scripts/e2e_shards.py balances the shards by, in main()'s order. Every figure measured on 2026-12-23: the
 # median of those of the last five green full attests that play it (#1831, #1832, #1845, #1829, #1847), but seven: redo_adds_a_service and
 # redo_changes_the_model by #1848's two full runs, unsaved_choice_kept by a partial run of #1843, which lengthens it;
-# voices_by_a_service by D239's first partial run, models_left by one of D241's; redo_one_meeting_online by #1915's attest; redo_says_what_fits by one of D279's partial runs.
+# voices_by_a_service by D239's first partial run, models_left by one of D241's; redo_one_meeting_online by #1915's attest;
+# page_lost_drawn_again by a partial run of #1931; redo_says_what_fits by one of D279's partial runs.
 # A scenario not listed counts as the median.
 model_offered 44.8
 models_listed 14.5
@@ -85,6 +86,8 @@ voices_by_a_service 50.9
 voices_service_chosen 12.9
 voices_told_again 36.1
 voices_names_proposed 64.8
+title_proposed 14.0
+speed_chosen 18.0
 waveform_drawn 14.8
 waveform_at_first_opening 7.0
 settings_version 1.3
@@ -149,3 +152,6 @@ trial_over 20.4
 trial_left 3.5
 zoomed_with_keys 4.4
 last_report_read 21.7
+page_lost_drawn_again 82.9
+reports_sent 60.0
+problem_told 45.0

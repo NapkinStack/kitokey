@@ -75,7 +75,8 @@ def empty_led(browser, name: str, ready: bool = False) -> None:
         forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
         if forced:
             browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
-            time.sleep(0.3)
+            # The button's ground is a transition: read once it has ended, not as it passes (1.14:1 read on a loaded runner).
+            wait_for(browser, lambda b: b.execute_script("return !document.getElementById('empty-example')?.getAnimations().length"), 3)
         got = browser.execute_script(read)
         if got:
             got["ratio"] = round(contrast(rgb(got["colour"]), rgb(got["ground"])), 2)

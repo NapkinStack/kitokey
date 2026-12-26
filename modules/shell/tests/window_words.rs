@@ -28,8 +28,8 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
         french.first_run.first_silent
     );
     // D218's screen 5, its promise, in both languages.
-    assert_eq!(french.first_run.first_title, "Tout reste sur cet ordinateur.");
-    assert_eq!(english.first_run.first_title, "Everything stays on this computer.");
+    assert_eq!(french.first_run.first_title, "Vos réunions restent sur cet ordinateur.");
+    assert_eq!(english.first_run.first_title, "Your meetings stay on this computer.");
 }
 
 #[test]
@@ -110,7 +110,7 @@ fn a_confidential_meeting_s_words_are_said_in_both_languages_french_typeset_as_f
     let english = words::window(Language::English);
     // The switch's name and words, as D60's criterion says them.
     assert_eq!(french.bar.confidential_name, "Réunion confidentielle");
-    assert_eq!(french.list.confidential_says, "Rien ne quitte cet ordinateur");
+    assert_eq!(french.list.confidential_says, "Cette réunion reste sur cet ordinateur");
     assert_eq!(english.bar.confidential_name, "Confidential meeting");
     for sentence in [
         french.list.confidential_left,
@@ -375,5 +375,34 @@ fn the_names_proposed_say_the_boards_words() {
         );
         assert_eq!([said.names_is, said.names_dropped], [is, dropped]);
         assert!(said.names_heard[1].contains("{}") && said.names_lines.iter().all(|lines| lines.contains("{}")));
+    }
+}
+
+/// D256: with no summary, the button says where a title comes from and offers to write it; no sentence says a model.
+#[test]
+fn a_title_comes_with_the_summary_and_the_question_offers_to_write_it() {
+    let french = words::window(Language::French);
+    let english = words::window(Language::English);
+    assert_eq!(french.meeting.title_propose, "Proposer un titre");
+    assert_eq!(english.meeting.title_propose, "Suggest a title");
+    assert_eq!(
+        french.meeting.title_none,
+        [
+            "Pas encore de titre à proposer",
+            "Kitokey tire le titre du compte rendu, et cette réunion n’en a pas encore."
+        ]
+    );
+    assert_eq!(
+        english.meeting.title_none,
+        [
+            "No title to suggest yet",
+            "Kitokey takes the title from the summary, and this meeting has none yet."
+        ]
+    );
+    assert_eq!(french.minutes.make_minutes, "Rédiger le compte rendu");
+    for (words, summary) in [(french, "compte rendu"), (english, "summary")] {
+        assert!(words.meeting.title_soon.contains(summary), "{}", words.meeting.title_soon);
+        assert_eq!(words.meeting.title_unsaved.matches("{}").count(), 1);
+        assert_eq!(words.meeting.speed_times, "{}×");
     }
 }

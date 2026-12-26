@@ -16,6 +16,11 @@ use oxc_span::{GetSpan, SourceType};
 const SILENT: &[(&str, usize, &str)] = &[
     ("page_failed", 1, "the log itself: nowhere left to say it"),
     (
+        "reports_offered",
+        1,
+        "the banner that offers to send an error's report (D265): not given, nothing is offered, and Settings keep the report",
+    ),
+    (
         "peaks_of",
         1,
         "the waveform not read: who spoke stays drawn from the transcript, as when no track reads (#1201)",
@@ -146,8 +151,8 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     (
         "settings_saved",
-        1,
-        "the zoom left by Ctrl + or Ctrl − (D175): not kept, it still holds until Kitokey quits, and the next Ctrl + or Ctrl − saves it again",
+        2,
+        "the zoom left by Ctrl + or Ctrl − (D175), the speed a meeting is played at (D257): not kept, each still holds until Kitokey quits, and the next change saves it again",
     ),
     ("URL", 5, "no command: an address that does not parse is kept as it was typed"),
     ("audio.play", 1, "no command: its handler is the player's own"),

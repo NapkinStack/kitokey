@@ -68,6 +68,14 @@ pub(crate) struct Opened {
     after_offered: bool,
     /// Its summary did not start by itself, this computer's memory too small for it (D279): the page opens where it says so.
     minutes_held_back: bool,
+    /// Whether its minutes hold another title than the person's, and the person's set aside for theirs (D256).
+    title_offered: bool,
+    title_kept: Option<String>,
+    /// How fast it is played, and the speeds offered (D257).
+    speed: f64,
+    speeds: [f64; 3],
+    /// A wrong result can be told: Kitokey has an address (D269).
+    problem_told: bool,
 }
 
 pub(crate) fn versions(folder: &Path, sections: [&str; 3]) -> Versions {
@@ -249,6 +257,11 @@ fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
         minutes_held_back: shell.settings().after == settings::After::Minutes
             && matches!(meeting::transcript(&folder), Read::Present(transcript) if transcript.complete)
             && held_back(shell, &folder),
+        title_offered: named::offered(&folder),
+        title_kept: named::kept(&titles_file(), &folder),
+        speed: shell.settings().speed,
+        speeds: settings::SPEEDS,
+        problem_told: errors::sending::Address::built().is_some(),
     })
 }
 
@@ -613,17 +626,37 @@ pub(crate) fn meeting_models_chosen(
 #[tauri::command]
 pub(crate) fn title_saved(shell: State<'_, Shell>, name: String, title: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
-    named::write(&folder, &title).map_err(|error| {
-        // A text the page's field never lets through; else the folder.
-        let failure = if error.kind() == std::io::ErrorKind::InvalidInput {
-            Failure::Unexpected
-        } else {
-            Failure::MeetingFile
-        };
-        shell.told(failure, error)
-    })?;
+    named::typed(&titles_file(), &folder, &title).map_err(|error| title_refused(&shell, error))?;
     tracing::info!(given = !named::blank(&title), "shell.title_set");
     Ok(())
+}
+
+/// Where the titles set aside for the minutes' are kept: `titles-kept.json` beside the settings, the shell's own (D256).
+pub(crate) fn titles_file() -> PathBuf {
+    settings::file().map_or_else(|| PathBuf::from("titles-kept.json"), |file| file.with_file_name("titles-kept.json"))
+}
+
+/// The minutes' title in the place of the person's, or theirs taken back (D256): no model is asked, and neither is logged.
+#[tauri::command]
+pub(crate) fn title_suggested(shell: State<'_, Shell>, name: String, back: bool) -> Result<(), Told> {
+    let folder = session_folder(&shell, &name)?;
+    let changed = if back {
+        named::take_back(&titles_file(), &folder)
+    } else {
+        named::suggest(&titles_file(), &folder)
+    };
+    changed.map_err(|error| title_refused(&shell, error))?;
+    tracing::info!(given = back, "shell.title_set");
+    Ok(())
+}
+
+fn title_refused(shell: &Shell, error: std::io::Error) -> Told {
+    // A text the page's field never lets through, a title it does not offer; else the folder.
+    let failure = match error.kind() {
+        std::io::ErrorKind::InvalidInput | std::io::ErrorKind::NotFound => Failure::Unexpected,
+        _ => Failure::MeetingFile,
+    };
+    shell.told(failure, error)
 }
 
 /// Whether a meeting is said confidential, and what had left before it was (D60).

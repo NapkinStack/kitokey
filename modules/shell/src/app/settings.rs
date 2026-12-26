@@ -270,8 +270,9 @@ pub(crate) struct SettingsShown {
     /// Every window's look (D98).
     appearance: Appearance,
     unreadable: Option<Told>,
-    /// The last error seen (D261).
-    report: Option<errors::reports::Report>,
+    /// The last error seen (D261), what became of its report, and the sending (D265).
+    report: Option<errors::reports::Kept>,
+    reports_sending: Option<ReportsSending>,
     /// What is left of the trial, said on a trial licence alone, read anew (D83).
     trial: Option<String>,
     /// This build sells Kitokey itself (D139): beside what is left, « Buy Kitokey » and « Restore Purchases ».
@@ -339,6 +340,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         Ok(settings) => (settings, None),
         Err(why) => (shell.settings(), Some(shell.told(Failure::SettingsLocked(why.refused), why))),
     };
+    let reports_sending = reports_sending(&settings);
     let models = settings::whisper_models(&models_folder(), &settings)
         .into_iter()
         .map(|path| Model {
@@ -412,7 +414,8 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         log: settings.log,
         appearance: settings.appearance,
         unreadable,
-        report: errors::reports::kept().pop(),
+        report: errors::reports::last(),
+        reports_sending,
         trial,
         sells: purchases::sells(),
     })
@@ -455,6 +458,8 @@ pub(crate) struct Change {
     appearance: Option<Appearance>,
     /// The full window's zoom, as Ctrl + and Ctrl − leave it (D175); one they never reach is not kept.
     zoom: Option<f64>,
+    /// How fast a meeting is played (D257); one its player does not offer is not kept.
+    speed: Option<f64>,
     /// The folder every summary is written to too (D109): a path, or empty for none.
     export: Option<String>,
     /// This computer chosen back for one step (D223): its service no longer named, what was agreed to kept.
@@ -550,6 +555,9 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
     if let Some(zoom) = change.zoom.filter(|zoom| (0.2..=10.0).contains(zoom)) {
         settings.zoom = zoom;
     }
+    if let Some(speed) = change.speed.filter(|speed| settings::SPEEDS.contains(speed)) {
+        settings.speed = speed;
+    }
     let spoken = settings.language;
     if let Some(language) = change.language {
         settings.language = match language.trim() {
@@ -642,6 +650,9 @@ pub(crate) fn expire(app: &AppHandle, refused: &mut Option<Refusal>) {
     let said_already = matches!((outcome, *refused), (Err(why), Some(said)) if why == said);
     *refused = outcome.err();
     if !said_already {
+        if let Err(why) = outcome {
+            errors::steps::command(Failure::Trash(why), "");
+        }
         tell(app, &words::audio_trashed(shell.language(), &outcome));
     }
 }
@@ -858,12 +869,10 @@ pub(crate) fn judged(address: &str, name: &str) -> Judged {
     let Ok(output) = child.wait_with_output() else {
         return Judged::Failed("kitokey-send could not be waited for".into());
     };
+    let answer = String::from_utf8_lossy(&output.stdout);
+    answer.lines().for_each(|line| watch.says(line));
     let said = watch.read(&output.stderr, output.status);
-    let last = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .last()
-        .unwrap_or_default()
-        .to_string();
+    let last = answer.lines().last().unwrap_or_default().to_string();
     let event: serde_json::Value = serde_json::from_str(&last).unwrap_or_default();
     match (event["event"].as_str(), event["code"].as_str()) {
         (Some("checked"), _) if output.status.success() => Judged::Checked,

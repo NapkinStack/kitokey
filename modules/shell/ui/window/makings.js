@@ -505,6 +505,7 @@ function paintMakings() {
   paintModel();
   paintOffered();
   paintVoicesCard();
+  paintTitle();
   for (const chip_ of document.querySelectorAll(".chip.making")) {
     // The minutes' state first; else the transcript's, which comes before them. Stopped: no chip.
     const chipped = (state) => (state?.kind === "stopped" ? null : state);
@@ -540,12 +541,16 @@ function paintMakings() {
     if (chip_.parentElement?.classList.contains("marks")) chip_.closest(".session").querySelector(".holds")?.append(chip_);
     // Minutes kept, a redo of them failed (#772): said as the redo's failure, never as none made.
     const kept = chip_.dataset.first === "false";
-    chip_.textContent = minutes
+    const said = minutes
       ? { making: words.chip_making, waiting: words.chip_waiting, engine: words.chip_waiting, awaiting: words.chip_awaiting, failed: kept ? words.chip_redo_failed : words.chip_failed }[state.kind]
       : { making: words.chip_transcribing, waiting: words.chip_waiting, model: words.chip_waiting, failed: words.chip_transcript_failed }[state.kind];
     chip_.classList.toggle("failed", state.kind === "failed");
     // Being made, its role's colour; failed, the warning's and its triangle (D159).
-    stateChip(chip_, state.kind === "failed" ? icon("triangle-alert") : null);
+    // Its words written only when they change, its glyph with them (`relabel`).
+    if (chip_.textContent !== said) {
+      chip_.textContent = said;
+      stateChip(chip_, state.kind === "failed" ? icon("triangle-alert") : null);
+    }
   }
   const minutes = document.getElementById("minutes-state");
   if (minutes) {
@@ -554,9 +559,9 @@ function paintMakings() {
   // The summary not written to the export folder, or a confidential meeting's never (D109, D60).
   const exported = document.getElementById("export-said");
   if (exported) {
-    const failed = makings?.not_exported.includes(exported.dataset.name);
+    const late = makings?.not_exported[exported.dataset.name];
     const kept = makings?.export && exported.dataset.confidential === "true";
-    const text = failed ? words.export_failed : kept ? words.export_confidential : "";
+    const text = late !== undefined ? (late ? words.export_too_long : words.export_failed) : kept ? words.export_confidential : "";
     if (exported.textContent !== text) exported.textContent = text;
     exported.hidden = text === "";
   }

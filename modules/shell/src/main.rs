@@ -154,8 +154,8 @@ struct Shell {
     /// that a later failure never shows an earlier one's cause (D29); and the model, when it was the
     /// meeting's own (D91): its gesture is then in *Refaire…*, not in Settings.
     minutes_failed: Mutex<HashMap<PathBuf, MinutesFailed>>,
-    /// The meetings whose summary could not be written to the export folder, and why (D109).
-    not_exported: Mutex<HashMap<PathBuf, String>>,
+    /// The meetings whose summary could not be written to the export folder (D109), and whether it took too long (#1884).
+    not_exported: Mutex<HashMap<PathBuf, bool>>,
     /// The loopback server the opened meeting is played from, started with the first (D26).
     served: Mutex<Option<player::Served>>,
     /// How many times each meeting's minutes were written since the start: a page drawn with
@@ -322,6 +322,7 @@ impl Shell {
     /// nothing of a meeting, no key and no path (`tests/log.rs`).
     fn told(&self, failure: Failure, detail: impl std::fmt::Display) -> Told {
         let detail = log::command_failed(&failure, &detail.to_string(), settings::file().as_deref());
+        errors::steps::command(failure, &detail);
         self.said(failure, &detail)
     }
 
@@ -395,7 +396,7 @@ fn main() {
             tracing::info!(file = name, "shell.leftover_removed");
         }
     }
-    let app = tauri::Builder::default()
+    let app = page_kept(tauri::Builder::default())
         // One Kitokey per session: a second start hands its arguments over and leaves — from
         // the applications' menu (`--window`) its window opens; started again with the session,
         // nothing does (D35, #386). The plugin comes first, as its documentation asks.
@@ -489,6 +490,7 @@ fn main() {
             app::writing::previous_back,
             app::writing::previous_forgotten,
             app::meetings::title_saved,
+            app::meetings::title_suggested,
             app::meetings::confidential_set,
             app::sending::sending_of,
             app::sending::summary_sent,
@@ -517,6 +519,11 @@ fn main() {
             app::meetings::peaks_of,
             app::settings::settings_shown,
             app::settings::settings_saved,
+            app::reports::reports_offered,
+            app::reports::reports_turned,
+            app::reports::report_sent,
+            app::reports::problem_shown,
+            app::reports::problem_told,
             app::windows::text_scale,
             app::settings::minutes_shown,
             app::settings::minutes_saved,
@@ -531,9 +538,12 @@ fn main() {
             app::settings::local_instead,
             app::settings::choose_folder,
             app::settings::shortcut_settings,
-            app::files::page_failed
+            app::files::page_failed,
+            app::page_watch::page_answers
         ])
         .setup(|app| {
+            windows_answer(app.handle());
+            errors::sending::begin();
             // Where the bar was left, on Windows and macOS (D231): its place alone — its size is the
             // bar's, its being shown the user's —, opened again only on a screen present; GNOME chooses.
             #[cfg(not(target_os = "linux"))]
@@ -855,21 +865,6 @@ fn ends_on_sigterm(app: &AppHandle) {
 
 #[cfg(not(unix))]
 fn ends_on_sigterm(_: &AppHandle) {}
-
-/// Minutes asked while others were being written, as they were asked.
-struct Queued {
-    folder: PathBuf,
-    agreed: Option<String>,
-    chosen: Option<(String, String)>,
-    /// Its own token, from the line to its end (D92).
-    cancel: Cancel,
-}
-
-/// Minutes made again with a model, asked before the user agreed to send them.
-struct AskedAgain {
-    choice: (String, String),
-    named: Option<(String, String)>,
-}
 
 /// Seconds since 1970, by the system's clock.
 fn seconds_now() -> i64 {

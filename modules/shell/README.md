@@ -79,6 +79,10 @@ again at each start (`src/folders.rs`), with no dialog and no volume mounted: on
 folder opens at the next one. A path typed opens nothing there: a folder Kitokey cannot write in, on any system, is refused
 before it is saved.
 
+**An export under way** (#1884) is said, « Export en cours… », and the window answers meanwhile. `kitokey-export` has no
+limit of time while it works: it is ended after 60 s without a second of processor time (`errors::frozen::Quiet`), what it had
+begun to write is removed, and the page says that it took too long, not that the folder is to change.
+
 **What the user held under an earlier name** — Wholeheard until D86, Summit until D28 — is carried
 over at the start, before anything is read (`src/migrate.rs`, `keys`, `autostart`), the latest name
 first, each step doing what is left of it so that an interrupted one is done at the next start:
@@ -196,7 +200,7 @@ computer, which sends nothing away. The voices' service is kept so too (D254), u
 chose it is held in memory alone (`voices_own`), as « Sur cet ordinateur » is: nothing leaves unasked after a restart. A service **kept for a meeting** (D250, `src/services_kept.rs`) is set up from its
 *Refaire…* and written in the settings' `meeting_services`, never in place of Settings' own choice, its key in the keyring
 as Settings' are (`meeting_service_kept`). Its address and what leaves are read and accepted first, once for each meeting
-that chooses it, and that agreement is written with the service (`meetings`): `meeting_models_chosen` refuses it otherwise, and
+that chooses it, and that agreement is written with the service (`meetings`), until the meeting is deleted: `meeting_models_chosen` refuses it otherwise, and
 `applied_to` makes no meeting by a service not agreed to for it, whatever its `models.json` names. Nothing is kept of one declined. Settings › Engines list it
 under its step while that step does not use it, and forget it once asked, its key with it unless another choice of that step
 is at the same host (`meeting_service_forgotten`, `ui/window/services-kept.js`). One gone — removed, a service neither set nor kept, another host — gives way to

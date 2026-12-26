@@ -37,10 +37,25 @@ fn a_panics_place_holds_no_folder_of_the_computer_it_was_built_on() {
             "C:\\Users\\marguerite\\.cargo\\registry\\src\\index.crates.io-1949cf8c6b5b557f\\hound-3.5.1\\src\\read.rs:5:2:",
             "hound-3.5.1/src/read.rs:5",
         ),
+        // The packages of Ubuntu and Fedora are built from the crates put beside the code, the standard library from its own.
+        ("/build/marguerite/vendor/hound-3.5.1/src/read.rs:5:2:", "hound-3.5.1/src/read.rs:5"),
+        (
+            "C:\\marguerite\\vendor\\ash-0.38.0+1.3.281\\src\\vk\\a.rs:5:2:",
+            "ash-0.38.0+1.3.281/src/vk/a.rs:5",
+        ),
+        ("/rust/deps/hashbrown-0.17.1/src/raw.rs:5:2:", "hashbrown-0.17.1/src/raw.rs:5"),
+        (
+            "/srv/src/marguerite/vendor/hound-3.5.1/src/read.rs:5:2:",
+            "hound-3.5.1/src/read.rs:5",
+        ),
+        ("/srv/marguerite-1.2/src/step.rs:5:2:", "src/step.rs:5"),
         ("/rustc/b940084d7aa/library/core/src/option.rs:5:2:", "library/core/src/option.rs:5"),
-        ("/srv/marguerite/kitokey/src/step.rs:5:2:", "step.rs:5"),
-        ("C:\\Users\\marguerite\\kitokey\\src\\step.rs:5:2:", "step.rs:5"),
+        ("/srv/marguerite/kitokey/src/step.rs:5:2:", "src/step.rs:5"),
+        ("C:\\Users\\marguerite\\kitokey\\src\\step.rs:5:2:", "src/step.rs:5"),
         ("src\\step.rs:5:2:", "src/step.rs:5"),
+        // A library of ours that another program of its module is built with.
+        ("/src/src/app/online.rs:5:2:", "src/app/online.rs:5"),
+        ("/srv/marguerite/step.rs:5:2:", "step.rs:5"),
     ] {
         let seen = seen(&format!("thread 'main' panicked at {place}\nx"), End::Code(101)).unwrap();
         assert_eq!(seen.place.as_deref(), Some(kept), "{place}");

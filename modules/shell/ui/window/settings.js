@@ -31,16 +31,18 @@ function showSettings(shown, minutes, words, engines = null) {
   const page = document.getElementById("settings");
   const locked = shown.unreadable !== null;
   // Saved or not, the page is drawn again from what the shell holds; a failure stays said.
-  const save = async (change) => {
+  const saved = async (asked) => {
     let failed = null;
     try {
-      await settingsSaved(() => window.__TAURI__.core.invoke("settings_saved", { change }));
+      await settingsSaved(asked);
     } catch (why) {
       failed = fill(words.not_saved, why);
     }
     notSaved = failed;
     await refresh();
+    return failed === null;
   };
+  const save = (change) => saved(() => window.__TAURI__.core.invoke("settings_saved", { change }));
   // The page's name, as the board heads every page (D151, the UX audit's m7).
   const top = element("div", "page-top");
   top.append(element("h1", "", words.settings));
@@ -384,7 +386,7 @@ function showSettings(shown, minutes, words, engines = null) {
       serviceSaid.textContent = fill(words.service_agree_first, hostOf(provider) || "—");
       return box.focus();
     }
-    const saved = await (awaiting ? redoKeeps(words, awaiting, provider, model, key)
+    const saved = await serviceSaved((awaiting ? redoKeeps(words, awaiting, provider, model, key)
       : invoke("transcription_saved", { provider, model, key: key || null, agreed: box.checked })).then((notKept) => {
       if (notKept === undefined) return null;
       // Another service hears, its key kept or not: the one withdrawn is said no more (#1802).
@@ -394,7 +396,7 @@ function showSettings(shown, minutes, words, engines = null) {
       keyed.forget(keyId);
       delete guided.transcription.chosen.typed;
       return "";
-    }, (why) => fill(words.not_saved, why));
+    }, (why) => fill(words.not_saved, why)));
     // A Tester still asking stays: its answer comes after this, the button its own.
     serviceAnswer ??= { said: "", asking: false };
     serviceAnswer.said = serviceSaid.textContent = saved ?? "";
@@ -420,6 +422,7 @@ function showSettings(shown, minutes, words, engines = null) {
       return JSON.stringify([transcription_provider, transcription_model]);
     };
     try {
+      await serviceKept();
       const asked = await asking();
       let answer;
       try {
@@ -968,7 +971,7 @@ function showSettings(shown, minutes, words, engines = null) {
       ["listening", listeningName, engineBlocks],
       ["after", afterName, [after, formatsSection(words, locked)]],
       ["sharing", sharingName, card(sharingName, sending, underTyping(exporting))],
-      ["storage", storageName, [card(words.storage_title, underTyping(where), underTyping(keep)), reportsCard(shown.report, words)]],
+      ["storage", storageName, [card(words.storage_title, underTyping(where), underTyping(keep)), reportsCard(shown, words, saved)]],
       ["general", generalName, more],
     ],
     settingsTab(),
