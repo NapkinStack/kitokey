@@ -363,6 +363,13 @@ def voices_told_again(now: dt.datetime) -> None:
               asked == "told" and sent and place == "online" and (got[0] or {}).get("online") == got[1], [asked, runs(), place, got])
         keys(browser, Keys.ESCAPE)
         redo_closed(browser)
+        # Asked straight of the shell for a meeting that never accepted its warning.
+        written, ran = window.file.read_text(), runs()
+        refused = browser.execute_async_script(
+            "const done = arguments[2]; window.__TAURI__.core.invoke('voices_given', {name: arguments[0], hint: 2, here: false, kept: arguments[1], agreed: false})"
+            ".then(() => done('told'), () => done('refused'))", told, its)
+        check("a kept service whose warning this meeting never accepted is refused: nothing sent, nothing written for it in Settings",
+              refused == "refused" and window.file.read_text() == written and told not in written and runs() == ran, [refused, window.file.read_text(), runs()])
         browser.execute_script("window.__TAURI__.core.invoke('settings_saved', {change: {voices: false}})")
         wait_for(browser, lambda b: "voices = false" in window.file.read_text(), 5)
         page(browser, told)
