@@ -105,8 +105,8 @@ pub(crate) fn page_watched(window: &tauri::WebviewWindow) {
 /// the place of one whose browser is gone, as its documentation asks. The others start again by themselves.
 #[cfg(windows)]
 pub(crate) fn page_watched(window: &tauri::WebviewWindow) {
+    use ::windows::core::Interface as _;
     use webview2_com::{Microsoft::Web::WebView2::Win32::*, ProcessFailedEventHandler};
-    use windows::core::Interface as _;
     let (app, label) = (window.app_handle().clone(), window.label().to_string());
     let _ = window.with_webview(move |page| {
         let failed = ProcessFailedEventHandler::create(Box::new(move |page, failure| {
