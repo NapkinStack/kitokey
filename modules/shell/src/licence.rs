@@ -22,7 +22,7 @@ pub enum Licence {
     NotBought,
     /// The Store answers a licence that is not active.
     Inactive,
-    /// Not installed from the Store: the zip, a package signed for a run, Linux, macOS.
+    /// Not installed from the Store: the zip, a package signed for a run, Linux.
     NotFromStore,
 }
 
@@ -31,12 +31,13 @@ pub enum Licence {
 ///
 /// With `KITOKEY_LICENCE` naming a file, in a build for trying Kitokey only, the file's word
 /// stands in for it — `bought`, `trial`, `trial since <seconds>`, `not bought`, `inactive` or `none`,
-/// anything else not read —: the window's end-to-end scenario holds the gate on Linux. A build made
+/// anything else not read; the lines after it stand in for the Mac's store (`purchases`) —: the window's end-to-end scenario holds the gate on Linux. A build made
 /// for release has no such reading.
 ///
 /// On Windows, the Store's own answer (`StoreContext.GetAppLicenseAsync`): a process Windows did
 /// not start from a package — the zip — is not from the Store, asked nothing; a package answers
-/// what the Store says of it. Elsewhere, not from the Store.
+/// what the Store says of it. On the Mac, what the Apple Account owns of Kitokey (`purchases::owned`); a build that is
+/// not the Mac App Store's is not read, and records. Elsewhere, not from the Store.
 pub fn read(owner: Owner) -> Result<Licence, String> {
     #[cfg(debug_assertions)]
     if let Some(file) = std::env::var_os("KITOKEY_LICENCE") {
@@ -44,7 +45,12 @@ pub fn read(owner: Owner) -> Result<Licence, String> {
     }
     #[cfg(windows)]
     return store::licence(owner);
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let _ = owner;
+        crate::purchases::owned()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = owner;
         Ok(Licence::NotFromStore)
@@ -111,6 +117,12 @@ pub fn page(id: &str) -> String {
 #[cfg(debug_assertions)]
 fn stand_in(file: &Path) -> Result<Licence, String> {
     let said = std::fs::read_to_string(file).map_err(|error| error.to_string())?;
+    named(said.lines().next().unwrap_or_default())
+}
+
+/// The licence a word of the stand-in names.
+#[cfg(debug_assertions)]
+pub(crate) fn named(said: &str) -> Result<Licence, String> {
     let said = said.trim();
     if let Some(since) = said.strip_prefix("trial since ").and_then(|since| since.parse().ok()) {
         return Ok(Licence::TrialSince(since));

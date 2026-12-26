@@ -61,6 +61,7 @@ from e2e.sound import heard_checked, sound_checked
 from e2e.steps_row import steps_no_longer_matching
 from e2e.store import store_shots_mac, store_shots_microsoft
 from e2e.transcript import agreement_kept_drawn_again, corrections_gated, lines_play_from_their_time, marks_coloured, transcript_corrected, word_after_a_gap, words_folded
+from e2e.mac_store import store_sold
 from e2e.trial import trial_left, trial_over
 from e2e.voices import speakers_by_line, speakers_named, voices_number_asked, voices_on_the_lines
 from e2e.voices_files import voices_files_asked
@@ -263,6 +264,7 @@ def main() -> int:
     meeting_renamed(now)
     trial_over(now)
     trial_left(now)
+    store_sold(now)
     zoomed_with_keys(now)
     return 1 if FAILED else 0
 

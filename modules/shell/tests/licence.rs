@@ -171,13 +171,22 @@ fn says(file: &Path, word: &str) -> Result<Licence, String> {
     licence::read(None)
 }
 
+/// What a build from the source answers: not from the Store, or on the Mac a store that cannot be read, which records.
+fn unsold(read: Result<Licence, String>) -> bool {
+    if cfg!(target_os = "macos") {
+        read.is_err()
+    } else {
+        read == Ok(Licence::NotFromStore)
+    }
+}
+
 /// The one test that names the stand-in in the environment: tests run side by side, and the
 /// environment is the process's.
 #[test]
 fn the_stand_in_is_read_anew_at_each_start_and_by_a_build_for_the_tests_alone() {
     // SAFETY: no other test of this file reads or writes the environment.
     unsafe { std::env::remove_var("KITOKEY_LICENCE") };
-    assert_eq!(licence::read(None), Ok(Licence::NotFromStore));
+    assert!(unsold(licence::read(None)));
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("licence");
     // SAFETY: as above.
@@ -198,7 +207,7 @@ fn the_stand_in_is_read_anew_at_each_start_and_by_a_build_for_the_tests_alone() 
     } else {
         // A build made for release never reads it: `cargo test --release --test licence`.
         for word in ["trial", "bought", "inactive", "not bought", "trial since 0", "unread"] {
-            assert_eq!(says(&file, word), Ok(Licence::NotFromStore), "{word}");
+            assert!(unsold(says(&file, word)), "{word}");
         }
     }
 }

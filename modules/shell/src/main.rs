@@ -51,6 +51,7 @@ use kitokey_shell::{
     model::{self, Published},
     named, names, player,
     providers::{self, OnlineOffered},
+    purchases::{self, Answer, Product},
     recording::{self, Recording, Said, Source},
     registry, search, sending, services_kept,
     sessions::{self, Listed},
@@ -233,6 +234,8 @@ struct Shell {
     voices_failed: Mutex<Option<String>>,
     /// A recording was refused, the trial over: the window says why until one starts (D83).
     refused: Mutex<bool>,
+    /// Neither tried nor bought on the Mac App Store: the window shows what the trial is, until chosen or left (D139).
+    offered: Mutex<bool>,
     /// A licence that could not be read was said in the log: once (D83).
     licence_unread: Mutex<bool>,
     /// « Vérifier le son » (D88): capture listening while the panel shows (`sound_check::Slot`).
@@ -304,7 +307,9 @@ impl Shell {
     /// during a recording (D83) —, kept for the window to say.
     fn refuses(&self, licence: &Result<Licence, String>, sessions: &Path) -> bool {
         let refused = licence::refused(licence, sessions, seconds_now());
-        *self.refused.lock().unwrap() = refused;
+        let offered = *licence == Ok(Licence::NotBought);
+        *self.refused.lock().unwrap() = refused && !offered;
+        *self.offered.lock().unwrap() = offered;
         refused
     }
 
@@ -453,6 +458,9 @@ fn main() {
             app::minutes::makings,
             app::recording::record,
             app::listing::buy,
+            app::selling::store_price,
+            app::selling::store_asked,
+            app::selling::offer_later,
             app::recording::recording_now,
             app::windows::small_window,
             app::windows::bar_fit,
@@ -712,6 +720,7 @@ fn main() {
                 llm_failed: Mutex::new(None),
                 voices_failed: Mutex::new(None),
                 refused: Mutex::new(false),
+                offered: Mutex::new(false),
                 licence_unread: Mutex::new(false),
                 sound_check: Mutex::default(),
                 holders: Mutex::default(),
@@ -732,6 +741,9 @@ fn main() {
                 .map_or_else(|_| "unread".to_string(), |licence| format!("{licence:?}"));
             let refused = licence::refused(&licence, &sessions, seconds_now());
             tracing::info!(licence = %answer, refused, "shell.licence_read");
+            // The Mac App Store's download opens on its trial's page, said before it starts (PDR-0010).
+            *shell.offered.lock().unwrap() = licence == Ok(Licence::NotBought);
+            store_changes(app.handle());
             if let Err(why) = read {
                 // The sentence of `settings.rs` to the log, by the file's name; the user is told which
                 // setting and what to do (#783).

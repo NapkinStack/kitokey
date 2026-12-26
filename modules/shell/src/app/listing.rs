@@ -36,6 +36,10 @@ pub(crate) struct Listing {
     settings_kept: bool,
     /// The last start refused, the trial over (D83).
     refused: bool,
+    /// The page before the Mac's trial is to be shown (D139).
+    offered: bool,
+    /// This build sells Kitokey itself, by the Mac App Store: « Restore Purchases » beside « Buy Kitokey » (D139).
+    sells: bool,
 }
 
 /// A meeting's small relief, kept until its transcript changes: the list is drawn each time the
@@ -154,6 +158,8 @@ pub(crate) async fn listed(app: AppHandle) -> Result<Listing, Told> {
                 sessions::unreadable(&folder, folder == settings::Settings::default().sessions)
             },
             refused: *shell.refused.lock().unwrap(),
+            offered: *shell.offered.lock().unwrap(),
+            sells: purchases::sells(),
             settings_unread,
             settings_kept: settings_unread && *shell.settings_read.lock().unwrap(),
         }
@@ -172,6 +178,8 @@ pub(crate) struct Header {
     shortcut: Option<String>,
     /// The last start refused, the trial over (D83).
     refused: bool,
+    /// The page before the Mac's trial is to be shown (D139).
+    offered: bool,
     /// Every window's look (D98): asked by each window as it asks the rest, so that one chosen in
     /// Settings reaches the bar too.
     appearance: Appearance,
@@ -198,6 +206,7 @@ pub(crate) fn header(shell: State<'_, Shell>) -> Header {
         stopping: *shell.stopping.lock().unwrap(),
         shortcut: shell.shortcut.lock().unwrap().clone(),
         refused: *shell.refused.lock().unwrap(),
+        offered: *shell.offered.lock().unwrap(),
         appearance: shell.settings().appearance,
         last: last.map(|(folder, ended)| Last {
             name: named(&folder),

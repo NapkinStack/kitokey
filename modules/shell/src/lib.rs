@@ -47,6 +47,7 @@ pub mod notices;
 pub mod peaks;
 pub mod player;
 pub mod providers;
+pub mod purchases;
 pub mod recording;
 pub mod registry;
 pub mod search;
