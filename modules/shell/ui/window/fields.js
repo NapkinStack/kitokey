@@ -49,9 +49,16 @@ function nameField(heading_, button, session, words, typed, refused = "", focuse
     field.replaceWith(button);
     heading_.style.flex = heading_.style.minHeight = "";
   };
-  const keep = async () => {
+  // By Enter the focus goes back to the name with it, before the page is read again (`refresh` keeps it); gone elsewhere
+  // meanwhile, it stays there.
+  const back = () => {
+    const here = [field, document.body].includes(document.activeElement);
+    leave();
+    if (here) document.getElementById("rename")?.focus();
+  };
+  const keep = async (gone = leave) => {
     if (done) return;
-    if (field.value.trim() === (session.title ?? "")) return leave();
+    if (field.value.trim() === (session.title ?? "")) return gone();
     done = true;
     // Being saved, no longer being typed: a reading of the page meanwhile does not open it again.
     field.dataset.saving = "";
@@ -63,7 +70,7 @@ function nameField(heading_, button, session, words, typed, refused = "", focuse
       button.textContent = field.value.trim() || heading(session, words);
       // Named by the user: Kitokey's guess no longer names it, its mark goes with it (D127).
       if (field.value.trim()) heading_.parentElement?.querySelector(".on .guessed")?.remove();
-      leave();
+      gone();
       await refresh();
     } catch (why) {
       done = false;
@@ -79,7 +86,7 @@ function nameField(heading_, button, session, words, typed, refused = "", focuse
   field.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      keep().then(() => document.getElementById("rename")?.focus());
+      keep(back);
     } else if (event.key === "Escape") {
       event.preventDefault();
       leave();

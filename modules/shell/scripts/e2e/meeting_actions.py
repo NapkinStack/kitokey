@@ -392,11 +392,17 @@ def renaming(now: dt.datetime) -> None:
         left = wait_for(browser, lambda b: not b.find_elements(By.ID, "naming"), 5) and browser.execute_script(placed)
         check("a title Kitokey's or the minutes': the field opened and left, the header the same height and the page under it unmoved",
               rest[2] is False and typing[2] is True and rest[:2] == typing[:2] == left[:2], [rest, typing, left])
+        # The page's reading after a save held until it is let go: the focus is not to wait for it.
+        browser.execute_script("const read = refresh; refresh = (...asked) => new Promise((go) => (window.letRead = go))"
+                               ".then(() => { refresh = read; return read(...asked); })")
+        focused = lambda b: b.execute_script("return document.activeElement.id || document.activeElement.tagName")
         name(browser, "Point budget Q4", Keys.ENTER)
         check("Enter: the page shows it at once", wait_for(browser, lambda b: head(b) == "Point budget Q4", 5), head(browser))
+        check("the focus is back on the heading, the page not read again yet", focused(browser) == "rename", focused(browser))
+        browser.execute_script("letRead()")
         check("the list too", wait_for(browser, lambda b: row(b, with_minutes) == "Point budget Q4", 5), row(browser, with_minutes))
         check("kept as one line in title.txt", given.read_text() == "Point budget Q4\n", given.read_text())
-        check("the focus is back on the heading", browser.execute_script("return document.activeElement.id") == "rename")
+        check("read again, the focus is still on the heading", focused(browser) == "rename", focused(browser))
         check("the folder keeps its name", with_minutes.is_dir() and (with_minutes / "session.json").is_file())
         name(browser, "Autre chose", Keys.ESCAPE)
         check("Escape: as it was", wait_for(browser, lambda b: head(b) == "Point budget Q4", 5) and given.read_text() == "Point budget Q4\n", head(browser))
@@ -439,6 +445,17 @@ def renaming(now: dt.datetime) -> None:
         wait_for(browser, lambda b: head(b) == "Lent", 5)
         check("a page read during a save: no field left open after it", not browser.find_elements(By.ID, "naming"))
         browser.execute_script("window.restore()")
+        name(browser, "Point budget Q4", Keys.ENTER)
+        wait_for(browser, lambda b: head(b) == "Point budget Q4", 5)
+        # Gone elsewhere while the save is on its way, the focus stays where the person put it.
+        browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'title_saved' ? new Promise((go) => (window.letSave = go)).then(() => real.invoke(asked, ...rest)) : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
+        opened(browser)
+        typed(browser, "Ailleurs" + Keys.ENTER)
+        browser.execute_script("document.getElementById('find').focus()")
+        away = focused(browser)
+        browser.execute_script("window.restore(); letSave()")
+        check("the focus put elsewhere during a save stays there once saved and read again",
+              away == "find" and wait_for(browser, lambda b: row(b, with_minutes) == "Ailleurs", 5) and focused(browser) == "find", [away, focused(browser)])
         name(browser, "Point budget Q4", Keys.ENTER)
         wait_for(browser, lambda b: head(b) == "Point budget Q4", 5)
         # Made again: it stays. Emptied: the minutes' title.

@@ -76,11 +76,12 @@ function redoWarned(words, step, address, confirm) {
 
 // Settings' form saved for the meeting that awaits it (`awaiting`), its warning first: why its key was not kept, null once
 // it was, undefined when the warning is declined — nothing is kept then. No address or no model: the shell says so.
-async function redoKeeps(words, { name, step }, provider, model, key) {
+// `warned`: the step's own warning, when it has one (the voices).
+async function redoKeeps(words, { name, step }, provider, model, key, warned = (address) => redoWarned(words, step, address, words.voices_warn_accept)) {
   const address = provider.trim();
   const host = keyHost(address);
   const agreed = host !== address && model.trim() !== "" && !isHere(host);
-  if (agreed && !(await redoWarned(words, step, address, words.voices_warn_accept))) return undefined;
+  if (agreed && !(await warned(address))) return undefined;
   return settingsSaved(() => window.__TAURI__.core.invoke("meeting_service_kept", { name, step, provider, model, key: key || null, agreed }));
 }
 
@@ -108,7 +109,7 @@ function redoArrived() {
   if (!redoAwaits.saved) return document.getElementById(`${redoAwaits.step}-service`)?.focus();
   const { name, step } = redoAwaits;
   redoAwaits = null;
-  const again = document.getElementById(step === "minutes" ? "minutes-redo" : "transcript-redo");
+  const again = document.getElementById({ minutes: "minutes-redo", transcription: "transcript-redo", voices: "voices-redo" }[step]);
   if (!again || document.getElementById("meeting").dataset.name !== name) return;
   again.focus();
   redoAdded = true;

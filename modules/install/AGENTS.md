@@ -72,7 +72,8 @@
 - The Mac's app is signed ad hoc after everything is in it: a file added to the bundle after
   `codesign` breaks its seal, and macOS says a downloaded app so changed is *damaged*.
 - A package's writes under `AppData` go to its own data and go with it; a test outside the package reads
-  them at `%LOCALAPPDATA%\Packages\<family>\LocalCache`, never at `%APPDATA%`.
+  them at `%LOCALAPPDATA%\Packages\<family>\LocalCache`, never at `%APPDATA%` — unless the folder was already in the
+  real `AppData`: the package then writes there, and `windows/trial.ps1` refuses to start.
 - A program the shell starts and a recipe does not lay → its package is refused (`scripts/programs.py`, D245): add it
   to every recipe (`kitokey.spec`, `deb/`, `ppa/debian/rules`, `mac/build.sh`, `windows/`), never to the script's lists.
 - A module that fetches more than crates → its `scripts/fetch.sh`, which the source packages run before they are

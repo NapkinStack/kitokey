@@ -33,6 +33,9 @@ per user and per package and removes with it
 read 2026-10-30). `windows/trial.ps1` holds both on GitHub's Windows runner, at every run of
 `.github/workflows/windows-app.yml`.
 
+**One exception, seen on that runner on 2026-12-26**: where `%LOCALAPPDATA%\Kitokey` or `%APPDATA%\kitokey` already
+exists, left by the zip's Kitokey, the package writes in it, and it stays when the package is removed.
+
 ## What stands between the package and a submission
 
 The Windows App Certification Kit, run on the package at every run of `windows-app.yml` (D77; its
