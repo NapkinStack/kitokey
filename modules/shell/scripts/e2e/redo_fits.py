@@ -103,6 +103,9 @@ def redo_says_what_fits(now: dt.datetime) -> None:
         check("too large, its button pressed all the same: written, the same said meanwhile, nothing else offered",
               got == [[too_large, use], [too_large, None], False, True], got)
         opened(browser, long)
+        said(browser, page)
+        # Painted once more, what is being made read again: an empty button does not come back.
+        browser.execute_script("return readMakings().then(() => null)")
         got = said(browser, page)
         check("no engine of this computer fits: a service said, no button",
               got == [f"{too_large} Aucun moteur de cet ordinateur ne convient. Un service en ligne peut rédiger ce compte rendu.", None], got)
