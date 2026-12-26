@@ -23,9 +23,10 @@ static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 /// What the program played here does with each WAV once it has begun, `$wav` and `$flac` its files.
 const KEEPS: &str = r#"mv "$wav" "$flac""#;
-/// It works until it is told to stop, then leaves the track as it was, as the contract says; told once, it keeps the next time.
+/// It works until it is told to stop, then leaves the track as it was, as the contract says; told once, it keeps the next
+/// time. Never told, it fails after eight seconds: a test that waits for its end fails, and does not hang.
 const LONG: &str = r#"if [ -e "$2/../stopped-once" ]; then mv "$wav" "$flac"; else
-  : > "$flac.part"; read line; echo "told $line" >> "$2/../ran"; rm "$flac.part"; : > "$2/../stopped-once"; exit 0; fi"#;
+  : > "$flac.part"; (sleep 8; kill $$) > /dev/null 2>&1 & end=$!; read line; kill $end; echo "told $line" >> "$2/../ran"; rm "$flac.part"; : > "$2/../stopped-once"; exit 0; fi"#;
 
 struct Tried {
     _one: MutexGuard<'static, ()>,
@@ -168,7 +169,9 @@ fn nothing_is_started_where_no_track_is_left() {
 #[test]
 fn a_track_it_could_not_keep_is_not_tried_again_and_again() {
     // Its FLAC could not be made: it ends well, the WAV there. Then it fails, then it is not there.
-    for does in [":", "exit 1"] {
+    // Started a third time, it takes the WAV away: tried again and again, this test ends all the same.
+    let third = r#"[ "$(wc -l < "$2/../ran")" -lt 3 ] || rm "$wav""#;
+    for does in [third, "exit 1"] {
         let tried = Tried::new(does);
         tried.meeting("a", "v3", true, &["local.wav"]);
         tried.take_up();
@@ -202,6 +205,19 @@ fn whoever_deletes_the_audio_waits_for_its_end_and_nothing_comes_back() {
         assert_eq!(during, 2, "started again while the audio was being deleted");
     });
     assert_eq!(holds(&folder, FILES), [false; 3], "a file came back");
+}
+
+#[test]
+fn the_audio_deleted_the_tracks_of_the_others_are_kept_undisturbed() {
+    // It works for a second, listening for an order meanwhile.
+    let tried = Tried::new(
+        r#"exec 3<&0; (read line <&3; echo "told $line" >> "$2/../ran") > /dev/null 2>&1 & hears=$!; sleep 1; kill $hears; mv "$wav" "$flac""#,
+    );
+    let folder = tried.meeting("a", "v3", true, &["local.wav"]);
+    drop(tried.keeping.held());
+    tried.take_up();
+    assert_eq!(tried.ran(), ["keep <sessions>"], "still giving way to a deletion that is over");
+    assert_eq!(holds(&folder, FILES), [false, true, false]);
 }
 
 #[test]
