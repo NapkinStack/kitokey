@@ -771,6 +771,14 @@ for page in pages:
     except ValueError:
         refused = True
     check(f"a folder missing from {page}'s French half is refused", refused)
+# How to delete each: the steps under support.md's own heading, which privacy.md sends to.
+for heading, steps, link in (
+        ("### How do I remove Kitokey from Windows?", ("**Windows + R**", "go up one folder and delete it"), "(support.md#how-do-i-remove-kitokey-from-windows)"),
+        ("### Comment retirer Kitokey de Windows ?", ("**Windows + R**", "remontez d'un dossier et supprimez-le"), "(support.md#comment-retirer-kitokey-de-windows-)")):
+    told = " ".join(pages["support.md"].partition(heading)[2].partition("\n### ")[0].split())
+    check(f"« {heading[4:]} » says how to delete each folder, and privacy.md sends there",
+          isinstance(folders, list) and all(f"`{folder}`" in told for folder in folders) and all(step in told for step in steps)
+          and link in pages["privacy.md"], told)
 # The certification kit's report (D77): written on Windows by appcert.exe, read here from a report it wrote.
 import appcert
 said = appcert.said(os.path.join(os.path.dirname(mac), "tests", "appcert-report.xml"))
