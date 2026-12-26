@@ -1,0 +1,112 @@
+"""The window's e2e: what a summary asks of this computer, said before it starts (D279)."""
+from __future__ import annotations
+import datetime as dt
+import json
+from e2e.look import axe_themed, shot_themed
+from e2e.page import REDO_DIALOG, model_said, press, redo_choose, redo_closed, redo_open
+from e2e.report import check
+from e2e.standins import LESS_MEMORY, LLM_MARKER, LLM_MODEL, SMALLER_MODEL, WORK, own_engine
+from e2e.window import Window, session, wait_for
+
+
+def redo_says_what_fits(now: dt.datetime) -> None:
+    """ES. D279, criterion 2: before this computer writes a summary, the page and Refaire's dialog say that its memory does
+    not hold the meeting with the engine chosen, and offer what fits — in one press, or to download —, a service when
+    nothing does, never for a confidential meeting; and that its processor writes, with a time only once measured."""
+    print("ES. a summary this computer's memory does not hold, or its processor writes: said before it starts (D279)")
+    data = WORK / "data-redo-fits"
+    engine = own_engine(data)
+    models = data / "kitokey" / "models"
+    (models / SMALLER_MODEL).write_bytes(b"GGUF")
+    meetings = WORK / "redo-fits"
+    written, waiting, long, secret = (meetings / f"2026-10-18_{hour}-00" for hour in (12, 13, 14, 15))
+    head = '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+    for meeting, text in ((written, "Bonjour."), (waiting, "Bonjour."), (long, "Bonjour. " * 9000), (secret, "Bonjour. " * 9000)):
+        session(meeting, now - dt.timedelta(hours=2), 3, {"local.wav": 1000})
+        (meeting / "transcript.jsonl").write_text(
+            head + json.dumps({"type": "segment", "speaker": "me", "track": "local", "start": 0.0, "end": 1.0, "text": text})
+            + '\n{"type":"complete","duration":1.0}\n')
+    (written / "minutes.md").write_text("---\ncontract: minutes/v1\nmodel: m\ncontext: null\n---\n\n## A\n\n## B\n\n## C\n")
+    settings = f'after = "nothing"\nreminder = false\nminutes_provider = "{LLM_MARKER}"\nminutes_model = "{LLM_MODEL}"\n'
+    fit = ("const f = document.getElementById(arguments[0]); if (!f || !f.checkVisibility()) return null;"
+           " return [f.querySelector('p').textContent.replace(/\\s+/g, ' ').trim(), f.querySelector('button')?.id ?? null];")
+    page, dialog = "page-minutes-fit", "redo-dialog-fit"
+
+    def opened(browser, meeting) -> None:
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+        wait_for(browser, lambda b: b.execute_script("return document.getElementById('minutes-state')?.dataset.name") == meeting.name, 10)
+
+    def said(browser, where: str) -> list | None:
+        wait_for(browser, lambda b: b.execute_script(fit, where), 10)
+        return browser.execute_script(fit, where)
+
+    with Window(meetings, "fr_FR.UTF-8", settings, env={**engine, "KITOKEY_MEMORY": str(LESS_MEMORY)}) as browser:
+        large, small = model_said(browser, LLM_MODEL), model_said(browser, SMALLER_MODEL)
+        too_large = f"{large} demande plus de mémoire que cet ordinateur n’en a pour cette réunion. Ce peut être très long."
+        opened(browser, written)
+        redo_open(browser, "minutes")
+        got = said(browser, dialog)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"redo-fits-dialog-{theme}", theme)
+        check("Refaire, an engine this memory does not hold: said before it starts, what fits one press away", got == [too_large, f"{dialog}-use"], got)
+        broken = {theme: axe_themed(browser, theme) for theme in ("light", "dark")}
+        check("the dialog with it: no accessibility violation, light and dark (axe-core)", not any(broken.values()), broken)
+        press(browser, f"{dialog}-use")
+        shown = browser.execute_script(REDO_DIALOG) or {}
+        focus = browser.execute_script("return document.activeElement?.id")
+        check("what fits pressed: that engine on the card, nothing more said, the focus on the card's change",
+              shown.get("models", {}).get("here") == small and browser.execute_script(fit, dialog) is None and focus == "redo-here-change", [shown.get("models"), focus])
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+        opened(browser, waiting)
+        got = said(browser, page)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"redo-fits-page-{theme}", theme)
+        check("a summary not written yet: the same said beside its button", got == [too_large, f"{page}-use"], got)
+        press(browser, f"{page}-use")
+        kept = lambda: json.loads((waiting / "models.json").read_text()) if (waiting / "models.json").is_file() else {}  # noqa: E731
+        wait_for(browser, lambda b: kept() and b.execute_script(fit, page) is None, 5)
+        check("what fits pressed on the page: kept for the meeting, no more said, nothing written yet",
+              (kept().get("minutes") or {}).get("model") == SMALLER_MODEL and browser.execute_script(fit, page) is None and not (waiting / "minutes.md").exists(), kept())
+        opened(browser, long)
+        got = said(browser, page)
+        check("no engine of this computer fits: a service said, no button",
+              got == [f"{too_large} Aucun moteur de cet ordinateur ne convient. Un service en ligne peut rédiger ce compte rendu.", None], got)
+        browser.execute_script("window.__TAURI__.core.invoke('confidential_set', {name: arguments[0], on: true})", secret.name)
+        wait_for(browser, lambda b: (secret / "confidential").exists(), 5)
+        opened(browser, secret)
+        got = said(browser, page)
+        check("the same, confidential: no service said", got == [too_large, None], got)
+        (models / SMALLER_MODEL).unlink()
+        opened(browser, written)
+        redo_open(browser, "minutes")
+        got = said(browser, dialog)
+        check("what fits not on this computer: named, Settings one press away",
+              got == [f"{too_large} {small} convient. Téléchargez-le dans les Réglages.", f"{dialog}-settings"], got)
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+
+    # Written last on the processor, by a computer that holds the engine; a service chosen first.
+    settings = 'after = "nothing"\nreminder = false\nminutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "qwen3:14b"\n'
+    window = Window(meetings, "en_US.UTF-8", settings, env=engine)
+    beside = window.file.parent
+    (beside / "minutes-ran.json").write_text(json.dumps({"2026-10-17_10-00": {"made": "2026-10-17T10:40:00+02:00", "ran_on": "processor"}}))
+    slower = "This computer writes with its processor, which takes longer."
+    with window as browser:
+        opened(browser, written)
+        shown = redo_open(browser, "minutes") or {}
+        online = browser.execute_script(fit, dialog)
+        redo_choose(browser, "here")
+        got = said(browser, dialog)
+        check("the processor writes: said once this computer is chosen, not for a service, no time while none is measured",
+              shown.get("checked") == "online" and online is None and got == [slower, None], [shown.get("checked"), online, got])
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+    # Two seconds of writing for each second of a three-minute meeting.
+    (beside / "speeds.json").write_text(json.dumps({"minutes": {LLM_MODEL: 2.0}}))
+    with window as browser:
+        opened(browser, written)
+        redo_open(browser, "minutes")
+        redo_choose(browser, "here")
+        got = said(browser, dialog)
+        check("the processor writes, a speed measured here: its time said", got == [f"{slower} Allow about 6 min.", None], got)

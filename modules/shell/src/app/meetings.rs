@@ -392,6 +392,8 @@ pub(crate) struct ModelsOffered {
     minutes_local: bool,
     /// This computer's models for the minutes, as « Changer de modèle » offers them (D225).
     minutes_here: Vec<CardShown>,
+    /// What each takes for this meeting (D279); none for the next recording.
+    minutes_fits: Option<MinutesFits>,
     whisper: Vec<String>,
     apple: bool,
     service: Option<(String, String)>,
@@ -407,6 +409,36 @@ pub(crate) struct ModelsOffered {
     /// What « Auto » is, for each job, whatever is chosen: the engine card says it (D122).
     auto_hearing: engines::Hearing,
     auto_writing: engines::Writing,
+}
+
+/// What is said before this computer writes a meeting's minutes (D279).
+#[derive(serde::Serialize)]
+pub(crate) struct MinutesFits {
+    /// Each model listed or here, by its file.
+    models: HashMap<String, fit::Said>,
+    /// The one that fits where another does not.
+    instead: Option<String>,
+    /// The engine wrote last on the processor.
+    processor: bool,
+}
+
+fn minutes_fits(shell: &Shell, folder: &Path) -> MinutesFits {
+    let listed = &registry::list().places[0].models;
+    let context = llm::context_for(folder, usize::MAX);
+    let speeds = shell.speeds.now();
+    let audio = sessions::length(folder);
+    let said = |model: &str| fit::Said {
+        held: llm::fits(model, context.min(llm::whole(model))) != fit::Fit::TooLarge,
+        minutes: audio
+            .and_then(|audio| speeds.left(&[(Step::Minutes, model, None)], audio))
+            .and_then(speeds::said),
+    };
+    let files = listed.iter().map(|model| model.id.clone()).chain(llm::files(&models_folder()));
+    MinutesFits {
+        models: files.map(|file| (file.clone(), said(&file))).collect(),
+        instead: fit::instead(listed, context, registry::this_computer_memory().unwrap_or(u64::MAX)).map(|model| model.id.clone()),
+        processor: llm::last_ran_on(&minutes_ran_file()).as_deref() == Some(llm::PROCESSOR),
+    }
 }
 
 /// A service kept, whether it is this machine — nothing leaves then —, and whether it was agreed to for this meeting.
@@ -504,6 +536,10 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
             .collect(),
         transcription_provider,
         transcription_model,
+        minutes_fits: match &name {
+            Some(name) => Some(minutes_fits(shell, &session_folder(shell, name)?)),
+            None => None,
+        },
         minutes_here: minutes_cards().remove("here").unwrap_or_default(),
         minutes_local: minutes_provider.as_deref().is_some_and(providers::local),
         minutes_provider,

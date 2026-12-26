@@ -54,3 +54,22 @@ pub fn of(model: &Curated, context: usize, memory: u64) -> Fit {
         Fit::TooLarge
     }
 }
+
+/// What fits in place of a model too large: of `models`, the one asking for the most memory that this computer holds
+/// for `context` tokens, each at its own most; none, nothing of the list does.
+pub fn instead(models: &[Curated], context: usize, memory: u64) -> Option<&Curated> {
+    let holds = |model: &&Curated| {
+        let whole = model.local.as_ref().map(|local| local.context);
+        whole.is_some_and(|whole| of(model, context.min(whole), memory) != Fit::TooLarge)
+    };
+    models.iter().filter(holds).max_by_key(|model| model.memory)
+}
+
+/// What a meeting's page says of a model of this computer before it writes with it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Said {
+    /// Whether this computer's memory holds it for this meeting.
+    pub held: bool,
+    /// The minutes it takes, from the speed measured here; none measured, none.
+    pub minutes: Option<u64>,
+}

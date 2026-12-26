@@ -42,7 +42,7 @@ use kitokey_shell::{
     confidential::{self, Left, What},
     context, correction, dates, desktop, engines,
     errors::{self, Watch},
-    example, exporting, folders, formats, keys,
+    example, exporting, fit, folders, formats, keys,
     licence::{self, Licence},
     llm, log,
     meeting::{self, Read, Transcript},

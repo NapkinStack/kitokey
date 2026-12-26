@@ -698,7 +698,7 @@ const KV_BUFFER: &str = " KV buffer size =";
 
 /// Where an engine ran whose layers were on no graphics device: the transcript's own word (`transcript/v1`, D185),
 /// as `kitokey-transcription` says it too (D203).
-pub(crate) const PROCESSOR: &str = "processor";
+pub const PROCESSOR: &str = "processor";
 
 /// Where the engine runs once it has said `line`, `place` being what it said before: the first graphics device a layer
 /// works on; the processor when they all work there; else as before — silence says no place (#1797).
@@ -921,6 +921,14 @@ pub fn keep_ran(file: &Path, meeting: &str, made: &str, ran_on: &str) -> std::io
         },
     );
     crate::beside::write(file, &all)
+}
+
+/// Where the engine wrote last, on this computer: where it is expected to write next (D279).
+pub fn last_ran_on(file: &Path) -> Option<String> {
+    let all = crate::beside::read::<Ran>(file);
+    all.into_values()
+        .max_by(|one, other| one.made.cmp(&other.made))
+        .map(|last| last.ran_on)
 }
 
 /// Where the engine wrote the minutes made at `made`: only when those are the minutes kept for the

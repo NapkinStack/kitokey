@@ -44,6 +44,7 @@ from e2e.player import cloud_chip_left, player_drawn, player_when_it_plays, ring
 from e2e.pointer import press_on_the_page_left
 from e2e.previous import previous_summary_back, previous_transcript_back, versions_kept, versions_tidied
 from e2e.redo import redo_adds_a_service, redo_changes_the_model, redo_choice_starts_nothing, redo_from_the_bar, redo_offers_the_services_models, redo_says_what_follows, redo_says_what_is_wrong
+from e2e.redo_fits import redo_says_what_fits
 from e2e.redo_service import redo_one_meeting_online
 from e2e.report import FAILED, section, timed
 from e2e.reports import last_report_read
@@ -180,6 +181,7 @@ def main() -> int:
     redo_adds_a_service(now)
     redo_one_meeting_online(now)
     redo_changes_the_model(now)
+    redo_says_what_fits(now)
     models_on_the_page(now)
     unsaved_choice_kept(now)
     key_kept_to_its_host(now)
