@@ -1,0 +1,111 @@
+# Why a screen reader on Linux says nothing of the search's results (D288, 2026-12-26)
+
+```mermaid
+flowchart LR
+    P["Kitokey's page<br/>changes the status"]:::ok --> C["WebKit's core<br/>queues LiveRegionChanged"]:::ok
+    C --> A["WebKitGTK's AT-SPI code<br/>has no case for it"]:::lost
+    A -. nothing sent .-> O["Orca waits for<br/>text-changed:insert"]:::ok
+    S["Kitokey's GTK window<br/>ATK signal « notification »"]:::way -. not tried in Kitokey .-> O
+```
+
+**Legend** — green: does its part · red: where the announcement is lost · blue: a way around, heard from a GTK 3 window of
+the probe, not from Kitokey · dotted: what does not arrive, or is not built.
+
+## Conclusion
+
+**The event is not sent, and it is lost in WebKitGTK**, not in Kitokey's page nor in Orca (#1454). WebKitGTK exposes the status
+with the attributes Orca asks for, then drops the notification of its change. No correction of the page alone was found: every
+usual way to write a live region was tried, and none sends an event.
+
+Every other `role="status"` and `aria-live` of Kitokey on Linux rests on the same code: the toasts, the settings' refusals, a
+download's progress. They were not measured one by one; expect them silent too.
+
+## What was measured
+
+Kitokey at 358f86aa, its real window in the e2e's own GNOME session, nobody in it: WebKitGTK 2.54.5, Orca 51.2, at-spi2-core
+2.62.2, Fedora 45. A listener wrote every AT-SPI event; Orca ran beside it, its speech server made unreachable, and its log
+says what it would have spoken.
+
+| What changes | Event sent | Orca |
+|---|---|---|
+| **As shipped**: `#seeking`, then `#none-found`, hidden then shown, their text already in them | `children-changed:add` alone | silent |
+| Hidden, text set, then shown at once | `children-changed:add` alone | silent |
+| Shown first, its text set 100 ms later | `children-changed:add` for the showing, nothing for the text | silent |
+| Always there and empty, its text set; then replaced; then emptied and set 100 ms later | **none** | silent |
+| The same, visually hidden (`.unseen`), as #1422 tried | **none** | silent |
+| Its text node's data changed; a `span` appended | **none** | silent |
+| `aria-live="polite"` without a role; `role="alert"` | **none** | silent |
+| `document.ariaNotify` | not in this engine | — |
+| Control: a letter typed in the search field | `text-changed:insert` | — |
+| Control: an **editable** status, its text inserted as an edit | `text-changed:insert`, `container-live: polite` | **« V11 dit »** |
+| Control: a GTK 3 window, ATK's `notification` signal | `object:announcement` | **the sentence** |
+
+The attributes read on the shipped `#none-found`: `live: polite`, `container-live: polite`, `container-atomic: true`,
+`container-relevant: additions text`, `xml-roles: status`, and its text « Aucune réunion trouvée. ».
+
+The controls settle two doubts: the listener hears the event when it exists, and Orca speaks it when it comes. An editable
+status is a control, not a correction: it takes the focus from the field and offers the person a text to edit.
+
+This refutes the workaround #1454 proposed: emptying the text, then setting it after a tick, sends nothing.
+
+## Where it is lost, in the source
+
+- WebKit's core, `AXObjectCache.cpp` (2.54): `handleTextChanged` queues the live region, and its timer posts
+  `AXNotification::LiveRegionChanged` on every platform but Apple's, which has its own manager [1].
+- WebKitGTK, `atspi/AXObjectCacheAtspi.cpp`: the switch that turns notifications into AT-SPI events has no case for
+  `LiveRegionChanged` nor for `TextChanged`; both end in `default: break;`. `text-changed:insert` comes only from the hooks of an
+  **edit**. The same on `main`, read on 2026-12-26 [2].
+- Orca 51.2, `live_region_presenter.py`: only `object:text-changed:insert` from a source whose `container-live` is `polite` or
+  `assertive` is presented; `children-changed` is ignored on purpose, to avoid saying a message twice.
+
+Another project reports the same silence on WebKitGTK 2.54.1, nine variants, where Chromium's are announced [3]. No WebKit bug
+for it was found, but Bugzilla refused part of the search: **look again before reporting**.
+
+## The defect, ready to be reported
+
+Whether it is sent, and under which name, is the decider's. To: <https://bugs.webkit.org>, product WebKit, component
+Accessibility.
+
+> **[GTK][WPE] AT-SPI: no event is emitted when an ARIA live region changes, so Orca never announces it**
+>
+> WebKitGTK 2.54.5 (webkit2gtk-4.1), Orca 51.2, at-spi2-core 2.62.2, Fedora 45, Wayland.
+>
+> 1. Start Orca and open a page with `<p id="s" role="status"></p>` and
+>    `<button onclick="s.textContent = 'Saved ' + Date.now()">Save</button>`.
+> 2. Activate the button.
+>
+> Expected: `object:text-changed:insert` from the status, whose `container-live` is `polite`; Orca says « Saved … ».
+> Actual: no AT-SPI event at all, and Orca is silent. The object's attributes are right (`live`, `container-live`,
+> `container-atomic`, `container-relevant`). Same with `aria-live="polite"`, `role="alert"`, an appended child and changed text
+> node data. A region going from `hidden` to shown emits `children-changed:add` alone.
+>
+> Text inserted into a `contenteditable` live region by an edit does emit the event, and Orca announces it.
+>
+> `AXObjectCache::liveRegionChangedNotificationPostTimerFired()` posts `AXNotification::LiveRegionChanged`, but the switch in
+> `AXObjectCacheAtspi.cpp` has no case for it and falls to `default`.
+
+The steps are written from the probe's variants; this very page was not opened on its own.
+
+## What Kitokey can do without waiting
+
+**Recommended: a deliverable of the shell, on Linux alone**, that says the page's status sentences through ATK's `notification`
+signal on its GTK 3 window, once per sentence. The probe's window was heard by Orca this way, and another project reached the
+same proposal [3]. To hold in its criteria: Orca's log says « Recherche… », the number of results and « Aucune réunion
+trouvée. »; nothing is said twice the day WebKitGTK is corrected.
+
+Set aside: an editable status (above), and waiting for WebKitGTK alone, which leaves WCAG 2.2's 4.1.3 (AA) unmet on Linux until
+a version not yet written reaches the distributions.
+
+## What was not verified
+
+- A person hearing it: no sound was made. What Orca would say is read in its log.
+- Other versions of WebKitGTK, Orca or distributions; the pages other than the search.
+- The ATK signal sent from Kitokey's own window.
+
+## Sources
+
+Read on 2026-12-26. Orca was read as installed (51.2-1.fc45).
+
+1. <https://github.com/WebKit/WebKit/blob/webkitglib/2.54/Source/WebCore/accessibility/AXObjectCache.cpp>
+2. <https://github.com/WebKit/WebKit/blob/main/Source/WebCore/accessibility/atspi/AXObjectCacheAtspi.cpp>
+3. <https://github.com/Runic-Artifex/runic-sdk/issues/318>
