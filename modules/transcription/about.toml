@@ -77,6 +77,16 @@ path = "LICENSE"
 license = "ISC"
 checksum = "b50b376e7d24a0598488b730c3034ffcd0b58dd36c0913a24b9903a3cfd04bf7"
 
+# sonora-aec3 is published without the LICENSE its sister crates carry: read from its repository, at the commit it was
+# published from, or the page prints the licence's blank form.
+[sonora-aec3.clarify]
+license = "BSD-3-Clause"
+
+[[sonora-aec3.clarify.git]]
+path = "LICENSE"
+license = "BSD-3-Clause"
+checksum = "d130affc26760004865ad4fb009f8daf7f6d4b1b738f01fb7623e99c1a275a4a"
+
 # libflac-sys builds libFLAC into the voices program, without libogg: its notices are its own LICENSE
 # and Xiph.Org's file, and nothing else of its sources — not their C files, which carry the same
 # notice in comments, nor FLAC's GPL and LGPL texts, for programs and plugins it does not build.
