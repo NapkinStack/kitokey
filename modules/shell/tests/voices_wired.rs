@@ -67,6 +67,16 @@ fn a_number_given_starts_the_voices_step_and_quitting_ends_it() {
     assert_eq!(callers("voices.end()"), ["ends_on_sigterm", "main"]);
 }
 
+/// D255: a search for names stopped before the engine it asks: never one that sees its engine die, and says it failed.
+#[test]
+fn the_search_for_names_ends_before_the_engine_it_asks() {
+    for quits in ["ends_on_sigterm", "main"] {
+        let body = body(quits);
+        let at = |what: &str| body.find(what).unwrap_or_else(|| panic!("no {what} in {quits}"));
+        assert!(at("names.end()") < at("llm.stop_within("), "{quits}");
+    }
+}
+
 /// #1795: nothing of the voices' two files is asked of the network but on the person's click: the first screen's
 /// « Download (x GB) », a meeting's page's button, the sidebar's « Resume » (#1811), and what one of them asked for,
 /// taken up at a start.
@@ -105,14 +115,24 @@ fn trying_again_is_a_gesture_and_telling_them_here_is_not() {
         "{again}"
     );
     let here = body("voices_on_this_computer");
+    assert!(!here.contains("voices_gesture(") && !here.contains("settings"), "{here}");
+    // The one place that keeps it, for the page's button and for the dialog's card (D254).
+    assert_eq!(callers("voices_kept_here("), ["voices_given", "voices_on_this_computer"]);
+    let kept = body("voices_kept_here");
     assert!(
-        here.contains("voices_told_here") && !here.contains("voices_gesture(") && !here.contains("settings"),
-        "{here}"
+        kept.contains("telling::Own::Here") && kept.contains("voices.withdrawn(") && !kept.contains("settings"),
+        "{kept}"
     );
     // Every gesture, and the one place that makes it: for the service agreed to, never one only named.
     assert_eq!(
         callers("voices_gesture("),
-        ["transcript_asked", "voices_again", "voices_as_settings", "voices_given"]
+        [
+            "transcript_asked",
+            "voices_again",
+            "voices_as_settings",
+            "voices_by_kept",
+            "voices_given"
+        ]
     );
     assert_eq!(callers("voices.gesture("), ["voices_gesture"]);
     assert!(body("voices_gesture").contains("telling::agreed(&shell.settings())"));
@@ -126,7 +146,40 @@ fn trying_again_is_a_gesture_and_telling_them_here_is_not() {
     // A transcript made again follows Settings again.
     assert_eq!(
         callers("voices_as_settings("),
-        ["context_redo", "transcript_again", "transcript_redo", "transcript_redo_own"]
+        [
+            "context_redo",
+            "transcript_again",
+            "transcript_redo",
+            "transcript_redo_own",
+            "voices_given"
+        ]
+    );
+}
+
+/// D254: a number given with an engine chosen: this computer, for this meeting alone and with no gesture; Settings' own
+/// service, a gesture for it; none said, as the question's answer, whichever tells them already.
+#[test]
+fn a_number_given_with_an_engine_is_told_by_that_one() {
+    let given = body("voices_given");
+    for arm in [
+        "Some(true) => voices_kept_here(&shell, &folder)",
+        "Some(false) => voices_as_settings(&shell, &folder)",
+        "None => voices_gesture(&shell, &folder)",
+    ] {
+        assert!(given.contains(arm), "{arm}: {given}");
+    }
+    assert!(given.find("match here").unwrap() < given.find(".given(").unwrap(), "{given}");
+    // A service kept for a meeting (D250): refused for a confidential one, or not agreed to, before anything is changed.
+    assert_eq!(callers("voices_by_kept("), ["voices_given"]);
+    let kept = body("voices_by_kept");
+    let at = |part: &str| kept.find(part).unwrap_or_else(|| panic!("{part}: {kept}"));
+    assert!(
+        at("confidential::marked(") < at("if !agreed") && at("if !agreed") < at("services_kept::agree("),
+        "{kept}"
+    );
+    assert!(
+        at("services_kept::agree(") < at("Own::Kept(") && at("Own::Kept(") < at("voices_gesture("),
+        "{kept}"
     );
 }
 
