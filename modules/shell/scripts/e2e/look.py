@@ -259,22 +259,23 @@ for (const f of focusables) {
   const reach = assumed ? 4 : parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
   if (!(reach > 0)) continue;
   // A control its scroll box holds partly out of sight is scrolled in by its focus: its ring is judged there, as the
-  // keyboard's user sees it (D264), the page then put back.
+  // keyboard's user sees it (D264), against its box and against its neighbours, the page then put back.
   const holders = [];
   for (let p = owner.parentElement; p; p = p.parentElement) if (p.scrollHeight > p.clientHeight || p.scrollWidth > p.clientWidth) holders.push([p, p.scrollLeft, p.scrollTop]);
   const own = owner.getBoundingClientRect(), seen = meet(own, clipOf(owner));
-  if (seen.bottom - seen.top < own.height - 0.5 || seen.bottom + reach > clipOf(owner).bottom || seen.top - reach < clipOf(owner).top) owner.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  const brought = seen.bottom - seen.top < own.height - 0.5 || seen.bottom + reach > clipOf(owner).bottom || seen.top - reach < clipOf(owner).top;
+  if (brought) owner.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   const at = owner.getBoundingClientRect(), box = clipOf(owner);
   const cut = at.left - reach < box.left - 0.5 || at.top - reach < box.top - 0.5 || at.right + reach > box.right + 0.5 || at.bottom + reach > box.bottom + 0.5;
-  for (const [p, left, top] of holders) p.scrollTo({ left, top, behavior: 'instant' });
-  const o = owner.getBoundingClientRect();
-  const ring = { left: o.left - reach, top: o.top - reach, right: o.right + reach, bottom: o.bottom + reach };
+  const ring = { left: at.left - reach, top: at.top - reach, right: at.right + reach, bottom: at.bottom + reach };
   if (cut)
     out.clipped.push([name(owner), 'ring ' + px(reach) + ' px cut by its scroll or overflow box']);
-  for (const [b, rb] of boxes) {
+  for (const [b, before] of boxes) {
     if (owner.contains(b) || b.contains(owner) || related(f, b) || layer(b) !== layer(owner)) continue;
-    if (cuts(ring, rb)) out.rings.push([name(owner), name(b), 'ring ' + px(reach) + ' px' + (assumed ? ' (assumed)' : '')]);
+    const rb = brought ? shown(b) : before;
+    if (rb && cuts(ring, rb)) out.rings.push([name(owner), name(b), 'ring ' + px(reach) + ' px' + (assumed ? ' (assumed)' : '')]);
   }
+  for (const [p, left, top] of holders) p.scrollTo({ left, top, behavior: 'instant' });
 }
 if (back && back.focus) back.focus({ preventScroll: true });
 if (!keyed) document.documentElement.removeAttribute('data-keys');
@@ -356,8 +357,9 @@ def layout_audit(browser, name: str) -> None:
           " label, a dialog's rows 12 px apart, sibling cards aligned (D157)", not faults, faults)
 
 
-# Three boxes of a page taller and wider than the window, a button in each: flush in a box that hides what passes it, half
-# out of a box that scrolls both ways, half under the window's foot. Its own layer, so that the page's boxes are not its.
+# Boxes of a page taller and wider than the window, a button in each: flush in a box that hides what passes it, half out of
+# a box that scrolls both ways, another button just under that box, half under the window's foot, and two 2 px apart. What
+# its rings reach is read among its own boxes: the page's lie under it.
 RING_WITNESS = """const w = document.createElement('div'); w.id = 'ring-witness';
 w.style.cssText = 'position:absolute;left:0;top:0;width:calc(100vw + 400px);height:calc(100vh + 400px)';
 const box = (id, style, inner) => { const b = document.createElement('div'); b.style.cssText = 'position:absolute;' + style;
@@ -365,27 +367,33 @@ const box = (id, style, inner) => { const b = document.createElement('div'); b.s
 box('ring-cut', 'left:40px;top:40px;width:60px;height:30px;overflow:hidden', 'left:0;top:0');
 const s = box('ring-scrolled', 'left:200px;top:40px;width:120px;height:80px;overflow:auto', 'left:95px;top:65px');
 const room = document.createElement('div'); room.style.cssText = 'width:400px;height:400px'; s.append(room);
+box('ring-under', 'left:200px;top:124px;width:120px;height:30px', 'left:60px;top:0');
+box('ring-near', 'left:400px;top:40px;width:60px;height:30px', 'left:0;top:0');
+box('ring-beside', 'left:462px;top:40px;width:60px;height:30px', 'left:0;top:0');
 box('ring-foot', 'left:40px;top:calc(100vh - 15px);width:200px;height:200px', 'left:20px;top:0');
 document.body.append(w); s.scrollTo({ left: 5, top: 3, behavior: 'instant' });"""
 
 
 def ring_audit_sees(browser, name: str) -> None:
-    """LAYOUT_AUDIT's own witness (D264): a ring its box really cuts is still flagged; one a scroll box or the window holds
-    partly out of sight is not, and every scroll is put back, the document's too."""
+    """LAYOUT_AUDIT's own witness (D264): a ring its box really cuts is still flagged, as one that reaches a neighbour; one a
+    scroll box or the window holds partly out of sight is not, nor said to reach what is past that box, where it is never
+    drawn; and every scroll is put back, the document's too."""
     scrolls = ("const s = document.getElementById('ring-scrolled').parentElement, d = document.scrollingElement, at = document.getElementById(arguments[0]).getBoundingClientRect();"
                " return [s.scrollLeft, s.scrollTop, d.scrollLeft, d.scrollTop, document.body.scrollLeft, document.body.scrollTop, at.left, at.top]")
     got = {}
     try:
         browser.execute_script(RING_WITNESS)
-        for one in ("ring-cut", "ring-scrolled", "ring-foot"):
+        for one in ("ring-cut", "ring-scrolled", "ring-foot", "ring-near"):
             browser.execute_script("document.getElementById(arguments[0]).focus({ preventScroll: true })", one)
             before = browser.execute_script(scrolls, one)
-            cut = [item for item in browser.execute_script(LAYOUT_AUDIT)["clipped"] if item[0].startswith(f"#{one} ")]
-            got[one] = [len(cut), browser.execute_script(scrolls, one) == before]
+            found = browser.execute_script(LAYOUT_AUDIT)
+            cut = [item for item in found["clipped"] if item[0].startswith(f"#{one} ")]
+            reached = [item for item in found["rings"] if item[0].startswith(f"#{one} ") and item[1].startswith("#ring-")]
+            got[one] = [len(cut), len(reached), browser.execute_script(scrolls, one) == before]
     finally:
         browser.execute_script("document.getElementById('ring-witness')?.remove()")
-    check(f"{name}: the audit of the rings sees one really cut, none that its focus scrolls into sight, and puts each scroll back (D264)",
-          got == {"ring-cut": [1, True], "ring-scrolled": [0, True], "ring-foot": [0, True]}, got)
+    check(f"{name}: the audit of the rings sees one really cut and one on its neighbour, none that its focus scrolls into sight, and puts each scroll back (D264)",
+          got == {"ring-cut": [1, 0, True], "ring-scrolled": [0, 0, True], "ring-foot": [0, 0, True], "ring-near": [0, 1, True]}, got)
 
 
 # D206 (#1236): the primary buttons a view shows — the top modal dialog's when one is open, else the page's outside any
