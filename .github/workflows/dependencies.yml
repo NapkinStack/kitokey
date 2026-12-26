@@ -1,0 +1,40 @@
+name: Dependencies
+
+# D285: the Rust dependencies of every program, held to modules/install/dependencies/deny.toml — a known vulnerability,
+# a version withdrawn or a licence not accepted is refused on the pull request that changes a lock file, and once a
+# week on main, since an advisory is published without any change here.
+
+on:
+  pull_request:
+    paths:
+      - "modules/**/Cargo.lock"
+      - "modules/**/about.toml"
+      - "modules/install/dependencies/**"
+      - "modules/install/scripts/dependencies.py"
+      - ".github/workflows/dependencies.yml"
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependencies-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Dependencies — vulnerabilities and licences
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The check refuses each kind it is there for
+        run: python3 modules/install/scripts/dependencies.py test
+
+      - name: Every lock file
+        run: python3 modules/install/scripts/dependencies.py audit
