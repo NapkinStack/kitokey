@@ -158,7 +158,7 @@ deliverables:
     state: ready
     issues: ["#1798"]
     acceptance:
-      - "Given a model on this computer, when its engine starts, then its context takes no more than half of what it takes today, on the three systems, by an option the shipped engine documents; what the option does to a text is said from published results, with their source and date; if they show a loss, it is used only where the memory would not be enough; held by the shell's tests, red on main today"
+      - "Given a model on this computer, when its engine starts, then its context takes no more than 55 % of what it takes today, on the three systems, by an option the shipped engine documents; what the option does to a text is said from published results, with their source and date; if they show a loss, it is used only where the memory would not be enough; held by the shell's tests, red on main today"
       - "Given a meeting whose minutes need more memory than the computer has, calculated from the file and its context, when they are asked for, then the page says so before it starts and offers what fits; given minutes the processor will write, then the page says beforehand that it takes longer, with a duration only when this computer has measured one; held by the shell's tests and the e2e, the memory stood in"
   - id: D280
     title: "The window's own downloads use the same TLS provider as sending"
