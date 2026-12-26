@@ -61,7 +61,7 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
           # A release's build reads main's history: its tag must be on it to be signed (D192, below).
-          fetch-depth: ${{ env.RELEASE_TAG == '' && 1 || 0 }}
+          fetch-depth: 0
 
       # D229: a release's tag — published, or named by a dispatch from any branch, main's included — exists,
       # names the shell's version at it, and is on main's history, or nothing is built: checked here, before
