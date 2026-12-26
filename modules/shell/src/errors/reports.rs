@@ -89,10 +89,15 @@ impl Report {
         }
     }
 
+    /// A problem the person told, and not an error seen.
+    fn is_told(&self) -> bool {
+        self.code == super::told::CODE
+    }
+
     /// Whether both say one error: the same end, at the same place, of the same program of one version. A problem told by
     /// the person is itself alone.
     fn same(&self, other: &Self) -> bool {
-        if self.code == super::told::CODE {
+        if self.is_told() {
             return self == other;
         }
         let error = |report: &Self| {
@@ -143,6 +148,13 @@ pub struct Kept {
     pub state: State,
     #[serde(default, skip_serializing_if = "is_default")]
     pub offer: Offer,
+}
+
+impl Kept {
+    /// Whether the banner's press sends it: an error not sent. A problem told was sent by the person already.
+    fn is_offered(&self) -> bool {
+        self.state == State::Unsent && !self.report.is_told()
+    }
 }
 
 fn is_default<T: Default + PartialEq>(value: &T) -> bool {
@@ -222,7 +234,8 @@ impl Reports {
         fs::write(&beside, serde_json::to_vec_pretty(value)?).and_then(|()| fs::rename(&beside, file))
     }
 
-    /// Keeps an error seen in `program`, which ran with `model`.
+    /// Keeps an error seen in `program`, which ran with `model`. The sending off, one the person asked for stays as they
+    /// were shown it until it leaves.
     pub fn add(&self, program: &str, seen: Seen, model: Option<&str>) -> io::Result<()> {
         self.add_of(crate::VERSION, program, seen, model)
     }
@@ -232,6 +245,9 @@ impl Reports {
         let on = self.on.as_ref().map(|on| on());
         self.change(|kept| {
             let before = kept.iter().position(|before| before.report.same(&report)).map(|at| kept.remove(at));
+            if let Some(asked) = before.as_ref().filter(|before| on == Some(false) && before.state == State::Asked) {
+                return kept.push(asked.clone());
+            }
             if let Some(before) = &before {
                 report.count = before.report.count.saturating_add(1);
             }
@@ -283,7 +299,7 @@ impl Reports {
                 one.offer = Offer::Made;
                 due = true;
             }
-            let unsent = kept.iter().filter(|one| due && one.state == State::Unsent);
+            let unsent = kept.iter().filter(|one| due && one.is_offered());
             unsent.map(|one| one.report.clone()).collect()
         })
         .unwrap_or_default()
@@ -294,9 +310,9 @@ impl Reports {
         self.ask(|one| one.report.same(report))
     }
 
-    /// The person sends every report not sent.
+    /// The person sends every report the banner offers.
     pub fn all_asked(&self) -> io::Result<()> {
-        self.ask(|one| one.state == State::Unsent)
+        self.ask(Kept::is_offered)
     }
 
     fn ask(&self, which: impl Fn(&Kept) -> bool) -> io::Result<()> {
@@ -307,10 +323,21 @@ impl Reports {
         })
     }
 
-    /// The person turned the sending off: what had not left stays, and is not offered for that.
+    /// The person turned the sending on or off, which `keep` writes. Off, what had not left then stays: were it not to be
+    /// written, nothing that waits leaves while the sending is off.
+    pub fn turned<E>(&self, on: bool, keep: impl FnOnce() -> Result<(), E>) -> Result<(), E> {
+        keep()?;
+        if !on && let Err(error) = self.turned_off() {
+            tracing::warn!(%error, "shell.reports_unwritten");
+        }
+        Ok(())
+    }
+
+    /// The sending is off: the errors that had not left stay, and are not offered for that. A problem told still leaves.
     pub fn turned_off(&self) -> io::Result<()> {
         self.change(|kept| {
-            for one in kept.iter_mut().filter(|one| matches!(one.state, State::Waits | State::Asked)) {
+            let held = |one: &&mut Kept| matches!(one.state, State::Waits | State::Asked) && !one.report.is_told();
+            for one in kept.iter_mut().filter(held) {
                 (one.state, one.offer) = (State::Unsent, Offer::No);
             }
         })

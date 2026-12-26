@@ -210,33 +210,47 @@ fn an_address_is_https_or_this_computer_alone_and_gives_its_host() {
     }
 }
 
+#[test]
+fn an_address_given_as_kitokey_starts_is_this_computer_alone() {
+    assert!(Address::tried("http://127.0.0.1:81/api/1/envelope/").is_some());
+    assert_eq!(Address::tried("https://reports.example/errors"), None);
+}
+
 /// What `build.rs` asks of the address it is given.
 #[test]
-fn an_address_whose_host_the_policy_does_not_name_in_both_languages_is_refused() {
-    let url = "https://reports.example/api/1/envelope/";
+fn an_address_the_policy_does_not_name_in_both_languages_is_refused() {
+    let url = "https://reports.example/errors/";
     let policy = |english: &str, french: &str| format!("# Policy\n\n## English\n\nTo {english}.\n\n## Français\n\nVers {french}.\n");
-    let whole = "`reports.example`";
+    let whole = "`https://reports.example/errors`";
     assert_eq!(named(url, &policy(whole, whole)), Ok(()));
-    assert_eq!(named(url, &policy("reports.example", "reports.example")), Ok(()));
+    assert_eq!(named(url, &policy("reports.example/errors", "reports.example/errors/")), Ok(()));
     for (english, french, missing) in [
         (whole, "nous", "French"),
         ("us", whole, "English"),
         // Another host that holds its name.
-        (whole, "`eu.reports.example`", "French"),
-        ("`reports.example.org`", whole, "English"),
+        (whole, "`eu.reports.example/errors`", "French"),
+        ("`reports.example.org/errors`", whole, "English"),
+        // The host named for another thing: its site, an address to write to, another of its pages.
+        ("reports.example", whole, "English"),
+        (whole, "aide@reports.example", "French"),
+        (whole, "reports.example/errors/other", "French"),
     ] {
         let why = named(url, &policy(english, french)).unwrap_err();
         assert!(why.contains("reports.example") && why.contains(missing), "{why}");
     }
-    assert!(named(url, "reports.example").is_err(), "no part in either language");
+    assert!(named(url, "reports.example/errors").is_err(), "no part in either language");
+    let on_windows = policy(whole, whole).replace('\n', "\r\n");
+    assert_eq!(named(url, &on_windows), Ok(()), "as Git writes the file there");
     assert!(
-        named("http://reports.example/", &policy(whole, whole)).is_err(),
+        named("http://reports.example/errors/", &policy(whole, whole)).is_err(),
         "never sent to in clear"
     );
-    // The policy itself is read as it is written: a host it names in both languages, and one it does not.
+    // The policy itself is read as it is written: an address it names in both languages, and two it does not, one on the
+    // site it names.
     let written = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/privacy.md")).unwrap();
     assert_eq!(named("https://huggingface.co/", &written), Ok(()));
     assert!(named("https://unnamed.example/", &written).is_err());
+    assert!(named("https://kitokey.com/unnamed", &written).is_err());
 }
 
 #[test]
@@ -491,6 +505,28 @@ fn an_error_is_offered_once_with_those_that_wait_and_a_press_sends_them_all() {
 }
 
 #[test]
+fn turned_off_the_choice_is_kept_first_and_a_folder_that_cannot_be_written_does_not_undo_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let switch = on(true);
+    let reports = reports(folder.path(), &switch);
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    // A choice that is not kept changes nothing of the reports.
+    assert_eq!(reports.turned(false, || Err("unwritten")), Err("unwritten"));
+    assert_eq!(states(&reports), [State::Waits]);
+    // Where the next file is written, a folder: no report can be.
+    fs::create_dir(folder.path().join("reports.json.new")).unwrap();
+    let kept = || {
+        switch.store(false, Relaxed);
+        Ok::<_, ()>(())
+    };
+    assert_eq!(reports.turned(false, kept), Ok(()));
+    assert!(!switch.load(Relaxed));
+    fs::remove_dir(folder.path().join("reports.json.new")).unwrap();
+    assert_eq!(reports.turned(false, || Ok::<_, ()>(())), Ok(()));
+    assert_eq!(states(&reports), [State::Unsent]);
+}
+
+#[test]
 fn turned_off_while_a_report_waits_it_is_not_offered_afterwards() {
     let folder = tempfile::tempdir().unwrap();
     let switch = on(true);
@@ -501,6 +537,36 @@ fn turned_off_while_a_report_waits_it_is_not_offered_afterwards() {
     assert_eq!(reports.offered(), []);
     reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
     assert_eq!(reports.offered(), reports.kept(), "seen again, the sending off");
+}
+
+#[test]
+fn a_report_asked_for_leaves_as_it_was_shown_when_its_error_is_seen_again_the_sending_off() {
+    let folder = tempfile::tempdir().unwrap();
+    let (server, reports) = (server(503), reports(folder.path(), &on(false)));
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    let shown = reports.kept().remove(0);
+    let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+    reports.asked(&shown).unwrap();
+    let _ = sender.pressed().recv_timeout(Duration::from_secs(5));
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    assert_eq!((reports.kept(), states(&reports)), (vec![shown.clone()], vec![State::Asked]));
+    server.status.store(200, Relaxed);
+    until(|| states(&reports) == [State::Sent]);
+    assert_eq!(read_back(&event(server.received().last().unwrap())), shown);
+}
+
+#[test]
+fn an_error_offered_and_left_unanswered_sends_nothing_at_that_start_nor_the_next() {
+    let folder = tempfile::tempdir().unwrap();
+    let (server, reports) = (server(200), reports(folder.path(), &on(false)));
+    for start in 0..2 {
+        let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+        reports.add("kitokey", seen(&format!("src/a.rs:{start}")), None).unwrap();
+        sender.seen();
+        assert_eq!(reports.offered().len(), start + 1);
+        a_while();
+        assert_eq!(server.received().len(), 0, "start {start}");
+    }
 }
 
 #[test]
@@ -711,6 +777,44 @@ fn a_problem_told_leaves_alone_with_the_sending_off_waits_offline_and_is_never_m
     reports.told(&third).unwrap();
     let _ = sender.pressed().recv_timeout(Duration::from_secs(5));
     assert_eq!(reports.state(&third), State::Asked);
+}
+
+#[test]
+fn a_problem_told_still_leaves_once_the_sending_is_turned_off_and_refused_for_good_it_is_not_offered() {
+    let folder = tempfile::tempdir().unwrap();
+    let (server, switch) = (server(503), on(true));
+    let reports = reports(folder.path(), &switch);
+    let sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+    let told = told::for_reasons(told::about(folder.path()), &["told.voices_mixed".to_string()]).unwrap();
+    reports.told(&told).unwrap();
+    let _ = sender.pressed().recv_timeout(Duration::from_secs(5));
+    switch.store(false, Relaxed);
+    reports.turned_off().unwrap();
+    assert_eq!(states(&reports), [State::Asked], "sent by the person, whatever the switch");
+    server.status.store(400, Relaxed);
+    until(|| states(&reports) == [State::Unsent]);
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    let offered = reports.offered();
+    assert_eq!(offered.iter().map(|one| one.code.as_str()).collect::<Vec<_>>(), ["panic"]);
+    reports.all_asked().unwrap();
+    assert_eq!(states(&reports), [State::Unsent, State::Asked], "a press sends what was offered");
+}
+
+#[test]
+fn a_connection_that_never_opens_costs_none_of_the_day() {
+    let folder = tempfile::tempdir().unwrap();
+    // It takes the connection and never says a word: over TLS, nothing of a report can have left.
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = Address::of(&format!("https://{}/errors", silent.local_addr().unwrap())).unwrap();
+    let reports = reports(folder.path(), &on(true));
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    let limits = Limits { a_day: 1, ..QUICK };
+    let sender = Sender::begin(address, reports.clone(), limits);
+    thread::sleep(2 * QUICK.a_try);
+    drop(sender);
+    let server = server(200);
+    let _sender = Sender::begin(server.address.clone(), reports.clone(), limits);
+    until(|| states(&reports) == [State::Sent]);
 }
 
 #[test]

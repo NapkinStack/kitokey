@@ -64,16 +64,15 @@ pub(crate) fn reports_offered(shell: State<'_, Shell>) -> Option<Offered> {
 pub(crate) fn reports_turned(shell: State<'_, Shell>, on: bool, waiting: bool) -> Result<(), Told> {
     let _saving = shell.saving.lock().unwrap();
     let mut settings = shell.read_or_told()?;
-    // Off, what waited is held back first: a stop between the two leaves nothing that could leave.
-    if let Some(reports) = this_run().filter(|_| !on) {
-        reports
-            .turned_off()
-            .map_err(|error| shell.told(Failure::SettingsUnwritten, error))?;
-    }
     settings.reports = on;
-    shell.write_or_told(&settings)?;
+    let reports = this_run();
+    let written = || shell.write_or_told(&settings);
+    match &reports {
+        Some(reports) => reports.turned(on, written)?,
+        None => written()?,
+    }
     *shell.settings.lock().unwrap() = settings;
-    if on && waiting && this_run().is_some_and(|reports| reports.all_asked().is_ok()) {
+    if on && waiting && reports.is_some_and(|reports| reports.all_asked().is_ok()) {
         posting::pressed();
     }
     Ok(())
