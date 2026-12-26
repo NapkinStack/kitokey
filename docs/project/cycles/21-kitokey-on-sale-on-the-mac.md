@@ -4,12 +4,13 @@ status: proposed          # accepted on the day below; cycle 20's closure starts
 appetite_weeks: 2
 start: 2026-12-28         # becomes cycle 20's closure day
 end: 2027-01-11           # start + appetite: the circuit breaker
-accepted_on: 2026-12-26   # the decider accepted the content, the four lots, two weeks and the order of the cuts, in their conversation with the coordinator
+accepted_on: 2026-12-26   # the decider accepted the content, the lots, two weeks and the order of the cuts, in their conversation with the coordinator; D258 added last the same day, on their word
 lots:  # the order planned; no person, state or size (docs/project/tools/lots.py checks it)
   - {id: A, deliverables: [D139, D279, D281, D282, D284], after: []}
   - {id: B, deliverables: [D271, D275, D273, D274, D276, D277], after: []}
   - {id: C, deliverables: [D270, D272, D278, D280, D283], after: [A, B]}
   - {id: D, deliverables: [D285, D286, D249, D287, D288], after: []}
+  - {id: E, deliverables: [D258], after: [C]}
 deliverables:
   - id: D139
     title: "On macOS, the trial and the purchase are the Mac App Store's: a « 14-day Trial » at Tier 0 and the unlock through StoreKit, said before the trial starts; the meetings never locked (PDR-0010)"
@@ -167,6 +168,15 @@ deliverables:
     after: [D275]
     acceptance:
       - "Given Kitokey built for Linux and Windows, when what it links is read, then it is aws-lc-rs and *ring* is absent; the Mac is unchanged; a model is downloaded on both by CI; held by the shell's test, which names the provider, red on main today"
+  - id: D258
+    title: "The stores show Kitokey as it is: the screenshots made once, on the finished screens"
+    module: install
+    state: ready          # deferred by cycle 20 (the decider, 2026-12-26); back under its id and title, its first criterion widened to this cycle's screens
+    after: [D139, D279, D281, D282, D283, D284]
+    acceptance:
+      - "Given the stores' four shots, when the screens of D250, D251, D254 to D257, D260, D263, D264 and D269, and of this cycle's D139, D279 and D281 to D284, are merged, or cut, then they are made once, in French and English, for Windows and the Mac, from an invented meeting, at the sizes each store asks for; until then a pull request makes one again only when a test of the shots fails; held by the sheet, and the decider's approval of `docs/store/`"
+      - "Given the listings, when their files are read, then every shot they name exists at its size, in both languages, and no sentence promises what the shots do not show; held by the test of the listings' files and the sheet"
+      - "Given the shots and the system's requests for the microphone and the sound (`modules/install/mac/words.json`), when their words are read in both languages, then what they promise is said of the meetings and none says that nothing leaves the computer or the Mac; held by a test that refuses the old sentences of D247's table there, D265's exception for the shots gone, red on main today; merged before a version is given the address"
 ---
 
 # Cycle 21 — Kitokey on sale on the Mac
@@ -187,10 +197,12 @@ no longer holds everyone.
 flowchart LR
     LA["A · The Mac's trial and the window<br/>D139, D279, D281, D282, D284"]:::free
     LB["B · Services and long meetings<br/>D271, D275, D273, D274, D276, D277"]:::free
-    LC["C · The recording kept<br/>D270, D272, D278, D280, D283"]:::last
+    LC["C · The recording kept<br/>D270, D272, D278, D280, D283"]
     LD["D · Dependencies and studies<br/>D285, D286, D249, D287, D288"]:::free
+    LE["E · The stores' screenshots<br/>D258"]:::last
     LA --> LC
     LB --> LC
+    LC --> LE
     classDef free fill:#065f46,color:#fff
     classDef shell fill:#1e3a8a,color:#fff
     classDef last fill:#7c2d12,color:#fff
@@ -205,10 +217,11 @@ merged before. Drawn from `lots` by `docs/project/tools/lots.py --diagram`.
 | B | Services and long meetings | contracts, send, transcription, summary | 4, one for each module: D271; D275; D273 with D274; D276 with D277 | What the engines' programs say and how they reach a service; none touches the window, so it goes beside A. `send` proves the TLS provider before the others take it | Windows' build; complete and short minutes may not both be possible |
 | C | The recording kept | contracts, capture, shell | 3: D270; D272; D278 with D280 and D283 | One subject from the contract to the window; its last pull request takes what the shell owes to B. D270 and D272 wait for nothing outside the lot and start at once: only the last pull request comes after A and B | A sample lost: hence the WAV goes last |
 | D | Dependencies and studies | install, then none | 2: D285 with D286; the three records | What touches no program of Kitokey's, done beside the rest | The first audit finds more than expected |
+| E | The stores' screenshots | install | 1 | Alone and last: every screen it photographs is finished, so that no shot is made twice | A screen corrected after the shots |
 
 A lot has one verifier, who wrote none of it; a pull request stays within one module.
 
-**Size** *(estimates, not measures)*: about 3,000 written lines, tests included, 1,900 of them in the shell; eleven pull
+**Size** *(estimates, not measures)*: about 3,000 written lines, tests included, 1,900 of them in the shell; twelve pull
 requests and three whole end-to-end runs. D139 is 800 of the lines, the recordings 600, the TLS provider 190.
 
 ## The models read against the market
@@ -278,6 +291,12 @@ kept at 8 bits. An 8 GB computer therefore stays at its limit: the second criter
 Studies: a negative answer is a delivered one. D288 may end with a defect to report outside; what is reported, and under
 which name, is the decider's.
 
+### D258
+
+The last work of the cycle: no version is submitted for sale, and none is given the error reports' address, before it. The
+decider's answer to D287 comes first: a difference they want corrected before the sale is corrected before the shots. The
+picture Apple's review asks for with a purchase is D139's, not one of these.
+
 ### D281, D282, D284, D285, D286
 
 Nothing to add to the front matter, but for D285: one check for the six modules, not six copies *(framer, to confirm)*.
@@ -291,6 +310,7 @@ Nothing to add to the front matter, but for D285: one check for the six modules,
 | D139 | the decider | in App Store Connect → Kitokey → *In-App Purchases*: create the two products with the names and prices the pull request gives |
 | D139 | the decider | once a build is on TestFlight: start the trial, buy, then restore with a sandbox account, and say to the coordinator what was seen |
 | D272, D286, D285 | the decider | approve their pull requests on the forge: `capture`, `docs/` and `.github/` are theirs |
+| D258 | the decider | look at the screenshots in the pull request and approve it: `docs/store/` is yours |
 | D287 | the decider | read the ranked list and say which enter a cycle |
 
 ## Risks and dated dependencies
@@ -309,9 +329,6 @@ sending off by default.
 
 ## Later
 
-- D258, the stores' screenshots, put off by the decider on 2026-12-26: made once, after the last screen this cycle changes,
-  in cycle 22. Before them, no version is submitted for sale and none is given the error reports' address (D258's third
-  criterion). The picture Apple's review asks for with a purchase is D139's, not one of these.
 - What D287 ranks and the decider does not take at once; what D249 proposes.
 - The error reports' sending off by default, in a later version: wanted by the decider (2026-12-24), no date.
 - The verifiers' mutants played on the forge's machines rather than on the workstation.
@@ -323,7 +340,7 @@ sending off by default.
 **Not blocking:** none.
 
 **If 2027-01-11 comes with work left**, cut in this order, accepted by the decider on 2026-12-26: D284, D288, D280 with D277 and D274, D276,
-then D279. D139 is not cut.
+then D279. D139 and D258 are not cut.
 
 ## Closure
 

@@ -203,7 +203,7 @@ deliverables:
   - id: D258
     title: "The stores show Kitokey as it is: the screenshots made once, on the finished screens"
     module: install
-    state: deferred       # the decider, 2026-12-26: cycle 21 changes screens again (D139, D279, D281, D282, D283, D284), so the shots are made after its last one; back in cycle 22 under its id, criteria widened to those screens
+    state: deferred       # the decider, 2026-12-26: cycle 21 changes screens again (D139, D279, D281, D282, D283, D284), so the shots are made after its last one; back in cycle 21 under its id, last, its criteria widened to those screens
     acceptance:
       - "Given the stores' four shots, when the screens of D250, D251, D254 to D257, D260, D263, D264 and D269 are merged, or cut, then they are made once, in French and English, for Windows and the Mac, from an invented meeting, at the sizes each store asks for; until then a pull request makes one again only when a test of the shots fails; held by the sheet, and the decider's approval of `docs/store/`"
       - "Given the listings, when their files are read, then every shot they name exists at its size, in both languages, and no sentence promises what the shots do not show; held by the test of the listings' files and the sheet"
