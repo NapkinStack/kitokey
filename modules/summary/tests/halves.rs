@@ -953,3 +953,30 @@ fn the_tasks_of_one_subject_are_together_however_many_joinings_it_takes() {
         .collect();
     assert_eq!(tasks, expected);
 }
+
+/// D276: a model that puts the person where the subject goes loses nobody. The actions are those a Qwen3-4B wrote of the
+/// first part of the bench's invented meeting on 2026-12-26: 74 tasks were written without who does them.
+#[test]
+fn a_person_said_in_the_subject_s_place_is_written_with_the_task() {
+    let folder = session(LONG, Some("fr"));
+    let first = json!({
+        "title": "Réunion sur les tâches et les planning",
+        "summary": { "title": "Résumé de la réunion", "content": "La version 2.4." },
+        "actions": { "title": "Tâches à réaliser", "subjects": [
+            { "subject": "Hugo", "tasks": ["valide le devis du projet Lumen dès que possible [03:31]"] },
+            { "subject": "Léa", "tasks": ["corrige les notes de version d'ici vendredi [03:11]"] },
+            { "subject": "Samir", "tasks": ["valide le budget du trimestre d'ici vendredi [01:38]"] },
+        ] },
+        "key_points": { "title": "Points clés", "content": "- La version 2.4" },
+    });
+    let (address, _) = providing(whole(vec![first.to_string(), first.to_string(), joined()]));
+    let output = run(folder.path(), &address, &[]);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let written = fs::read_to_string(folder.path().join("minutes.md")).unwrap();
+    for (who, what) in [("Hugo", "devis du projet Lumen"), ("Léa", "notes de version"), ("Samir", "budget")] {
+        assert!(
+            written.lines().any(|line| line.contains(who) && line.contains(what)),
+            "{who}: {written}"
+        );
+    }
+}
