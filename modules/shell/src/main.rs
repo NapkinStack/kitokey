@@ -153,8 +153,8 @@ struct Shell {
     /// that a later failure never shows an earlier one's cause (D29); and the model, when it was the
     /// meeting's own (D91): its gesture is then in *Refaire…*, not in Settings.
     minutes_failed: Mutex<HashMap<PathBuf, MinutesFailed>>,
-    /// The meetings whose summary could not be written to the export folder, and why (D109).
-    not_exported: Mutex<HashMap<PathBuf, String>>,
+    /// The meetings whose summary could not be written to the export folder (D109), and whether it took too long (#1884).
+    not_exported: Mutex<HashMap<PathBuf, bool>>,
     /// The loopback server the opened meeting is played from, started with the first (D26).
     served: Mutex<Option<player::Served>>,
     /// How many times each meeting's minutes were written since the start: a page drawn with

@@ -3,9 +3,18 @@
 //! the contract wants one; and the Markdown export unchanged, no `dates` on its input.
 #![cfg(unix)]
 
-use std::{fs, os::unix::fs::PermissionsExt, path::Path, sync::Mutex};
+use std::{
+    fs,
+    os::unix::fs::PermissionsExt,
+    path::Path,
+    sync::{Mutex, atomic::Ordering},
+    time::{Duration, Instant},
+};
 
-use kitokey_shell::exporting::{self, Dated, Input};
+use kitokey_shell::{
+    errors::frozen::SHORTER,
+    exporting::{self, Dated, Input, Why},
+};
 use serde_json::{Value, json};
 
 /// One test at a time writes its program and starts it: a test's fork while another's program is still open for
@@ -107,4 +116,53 @@ fn dates_as_the_page_sends_them_reach_the_program_on_one_line_where_the_contract
         given["dates"],
         json!([{"id": "a2", "date": "2026-11-26", "what": "Envoyer le devis", "who": null, "passage": "Ligne une\nligne deux"}])
     );
+}
+
+/// `kitokey-export` stood in by a Python script, its own process: what it computes is the program's (#1884). The minute it
+/// is given without computing is made three seconds.
+fn exported_by(dir: &Path, script: &str, to: &Path) -> Result<(), Why> {
+    SHORTER.store(20, Ordering::Relaxed);
+    let (path, folder) = (dir.join("kitokey-export"), dir.join("2026-11-24_23-30"));
+    fs::create_dir(&folder).unwrap();
+    fs::write(
+        dir.join("script.py"),
+        format!("import json, os, sys, time\nto = json.load(sys.stdin)['to']\n{script}"),
+    )
+    .unwrap();
+    fs::write(&path, "#!/bin/sh\nexec python3 \"$(dirname \"$0\")/script.py\"\n").unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    exporting::markdown(&path, &folder, "fr", &input(to, None))
+}
+
+#[test]
+fn an_export_that_computes_past_its_minute_ends_well_and_its_file_is_there() {
+    let _one = ONE.lock().unwrap_or_else(|held| held.into_inner());
+    let dir = tempfile::tempdir().unwrap();
+    let to = dir.path().join("x.md");
+    let computes = "until = time.monotonic() + 6\nwhile time.monotonic() < until: pass\nopen(to, 'w').write('whole')\nprint(json.dumps({'event': 'written'}))\n";
+    assert_eq!(exported_by(dir.path(), computes, &to), Ok(()));
+    assert_eq!(fs::read_to_string(to).unwrap(), "whole");
+}
+
+#[test]
+fn an_export_that_no_longer_works_is_ended_and_leaves_the_earlier_file_alone() {
+    let _one = ONE.lock().unwrap_or_else(|held| held.into_inner());
+    let dir = tempfile::tempdir().unwrap();
+    let chosen = dir.path().join("chosen");
+    fs::create_dir(&chosen).unwrap();
+    let to = chosen.join("x.md");
+    fs::write(&to, "earlier").unwrap();
+    // As `kitokey-export` writes it: beside the file, then renamed.
+    let hangs =
+        "folder, name = os.path.split(to)\nopen(os.path.join(folder, f'.{name}.{os.getpid()}.part'), 'w').write('half')\ntime.sleep(60)\n";
+    let began = Instant::now();
+    assert_eq!(exported_by(dir.path(), hangs, &to), Err(Why::TooLong));
+    assert!(
+        began.elapsed() < Duration::from_secs(20),
+        "ended by the shell: {:?}",
+        began.elapsed()
+    );
+    let left: Vec<_> = fs::read_dir(&chosen).unwrap().map(|one| one.unwrap().file_name()).collect();
+    assert_eq!(left, ["x.md"], "no file left half written");
+    assert_eq!(fs::read_to_string(to).unwrap(), "earlier");
 }

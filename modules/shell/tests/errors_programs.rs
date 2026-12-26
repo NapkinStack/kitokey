@@ -374,7 +374,7 @@ fn exported(alone: &Alone, program: &Path) -> Result<(), String> {
         text: "Text",
         dates: None,
     };
-    exporting::markdown(program, &alone.meeting(), "en", &input)
+    exporting::markdown(program, &alone.meeting(), "en", &input).map_err(|why| why.to_string())
 }
 
 /// The voices of a meeting of `alone`, told by `steps`.

@@ -61,7 +61,7 @@ pub fn code_of(failure: Failure) -> Option<&'static str> {
         Trash(Refusal::NotAllowed) => "right.missing",
         Trash(Refusal::NoSpace) => "disk.full",
         Trash(Refusal::Other) => "audio.not_trashed",
-        ProgramNotStarted | TestRefused | ExportNotWritten | DatesNotSaved => return None,
+        ProgramNotStarted | TestRefused | ExportNotWritten | ExportTooLong | DatesNotSaved => return None,
         NoMeeting | MeetingGone | Busy | NotComplete | Confidential | NoneChosen | NoneListed | NoTranscript | ProviderChanged
         | ModelUnnamed | ModelAbsent | BadAddress | HearingWithdrawn | FolderUnnamed | FolderNotWhole | FolderUnmade
         | DestinationUnnamed | DestinationNamed | DestinationRefused | VoicesChanged => return None,

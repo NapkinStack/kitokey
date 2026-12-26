@@ -591,7 +591,6 @@ fn a_kitokey_killed_leaves_no_engine() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn an_engine_left_by_an_earlier_kitokey_is_stopped_before_one_is_started() {
     let folder = Folder::new("stale");
@@ -618,12 +617,19 @@ fn an_engine_left_by_an_earlier_kitokey_is_stopped_before_one_is_started() {
     engine.stop();
 }
 
-#[cfg(unix)]
 #[test]
 fn a_pid_another_program_took_since_is_never_stopped() {
     let folder = Folder::new("reused");
     // The pid file names this program, but the pid now runs another one: it is left alone.
-    let mut other = Command::new("sleep").arg("30").spawn().unwrap();
+    let mut other = if cfg!(windows) {
+        Command::new("ping")
+            .args(["-n", "30", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap()
+    } else {
+        Command::new("sleep").arg("30").spawn().unwrap()
+    };
     let exe = std::env::current_exe().unwrap();
     std::fs::write(folder.0.join(llm::PID_FILE), format!("{}\n{}\n", other.id(), exe.display())).unwrap();
     let engine = Engine::new(launch(&folder, "0", Duration::from_secs(300)));

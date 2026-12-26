@@ -380,10 +380,12 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     pageRefused("");
     const to = await window.__TAURI__.core.invoke("export_file_chosen", { name, format }).catch(() => null);
     if (!to) return;
+    shared.textContent = words.export_making;
     try {
       await window.__TAURI__.core.invoke("meeting_export", { name, format, to });
       shared.textContent = fill(words.export_done, to.split(/[\\/]/).pop());
     } catch (why) {
+      shared.textContent = "";
       pageRefused(sentenceOf(String(why)));
     }
   };

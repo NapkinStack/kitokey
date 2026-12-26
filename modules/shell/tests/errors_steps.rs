@@ -97,6 +97,7 @@ fn what_the_person_ends_or_a_program_reports_makes_none() {
         Failure::FolderUnmade,
         Failure::ProgramNotStarted,
         Failure::ExportNotWritten,
+        Failure::ExportTooLong,
         Failure::VoicesChanged,
     ] {
         steps::command(failure, MARK);

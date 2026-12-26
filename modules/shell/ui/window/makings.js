@@ -552,9 +552,9 @@ function paintMakings() {
   // The summary not written to the export folder, or a confidential meeting's never (D109, D60).
   const exported = document.getElementById("export-said");
   if (exported) {
-    const failed = makings?.not_exported.includes(exported.dataset.name);
+    const late = makings?.not_exported[exported.dataset.name];
     const kept = makings?.export && exported.dataset.confidential === "true";
-    const text = failed ? words.export_failed : kept ? words.export_confidential : "";
+    const text = late !== undefined ? (late ? words.export_too_long : words.export_failed) : kept ? words.export_confidential : "";
     if (exported.textContent !== text) exported.textContent = text;
     exported.hidden = text === "";
   }
