@@ -7,8 +7,10 @@ minimum="$(<"$here/../../../install/mac/minimum")"
 made="$(mktemp -d)"
 trap 'rm -rf "$made"' EXIT
 command -v xcodegen >/dev/null || brew install --quiet xcodegen
-xcodegen generate --quiet --spec "$here/project.yml" --project "$made" --project-root "$here"
-xcodebuild test -project "$made/Store.xcodeproj" -scheme Store -destination 'platform=macOS' \
+# Made in a copy: XcodeGen writes the project beside its sources, and finds none from another folder.
+cp -R "$here/.." "$made/mac"
+xcodegen generate --quiet --spec "$made/mac/tests/project.yml"
+xcodebuild test -project "$made/mac/tests/Store.xcodeproj" -scheme Store -destination 'platform=macOS' \
   -derivedDataPath "$made/derived" MACOSX_DEPLOYMENT_TARGET="$minimum" >"$made/log" 2>&1 && ended=0 || ended=$?
 grep -E "error:|Test Case .*(passed|failed)|Executed" "$made/log" || tail -40 "$made/log"
 written=$(grep -c '^    func test' "$here/StoreTests.swift")

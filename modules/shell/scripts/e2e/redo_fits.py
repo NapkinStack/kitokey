@@ -12,16 +12,18 @@ from e2e.window import Window, session, wait_for
 def redo_says_what_fits(now: dt.datetime) -> None:
     """EV. D279, criterion 2: before this computer writes a summary, the page and Refaire's dialog say that its memory does
     not hold the meeting with the engine chosen, and offer what fits — in one press, or to download —, a service when
-    nothing does, never for a confidential meeting; and that its processor writes, with a time only once measured."""
+    nothing does, never for a confidential meeting; and that its processor writes, with a time only once measured. A
+    press writes it all the same, and what is said stays while it does."""
     print("EV. a summary this computer's memory does not hold, or its processor writes: said before it starts (D279)")
     data = WORK / "data-redo-fits"
     engine = own_engine(data)
     models = data / "kitokey" / "models"
     (models / SMALLER_MODEL).write_bytes(b"GGUF")
     meetings = WORK / "redo-fits"
-    written, waiting, long, secret = (meetings / f"2026-10-18_{hour}-00" for hour in (12, 13, 14, 15))
+    written, waiting, long, secret, pressed, slow = (meetings / f"2026-10-18_{hour}-00" for hour in range(12, 18))
     head = '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
-    for meeting, text in ((written, "Bonjour."), (waiting, "Bonjour."), (long, "Bonjour. " * 9000), (secret, "Bonjour. " * 9000)):
+    for meeting, text in ((written, "Bonjour."), (waiting, "Bonjour."), (long, "Bonjour. " * 9000), (secret, "Bonjour. " * 9000),
+                          (pressed, "Bonjour."), (slow, "Bonjour.")):
         session(meeting, now - dt.timedelta(hours=2), 3, {"local.wav": 1000})
         (meeting / "transcript.jsonl").write_text(
             head + json.dumps({"type": "segment", "speaker": "me", "track": "local", "start": 0.0, "end": 1.0, "text": text})
@@ -29,7 +31,7 @@ def redo_says_what_fits(now: dt.datetime) -> None:
     (written / "minutes.md").write_text("---\ncontract: minutes/v1\nmodel: m\ncontext: null\n---\n\n## A\n\n## B\n\n## C\n")
     settings = f'after = "nothing"\nreminder = false\nminutes_provider = "{LLM_MARKER}"\nminutes_model = "{LLM_MODEL}"\n'
     fit = ("const f = document.getElementById(arguments[0]); if (!f || !f.checkVisibility()) return null;"
-           " return [f.querySelector('p').textContent.replace(/\\s+/g, ' ').trim(), f.querySelector('button')?.id ?? null];")
+           " return [f.querySelector('p').textContent.replace(/\\s+/g, ' ').trim(), f.querySelector('button:not([hidden])')?.id ?? null];")
     page, dialog = "page-minutes-fit", "redo-dialog-fit"
 
     def opened(browser, meeting) -> None:
@@ -39,6 +41,25 @@ def redo_says_what_fits(now: dt.datetime) -> None:
     def said(browser, where: str) -> list | None:
         wait_for(browser, lambda b: b.execute_script(fit, where), 10)
         return browser.execute_script(fit, where)
+
+    gate = WORK / "gate-minutes"
+
+    def while_written(browser, meeting) -> list:
+        """What the page says once « make-minutes » is pressed, the summary held; then whether it is written."""
+        opened(browser, meeting)
+        before = said(browser, page)
+        gate.touch()
+        try:
+            press(browser, "make-minutes")
+            wait_for(browser, lambda b: b.execute_script("return makings?.minutes?.name") == meeting.name, 15)
+            # Painted once more: what the page says is read after it knows the summary is being written.
+            wait_for(browser, lambda b: (b.execute_script(fit, page) or [None, 0])[1] is None, 5)
+            during = browser.execute_script("return makings?.minutes?.name") == meeting.name and browser.execute_script(fit, page)
+            button = browser.execute_script("return [...document.querySelectorAll('.fit-note button')].some((b) => b.checkVisibility())")
+        finally:
+            gate.unlink()
+        wait_for(browser, lambda b: (meeting / "minutes.md").exists(), 15)
+        return [before, during, button, (meeting / "minutes.md").exists()]
 
     with Window(meetings, "fr_FR.UTF-8", settings, env={**engine, "KITOKEY_MEMORY": str(LESS_MEMORY)}) as browser:
         large, small = model_said(browser, LLM_MODEL), model_said(browser, SMALLER_MODEL)
@@ -68,6 +89,9 @@ def redo_says_what_fits(now: dt.datetime) -> None:
         wait_for(browser, lambda b: kept() and b.execute_script(fit, page) is None, 5)
         check("what fits pressed on the page: kept for the meeting, no more said, nothing written yet",
               (kept().get("minutes") or {}).get("model") == SMALLER_MODEL and browser.execute_script(fit, page) is None and not (waiting / "minutes.md").exists(), kept())
+        got = while_written(browser, pressed)
+        check("too large, its button pressed all the same: written, the same said meanwhile, nothing else offered",
+              got == [[too_large, f"{page}-use"], [too_large, None], False, True], got)
         opened(browser, long)
         got = said(browser, page)
         check("no engine of this computer fits: a service said, no button",
@@ -110,3 +134,9 @@ def redo_says_what_fits(now: dt.datetime) -> None:
         redo_choose(browser, "here")
         got = said(browser, dialog)
         check("the processor writes, a speed measured here: its time said", got == [f"{slower} Allow about 6 min.", None], got)
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+        (slow / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}}))
+        got = while_written(browser, slow)
+        line = [f"{slower} Allow about 6 min.", None]
+        check("the processor writes: said on the page while it does", got == [line, line, False, True], got)
