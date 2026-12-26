@@ -20,20 +20,21 @@ def redo_says_what_fits(now: dt.datetime) -> None:
     models = data / "kitokey" / "models"
     (models / SMALLER_MODEL).write_bytes(b"GGUF")
     meetings = WORK / "redo-fits"
-    written, waiting, long, secret, pressed, slow = (meetings / f"2026-10-18_{hour}-00" for hour in range(12, 18))
+    written, waiting, long, secret, pressed, slow, cut = (meetings / f"2026-10-18_{hour}-00" for hour in range(12, 19))
     head = '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
     for meeting, text in ((written, "Bonjour."), (waiting, "Bonjour."), (long, "Bonjour. " * 9000), (secret, "Bonjour. " * 9000),
-                          (pressed, "Bonjour."), (slow, "Bonjour.")):
+                          (pressed, "Bonjour."), (slow, "Bonjour."), (cut, "Bonjour.")):
         session(meeting, now - dt.timedelta(hours=2), 3, {"local.wav": 1000})
         (meeting / "transcript.jsonl").write_text(
             head + json.dumps({"type": "segment", "speaker": "me", "track": "local", "start": 0.0, "end": 1.0, "text": text})
-            + '\n{"type":"complete","duration":1.0}\n')
+            + ("\n" if meeting == cut else '\n{"type":"complete","duration":1.0}\n'))
     (written / "minutes.md").write_text("---\ncontract: minutes/v1\nmodel: m\ncontext: null\n---\n\n## A\n\n## B\n\n## C\n")
     # A summary that would start by itself (`minutes`): held back, the page opens on the tab that says so.
     settings = f'after = "minutes"\nreminder = false\nminutes_provider = "{LLM_MARKER}"\nminutes_model = "{LLM_MODEL}"\n'
     fit = ("const f = document.getElementById(arguments[0]); const said = f?.querySelector('.says').textContent.replace(/\\s+/g, ' ').trim();"
            " if (!said || !f.checkVisibility()) return null; return [said, f.querySelector('button:not([hidden])')?.textContent ?? null];")
     page, dialog = "page-minutes-fit", "redo-dialog-fit"
+    tab = "return document.querySelector('#meeting [role=tab][aria-selected=true]')?.dataset.key ?? null"
 
     def opened(browser, meeting) -> None:
         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
@@ -91,8 +92,9 @@ def redo_says_what_fits(now: dt.datetime) -> None:
         press(browser, f"{page}-seen")
         kept = lambda: json.loads((waiting / "models.json").read_text()) if (waiting / "models.json").is_file() else {}  # noqa: E731
         wait_for(browser, lambda b: kept() and b.execute_script(fit, page) is None, 5)
-        check("what fits pressed on the page: kept for the meeting, no more said, nothing written yet",
-              (kept().get("minutes") or {}).get("model") == SMALLER_MODEL and browser.execute_script(fit, page) is None and not (waiting / "minutes.md").exists(), kept())
+        got = [(kept().get("minutes") or {}).get("model"), browser.execute_script(fit, page), browser.execute_script(tab), (waiting / "minutes.md").exists()]
+        check("what fits pressed on the page: kept for the meeting, no more said, its tab still shown, nothing written yet",
+              got == [SMALLER_MODEL, None, "minutes", False], got)
         got = while_written(browser, pressed)
         check("too large, its button pressed all the same: written, the same said meanwhile, nothing else offered",
               got == [[too_large, use], [too_large, None], False, True], got)
@@ -105,6 +107,15 @@ def redo_says_what_fits(now: dt.datetime) -> None:
         opened(browser, secret)
         got = said(browser, page)
         check("the same, confidential: no service said", got == [too_large, None], got)
+        # Where nothing was held back: an engine that fits, a transcript cut short, no summary asked after a recording.
+        shown = []
+        for meeting in (waiting, cut):
+            opened(browser, meeting)
+            shown.append(browser.execute_script(tab))
+        browser.execute_script("return window.__TAURI__.core.invoke('settings_saved', {change: {after: 'nothing'}})")
+        opened(browser, slow)
+        shown.append(browser.execute_script(tab))
+        check("a summary not held back: the meeting opens on its transcript", shown == ["transcript"] * 3, shown)
         (models / SMALLER_MODEL).unlink()
         opened(browser, written)
         redo_open(browser, "minutes")
