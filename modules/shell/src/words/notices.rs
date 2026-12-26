@@ -24,12 +24,12 @@ pub fn day(day: chrono::NaiveDate, language: Language) -> String {
     }
 }
 
-/// An hour as the window's `Intl` says it, two digits: « 09:42 », "09:42 AM".
+/// An hour as the window's `Intl` says it: « 09:42 », "9:42 AM".
 pub fn hour(time: chrono::NaiveTime, language: Language) -> String {
     // Shows: in a notification's body, the hour a meeting was recorded. When: a meeting is named by
     // its hour. At most: no limit. Placeholders: none.
     match language {
-        Language::English => time.format("%I:%M %p").to_string(),
+        Language::English => time.format("%-I:%M %p").to_string(),
         // `%R`: the hour and minutes on 24 hours, as `%H:%M`.
         Language::French => time.format("%R").to_string(),
     }

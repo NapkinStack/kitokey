@@ -17,6 +17,22 @@ function settingsTab() {
   return SETTINGS_TABS.includes(asked) ? asked : SETTINGS_TABS[0];
 }
 
+// A switch of Settings, its name and what it does before it (#1756): `keep` is given what it was moved to.
+function switchRow(id, [name, says], on, locked, keep) {
+  const row = element("label", "row");
+  const box = element("input");
+  box.type = "checkbox";
+  box.id = id;
+  box.setAttribute("role", "switch");
+  box.checked = on;
+  box.disabled = locked;
+  box.addEventListener("change", () => keep(box.checked));
+  const said = element("span", "said");
+  said.append(element("span", "name", name), element("span", "says", says));
+  row.append(said, box);
+  return row;
+}
+
 // A field shown to be typed in — a folder's path, a number of days — saved as it is left, when it says something new: its
 // own `change` never comes once the page was drawn again under it (WebKit). Another window come forward is not leaving it,
 // nor is the page drawn again, its row moved: Chromium sends `blur` then (`redrawn`, as a line's correction, #1403).
@@ -79,17 +95,7 @@ function showSettings(shown, minutes, words, engines = null) {
   made.setAttribute("aria-labelledby", "after-title");
   after.append(afterTitle, made);
   // The voices step after a call, and its question (ADR-0023, D202): on by default, under the engine that tells them (D223).
-  const told = element("label", "row");
-  const toldBox = element("input");
-  toldBox.type = "checkbox";
-  toldBox.id = "voices-told";
-  toldBox.setAttribute("role", "switch");
-  toldBox.checked = shown.voices;
-  toldBox.disabled = locked;
-  toldBox.addEventListener("change", () => save({ voices: toldBox.checked }));
-  const toldSaid = element("span", "said");
-  toldSaid.append(element("span", "name", words.voices_told[0]), element("span", "says", words.voices_told[1]));
-  told.append(toldSaid, toldBox);
+  const told = switchRow("voices-told", words.voices_told, shown.voices, locked, (voices) => save({ voices }));
   for (const [value, said] of [["nothing", words.after_nothing], ["transcript", words.after_transcript], ["minutes", words.after_minutes]]) {
     const one = choice("after", value, said, shown.after === value, locked);
     one.querySelector("input").addEventListener("change", () => save({ after: value }));
@@ -591,32 +597,12 @@ function showSettings(shown, minutes, words, engines = null) {
 
   const more = element("section", "card group");
   more.append(element("h2", "", words.general_title));
-  const remind = element("label", "row");
-  const box = element("input");
-  box.type = "checkbox";
-  box.id = "reminder";
-  box.setAttribute("role", "switch");
-  box.checked = shown.reminder;
-  box.disabled = locked;
-  box.addEventListener("change", () => save({ reminder: box.checked }));
-  const remindSaid = element("span", "said");
-  remindSaid.append(element("span", "name", words.reminder[0]), element("span", "says", words.reminder[1]));
-  remind.append(remindSaid, box);
+  const remind = switchRow("reminder", words.reminder, shown.reminder, locked, (reminder) => save({ reminder }));
   // J, K and « ? » (D128): a single key each, the user's to turn off (WCAG 2.2 SC 2.1.4).
-  const single = element("label", "row");
-  const singleBox = element("input");
-  singleBox.type = "checkbox";
-  singleBox.id = "single-keys";
-  singleBox.setAttribute("role", "switch");
-  singleBox.checked = shown.single_keys;
-  singleBox.disabled = locked;
-  singleBox.addEventListener("change", () => {
-    singleKeys = singleBox.checked;
-    save({ single_keys: singleBox.checked });
+  const single = switchRow("single-keys", words.single_keys, shown.single_keys, locked, (on) => {
+    singleKeys = on;
+    save({ single_keys: on });
   });
-  const singleSaid = element("span", "said");
-  singleSaid.append(element("span", "name", words.single_keys[0]), element("span", "says", words.single_keys[1]));
-  single.append(singleSaid, singleBox);
   // When another application takes the microphone (D30), as board 4 has it: offer to record,
   // or do nothing.
   const offer = element("div", "row");
@@ -635,19 +621,10 @@ function showSettings(shown, minutes, words, engines = null) {
   offerPick.addEventListener("change", () => save({ offer: offerPick.value === "offer" }));
   offer.append(offerSaid, offerPick);
   // Started with the user's session (D32): the desktop's own entry, turned on or off here.
-  const start = element("label", "row");
-  const startBox = element("input");
-  startBox.type = "checkbox";
-  startBox.id = "autostart";
-  startBox.setAttribute("role", "switch");
-  startBox.checked = shown.autostart;
   // On Windows, held by the user or a policy (D84): shown as Windows holds it, never moved here.
   const held = { user: words.autostart_held[0], policy: words.autostart_held[1] }[shown.autostart_held];
-  startBox.disabled = locked || held !== undefined;
-  startBox.addEventListener("change", () => save({ autostart: startBox.checked }));
-  const startSaid = element("span", "said");
-  startSaid.append(element("span", "name", words.autostart[0]), element("span", "says", held ?? words.autostart[1]));
-  start.append(startSaid, startBox);
+  const start = switchRow("autostart", [words.autostart[0], held ?? words.autostart[1]], shown.autostart, locked || held !== undefined,
+    (autostart) => save({ autostart }));
   const keep = element("div", "row");
   const keepSaid = element("label", "said");
   keepSaid.htmlFor = "keep";
@@ -876,17 +853,7 @@ function showSettings(shown, minutes, words, engines = null) {
   };
   toggle.addEventListener("click", () => unfold(!generalAdvanced));
   unfold(generalAdvanced);
-  const developer = element("label", "row");
-  const developerBox = element("input");
-  developerBox.type = "checkbox";
-  developerBox.id = "developer";
-  developerBox.setAttribute("role", "switch");
-  developerBox.checked = shown.developer;
-  developerBox.disabled = locked;
-  developerBox.addEventListener("change", () => save({ developer: developerBox.checked }));
-  const developerSaid = element("span", "said");
-  developerSaid.append(element("span", "name", words.developer[0]), element("span", "says", words.developer[1]));
-  developer.append(developerSaid, developerBox);
+  const developer = switchRow("developer", words.developer, shown.developer, locked, (on) => save({ developer: on }));
   advanced.append(developer);
   if (shown.developer) {
     // The logs' level, read at Kitokey's next start by the shell and its programs.

@@ -7,6 +7,9 @@ mod address;
 const POLICY: &str = "../../docs/privacy.md";
 
 fn main() {
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        store();
+    }
     println!("cargo:rerun-if-env-changed=KITOKEY_REPORTS_URL");
     // Given, it is where every report goes: the person must be able to read it in the policy (D265).
     if let Some(url) = env::var("KITOKEY_REPORTS_URL").ok().filter(|url| !url.is_empty()) {
@@ -15,9 +18,6 @@ fn main() {
         if let Err(why) = address::named(&url, &policy) {
             panic!("KITOKEY_REPORTS_URL: {why}");
         }
-    }
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
-        store();
     }
     tauri_build::build()
 }

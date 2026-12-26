@@ -75,6 +75,13 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                       wait_for(b, lambda c: c.find_element(By.ID, "find").is_displayed(), 10))
 
     seeking_word = {"fr": "Recherche…", "en": "Searching…"}
+    # What a screen reader is told of the results (#1946, WCAG 2.2 SC 4.1.3): a status in the page before it speaks, seen
+    # by nobody, how many meetings were found; each sentence it was given is kept, in order.
+    found_word = {"fr": ["1 réunion trouvée.", "3 réunions trouvées."], "en": ["1 meeting found.", "3 meetings found."]}
+    counted = ("const s = document.getElementById('found-said'); if (!s) return null; const r = s.getBoundingClientRect();"
+               " return [s.textContent, s.getAttribute('role'), !s.closest('[hidden]') && getComputedStyle(s).display !== 'none', r.width <= 1 && r.height <= 1]")
+    listen_ = ("const s = document.getElementById('found-said'); window.__told = []; if (s) new MutationObserver(() =>"
+               " s.textContent && window.__told.push(s.textContent)).observe(s, { childList: true, characterData: true, subtree: true })")
     more_word = {"fr": "Afficher 10 de plus", "en": "Show 10 more"}
     for language, heads, theme in (("fr_FR.UTF-8", ["Titres", "Comptes rendus", "Transcriptions"], "light"),
                                    ("en_US.UTF-8", ["Titles", "Summaries", "Transcripts"], "dark")):
@@ -83,8 +90,15 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             browser.set_window_size(1100, 800)
             wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, "#groups .session")) == 4, 10)
 
+            browser.execute_script(listen_)
+            check(f"{short}, nothing typed: the results' status there, saying nothing (#1946)", browser.execute_script(counted) == ["", "status", True, True],
+                  browser.execute_script(counted))
             typed(browser, "budget")
             drawn = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
+            wait_for(browser, lambda b: (b.execute_script(counted) or [""])[0] != "", 3)
+            got = [browser.execute_script(counted), browser.execute_script("return window.__told")]
+            check(f"{short}, results come: « {found_word[short][1]} » said once, to a screen reader alone (#1946)",
+                  got == [[found_word[short][1], "status", True, True], [found_word[short][1]]], got)
             got = browser.execute_script(results)
             # D127 c2: the list hidden whole, in one write, its rows untouched — none hidden one by one, none marked —:
             # on 500 meetings, hiding rows one at a time took WebKitGTK 1.9 s at the first word typed.
@@ -97,7 +111,7 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             check(f"{short}, each group its meeting, its passage, the word marked; the transcript's with its time",
                   drawn and [[r[0] for r in g[2]] for g in got] == [[titled.name], [summarised.name], [heard.name]]
                   and got[0][2][0][1] == "Budget 2027" and got[1][2][0][1] == "Le budget est revu en janvier."
-                  and got[2][2][0][1] == "Le Budget, on en parle jeudi." and got[2][2][0][3] == "01:15"
+                  and got[2][2][0][1] == "Le Budget, on en parle jeudi." and got[2][2][0][3] == "1:15"
                   and [r[2] for g in got for r in g[2]] == [["Budget"], ["budget"], ["Budget"]]
                   and got[0][2][0][3] is None and got[1][2][0][3] is None, got)
             # Beneath a result, what the passage does not already say: a title's result its meeting's date, as its row
@@ -290,8 +304,8 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             check(f"{short}, the search not complete: what came is drawn, « {seeking_word[short]} » said in a status",
                   first and [[g[0], g[2][0][0]] for g in browser.execute_script(results)] == [[heads[0], titled.name], [heads[1], summarised.name]]
                   and said == [True, seeking_word[short], "status"]
-                  and not browser.find_element(By.ID, "none-found").is_displayed(),
-                  [browser.execute_script(results), said, browser.find_element(By.ID, "none-found").is_displayed()])
+                  and not browser.find_element(By.ID, "none-found").is_displayed() and (browser.execute_script(counted) or [None])[0] == "",
+                  [browser.execute_script(results), said, browser.find_element(By.ID, "none-found").is_displayed(), browser.execute_script(counted)])
             shot_themed(browser, f"dg-seeking-{short}-{theme}", theme)
             # The focus on the result drawn, marked; then the held answer let go.
             browser.find_element(By.ID, "find").click()
@@ -347,6 +361,8 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             typed(browser, "budget")
             by_title = wait_for(browser, lambda b: b.execute_script(shown_rows) == [titled.name] and not b.execute_script(results), 10)
             check(f"{short}, the shell failing: the rows filtered by what their row says", by_title, [browser.execute_script(shown_rows), browser.execute_script(results)])
+            check(f"{short}, the shell failing: « {found_word[short][0]} » said all the same (#1946)",
+                  (browser.execute_script(counted) or [None])[0] == found_word[short][0], browser.execute_script(counted))
             # D147: the row left is the list's one stop, Tab from the search reaches it; never a list Tab skips whole
             # (WCAG 2.2 SC 2.1.1; WAI-ARIA APG, roving tabindex: the stop is always a row that can be reached).
             stops = ("return [...document.querySelectorAll('#groups .session')].filter(r => r.tabIndex === 0)"
@@ -365,11 +381,13 @@ def found_by_what_was_said(now: dt.datetime) -> None:
 
             typed(browser, "zzzyx")
             none = wait_for(browser, lambda b: b.find_element(By.ID, "none-found").is_displayed() and not b.execute_script(results), 10)
-            check(f"{short}, nothing found is said", none, [browser.find_element(By.ID, "none-found").text, browser.execute_script(results)])
+            check(f"{short}, nothing found is said, and no count", none and (browser.execute_script(counted) or [None])[0] == "",
+                  [browser.find_element(By.ID, "none-found").text, browser.execute_script(results), browser.execute_script(counted)])
             typed(browser, "")
             restored = wait_for(browser, lambda b: b.execute_script(results) is None
                                 and len([r for r in b.find_elements(By.CSS_SELECTOR, "#groups .session") if r.is_displayed()]) == 4, 10)
-            check(f"{short}, the search emptied, the list as it was", restored, browser.execute_script(results))
+            check(f"{short}, the search emptied, the list as it was, no count left", restored and (browser.execute_script(counted) or [None])[0] == "",
+                  [browser.execute_script(results), browser.execute_script(counted)])
 
 
 def titled_from_highlight(now: dt.datetime) -> None:

@@ -147,15 +147,9 @@ function pageLevels(name, time, words) {
   return [row, announce];
 }
 
+// A moment of a meeting, one way everywhere — its player, its transcript, the search, what is copied (#1578) —, as a
+// player says it (D155): « m:ss », the hours first past one, « h:mm:ss ».
 const clock = (seconds) => {
-  const whole = Math.floor(seconds);
-  const parts = [Math.floor(whole / 3600), Math.floor((whole % 3600) / 60), whole % 60];
-  const shown = parts[0] > 0 ? parts : parts.slice(1);
-  return shown.map((part) => String(part).padStart(2, "0")).join(":");
-};
-
-// Where a player is, as a player says it (D155, the design audit's F4): « m:ss », the hours first past one, « h:mm:ss ».
-const playClock = (seconds) => {
   const whole = Math.floor(seconds);
   const [hours, rest] = [Math.floor(whole / 3600), whole % 3600];
   const [m, ss] = [Math.floor(rest / 60), String(rest % 60).padStart(2, "0")];

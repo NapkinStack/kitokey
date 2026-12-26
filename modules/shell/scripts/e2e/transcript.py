@@ -141,7 +141,7 @@ def lines_play_from_their_time(now: dt.datetime) -> None:
         check("each line's time a button named « Écouter à partir de » that time, the first alone in Tab's order with its pencil;"
               " the line itself no button, out of Tab's order",
               got == [[None, None, "BUTTON", f"Écouter à partir de {time_}", "0" if i == 0 else "-1", "0" if i == 0 else "-1"]
-                      for i, time_ in enumerate(("00:00", "00:01", "00:03", "00:05"))], got)
+                      for i, time_ in enumerate(("0:00", "0:01", "0:03", "0:05"))], got)
         violations = axe_violations(browser)
         check("axe: a meeting that plays, its lines and their pencils, WCAG 2.2 A and AA, no violation", violations == [], violations)
         # Before and after (#1409): the line in Tab's order focused as the keyboard reaches it, at 1100 and 420 px.
@@ -399,7 +399,7 @@ def transcript_corrected(now: dt.datetime) -> None:
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit"), 10)
         check("complete, each line has its pencil, named by the line's time", browser.execute_script(pencils) == 2
-              and browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1].get_attribute("aria-label") == "Corriger la ligne à 00:01")
+              and browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1].get_attribute("aria-label") == "Corriger la ligne à 0:01")
         check("before any correction, the minutes say nothing of one", browser.execute_script(ROW_SAYS) is None)
         # By the keyboard alone: Tab from the first line's time — the line's own stop, #1409 — reaches its pencil;
         # Enter opens the field. Its tab first, under 1400 px (D121 4b).

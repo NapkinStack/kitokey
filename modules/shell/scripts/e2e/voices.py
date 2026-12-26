@@ -261,7 +261,7 @@ def speakers_by_line(now: dt.datetime) -> None:
         check("saved: the focus back on that line's speaker", focused_on(2), browser.execute_script("return document.activeElement?.id"))
         named = browser.execute_script("return document.getElementById(arguments[0] ?? '')?.getAttribute('aria-label') ?? null", who(2))
         check("its accessible name holds the name shown, then what pressing it does (WCAG 2.5.3)",
-              named == "Maya\u00a0: changer qui parle à 00:03", named)
+              named == "Maya\u00a0: changer qui parle à 0:03", named)
         # D62's order of Tab: one line in it by its time's button (#1411), its speaker with it; the arrows move both.
         tabs = ("return [...document.querySelectorAll('#meeting .transcript .lines li')].map(l => [l.querySelector('button.at')?.tabIndex ?? null,"
                 " l.querySelector('button.who')?.tabIndex])")
