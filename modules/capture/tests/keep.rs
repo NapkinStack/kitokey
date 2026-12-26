@@ -251,6 +251,27 @@ fn a_wav_the_system_will_not_remove_is_said_kept_beside_its_flac() {
     whole(folder.path(), &samples);
 }
 
+#[cfg(unix)]
+#[test]
+fn a_session_that_cannot_be_held_says_of_each_track_what_its_folder_holds() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = tempfile::tempdir().unwrap();
+    let samples = session(folder.path());
+    keep::keep(folder.path(), &["local"], |_, step| step != Step::Renamed);
+    let before = names(folder.path());
+    assert_eq!(before, ["local.flac", "local.wav", "remote.wav"]);
+    // No file can be made there, `capture.lock` first.
+    fs::set_permissions(folder.path(), fs::Permissions::from_mode(0o555)).unwrap();
+    let kept = keep::keep(folder.path(), &["local", "remote"], |_, _| true);
+    fs::set_permissions(folder.path(), fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(
+        matches!(&kept[..], [(local, Kept::Both(_)), (remote, Kept::Wav(_))] if local == "local" && remote == "remote"),
+        "{kept:?}"
+    );
+    assert_eq!(names(folder.path()), before);
+    whole(folder.path(), &samples);
+}
+
 /// `folder` as it is now, copied to a folder of its own: what a kill there would leave.
 fn copied(folder: &Path, to: &Path) {
     fs::create_dir(to).unwrap();
@@ -310,6 +331,21 @@ fn a_wav_beside_its_whole_flac_goes_with_no_flac_written_again() {
     assert_eq!(kept, [("local".to_string(), Kept::Flac)]);
     assert!(steps.contains(&Step::Checking) && !steps.contains(&Step::Writing), "{steps:?}");
     assert_eq!(names(folder.path()), ["local.flac", "remote.wav"]);
+    whole(folder.path(), &samples);
+}
+
+#[test]
+fn stopped_while_a_flac_found_is_read_back_its_wav_stays() {
+    let folder = tempfile::tempdir().unwrap();
+    let samples = session(folder.path());
+    keep::keep(folder.path(), &["local"], |_, step| step != Step::Renamed);
+    // Told to stop once, at the first block read back: not yet known equal, the FLAC is not taken for it.
+    let mut told = false;
+    let kept = keep::keep(folder.path(), &["local"], |_, step| {
+        step != Step::Checking || std::mem::replace(&mut told, true)
+    });
+    assert_eq!(kept, [("local".to_string(), Kept::Stopped)]);
+    assert_eq!(names(folder.path()), ["local.flac", "local.wav", "remote.wav"]);
     whole(folder.path(), &samples);
 }
 

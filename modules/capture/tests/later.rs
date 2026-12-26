@@ -279,6 +279,29 @@ fn its_input_closed_stops_it_and_the_next_run_takes_up_the_rest() {
     stopped_by(|run| drop(run.stdin.take()));
 }
 
+/// The system's own `kill`: the input stays open, it is the signal that stops it.
+#[cfg(unix)]
+fn stopped_by_signal(signal: &str) {
+    let mut input = None;
+    stopped_by(|run| {
+        input = run.stdin.take();
+        let sent = Command::new("kill").args(["-s", signal, &run.id().to_string()]).status().unwrap();
+        assert!(sent.success());
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn an_interrupt_stops_it_and_the_next_run_takes_up_the_rest() {
+    stopped_by_signal("INT");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_termination_signal_stops_it_and_the_next_run_takes_up_the_rest() {
+    stopped_by_signal("TERM");
+}
+
 #[test]
 fn stopped_in_the_middle_of_a_track_it_leaves_that_track_as_it_was_and_says_nothing_of_it() {
     use std::io::Write;

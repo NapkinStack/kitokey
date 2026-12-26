@@ -150,11 +150,11 @@ pub fn keep(folder: &Path, tracks: &[&str], mut go_on: impl FnMut(&str, Step) ->
     if left.is_empty() {
         return kept;
     }
-    let all = |outcome: Kept| left.iter().map(|track| (track.to_string(), outcome.clone())).collect();
+    let all = |outcome: &dyn Fn(&str) -> Kept| left.iter().map(|track| (track.to_string(), outcome(track))).collect();
     let _alone = match Alone::on(folder) {
         Ok(Some(alone)) => alone,
-        Ok(None) => return all(Kept::Left),
-        Err(error) => return all(Kept::Wav(format!("not held alone: {}", error.kind()))),
+        Ok(None) => return all(&|_| Kept::Left),
+        Err(error) => return all(&|track| not_made(folder, track, format!("not held alone: {}", error.kind()))),
     };
     for track in left {
         let wav = folder.join(format!("{track}.wav"));
@@ -176,8 +176,7 @@ pub fn keep(folder: &Path, tracks: &[&str], mut go_on: impl FnMut(&str, Step) ->
             let _ = fs::remove_file(&part);
             Ok(())
         } else {
-            // A FLAC still there, though none could be made: its WAV is not alone.
-            let refused = |why: String| if flac.exists() { Kept::Both(why) } else { Kept::Wav(why) };
+            let refused = |why| not_made(folder, track, why);
             match written(&wav, &part, &mut go_on).and_then(|go| Ok(go && checked(&wav, &part, &mut go_on)?)) {
                 Ok(true) => fs::rename(&part, &flac).map_err(|error| refused(format!("not renamed: {}", error.kind()))),
                 Ok(false) => Err(Kept::Stopped),
@@ -210,6 +209,14 @@ pub fn keep(folder: &Path, tracks: &[&str], mut go_on: impl FnMut(&str, Step) ->
         }
     }
     kept
+}
+
+/// A track no FLAC could be made of, as its folder holds it: a FLAC found there stays beside its WAV.
+fn not_made(folder: &Path, track: &str, why: String) -> Kept {
+    match folder.join(format!("{track}.flac")).exists() {
+        true => Kept::Both(why),
+        false => Kept::Wav(why),
+    }
 }
 
 /// The folder's names on the disk, where the system can say so: a rename or a removal kept across a
