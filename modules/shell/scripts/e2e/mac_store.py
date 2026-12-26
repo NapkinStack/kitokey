@@ -109,11 +109,11 @@ def store_sold(now: dt.datetime) -> None:
         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
         check("a meeting still opens", wait_for(browser, lambda b: b.find_element(By.ID, "meeting").is_displayed(), 10))
         press(browser, "record")
-        check("a recording asked for from the window: nothing recorded, the page back, never « your trial has ended »",
-              offered(browser) and not asked.exists() and text(browser, "refused") is None, asked.exists())
+        check("a recording asked for from the window: nothing recorded, the page back", offered(browser) and not asked.exists(), asked.exists())
         press(browser, "offer-later")
-        gone(browser)
-        wait_for(browser, lambda b: False, 0.6)
+        # Read once the page is gone, it hides the sidebar; for longer than the header takes to be asked again.
+        check("« Plus tard » again: the sidebar never says the trial has ended", gone(browser)
+              and not wait_for(browser, lambda b: text(b, "refused") is not None, 2), text(browser, "refused"))
         check("from the tray: nothing recorded, the page back", tray_click("Démarrer") and offered(browser) and not asked.exists(), asked.exists())
         store("not bought", trial=begun)
         press(browser, "offer-start")
