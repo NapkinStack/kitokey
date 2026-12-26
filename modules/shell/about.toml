@@ -65,6 +65,116 @@ path = "LICENSE"
 license = "ISC"
 checksum = "b50b376e7d24a0598488b730c3034ffcd0b58dd36c0913a24b9903a3cfd04bf7"
 
+# Crates published without their licence's file, so that cargo-about prints its blank form, « Copyright (c) <year>
+# <owner> » (#1949): the authors' own file, from their repository at the commit the version was published from.
+[alloc-stdlib.clarify]
+license = "BSD-3-Clause"
+
+[[alloc-stdlib.clarify.git]]
+path = "LICENSE"
+license = "BSD-3-Clause"
+checksum = "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
+
+[dlopen2.clarify]
+license = "MIT"
+
+[[dlopen2.clarify.git]]
+path = "LICENSE"
+license = "MIT"
+checksum = "39fa265207450e77c62e90c5594a06c085b655d8374c7ced4bf7894b6bd95dd2"
+
+[dlopen2_derive.clarify]
+license = "MIT"
+
+[[dlopen2_derive.clarify.git]]
+path = "LICENSE"
+license = "MIT"
+checksum = "39fa265207450e77c62e90c5594a06c085b655d8374c7ced4bf7894b6bd95dd2"
+
+[webview2-com.clarify]
+license = "MIT"
+
+[[webview2-com.clarify.git]]
+path = "LICENSE"
+license = "MIT"
+checksum = "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73"
+
+[webview2-com-macros.clarify]
+license = "MIT"
+
+[[webview2-com-macros.clarify.git]]
+path = "LICENSE"
+license = "MIT"
+checksum = "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73"
+
+[webview2-com-sys.clarify]
+license = "MIT"
+
+[[webview2-com-sys.clarify.git]]
+path = "LICENSE"
+license = "MIT"
+checksum = "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73"
+
+# The objc2 crates under MIT alone: no version of them was published with a copyright notice. Their author's, from the
+# first commit that holds one, 2026-03-18; the one of the crates they are derived from is in about.hbs.
+[objc2.clarify]
+license = "MIT"
+override-git-commit = "ee9a7ada2131f5944b8750428e265c15632f2a19"
+
+[[objc2.clarify.git]]
+path = "LICENSE-MIT.txt"
+license = "MIT"
+checksum = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070"
+
+[objc2-encode.clarify]
+license = "MIT"
+override-git-commit = "ee9a7ada2131f5944b8750428e265c15632f2a19"
+
+[[objc2-encode.clarify.git]]
+path = "LICENSE-MIT.txt"
+license = "MIT"
+checksum = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070"
+
+[objc2-foundation.clarify]
+license = "MIT"
+override-git-commit = "ee9a7ada2131f5944b8750428e265c15632f2a19"
+
+[[objc2-foundation.clarify.git]]
+path = "LICENSE-MIT.txt"
+license = "MIT"
+checksum = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070"
+
+[block2.clarify]
+license = "MIT"
+override-git-commit = "ee9a7ada2131f5944b8750428e265c15632f2a19"
+
+[[block2.clarify.git]]
+path = "LICENSE-MIT.txt"
+license = "MIT"
+checksum = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070"
+
+# Published with their licence's file, which cargo-about does not recognise and replaces by the blank form.
+[minisign-verify.clarify]
+license = "MIT"
+
+[[minisign-verify.clarify.files]]
+path = "LICENSE"
+license = "MIT"
+checksum = "42c8695fbc468866d9756be99af0ba4e37d733f8daa3c8827c8d80b8bec1b2f9"
+
+[dpi.clarify]
+license = "Apache-2.0 AND MIT"
+
+[[dpi.clarify.files]]
+path = "LICENSE"
+license = "Apache-2.0"
+checksum = "6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a"
+
+[[dpi.clarify.files]]
+path = "LICENSE-LIBM-MIT"
+license = "MIT"
+checksum = "9eff396a99bafd208e7126602420d6864f6066c08b84485a5b032320a9c01997"
+
 # schemars_derive: its LICENSE, not src/regex_syntax.rs, a source file whose comment cargo-about
 # took for a licence.
 [schemars_derive.clarify]

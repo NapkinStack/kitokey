@@ -167,18 +167,23 @@ fn the_notices_hold_no_source_code() {
     }
 }
 
-/// aws-lc's licences name their authors: cargo-about, when a crate's licence file is none it recognises, prints the
-/// licence's blank form, « Copyright <year> <owner> », and the names the licence asks to keep are lost (D280).
+/// No licence text is the licence's blank form, « Copyright (c) <year> <owner> »: cargo-about, when a crate ships no
+/// licence file, or none it recognises, prints the form, and the names the licence asks to keep are lost (#1949).
+/// The « [yyyy] » of the Apache licence's appendix is its own text.
 #[test]
-fn the_notices_name_aws_lcs_authors_and_no_blank_form() {
+fn the_notices_name_the_authors_and_no_blank_form() {
     let notices = include_str!("../THIRD-PARTY-NOTICES.html");
-    let texts: Vec<_> = notices.split("<h3>").filter(|text| text.contains("data-crate=\"aws-lc-")).collect();
-    assert!(!texts.is_empty(), "the notices name no aws-lc crate");
-    for text in texts {
-        assert!(
-            !text.contains("&lt;year&gt;") && !text.contains("&lt;owner&gt;"),
-            "a licence of aws-lc is a blank form: a clarify in about.toml, then make the page again: {}",
-            text.lines().take(12).collect::<Vec<_>>().join(" ")
-        );
-    }
+    let blank: Vec<_> = notices
+        .split("<h3>")
+        .filter(|licence| {
+            ["&lt;year&gt;", "&lt;owner&gt;", "&lt;copyright holders&gt;"]
+                .iter()
+                .any(|form| licence.contains(form))
+        })
+        .map(|licence| licence.split("<pre").next().unwrap())
+        .collect();
+    assert!(
+        blank.is_empty(),
+        "the notices hold a licence's blank form: a clarify in about.toml, then make the page again: {blank:?}"
+    );
 }
