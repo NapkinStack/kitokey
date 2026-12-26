@@ -584,7 +584,7 @@ function showSettings(shown, minutes, words, engines = null) {
   // A block for each step (D223): who hears, who tells the voices apart — their question under their card —, who writes.
   const engineBlocks = [
     placeBlock("transcription", words.transcription, words.transcription_says, noLonger, hearWay, state, hereBox, service, spokenToggle, spokenPanel, ...servicesKept("transcription", shown, shown.hearing, words, locked)),
-    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCards, voicesFailed, voicesForm, voicesLeft(voicesGone, voicesModel), told),
+    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCards, voicesFailed, voicesForm, voicesLeft(voicesGone, voicesModel), ...servicesKept("voices", shown, shown.telling, words, locked), told),
     minutesBlock,
   ];
 

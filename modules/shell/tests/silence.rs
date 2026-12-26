@@ -151,8 +151,8 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     (
         "settings_saved",
-        1,
-        "the zoom left by Ctrl + or Ctrl − (D175): not kept, it still holds until Kitokey quits, and the next Ctrl + or Ctrl − saves it again",
+        2,
+        "the zoom left by Ctrl + or Ctrl − (D175), the speed a meeting is played at (D257): not kept, each still holds until Kitokey quits, and the next change saves it again",
     ),
     ("URL", 5, "no command: an address that does not parse is kept as it was typed"),
     ("audio.play", 1, "no command: its handler is the player's own"),

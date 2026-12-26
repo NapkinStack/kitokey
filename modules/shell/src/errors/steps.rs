@@ -64,7 +64,7 @@ pub fn code_of(failure: Failure) -> Option<&'static str> {
         ProgramNotStarted | TestRefused | ExportNotWritten | DatesNotSaved => return None,
         NoMeeting | MeetingGone | Busy | NotComplete | Confidential | NoneChosen | NoneListed | NoTranscript | ProviderChanged
         | ModelUnnamed | ModelAbsent | BadAddress | HearingWithdrawn | FolderUnnamed | FolderNotWhole | FolderUnmade
-        | DestinationUnnamed | DestinationNamed | DestinationRefused => return None,
+        | DestinationUnnamed | DestinationNamed | DestinationRefused | VoicesChanged => return None,
     })
 }
 

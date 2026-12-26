@@ -64,6 +64,9 @@ from e2e.transcript import agreement_kept_drawn_again, corrections_gated, lines_
 from e2e.trial import trial_left, trial_over
 from e2e.voices import speakers_by_line, speakers_named, voices_number_asked, voices_on_the_lines
 from e2e.voices_files import voices_files_asked
+from e2e.voices_again import voices_told_again
+from e2e.voices_names import voices_names_proposed
+from e2e.title_speed import speed_chosen, title_proposed
 from e2e.voices_chosen import voices_service_chosen
 from e2e.voices_service import voices_by_a_service
 
@@ -195,6 +198,10 @@ def main() -> int:
     models_left(now)
     voices_by_a_service(now)
     voices_service_chosen(now)
+    voices_told_again(now)
+    voices_names_proposed(now)
+    title_proposed(now)
+    speed_chosen(now)
     waveform_drawn(now)
     waveform_at_first_opening(now)
     settings_version(now)

@@ -260,6 +260,22 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .seg > label:has(input:checked) > svg { display: block; color: var(--color-accent); }
 .seg > label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
 
+/* The number of people who spoke, in « Refaire les voix » (D254, D247's board 1): the segmented control, the exact number's
+   field beside it, its room kept while it is not asked. A dialog that says one reason alone is narrower (boards 2 to 4). */
+.voices-number { display: grid; gap: var(--sp-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.voices-number > legend { margin-bottom: var(--sp-2); padding: 0; font-weight: 600; }
+.voices-number > .says { margin: 0; }
+.voices-number-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.voices-number .seg > label { justify-content: center; min-width: 48px; min-height: 36px; box-sizing: border-box; }
+.voices-number input[type=number] { box-sizing: border-box; width: 80px; min-height: 32px; padding: 0 var(--sp-2); border: 1px solid var(--color-edge); border-radius: var(--r-md); background: var(--color-surface); color: var(--color-text); font: inherit; }
+.voices-number input.is-off { visibility: hidden; }
+.dialog.redo-dialog.is-short { width: min(480px, calc(100vw - 32px)); }
+@media (max-width: 479px) {
+  .voices-number-line { gap: var(--sp-2); }
+  .voices-number .seg > label { min-width: 40px; padding-inline: var(--sp-1); }
+  .voices-number input[type=number] { width: 72px; }
+}
+
 /* A progress (D232, D263, D247's boards 12 to 15): what is being made, how long is left, its cancel — or, at rest, what no
    longer matches and why —; then the three steps in a row, joined by a line. Each a disc — its pictogram, a check once
    done —, its name, its state in words, and what makes it again. */
@@ -505,6 +521,36 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 /* Subdued: words that say less than those beside them — a line of the call no told voice covers (D201's drawing, 3) —
    in the soft text and italic, never a colour of their own. */
 .subdued { color: var(--color-text-soft); font-style: italic; }
+/* The names proposed for a meeting's voices (D255, D247's boards 5 and 6): a row a voice — who, the line its name was read
+   in, the answer —, its height kept once answered. One line alone, it is as high as « 3 personnes vous parlaient ». */
+.names-card.is-said { min-height: 68px; box-sizing: border-box; }
+.name-rows { list-style: none; margin: var(--sp-3) 0 0; padding: 0; }
+.name-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 312px; align-items: center; gap: var(--sp-2) var(--sp-4); min-height: 84px; box-sizing: border-box; padding: var(--sp-3) 0; border-top: 1px solid var(--color-divider); }
+.name-who { display: grid; gap: 2px; }
+.name-who .says { font-size: var(--fs-small); }
+.name-proof { display: flex; align-items: baseline; gap: var(--sp-3); min-width: 0; }
+.name-proof > :first-child { flex: 0 0 52px; text-align: end; }
+.name-proof blockquote { margin: 0; min-width: 0; }
+.name-proof p { margin: 0; }
+.name-none { grid-column: 2 / -1; margin: 0; }
+.name-does { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); min-width: 0; min-height: 32px; }
+.name-does input { flex: 1 1 96px; box-sizing: border-box; width: 96px; min-height: 32px; padding: 0 var(--sp-2); border: 1px solid var(--color-edge); border-radius: var(--r-md); background: var(--color-surface); color: var(--color-text); font: inherit; }
+.name-does .is-it { height: 32px; max-width: 150px; }
+.name-does .is-it span { overflow: hidden; text-overflow: ellipsis; }
+.name-done { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--color-text-soft); }
+.name-done b { color: var(--color-text); }
+.name-done svg { width: 16px; height: 16px; fill: none; stroke: var(--color-success); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 1279px) {
+  .name-row { grid-template-columns: 84px minmax(0, 1fr); }
+  .name-does { grid-column: 2; justify-content: flex-start; }
+}
+@media (max-width: 559px) {
+  .name-row { grid-template-columns: minmax(0, 1fr); }
+  .name-does, .name-none { grid-column: 1; }
+  .name-who { display: flex; align-items: baseline; gap: var(--sp-2); }
+  .name-does input { flex-basis: 80px; width: 80px; }
+}
+
 /* A voice's mark (D201's drawing, 3): beside a voice's name, in its colour, a dot, a ring or a square, so that voices
    never differ by colour alone (WCAG 1.4.1). Hidden from screen readers: the name says the voice. */
 .voice-mark { display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: var(--r-pill); background: currentColor; vertical-align: 1px; }

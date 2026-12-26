@@ -106,6 +106,9 @@ pub enum KeepAudio {
     Days(u32),
 }
 
+/// The speeds a meeting is played at, as its player offers them (D257).
+pub const SPEEDS: [f64; 3] = [1.0, 1.5, 2.0];
+
 /// What the user chose. Each field has its default: a file may name one and leave the rest.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
@@ -174,6 +177,8 @@ pub struct Settings {
     /// The full window's zoom as the person left it with Ctrl + and Ctrl − (D175): opened again at it, over the
     /// desktop's text scale; 1, none kept. Read only between 0.2 and 10, what those keys reach.
     pub zoom: f64,
+    /// How fast a meeting is played (D257): one of `SPEEDS`, kept for the next one.
+    pub speed: f64,
     /// The language Kitokey speaks, chosen by the user (D64); none, the system's.
     pub language: Option<Language>,
     /// The microphone recordings take, as capture names it, and as a person reads it (D74). None: Auto.
@@ -262,6 +267,7 @@ impl Default for Settings {
             reports: true,
             appearance: Appearance::System,
             zoom: 1.0,
+            speed: 1.0,
             language: None,
             microphone: None,
             microphone_description: None,
@@ -370,6 +376,7 @@ struct Written {
     reports: Option<bool>,
     appearance: Option<Appearance>,
     zoom: Option<f64>,
+    speed: Option<f64>,
     language: Option<String>,
     microphone: Option<String>,
     microphone_description: Option<String>,
@@ -411,7 +418,7 @@ impl std::fmt::Display for Unread {
 }
 
 /// The keys a settings file may hold: those a refusal names.
-const KEYS: [&str; 38] = [
+const KEYS: [&str; 39] = [
     "reminder",
     "sessions",
     "export",
@@ -442,6 +449,7 @@ const KEYS: [&str; 38] = [
     "reports",
     "appearance",
     "zoom",
+    "speed",
     "language",
     "microphone",
     "microphone_description",
@@ -541,6 +549,7 @@ fn as_written(path: &Path) -> Result<Settings, Unread> {
     settings.reports = written.reports.unwrap_or(settings.reports);
     settings.appearance = written.appearance.unwrap_or(settings.appearance);
     settings.zoom = written.zoom.filter(|zoom| (0.2..=10.0).contains(zoom)).unwrap_or(settings.zoom);
+    settings.speed = written.speed.filter(|speed| SPEEDS.contains(speed)).unwrap_or(settings.speed);
     // One it does not speak, written by hand: the system's.
     settings.language = written.language.as_deref().and_then(Language::named);
     settings.log = written.log.unwrap_or(settings.log);
@@ -706,6 +715,9 @@ pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
     }
     if settings.zoom != before.zoom {
         set(&mut document, "zoom", Value::from(settings.zoom));
+    }
+    if settings.speed != before.speed {
+        set(&mut document, "speed", Value::from(settings.speed));
     }
     if settings.language != before.language {
         match settings.language {
@@ -927,6 +939,7 @@ mod tests {
             reports,
             appearance,
             zoom,
+            speed,
             language,
             microphone,
             microphone_description,

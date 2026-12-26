@@ -16,6 +16,7 @@ const SUCCESSES: &[&str] = &[
     // The diagnostic copied, nothing in it: the copy succeeded, there was nothing to copy.
     "diagnostic_empty",
     "version_back_said",
+    "title_proposed",
     // A service kept for a meeting, forgotten from Settings (D250); not forgotten, it is said under its list.
     "kept_forgotten",
     // The reports' sending turned off as asked, and the banner answered (D265); a choice not saved is said in the banner.
