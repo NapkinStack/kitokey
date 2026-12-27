@@ -8,7 +8,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, buttons_fit, shot_themed
-from e2e.page import BAR_H, BAR_W, context_opened, drawn_under, press, tab_for
+from e2e.page import BAR_H, BAR_W, PLACEHOLDER_FITS, context_opened, drawn_under, press, tab_for
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, session, stop_from_small, tray_click, wait_for
@@ -30,15 +30,6 @@ def context_before_start(now: dt.datetime) -> None:
              "return {value: a.value, placeholder: a.placeholder, name: a.getAttribute('aria-label'), closed: a.readOnly || a.disabled, shown: seen(a),"
              " in_row: !!a.closest('.bar-row'), kept: k ? k.textContent : null, kept_shown: seen(k), clear: seen(x), clear_name: x ? x.getAttribute('aria-label') : null,"
              " described: (a.getAttribute('aria-describedby') || '').split(' '), height: " + BAR_H + "}")
-    # The placeholder whole in its field (D125): its text measured in the field's own font against the room
-    # inside its padding, and the field's own scroll, at the bar's one width, 440; 12 px to spare, as macOS's
-    # and Windows' faces are wider or narrower than this one (the coordinator, 2026-11-29).
-    placeholder_fits = ("const a = document.getElementById('small-next-context'); const s = getComputedStyle(a);"
-                        "const c = document.createElement('canvas').getContext('2d'); c.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;"
-                        "const room = a.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);"
-                        "return {text: a.placeholder, needs: Math.ceil(c.measureText(a.placeholder).width), room: Math.floor(room),"
-                        " scroll: [a.scrollWidth, a.clientWidth], width: " + BAR_W + ","
-                        " others: (arguments[0] || []).map((t) => [t, Math.floor(room) - Math.ceil(c.measureText(t).width)])}")
     fits = ("const e = document.scrollingElement; const p = document.getElementById('small');"
             "const out = [...p.querySelectorAll('*')].filter(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0"
             " && (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5); }).map(x => x.id || x.className.baseVal || x.className);"
@@ -93,7 +84,7 @@ def context_before_start(now: dt.datetime) -> None:
         fit(browser, "fr light: at rest, the field empty")
         violations = axe_violations(browser)
         check("fr light: the bar at rest, its context's field shown: axe finds no violation of WCAG 2.2 A and AA (D168)", violations == [], violations)
-        got = browser.execute_script(placeholder_fits)
+        got = browser.execute_script(PLACEHOLDER_FITS, "small-next-context")
         # Measured: what the sentence leaves, for whoever changes it next (D125, the coordinator, 2026-11-29).
         print(f"    measured: fr light, at 440 px, the field's room {got['room']} px; « {got['text']} » leaves {got['room'] - got['needs']} px;"
               + "".join(f" « {text} » would leave {left} px;" for text, left in got["others"]))
@@ -216,7 +207,7 @@ def context_before_start(now: dt.datetime) -> None:
     typed = "Q4 budget with Inès Durand and the purchasing team."
     with window as browser:
         wait_for(browser, lambda b: b.execute_script(focused) == "small-record", 10)
-        got = browser.execute_script(placeholder_fits)
+        got = browser.execute_script(PLACEHOLDER_FITS, "small-next-context")
         print(f"    measured: en dark, at 440 px, the field's room {got['room']} px; « {got['text']} » leaves {got['room'] - got['needs']} px")
         check("en dark: at rest, 440 wide, the placeholder « Call topic, attendees » whole in its field, 12 px to spare for other fonts (D125)",
               got["text"] == "Call topic, attendees" and got["width"] == 440 and got["needs"] + 12 <= got["room"]

@@ -9,7 +9,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import TOKEN_COLOUR, axe_violations, contrast, layout_audit, ring_audit_sees, rows_audit_sees, shot_themed
-from e2e.page import press
+from e2e.page import PLACEHOLDER_FITS, press
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, session, wait_for
@@ -53,11 +53,11 @@ FITS = ("const box = document.getElementById(arguments[0]), r = box.getBoundingC
 HEAD = ("return [...document.querySelectorAll('#meeting .transcript > .top > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect();"
         " return [(e.id || e.querySelector('button, input')?.id) ?? e.className, Math.round(r.top + r.height / 2), Math.round(r.width)]; })")
 SAID = {
-    "fr": {"details": "Détails de la réunion", "leaf": ["lun", "14", "déc"], "day": "Lundi 14 décembre 2026", "when": "De 10:00 à 11:05 · 1 h 05", "spoke": "3 personnes ont parlé",
+    "fr": {"details": "Détails de la réunion", "search": "Rechercher dans le texte", "leaf": ["lun", "14", "déc"], "day": "Lundi 14 décembre 2026", "when": "De 10:00 à 11:05 · 1 h 05", "spoke": "3 personnes ont parlé",
            "me": ["V", "Vous"], "voice": ["1", "Voix 1"], "unheard": "Les personnes qui ont parlé s’afficheront ici après la transcription.", "at": "10:00",
            "tomorrow": ["mar", "15", "déc"], "full": "mardi 15 décembre 2026", "later": "et 1 plus tard", "count": "4 dates", "all": "Tout choisir", "nothing": "Ne rien choisir",
            "google": ["Ouvrir dans Google Agenda", "Ouvrir 1 date dans Google Agenda", "Ouvrir 4 dates dans Google Agenda"], "ics": "Fichier d’agenda (.ics)", "opened": "Ouverte dans Google Agenda", "saved": "Enregistrée dans {}"},
-    "en": {"details": "Meeting details", "leaf": ["Mon", "14", "Dec"], "day": "Monday, December 14, 2026", "when": "10:00 AM to 11:05 AM · 1 h 05", "spoke": "3 people spoke",
+    "en": {"details": "Meeting details", "search": "Search the transcript", "leaf": ["Mon", "14", "Dec"], "day": "Monday, December 14, 2026", "when": "10:00 AM to 11:05 AM · 1 h 05", "spoke": "3 people spoke",
            "me": ["Y", "You"], "voice": ["1", "Voice 1"], "unheard": "The people who spoke will show here after the transcript.", "at": "10:00 AM",
            "tomorrow": ["Tue", "15", "Dec"], "full": "Tuesday, December 15, 2026", "later": "and 1 later", "count": "4 dates", "all": "Select all", "nothing": "Select none",
            "google": ["Open in Google Calendar", "Open 1 date in Google Calendar", "Open 4 dates in Google Calendar"], "ics": "Calendar file (.ics)", "opened": "Opened in Google Calendar", "saved": "Saved in {}"},
@@ -208,6 +208,10 @@ def calendar_and_details(now: dt.datetime) -> None:
                     head = browser.execute_script(HEAD)
                     check(f"{where}, 1440 px: the transcript's title, its search and its four icons on one line (D289)",
                           len(head) == 6 and max(at for _, at, _ in head) - min(at for _, at, _ in head) <= 2, head)
+                    got = browser.execute_script(PLACEHOLDER_FITS, "search")
+                    print(f"    measured: {where}, 1440 px, the search's room {got['room']} px; « {got['text']} » leaves {got['room'] - got['needs']} px")
+                    check(f"{where}, 1440 px: the search's sentence whole in its field, beside the four icons (D289)",
+                          got["text"] == said["search"] and got["needs"] <= got["room"] and got["scroll"][0] <= got["scroll"][1], got)
                 layout_audit(browser, f"d264-details-{width}-{short}-{theme}")
                 shot_themed(browser, f"d264-details-{width}-{short}-{theme}", theme)
             browser.set_window_size(1100, 800)
