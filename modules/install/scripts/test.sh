@@ -569,6 +569,34 @@ STAYS = {"en": "The sound stays on your Mac unless you choose an online service.
 check("the Mac's requests for the microphone and the sound end on D247's new sentence, in both languages, and say none of the old ones (D258 c3)",
       set(asked) == set(STAYS) and all(len(requests) == 2 and all(one.endswith(" " + STAYS[language]) and not old(one) for one in requests.values())
                                        for language, requests in asked.items()), asked)
+# D293 c1: every field a store asks before a first sale has its value in docs/store/, or who owes it and where it is typed.
+ASKED = {
+    "listing.md": ("Partner Center — the submission's other fields", {
+        "Listing languages", "Category", "Privacy policy", "Website", "Support contact", "System requirements", "Copyright",
+        "Licence terms", "Age rating (IARC)", "Free trial", "Price", "Countries", "Release date", "Visibility", "Release notes",
+        "Seller details", "Payout and tax profiles"}),
+    "mac-listing.md": ("App Store Connect — the submission's other fields", {
+        "Listing languages", "Category", "Privacy policy", "Privacy answers", "Support address", "Marketing address", "Age rating",
+        "Copyright", "Licence terms", "Content rights", "Purchase: the trial", "Purchase: the unlock", "Purchases' review picture",
+        "Price", "Countries", "Release date", "Release notes", "App Review contact", "Seller details", "Agreement, tax and bank"}),
+}
+OWED = re.compile(r"Owed by [^,|]+, typed in [^,|]+")
+def unanswered(text, section, asked):
+    part = text.split(f"\n## {section}\n", 1)[-1].split("\n## ", 1)[0] if f"\n## {section}\n" in text else ""
+    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in part.splitlines() if line.startswith("|")]
+    values = {row[0]: row[1] for row in rows if len(row) == 3 and row[0] != "Field" and not re.fullmatch(r":?-+:?", row[0])}
+    return sorted({f"no row: {name}" for name in asked - set(values)}
+                  | {f"neither a value nor who owes it and where it is typed: {name}" for name, value in values.items()
+                     if not value or re.match(r"(owed|none|tbd|to do|to be|unknown|\?|-|—)", value, re.I) and not OWED.match(value)})
+for name, (section, asked) in ASKED.items():
+    missing = unanswered({"listing.md": microsoft, "mac-listing.md": listing}[name], section, asked)
+    check(f"docs/store/{name}: each field its store asks before a first sale has a value, or who owes it and where it is typed (D293 c1)",
+          not missing, missing)
+sample = "\n## S\n\n| Field | Value | Why |\n|---|---|---|\n| A | {} | w |\n"
+check("that reading refuses an empty value, « Owed by the decider » alone and a row that is not there, and takes a value or a whole debt (D293 c1)",
+      all(unanswered(sample.format(value), "S", {"A"}) for value in ("", "Owed by the decider", "None declared yet"))
+      and unanswered(sample.format("x"), "S", {"A", "B"}) == ["no row: B"]
+      and not any(unanswered(sample.format(value), "S", {"A"}) for value in ("x", "Owed by the decider, typed in Partner Center")))
 done, seen, _ = testflight(["VALID"], encryption=None)
 check("a build whose export compliance is not answered is offered to no one, and the run says why",
       done.returncode == 0 and not seen["posted"]
