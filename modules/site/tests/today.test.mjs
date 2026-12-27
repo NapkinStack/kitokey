@@ -46,3 +46,22 @@ for (const lang of ["fr", "en"]) {
     for (const words of ["On Fedora 43, 44 and 45", "On Ubuntu 24.04", "On Debian 13"]) assert.ok(readme.includes(words), words);
   });
 }
+
+// Read against the app on 2026-12-27: each said more than Kitokey does. The page's words, then what replaces them.
+const WIDE = {
+  fr: { refused: [/choisissez à chaque fois/, /confiée à un service en ligne/, /Dès la fin de l’appel, si/, /tout seul à la fin de l’appel/, /compte rendu quand vous raccrochez/, /N’importe quel ordinateur|ou n’importe lequel/, /\b8 langues(?! transcrites)/],
+    said: [/en refaisant le compte rendu/, /confiée à une IA en ligne/, /Quand vous arrêtez l’enregistrement, si un moteur/, /tout seul quand vous arrêtez l’enregistrement/, /trop longue pour la mémoire de votre ordinateur, il attend votre accord/, /pris en charge convient/, /8 langues transcrites/, /sauf si vous coupez ce rappel/],
+    processor: /processeur Intel ou AMD récent/g },
+  en: { refused: [/choose each time/, /given to an online service/, /As soon as the call ends, if/, /on their own when the call ends/, /read the minutes when you hang up/, /Any computer will do|or any computer/, /\b8 languages(?! transcribed)/],
+    said: [/when you redo the minutes/, /given to an online AI/, /When you stop recording, if a writing engine/, /on their own when you stop recording/, /too long for your computer’s memory, they wait for your go-ahead/, /Any supported computer will do/, /8 languages transcribed/, /unless you turn this reminder off/],
+    processor: /a recent Intel or AMD processor/g },
+};
+for (const lang of ["fr", "en"]) {
+  test(`/${lang}/: a format, a confidential meeting, the minutes' start, the computer, the languages and the reminder are said as the app does them`, async () => {
+    const said = text(await page(lang));
+    assert.deepEqual(WIDE[lang].refused.map((r) => said.match(r)?.[0]).filter(Boolean), []);
+    for (const words of WIDE[lang].said) assert.match(said, words);
+    // x86-64 with AVX2 alone on Windows and Linux (D27): said for both, in plain words.
+    assert.equal((said.match(WIDE[lang].processor) ?? []).length, 2);
+  });
+}
