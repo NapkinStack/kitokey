@@ -2548,7 +2548,6 @@ dependencies = [
  "mach2",
  "minisign",
  "minisign-verify",
- "notify-rust",
  "objc2-app-kit",
  "objc2-foundation",
  "objc2-quartz-core",
