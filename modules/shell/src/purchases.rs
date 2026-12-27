@@ -26,7 +26,7 @@ pub enum Answer {
     Pending,
 }
 
-/// The last purchase or restore of this run, and when.
+/// The last purchase of this run, and when.
 static GIVEN: Mutex<Option<(Licence, Instant)>> = Mutex::new(None);
 
 /// Whether this build sells Kitokey itself: the Mac's, or a stand-in that names a price.

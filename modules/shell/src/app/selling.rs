@@ -130,7 +130,8 @@ pub(crate) fn store_changes(app: &AppHandle) {
         tracing::info!("shell.store_changed");
         let shell = app.state::<Shell>();
         if *shell.refused.lock().unwrap() || *shell.offered.lock().unwrap() {
-            judged(app);
+            // On a thread of its own: the reading waits, and Apple calls from one its own answers need.
+            std::thread::spawn(|| judged(app));
         }
     });
 }
