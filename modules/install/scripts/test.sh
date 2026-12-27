@@ -601,6 +601,30 @@ check("that reading refuses an empty value, « Owed by the decider » alone and 
       all(unanswered(sample.format(value), "S", {"A"}) for value in ("", "Owed by the decider", "None declared yet"))
       and unanswered(sample.format("x"), "S", {"A", "B"}) == ["no row: B"]
       and not any(unanswered(sample.format(value), "S", {"A"}) for value in ("x", "Owed by the decider, typed in Partner Center")))
+# D299 c1: the two testers' pages, in French between « Le test » and the next heading: what they quote in « » is the app's own,
+# their answer goes to one place, their issue, and no path in them is dead.
+words = os.path.join(os.path.dirname(os.path.dirname(mac)), "shell", "src", "words")
+def flat(text):
+    return " ".join(re.sub(r"\\u\{(?:a0|202f)\}", " ", text).replace("\u00a0", " ").replace("\u202f", " ").replace("\u2019", "'").split())
+said = set()
+for at, _, names in os.walk(words):
+    for name in names:
+        with open(os.path.join(at, name), encoding="utf-8") as one:
+            said |= {flat(text) for text in re.findall(r'"((?:[^"\\]|\\.)*)"', "\n".join(line for line in one if not line.lstrip().startswith("//")))}
+def unread(page):
+    quoted = [flat(text) for text in re.findall(r"«([^»]+)»", page.split("\n## Le test", 1)[-1].split("\n## ", 1)[0])]
+    return ["nothing quoted"] if not quoted else sorted({text for text in quoted if text not in said})
+TESTED = {"private-audience-test.md": "482", "testflight-test.md": "426"}
+for name, issue in TESTED.items():
+    whole = os.path.join(docs, name)
+    page = open(whole, encoding="utf-8").read() if os.path.exists(whole) else ""
+    check(f"docs/store/{name}: every word it quotes as Kitokey's is the app's own (D299 c1)", page and not unread(page), unread(page))
+    places = set(re.findall(r"github\.com/NapkinStack/\w+/issues/(\d+)", page)) | set(re.findall(r"[\w.]+@[\w.]+", page))
+    check(f"docs/store/{name}: its answer goes to #{issue} and nowhere else (D299 c1)", places == {issue}, sorted(places))
+    paths = [path for path in re.findall(r"\]\(([^)#:]+)(?:#[^)]*)?\)", page) if not os.path.exists(os.path.join(docs, path))]
+    check(f"docs/store/{name}: no path in it is dead (D299 c1)", page and not paths, paths)
+check("that reading refuses a word the app does not say, and takes one it says (D299 c1)",
+      unread("\n## Le test\n« Tout reste sur cet ordinateur. »") and not unread("\n## Le test\n« Plus d'actions »"))
 done, seen, _ = testflight(["VALID"], encryption=None)
 check("a build whose export compliance is not answered is offered to no one, and the run says why",
       done.returncode == 0 and not seen["posted"]
