@@ -59,6 +59,7 @@ from e2e.settings_saved import settings_saved_at_once
 from e2e.silence import nothing_silent
 from e2e.sound import heard_checked, sound_checked
 from e2e.steps_row import steps_no_longer_matching
+from e2e.stopped_elsewhere import stopped_elsewhere
 from e2e.store import store_shots_mac, store_shots_microsoft
 from e2e.transcript import agreement_kept_drawn_again, corrections_gated, lines_play_from_their_time, marks_coloured, transcript_corrected, word_after_a_gap, words_folded
 from e2e.trial import trial_left, trial_over
@@ -238,6 +239,7 @@ def main() -> int:
     fields_ringed(now)
     disclosures_alike(now)
     bar_after_stop(now)
+    stopped_elsewhere(now)
     summaries_to_a_folder(now)
     axe_first_surfaces(now)
     gallery_shown(now)
