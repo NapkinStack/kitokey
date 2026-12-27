@@ -88,8 +88,13 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .search:hover { border-color: var(--edge); }
 /* In the transcript's head, the search takes the room the title leaves, Refaire… at its right
    (D89, board 4). */
-.top > .finding { flex: 1 1 200px; max-width: 320px; margin-left: auto; }
-.top > .finding .search { width: 100%; }
+.top > .finding { flex: 1 1 160px; max-width: 320px; margin-left: auto; }
+.top > .finding .search { width: 100%; min-width: 160px; text-overflow: ellipsis; }
+/* Empty, its ✕ has nothing to clear: its room goes to the placeholder, as in the bar's context (D125, D289). */
+.top > .finding .search:placeholder-shown { padding-right: var(--sp-2); }
+.top > .finding .search:placeholder-shown::-webkit-search-cancel-button { display: none; }
+/* The copy's status while it says nothing: a live region, kept in the page, that takes no gap of the row (D289). */
+.top > .copied:empty { margin-inline-start: calc(var(--sp-2) * -1); }
 .made { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .meeting-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); }
 /* The meeting's header (D89): its title in the display face at 24 px, as v5's (D152), its actions at its right. */
@@ -152,6 +157,8 @@ mark { background: var(--mark); color: var(--mark-ink); box-shadow: inset 0 -2px
 .label { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--soft); }
 .maker, .make-with, .note { margin: 0; color: var(--soft); font-size: 13px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+/* The two cards' heads, on the 4 px grid: « Rechercher dans le texte » whole beside four icons at 1440 px (D289). */
+.minutes > .top, .transcript > .top { column-gap: var(--sp-2); }
 .minutes-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 /* The summary sent to a destination (D110): its panel, one button a destination; what leaves said first; the
    outcome as a status; each send listed, quiet. */
@@ -193,7 +200,8 @@ button.who:hover { text-decoration: underline; }
 .minutes .body table.actions th { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .minutes .body table.actions td { padding: 6px 16px 6px 0; vertical-align: baseline; border-top: 1px solid var(--line); }
 .minutes .body table.actions tr:first-child td { border-top: 0; }
-.minutes .body table.actions .who { width: 1%; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.minutes .body table.actions .who { width: 1%; color: var(--color-voice-others); font-weight: 600; white-space: nowrap; }
+.minutes .body table.actions .who.local { color: var(--color-voice-you); }
 .minutes .body table.actions .when { width: 1%; font: 13px var(--font-text); white-space: nowrap; padding-right: 0; text-align: right; font-variant-numeric: tabular-nums; }
 /* A long name or date comes back to the line, between words, in a column of its own width. */
 .minutes .body table.actions .long { min-width: 14ch; white-space: normal; overflow-wrap: break-word; }
@@ -435,7 +443,7 @@ body.small-window .frame { display: none; }
 /* No focus ring in the row until the keyboard is used (D125): the page's one marker of it, `data-keys`, set by a key and
    taken away by the pointer (D205, #1314). */
 :root:not([data-keys]) #small .bar-row button:focus-visible { outline: none; }
-#small .bar-lock[aria-pressed="true"] { color: var(--ok); }
+#small .bar-lock[aria-pressed="true"] { color: var(--color-private); }
 #small .bar-lock .lock { color: inherit; }
 /* The row's items spaced by its gap alone (Round 4): the handle and the meters keep no margin of their own. */
 /* The mark alone, in the accent: the handle; recording, its dot red and larger (the decider, 2026-11-08). */
@@ -946,7 +954,9 @@ select:not(.setting select, .make-with .page-model):focus { border-width: 2px; p
 
 /* D130: Settings' « Formats » (D218 7b): each group its cards, a card its thumbnail, its name and its ⋯, the default's
    chip in its corner; « Nouveau format » a dashed tile, as the board draws it. */
-.formats-group { display: grid; gap: var(--sp-2); min-width: 0; }
+.formats-group { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); min-width: 0; }
+/* The section's own gap of 12 px stands above the first: 16 px above each title (D289). */
+.formats-group:first-child { margin-top: var(--sp-1); }
 #settings .formats-group h3 { margin: 0; font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
 /* The cards wrap, never a sideways track: nothing in Settings scrolls sideways (#868); GNOME's FlowBox, Granola's templates. */
 .format-track { list-style: none; margin: 0; padding: 2px; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: var(--sp-3); border-radius: var(--r-md); }

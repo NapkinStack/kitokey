@@ -10,7 +10,7 @@ from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import axe_violations, contrast, shot_themed
+from e2e.look import TOKEN_COLOUR, axe_violations, contrast, shot_themed
 from e2e.page import BAR_H, BAR_W, face_plain, press
 from e2e.report import check
 from e2e.standins import BY_OWN_ENGINE, LLM_MARKER, LLM_MODEL, WORK, own_engine
@@ -280,6 +280,9 @@ def confidential_locked(now: dt.datetime) -> None:
                 ratio = contrast(rgb(got["colour"]), rgb(got["ground"]))
                 check(f"{short}, {theme}: pressed, the meeting confidential — its file written —, its name unchanged", pressed and got["label"] == named, [got, sorted(p.name for p in folder.iterdir())])
                 check(f"{short}, {theme}: pressed, the lock at 3:1 at least on the bar ({ratio:.2f})", ratio >= 3.0, got)
+                private = browser.execute_script(TOKEN_COLOUR + "return token('--color-private', document.getElementById('small-lock').parentElement)")
+                check(f"{short}, {theme}: pressed, the lock in the violet of « Confidentielle », as on the meeting's page and in the list (PDR-0008, D289)",
+                      got["colour"] == private, [got["colour"], private])
                 shot_themed(browser, f"cp-locked-{short}-{theme}", theme)
                 browser.execute_script("document.getElementById('small-lock').click()")
                 check(f"{short}, {theme}: pressed again, no longer confidential: not pressed, its file gone",

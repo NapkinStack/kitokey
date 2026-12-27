@@ -590,7 +590,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const columns = element("div", "columns");
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
-  const written = minutesCard({ ...minutes, ran_on: minutes_ran_on }, words, session, transcript, onPage, previous_minutes);
+  const written = minutesCard({ ...minutes, ran_on: minutes_ran_on }, words, session, transcript, onPage, previous_minutes, speakers?.me);
   // Under the first summary alone (D227, PDR-0013 decision 2): Settings' tab of that name (D246).
   if (after_offered) {
     const offer = element("a", "button ghost", words.after_offer);

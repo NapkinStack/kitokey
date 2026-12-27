@@ -398,9 +398,11 @@ pub(crate) fn busy_meetings(shell: State<'_, Shell>) -> Vec<String> {
 
 /// Frees space on the user's word (D19): the meetings' audio alone — their transcript and minutes
 /// still read —, or the whole meetings; to the system's trash, never deleted, restored from there.
-/// A meeting being recorded, transcribed or its minutes written is refused.
-#[tauri::command]
+/// A meeting being recorded, transcribed or its minutes written is refused. Off the window's thread: a track being kept as
+/// FLAC is waited for, or its file would come back (D278).
+#[tauri::command(async)]
 pub(crate) fn freed(shell: State<'_, Shell>, names: Vec<String>, whole: bool) -> Result<(), Told> {
+    let _held = shell.keeping.held();
     let busy = busy(&shell);
     let mut gone = Vec::new();
     for name in &names {
