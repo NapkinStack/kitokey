@@ -142,16 +142,16 @@ fn the_notices_hold_no_source_code() {
     }
 }
 
-/// No crate's licence text is the licence's blank form, « Copyright (c) <year> <owner> »: cargo-about, when a crate
-/// ships no licence file, or none it recognises, prints the form, and the names the licence asks to keep are lost
-/// (#1949). The « [yyyy] » of the Apache licence's appendix is its own text.
+/// No crate's licence text is the licence's blank form, « Copyright (c) <year> <owner> », or 0BSD's « YEAR by
+/// AUTHOR »: cargo-about, when a crate ships no licence file, or none it recognises, prints the form, and its authors'
+/// names are lost (#1949). The « [yyyy] » of the Apache licence's appendix is its own text.
 #[test]
 fn the_notices_name_the_authors_and_no_blank_form() {
     let notices = include_str!("../THIRD-PARTY-NOTICES.html");
     let blank: Vec<_> = notices
         .split("<h3>")
         .filter(|licence| {
-            ["&lt;year&gt;", "&lt;owner&gt;", "&lt;copyright holders&gt;"]
+            ["&lt;year&gt;", "&lt;owner&gt;", "&lt;copyright holders&gt;", "YEAR by AUTHOR"]
                 .iter()
                 .any(|form| licence.contains(form))
         })

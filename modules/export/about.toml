@@ -44,6 +44,17 @@ path = "LICENSE"
 license = "MIT"
 checksum = "718ca36cb18f8ee3ddf9fdffc5f12fc17fad6328d40d8f13bee0a6daa7e1416e"
 
+# One file for its two licences: the part of the one taken here, 0BSD.
+[roman-numerals-rs.clarify]
+license = "0BSD"
+
+[[roman-numerals-rs.clarify.git]]
+path = "LICENCE.rst"
+license = "0BSD"
+checksum = "677c831f4f306f7146489d438724d89eddc0813ba945552ec3edd3442d86f69d"
+start = "Copyright (c) 2024, Adam Turner"
+end = "PERFORMANCE OF THIS SOFTWARE."
+
 # Published with its licence's file, which cargo-about does not recognise and replaces by the blank form.
 [libm.clarify]
 license = "MIT"
