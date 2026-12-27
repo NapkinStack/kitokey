@@ -149,7 +149,7 @@ def palette_used(now: dt.datetime) -> None:
         got = browser.execute_script(seen) or {}
         check("« d »'s answer coming after « devis »'s: « devis »'s alone is drawn, and stays",
               late and browser.execute_script("return window.__late") >= 2
-              and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."],
+              and options(got, "Réunions") == ["Revue produit de la semaine 0:04 On renvoie le devis vendredi."],
               [browser.execute_script("return window.__late"), got.get("groups"), got.get("said")])
         browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
         # D127 c2: the shell answers in parts. A double of `searched` — for « devis » alone, the « d », « de »… typed key by
@@ -180,7 +180,7 @@ def palette_used(now: dt.datetime) -> None:
         listed = wait_for(browser, lambda b: options(b.execute_script(seen) or {}, "Réunions") != [], 5)
         got = browser.execute_script(seen) or {}
         check("the later part, complete: the meeting it found listed under « Réunions », its passage beneath, nothing said",
-              listed and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."] and got.get("said") == ""
+              listed and options(got, "Réunions") == ["Revue produit de la semaine 0:04 On renvoie le devis vendredi."] and got.get("said") == ""
               and browser.execute_script("return window.__asked") == 2,
               [got.get("groups"), got.get("said"), browser.execute_script("return window.__asked")])
         browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
@@ -191,7 +191,7 @@ def palette_used(now: dt.datetime) -> None:
         got = browser.execute_script(seen) or {}
         marks = browser.execute_script("return [...document.querySelectorAll('#palette [role=option] mark')].map((m) => m.textContent)")
         check("« devis », said in a meeting: that meeting under « Réunions », its passage and time beneath, the word marked, the list expanded, nothing said",
-              found and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."] and marks == ["devis"]
+              found and options(got, "Réunions") == ["Revue produit de la semaine 0:04 On renvoie le devis vendredi."] and marks == ["devis"]
               and got.get("said") == "" and got.get("expanded") == "true",
               [got.get("groups"), marks, got.get("said"), got.get("expanded")])
         violations = axe_violations(browser)

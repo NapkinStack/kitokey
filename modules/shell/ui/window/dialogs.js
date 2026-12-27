@@ -90,8 +90,7 @@ function channelSheet(words) {
   const { adding, kind, add } = destinationForm(words, false, "channel", (name) => {
     close();
     return refresh().then(() => {
-      const said = document.getElementById("share-said");
-      if (said) said.textContent = fill(words.destination_added, name);
+      if (document.getElementById("share-said")) sayShared(document.getElementById("meeting").dataset.name, fill(words.destination_added, name));
       document.getElementById("share-open")?.focus();
     });
   });

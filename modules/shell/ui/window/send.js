@@ -20,7 +20,7 @@ function sendPart(card, top, actions, session, words) {
   const listSends = (shown) => sends.replaceChildren(...shown.sends.map((sent) => element("li", "", fill(words.send_listed, sent.destination, when(sent.at)))));
   const outcome = (result, destination) => {
     if (result.outcome === "sent") {
-      const at = new Date().toLocaleTimeString(document.documentElement.lang || undefined, { hour: "2-digit", minute: "2-digit" });
+      const at = new Intl.DateTimeFormat(words.locale, hours(words)).format(new Date());
       return fill(words.send_done, destination, at);
     }
     const by = {

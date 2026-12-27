@@ -1,4 +1,10 @@
 "use strict";
+// The summary's own HTML as it is copied: its times, which the shell marks as the file writes them (`minutes::Minutes`), as
+// the page writes them (#1578).
+function minutesCopied(body) {
+  return body.replace(/(<time data-second="(\d+)">)[^<]*/g, (_, mark, second) => mark + clock(Number(second)));
+}
+
 // A section made with nothing under it says so (#1234): a title alone reads as a summary cut short. One whose only
 // words say there is nothing — « Rien », « Aucun », « None », « Nothing » — is said the same way (D151, m2).
 function sectionsSaid(body, words) {
@@ -68,7 +74,7 @@ function minutesCard(read, words, session, transcript, onPage, previous) {
     try {
       if (typeof ClipboardItem === "function" && navigator.clipboard.write) {
         await navigator.clipboard.write([new ClipboardItem({
-          "text/html": new Blob([read.body], { type: "text/html" }),
+          "text/html": new Blob([minutesCopied(read.body)], { type: "text/html" }),
           "text/plain": new Blob([read.markdown], { type: "text/plain" }),
         })]);
       } else {

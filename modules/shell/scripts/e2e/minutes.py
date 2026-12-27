@@ -29,8 +29,8 @@ def minutes_copied(now: dt.datetime) -> None:
             '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
             '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
     (written / "minutes.md").write_text(
-        "---\ncontract: minutes/v1\nmade: 2026-10-28T10:00:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
-        "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Envoyer le devis — Inès — vendredi\n\n## 3.\n\n- Rien\n")
+        "---\ncontract: minutes/v3\nmade: 2026-10-28T10:00:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
+        "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Envoyer le devis — Inès — vendredi [01:15]\n\n## 3.\n\n- Rien\n")
     (broken / "minutes.md").write_text("pas un compte rendu\n")
     # Two lines, two speakers: the page's own words for each, a voice told in the second (D109).
     (written / "transcript.jsonl").write_text(
@@ -71,9 +71,9 @@ def minutes_copied(now: dt.datetime) -> None:
               (copied, toast_now(browser), said_in_place(browser, "Copié")))
         # With it, the same as rich text, its headings and lists kept where it is pasted (D109).
         html = copied[0].get("text/html", "") if len(copied) == 1 else ""
-        check("clicked: the same as rich text in one copy, its three headings and its list item, no front matter (D109)",
-              html.count("<h2") == 3 and "<li>Envoyer le devis — Inès — vendredi</li>" in html and "Points saillants" in html and "contract:" not in html,
-              sorted(copied[0]) if len(copied) == 1 else copied)
+        check("clicked: the same as rich text in one copy, its three headings and its list item, its time as the page writes it, no front matter (D109, #1578)",
+              html.count("<h2") == 3 and '<li>Envoyer le devis — Inès — vendredi <time data-second="75">1:15</time></li>' in html and "Points saillants" in html and "contract:" not in html,
+              html if len(copied) == 1 else copied)
         gone = wait_for(browser, lambda b: toast_said(b)[:1] and toast_said(b)[0][1] is not None, 8)
         check("« Copié » said for five seconds, then gone (D120)", gone and toast_said(browser)[:1] and 4500 <= toast_said(browser)[0][1] <= 6000, toast_said(browser))
         browser.execute_script(stand_in, True)
@@ -88,7 +88,7 @@ def minutes_copied(now: dt.datetime) -> None:
         told = wait_for(browser, lambda b: toast_now(b) == ["status", "Copié", True, True], 3)
         lines = browser.execute_script("return window.__copied")
         check("« Copier la transcription »: each line with its time and who said it, as the page names them; « Copié » said by the window's toast, nothing in place (D109, D120)",
-              told and lines == [{"text/plain": "[00:00] Vous\u00a0: Bonjour.\n[01:15] Voix 2\u00a0: Le devis part vendredi.\n"}]
+              told and lines == [{"text/plain": "[0:00] Vous\u00a0: Bonjour.\n[1:15] Voix 2\u00a0: Le devis part vendredi.\n"}]
               and said_in_place(browser, "Copié") == [], (lines, toast_now(browser), said_in_place(browser, "Copié")))
         browser.execute_script(stand_in, True)
         press(browser, "copy-transcript")
@@ -307,14 +307,14 @@ def minutes_checked(now: dt.datetime) -> None:
             check(f"{short}: in the soft colour", colours[0] == colours[1], colours)
             got = browser.execute_script(row_text)
             check(f"{short}: an action's row keeps its three cells, the time beside what, out of by when (D46)",
-                  got[0] == ["Marc", "Mettre à jour le planning 01:40", "aujourd’hui"]
+                  got[0] == ["Marc", "Mettre à jour le planning 1:40", "aujourd’hui"]
                   and got[1] == ["non précisé", "Couper un serveur", "non précisé"]
-                  and got[2] == ["Relancer le fournisseur — Paul 01:50"], got)
+                  and got[2] == ["Relancer le fournisseur — Paul 1:50"], got)
             check(f"{short}: an item that does not split in three keeps its time in its place",
-                  browser.execute_script("return document.querySelector('#meeting table.actions td.written button.line-time')?.textContent") == "01:50", got)
+                  browser.execute_script("return document.querySelector('#meeting table.actions td.written button.line-time')?.textContent") == "1:50", got)
             got = browser.execute_script(labels)
             check(f"{short}: each time a link that says what it does; a time out of bounds stays the item's text",
-                  got == [[at, listen.format(at)] for at in ("01:40", "01:50", "01:10")]
+                  got == [[at, listen.format(at)] for at in ("1:40", "1:50", "1:10")]
                   and "[12:75]" in browser.find_element(By.CSS_SELECTOR, "#meeting .minutes .body").text
                   and "[01:" not in browser.find_element(By.CSS_SELECTOR, "#meeting .minutes .body").text, got)
             told = browser.execute_script("return [...document.querySelectorAll('#meeting .minutes button.line-time')].map(l => l.title === l.getAttribute('aria-label') && l.title !== '')")
@@ -344,7 +344,7 @@ def minutes_checked(now: dt.datetime) -> None:
             browser.switch_to.active_element.send_keys(Keys.ENTER)
             keyed = wait_for(browser, lambda b: b.execute_script(in_view, 35) and (a := b.execute_script(audio)) and 70.0 <= a[0] < 72.0 and not a[1], 8)
             check(f"{short}: Enter on a time does the same", keyed, browser.execute_script(audio))
-            check(f"{short}: the focus stays on the link", browser.execute_script("return document.activeElement.textContent") == "01:10",
+            check(f"{short}: the focus stays on the link", browser.execute_script("return document.activeElement.textContent") == "1:10",
                   browser.execute_script("return document.activeElement.outerHTML"))
             outline = browser.execute_script("const a = document.activeElement; return [a.matches(':focus-visible'), getComputedStyle(a).outlineStyle]")
             check(f"{short}: reached by the keyboard, it shows its focus", outline == [True, "solid"], outline)
@@ -400,7 +400,7 @@ def minutes_checked(now: dt.datetime) -> None:
                 wait_for(browser, lambda b: b.find_elements(By.ID, "no-player") and b.find_elements(By.CSS_SELECTOR, "#meeting .lines li"), 10)
                 got = browser.execute_script(labels)
                 check(f"{short}: its audio {why}: a time brings its passage into view, and says that alone",
-                      got == [[at, passage.format(at)] for at in ("01:40", "01:50", "01:10")], got)
+                      got == [[at, passage.format(at)] for at in ("1:40", "1:50", "1:10")], got)
                 browser.execute_script(away)
                 show_tab(browser, "minutes")  # each time from the summary: under 1400 px a time opens the transcript's tab (D121 4b)
                 browser.execute_script(links)[0].click()
@@ -422,15 +422,15 @@ def minutes_checked(now: dt.datetime) -> None:
             open_(browser, bare)
             times = browser.execute_script("return [...document.querySelectorAll('#meeting .minutes .body time')].map(t => [t.textContent, t.closest('button') === null, t.tabIndex])")
             check(f"{short}: no audio, no transcript: each time is quiet text, no link", browser.execute_script(labels) == []
-                  and times == [["01:40", True, -1], ["01:50", True, -1], ["01:10", True, -1]], times)
+                  and times == [["1:40", True, -1], ["1:50", True, -1], ["1:10", True, -1]], times)
             got = browser.execute_script(row_text)
-            check(f"{short}: and its row keeps its three cells", got[0] == ["Marc", "Mettre à jour le planning 01:40", "aujourd’hui"], got)
+            check(f"{short}: and its row keeps its three cells", got[0] == ["Marc", "Mettre à jour le planning 1:40", "aujourd’hui"], got)
             # A transcript that holds no line: nothing to open, no link; the time as the page writes it.
             open_(browser, hollow)
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .minutes .body time"), 5)
             times = browser.execute_script("return [...document.querySelectorAll('#meeting .minutes .body time')].map(t => t.textContent)")
             check(f"{short}: a transcript with no line: no link, and past the hour the time reads as the transcript writes it",
-                  browser.execute_script(labels) == [] and times == ["01:05:00"], times)
+                  browser.execute_script(labels) == [] and times == ["1:05:00"], times)
             # Side by side (under 1400 px a time opens the transcript's tab: DE, D121 4b), the size before it given back.
             before_size = browser.get_window_size()
             browser.set_window_size(1920, 800)
@@ -710,9 +710,9 @@ def minutes_beside_transcript(now) -> None:
             "the transcript in the meeting's order, each line with its side and voice",
             said
             == [
-                "00:01 | Vous · voix 1 | Bonjour à tous, merci d’être là.",
-                "00:08 | Les autres | Bonjour Claire, on peut commencer.",
-                "00:15 | Vous · voix 2 | La version de test sera prête le 12 novembre.",
+                "0:01 | Vous · voix 1 | Bonjour à tous, merci d’être là.",
+                "0:08 | Les autres | Bonjour Claire, on peut commencer.",
+                "0:15 | Vous · voix 2 | La version de test sera prête le 12 novembre.",
             ],
             said,
         )

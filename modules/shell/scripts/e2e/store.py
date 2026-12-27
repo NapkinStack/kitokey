@@ -250,7 +250,7 @@ def store_segments(said: list, seed: int) -> list[tuple]:
 
 
 def store_clock(seconds: float) -> str:
-    """A moment as the page writes it (`clock`): « 02:05 », « 1:02:05 » past an hour."""
+    """A moment as a summary's file cites it (`minutes/v3`): « 02:05 », « 1:02:05 » past an hour."""
     whole = int(seconds)
     return ":".join(f"{part:02d}" for part in ([whole // 3600] if whole >= 3600 else []) + [whole % 3600 // 60, whole % 60])
 
@@ -322,7 +322,7 @@ def png_size(file: Path) -> tuple[int, int]:
 
 def store_hours(text: str) -> list[int]:
     """The hours a page dates a meeting or a summary at — « · 14:30 », « à 14:30 », « · 2:30 PM », « at 2:30 PM » —,
-    on 24 hours; never a moment of a recording (« 00:45 »), which has neither."""
+    on 24 hours; never a moment of a recording (« 0:45 »), which has neither."""
     return [int(hour) % 12 + (12 if half == "PM" else 0) if half else int(hour)
             for hour, half in re.findall(r"(?:· |\bà |\bat )(\d{1,2}):\d\d(?:\s*([AP]M))?", text)]
 
@@ -409,7 +409,6 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
         "const shown = s => [...document.querySelectorAll(s)].filter(e => e.offsetParent);"
         "return {freed: shown('.chip.gone, #no-player').length,"
         " folder: document.getElementById('sessions-shown-path')?.textContent ?? null, text: document.body.innerText,"
-        " played: document.getElementById('played')?.innerText ?? '',"
         " lanes: [...document.querySelectorAll('#meeting svg.relief rect')].map(r => [r.getAttribute('class'), +r.getAttribute('x'), +r.getAttribute('width'), +r.getAttribute('y')]),"
         " wave: [...document.querySelectorAll('#meeting .drawing .wave .col')].map(c => [...c.querySelectorAll('i')].map(i => { const r = i.getBoundingClientRect(); return [r.height, r.top, r.bottom]; })),"
         " sought: [document.getElementById('search')?.value ?? '', document.getElementById('find')?.value ?? ''],"
@@ -771,9 +770,8 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
           for shot, page in shown.items() if shot.endswith("1-meeting.png")}
     check("a meeting's minutes say an AI wrote them (#1092)", len(ai) == 2 and all(ai.values()), ai)
     # A time as each language writes it (#1075): US English no zero before the hour, French two digits. A time of
-    # day, never the player's place in the sound, which says « 0:00 / 21:56 » as a player does (D155, the audit's F4).
-    clocks = {shot: re.findall(r"\b0\d:\d\d\s?[AP]M" if shot.startswith("en") else r"(?<![\d:])\d:\d\d\b",
-                               page["text"].replace(page["played"], "") if page["played"] else page["text"])
+    # day, after its « · » or its « à » (`store_hours`), never a moment of the sound, « 0:45 » in both languages (#1578).
+    clocks = {shot: re.findall(r"\b0\d:\d\d\s?[AP]M" if shot.startswith("en") else r"(?:· |\bà )\d:\d\d\b", page["text"])
               for shot, page in shown.items()}
     check("times written as each language does: « 2:30 PM », « 09:30 » (#1075)", len(clocks) == 8 and not any(clocks.values()),
           {shot: found for shot, found in clocks.items() if found})

@@ -284,22 +284,11 @@ function reportsCard({ report, reports_sending: sending, unreadable }, words, sa
 
 // The switch, on until the person turns it off; what leaves and what never does; an example.
 function reportsSending({ host, on, example }, report, words, locked, saved) {
-  const row = element("div", "row");
-  row.id = "report-auto-row";
-  const said = element("label", "said");
-  said.htmlFor = "report-auto";
-  said.append(element("span", "name", words.report_auto[0]), element("span", "says", fill(words.report_auto[1], host)));
-  const box = element("input");
-  box.type = "checkbox";
-  box.id = "report-auto";
-  box.setAttribute("role", "switch");
-  box.checked = on;
-  box.disabled = locked;
-  box.addEventListener("change", async () => {
-    const waited = !box.checked && report && reportLeft(report) === 1;
-    if (await saved(() => window.__TAURI__.core.invoke("reports_turned", { on: box.checked, waiting: false })) && waited) say(words.report_auto_off);
+  const row = switchRow("report-auto", [words.report_auto[0], fill(words.report_auto[1], host)], on, locked, async (turned) => {
+    const waited = !turned && report && reportLeft(report) === 1;
+    if (await saved(() => window.__TAURI__.core.invoke("reports_turned", { on: turned, waiting: false })) && waited) say(words.report_auto_off);
   });
-  row.append(said, box);
+  row.id = "report-auto-row";
   const both = element("div", "report-both");
   for (const [head, lines, glyph] of [[words.report_leaves, words.report_leaves_all, "check"], [words.report_never, words.report_never_all, "lock"]]) {
     const part = element("div");

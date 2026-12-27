@@ -365,14 +365,15 @@ function voicesFetch(shown, coming, name) {
 // draws its page anew, and another meeting's page may be open when it ends. Said on its own page alone, and forgotten
 // once read there and left.
 const shareSaid = new Map();
-function sayShared(name, text, { refused = "", making = false } = {}) {
-  shareSaid.set(name, { text, refused, making, read: false });
+function sayShared(name, text, { refused = "", making = false, done = false } = {}) {
+  shareSaid.set(name, { text, refused, making, done, read: false });
   if (document.getElementById("meeting").dataset.name === name) sharePainted(name);
 }
 function sharePainted(name) {
   const kept = shareSaid.get(name);
   if (!kept) return;
   document.getElementById("share-said").textContent = kept.text;
+  document.getElementById("share-show").hidden = !kept.done;
   // The banner keeps what it says through a redraw: said once.
   if (kept.refused && !kept.read) pageRefused(kept.refused);
   kept.read = !kept.making;
@@ -392,6 +393,18 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const shared = element("p", "note");
   shared.id = "share-said";
   shared.setAttribute("role", "status");
+  // Its folder opened in the system's file manager, as a browser offers it for a download (D282).
+  const show = element("button", "button ghost", words.export_show);
+  show.type = "button";
+  show.id = "share-show";
+  show.hidden = true;
+  show.setAttribute("aria-describedby", shared.id);
+  show.addEventListener("click", () => {
+    pageRefused("");
+    window.__TAURI__.core.invoke("open_exported", { name }).catch((why) => pageRefused(why));
+  });
+  const sharing = element("div", "sharing");
+  sharing.append(shared, show);
   // « Partager »'s exports (D121): the summary alone, as a PDF or Markdown, where the user chooses in the system's
   // dialog, written by `kitokey-export` (exporting/v1). Nothing when the dialog is closed.
   const exportTo = (format) => async () => {
@@ -402,7 +415,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     sayShared(name, words.export_making, { making: true });
     try {
       await window.__TAURI__.core.invoke("meeting_export", { name, format, to });
-      sayShared(name, fill(words.export_done, to.split(/[\\/]/).pop()));
+      sayShared(name, fill(words.export_done, to.split(/[\\/]/).pop()), { done: true });
     } catch (why) {
       sayShared(name, "", { refused: sentenceOf(String(why)) });
     }
@@ -511,7 +524,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   title.append(named, lasts, held);
   // What an export became, on its own line under the bar (the audit of #1320 against v5): never beside it, where a long
   // file name would push the bar out of sight.
-  head.append(title, top, shared);
+  head.append(title, top, sharing);
   const said = transcript.state === "present" ? transcript.segments : [];
   const total = session.seconds || said.reduce((end, s) => Math.max(end, s.end), 0) || 1;
   const drawn = element("section", "card drawn");

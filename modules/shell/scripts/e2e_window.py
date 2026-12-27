@@ -29,11 +29,12 @@ from e2e.keys import gestures_answer, keys_first_surfaces, keys_keep_place, keys
 from e2e.lifecycle import ends_on_sigterm
 from e2e.listening import meeting_listened_to
 from e2e.looks import axe_first_surfaces, empty_pictured, gallery_shown, pages_seen, window_looks
-from e2e.meeting_actions import meeting_exported, meeting_named, meeting_renamed, meeting_trashed
+from e2e.meeting_actions import meeting_exported, meeting_named, meeting_renamed
 from e2e.meeting_head import meeting_actions_bar, meeting_icon_tooltips, meta_line_a_chip
 from e2e.meeting_page import channel_added_from_page, page_estimate, page_one_bar, steps_named
 from e2e.meeting_panes import meeting_details, meeting_tabs, sidebar_folded, two_panes
 from e2e.meetings import meetings_by_week, meetings_in_english, space_freed
+from e2e.meeting_trashed import meeting_trashed
 from e2e.microphone import microphone_chosen, microphone_latest_answer, microphone_rollback
 from e2e.minutes import (after_offered_under_first_summary, minutes_beside_transcript, minutes_checked, minutes_copied,
                          summaries_to_a_folder)
