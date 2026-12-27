@@ -11,7 +11,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import TOKEN_COLOUR, axe_violations, shot, shot_themed
-from e2e.page import pane_lead, press
+from e2e.page import pane_lead, press, readings_held, readings_released
 from e2e.report import check, page_said
 from e2e.standins import WORK
 from e2e.window import Window, session, wait_for
@@ -229,15 +229,14 @@ def meeting_exported(now: dt.datetime) -> None:
             drawn = wait_for(browser, lambda b: b.execute_script("return !window.oldSaid.isConnected"), 5)
             check(f"{short}: « Partager » pressed as the window comes back: its menu open, the page drawn anew once it is closed",
                   opened and drawn, [opened, drawn])
-            # A drawing asked before the press, its answer come once the menu is open: it waits too, and for the next press.
-            browser.execute_script("window.oldSaid = document.getElementById('share-said'); const real = window.__TAURI__.core;"
-                                   " const held = new Promise((done) => { window.letDraw = done; });"
-                                   " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'listed'"
-                                   " ? held.then(() => real.invoke(asked, ...rest)) : real.invoke(asked, ...rest) };"
-                                   " refresh(); window.__TAURI__.core = real")
+            # A drawing asked before the press, its meeting read once the menu is open: it waits too, and for the next press.
+            browser.execute_script("window.oldSaid = document.getElementById('share-said')")
+            readings_held(browser, "opened", answered=True)
+            browser.execute_script("refresh()")
+            read = wait_for(browser, lambda b: b.execute_script("return window.__answered"), 5)
             press(browser, "share-open")
             wait_for(browser, lambda b: b.execute_script(menu), 3)
-            browser.execute_script("window.letDraw()")
+            readings_released(browser)
             time.sleep(1)
             left = "return window.oldSaid.isConnected"
             stays = browser.execute_script(menu) is not None and browser.execute_script(left)
@@ -247,7 +246,7 @@ def meeting_exported(now: dt.datetime) -> None:
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             drawn = wait_for(browser, lambda b: not b.execute_script(left), 5)
             check(f"{short}: a drawing on its way as « Partager » is pressed: its menu stays, « ⋯ » pressed then opens, the page drawn anew once closed",
-                  stays and other and drawn, [stays, other, drawn])
+                  read and stays and other and drawn, [read, stays, other, drawn])
             shot_themed(browser, f"me-exported-{short}-{theme}", theme)
 
 
