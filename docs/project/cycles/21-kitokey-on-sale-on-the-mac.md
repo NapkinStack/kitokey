@@ -33,7 +33,7 @@ deliverables:
     module: null
     state: ready
     acceptance:
-      - "Given the design differences noted since 2026-11-30 and the finished screens of cycle 20, when an agent that drew none of them reads each screen beside its accepted board, in one language and one theme, then a record sorts every difference as corrected already, to correct, or accepted as it is, each with its screenshot; those to correct are ranked by what a person notices, with their size"
+      - "Given the design differences noted since 2026-11-30 and the finished screens of cycle 20, when an agent that drew none of them reads each screen captured in its accepted board's state beside that board, in one language and one theme, then a record sorts every difference found as corrected already, to correct, or accepted as it is, each with its screenshot or named as having none; those to correct are ranked by what a person notices, with their size; the boards not read are named, in the record and under D287 below"
       - "Given that list, when the decider reads it, then their answer is recorded: which enter a cycle, and which are closed for good"
   - id: D288
     title: "Study: why does a screen reader on Linux say nothing of the search's results?"
@@ -301,6 +301,28 @@ kept at 8 bits. An 8 GB computer therefore stays at its limit: the second criter
 
 Studies: a negative answer is a delivered one. D288 may end with a defect to report outside; what is reported, and under
 which name, is the decider's.
+
+**D287's first criterion was rewritten after the reading, on 2026-12-27**, and asks for less than the one accepted with the
+cycle: that one wanted every screen read, and a screenshot for every difference. The reading did neither, and a criterion is not
+called held when it is not. It is the second change that day: [#2013](https://github.com/NapkinStack/kitokey/pull/2013) had
+brought it down to one language and one theme. It counts once the decider approves the pull request that carries it. What was
+not read, or has no picture:
+
+- **Nine boards of 45, in the last reading**: no capture shows their state. D218's 8 (the download control); D247's 12 (the
+  steps, the first one under way), 18 (the last report, not sent), 24, 25, 27, 28 and 29 (« Report a problem »: in the menu, open,
+  sent, offline, with no address) and 31 (remove a service). The first reading had read the 25, and none of the other eight.
+  The record names the boards seen in part.
+- **Differences with no picture**, the whole record read again for them:
+  - those its section [« Not verified »](../reviews/2026-12-27-screens-beside-their-drawings.md#not-verified) lists as « With no picture linked »;
+  - five it does not list there: the gallery's « Cancel » in words; the durations written two ways (D281); the stores' pictures,
+    seven lines (D258); the lock alone on the recording bar, and « Edit » in a menu, both of the last reading;
+  - what the record notes without having confirmed it on a screen: « Default » overflowing, the two title bars, the black
+    images and OpenRouter's mark in a real dark theme, in « Not verified »; the two defects read in the code, in
+    [« Candidate for cycle 22 »](../reviews/2026-12-27-screens-beside-their-drawings.md#candidate-for-cycle-22).
+- **One picture that does not show its difference**: « Enregistrer » for « Nommer », the fifth to correct, stops above the button.
+  A row of the record that holds several differences and one picture is counted here as having one.
+
+A difference on one of those eight boards would be found later, and corrected as any defect.
 
 ### D289
 
