@@ -151,7 +151,7 @@ while turn < turns:
         at += length + 0.1
     at += random.uniform(0.3, 1.2)
     turn += 1
-with open(os.path.join(folder, "transcript.jsonl"), "w") as f:
+with open(os.path.join(folder, "transcript.jsonl"), "w", encoding="utf-8") as f:
     f.writelines(json.dumps(line, ensure_ascii=False) + "\n" for line in lines)
 print(f"transcript: {turn} turns, {sum(len(l.get('text', '')) for l in lines)} characters")
 
@@ -233,7 +233,7 @@ for run_n in range(1, runs + 1):
     first = len(answers)
     started = time.monotonic()
     result = subprocess.run([summary, work, "--provider", f"http://127.0.0.1:{port}/v1", "--model", model],
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, encoding="utf-8")
     took = time.monotonic() - started
     took_all.append(took)
     made = len(answers) - first
