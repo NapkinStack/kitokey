@@ -5,8 +5,8 @@
 - **Status**: Proposed — the decider's choices of 2026-11-26, relayed by the coordinator the same day. The
   decider's approval of the pull request that carries it accepts it, the forge recording its day.
 - **Date**: 2026-11-26
-- **Amendment proposed, 2026-12-27** (cycle 22's D290): the promise's second sentence is said of the meetings, and the
-  first success criterion takes a new date. The decider's approval of the pull request that carries it accepts it.
+- **Amendment proposed, 2026-12-27** (cycle 22's D290): the first success criterion takes a new date. The decider's
+  approval of the pull request that carries it accepts it.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Modules affected**: `site` (its message, sections and call to action); `shell` (the end of the trial on macOS).
 
@@ -24,7 +24,7 @@ whether Kitokey is for them, what it costs, or where to get it on macOS and Wind
 ## Goal
 
 A professional who records client calls understands on the first screen that Kitokey writes their minutes
-and that the meetings stay on the computer unless they decide otherwise, that it is paid once, and how to try it.
+without anything leaving the computer, that it is paid once, and how to try it.
 
 ## Out of scope
 
@@ -59,11 +59,9 @@ with its URL).
 1. **Whom the site sells to first**: independents and small firms whose client calls are confidential
    (consultants, lawyers, accountants, coaches, HR, finance), in **French and English**. Second: employees under a
    « no bot, no cloud » policy.
-2. **The promise**: FR « Vos rendez-vous clients ont leur compte rendu. Vos réunions restent sur votre ordinateur, sauf
-   si vous en décidez autrement. » — EN « Every client call gets its minutes. Your meetings stay on your computer
-   unless you decide otherwise. » Four pillars: on your computer, invisible in the call, minutes to hand over, paid once.
-   *Proposed on 2026-12-27*, in place of « Rien ne quitte votre ordinateur. » / « Nothing leaves your computer. »: false
-   once a person chooses an online service or sends their minutes, and once technical error reports exist (PDR-0014).
+2. **The promise**: FR « Vos rendez-vous clients ont leur compte rendu. Rien ne quitte votre ordinateur. » —
+   EN « Every client call gets its minutes. Nothing leaves your computer. » Four pillars: on your computer,
+   invisible in the call, minutes to hand over, paid once.
 3. **The price**: **69 € once**, the same on macOS and Windows, after a free trial (within PDR-0001's range).
    Amended by the decider on 2026-11-27: **69 $ once** where the price is said in English, the site's English
    pages and the Store's dollar markets; 69 € stays the euro markets' price. The Store sets each market's price

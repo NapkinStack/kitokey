@@ -12,8 +12,8 @@ import { landing } from "../src/lib/landing.mjs";
 const page = (lang) => readFile(join(dist, lang, "index.html"), "utf8").then(unwrapped);
 const hero = async (lang) => (await page(lang)).match(/<section class="hero"[\s\S]*?<\/section>/)?.[0] ?? "";
 const PROMISE = {
-  fr: ["Vos rendez-vous clients ont leur compte rendu.", "Vos réunions restent sur votre ordinateur, sauf si vous en décidez autrement."],
-  en: ["Every client call gets its minutes.", "Your meetings stay on your computer unless you decide otherwise."],
+  fr: ["Vos rendez-vous clients ont leur compte rendu.", "Rien ne quitte votre ordinateur."],
+  en: ["Every client call gets its minutes.", "Nothing leaves your computer."],
 };
 
 for (const lang of ["fr", "en"]) {

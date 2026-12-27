@@ -145,37 +145,51 @@ test("the hero's price stands by the offers it is the price of: above them, and 
   }
 });
 
-test("in a browser: the first button is the visitor's system's, the others reached by Tab; without JavaScript all are shown", async () => {
-  const { server, origin } = await serve(built.both);
+// Today's page, with no store, then both stores; a telephone as Chromium stands for one, narrow and touched.
+test("in a browser: each group's first offer is the visitor's system's, the others reached by Tab; without JavaScript all are shown", async () => {
   let browser;
+  const servers = [];
   try {
     browser = await chromium.launch({ executablePath, args: ["--no-sandbox"] });
-    for (const lang of ["fr", "en"]) for (const [who, javaScriptEnabled] of [["windows", true], ["mac", true], ["linux", true], ["mac", false]]) {
-      const context = await browser.newContext({ userAgent: VISITORS[who][0], javaScriptEnabled, viewport: { width: 1440, height: 900 } });
-      const tab = await context.newPage();
-      await tab.goto(`${origin}/${lang}/`, { waitUntil: "load" });
-      const links = tab.locator('[data-offers="hero"] > [data-os]');
-      const order = [];
-      for (let i = 0; i < await links.count(); i += 1) {
-        assert.ok(await links.nth(i).isVisible(), `${who}: offer ${i} not shown`);
-        order.push(await links.nth(i).getAttribute("data-os"));
-      }
-      assert.deepEqual([...order].sort(), ["linux", "mac", "windows"]);
-      assert.equal(order[0], javaScriptEnabled ? who : "windows");
-      const [price, linux] = await Promise.all([".hero .buy-line", '.hero [data-os="linux"]'].map((s) => tab.locator(s).boundingBox()));
-      if (order[0] === "linux") assert.ok(price.y >= linux.y + linux.height, `${who}: the price read above « Linux »`);
-      else assert.ok(price.y + price.height <= (await links.first().boundingBox()).y, `${who}: the price not above its offer`);
-      if (javaScriptEnabled) {
-        await links.first().focus();
-        for (const os of order.slice(1)) {
-          await tab.keyboard.press("Tab");
-          assert.equal(await tab.evaluate(() => document.activeElement.dataset.os), os, `${who}: Tab`);
+    for (const name of ["none", "both"]) {
+      const { server, origin } = await serve(built[name]);
+      servers.push(server);
+      for (const lang of ["fr", "en"]) for (const [who, javaScriptEnabled] of [["windows", true], ["mac", true], ["linux", true], ["android", true], ["mac", false]]) {
+        const phone = who === "android";
+        const context = await browser.newContext({ userAgent: VISITORS[who][0], javaScriptEnabled, isMobile: phone, hasTouch: phone, viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
+        const tab = await context.newPage();
+        await tab.goto(`${origin}/${lang}/`, { waitUntil: "load" });
+        const at = `${name}, ${lang}, ${who}`;
+        for (const group of ["hero", "final"]) {
+          const links = tab.locator(`[data-offers="${group}"] > [data-os]`);
+          const order = [];
+          for (let i = 0; i < await links.count(); i += 1) {
+            assert.ok(await links.nth(i).isVisible(), `${at}, ${group}: offer ${i} not shown`);
+            order.push(await links.nth(i).getAttribute("data-os"));
+          }
+          assert.deepEqual([...order].sort(), name === "both" ? ["linux", "mac", "windows"] : ["linux", "windows mac"], `${at}, ${group}`);
+          assert.equal(order[0], javaScriptEnabled ? FIRST[name][who] : FIRST[name].android, `${at}, ${group}`);
+          if (!javaScriptEnabled) continue;
+          // An offer may hold several stops, the form its field, its button and its link: each offer in turn, none skipped.
+          const inside = () => tab.evaluate((g) => document.activeElement.closest(`[data-offers="${g}"] > [data-os]`)?.dataset.os, group);
+          await links.first().evaluate((el) => (el.matches("a") ? el : el.querySelector("input:not([type=hidden]), button")).focus());
+          const reached = [await inside()];
+          for (let i = 0; i < 8 && reached.length < order.length; i += 1) {
+            await tab.keyboard.press("Tab");
+            const os = await inside();
+            if (os !== reached.at(-1)) reached.push(os);
+          }
+          assert.deepEqual(reached, order, `${at}, ${group}: Tab`);
         }
+        const [price, linux] = await Promise.all([".hero .buy-line", '.hero [data-os="linux"]'].map((s) => tab.locator(s).boundingBox()));
+        const first = tab.locator('[data-offers="hero"] > [data-os]').first();
+        if (await first.getAttribute("data-os") === "linux") assert.ok(price.y >= linux.y + linux.height, `${at}: the price read above « Linux »`);
+        else assert.ok(price.y + price.height <= (await first.boundingBox()).y, `${at}: the price not above its offer`);
+        await context.close();
       }
-      await context.close();
     }
   } finally {
     await browser?.close();
-    server.close();
+    for (const server of servers) server.close();
   }
 });

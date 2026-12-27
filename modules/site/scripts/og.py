@@ -58,10 +58,10 @@ for lang in ("en", "fr"):
     draw = ImageDraw.Draw(picture)
     picture.paste(mark, (88, 80), mark)
     draw.text((188, 120), "Kitokey", font=face(46, b"Bold"), fill=INK, anchor="lm")
-    title = face(54, b"ExtraBold")
+    title = face(66, b"ExtraBold")
     said = [(line, INK) for line in lines(first, title, 1024)] + [(line, ACCENT) for line in lines(second, title, 1024)]
     for i, (line, fill) in enumerate(said):
-        draw.text((88, 252 + i * 64), line, font=title, fill=fill, anchor="ls")
+        draw.text((88, 284 + i * 80), line, font=title, fill=fill, anchor="ls")
     draw.text((88, 574), "kitokey.com", font=face(30, b"SemiBold"), fill=SOFT, anchor="ls")
     draw.rectangle((0, 618, 1200, 630), fill=ACCENT)
     picture.save(ROOT / "public" / "og" / f"og-{lang}.png", optimize=True)

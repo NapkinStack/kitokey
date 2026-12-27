@@ -16,8 +16,8 @@ deliverables:
     module: site
     state: ready
     acceptance:
-      - "Given the site and the README, when they are read in both languages, then what they promise is said of the meetings, and none says that nothing leaves the computer, that nothing ever leaves by itself or that Kitokey has no server; held by a test of the module that refuses the old sentences of D247's table, red on main today (D266's last criterion, taken here)"
-      - "Given PDR-0009, whose promise is one of these sentences, when the pull request is read, then a record proposes its new words and a new date for its criterion of 2026-12-31, which no store sells Kitokey in time to meet; held by the sheet, the decision being the decider's"
+      - "Given the site and the README, when they are read in both languages, then what they promise is said of the meetings, and none says that nothing leaves the computer, that nothing ever leaves by itself or that Kitokey has no server, but the title of the landing page and its share picture, which keep « Rien ne quitte votre ordinateur. » / « Nothing leaves your computer. » (decided by the decider, 2026-12-28); held by a test of the module that refuses the old sentences of D247's table, red on main today (D266's last criterion, taken here)"
+      - "Given PDR-0009, whose promise is one of these sentences, when the pull request is read, then it keeps its promise's words (decided by the decider, 2026-12-28) and a record proposes a new date for its criterion of 2026-12-31, which no store sells Kitokey in time to meet; held by the sheet, the decision being the decider's"
   - id: D291
     title: "The site says of each system what Kitokey does there today: its trial, its price, how it is installed, what is ready"
     module: site

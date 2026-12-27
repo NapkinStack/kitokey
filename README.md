@@ -44,8 +44,9 @@ sudo apt install kitokey
 ```
 
 **On Debian 13**, from the `.deb` made for Ubuntu 24.04, built from this repository; it does not install on
-Debian 12 ([`modules/install`](modules/install/#on-debian)). Building needs `git`,
-[`uv`](https://docs.astral.sh/uv/) and `podman`:
+Debian 12 ([`modules/install`](modules/install/#on-debian)). Building needs `git` and
+`podman` first (`sudo apt install git podman`), then [`uv`](https://docs.astral.sh/uv/getting-started/installation/),
+which Debian 13 does not have:
 
 ```bash
 git clone https://github.com/NapkinStack/kitokey && cd kitokey

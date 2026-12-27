@@ -21,8 +21,8 @@ const raw = {
   // Site v7, the hero (validated by the decider on 2026-11-26): PDR-0009's promise, the price, the Store's
   // button, and a drawn scene of the call, the bar and the minutes. French first.
   hero: {
-    fr: ["Vos rendez-vous clients ont leur compte rendu.", "Vos réunions restent sur votre ordinateur, sauf si vous en décidez autrement.", "Kitokey enregistre l’appel, le transcrit et en écrit le compte rendu, sur votre ordinateur. Il marche avec Zoom, Meet, Teams ou tout autre logiciel d’appel."],
-    en: ["Every client call gets its minutes.", "Your meetings stay on your computer unless you decide otherwise.", "Kitokey records the call, transcribes it and writes its minutes, on your computer. It works with Zoom, Meet, Teams or any other calling app."],
+    fr: ["Vos rendez-vous clients ont leur compte rendu.", "Rien ne quitte votre ordinateur.", "Kitokey enregistre l’appel, le transcrit et en écrit le compte rendu, sur votre ordinateur. Il marche avec Zoom, Meet, Teams ou tout autre logiciel d’appel."],
+    en: ["Every client call gets its minutes.", "Nothing leaves your computer.", "Kitokey records the call, transcribes it and writes its minutes, on your computer. It works with Zoom, Meet, Teams or any other calling app."],
     keeps: "PDR-0009, the promise; docs/store/listing.md: the minutes written on the computer, any calling app, no bot in the call (D103)",
   },
   // B7 (the audit, bonus 2): what can be checked, said in words, no third party's logo; each its source in keeps.
@@ -243,9 +243,11 @@ const raw = {
     keeps: "README.md, « Install it », the commands below",
   },
   channelNotes: {
-    en: { fedora: "Package published on Copr, the <a href=\"https://fedoraproject.org/\">Fedora® Project</a>’s build service." },
-    fr: { fedora: "Paquet publié sur Copr, le service de construction du <a href=\"https://fedoraproject.org/\">projet Fedora®</a>." },
-    keeps: "README.md, Fedora from Copr; Fedora's trademark guidelines, Business websites: a prominent link to the Fedora Project's website where the logo cannot be one (in a tab), « Fedora® » at its first mention; the decider, 2026-11-29: Fedora's note alone, none for Ubuntu and Debian",
+    en: { fedora: "Package published on Copr, the <a href=\"https://fedoraproject.org/\">Fedora® Project</a>’s build service.",
+      debian: "First install git and podman with <code>sudo apt install git podman</code>, then <a href=\"https://docs.astral.sh/uv/getting-started/installation/\">uv, from its own site</a>: Debian 13 does not have it." },
+    fr: { fedora: "Paquet publié sur Copr, le service de construction du <a href=\"https://fedoraproject.org/\">projet Fedora®</a>.",
+      debian: "Installez d’abord git et podman avec <code>sudo apt install git podman</code>, puis <a href=\"https://docs.astral.sh/uv/getting-started/installation/\">uv, depuis son site</a> : Debian 13 ne l’a pas." },
+    keeps: "README.md, Fedora from Copr; Fedora's trademark guidelines, Business websites: a prominent link to the Fedora Project's website where the logo cannot be one (in a tab), « Fedora® » at its first mention; the decider, 2026-12-28: Debian's note, what its commands need first (README.md, « On Debian 13 »; uv is in no repository of Debian 13, packages of 2026-12-28); none for Ubuntu",
   },
   // The systems Kitokey runs on, one line each, in the requirements' fold.
   systems: {

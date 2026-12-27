@@ -111,6 +111,8 @@ closed list of technical fields, tests on the bytes received, and one switch.
    off.
 7. **Kitokey no longer says that nothing leaves the computer.** On its screens, in the stores, on its site, in its README and in
    the system's requests for the microphone and the sound, what it promises is said of the meetings.
+   One exception, decided by the decider on 2026-12-28: the title of the site's landing page, and the share picture that shows it, keep
+   « Rien ne quitte votre ordinateur. » / « Nothing leaves your computer. ».
 8. **A result that is plausible and wrong is signalled by the person**, « Report a problem » in the meeting's « ··· » menu
    (decided by the decider, 2026-12-24, its boards accepted the same day). They tick one or several of seven reasons, see exactly
    what leaves and to which host, then send:
@@ -150,7 +152,8 @@ count, and the number of reports is bounded; a failed sending is silent, tried a
 - [ ] Given a problem signalled from a meeting's menu, when it is sent, then what leaves is what was shown before the press, the
   reasons are those ticked, and the switch is as it was
 - [ ] Given the version that first receives the address, when it is published, then the privacy policy, each store's
-  declaration and the release notes say decision 6, and no text of Kitokey's says that nothing leaves the computer
+  declaration and the release notes say decision 6, and no text of Kitokey's says that nothing leaves the computer,
+  but the title of the site's landing page and its share picture (decided by the decider, 2026-12-28)
 
 ---
 
