@@ -163,7 +163,7 @@ is merged, and what is left is the testers' group and their answer in #426, two 
 Promised to the decider with D287's record (« Candidate for cycle 22 »). The two defects were read in the code; the first
 criterion of D294 is what shows them on a screen. The key typed for one's own server is not sent elsewhere today, as the
 code reads: what is wrong is which service answers. The voices' form already asks the address typed, and already checks and
-keeps in one gesture, as board 10 of D247 draws it: the two others follow it. No service is added. The version waits for D294
+keeps in one gesture, as board 10 of D218 draws it: the two others follow it. No service is added. The version waits for D294
 alone: D295 is the first to be cut.
 
 ### D298

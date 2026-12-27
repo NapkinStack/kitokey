@@ -33,7 +33,7 @@ deliverables:
   - id: D287
     title: "Study: which differences between Kitokey and its accepted drawings are still worth correcting before testers see it?"
     module: null
-    state: accepted       # <TO CONFIRM: #2016 merged, then D287's delivery recorded>
+    state: accepted       # <TO CONFIRM: D287's delivery recorded>
     acceptance:
       - "Given the design differences noted since 2026-11-30 and the finished screens of cycle 20, when an agent that drew none of them reads each screen captured in its accepted board's state beside that board, in one language and one theme, then a record sorts every difference found as corrected already, to correct, or accepted as it is, each with its screenshot or named as having none; those to correct are ranked by what a person notices, with their size; the boards not read are named, in the record and under D287 below"
       - "Given that list, when the decider reads it, then their answer is recorded: which enter a cycle, and which are closed for good"
@@ -434,7 +434,7 @@ agreement and the two products (*What needs a person*), for a person's trial (#2
 - **D284**: the pictures are identical, not every attribute: the error reports' row has two differences, its words and its switch in one
   label, and a click between them that now turns the switch; accepted by the decider on 2026-12-26.
 - **D287**, first criterion: rewritten after the reading, and asks for less than the one accepted with the cycle. Its section names
-  the boards not read and the differences with no picture <TO CONFIRM: #2016 merged>.
+  the boards not read and the differences with no picture (#2016).
 
 **Deferred (1)**: D258, moved to cycle 22 under its id by the decider on 2026-12-27: its pictures serve the submission alone.
 
