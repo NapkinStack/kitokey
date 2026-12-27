@@ -6,17 +6,18 @@ flowchart LR
     P["Boards D201, D218, D247"]:::in --> R
     R --> C["Corrected already"]:::done
     R --> T["To correct:<br/>5, one small lot"]:::todo
-    R --> A["Accepted as it is,<br/>with its reason"]:::keep
-    T --> D{"The decider:<br/>which enter a cycle?"}:::ask
+    R --> A["Accepted as it is,<br/>closed for good"]:::keep
+    T --> D["In cycle 21,<br/>as D289"]:::todo
 ```
 
-**Legend** — grey: what was read · dark blue: a question · green: nothing left to do · orange: a correction proposed ·
+**Legend** — grey: what was read · dark blue: a question · green: nothing left to do · orange: a correction to make ·
 violet: a difference kept.
 
 ## Conclusion
 
 The finished screens follow their boards. Five differences are worth correcting; the first contradicts an accepted
-decision, the others are seen by whoever looks. All five are in `modules/shell`, in styles and one word.
+decision, the others are seen by whoever looks. All five are in `modules/shell`, in styles and one word. The decider took
+all five into cycle 21, as D289, and closed the others for good ([the answer](#the-deciders-answer)).
 
 ## To correct, by what a person notices
 
@@ -46,7 +47,7 @@ decision, the others are seen by whoever looks. All five are in `modules/shell`,
 | « Other models »: a grey chosen row | [Blue, as the board](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-other-models.png) (D246); the unchosen radio's contrast was not measured again |
 | Recording bar in the design system; downloads' labels and progress; dark cards; disabled controls; the example's button | Delivered by D167, D222, D170 and D171; read in their issues, not measured again |
 
-## Accepted as it is, proposed
+## Accepted as it is
 
 | Difference | Why keep it |
 |---|---|
@@ -92,4 +93,11 @@ The boards were drawn by others than the session that read them (669c0b9c).
 
 ## The decider's answer
 
-*Awaited*: which of the five enter a cycle, and which are closed for good.
+Given on 2026-12-27, by approving [#1989](https://github.com/NapkinStack/kitokey/pull/1989), which puts both questions:
+
+| Differences | Answer |
+|---|---|
+| The five of « To correct, by what a person notices » | They enter cycle 21, as D289, before the stores' pictures (D258) |
+| Those of « Accepted as it is » | Closed for good |
+
+What « Not verified » lists is neither: no difference was established there.
