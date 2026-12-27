@@ -27,8 +27,8 @@ const FEATURES = { fr: "fonctions", en: "features" };
 const THEMES = ["light", "dark"];
 // The audit's fix 5: what each title can prove, in the words the decider read.
 const TITLES = {
-  fr: ["Confidentielle en un geste", "Moteurs téléchargés une fois", "Vérifiable, code ouvert", "Zéro traceur"],
-  en: ["Confidential in one click", "Engines downloaded once", "Verifiable, open source", "Zero trackers"],
+  fr: ["Confidentielle en un geste", "Moteurs téléchargés une fois", "Vérifiable, code ouvert", "Vos réunions jamais lues par nous"],
+  en: ["Confidential in one click", "Engines downloaded once", "Verifiable, open source", "Your meetings never read by us"],
 };
 // Read from the app's DOM when each preview was shot, in the preview's own pixels (2×): its size, the header's
 // « Kitokey » and the box around both audio tracks, as [x, y, width, height], by language and theme.

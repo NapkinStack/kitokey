@@ -32,10 +32,10 @@ const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascrip
   ".txt": "text/plain", ".png": "image/png", ".webp": "image/webp", ".avif": "image/avif", ".svg": "image/svg+xml",
   ".jpg": "image/jpeg", ".ico": "image/x-icon", ".json": "application/json" };
 
-// Serves dist/ on 127.0.0.1, as Pages would: a folder answers with its index.html.
-export async function serve() {
+// Serves dist/, or another build of the site, on 127.0.0.1, as Pages would: a folder answers with its index.html.
+export async function serve(from = dist) {
   const server = createServer(async (req, res) => {
-    let path = join(dist, decodeURIComponent(new URL(req.url, "http://x").pathname));
+    let path = join(from, decodeURIComponent(new URL(req.url, "http://x").pathname));
     try {
       if ((await stat(path)).isDirectory()) path = join(path, "index.html");
       res.writeHead(200, { "content-type": types[extname(path)] ?? "application/octet-stream" });

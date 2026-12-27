@@ -236,7 +236,7 @@ for (const lang of ["fr", "en"]) {
   test(`/${lang}/: every « Me prévenir de la sortie » leads to the form`, async () => {
     const html = await page(lang);
     const links = [...html.matchAll(/<a class="store-soon" href="([^"]+)"/g)].map((m) => m[1]);
-    assert.ok(links.length >= 1, `${links.length} Store buttons`);
+    assert.ok(links.length >= 1, `${links.length} offers`);
     assert.deepEqual([...new Set(links)], ["#notify"]);
   });
 
