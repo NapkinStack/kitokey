@@ -1,6 +1,6 @@
 # Kitokey: privacy policy / politique de confidentialité
 
-Last changed / dernière modification: 2026-12-26. Publisher / éditeur: c12c (NapkinStack).
+Last changed / dernière modification: 2026-12-27. Publisher / éditeur: c12c (NapkinStack).
 [English](#english) · [Français](#français)
 
 ```mermaid
@@ -25,7 +25,7 @@ server of ours, and it sends nothing anywhere unless you chose to.
 
 | What | Where |
 |---|---|
-| The sound of a meeting: your microphone and what your computer plays, as two tracks | Your meetings folder: `Documents/Kitokey` unless you choose another; if you used Kitokey under its earlier name, Wholeheard, they stay in `Documents/Wholeheard` |
+| The sound of a meeting: your microphone and what your computer plays, as two tracks | Your meetings folder: `Documents/Kitokey` unless you choose another (on a Mac, inside Kitokey's own folder, named below); if you used Kitokey under its earlier name, Wholeheard, they stay in `Documents/Wholeheard` |
 | Its transcript, its minutes, the context you wrote for it, its language, your corrections, the names you gave its speakers | The same folder, beside the sound |
 | Your settings | Your user's configuration folder |
 | The key of a service, if you gave one | Your system's keyring, under `com.napkinstack.Kitokey`: never in a file |
@@ -35,6 +35,10 @@ server of ours, and it sends nothing anywhere unless you chose to.
 | Downloaded speech models, and the summary engine's model | Your user's data folder |
 | Logs: steps, durations, hosts, models and failures, never a word of a meeting nor a key | Your user's state folder (on Windows, the application's data) |
 | What the window's web engine keeps for itself: its cache and its own storage, with no meeting and no setting | On Linux, `~/.local/share/com.napkinstack.Kitokey` |
+
+On a Mac, macOS gives Kitokey a folder of its own, `~/Library/Containers/com.napkinstack.Kitokey`. Your
+settings, the models and the logs are in it. So are your meetings, unless you chose another folder for them:
+they are not in the `Documents` folder you see in the Finder.
 
 Nothing is recorded until you start a recording. Telling the other participants that you are
 recording is yours to do: Kitokey shows them nothing. It reminds you, and you may turn the
@@ -69,6 +73,9 @@ the hosts it reaches receive it, under their own policy (Cloudflare's, Hugging F
 On Windows, Kitokey asks the Microsoft Store whether you bought it, each time you start a
 recording: the Store answers, under Microsoft's own policy; nothing of a meeting goes with it.
 
+On a Mac, Kitokey asks the Mac App Store whether you started its trial or bought it, and its price: the
+App Store answers, under Apple's own policy; nothing of a meeting goes with it.
+
 The host is shown to you and agreed by you before a first sending. What a service does with what
 it receives is under its own policy — how long it keeps it, in which country, whether it trains its
 models on it: read it before you choose it.
@@ -96,7 +103,12 @@ telemetry ever exist, it will be off until you turn it on, and will show what it
     before, these folders stay too, with your settings, models and logs; delete them:
     `%LOCALAPPDATA%\Kitokey`, `%APPDATA%\kitokey` and `%LOCALAPPDATA%\com.napkinstack.Kitokey`
     ([how](support.md#how-do-i-remove-kitokey-from-windows));
-  - macOS: `~/Library/Application Support/kitokey` and `~/Library/Logs/Kitokey`.
+  - macOS: `~/Library/Containers/com.napkinstack.Kitokey`. Deleting it deletes the meetings kept in it too:
+    first copy those you want to keep, from `~/Library/Containers/com.napkinstack.Kitokey/Data/Documents`.
+    To open a folder named here, in the Finder choose **Go**, then **Go to Folder…**, and paste its name.
+    If you had used a Kitokey that did not come from the Mac App Store, its folders stay too; delete them:
+    `~/Library/Application Support/kitokey`, `~/Library/Logs/Kitokey`, and, once you no longer want
+    its meetings, `Documents/Kitokey` in your own folder ([how](support.md#how-do-i-remove-kitokey-from-a-mac)).
 - A key you gave stays in your system's keyring until you delete it there (under
   `com.napkinstack.Kitokey`); for a service set up for one meeting, « Remove » in Settings erases it too,
   unless another service you use shares it. Revoke it also at the service that issued it.
@@ -136,7 +148,7 @@ Changes to this policy are in this file's history.
 
 | Quoi | Où |
 |---|---|
-| Le son d'une réunion : votre micro et ce que votre ordinateur joue, en deux pistes | Votre dossier de réunions : `Documents/Kitokey`, sauf si vous en choisissez un autre ; si vous utilisiez Kitokey sous son ancien nom, Wholeheard, elles restent dans `Documents/Wholeheard` |
+| Le son d'une réunion : votre micro et ce que votre ordinateur joue, en deux pistes | Votre dossier de réunions : `Documents/Kitokey`, sauf si vous en choisissez un autre (sur Mac, dans le dossier propre à Kitokey, nommé plus bas) ; si vous utilisiez Kitokey sous son ancien nom, Wholeheard, elles restent dans `Documents/Wholeheard` |
 | Sa transcription, son compte rendu, le contexte que vous avez écrit, sa langue, vos corrections, les noms que vous avez donnés aux intervenants | Le même dossier, à côté du son |
 | Vos réglages | Le dossier de configuration de votre utilisateur |
 | La clé d'un service, si vous en avez donné une | Le trousseau de votre système, sous `com.napkinstack.Kitokey` : jamais dans un fichier |
@@ -146,6 +158,10 @@ Changes to this policy are in this file's history.
 | Les modèles de parole téléchargés, et le modèle du moteur de rédaction | Le dossier de données de votre utilisateur |
 | Les journaux : étapes, durées, hôtes, modèles et échecs, jamais un mot d'une réunion ni une clé | Le dossier d'état de votre utilisateur (sous Windows, les données de l'application) |
 | Ce que le moteur web de la fenêtre garde pour lui : son cache et son propre stockage, sans réunion ni réglage | Sous Linux, `~/.local/share/com.napkinstack.Kitokey` |
+
+Sur Mac, macOS donne à Kitokey un dossier à lui, `~/Library/Containers/com.napkinstack.Kitokey`. Vos
+réglages, les modèles et les journaux y sont. Vos réunions aussi, sauf si vous leur avez choisi un autre
+dossier : elles ne sont pas dans le dossier `Documents` que vous voyez dans le Finder.
 
 Rien n'est enregistré tant que vous ne lancez pas un enregistrement. Prévenir les autres
 participants que vous enregistrez vous revient : Kitokey ne leur montre rien. Il vous le
@@ -181,6 +197,9 @@ seulement le nom du fichier.
 Sous Windows, Kitokey demande au Microsoft Store si vous l'avez acheté, à chaque enregistrement
 lancé : le Store répond, selon la politique de Microsoft ; rien d'une réunion ne part avec.
 
+Sur Mac, Kitokey demande au Mac App Store si vous avez commencé son essai ou si vous l'avez acheté, et son
+prix : l'App Store répond, selon la politique d'Apple ; rien d'une réunion ne part avec.
+
 L'hôte vous est montré et vous l'acceptez avant un premier envoi. Ce qu'un service fait de ce qu'il
 reçoit relève de sa propre politique — combien de temps il le garde, dans quel pays, s'il entraîne
 ses modèles avec : lisez-la avant de le choisir.
@@ -212,7 +231,14 @@ montrerait ce qu'elle envoie et où.
     journaux ; supprimez-les : `%LOCALAPPDATA%\Kitokey`, `%APPDATA%\kitokey` et
     `%LOCALAPPDATA%\com.napkinstack.Kitokey`
     ([comment](support.md#comment-retirer-kitokey-de-windows-)) ;
-  - macOS : `~/Library/Application Support/kitokey` et `~/Library/Logs/Kitokey`.
+  - macOS : `~/Library/Containers/com.napkinstack.Kitokey`. Le supprimer supprime aussi les réunions qui y
+    sont : copiez d'abord celles que vous voulez garder, depuis
+    `~/Library/Containers/com.napkinstack.Kitokey/Data/Documents`. Pour ouvrir un dossier nommé ici, dans le
+    Finder, choisissez **Aller**, puis **Aller au dossier…**, et collez son nom. Si vous aviez utilisé un
+    Kitokey qui ne venait pas du Mac App Store, ses dossiers restent aussi ; supprimez-les :
+    `~/Library/Application Support/kitokey`, `~/Library/Logs/Kitokey` et, quand vous ne voulez plus de
+    ses réunions, `Documents/Kitokey` dans votre propre dossier
+    ([comment](support.md#comment-retirer-kitokey-dun-mac-)).
 - Une clé donnée reste dans le trousseau de votre système jusqu'à ce que vous l'y supprimiez
   (sous `com.napkinstack.Kitokey`) ; pour un service configuré pour une seule réunion, « Supprimer » dans
   les Réglages l'efface aussi, sauf si un autre service que vous utilisez la partage. Révoquez-la aussi auprès du service qui l'a émise.

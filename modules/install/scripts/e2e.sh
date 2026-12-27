@@ -90,7 +90,7 @@ case $target in
     listed='dpkg -L kitokey'
     scripts='ls /var/lib/dpkg/info/kitokey.preinst /var/lib/dpkg/info/kitokey.postinst /var/lib/dpkg/info/kitokey.prerm /var/lib/dpkg/info/kitokey.postrm'
     old='mkdir -p /tmp/old/DEBIAN /tmp/old/usr/bin && install -m755 /dev/null /tmp/old/usr/bin/wholeheard && printf "%s\n" "Package: wholeheard" "Version: 0.2.0" "Architecture: all" "Maintainer: x <x@example.invalid>" "Description: x" > /tmp/old/DEBIAN/control && dpkg-deb --build --root-owner-group /tmp/old /tmp/wholeheard.deb >/dev/null && dpkg -i /tmp/wholeheard.deb'
-    gone='! dpkg-query -W -f "\${db:Status-Status}" wholeheard 2>/dev/null | grep -qx installed'
+    gone='! dpkg-query -W -f "\${db:Status-Status}" wholeheard 2>/dev/null | grep -x installed >/dev/null'
     tools='DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb xauth webkit2gtk-driver dbus python3 procps findutils'
     driver=/usr/bin/WebKitWebDriver ;;
   *) echo "e2e: no package is made for '$target'" >&2; exit 2 ;;
@@ -102,6 +102,7 @@ podman run --rm --security-opt label=disable ${given[@]+"${given[@]}"} -v "$here
   -e minimised="${minimised:-}" -e add="$add" -e remove="$remove" -e listed="$listed" -e scripts="$scripts" -e expected="$expected" -e optional="$optional" -e old="$old" -e gone="$gone" \
   -e llm_tag="$(sed -n 's/^tag=//p' "$here/llm/PIN")" -e real="$real" -e copr="$copr" -e version="$version" -e kept="$kept" -e kept_fr="$kept_fr" -e tools="$tools" -e driver="$driver" "$image" bash -euo pipefail -c '
 failed=0
+# Under pipefail, a pipe read by `grep -q` may fail of its writer cut short, and « not found » be missed: grep … >/dev/null reads all.
 check() { if eval "$2"; then echo "  ok    $1"; else echo "  FAIL  $1"; failed=1; fi; }
 mkdir -p $HOME/.config/kitokey $HOME/Kitokey/2026-10-18_10-00
 echo "sessions = \"$HOME/Kitokey\"" > $HOME/.config/kitokey/settings.toml
@@ -113,7 +114,7 @@ check "a Wholeheard 0.2.0 is there before" "eval \"\$old\" >/tmp/old.log 2>&1 ||
 check "installed, every dependency found" "eval \"\$add\" >/tmp/add.log 2>&1 || { tail -5 /tmp/add.log; false; }"
 check "it takes Wholeheard'"'"'s place: Wholeheard removed, its program gone" "eval \"\$gone\" && ! test -e /usr/bin/wholeheard"
 for program in kitokey kitokey-capture kitokey-transcription kitokey-voices kitokey-summary kitokey-export kitokey-send; do
-  check "$program on the path, every library found" "command -v $program >/dev/null && ! ldd \$(command -v $program) 2>/dev/null | grep -q \"not found\""
+  check "$program on the path, every library found" "command -v $program >/dev/null && ! ldd \$(command -v $program) 2>/dev/null | grep \"not found\" >/dev/null"
   # A program says its usage; the shell, a window with no display here, goes as far as GTK.
   check "$program answers as itself" "{ timeout 10 $program 2>&1 || true; } | grep -qE \"^$program: usage|initialize GTK\""
   [ -z "$copr" ] || check "$program says the tag'"'"'s version, $version" "test \"\$($program --version)\" = \"$program $version\""
@@ -122,8 +123,8 @@ done
 [ -z "$real" ] || check "kitokey-voices answers with sherpa-onnx'"'"'s own refusal" "bash /voices-tried.sh /usr/bin/kitokey-voices"
 # kitokey-llm (ADR-0020, D142): llama.cpp'"'"'s server at llm/PIN'"'"'s tag, every library found; packed, 25 MB or
 # less — what the package grows by. gzip -9, in every image, packs less tightly than the rpm'"'"'s zstd -19.
-check "kitokey-llm on the path, every library found" "command -v kitokey-llm >/dev/null && ! ldd \$(command -v kitokey-llm) 2>/dev/null | grep -q \"not found\""
-check "kitokey-llm says llama.cpp'"'"'s tag, $llm_tag" "kitokey-llm --version 2>&1 | grep -qF \"(build ${llm_tag#b}, commit $llm_tag)\""
+check "kitokey-llm on the path, every library found" "command -v kitokey-llm >/dev/null && ! ldd \$(command -v kitokey-llm) 2>/dev/null | grep \"not found\" >/dev/null"
+check "kitokey-llm says llama.cpp'"'"'s tag, $llm_tag" "kitokey-llm --version 2>&1 | grep -F \"(build ${llm_tag#b}, commit $llm_tag)\" >/dev/null"
 packed=$( { gzip -9 -c /usr/bin/kitokey-llm 2>/dev/null || true; } | wc -c)
 [ -z "$real" ] || check "kitokey-llm packed weighs 25 MB or less: $packed bytes with gzip -9" "[ $packed -gt 0 ] && [ $packed -le 25000000 ]"
 check "the tray'"'"'s library is installed with it — the shell opens it at run time" "ldconfig -p | grep -E \"lib(ayatana-)?appindicator3\.so\.1\" >/dev/null"
