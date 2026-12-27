@@ -28,7 +28,7 @@ download's progress. They were not measured one by one; expect them silent too.
 
 ## Decision (2026-12-26)
 
-The defect is reported to WebKit, where it is, and Kitokey builds no way around it of its own: no ATK signal from its window.
+The defect is to be reported to WebKit, where it is (the text below is ready, not sent), and Kitokey builds no way around it of its own: no ATK signal from its window.
 Until a corrected WebKitGTK reaches the distributions, the page's status sentences stay silent to Orca on Linux: WCAG 2.2's
 4.1.3 (AA) is not met there, a known limit. The page's own defect, the results found never said, is corrected in the page
 (#1946). The recommendation of a shell deliverable, below, is not followed.
@@ -81,30 +81,73 @@ Orca, GTK). WebKit's own expectations for its GLib ports skip a test because « 
 
 ## The defect, ready to be reported
 
-To be sent (see *Decision*), its text read once more first. To: <https://bugs.webkit.org>, product WebKit, component
-Accessibility.
+Ready, not sent: it takes an account on <https://bugs.webkit.org>, which the decider has to open. Product WebKit, component
+Accessibility; the page of step 2 goes with it as an attachment. Steps 3 to 5 were played on that very page, alone in a bare
+WebKitGTK window, on 2026-12-26.
 
-> **[GTK] AT-SPI: no event is emitted when an ARIA live region changes, so Orca never announces it**
->
-> WebKitGTK 2.54.5 (webkit2gtk-4.1), Orca 51.2, at-spi2-core 2.62.2, Fedora 45, Wayland.
->
-> 1. Start Orca and open a page with `<p id="s" role="status"></p>` and
->    `<button onclick="s.textContent = 'Saved ' + Date.now()">Save</button>`.
-> 2. Activate the button.
->
-> Expected: `object:text-changed:insert` from the status, whose `container-live` is `polite`; Orca says « Saved … ».
-> Actual: no AT-SPI event at all, and Orca is silent. The object's attributes are right (`live`, `container-live`,
-> `container-atomic`, `container-relevant`). Same with `aria-live="polite"`, `role="alert"`, an appended child and changed text
-> node data. A region going from `hidden` to shown emits `children-changed:add` alone.
->
-> Text inserted into a `contenteditable` live region by an edit does emit the event, and Orca announces it.
->
-> Measured on GTK alone; WPE shares the file.
->
-> `AXObjectCache::liveRegionChangedNotificationPostTimerFired()` posts `AXNotification::LiveRegionChanged`, but the switch in
-> `AXObjectCacheAtspi.cpp` has no case for it and falls to `default`.
+```text
+Title: [GTK][ATSPI] No event is emitted when an ARIA live region changes, so Orca never announces it
 
-The steps are written from the probe's variants; this very page was not opened on its own.
+OVERVIEW
+
+On WebKitGTK, changing the text of an ARIA live region from script emits no AT-SPI event. Orca presents a live region only on object:text-changed:insert, so status messages (WCAG 2.2, 4.1.3) are never announced. The live region's attributes are exposed correctly; only the event is missing.
+
+ENVIRONMENT
+
+WebKitGTK 2.54.5 (webkit2gtk-4.1, GTK 3), Orca 51.2, at-spi2-core 2.62.2, Fedora 45, a headless GNOME Shell session on Wayland. Not tried on WPE, which shares the file named below.
+
+STEPS TO REPRODUCE
+
+1. Start Orca and an AT-SPI event listener.
+2. Open the attached page in a WebKitGTK window:
+
+    <!DOCTYPE html>
+    <html lang="en">
+    <meta charset="utf-8">
+    <title>Live region test</title>
+    <button id="save" onclick="document.getElementById('status').textContent = 'Saved ' + ++count">Save</button>
+    <p id="status" role="status"></p>
+    <button id="search" onclick="document.getElementById('none').hidden = false">Search</button>
+    <p id="none" role="status" hidden>Nothing found</p>
+    <p>Control, a live region a person edits: <span id="edit" role="status" contenteditable="true"></span></p>
+    <script>var count = 0;</script>
+    </html>
+
+3. Activate "Save", twice.
+4. Activate "Search".
+5. As a control, insert text in the editable region as an edit (I used document.execCommand('insertText'), with the region focused).
+
+In my run the buttons were activated through their AT-SPI action, and what Orca says was read in its debug log.
+
+EXPECTED
+
+Steps 3 and 4: an object:text-changed:insert event from an object whose container-live attribute is "polite". Orca says "Saved 1", "Saved 2", "Nothing found".
+
+ACTUAL
+
+Step 3: no AT-SPI event at all. Orca is silent.
+Step 4: only object:children-changed events from the document (one remove, two add; the last add carries the status, already with its text "Nothing found"). No object:text-changed:insert. Orca is silent.
+Step 5: object:text-changed:insert is emitted, with container-live "polite", and Orca presents the text. The listener and Orca therefore both work.
+
+The attributes read on a status are right: live and container-live "polite", container-atomic "true", container-relevant "additions text", xml-roles "status".
+
+Also silent, measured the same day in an application's page and not in the attached one: aria-live="polite" without a role, role="alert", an appended child element, a change of the text node's data, and text emptied then set again 100 ms later.
+
+WHERE IT SEEMS TO BE LOST
+
+Read on main and on webkitglib/2.54, 2026-12-26; not confirmed with a patched build.
+
+- AXObjectCache.cpp queues the live region and posts AXNotification::LiveRegionChanged on the platforms that do not use AXLiveRegionManager.
+- In atspi/AXObjectCacheAtspi.cpp, the switch of AXObjectCache::postPlatformNotification() has no case for LiveRegionChanged, nor for TextChanged: both reach "default: break;".
+- The text-changed signals come from postTextStateChangePlatformNotification() and its siblings, which follow edits, not script changes.
+- LayoutTests/platform/glib/TestExpectations skips accessibility/announcement-notification.html with the comment "AXObjectCache::announce not implemented."
+
+A case for LiveRegionChanged may not be enough for step 4, where the region's text was there before it was shown.
+
+RELATED
+
+Bug 234637 exposed the live region attributes with ATSPI (fixed); it did not cover events. Bug 334498 is about the text content of block elements, not about live regions. I found no existing report of this one.
+```
 
 ## What Kitokey can do without waiting
 
