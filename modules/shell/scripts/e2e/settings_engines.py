@@ -435,8 +435,8 @@ def settings_engine_cards(now: dt.datetime) -> None:
             shot(browser, f"i1802-withdrawn-{lang[:2]}-{'dark' if dark else 'light'}")
             # Typed by hand: refused with why, nothing saved.
             press(browser, "transcription-setup")
+            # Its host was agreed to with the settings kept: the word is ticked already.
             own_server(browser, "transcription", openai, "whisper-1")
-            press(browser, "transcription-agreed")
             answer = service_checked(browser, "transcription")
             refused = ("OpenAI n’est plus proposé" if lang.startswith("fr") else "OpenAI is no longer offered") in answer
             check(f"{lang}: OpenAI's address typed by hand to transcribe is refused with why, nothing saved", refused and heard in window.file.read_text(),

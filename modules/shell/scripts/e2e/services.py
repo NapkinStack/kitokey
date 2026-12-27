@@ -216,7 +216,8 @@ def service_named(now: dt.datetime) -> None:
         answer = service_checked(browser, "transcription")
         models = wait_for(browser, lambda b: [s for _, s in offered(b, "transcription-models")] == ["Whisper Large V3 Turbo", "Scribe"], 5)
         check("OpenRouter chosen, its key taken: its transcription models listed from it, by name, its address filled and not asked",
-              models and listed == ["/api/v1/key", "/api/v1/audio/transcriptions/models"] and not browser.find_element(By.ID, "transcription-provider").is_displayed(),
+              # Saved, its public list is read once more: is the model kept still offered (D251)?
+              models and listed[:2] == ["/api/v1/key", "/api/v1/audio/transcriptions/models"] and set(listed[2:]) <= {"/api/v1/audio/transcriptions/models"} and not browser.find_element(By.ID, "transcription-provider").is_displayed(),
               (offered(browser, "transcription-models"), listed))
         text = window.file.read_text()
         check("its key typed and checked, no model chosen: the first of its list tried with that key, then saved",
