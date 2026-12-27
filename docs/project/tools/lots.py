@@ -5,8 +5,12 @@ and no size is written there. The table of the lots names each one and says why 
 
     python docs/project/tools/lots.py              check every cycle that has lots
     python docs/project/tools/lots.py --diagram F  print the diagram of the cycle file F
+    python docs/project/tools/lots.py --split P    a pull request, its description in PR_BODY, against its lot (#2002);
+                                                   P holds what `nstack plan --json` said
 """
 
+import json
+import os
 import re
 import sys
 from collections import Counter
@@ -16,6 +20,8 @@ import yaml
 
 FEWEST = 3  # deliverables in a lot; fewer needs its reason in the table
 KEYS = {"id", "deliverables", "after"}
+CARRIED = re.compile(r"^Deliverable:[ \t]*(D[1-9][0-9]*)\b", re.I | re.M)  # as pr-check reads it
+REASON = re.compile(r"^Lot split:[ \t]*[^\s<]", re.I | re.M)  # a reason, not the empty line nor a « <reason> » left there
 
 
 def front(text):
@@ -112,7 +118,41 @@ def check(text):
     return errors, notes
 
 
+def current(plan):
+    """The accepted cycle, as `nstack plan --json` reads it."""
+    return next((c for c in plan["cycles"] or [] if c["status"] == "accepted"), None)
+
+
+def split(body, plan, lots):
+    """What a pull request leaves behind of its lot, in the modules it changes (#2002): the refusal, or None."""
+    carried, cycle = {d.upper() for d in CARRIED.findall(body)}, current(plan)
+    if not (carried and cycle and lots) or REASON.search(body):
+        return None
+    known, left = {d["id"]: d for d in cycle["deliverables"]}, []
+    for lot in lots:
+        modules = {known[d]["module"] for d in carried & set(lot["deliverables"]) if d in known} - {None}
+        for module in sorted(modules):
+            behind = [d for d in lot["deliverables"] if d in known and d not in carried
+                      and known[d]["module"] == module and known[d]["state"] in ("ready", "in-progress")]
+            if behind:
+                left.append(f"lot {lot['id']}, module {module}: {', '.join(behind)}")
+    if not left:
+        return None
+    if unread := (plan["holds"] or {}).get("unread"):
+        return f"what is delivered could not be read ({unread}): run this check again."
+    return (f"this pull request leaves behind deliverables of its own lot — {'; '.join(left)}.\n"
+            "Action: add them here, each with its `Deliverable:` line; or say why they come apart, in one line of the "
+            "description: `Lot split: <reason>`.")
+
+
 def main(args):
+    if args[:1] == ["--split"]:
+        plan = json.loads(Path(args[1]).read_text(encoding="utf-8"))
+        cycle = current(plan)
+        file = Path(__file__).parents[1] / "cycles" / f"{cycle['name']}.md" if cycle else None
+        said = split(os.environ["PR_BODY"], plan, front(file.read_text(encoding="utf-8")).get("lots") if file else None)
+        print(f"FAIL [lot] {said}" if said else "Lot: nothing left behind, or its reason given.")
+        return int(bool(said))
     if args[:1] == ["--diagram"]:
         text = Path(args[1]).read_text(encoding="utf-8")
         print(diagram(front(text), rows(text)), end="")
