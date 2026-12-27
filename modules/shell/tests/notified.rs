@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use ashpd::zbus::{self, Connection, block_on, connection::Builder, interface};
 use futures_util::StreamExt;
-use kitokey_shell::notified::answered_on;
+use kitokey_shell::notified::{answered_on, joined};
 
 const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
@@ -268,4 +268,12 @@ fn no_server_or_one_that_never_answers_is_an_error_and_never_an_endless_wait() {
         let _server = serves(&bus, true).await;
         assert!(offers(&kitokey).recv_timeout(SOON).unwrap().is_err());
     });
+}
+
+#[test]
+fn kitokey_gives_the_server_twenty_five_seconds_to_answer() {
+    let Some(bus) = bus() else { return };
+    let kitokey = block_on(joined(Builder::address(bus.1.as_str()).unwrap())).unwrap();
+    // Read, not waited for: that the bound ends the wait is the test above.
+    assert_eq!(kitokey.method_timeout(), Some(Duration::from_secs(25)));
 }

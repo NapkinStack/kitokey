@@ -14,9 +14,14 @@ const ANSWERS_WITHIN: Duration = Duration::from_secs(25);
 /// none when it was closed, or its server left. For a plain thread, never a task of the async runtime.
 pub fn answered(title: &str, body: &str, buttons: &[(&str, &str)]) -> Result<Option<String>> {
     ashpd::zbus::block_on(async {
-        let bus = connection::Builder::session()?.method_timeout(ANSWERS_WITHIN).build().await?;
+        let bus = joined(connection::Builder::session()?).await?;
         answered_on(&bus, title, body, buttons).await
     })
+}
+
+/// The bus, joined for a notification: a call on it is given up after `ANSWERS_WITHIN`.
+pub async fn joined(bus: connection::Builder<'_>) -> Result<Connection> {
+    bus.method_timeout(ANSWERS_WITHIN).build().await
 }
 
 /// As `answered`, on this bus.
