@@ -16,7 +16,7 @@ from e2e.engines import living
 from e2e.look import axe_violations, layout_audit, shot_themed
 from e2e.page import press, show_tab
 from e2e.report import check
-from e2e.standins import SUMMARY, WORK, own_engine
+from e2e.standins import LLM_MODEL, SUMMARY, WORK, own_engine
 from e2e.voices_again import MADE, TELLER
 from e2e.window import Window, instances, playable, session, wait_for
 
@@ -58,7 +58,7 @@ def voices_names_proposed(now: dt.datetime) -> None:
     print("EO. the names proposed for a meeting's voices, with their line, accepted or set aside (D255)")
     meetings, data = WORK / "voices-names", WORK / "data-voices-names"
     called, nobody, fails, before, heard = (f"2026-12-05_1{hour}-00" for hour in range(5))
-    lines = (("local", "Hugo, où en sont les tests ?"), ("remote", "Tout passe depuis hier."), ("local", "Et toi Camille, tu prends les notes ?"),
+    lines = (("local", "Hugo, où en sont les tests ?"), ("remote", "Tout passe depuis hier."), ("local", "Camilleri arrive. Et toi Camille, tu prends les notes ?"),
              ("remote", "Oui, pour mercredi."), ("remote", "On a fini."))
     for at, name in enumerate((called, nobody, fails, before, heard)):
         folder = meetings / name
@@ -204,9 +204,11 @@ def voices_names_proposed(now: dt.datetime) -> None:
               " (D247's board 5)", got == [
                   {"state": "open", "voice": "Voix 1", "lines": "2 lignes", "at": "0:00", "proof": ["Vous Hugo, où en sont les tests ?", "Voix 1 Tout passe depuis hier."],
                    "marked": "Hugo", "field": "Hugo", "yes": "C’est Hugo", "done": None, "none": None},
-                  {"state": "open", "voice": "Voix 2", "lines": "1 ligne", "at": "0:02", "proof": ["Vous Et toi Camille, tu prends les notes ?", "Voix 2 Oui, pour mercredi."],
+                  {"state": "open", "voice": "Voix 2", "lines": "1 ligne", "at": "0:02", "proof": ["Vous Camilleri arrive. Et toi Camille, tu prends les notes ?", "Voix 2 Oui, pour mercredi."],
                    "marked": "Camille", "field": "Camille", "yes": "C’est Camille", "done": None, "none": None}]
               and browser.execute_script(line) == "Qui vous parlait\u202f?" and browser.execute_script(focused) == "name-is-1", [got, browser.execute_script(focused)])
+        got = browser.execute_script("return [...document.querySelectorAll('#voices-asked .name-proof mark')].map((m) => m.previousSibling.textContent)")
+        check("the name is marked where it is said, not inside a longer one before it", got[1:] == ["Camilleri arrive. Et toi "], got)
         seen(browser, "the names proposed, French light", "d255-names-fr-light", "light")
         transcript = lived(called)
         keys(browser, Keys.ENTER)
@@ -221,17 +223,31 @@ def voices_names_proposed(now: dt.datetime) -> None:
         back = wait_for(browser, lambda b: b.execute_script(whos) == ["Vous", "Voix 1", "Vous", "Voix 2", "Voix 1"], 10)
         check("« Annuler » gives the meeting back as it was, the name proposed again and focused", back and names(called) == {} and lived(called) == transcript
               and wait_for(browser, lambda b: b.execute_script(focused) == "name-is-1", 5), [browser.execute_script(whos), names(called), browser.execute_script(focused)])
-        field = browser.find_element(By.ID, "name-field-1")
-        # Emptied by its keys: the driver's `clear` says no `input`, which a person's gesture does.
-        field.click()
-        ActionChains(browser).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(Keys.BACKSPACE).perform()
-        emptied = browser.execute_script("return document.getElementById('name-is-1').getAttribute('aria-disabled')")
-        field.send_keys("Hugues")
-        typed = browser.execute_script(rows)[0]["yes"]
-        field.send_keys(Keys.ENTER)
-        named = wait_for(browser, lambda b: b.execute_script(whos)[1:2] == ["Hugues"], 10)
+
+        def corrected() -> tuple[str | None, str | None, bool]:
+            # Emptied by its keys: the driver's `clear` says no `input`, which a person's gesture does.
+            browser.find_element(By.ID, "name-field-1").click()
+            ActionChains(browser).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(Keys.BACKSPACE).perform()
+            emptied = browser.execute_script("return document.getElementById('name-is-1').getAttribute('aria-disabled')")
+            keys(browser, "Hugues")
+            typed = browser.execute_script(rows)[0]["yes"]
+            keys(browser, Keys.ENTER)
+            return emptied, typed, wait_for(browser, lambda b: b.execute_script(whos)[1:2] == ["Hugues"], 10)
+
+        emptied, typed, named = corrected()
         check("a name corrected in its field is the one given; none typed, nothing to give", emptied == "true" and typed == "C’est Hugues" and named
               and list(names(called).values()) == ["Hugues"], [emptied, typed, browser.execute_script(whos), names(called)])
+        press(browser, "name-undo-1")
+        wait_for(browser, lambda b: b.execute_script(rows)[0]["state"] == "open", 10)
+        got = browser.execute_script(rows)[0]
+        check("a name corrected, then « Annuler »: the row proposes the name it was read with, not the one typed", [got["field"], got["yes"]] == ["Hugo", "C’est Hugo"], got)
+        # The page drawn again while a name is typed: the caret stays where it was.
+        browser.find_element(By.ID, "name-field-1").click()
+        browser.execute_script("document.getElementById('name-field-1').setSelectionRange(2, 2)")
+        browser.execute_async_script("const done = arguments[0]; document.getElementById('name-field-1').dataset.before = 'true'; refresh().then(() => done())")
+        got = browser.execute_script("const f = document.activeElement; return [f.id, f.selectionStart, f.selectionEnd, f.dataset.before ?? null]")
+        check("the page drawn again while a name is typed: the focus and the caret stay in its field", got == ["name-field-1", 2, 2, None], got)
+        corrected()
         press(browser, "name-no-2")
         aside = wait_for(browser, lambda b: b.execute_script(rows)[1]["done"] == "Prénom écarté", 5)
         press(browser, "name-undo-2")
@@ -284,6 +300,18 @@ def voices_names_proposed(now: dt.datetime) -> None:
             " {name, told, start: 3.0, who: 'Camille'}).then(() => done('given'), (why) => done(JSON.stringify(why)))", called, stale)
         check("an answer given to the voices as they were before is refused, says so, and names nobody", "voices have changed" in refused and names(called) == held,
               [refused, names(called)])
+        # The same from the page: its row was read before the voices were told again.
+        voices = meetings / called / "voices.json"
+        as_told = voices.read_text()
+        voices.write_text(json.dumps({**json.loads(as_told), "made": stale}))
+        press(browser, "name-is-2")
+        banner = "const p = document.getElementById('page-said'); return p && !p.hidden ? p.textContent.trim() : null"
+        says = wait_for(browser, lambda b: "voices have changed" in (b.execute_script(banner) or ""), 5)
+        check("a name given on the page to voices told again since: the page says why it is refused, and nobody is named", says and names(called) == held,
+              [browser.execute_script(banner), names(called)])
+        voices.write_text(as_told)
+        browser.execute_script("refresh()")
+        wait_for(browser, lambda b: [row["state"] for row in b.execute_script(rows)] == ["open"], 10)
         press(browser, "name-is-2")
         wait_for(browser, lambda b: [row["state"] for row in b.execute_script(rows)] == ["named"], 10)
         check("accepted, the name is on its line", browser.execute_script(whos) == ["You", "Hugues", "You", "Camille", "Hugues"], browser.execute_script(whos))
@@ -310,6 +338,15 @@ def voices_names_proposed(now: dt.datetime) -> None:
         failed = wait_for(browser, lambda b: b.execute_script(line) == "The search for names didn’t finish.", 15)
         check("a search that failed is said, with « Try again »", failed and len(browser.find_elements(By.ID, "names-again")) == 1, browser.execute_script(line))
         seen(browser, "the search failed, English dark", "d255-failed-en-dark", "dark")
+        # Its model gone from this computer: nothing can look for them, and nothing is said of them.
+        model = data / "kitokey" / "models" / LLM_MODEL
+        model.rename(model.with_suffix(".away"))
+        page(browser, fails)
+        got = [browser.execute_script("return document.querySelector('#voices-asked.names-card') !== null"), browser.execute_script(line)]
+        check("no model on this computer to look for them: the page says nothing of names", got[0] is False and "names" not in (got[1] or ""), got)
+        model.with_suffix(".away").rename(model)
+        page(browser, fails)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "names-again"), 5)
         ANSWERS.write_text(json.dumps({**json.loads(ANSWERS.read_text()), fails: found}))
         browser.execute_script("document.getElementById('names-again')?.focus()")
         keys(browser, Keys.ENTER)

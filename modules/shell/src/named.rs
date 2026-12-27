@@ -4,6 +4,8 @@
 
 use std::{fs, io, path::Path};
 
+use crate::beside;
+
 /// The file's name, in the meeting's folder.
 pub const FILE: &str = "title.txt";
 
@@ -62,4 +64,60 @@ pub fn write(folder: &Path, text: &str) -> io::Result<()> {
         let _ = fs::remove_file(&beside);
     }
     written
+}
+
+/// Whether the minutes hold another title than the one the person gave: what « Suggest a title » puts in its place (D256).
+pub fn offered(folder: &Path) -> bool {
+    read(folder).is_some_and(|mine| crate::sessions::guessed(folder).is_some_and(|title| title != mine))
+}
+
+/// The person's title set aside for the minutes' (D256): kept in `file` first, so that it is never lost — nor is one of a
+/// meeting not there now, in the folder used before or on a disk away.
+pub fn suggest(file: &Path, folder: &Path) -> io::Result<()> {
+    let mine = read(folder).filter(|_| offered(folder));
+    let mine = mine.ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "the minutes hold no other title"))?;
+    let mut all = beside::read::<String>(file);
+    all.insert(beside::meeting(folder), mine);
+    beside::write(file, &all)?;
+    write(folder, "")
+}
+
+/// The person's title set aside, theirs to take back; one typed since ends it.
+pub fn kept(file: &Path, folder: &Path) -> Option<String> {
+    let mine = beside::read::<String>(file).remove(&beside::meeting(folder))?;
+    read(folder).is_none().then_some(mine)
+}
+
+/// The person's title back in its place.
+pub fn take_back(file: &Path, folder: &Path) -> io::Result<()> {
+    let mine = kept(file, folder).ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no title was set aside"))?;
+    write(folder, &mine)?;
+    forget(file, folder)
+}
+
+/// The name typed by the person, or emptied: the one set aside before is no longer theirs to take back.
+pub fn typed(file: &Path, folder: &Path, text: &str) -> io::Result<()> {
+    write(folder, text)?;
+    forget(file, folder)
+}
+
+/// The meeting on its way to the trash: the person's title goes with it, back in its place, and none stays in `file`.
+/// One that cannot be written — a full disk, which the trash is there to relieve — stays, and never holds the meeting.
+pub fn leaving(file: &Path, folder: &Path) {
+    let left = if kept(file, folder).is_some() {
+        take_back(file, folder)
+    } else {
+        forget(file, folder)
+    };
+    if let Err(error) = left {
+        tracing::warn!(kind = ?error.kind(), "shell.title_not_trashed");
+    }
+}
+
+fn forget(file: &Path, folder: &Path) -> io::Result<()> {
+    let mut all = beside::read::<String>(file);
+    if all.remove(&beside::meeting(folder)).is_none() {
+        return Ok(());
+    }
+    beside::write(file, &all)
 }

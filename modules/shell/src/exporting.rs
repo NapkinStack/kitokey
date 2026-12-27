@@ -6,8 +6,15 @@ use std::{
     io::{Read, Write},
     path::Path,
     process::Stdio,
+    sync::atomic::Ordering,
     time::{Duration, Instant},
 };
+
+use crate::errors::{
+    frozen::{Quiet, SHORTER},
+    working::computed,
+};
+use crate::words::Failure;
 
 /// What the program is given on its input: where to write, and the file's words (`exporting/v1`).
 #[derive(Clone, Copy, serde::Serialize)]
@@ -57,13 +64,43 @@ impl Dated {
     }
 }
 
-/// How long the program is given: a Markdown of a summary takes it well under a second; past this,
-/// it is stopped and the export said failed, the next summary never kept waiting behind it.
+/// How long the program is given without a second of processor time (D268, #1884): a slow computer computes, however long
+/// it takes; past this, it is stopped and the export said failed, the next summary never kept waiting behind it.
 const BOUND: Duration = Duration::from_secs(60);
+
+/// Why nothing was exported.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Why {
+    /// The program no longer worked, and was ended: another folder would change nothing, trying again may.
+    TooLong,
+    /// For the logs: its own sentence, or its code.
+    Failed(String),
+}
+
+impl Why {
+    /// Whether it took too long, which another folder would not change (#1884).
+    pub fn late(&self) -> bool {
+        *self == Why::TooLong
+    }
+
+    /// How it is told: `otherwise`, unless it took too long.
+    pub fn told(&self, otherwise: Failure) -> Failure {
+        if self.late() { Failure::ExportTooLong } else { otherwise }
+    }
+}
+
+impl std::fmt::Display for Why {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Why::TooLong => write!(f, "kitokey-export no longer worked for {} s", BOUND.as_secs()),
+            Why::Failed(why) => f.write_str(why),
+        }
+    }
+}
 
 /// Writes `folder`'s summary as Markdown at `input.to`: done once the program said `written` and
 /// ended well; else why, for the logs — its own sentence, or its code.
-pub fn markdown(program: &Path, folder: &Path, language: &str, input: &Input) -> Result<(), String> {
+pub fn markdown(program: &Path, folder: &Path, language: &str, input: &Input) -> Result<(), Why> {
     exported(
         program,
         folder,
@@ -92,7 +129,7 @@ impl Format {
 }
 
 /// Writes `folder`'s summary at `input.to` in `format` (D121).
-pub fn file(program: &Path, folder: &Path, format: Format, language: &str, input: &Input) -> Result<(), String> {
+pub fn file(program: &Path, folder: &Path, format: Format, language: &str, input: &Input) -> Result<(), Why> {
     exported(
         program,
         folder,
@@ -102,7 +139,7 @@ pub fn file(program: &Path, folder: &Path, format: Format, language: &str, input
 }
 
 /// Writes `input.dates` as an `.ics` at `input.to` (D115): done or why, as `markdown`.
-pub fn ics(program: &Path, folder: &Path, language: &str, input: &Input) -> Result<(), String> {
+pub fn ics(program: &Path, folder: &Path, language: &str, input: &Input) -> Result<(), Why> {
     // As the page sends them, each date made what the contract wants: `what` and `who` on one line.
     let dates: Option<Vec<Dated>> = input.dates.map(|dates| {
         dates
@@ -120,7 +157,7 @@ pub fn ics(program: &Path, folder: &Path, language: &str, input: &Input) -> Resu
     exported(program, folder, &["--format", "ics", "--lang", language], &input)
 }
 
-fn exported(program: &Path, folder: &Path, args: &[&str], input: &Input) -> Result<(), String> {
+fn exported(program: &Path, folder: &Path, args: &[&str], input: &Input) -> Result<(), Why> {
     let watch = crate::errors::Watch::of("kitokey-export", None);
     let mut child = crate::background::command(program)
         .arg(folder)
@@ -130,25 +167,28 @@ fn exported(program: &Path, folder: &Path, args: &[&str], input: &Input) -> Resu
         .stderr(Stdio::piped())
         .spawn()
         .inspect_err(|error| watch.not_started(error))
-        .map_err(|error| format!("kitokey-export could not be started ({error})"))?;
-    let given = serde_json::to_vec(input).map_err(|error| error.to_string())?;
+        .map_err(|error| Why::Failed(format!("kitokey-export could not be started ({error})")))?;
+    let given = serde_json::to_vec(input).map_err(|error| Why::Failed(error.to_string()))?;
     // Written, then closed: the end of its input is the end of the object.
     let sent = child.stdin.take().map(|mut stdin| stdin.write_all(&given));
-    let until = Instant::now() + BOUND;
+    let mut quiet = Quiet::of(BOUND / SHORTER.load(Ordering::Relaxed));
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
-            Ok(None) if Instant::now() < until => std::thread::sleep(Duration::from_millis(20)),
+            Ok(None) if !quiet.too_long(Instant::now(), computed(child.id())) => std::thread::sleep(Duration::from_millis(20)),
             _ => {
+                watch.frozen();
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(format!("kitokey-export did not end within {} s", BOUND.as_secs()));
+                unfinished(input.to, child.id());
+                return Err(Why::TooLong);
             }
         }
     };
     let (mut out, mut err) = (String::new(), String::new());
     child.stdout.take().map(|mut stdout| stdout.read_to_string(&mut out));
     child.stderr.take().map(|mut stderr| stderr.read_to_string(&mut err));
+    out.lines().for_each(|line| watch.says(line));
     let err = watch.read(err.as_bytes(), status);
     let last = out
         .lines()
@@ -159,13 +199,21 @@ fn exported(program: &Path, folder: &Path, args: &[&str], input: &Input) -> Resu
         return Ok(());
     }
     if let Some(Err(error)) = sent {
-        return Err(format!("kitokey-export's input could not be written ({error})"));
+        return Err(Why::Failed(format!("kitokey-export's input could not be written ({error})")));
     }
     let code = last.as_ref().and_then(|line| line.get("code")?.as_str()).unwrap_or("none");
     let said = err.trim();
-    Err(if said.is_empty() {
+    Err(Why::Failed(if said.is_empty() {
         format!("kitokey-export failed, code {code}")
     } else {
         format!("{said} (code {code})")
-    })
+    }))
+}
+
+/// Removes what a `kitokey-export` ended as it wrote left beside `to`: `exporting/v1` leaves no file half written, and the
+/// program, killed, cannot see to it. Its process's number is in the file's name: no other export's is touched.
+fn unfinished(to: &Path, pid: u32) {
+    if let Some(name) = to.file_name() {
+        let _ = std::fs::remove_file(to.with_file_name(format!(".{}.{pid}.part", name.to_string_lossy())));
+    }
 }

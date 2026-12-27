@@ -21,6 +21,7 @@ use serde_json::Value;
 use crate::{
     beside,
     cancel::Cancel,
+    errors::Watch,
     speakers, summarising, telling, transcription,
     voices::{self, Refused},
 };
@@ -347,7 +348,14 @@ pub fn ask(program: &Path, folder: &Path, address: &str, model: &str, key: &str,
         .stderr(Stdio::piped());
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
-    let mut child = command.spawn().map_err(|error| error.to_string())?;
+    let watch = Watch::asking("kitokey-summary", model, address);
+    let mut child = command
+        .spawn()
+        .inspect_err(|error| watch.not_started(error))
+        .map_err(|error| error.to_string())?;
+    if watch.asks_kitokey() {
+        watch.works_within(crate::errors::frozen::WORKS, child.id(), crate::llm::computed);
+    }
     let (output, errors) = (child.stdout.take(), child.stderr.take());
     // Both read as they come: a pipe left full would stop the program.
     let read = |from: Option<Box<dyn io::Read + Send>>| {
@@ -362,8 +370,9 @@ pub fn ask(program: &Path, folder: &Path, address: &str, model: &str, key: &str,
     let output = read(output.map(|output| Box::new(output) as _));
     let errors = read(errors.map(|errors| Box::new(errors) as _));
     let child = Arc::new(Mutex::new(child));
-    let stopped = Arc::clone(&child);
+    let (stopped, watched) = (Arc::clone(&child), watch.clone());
     cancel.hold(move || {
+        watched.stopped();
         thread::spawn(move || transcription::cancel(&stopped));
     });
     let status = loop {
@@ -375,6 +384,8 @@ pub fn ask(program: &Path, folder: &Path, address: &str, model: &str, key: &str,
         thread::sleep(Duration::from_millis(100));
     };
     let (output, errors) = (output.join().unwrap_or_default(), errors.join().unwrap_or_default());
+    output.lines().for_each(|line| watch.says(line));
+    let errors = watch.read(errors.as_bytes(), status);
     let last: Value = output
         .lines()
         .next_back()
