@@ -463,14 +463,16 @@ def actions_rows(now: dt.datetime) -> None:
     print("AK. the minutes' actions as rows — who in its colour, by when in the text face with tabular figures, an item that does not split shown as written (D46)")
     meetings = WORK / "acting"
     folder = meetings / "2026-10-28_14-00"
-    session(folder, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
+    session(folder, now - dt.timedelta(days=1), 10, {"local.wav": 1000}, form="v3")
+    # The one who records named themself Marc (#1205): Marc's actions are theirs, as « Vous » and « You » are (D289).
+    (folder / "speakers.json").write_text(json.dumps({"me": "Marc"}))
     (folder / "transcript.jsonl").write_text(
         '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
         '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
     (folder / "minutes.md").write_text(
         "---\ncontract: minutes/v1\nmade: 2026-10-28T15:00:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
         "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Envoyer le devis — Inès — vendredi\n- Réserver la salle — non précisé — non précisé\n"
-        "- Relancer le fournisseur — Paul\n- Relire le contrat — Vous — lundi\n- Rappeler **Jiří** — Marc — 2026-11-04\n"
+        "- Relancer le fournisseur — Paul\n- Relire le contrat — Vous — lundi\n- Read the offer — You — Monday\n- Rappeler **Jiří** — Marc — 2026-11-04\n"
         "- Valider le budget — Alexandre, Inès, Paul et le comité scientifique — avant la réunion du comité de pilotage de novembre\n\n## 3.\n\n- Le devis du traiteur est attendu\n")
     rows = ("return [...document.querySelectorAll('#meeting .minutes table.actions tbody tr')].map(r =>"
             " [...r.cells].map(c => [c.className, c.textContent]))")
@@ -484,7 +486,8 @@ def actions_rows(now: dt.datetime) -> None:
                       [["who unsettled", "non précisé"], ["what", "Réserver la salle"], ["when unsettled", "non précisé"]],
                       [["written", "Relancer le fournisseur — Paul"]],
                       [["who local", "Vous"], ["what", "Relire le contrat"], ["when", "lundi"]],
-                      [["who", "Marc"], ["what", "Rappeler Jiří"], ["when", "2026-11-04"]],
+                      [["who local", "You"], ["what", "Read the offer"], ["when", "Monday"]],
+                      [["who local", "Marc"], ["what", "Rappeler Jiří"], ["when", "2026-11-04"]],
                       [["who long", "Alexandre, Inès, Paul et le comité scientifique"], ["what", "Valider le budget"],
                        ["when long", "avant la réunion du comité de pilotage de novembre"]]], got)
         heads = browser.execute_script(
