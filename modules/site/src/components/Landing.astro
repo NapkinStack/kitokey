@@ -61,7 +61,7 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
         <h1 id="h1"><span class="l">{h1a}</span> <span class="l soft">{h1b}</span></h1>
         <p class="lead">{lead}</p>
         <div class="buy">
-          <p class="buy-line">{buyLine}</p>
+          <p class="buy-line" data-price>{buyLine}</p>
           {/* D292: one offer a system, the first drawn as the button; public/system.js puts the visitor's first. */}
           <div class="cta" data-offers="hero">
             {sold.map(([os, to]) => <a class="offer" data-os={os} href={to}>{st.get[os]}</a>)}

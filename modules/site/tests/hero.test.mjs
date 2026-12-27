@@ -26,7 +26,7 @@ for (const lang of ["fr", "en"]) {
     const html = await hero(lang);
     const [line, tell, linux] = landing.buy[lang];
     assert.equal(line, lang === "fr" ? "Essai gratuit, puis 69\u202f€ une fois." : "Free trial, then $69 once.");
-    assert.ok(html.includes(`<p class="buy-line">${line}</p>`));
+    assert.ok(html.includes(`<p class="buy-line" data-price>${line}</p>`));
     // B7 (the audit, bonus 1): the release's form in the hero, its button's words the last call's too.
     assert.match(html, new RegExp(`<form class="notify hero-notify" data-os="windows mac" method="post" action="/notify">[\\s\\S]*<button type="submit">${tell}</button>`));
     assert.doesNotMatch(html, /ms-store|get\.microsoft\.com/, "a Store badge before the listing exists");

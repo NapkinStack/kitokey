@@ -11,5 +11,8 @@
   for (const group of document.querySelectorAll("[data-offers]")) {
     const own = [...group.children].find((offer) => offer.dataset.os?.split(" ").includes(system));
     if (own && own !== group.children[0]) group.prepend(own);
+    // The price is the paid systems': never read above « Linux, free ».
+    const price = group.previousElementSibling;
+    if (system === "linux" && price?.matches("[data-price]")) group.after(price);
   }
 })();

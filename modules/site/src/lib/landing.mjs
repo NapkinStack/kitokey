@@ -233,9 +233,9 @@ const raw = {
     keeps: "capture: the computer's sound, two sides, no bot (D103); the reminder, on by default, which Settings can turn off (settings.rs, reminder); PDR-0001 and PDR-0003, no account and no meeting through us; D60 and D118, a confidential meeting never online; the trash (D113); the voices told apart after the number of people is given, a name proposed with its sentence (D200, D255); minutes/v5's AI line; the previous minutes kept (D113); the transcript corrected (ADR-0014) and a line played (D26); the minutes started once the recording is stopped (#1276), held back when the meeting is too large for the memory (llm.rs, held_back); PDR-0005 and PDR-0010, each system's trial, and the meetings kept readable; spoken.rs, the eight languages offered; README.md, « What a computer needs », for the last",
   },
   final: {
-    fr: ["Essayez-le sur votre prochain rendez-vous client.", "Installez-le avant l’appel, cliquez sur Enregistrer, arrêtez quand vous raccrochez : Kitokey écrit le compte rendu. Essai gratuit, puis 69\u00a0€ une fois."],
-    en: ["Try it on your next client call.", "Install it before the call, click Record, stop when you hang up: Kitokey writes the minutes. Free trial, then $69 once."],
-    keeps: "the app's record button; PDR-0009, the price after a free trial",
+    fr: ["Essayez-le sur votre prochain rendez-vous client.", "Installez-le avant l’appel, cliquez sur Enregistrer, arrêtez quand vous raccrochez : Kitokey écrit le compte rendu. Sous Windows et sur Mac : essai gratuit, puis 69\u00a0€ une fois. Gratuit sous Linux."],
+    en: ["Try it on your next client call.", "Install it before the call, click Record, stop when you hang up: Kitokey writes the minutes. On Windows and the Mac: free trial, then $69 once. Free on Linux."],
+    keeps: "the app's record button; PDR-0009, the price after a free trial, said of the systems it is asked on; PDR-0001, free on Linux",
   },
   install: {
     en: ["Install", "Install Kitokey on Linux.", "Pick your distribution, open a terminal and paste the commands.", "Copy", "Distribution", "Copied", "Select and copy", "Copy the commands"],

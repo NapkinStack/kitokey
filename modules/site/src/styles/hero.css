@@ -53,6 +53,8 @@ html[data-site="dark"] .halo::after { mix-blend-mode: screen; opacity: .04; }
 .hero .ico { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .buy { margin-top: var(--sp-8); }
 .buy-line { font-weight: 600; color: var(--text-primary); font-size: 15px; margin: 0 0 var(--sp-3); }
+/* Linux first: the price under the group, by the paid systems' offers (public/system.js). */
+.cta + .buy-line { margin: var(--sp-3) 0 0; }
 .cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); }
 /* D292: one offer a system; the first is the button, the visitor's system's (public/system.js), the others in ink. */
 .offer { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 4px; border-radius: var(--r-md); font-weight: 600; font-size: 16px; color: var(--text-primary); text-decoration: none; }
