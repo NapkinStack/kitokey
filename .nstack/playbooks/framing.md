@@ -107,7 +107,7 @@ on.
    **A deliverable that takes up an open issue names it** — `issues: ["#40"]` —: the request or
    the bug filed before the cycle is the same subject, counted once. Read the open issues before
    writing the deliverables, and name each one a deliverable covers in full; one it covers in part
-   stays open, said in the deliverable's title or criteria. Once the cycle is accepted, the board
+   stays open, said in the deliverable's title or criteria. Once the cycle is accepted, on GitHub, the board
    closes each named issue as a duplicate of the deliverable's, with a comment linking the two
    (`.nstack/handbook/project.md`, *On the forge*); the board's dry run in the framing pull
    request lists them, for the decider to see before accepting.
@@ -129,11 +129,18 @@ on.
    what is delivered and where, never who takes a deliverable: that is a hold, taken with
    `nstack claim` and changed at each hand-over (`.nstack/handbook/project.md`, *Who holds a
    deliverable*); a name written here is stale by the first one.
-5. **Appetite** — ask the decider how many weeks they **want** to spend, not how long it
+5. **Lots** — write in the cycle's front matter, `lots:`, which deliverables go together in one
+   pull request, one entry each (the form shows it): which ones belong together is `coordination.md`,
+   *Group a lot*, with one agent as with several; a lot of one says why in `alone`. The pull request
+   that gives the cycle the decider's word is refused without them, or where they do not hold together
+   (C13): `nstack plan` says it before, on the proposed cycle. Estimate each lot against the review budget (`.nstack/handbook/05-workflow.md` §4),
+   and split one that would not fit; a deliverable too large by itself becomes two, or is delivered
+   in parts (same section, *a stack*).
+6. **Appetite** — ask the decider how many weeks they **want** to spend, not how long it
    will take — in days for a cycle shorter than a week, such as an engagement whose date an outside
    party sets (`appetite_days`), never rounded up to a week nobody agreed to. When the deliverables
    do not fit, cut the scope; never stretch the appetite.
-6. **Out of scope and later** — out of scope is not done even if time remains; *later* holds
+7. **Out of scope and later** — out of scope is not done even if time remains; *later* holds
    the candidates for the next framing.
 
 Write `docs/project/cycles/NN-<slug>.md` from `.nstack/forms/cycle.md`, with
@@ -149,7 +156,7 @@ asked is asked again, nothing is asked more broadly than before without saying w
 request becomes an entry. One still awaiting a reply that a deliverable needs is a dependency with a date.
 
 Present the charter, the cycle, the open questions, what went to *later*, and what you are
-unsure of — the cycle also as the board will show it: `nstack board --dry-run` previews the
+unsure of — on GitHub, the cycle also as the board will show it: `nstack board --dry-run` previews the
 milestone and the issues its acceptance would create, and what it would collide with, and makes
 none; put the lines under *On acceptance of cycle …* in the framing pull request's description. The decider amends; the framer sets `status: accepted` — on the charter, then on the
 cycle — in a pull request the decider approves, and that approval is their gesture; accepted after `start`, the cycle's `start` and `end`
@@ -176,13 +183,13 @@ from then on the plan check refuses an accepted charter over a form left as it c
 - **A new idea** goes to *later*. It enters the cycle only if the decider re-frames:
   swapping a deliverable out, adding one they judge fits what is left of the appetite —
   the end date does not move — or closing the cycle early. An added deliverable takes its
-  criteria like the others, and its section says on whose word and on what it entered.
+  criteria and its lot (§2, *Lots*) like the others, and its section says on whose word and on what it entered.
   A deliverable a closed cycle deferred comes back the same way, under its id and its title
   (under another title, the board takes it for other work and shows neither). `nstack deliver`
   counts the merges that name it — a title opening `D<n> —`, `D<n>:` or `D<n> <scope>:`, or ending `(D<n>)`, a part
   letter allowed after the id (`D<n>a —`, `(D<n>b)`), or a part marked after it (`D<n> 3c —`, `D<n>-1:`,
-  `D<n> (a) —`, one letter, `D<n> (1/2) —`, `(D<n> 2)`), or a `Deliverable: D<n>` line — the id alone; a scope before the id (`shell D<n>:`) is not read, and such a merge is named with `nstack deliver D<n> --merged <commit>`; one merged before the cycle started — on its start day, before the commit that accepted it (`.nstack/handbook/project.md`) — is carried over, and only a person's
-  answer can then be cited for its criteria. `out-of-cycle` is not its path, and its hold ended
+  `D<n> (a) —`, one letter, `D<n> (1/2) —`, `(D<n> 2)`), or a `Deliverable: D<n>` line — the id alone; a scope before the id (`shell D<n>:`) is not read, and such a merge is named with `nstack deliver D<n> --merged <commit>`; one merged before the cycle started — on its start day, before the commit that accepted it (`.nstack/handbook/project.md`) — is carried over, and its criteria
+  are then answered only by what the cycle file names for it, such as the issue holding a person's answer. `out-of-cycle` is not its path, and its hold ended
   with the closed cycle (`nstack unclaim` says so).
 - **An urgent fix** outside the cycle — an incident, a production defect — goes in a pull
   request with the `out-of-cycle` label and the line `Out of cycle: <reason>`.
@@ -248,7 +255,7 @@ concerns one module.
 
 | When | Then |
 |---|---|
-| An accepted charter has to change — a constraint, a user, what the project is not | A **PDR** first, which the change cites; the charter is never rewritten in place (CI warns, C9) |
+| An accepted charter has to change — a constraint, a user, what the project is not | A **PDR** first, which the change cites; the charter is never rewritten in place (`nstack pr-check` warns, C9) |
 | The framing chooses a module, a stack, a contract | An **ADR**: the module's creation decision is one |
 | A spike's result binds the project | A PDR or an ADR; otherwise a line in the project's log issue |
 | A cycle's **closure** | Read every decision the plan names as due (C10): its criterion names this cycle, or a date in bold, `**YYYY-MM-DD**`, its end reached. The record gains one line under its criterion, *Read at <cycle>'s closure, <date>: met \| missed \| superseded*, and nothing else; a *missed* one is the decider's to answer, by a new record or the removal condition. Among them, offer a **tooling review** (`tooling-review.md`), replayed from the last one's decisions and what the cycle measured — a module created, a friction, a tool's criterion read; the decider may decline it |
