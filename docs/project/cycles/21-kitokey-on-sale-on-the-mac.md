@@ -6,7 +6,7 @@ start: 2026-12-27         # cycle 20's early closure
 end: 2027-01-10           # start + appetite: the circuit breaker
 accepted_on: 2026-12-26   # the decider accepted the content, the lots, two weeks and the order of the cuts, in their conversation with the coordinator; D258 added last the same day, on their word
 outcome: shipped          # closed early: what is delivered ships; D258 moved to cycle 22
-ended_on: 2026-12-27      # <TO CONFIRM: the closing date; the day of drafting stands here>
+ended_on: 2026-12-27
 lots:  # the order planned; no person, state or size (docs/project/tools/lots.py checks it)
   - {id: A, deliverables: [D139, D279, D281, D282, D284], after: []}
   - {id: B, deliverables: [D271, D275, D273, D274, D276, D277], after: []}
@@ -393,7 +393,7 @@ then D279. D139 and D258 are not cut.
 
 ## Closure
 
-**Closed early, <TO CONFIRM: the closing date>**, before its end of 2027-01-10, with the outcome **shipped**, under the decider's
+**Closed early, 2026-12-27**, before its end of 2027-01-10, with the outcome **shipped**, under the decider's
 standing decision of 2026-10-29 that dates are estimates. Everything is delivered but D258, which moved to cycle 22. The decider's
 approval of this pull request is their word for it.
 
@@ -442,7 +442,7 @@ the version is submitted; and D288's defect, ready to be reported to WebKit, the
 
 **The open issues**, sorted on 2026-12-27 by a session that did not frame this cycle: no duplicate, none obsolete, none to close on
 that day. The sandboxed Mac's trash and folder, two corrections from D287 (#2011) and the notifications' buttons (#2014) are corrected
-(#2012). The notices that name no author (#1949): <TO CONFIRM: #2017 and #2018 merged>. zbus (#2004) keeps its dated exception, read
+(#2012). The notices that named no author (#1949) are corrected (#2017, #2018). zbus (#2004) keeps its dated exception, read
 again on 2027-01-04. The others stay open, each waiting for a person's trial, another project's correction or a later cycle. Out of any
 cycle, #1955 is corrected (#1986).
 

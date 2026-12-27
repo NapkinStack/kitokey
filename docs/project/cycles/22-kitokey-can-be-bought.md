@@ -2,9 +2,9 @@
 goal: "Kitokey can be bought: the two stores have all they ask for, the site and every page say only what is true and lead to the store, and a person who chose a service of their own is shown that one"
 status: accepted          # accepted on the day below; started by cycle 21's early closure (C5)
 appetite_weeks: 2
-start: 2026-12-27         # cycle 21's early closure <TO CONFIRM: the closing date>
-end: 2027-01-10           # start + appetite: the circuit breaker <TO CONFIRM: it follows `start`>
-accepted_on: 2026-12-27   # <TO CONFIRM: the day of the decider's word; its content and lots were accepted on 2026-12-27>
+start: 2026-12-27         # cycle 21's early closure
+end: 2027-01-10           # start + appetite: the circuit breaker
+accepted_on: 2026-12-27   # its content and its lots
 lots:  # the order planned; one module each (C13, docs/project/tools/lots.py)
   - {id: A, deliverables: [D290, D291, D292]}
   - {id: B, deliverables: [D258, D293, D299]}
@@ -168,8 +168,8 @@ alone: D295 is the first to be cut.
 
 ### D298
 
-The notices of the recording's and the export's programs (#1949) are corrected outside this cycle, at once; the version is
-not made before they are in.
+The notices of the recording's and the export's programs (#1949) were corrected before this cycle: the version
+carries them.
 
 Its number is 1.2.0. Unless a server is chosen before, it is made without the error reports' address:
 nothing is sent, and its declarations say so (PDR-0014, D265's test).
