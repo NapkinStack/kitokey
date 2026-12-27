@@ -135,9 +135,10 @@ run says nothing of a host, an address or a model file.
 
 How it is observed: the shell's e2e; testers' answers on the Windows and macOS builds (the cycle that carries the testers' trials); issues.
 
-Read at 20-kitokey-complete-for-the-stores's closure, 2026-12-27: missed so far, for want of a tester and of a measure: no trial was asked for in
-that cycle, and the first run's median time to « Ready » was not read. Both move to the cycle that carries the testers' trials; the date
-and the rest are unchanged.
+Read at 20-kitokey-complete-for-the-stores's closure, 2026-12-27: missed so far. On macOS a trial was asked for (D140, #426)
+and not answered; on Windows none was. The first run's median time to « Ready » is not measured by the e2e yet: it waits for that
+measure, not for a tester, and is a candidate for the next framing. The testers' part moves to the cycle that carries their trials.
+Due, unchanged: **2027-03-31**.
 
 If the criterion is not met: the step that held people is read with their words, by a new PDR.
 

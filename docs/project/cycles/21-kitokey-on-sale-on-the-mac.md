@@ -169,14 +169,14 @@ deliverables:
     acceptance:
       - "Given Kitokey built for Linux and Windows, when what it links is read, then it is aws-lc-rs and *ring* is absent; the Mac is unchanged; a model is downloaded on both by CI; held by the shell's test, which names the provider, red on main today"
   - id: D289
-    title: "The five differences a person sees between Kitokey and its drawings are gone"
+    title: "The five differences D287 ranks on Kitokey's screens are gone"
     module: shell
     state: ready          # added on 2026-12-27: the decider's answer to D287, the five differences its record ranks
     after: [D139, D281, D287]
     acceptance:
       - "Given a meeting kept confidential, when it is recorded, then the bar's lock is violet as on the meeting's page and in the list; and given tasks assigned to other people, when « Actions » are read, then their names are not in the blue of « You »; each held by a check that reads the colours in light and dark, red on main today"
       - "Given a window 1440 px wide, in French and in English, when a meeting is open, then the transcript's search and its icons hold on one line; and given Formats, when its groups are read, then a clear space stands before « Built-in », as before every group; held by the window's e2e, which measures both, red on main today"
-      - "Given a voice to name, in French, when its button is read, then it says « Nommer », and « Enregistrer » starts a recording and nothing else there; held by the checks that read the word, red on main today"
+      - "Given a voice to name, in French, when its button is read, then it says « Nommer », and « Enregistrer » starts a recording and nothing else on a meeting's page; held by the checks that read the word, red on main today"
   - id: D258
     title: "The stores show Kitokey as it is: the screenshots made once, on the finished screens"
     module: install
@@ -232,7 +232,7 @@ merged before. Drawn from `lots` by `docs/project/tools/lots.py --diagram`.
 
 A lot has one verifier, who wrote none of it; a pull request stays within one module.
 
-**Size** *(estimates, not measures)*: about 3,000 written lines, tests included, 1,900 of them in the shell; twelve pull
+**Size** *(estimates, not measures)*: about 3,000 written lines, tests included, 1,900 of them in the shell; thirteen pull
 requests, up to four more of lock files alone (D285), and three whole end-to-end runs. D139 is 800 of the lines, the recordings 600, the TLS provider 190.
 
 ## The models read against the market
@@ -304,7 +304,8 @@ which name, is the decider's.
 
 ### D289
 
-D287's record ranks five differences, in the shell's styles and one word (2026-12-27). It lets the shots of D258 be taken
+D287's record ranks five differences, in the shell's styles and one word (2026-12-27): under 150 lines, checks included, an
+estimate. It lets the shots of D258 be taken
 once, on screens that are finished.
 
 ### D258
@@ -331,7 +332,7 @@ check refuses anything: up to four pull requests more (`capture`, `export`, `sen
 | D249 | the decider | approve the pull request of its record on the forge, and say whether what it proposes enters a cycle |
 | D288 | the decider | approve the pull request of its record on the forge |
 | D258 | the decider | look at the screenshots in the pull request and approve it: `docs/store/` is yours |
-| D287 | the decider | approve the pull request of its record on the forge; approving this cycle's says the five it ranks enter it, as D289 |
+| D287 | the decider | approve the pull request of its record on the forge; approving this cycle's change answers its two questions: the five it ranks enter the cycle, as D289, and those it proposes to accept as they are are closed for good |
 
 ## Risks and dated dependencies
 
@@ -353,7 +354,8 @@ sending off by default.
 - D266, deferred by cycle 20: the relay and its contract are merged; it waits for a server, its one setting and the decider's word
   to publish the site (#1907).
 - In no plan: #1946, #1939, #1912; and the trials on real computers, #482, #449, #426 and #255.
-- What D287 ranks and the decider does not take at once; what D249 proposes.
+- What D249 proposes.
+- The first run's median time to « Ready », measured by the e2e: PDR-0013's criterion asks for it, due 2027-03-31.
 - The error reports' sending off by default, in a later version: wanted by the decider (2026-12-24), no date.
 - The verifiers' mutants played on the forge's machines rather than on the workstation.
 

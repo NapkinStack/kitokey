@@ -146,9 +146,10 @@ read (PDR-0011 decision 6, as amended 2026-12-22); a confidential meeting is mad
 
 How it is observed: the shell's e2e screenshots; testers' answers on the Windows and macOS builds (the cycle that carries the testers' trials); issues.
 
-Read at 20-kitokey-complete-for-the-stores's closure, 2026-12-27: missed so far, for want of a tester: no trial on Windows or macOS was asked for in
-that cycle, so no answer says whether a step's place is understood. That part moves to the cycle that carries the testers' trials; the
-date and the rest are unchanged.
+Read at 20-kitokey-complete-for-the-stores's closure, 2026-12-27: missed so far. On macOS a trial was asked for (D140, #426)
+and not answered, on Windows none was: no answer says whether a step's place is understood. The two cards on the e2e's screens were
+not read for this: they need no tester, and are read at cycle 21's closure. The testers' part moves to the cycle that carries their
+trials. Due, unchanged: **2027-03-31**.
 
 If the criterion is not met: the cards' step is read again with the testers' words, by a new PDR.
 
