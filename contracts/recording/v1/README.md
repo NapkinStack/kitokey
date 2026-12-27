@@ -176,7 +176,8 @@ as WAV, its compressing stopped, killed or failed, and keeps each as FLAC as `re
   has a WAV, whether alone, beside a `.flac.part` or beside its FLAC. **Nothing else is touched**: a session of
   an earlier version, one still recording or ended by a crash, one whose `session.json` does not read.
 - **What a reader sees while it runs**: what it sees after `stopped` — the track's WAV, its FLAC, or both, never
-  neither, each whole —, and it opens them by the same rule. A reader need not know that `keep` runs.
+  neither, each whole —, and it opens them by the same rule. A reader need not know that `keep` runs. Every
+  FLAC `keep` puts there is its WAV's; one found there that is not its WAV is `session-audio/v3`'s to tell (*Both there*).
 - **What it says**: one `kept` for each track it is done with, and nothing else. `as` is what the folder then
   holds: `flac`, its FLAC alone; `wav`, its WAV alone, for no FLAC could be written whole or read back equal;
   `both`, its WAV and a FLAC: the WAV the system would not remove, as Windows refuses one a player holds open, or a

@@ -1274,6 +1274,25 @@ def test_recording_v1_shows_a_track_left_as_wav_kept_later_in_lines_of_its_own()
         "- **Later**: a track still WAV after that run may be kept as FLAC by another, `recording/v1`'s `keep`" in audio
     )
     assert "in the same order and under the same rules" in audio.split("- **Later**", 1)[1]
+    # What it takes, and nothing else; its end; and who deletes a session waits for it.
+    assert (
+        "in each session of `session-audio/v3` whose `session.json` says `stopped`, each track that has a WAV" in said
+    )
+    assert (
+        "**Nothing else is touched**: a session of an earlier version, one still recording or ended by a crash" in said
+    )
+    assert (
+        "**Its end is told by its exit status alone**: a success, it went through the folder or stopped as asked"
+        in said
+    )
+    assert "**Whoever deletes a session, or its audio, stops it first and waits for its end**" in said
+    assert "only `keep`, when someone starts it, may later take a WAV left there to its FLAC" in " ".join(page.split())
+    assert "Nor is `capture.lock`" in audio
+    # A FLAC that is not its WAV: both pages say that the WAV alone is the track, and `capture` makes none.
+    both = audio.split("- **Both there**", 1)[1].split("- **Killed at any point**", 1)[0]
+    assert "does not read back equal to the WAV beside it" in both and "`capture` makes none" in both
+    assert "The WAV alone is then the track, never removed for that FLAC" in both
+    assert "one found there that is not its WAV is `session-audio/v3`'s to tell (*Both there*)" in said
 
 
 def test_session_audio_v3_shows_a_meetings_own_models_its_schema_allows():
