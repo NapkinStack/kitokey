@@ -33,7 +33,7 @@ deliverables:
   - id: D287
     title: "Study: which differences between Kitokey and its accepted drawings are still worth correcting before testers see it?"
     module: null
-    state: accepted       # <TO CONFIRM: D287's delivery recorded>
+    state: accepted
     acceptance:
       - "Given the design differences noted since 2026-11-30 and the finished screens of cycle 20, when an agent that drew none of them reads each screen captured in its accepted board's state beside that board, in one language and one theme, then a record sorts every difference found as corrected already, to correct, or accepted as it is, each with its screenshot or named as having none; those to correct are ranked by what a person notices, with their size; the boards not read are named, in the record and under D287 below"
       - "Given that list, when the decider reads it, then their answer is recorded: which enter a cycle, and which are closed for good"
@@ -400,8 +400,7 @@ approval of this pull request is their word for it.
 The Mac App Store's trial and purchase are built, and tried with Apple's test configuration alone. The sale still waits for the
 agreement and the two products (*What needs a person*), for a person's trial (#2006) and for the version, which cycle 22 makes.
 
-**Accepted (22 of 23)**: 21 from their records (`nstack deliver --write-states`), and D287 <TO CONFIRM: its record, missing on
-2026-12-27; it is written once #2016 is merged>. Each line says only what the pull requests said was not proven.
+**Accepted (22 of 23)**, from their records (`nstack deliver --write-states`). Each line says only what the pull requests said was not proven.
 
 | | Deliverable | Its pull requests | Not proven |
 |---|---|---|---|
