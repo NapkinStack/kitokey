@@ -187,7 +187,7 @@ In the order in which they are owed; each « unless it is done ».
 | D293 | the decider | in App Store Connect, Kitokey, *In-App Purchases*: create the two products, with the names and prices #1980 gives |
 | D293 | the decider | in Partner Center, *Account settings*, *Legal info*, *Developer*: read the Digital Services Act status, and complete the company's verification, the payout and the tax profile if they are owed |
 | D299 | the decider | name one tester with a Windows 11 computer and one with a Mac, and give the coordinator nothing but their first names: their addresses are typed in the stores alone |
-| D299 | the decider | in App Store Connect, *TestFlight*, *Internal Testing*: create a group and add the tester |
+| D299 | the decider | in App Store Connect, *Users and Access*: add the Mac's tester as a user, role *Marketing*; then, once they have accepted, *TestFlight*, *Internal Testing*: create a group and add them. An internal tester must be a user first; an external one waits for Apple to review the build |
 
 **During the cycle.**
 
