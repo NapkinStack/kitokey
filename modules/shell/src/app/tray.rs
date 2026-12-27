@@ -32,22 +32,17 @@ pub(crate) fn offer_recording(app: &AppHandle, application: String) {
     // Logged without the application: what it was is the notification's alone.
     tracing::info!("shell.offer_made");
     std::thread::spawn(move || {
-        let shown = notify_rust::Notification::new()
-            .appname("Kitokey")
-            .summary(&notice.title)
-            .body(&notice.body)
-            .action("record", record)
-            .action("later", later)
-            .action("never", never)
-            .show();
-        let Ok(shown) = shown else { return };
-        shown.wait_for_action(|action| match action {
-            "record" => {
+        let buttons = [("record", record), ("later", later), ("never", never)];
+        let Ok(answer) = kitokey_shell::notified::answered(&notice.title, &notice.body, &buttons) else {
+            return;
+        };
+        match answer.as_deref() {
+            Some("record") => {
                 tracing::info!("shell.offer_taken");
                 // Started meanwhile from the menu: left as it is.
                 ask_recording(&app, Some(true));
             }
-            "never" => {
+            Some("never") => {
                 tracing::info!("shell.offer_off");
                 let shell = app.state::<Shell>();
                 let _saving = shell.saving.lock().unwrap();
@@ -63,7 +58,7 @@ pub(crate) fn offer_recording(app: &AppHandle, application: String) {
                 }
             }
             _ => tracing::info!("shell.offer_declined"),
-        });
+        }
     });
 }
 
@@ -113,23 +108,14 @@ pub(crate) fn tell_opening(app: &AppHandle, notice: &Notice, folder: PathBuf) {
     let (title, body) = (notice.title.clone(), notice.body.clone());
     let app = app.clone();
     std::thread::spawn(move || {
-        let shown = notify_rust::Notification::new()
-            .appname("Kitokey")
-            .summary(&title)
-            .body(&body)
-            .action("default", &title)
-            .show();
-        if let Ok(shown) = shown {
-            shown.wait_for_action(|action| {
-                if action == "default" {
-                    let page = format!(
-                        "#/meeting/{}",
-                        address_part(&folder.file_name().unwrap_or_default().to_string_lossy())
-                    );
-                    let opened = app.clone();
-                    let _ = app.run_on_main_thread(move || open_window_at(&opened, &page));
-                }
-            });
+        let answer = kitokey_shell::notified::answered(&title, &body, &[("default", &title)]);
+        if answer.is_ok_and(|key| key.as_deref() == Some("default")) {
+            let page = format!(
+                "#/meeting/{}",
+                address_part(&folder.file_name().unwrap_or_default().to_string_lossy())
+            );
+            let opened = app.clone();
+            let _ = app.run_on_main_thread(move || open_window_at(&opened, &page));
         }
     });
 }
