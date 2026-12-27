@@ -213,12 +213,17 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
   asking.hidden = true;
   const goes = element("div", "actions");
   goes.append(ics, google);
-  dialog.append(head, body, asking, said, goes);
+  const making = element("p", "note");
+  making.id = "dates-making";
+  making.setAttribute("role", "status");
+  dialog.append(head, body, asking, making, said, goes);
   let shown = [];
   const ticked = () => shown.filter((item) => item.box.checked);
   const painted = () => {
     const now = ticked();
-    google.disabled = ics.disabled = now.length === 0;
+    google.disabled = now.length === 0;
+    // Never while its file is made: the focus is kept on it.
+    ics.disabled = now.length === 0 && !ics.hasAttribute("aria-disabled");
     google.textContent = fill(words.dates_google[Math.min(now.length, 2)], now.length);
     all.textContent = words.dates_all[now.length === shown.length ? 1 : 0];
     for (const cell of strip.children) cell.classList.toggle("is-chosen", now.some((item) => item.date === cell.dataset.day));
@@ -306,10 +311,12 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
   };
   ics.addEventListener("click", async () => {
     said.hidden = true;
+    waiting(ics, true);
     const to = await window.__TAURI__.core.invoke("dates_file_chosen", { name }).catch(() => null);
-    if (!to) return;
+    if (!to) return waiting(ics, false);
     const chosen = ticked();
     const file = to.split(/[\\/]/).pop();
+    making.textContent = words.export_making;
     try {
       await window.__TAURI__.core.invoke("dates_ics", { name, to, dates: chosen.map(({ id, date, action, passage }) => ({ id, date, what: action.what, who: action.who, passage })) });
       for (const item of chosen) mark(item, fill(words.dates_done[1], file));
@@ -320,6 +327,9 @@ function datesPanel(mentioned, made, session, transcript, words, back) {
     } catch (why) {
       said.textContent = fill(words.not_saved, why);
       said.hidden = false;
+      waiting(ics, false);
+      painted();
+      making.textContent = "";
     }
   });
   const toGoogle = async (confirmed) => {
