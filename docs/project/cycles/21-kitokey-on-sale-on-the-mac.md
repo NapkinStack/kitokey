@@ -327,9 +327,11 @@ check refuses anything: up to four pull requests more (`capture`, `export`, `sen
 | D139 | the decider | in App Store Connect, *Business*: accept the Paid Apps agreement, and give the bank and tax details |
 | D139 | the decider | in App Store Connect → Kitokey → *In-App Purchases*: create the two products with the names and prices the pull request gives |
 | D139 | the decider | once a build is on TestFlight: start the trial, buy, then restore with a sandbox account, and say to the coordinator what was seen |
-| D270, D271, D272, D285, D286, and the records of D249, D287 and D288 | the decider | approve their pull requests on the forge: `contracts/`, `capture`, `docs/` and `.github/` are theirs |
+| D286 | the decider | approve its pull request on the forge: it changes `docs/`, which is theirs |
+| D249 | the decider | approve the pull request of its record on the forge, and say whether what it proposes enters a cycle |
+| D288 | the decider | approve the pull request of its record on the forge |
 | D258 | the decider | look at the screenshots in the pull request and approve it: `docs/store/` is yours |
-| D287 | the decider | read the ranked list and say which enter a cycle |
+| D287 | the decider | approve the pull request of its record on the forge; approving this cycle's says the five it ranks enter it, as D289 |
 
 ## Risks and dated dependencies
 

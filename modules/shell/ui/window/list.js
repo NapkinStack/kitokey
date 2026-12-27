@@ -61,6 +61,9 @@ function relabel(button, text) {
 // The header's button, as the shell says the recording is — or as the user just asked it to be,
 // until the command has answered (D68).
 let recordAsked = null;
+// Whether a recording ran, or was ending, when the list shown was read, and how many had ended by then (#1955).
+let listedRecording = false;
+let listedEnded = 0;
 let recordRefocus = false;
 // The shortcut, said in the recording's tooltip rather than on a line under it (D89).
 let recordKeys = null;
@@ -135,7 +138,7 @@ new MutationObserver(() => {
 // A first run just ended (D126): its third screen is the empty window, said ready, until a meeting is there.
 let firstRunEnded = false;
 
-function show({ words, folder, sessions, recording, stopping, shortcut, folded, single_keys, zoom, unreadable, refused }) {
+function show({ words, folder, sessions, recording, stopping, ended, shortcut, folded, single_keys, zoom, unreadable, refused }) {
   document.documentElement.lang = words.locale;
   // D175: the full window at the zoom left, over GNOME's text scale, read once at its first drawing.
   if (!zoomTaken && zoomed()) {
@@ -171,6 +174,8 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   // At rest too: the small window is the user's to choose (D35).
   document.getElementById("small-link").hidden = false;
   recordKeys = shortcut ?? null;
+  listedRecording = recording || stopping;
+  listedEnded = ended;
   paintRecord(recording, stopping);
   paintRefused(refused);
   const keys = document.getElementById("empty-keys");
@@ -256,6 +261,7 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
     }
     current.list.append(row(session, words));
   }
+  paintChips(groups);
   rowStop();
   if (focused) groups.querySelector(`.session[href="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   sought();

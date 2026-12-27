@@ -164,7 +164,7 @@ def voices_names_proposed(now: dt.datetime) -> None:
             invoke = lambda command, **given: browser.execute_script("window.__TAURI__.core.invoke(arguments[0], arguments[1])", command, given)
             hearing = WORK / "gate-hearing"
             hearing.touch()
-            for what, begin, end in (("a recording", lambda: invoke("record"), lambda: invoke("record")),
+            for what, begin, end in (("a recording", lambda: invoke("record", start=True), lambda: invoke("record", start=False)),
                                      ("a transcript", lambda: invoke("transcript_redo", name=heard, model=str(tiny)), hearing.unlink)):
                 before_it, running = len(runs()), runs()[-1][2] if runs() else 0
                 begin()
