@@ -310,10 +310,17 @@ not read, or has no picture:
 
 - **Nine boards of 45, in the last reading**: no capture shows their state. D218's 8 (the download control); D247's 12 (the
   steps, the first one under way), 18 (the last report, not sent), 24, 25, 27, 28 and 29 (« Report a problem »: in the menu, open,
-  sent, offline, with no address) and 31 (remove a service). The first reading had read the 25, and none of the other eight. The record names the boards seen in part.
-- **Differences with no picture**: those the record names under
-  [« Not verified »](../reviews/2026-12-27-screens-beside-their-drawings.md#not-verified), and three it does not name there: the
-  gallery's « Cancel » in words, and the two of the last reading (the lock alone on the recording bar, « Edit » in a menu).
+  sent, offline, with no address) and 31 (remove a service). The first reading had read the 25, and none of the other eight.
+  The record names the boards seen in part.
+- **Differences with no picture**, the whole record read again for them:
+  - those its section [« Not verified »](../reviews/2026-12-27-screens-beside-their-drawings.md#not-verified) lists as « With no picture linked »;
+  - five it does not list there: the gallery's « Cancel » in words; the durations written two ways (D281); the stores' pictures,
+    seven lines (D258); the lock alone on the recording bar, and « Edit » in a menu, both of the last reading;
+  - what the record notes without having confirmed it on a screen: « Default » overflowing, the two title bars, the black
+    images and OpenRouter's mark in a real dark theme, in « Not verified »; the two defects read in the code, in
+    [« Candidate for cycle 22 »](../reviews/2026-12-27-screens-beside-their-drawings.md#candidate-for-cycle-22).
+- **One picture that does not show its difference**: « Enregistrer » for « Nommer », the fifth to correct, stops above the button.
+  A row of the record that holds several differences and one picture is counted here as having one.
 
 A difference on one of those eight boards would be found later, and corrected as any defect.
 
