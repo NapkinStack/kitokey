@@ -398,9 +398,11 @@ pub(crate) fn busy_meetings(shell: State<'_, Shell>) -> Vec<String> {
 
 /// Frees space on the user's word (D19): the meetings' audio alone — their transcript and minutes
 /// still read —, or the whole meetings; to the system's trash, never deleted, restored from there.
-/// A meeting being recorded, transcribed or its minutes written is refused.
-#[tauri::command]
+/// A meeting being recorded, transcribed or its minutes written is refused. Off the window's thread: a track being kept as
+/// FLAC is waited for, or its file would come back (D278).
+#[tauri::command(async)]
 pub(crate) fn freed(shell: State<'_, Shell>, names: Vec<String>, whole: bool) -> Result<(), Told> {
+    let _held = shell.keeping.held();
     let busy = busy(&shell);
     let mut gone = Vec::new();
     for name in &names {
@@ -426,7 +428,28 @@ pub(crate) fn freed(shell: State<'_, Shell>, names: Vec<String>, whole: bool) ->
         }
     }
     // Its reason alone: the system's own wording names a file.
-    trash::delete_all(&gone).map_err(|error| shell.told(Failure::Trash(refusal(&error)), "the system's trash refused"))
+    let trashed = trash::delete_all(&gone);
+    if whole {
+        // Those it took before it refused one, too.
+        let taken: Vec<String> = names
+            .iter()
+            .zip(&gone)
+            .filter(|(_, folder)| !folder.exists())
+            .map(|(name, _)| name.clone())
+            .collect();
+        agreements_forgotten(&shell, &taken);
+    }
+    trashed.map_err(|error| shell.told(Failure::Trash(refusal(&error)), "the system's trash refused"))
+}
+
+/// The meetings gone, named no more by the services kept: settings hold no trace of them. Settings that cannot be read or
+/// written keep it, which the log says; the meetings are gone all the same.
+fn agreements_forgotten(shell: &Shell, names: &[String]) {
+    let _saving = shell.saving.lock().unwrap();
+    let Ok(mut settings) = shell.read_or_told() else { return };
+    if services_kept::meetings_gone(&mut settings.meeting_services, names) && shell.write_or_told(&settings).is_ok() {
+        *shell.settings.lock().unwrap() = settings;
+    }
 }
 
 /// Has a session's minutes written by whoever the settings name. Nothing leaves this machine for
@@ -583,6 +606,8 @@ pub(crate) struct Makings {
     /// A making not made, by its meeting's name: what its program said of it in developer mode,
     /// else nothing — the page says it in plain words (D29).
     transcripts_failed: HashMap<String, String>,
+    /// The transcript's cause and its gesture, in the user's language, when one was named (D283).
+    transcripts_failed_said: HashMap<String, String>,
     transcripts_made: HashMap<String, u64>,
     failed: HashMap<String, String>,
     /// The minutes' cause and its gesture, in the user's language, when one was named (D29).
@@ -603,9 +628,9 @@ pub(crate) struct Makings {
     /// The minutes left of a meeting's making, by its name, from the speeds measured here: none
     /// measured for one of its steps, or thirty seconds or less, none (D92).
     left: HashMap<String, u64>,
-    /// Every summary is written to a folder too (D109); those not written there, by their meeting.
+    /// Every summary is written to a folder too (D109); those not written there, by their meeting, and whether it took too long.
     export: bool,
-    not_exported: Vec<String>,
+    not_exported: HashMap<String, bool>,
 }
 
 #[derive(serde::Serialize)]
@@ -663,6 +688,13 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .filter_map(|(folder, (_, cause, own))| Some((named(folder), words::cause_said((*cause)?, own.as_deref(), shell.language()))))
             .collect();
         (failed, causes)
+    };
+    let transcripts_failed_said = {
+        let failures = shell.transcripts_failed.lock().unwrap();
+        let caused = failures
+            .iter()
+            .filter_map(|(folder, (_, cause))| Some((named(folder), words::hearing_cause((*cause)?, shell.language()).to_string())));
+        caused.collect()
     };
     // Read in the order a meeting goes through them — its transcript, between the two steps, its
     // summary —, each set before the one before is cleared: a meeting made is never read in none (D92).
@@ -754,8 +786,9 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .lock()
             .unwrap()
             .iter()
-            .map(|(folder, why)| (named(folder), said(why)))
+            .map(|(folder, (why, _))| (named(folder), said(why)))
             .collect(),
+        transcripts_failed_said,
         transcripts_made: shell
             .transcripts_made
             .lock()
@@ -798,7 +831,13 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .collect(),
         left,
         export: settings.export.is_some(),
-        not_exported: shell.not_exported.lock().unwrap().keys().map(|folder| named(folder)).collect(),
+        not_exported: shell
+            .not_exported
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(folder, late)| (named(folder), *late))
+            .collect(),
     }
 }
 
@@ -884,6 +923,9 @@ pub(crate) fn look_again(app: &AppHandle) {
             .remove(&folder)
             .filter(|asked| asked.named == named)
             .map(|asked| asked.choice);
+        if chosen.is_none() && held_back(&shell, &folder) {
+            continue;
+        }
         write_minutes_from(app, folder, None, chosen, true, Cancel::default());
     }
 }

@@ -1,5 +1,7 @@
 //! The meetings' list, its search, the window's header, and buying Kitokey from the Store.
 
+use std::sync::atomic::Ordering::Relaxed;
+
 use crate::*;
 
 /// What the window shows: its words, the folder it reads, and the sessions in it.
@@ -17,6 +19,8 @@ pub(crate) struct Listing {
     /// Whether a recording runs, and the shortcut's keys as the desktop granted them: the header's.
     recording: bool,
     stopping: bool,
+    /// How many recordings had ended when the folder was read (#1955).
+    ended: u32,
     shortcut: Option<String>,
     /// The sidebar folded, as the user left it (D61).
     folded: bool,
@@ -36,6 +40,10 @@ pub(crate) struct Listing {
     settings_kept: bool,
     /// The last start refused, the trial over (D83).
     refused: bool,
+    /// The page before the Mac's trial is to be shown (D139).
+    offered: bool,
+    /// This build sells Kitokey itself, by the Mac App Store: « Restore Purchases » beside « Buy Kitokey » (D139).
+    sells: bool,
 }
 
 /// A meeting's small relief, kept until its transcript changes: the list is drawn each time the
@@ -108,6 +116,8 @@ pub(crate) async fn listed(app: AppHandle) -> Result<Listing, Told> {
             let _saving = shell.saving.lock().unwrap();
             shell.reread().is_err()
         };
+        // Before the folder is read: a recording ended meanwhile has the window read the list again (#1955).
+        let ended = shell.ended.load(Relaxed);
         let recorded = shell.recorded.lock().unwrap().clone();
         let sessions = sessions::list(&shell.settings().sessions, recorded.as_deref());
         let mut kept = shell.shapes.lock().unwrap();
@@ -144,6 +154,7 @@ pub(crate) async fn listed(app: AppHandle) -> Result<Listing, Told> {
             shapes,
             recording: shell.recording_on(),
             stopping: *shell.stopping.lock().unwrap(),
+            ended,
             shortcut: shell.shortcut.lock().unwrap().clone(),
             folded: shell.settings().folded,
             single_keys: shell.settings().single_keys,
@@ -154,6 +165,8 @@ pub(crate) async fn listed(app: AppHandle) -> Result<Listing, Told> {
                 sessions::unreadable(&folder, folder == settings::Settings::default().sessions)
             },
             refused: *shell.refused.lock().unwrap(),
+            offered: *shell.offered.lock().unwrap(),
+            sells: purchases::sells(),
             settings_unread,
             settings_kept: settings_unread && *shell.settings_read.lock().unwrap(),
         }
@@ -169,12 +182,18 @@ pub(crate) struct Header {
     recording: bool,
     /// Told to stop and not ended yet: the gesture waits (D68).
     stopping: bool,
+    /// As the list's: another number there, and the list shown is late (#1955).
+    ended: u32,
     shortcut: Option<String>,
     /// The last start refused, the trial over (D83).
     refused: bool,
+    /// The page before the Mac's trial is to be shown (D139).
+    offered: bool,
     /// Every window's look (D98): asked by each window as it asks the rest, so that one chosen in
     /// Settings reaches the bar too.
     appearance: Appearance,
+    /// An error to offer to send, the sending turned off (D265): the page then asks for it, once.
+    reports_due: bool,
     /// The meeting last stopped, for the bar at rest to say with its stage (D92).
     last: Option<Last>,
 }
@@ -196,9 +215,12 @@ pub(crate) fn header(shell: State<'_, Shell>) -> Header {
     Header {
         recording: shell.recording_on(),
         stopping: *shell.stopping.lock().unwrap(),
+        ended: shell.ended.load(Relaxed),
         shortcut: shell.shortcut.lock().unwrap().clone(),
         refused: *shell.refused.lock().unwrap(),
+        offered: *shell.offered.lock().unwrap(),
         appearance: shell.settings().appearance,
+        reports_due: reports_due(&shell.settings()),
         last: last.map(|(folder, ended)| Last {
             name: named(&folder),
             said: capitalised(&meeting_said(&folder, shell.language())),
@@ -252,10 +274,8 @@ pub(crate) async fn buy(app: AppHandle) -> Header {
         Ok(Err(error)) => tracing::warn!(detail = %error, "shell.purchase_failed"),
         Err(error) => tracing::warn!(detail = %error, "shell.purchase_failed"),
     }
-    let shell = app.state::<Shell>();
-    let licence = shell.licence(owner);
-    shell.refuses(&licence, &shell.settings().sessions);
-    header(shell)
+    licence_again(&app);
+    header(app.state::<Shell>())
 }
 
 /// The window the Store's dialogs belong to (D83): the full window, hidden or not, else the small

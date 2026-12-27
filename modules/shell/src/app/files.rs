@@ -23,10 +23,10 @@ pub(crate) async fn diagnostic(shell: State<'_, Shell>, name: String) -> Result<
 }
 
 /// A failure of the window's page, as it reports its own (D29): an error, its kind and where in
-/// the page's code — never its sentence ([`log::page_failed`]).
+/// the page's code — never its sentence ([`errors::page::failed`]).
 #[tauri::command]
 pub(crate) fn page_failed(kind: String, file: String, line: u32, column: u32) {
-    log::page_failed(&kind, &file, line, column);
+    errors::page::failed(&kind, &file, line, column);
 }
 
 /// Opens the logs' folder in the system's file manager, made when nothing was logged yet.
@@ -140,7 +140,7 @@ pub(crate) async fn export_file_chosen(app: AppHandle, name: String, format: exp
 
 /// Writes a meeting's summary at `to` as a PDF or Markdown, by `kitokey-export` (`exporting/v1`, D121): the summary
 /// alone, its title the meeting's, in the page's language.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn meeting_export(shell: State<'_, Shell>, name: String, format: exporting::Format, to: PathBuf) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
     let language = shell.language();
@@ -164,13 +164,16 @@ pub(crate) fn meeting_export(shell: State<'_, Shell>, name: String, format: expo
         Language::English => "en",
     };
     exporting::file(&program("kitokey-export", "KITOKEY_EXPORT"), &folder, format, tag, &input)
-        .inspect(|()| tracing::info!(format = format.name(), "shell.meeting_exported"))
-        .map_err(|why| shell.told(Failure::ExportNotWritten, why))
+        .inspect(|()| {
+            tracing::info!(format = format.name(), "shell.meeting_exported");
+            shell.exported.lock().unwrap().insert(folder.clone(), to.clone());
+        })
+        .map_err(|why| shell.told(why.told(Failure::ExportNotWritten), why))
 }
 
 /// Writes the ticked dates at `to` as an `.ics`, by `kitokey-export` (`exporting/v1`'s `ics`, D115): each a
 /// whole day, its title and notes as the page shows them, its UID stable for the summary and the action.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn dates_ics(shell: State<'_, Shell>, name: String, to: PathBuf, dates: Vec<exporting::Dated>) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
     let language = shell.language();
@@ -196,7 +199,7 @@ pub(crate) fn dates_ics(shell: State<'_, Shell>, name: String, to: PathBuf, date
     };
     exporting::ics(&program("kitokey-export", "KITOKEY_EXPORT"), &folder, tag, &input)
         .inspect(|()| tracing::info!(dates = dates.len(), "shell.dates_saved"))
-        .map_err(|why| shell.told(Failure::DatesNotSaved, why))
+        .map_err(|why| shell.told(why.told(Failure::DatesNotSaved), why))
 }
 
 /// « À propos »'s links (D123): a closed list of addresses the shell opens in the system's browser. The page names
@@ -223,6 +226,12 @@ pub(crate) fn about_open(shell: State<'_, Shell>, which: String) -> Result<(), T
 /// Opens an address in the system's browser; `KITOKEY_BROWSER` names another program, as the e2e's stand-in that
 /// writes down the address it is handed and opens nothing.
 pub(crate) fn browsing(shell: &Shell, address: impl AsRef<std::ffi::OsStr>) -> Result<(), Told> {
+    by_the_system(&[address.as_ref()], false).map_err(|error| shell.told(Failure::LinkNotOpened, error))
+}
+
+/// Hands an address, a folder or a file to show to the program the system opens it with, `KITOKEY_BROWSER` in its place
+/// when named. With `waited`, its refusal is this function's; else it is not known.
+fn by_the_system(what: &[&std::ffi::OsStr], waited: bool) -> std::io::Result<()> {
     let opener = std::env::var_os("KITOKEY_BROWSER").map(PathBuf::from).unwrap_or_else(|| {
         PathBuf::from(if cfg!(target_os = "macos") {
             "open"
@@ -232,10 +241,11 @@ pub(crate) fn browsing(shell: &Shell, address: impl AsRef<std::ffi::OsStr>) -> R
             "xdg-open"
         })
     });
-    let mut started = kitokey_shell::background::command(opener)
-        .arg(address)
-        .spawn()
-        .map_err(|error| shell.told(Failure::LinkNotOpened, error))?;
+    let mut started = kitokey_shell::background::command(opener).args(what).spawn()?;
+    if waited {
+        return kitokey_shell::background::ended(started);
+    }
+    // Waited for on a thread of its own, so that nothing of it is left in the system's table.
     std::thread::spawn(move || started.wait());
     Ok(())
 }
@@ -246,22 +256,24 @@ pub(crate) fn open_folder(shell: State<'_, Shell>, name: String) -> Result<(), T
     opening(&shell, &session_folder(&shell, &name)?)
 }
 
-/// Opens a folder in the system's file manager.
+/// Shows the file last exported from a meeting's page in the system's file manager (D282, [`kitokey_shell::folders::shown`]):
+/// the one the shell kept, never one the page names. On the Mac `open` ends at once, and says when it was refused.
+#[tauri::command(async)]
+pub(crate) fn open_exported(shell: State<'_, Shell>, name: String) -> Result<(), Told> {
+    let file = shell.exported.lock().unwrap().get(&session_folder(&shell, &name)?).cloned();
+    let file = file.ok_or_else(|| shell.told(Failure::FolderNotOpened, "nothing was exported from this meeting"))?;
+    let shown = kitokey_shell::folders::shown(&file, cfg!(target_os = "macos"))
+        .ok_or_else(|| shell.told(Failure::FolderNotOpened, "the exported file is not there"))?;
+    by_the_system(&shown, cfg!(target_os = "macos")).map_err(|error| shell.told(Failure::FolderNotOpened, error))
+}
+
+/// Opens a folder in the system's file manager. One that is gone is refused here: the system's program starts all the
+/// same, and says nothing back.
 pub(crate) fn opening(shell: &Shell, folder: &Path) -> Result<(), Told> {
-    let opener = if cfg!(target_os = "macos") {
-        "open"
-    } else if cfg!(windows) {
-        "explorer"
-    } else {
-        "xdg-open"
-    };
-    // Waited for on a thread of its own, so that nothing of it is left in the system's table.
-    let mut started = kitokey_shell::background::command(opener)
-        .arg(folder)
-        .spawn()
-        .map_err(|error| shell.told(Failure::FolderNotOpened, error))?;
-    std::thread::spawn(move || started.wait());
-    Ok(())
+    if !folder.is_dir() {
+        return Err(shell.told(Failure::FolderNotOpened, "the folder is not there"));
+    }
+    by_the_system(&[folder.as_os_str()], false).map_err(|error| shell.told(Failure::FolderNotOpened, error))
 }
 
 /// « Exporter chaque compte rendu » (D109): the summary just written, written to the folder chosen
@@ -308,7 +320,7 @@ pub(crate) fn export_written(shell: &Shell, folder: &Path) {
         }
         Err(why) => {
             tracing::warn!(detail = %why, "shell.export_failed");
-            shell.not_exported.lock().unwrap().insert(folder.to_path_buf(), why);
+            shell.not_exported.lock().unwrap().insert(folder.to_path_buf(), why.late());
         }
     }
 }

@@ -24,6 +24,7 @@ use std::{
     process::{Child, ChildStderr, Stdio},
     sync::{
         Arc, Mutex, MutexGuard,
+        atomic::{AtomicU32, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
     },
     thread,
@@ -34,6 +35,7 @@ use crate::{
     cancel::Cancel,
     context,
     errors::Watch,
+    fit::{self, Fit},
     meeting,
     model::{self, Failed, Published},
     registry, speakers,
@@ -56,7 +58,24 @@ pub fn model() -> &'static str {
     model::file(&local.expect("a model of this computer is read with its file").published)
 }
 
-fn memory() -> u64 {
+/// Whether this computer's memory holds the engine started for `context` tokens (D279). A model of no list is not judged.
+pub fn fits(model: &str, context: usize) -> Fit {
+    registry::list()
+        .run(model)
+        .map_or(Fit::Whole, |model| fit::of(model, context, memory()))
+}
+
+/// Whether a first summary nobody asked for just now waits for a person (D279): this computer's own engine would write
+/// it, in more than its `memory`. Its page then says so and offers what fits. One already there is made again as asked.
+pub fn held_back(folder: &Path, (provider, model): (&str, &str), memory: u64) -> bool {
+    is_marker(provider)
+        && !folder.join("minutes.md").exists()
+        && registry::list()
+            .run(model)
+            .is_some_and(|listed| fit::of(listed, context_for(folder, whole(model)), memory) == Fit::TooLarge)
+}
+
+pub fn memory() -> u64 {
     registry::this_computer_memory().unwrap_or(u64::MAX)
 }
 
@@ -266,6 +285,17 @@ impl std::fmt::Debug for Held {
 impl Drop for Held {
     fn drop(&mut self) {
         let _ = self.asks.send(Ask::Release(std::mem::take(&mut self.key)));
+    }
+}
+
+/// The last engine started, whoever asks (`computed`); zero before the first.
+static LAST: AtomicU32 = AtomicU32::new(0);
+
+/// What the engine computed, nothing before the first: minutes are written there, and `kitokey-summary` only waits.
+pub fn computed() -> u64 {
+    match LAST.load(Ordering::Relaxed) {
+        0 => 0,
+        pid => crate::errors::working::computed(pid),
     }
 }
 
@@ -575,6 +605,7 @@ fn start(
         .args(SAYS_WHERE)
         .args(ONE_REQUEST)
         .args(["-c", &context.to_string()])
+        .args(fits(model, context).options())
         // Port 0: the engine binds a free port itself and says which. A port picked here and
         // released before the engine binds it can be taken meanwhile: the engine was lost, or
         // another server's answer taken for its own (#1481).
@@ -608,6 +639,7 @@ fn start(
         .inspect_err(|error| watch.not_started(error))
         .map_err(|error| format!("kitokey-llm could not be started ({error})"))?;
     *last_pid = Some(child.id());
+    LAST.store(child.id(), Ordering::Relaxed);
     *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((child.id(), since));
     let (said, place) = listening(child.stderr.take());
     #[cfg(windows)]
@@ -689,7 +721,7 @@ const KV_BUFFER: &str = " KV buffer size =";
 
 /// Where an engine ran whose layers were on no graphics device: the transcript's own word (`transcript/v1`, D185),
 /// as `kitokey-transcription` says it too (D203).
-pub(crate) const PROCESSOR: &str = "processor";
+pub const PROCESSOR: &str = "processor";
 
 /// Where the engine runs once it has said `line`, `place` being what it said before: the first graphics device a layer
 /// works on; the processor when they all work there; else as before — silence says no place (#1797).
@@ -912,6 +944,14 @@ pub fn keep_ran(file: &Path, meeting: &str, made: &str, ran_on: &str) -> std::io
         },
     );
     crate::beside::write(file, &all)
+}
+
+/// Where the engine wrote last, on this computer: where it is expected to write next (D279).
+pub fn last_ran_on(file: &Path) -> Option<String> {
+    let all = crate::beside::read::<Ran>(file);
+    all.into_values()
+        .max_by_key(|ran| chrono::DateTime::parse_from_rfc3339(&ran.made).ok())
+        .map(|last| last.ran_on)
 }
 
 /// Where the engine wrote the minutes made at `made`: only when those are the minutes kept for the

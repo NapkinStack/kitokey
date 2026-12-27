@@ -37,7 +37,7 @@ function showSmall(words) {
     button.disabled = true;
     named(button, said);
     unanswered = true;
-    await window.__TAURI__.core.invoke("record");
+    await window.__TAURI__.core.invoke("record", { start: wanted });
     unanswered = false;
     const header = await window.__TAURI__.core.invoke("header");
     if (header.recording !== wanted) {
@@ -444,7 +444,8 @@ function showSmall(words) {
     if (heard?.kind === "stopped" || minutes?.kind === "stopped") return { said: words.bar_last_stopped, open: true };
     if (minutes) return { said: words.bar_last_summary };
     // Written, but not to the export folder (D109): said as its page says it.
-    if (makings?.not_exported.includes(last.name)) return { said: words.bar_last_failed, why: words.export_failed, open: true };
+    const late = makings?.not_exported[last.name];
+    if (late !== undefined) return { said: words.bar_last_failed, why: late ? words.export_too_long : words.export_failed, open: true };
     return { said: words.bar_last_ready, open: true };
   };
   // Painted with each reading of the makings, and as a recording starts or ends (`recording`, below).
@@ -575,8 +576,7 @@ function showSmall(words) {
     const device = now.devices[0], listed = known.list.find((one) => one.name === device) ?? (known.chosen?.name === device ? known.chosen : null);
     const recorded = device ? fill(words.bar_microphone_recorded, listed?.description ?? words.microphone_default) : words.bar_microphone_next;
     if (micNext.textContent !== recorded) micNext.textContent = recorded;
-    const whole = Math.floor(now.seconds);
-    time.textContent = [Math.floor(whole / 3600), Math.floor((whole % 3600) / 60), whole % 60].map((n) => String(n).padStart(2, "0")).join(":");
+    time.textContent = elapsed(now.seconds);
     for (const [index, id] of ["level-me", "level-others"].entries()) paintLevel(document.getElementById(id), now.levels[index]);
     // Written when it changes alone: a tick that rewrites text under a click loses it in WebKitGTK.
     for (const [index, check] of checks.entries()) {

@@ -270,10 +270,13 @@ pub(crate) struct SettingsShown {
     /// Every window's look (D98).
     appearance: Appearance,
     unreadable: Option<Told>,
-    /// The last error seen (D261).
-    report: Option<errors::reports::Report>,
+    /// The last error seen (D261), what became of its report, and the sending (D265).
+    report: Option<errors::reports::Kept>,
+    reports_sending: Option<ReportsSending>,
     /// What is left of the trial, said on a trial licence alone, read anew (D83).
     trial: Option<String>,
+    /// This build sells Kitokey itself (D139): beside what is left, « Buy Kitokey » and « Restore Purchases ».
+    sells: bool,
 }
 
 /// The model `kitokey-llm` writes with on this computer: the one the person chose, else the recommended one (D224).
@@ -337,6 +340,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         Ok(settings) => (settings, None),
         Err(why) => (shell.settings(), Some(shell.told(Failure::SettingsLocked(why.refused), why))),
     };
+    let reports_sending = reports_sending(&settings);
     let models = settings::whisper_models(&models_folder(), &settings)
         .into_iter()
         .map(|path| Model {
@@ -410,8 +414,10 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         log: settings.log,
         appearance: settings.appearance,
         unreadable,
-        report: errors::reports::kept().pop(),
+        report: errors::reports::last(),
+        reports_sending,
         trial,
+        sells: purchases::sells(),
     })
 }
 
@@ -630,10 +636,12 @@ pub(crate) fn expire(app: &AppHandle, refused: &mut Option<Refusal>) {
     let shell = app.state::<Shell>();
     let Ok(settings) = shell.reread() else { return };
     let KeepAudio::Days(days) = settings.keep_audio else { return };
-    let gone = sessions::expired_audio(&settings.sessions, days, seconds_now());
-    if gone.is_empty() {
+    if sessions::expired_audio(&settings.sessions, days, seconds_now()).is_empty() {
         return;
     }
+    // Listed again once no track is being kept as FLAC: its file would come back (D278).
+    let _held = shell.keeping.held();
+    let gone = sessions::expired_audio(&settings.sessions, days, seconds_now());
     let meetings: std::collections::HashSet<_> = gone
         .iter()
         .filter_map(|path| path.strip_prefix(&settings.sessions).ok()?.components().next())
@@ -644,6 +652,9 @@ pub(crate) fn expire(app: &AppHandle, refused: &mut Option<Refusal>) {
     let said_already = matches!((outcome, *refused), (Err(why), Some(said)) if why == said);
     *refused = outcome.err();
     if !said_already {
+        if let Err(why) = outcome {
+            errors::steps::command(Failure::Trash(why), "");
+        }
         tell(app, &words::audio_trashed(shell.language(), &outcome));
     }
 }
@@ -860,12 +871,10 @@ pub(crate) fn judged(address: &str, name: &str) -> Judged {
     let Ok(output) = child.wait_with_output() else {
         return Judged::Failed("kitokey-send could not be waited for".into());
     };
+    let answer = String::from_utf8_lossy(&output.stdout);
+    answer.lines().for_each(|line| watch.says(line));
     let said = watch.read(&output.stderr, output.status);
-    let last = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .last()
-        .unwrap_or_default()
-        .to_string();
+    let last = answer.lines().last().unwrap_or_default().to_string();
     let event: serde_json::Value = serde_json::from_str(&last).unwrap_or_default();
     match (event["event"].as_str(), event["code"].as_str()) {
         (Some("checked"), _) if output.status.success() => Judged::Checked,

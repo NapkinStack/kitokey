@@ -110,6 +110,10 @@ pub struct Window {
     /// Shows: the sidebar, as a status. When: search finds no meeting. At most: no limit.
     /// Placeholders: none.
     pub none_found: &'static str,
+    /// How many meetings the search found (#1946, WCAG 2.2 SC 4.1.3): one, then several. Shows: the sidebar, to a screen
+    /// reader alone, as a status. When: a search that found some is complete. At most: about 24 characters.
+    /// Placeholders: {} the number of meetings.
+    pub found_counted: [&'static str; 2],
     /// One meeting's page.
     /// Shows: any page of the window, as a link. When: back link to the meeting list. At most:
     /// about 16 characters. Placeholders: none.
@@ -427,6 +431,7 @@ pub fn window(language: Language) -> Window {
             fold: "Hide sidebar",
             unfold: "Show sidebar",
             none_found: "No meetings found.",
+            found_counted: ["{} meeting found.", "{} meetings found."],
             back: "Meetings",
             open_folder: "Open folder",
             trash_meeting: "Move to trash",
@@ -476,7 +481,7 @@ pub fn window(language: Language) -> Window {
             seeking: "Searching…",
             found_more: "Show {} more",
             title_guessed: "Title suggested by Kitokey",
-            destinations_said: "The channels you can send a summary to. Nothing is sent unless you ask. A confidential meeting asks you to confirm once more.",
+            destinations_said: "The channels you can send a summary to. No summary is sent unless you ask. A confidential meeting asks you to confirm once more.",
             destinations_none: "No destination yet.",
             destination_kinds: ["Webhook", "Discord", "Slack"],
             destination_fields: ["Kind", "Name", "Webhook address"],
@@ -509,7 +514,7 @@ pub fn window(language: Language) -> Window {
                 "The summary service chosen for this meeting can’t be used. {} takes its place online, through {}.",
                 "The summary service chosen for this meeting can’t be used. {} takes its place, on the server chosen in Settings.",
             ],
-            models_unused_confidential: "Confidential meeting: the online service isn’t used. Everything stays on this computer.",
+            models_unused_confidential: "Confidential meeting: the online service isn’t used. The meeting stays on this computer.",
             redo_title: "Write the summary again",
             redo_note: "The current summary is kept as a previous version.",
             redo_transcript_title: "Write the transcript again",
@@ -536,7 +541,7 @@ pub fn window(language: Language) -> Window {
             language_heard_as: "{} (SpeechAnalyzer transcribes in {})",
             copy_minutes: "Copy summary",
             redo_loses_corrections: "Your edits to this transcript will be lost.",
-            confidential_says: "Nothing leaves this computer",
+            confidential_says: "This meeting stays on this computer",
             confidential_chip: "Confidential",
             confidential_left: "Already sent earlier: {}.",
             confidential_left_sound: "the audio to {}",
@@ -574,6 +579,7 @@ pub fn window(language: Language) -> Window {
             fold: "Masquer la barre latérale",
             unfold: "Afficher la barre latérale",
             none_found: "Aucune réunion trouvée.",
+            found_counted: ["{} réunion trouvée.", "{} réunions trouvées."],
             back: "Réunions",
             open_folder: "Ouvrir le dossier",
             trash_meeting: "Mettre à la corbeille",
@@ -635,7 +641,7 @@ pub fn window(language: Language) -> Window {
             seeking: "Recherche…",
             found_more: "Afficher {} de plus",
             title_guessed: "Titre proposé par Kitokey",
-            destinations_said: "Les canaux où vous pourrez envoyer un compte rendu. Rien n’est envoyé sans votre demande. Une réunion confidentielle vous demande une confirmation de plus.",
+            destinations_said: "Les canaux où vous pourrez envoyer un compte rendu. Aucun compte rendu n’est envoyé sans votre demande. Une réunion confidentielle vous demande une confirmation de plus.",
             destinations_none: "Aucune destination pour l’instant.",
             destination_kinds: ["Webhook", "Discord", "Slack"],
             destination_fields: ["Type", "Nom", "Adresse du webhook"],
@@ -695,7 +701,7 @@ pub fn window(language: Language) -> Window {
             language_heard_as: "{} (SpeechAnalyzer transcrit en {})",
             copy_minutes: "Copier le compte rendu",
             redo_loses_corrections: "Vos corrections de cette transcription seront perdues.",
-            confidential_says: "Rien ne quitte cet ordinateur",
+            confidential_says: "Cette réunion reste sur cet ordinateur",
             confidential_chip: "Confidentielle",
             confidential_left: "Déjà envoyé auparavant\u{a0}: {}.",
             confidential_left_sound: "le son à {}",

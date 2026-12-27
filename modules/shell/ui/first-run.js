@@ -1,4 +1,4 @@
-// D227: the first run, D218's accepted screens 5, 6 and 7. (1) The promise: everything stays on this computer,
+// D227: the first run, D218's accepted screens 5, 6 and 7. (1) The promise: the meetings stay on this computer,
 // recording already possible; « Download (x GB) » asks for the default models (`first_fetch`, D221), nothing before it,
 // then becomes « Continue » where it is, how far they came shown; « Skip » goes on without them.
 // (2) The sound: the microphone and the call's sound, each « Heard » once its meter moved — the meters Settings'
@@ -8,6 +8,10 @@
 // follows a recording stay Settings'. Settings' « Run setup again » opens it again (`#/welcome/again`).
 // It uses the window's own `element`, `fill`, `icon`, `size`, `emptyPicture`, `levelTrack`, `paintLevel`, `testSound`,
 // `waiting` and `firstRunEnded` (window.js).
+
+// « Later » pressed on the page before the Mac's trial (ui/window/store.js, D139): nothing records until it is started or
+// Kitokey bought, and screen (1) does not say it does.
+let offerPut = false;
 
 // Where the user is among the screens, as D218 draws it: three dots over the actions, the
 // current one filled, « Step 1 of 3 » to a screen reader.
@@ -90,6 +94,7 @@ async function showFirstRun(words) {
   bar.append(element("i"));
   const record = element("p", "says", words.first_can_record);
   record.id = "first-can-record";
+  record.hidden = offerPut;
   getting.append(record);
   getting.hidden = missing === 0;
   const on = () => showFirstSound(words, () => {

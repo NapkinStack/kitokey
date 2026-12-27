@@ -281,5 +281,23 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
                 check(f"two services kept, the meeting's choice the first ({step}): the one its card shows",
                       after.get("checked") == "online" and after["models"]["online"] == got["models"]["online"] != "Second Model", [got, after])
                 cancelled(browser)
+            # Settings with two services kept for one step: both listed, each forgotten alone.
+            browser.execute_script("location.hash = '#/settings/listening'")
+            wait_for(browser, lambda b: len(lines(b)["minutes"]) == 2, 10)
+            both = lines(browser)
+            check("Settings with two services kept for one step: both listed, each with its « Supprimer », named",
+                  both == {"transcription": [[one, f"Supprimer {one}"] for one in ("hears.example", "other-ear.example")], "voices": [],
+                           "minutes": [[one, f"Supprimer {one}"] for one in ("writes.example", "second.example")]}, both)
+            for theme in ("light", "dark"):
+                browser.execute_script("document.querySelector('.services-kept:has(#minutes-kept-title)').scrollIntoView({ block: 'center' })")
+                shot_themed(browser, f"d250-kept-two-fr-{theme}", theme)
+                found = axe_themed(browser, theme)
+                check(f"{theme}: Settings with two services kept for one step, axe's WCAG 2.2 A and AA rules: no violation", found == [], found)
+            press(browser, "minutes-kept-forget-1")
+            redo_warned(browser, accept=True)
+            wait_for(browser, lambda b: len(lines(b)["minutes"]) == 1, 10)
+            check("the second one forgotten: the first still listed and kept, the other step's two too",
+                  [one for one, _ in lines(browser)["minutes"]] == ["writes.example"] and len(lines(browser)["transcription"]) == 2
+                  and "second.example" not in window.file.read_text() and "writes.example" in window.file.read_text(), [lines(browser), window.file.read_text()])
     finally:
         server.shutdown()
