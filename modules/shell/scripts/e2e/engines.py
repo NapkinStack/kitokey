@@ -773,7 +773,7 @@ def models_advanced(now: dt.datetime) -> None:
         got = redo_open(browser, "minutes") or {}
         check("« Refaire le compte rendu »: Settings' server checked and « Par défaut », nothing leaving this computer, Kitokey's own engine beside it (D225, D219)",
               got.get("marked") == ["online"] and got.get("checked") == "online" and got.get("free") == ["here", "online"]
-              and got["says"]["online"] == "Rien ne quitte cet ordinateur.", got)
+              and got["says"]["online"] == "Rien de vos réunions ne part pour cette étape.", got)
         redo_choose(browser, "here")
         writing.unlink(missing_ok=True)
         press(browser, "redo-dialog-do")

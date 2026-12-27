@@ -81,7 +81,7 @@ async function checkSound(words, back, lost) {
     event.preventDefault();
     end();
   });
-  record.addEventListener("click", () => end(() => window.__TAURI__.core.invoke("record")));
+  record.addEventListener("click", () => end(() => window.__TAURI__.core.invoke("record", { start: true })));
   // Its window hidden or its page left: the panel goes, and the microphone with it.
   const hidden = () => {
     if (checking !== end) return document.removeEventListener("visibilitychange", hidden);

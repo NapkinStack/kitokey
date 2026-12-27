@@ -11,7 +11,7 @@ document.getElementById("groups").addEventListener("keydown", (event) => {
   location.hash = next.getAttribute("href");
 });
 // The empty pane's own gesture (D61's board 5): the sidebar's, offered where the eye is.
-document.getElementById("empty-record").addEventListener("click", () => document.getElementById("record").click());
+document.getElementById("empty-record").addEventListener("click", () => askRecording(true));
 document.getElementById("empty-again").addEventListener("click", () => refresh());
 // Placed as a meeting and opened: its page says it being heard, then written (D126).
 document.getElementById("empty-example").addEventListener("click", async () => {
@@ -40,12 +40,13 @@ document.getElementById("buy").addEventListener("click", async () => {
 document.getElementById("pane-again").addEventListener("click", () => refresh());
 // Its new state at once, the command answering after it; a second click meanwhile asks nothing.
 // Answered, the shell's word: a press it took for the same one, or a start that failed, shows (D68).
-document.getElementById("record").addEventListener("click", async () => {
-  if (recordAsked !== null) return;
-  recordAsked = !document.getElementById("record").classList.contains("live");
+// `start`: what the button pressed says, which the shell holds to, whatever runs by then (#1955).
+async function askRecording(start) {
+  if (recordAsked !== null || document.getElementById("record").disabled) return;
+  recordAsked = start;
   paintRecord(recordAsked, false);
   try {
-    await window.__TAURI__.core.invoke("record");
+    await window.__TAURI__.core.invoke("record", { start });
   } finally {
     recordAsked = null;
   }
@@ -54,17 +55,20 @@ document.getElementById("record").addEventListener("click", async () => {
   paintRefused(refused);
   // The recording says it started, or stopped, a moment later: then the header follows.
   setTimeout(refresh, 1200);
-});
+}
+document.getElementById("record").addEventListener("click", () => askRecording(!document.getElementById("record").classList.contains("live")));
 // The header follows a recording started or stopped elsewhere — the tray, the shortcut — while
 // the window is shown: asked lightly, every second and a half.
-setInterval(async () => {
-  if (document.hidden || words === null) return;
+async function followHeader() {
+  if (words === null) return;
   const asked = await window.__TAURI__.core.invoke("header").catch(() => null);
   if (asked === null) return;
   lastStopped = asked.last ?? null;
   readMakings();
-  const { recording, stopping, shortcut, refused } = asked;
+  const { recording, stopping, ended, shortcut, refused } = asked;
   takeAppearance(asked.appearance);
+  // Where its banner is seen: neither the small window nor the first run's assistant (D265).
+  if (asked.reports_due && document.querySelector(".frame").checkVisibility()) offerReports();
   // The shortcut, granted or changed meanwhile: in the recording's tooltip and the empty state (D89).
   recordKeys = shortcut ?? null;
   paintRecord(recording, stopping);
@@ -72,7 +76,22 @@ setInterval(async () => {
   const keys = document.getElementById("empty-keys");
   keys.textContent = shortcut ?? "";
   keys.hidden = !shortcut;
-}, 1500);
+  // The list too — the bar has none —, once per change, never under what is typed or chosen: then once that is done (#1955),
+  // a recording both started and ended meanwhile counted.
+  const late = (recording || stopping) !== listedRecording || ended !== listedEnded;
+  if (location.hash !== "#/small" && late && !choosing() && !typingInMeeting()) {
+    listedRecording = recording || stopping;
+    listedEnded = ended;
+    refresh();
+  }
+}
+setInterval(() => document.hidden || followHeader(), 1500);
+// The window shown again in place of the bar (`show_full`), whether or not the system says so to the page or gives it
+// the focus: all of it read again (#1955).
+function shownAgain() {
+  followHeader();
+  if (!choosing()) refresh();
+}
 refresh();
 // The window opened on Settings themselves: no address changed, the list is read again all the same (D221).
 if (location.hash.startsWith("#/settings")) listReadAgain();

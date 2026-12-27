@@ -106,6 +106,9 @@ pub enum KeepAudio {
     Days(u32),
 }
 
+/// The speeds a meeting is played at, as its player offers them (D257).
+pub const SPEEDS: [f64; 3] = [1.0, 1.5, 2.0];
+
 /// What the user chose. Each field has its default: a file may name one and leave the rest.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
@@ -166,11 +169,16 @@ pub struct Settings {
     pub single_keys: bool,
     /// The voices step after a transcript (ADR-0023, D200): on, the number of voices is asked and the step runs.
     pub voices: bool,
+    /// Technical error reports sent by themselves, in a Kitokey with an address (D265): on until the person turns it off
+    /// (PDR-0014).
+    pub reports: bool,
     /// Every window's look, the system's by default (D98).
     pub appearance: Appearance,
     /// The full window's zoom as the person left it with Ctrl + and Ctrl − (D175): opened again at it, over the
     /// desktop's text scale; 1, none kept. Read only between 0.2 and 10, what those keys reach.
     pub zoom: f64,
+    /// How fast a meeting is played (D257): one of `SPEEDS`, kept for the next one.
+    pub speed: f64,
     /// The language Kitokey speaks, chosen by the user (D64); none, the system's.
     pub language: Option<Language>,
     /// The microphone recordings take, as capture names it, and as a person reads it (D74). None: Auto.
@@ -256,8 +264,10 @@ impl Default for Settings {
             folded: false,
             single_keys: true,
             voices: true,
+            reports: true,
             appearance: Appearance::System,
             zoom: 1.0,
+            speed: 1.0,
             language: None,
             microphone: None,
             microphone_description: None,
@@ -363,8 +373,10 @@ struct Written {
     folded: Option<bool>,
     single_keys: Option<bool>,
     voices: Option<bool>,
+    reports: Option<bool>,
     appearance: Option<Appearance>,
     zoom: Option<f64>,
+    speed: Option<f64>,
     language: Option<String>,
     microphone: Option<String>,
     microphone_description: Option<String>,
@@ -406,7 +418,7 @@ impl std::fmt::Display for Unread {
 }
 
 /// The keys a settings file may hold: those a refusal names.
-const KEYS: [&str; 37] = [
+const KEYS: [&str; 39] = [
     "reminder",
     "sessions",
     "export",
@@ -434,8 +446,10 @@ const KEYS: [&str; 37] = [
     "folded",
     "single_keys",
     "voices",
+    "reports",
     "appearance",
     "zoom",
+    "speed",
     "language",
     "microphone",
     "microphone_description",
@@ -450,6 +464,15 @@ const KEYS: [&str; 37] = [
 /// begun, which `read` asks for the model written with (D241).
 pub fn log_level(path: &Path) -> Option<Log> {
     toml::from_str::<Written>(&fs::read_to_string(path).ok()?).ok()?.log
+}
+
+/// Whether the file lets the error reports leave by themselves (D265): no choice written is yes, and a file that does
+/// not read is no — it may hold a refusal.
+pub fn reports_sent(path: &Path) -> bool {
+    match fs::read_to_string(path) {
+        Ok(text) => toml::from_str::<Written>(&text).is_ok_and(|written| written.reports.unwrap_or(true)),
+        Err(error) => error.kind() == io::ErrorKind::NotFound,
+    }
 }
 
 /// Reads the settings. No file is no choice made: the defaults. A file that cannot be read as
@@ -523,8 +546,10 @@ fn as_written(path: &Path) -> Result<Settings, Unread> {
     settings.folded = written.folded.unwrap_or(settings.folded);
     settings.single_keys = written.single_keys.unwrap_or(settings.single_keys);
     settings.voices = written.voices.unwrap_or(settings.voices);
+    settings.reports = written.reports.unwrap_or(settings.reports);
     settings.appearance = written.appearance.unwrap_or(settings.appearance);
     settings.zoom = written.zoom.filter(|zoom| (0.2..=10.0).contains(zoom)).unwrap_or(settings.zoom);
+    settings.speed = written.speed.filter(|speed| SPEEDS.contains(speed)).unwrap_or(settings.speed);
     // One it does not speak, written by hand: the system's.
     settings.language = written.language.as_deref().and_then(Language::named);
     settings.log = written.log.unwrap_or(settings.log);
@@ -682,11 +707,17 @@ pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
     if settings.voices != before.voices {
         set(&mut document, "voices", Value::from(settings.voices));
     }
+    if settings.reports != before.reports {
+        set(&mut document, "reports", Value::from(settings.reports));
+    }
     if settings.appearance != before.appearance {
         set(&mut document, "appearance", Value::from(settings.appearance.as_str()));
     }
     if settings.zoom != before.zoom {
         set(&mut document, "zoom", Value::from(settings.zoom));
+    }
+    if settings.speed != before.speed {
+        set(&mut document, "speed", Value::from(settings.speed));
     }
     if settings.language != before.language {
         match settings.language {
@@ -905,8 +936,10 @@ mod tests {
             folded,
             single_keys,
             voices,
+            reports,
             appearance,
             zoom,
+            speed,
             language,
             microphone,
             microphone_description,

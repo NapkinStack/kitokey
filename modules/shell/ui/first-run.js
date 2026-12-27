@@ -1,4 +1,4 @@
-// D227: the first run, D218's accepted screens 5, 6 and 7. (1) The promise: everything stays on this computer,
+// D227: the first run, D218's accepted screens 5, 6 and 7. (1) The promise: the meetings stay on this computer,
 // recording already possible; « Download (x GB) » asks for the default models (`first_fetch`, D221), nothing before it,
 // then becomes « Continue » where it is, how far they came shown; « Skip » goes on without them.
 // (2) The sound: the microphone and the call's sound, each « Heard » once its meter moved — the meters Settings'

@@ -8,6 +8,11 @@ publish = false
 name = "kitokey"
 path = "src/main.rs"
 
+# A fault on the main thread: the harness runs no test there.
+[[test]]
+name = "errors_main_thread"
+harness = false
+
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 dirs = "6"
@@ -59,19 +64,21 @@ libc = "0.2.190"
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd = { version = "0.13.13", default-features = false, features = ["async-io", "global_shortcuts", "settings"] }
 notify-rust = "4.18.2"
+# The page's process lost (src/app/page_watch.rs): the crate wry already takes, which hands on no such signal.
+webkit2gtk = { version = "2.0.2", features = ["v2_20"] }
 futures-util = "0.3.34"
 
 # Every HTTPS connection: rustls, but on the Mac the system's TLS and roots (native-tls: Security.framework;
 # src/tls.rs, D140).
 [target.'cfg(not(target_os = "macos"))'.dependencies]
-ureq = "3.4.2"
+ureq = "3.5.0"
 
 # The system's keyring, where a provider's key is kept (src/keys.rs).
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 zbus-secret-service-keyring-store = { version = "1.0.1", features = ["crypto-rust"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-ureq = { version = "3.4.2", default-features = false, features = ["gzip", "native-tls-no-default"] }
+ureq = { version = "3.5.0", default-features = false, features = ["gzip", "native-tls-no-default"] }
 apple-native-keyring-store = { version = "1.0.2", features = ["keychain"] }
 # The bar a pill by AppKit's public API (D230, `bar_rounded`): the crates tao and wry already take, never a private API.
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSColor", "NSResponder", "NSView", "NSWindow", "objc2-core-foundation", "objc2-quartz-core"] }
@@ -84,6 +91,8 @@ objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["
 mach2 = "0.6"
 
 [target.'cfg(windows)'.dependencies]
+# The page's process lost (src/app/page_watch.rs): the crate wry already takes.
+webview2-com = "0.39.1"
 windows-native-keyring-store = "1.1.0"
 # The Store's licence and purchase (D83): the package's identity, the Store, the window given to it.
 windows = { version = "0.62", features = ["ApplicationModel", "Services_Store", "Wdk_System_SystemServices", "Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_SystemInformation", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_UI_Shell"] }

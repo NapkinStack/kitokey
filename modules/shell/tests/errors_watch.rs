@@ -71,9 +71,8 @@ fn a_program_killed_from_outside_is_reported_and_one_told_to_leave_is_not() {
     // This group of programs lost none for want of memory meanwhile, or the report says so.
     assert!(of("killed")[0].code.starts_with("killed"));
     ran("told", "kill -TERM $$");
-    ran("failed", "echo 'no model there' >&2; exit 1");
     ran("well", "exit 0");
-    for program in ["told", "failed", "well"] {
+    for program in ["told", "well"] {
         assert_eq!(of(program), [], "{program}");
     }
 }

@@ -232,7 +232,8 @@ def service_named(now: dt.datetime) -> None:
         asked = browser.execute_script("const a = document.getElementById('transcription-agreed'); return !!a && a.getClientRects().length > 0")
         check("OpenRouter's stand-in on this computer: no agreement asked to send the sound (#859)", not asked, asked)
         press(browser, "transcription-save")
-        saved = wait_for(browser, lambda b: f'transcription_provider = "{stand}"' in window.file.read_text(), 5)
+        # A forge's machine held every program for seconds here, the save written 6.5 s after the press (#1931).
+        saved = wait_for(browser, lambda b: f'transcription_provider = "{stand}"' in window.file.read_text(), 20)
         text = window.file.read_text()
         check("saved: OpenRouter's address, the model chosen in its list, the key never in the settings",
               saved and 'transcription_model = "vendor/scribe"' in text and "sk-stand-in" not in text, text)

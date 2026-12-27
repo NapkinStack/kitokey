@@ -195,6 +195,15 @@ def summaries_to_a_folder(now: dt.datetime) -> None:
                 refused = wait_for(browser, lambda b: b.execute_script(said) == said_here["failed"], 15)
                 check(f"{short}: a folder that cannot be written is said on the meeting's page, never skipped silently; the summary kept (D109)",
                       refused and (plain / "minutes.md").is_file() and held(target) == before, browser.execute_script(said))
+                # Not written for having taken too long, as the shell then says it: told of its time, not of the folder (#1884).
+                late = {"fr": "Le compte rendu a mis trop longtemps à s’écrire dans le dossier d’export. Exportez-le depuis «\u00a0Partager\u00a0».",
+                        "en": "The summary took too long to write to the export folder. Export it from “Share”."}[short]
+                browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: async (asked, ...rest) => {"
+                                       " const got = await real.invoke(asked, ...rest); if (asked === 'makings') for (const name in got.not_exported) got.not_exported[name] = true; return got; }};"
+                                       " window.restore = () => { window.__TAURI__.core = real; };")
+                told = wait_for(browser, lambda b: b.execute_script(said) == late, 5)
+                check(f"{short}: an export that took too long says so on the meeting's page, not another folder (#1884)", told, browser.execute_script(said))
+                browser.execute_script("window.restore()")
                 (WORK / "export-refuse").unlink()
                 # « Ne plus exporter »: the folder forgotten, a summary written after it written nowhere else.
                 browser.execute_script("location.hash = '#/settings/sharing'")
@@ -782,8 +791,8 @@ def minutes_beside_transcript(now) -> None:
         drawn = browser.execute_script(
             "const b = document.getElementById('confidential-switch'), d = document.getElementById(b.getAttribute('aria-describedby'));"
             " return [b.tagName, b.getAttribute('aria-pressed'), b.textContent.trim(), d?.textContent, !!d && !b.contains(d)]")
-        check("« Confidentielle »: a toggle pill, named by its word, « Rien ne quitte cet ordinateur » its description (D89, D121 4b)",
-              drawn == ["BUTTON", "false", "Confidentielle", "Rien ne quitte cet ordinateur", True], drawn)
+        check("« Confidentielle »: a toggle pill, named by its word, « Cette réunion reste sur cet ordinateur » its description (D89, D121 4b)",
+              drawn == ["BUTTON", "false", "Confidentielle", "Cette réunion reste sur cet ordinateur", True], drawn)
         listed = browser.execute_script(
             "const p = document.getElementById('meeting-language'), s = getComputedStyle(p);"
             " return [s.webkitAppearance || s.appearance, !!p.nextElementSibling?.matches('svg.glyph.chevron')]")

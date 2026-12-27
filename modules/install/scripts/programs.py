@@ -3,7 +3,8 @@ starts, `kitokey-<name>`; each package's own making asks this of what it laid, a
 made on a name that is neither beside the shell nor listed here with its reason.
 
 The compiler lays texts one against the next, with nothing between: `kitokey-llmlistening` is kitokey-llm, then
-another text. A name is therefore known by its start, unless a `-` follows: `kitokey-llm-tool` is another one.
+another text. A name is therefore known by its start, unless a `-` alone follows: `kitokey-llm-tool` is another one, but
+`kitokey-summary--language` is kitokey-summary, then an option (#1992): no program's name holds `--`.
 A new program named as another followed by letters alone, `kitokey-llms`, would be taken for it.
 
 Usage: programs.py <linux|macos|windows> <the folder holding the shell and its programs>
@@ -41,7 +42,7 @@ def missing(system, shell, held):
     named = {name.decode() for name in re.findall(rb"(?!(?<=[/\\])kitokey-[\w.-]+[/\\])kitokey-[a-z][a-z-]*", shell)}
     if not named:
         return ["(none named: this is not the shell's built program)"]
-    explained = re.compile("|".join([re.escape(name) + ("" if name.endswith("-") else "(?!-)") for name in sorted(known)]
+    explained = re.compile("|".join([re.escape(name) + ("" if name.endswith("-") else "(?!-(?!-))") for name in sorted(known)]
                                     + [f"{start}(?!{rest})" for start, rest in CUT.items()]))
     return sorted(name for name in named if not explained.match(name))
 

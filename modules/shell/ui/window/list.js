@@ -52,9 +52,18 @@ function row(session, words) {
   return item;
 }
 
+// A button's words, written only when they change: WebKit gives no click to a press whose words were written again
+// under it, were they the same, and the header is painted every second and a half.
+function relabel(button, text) {
+  if (button.textContent !== text) button.textContent = text;
+}
+
 // The header's button, as the shell says the recording is — or as the user just asked it to be,
 // until the command has answered (D68).
 let recordAsked = null;
+// Whether a recording ran, or was ending, when the list shown was read, and how many had ended by then (#1955).
+let listedRecording = false;
+let listedEnded = 0;
 let recordRefocus = false;
 // The shortcut, said in the recording's tooltip rather than on a line under it (D89).
 let recordKeys = null;
@@ -63,7 +72,7 @@ function paintRecord(recording, stopping) {
   // Ending, it waits: *Arrêt…*, a click then would ask nothing.
   const ending = recordAsked === false || (recordAsked === null && stopping);
   const said = ending ? words.record_stopping : live ? words.record_stop : words.record_start;
-  document.getElementById("record-said").textContent = said;
+  relabel(document.getElementById("record-said"), said);
   // Ctrl+R in the window (D128); the desktop's own shortcut beside it, which works from anywhere.
   document.getElementById("record").title = `${said} (${[keysHeld()[0], recordKeys].filter(Boolean).join(" · ")})`;
   document.getElementById("record").classList.toggle("live", live);
@@ -92,7 +101,7 @@ function paintRefused(refused) {
   said.textContent = words.trial_over;
   said.hidden = !refused;
   const buy = document.getElementById("buy");
-  buy.textContent = words.buy;
+  relabel(buy, words.buy);
   buy.hidden = !refused;
 }
 
@@ -129,7 +138,7 @@ new MutationObserver(() => {
 // A first run just ended (D126): its third screen is the empty window, said ready, until a meeting is there.
 let firstRunEnded = false;
 
-function show({ words, folder, sessions, recording, stopping, shortcut, folded, single_keys, zoom, unreadable, refused }) {
+function show({ words, folder, sessions, recording, stopping, ended, shortcut, folded, single_keys, zoom, unreadable, refused }) {
   document.documentElement.lang = words.locale;
   // D175: the full window at the zoom left, over GNOME's text scale, read once at its first drawing.
   if (!zoomTaken && zoomed()) {
@@ -154,7 +163,7 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   const settingsLink = document.getElementById("settings-link");
   // Drawn once, its words alone changed after: a click that also brings the window back keeps what it pressed.
   if (!settingsLink.firstChild) settingsLink.append(icon("sliders-vertical"), element("span"));
-  settingsLink.querySelector("span").textContent = words.settings;
+  relabel(settingsLink.querySelector("span"), words.settings);
   settingsLink.title = `${words.settings} (${keysHeld()[2]})`;
   settingsLink.setAttribute("aria-keyshortcuts", "Control+Comma");
   const record = document.getElementById("record");
@@ -165,6 +174,8 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   // At rest too: the small window is the user's to choose (D35).
   document.getElementById("small-link").hidden = false;
   recordKeys = shortcut ?? null;
+  listedRecording = recording || stopping;
+  listedEnded = ended;
   paintRecord(recording, stopping);
   paintRefused(refused);
   const keys = document.getElementById("empty-keys");
@@ -214,13 +225,13 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   if (!plain) emptyPictured?.remove();
   else if (!emptyPictured) document.getElementById("none").before(emptyPicture());
   // Its words the sidebar's; its style the view's one primary action, the sidebar's then secondary (paintLead, D206).
-  document.getElementById("empty-record").textContent = words.record_start;
+  relabel(document.getElementById("empty-record"), words.record_start);
   document.getElementById("empty-record").hidden = recording || unreadable;
   // The example a newcomer tries (D126); its voices' licence is in the package's notices. A leading glyph, Lucide's
   // sparkles as the first run's summary written, says it is an action (D171; Linear's and Notion's empty states).
   document.getElementById("empty-example").replaceChildren(icon("sparkles"), element("span", "", words.example_try));
   document.getElementById("empty-example").hidden = recording || unreadable;
-  document.getElementById("empty-again").textContent = words.try_again;
+  relabel(document.getElementById("empty-again"), words.try_again);
   document.getElementById("empty-again").hidden = !unreadable;
   paintLead();
 
