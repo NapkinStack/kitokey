@@ -108,7 +108,7 @@ telemetry ever exist, it will be off until you turn it on, and will show what it
     To open a folder named here, in the Finder choose **Go**, then **Go to Folder…**, and paste its name.
     If you had used a Kitokey that did not come from the Mac App Store, its folders stay too; delete them:
     `~/Library/Application Support/kitokey`, `~/Library/Logs/Kitokey`, and, once you no longer want
-    its meetings, `Documents/Kitokey` in your own folder.
+    its meetings, `Documents/Kitokey` in your own folder ([how](support.md#how-do-i-remove-kitokey-from-a-mac)).
 - A key you gave stays in your system's keyring until you delete it there (under
   `com.napkinstack.Kitokey`); for a service set up for one meeting, « Remove » in Settings erases it too,
   unless another service you use shares it. Revoke it also at the service that issued it.
@@ -237,7 +237,8 @@ montrerait ce qu'elle envoie et où.
     Finder, choisissez **Aller**, puis **Aller au dossier…**, et collez son nom. Si vous aviez utilisé un
     Kitokey qui ne venait pas du Mac App Store, ses dossiers restent aussi ; supprimez-les :
     `~/Library/Application Support/kitokey`, `~/Library/Logs/Kitokey` et, quand vous ne voulez plus de
-    ses réunions, `Documents/Kitokey` dans votre propre dossier.
+    ses réunions, `Documents/Kitokey` dans votre propre dossier
+    ([comment](support.md#comment-retirer-kitokey-dun-mac-)).
 - Une clé donnée reste dans le trousseau de votre système jusqu'à ce que vous l'y supprimiez
   (sous `com.napkinstack.Kitokey`) ; pour un service configuré pour une seule réunion, « Supprimer » dans
   les Réglages l'efface aussi, sauf si un autre service que vous utilisez la partage. Révoquez-la aussi auprès du service qui l'a émise.
