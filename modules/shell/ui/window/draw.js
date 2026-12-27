@@ -259,20 +259,22 @@ addEventListener("pointerdown", (event) => {
     for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, ended, { capture: true, signal: over.signal });
   });
 }, true);
-// What a drawing waits for: the press under way, then the menu of the page it opened — drawn anew, the page would close it.
+// What a drawing waits for: the press under way, then a menu of the page left open, whenever it was — drawn anew, the
+// page would close it —, then the press that closed it.
 async function pressed() {
-  if (!pressing) return;
-  await pressing;
-  const menu = document.querySelector("#meeting .menu:not([hidden])");
-  if (!menu) return;
-  await new Promise((done) => {
-    const watch = new MutationObserver(() => {
-      if (menu.isConnected && !menu.hidden) return;
-      watch.disconnect();
-      done();
+  while (true) {
+    if (pressing) await pressing;
+    const menu = document.querySelector("#meeting .menu:not([hidden])");
+    if (!menu) return;
+    await new Promise((done) => {
+      const watch = new MutationObserver(() => {
+        if (menu.isConnected && !menu.hidden) return;
+        watch.disconnect();
+        done();
+      });
+      watch.observe(document.getElementById("meeting"), { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] });
     });
-    watch.observe(document.getElementById("meeting"), { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] });
-  });
+  }
 }
 
 // When the reading of the meeting to draw was asked: what is typed later is newer than what it says (#1842).
