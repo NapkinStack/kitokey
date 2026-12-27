@@ -726,6 +726,10 @@ def typed_kept(browser, window: Window, path: str, address: str, what: str) -> N
     check(f"Settings, {what}: the three typed and a key for the service too, « Sur cet ordinateur » chosen: forgotten, the form opened again empty (#1843)",
           two == [[True], [True]] and empty == [whole, whole], [two, empty])
     # A model named by hand for the service above, saved: said in that service's list from then on, no longer in its field.
+    # One's own server is still the choice of « Service »: the service named is chosen, its « Avancé » unfolded.
+    choose(browser, f"{path}-service", "0")
+    if not browser.execute_script("return document.getElementById(arguments[0]).checkVisibility()", fields[2]):
+        press(browser, f"{path}-advanced")
     browser.find_element(By.ID, fields[2]).send_keys("vendor/typed-kept")
     service_checked(browser, path)
     saved = wait_for(browser, lambda b: f'{path}_model = "vendor/typed-kept"' in window.file.read_text(), 5)
@@ -812,7 +816,7 @@ def unsaved_choice_kept(now: dt.datetime) -> None:
         # What the check sends and to whom, a server of this computer saved: said so, never its address (#1080).
         sends = browser.execute_script("return document.getElementById('minutes-test-sends')?.textContent ?? null")
         check("The minutes' form, a server of this computer saved: « … au moteur de cet ordinateur, rien de vos réunions. », no address nor name (#1080, D145)",
-              sends == "Le test envoie une courte phrase au moteur de cet ordinateur, rien de vos réunions.", sends)
+              sends == "Le test envoie un court exemple au moteur de cet ordinateur, rien de vos réunions.", sends)
         press(browser, "minutes-here")
         here = wait_for(browser, lambda b: "minutes_provider" not in window.file.read_text() and b.execute_script(ways) == [True, False], 5)
         check("Settings: « Sur cet ordinateur » chosen: saved at once, no server named (D223)", here, window.file.read_text())
