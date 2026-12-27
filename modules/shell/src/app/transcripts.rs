@@ -499,7 +499,6 @@ pub(crate) fn transcribe(app: &AppHandle, folder: PathBuf, cancel: Cancel) {
                 // notification alone says the meeting is made (D44, D92). Too large for this computer, they wait for a
                 // person, on the page the transcript's notification opens (D279).
                 let held = follows && held_back(&shell, &folder);
-                tracing::info!(held, "shell.minutes_follow");
                 if follows && !held {
                     make_minutes(&app, folder);
                 } else {

@@ -35,7 +35,7 @@ pub struct Window {
     /// Shows: beside the buttons, as a status. When: someone else approves the purchase first (Ask to Buy). At most:
     /// two lines. Placeholders: none.
     pub store_pending: &'static str,
-    /// Shows: beside the buttons, as a status. When: a restore found nothing. At most: one line. Placeholders: none.
+    /// Shows: beside the buttons, as a status. When: a restore found nothing, or a trial that is over. At most: one line. Placeholders: none.
     pub store_nothing: &'static str,
     /// Shows: beside the buttons, as an error. When: Apple did not answer a purchase, a trial or a restore. At most:
     /// two lines. Placeholders: none.

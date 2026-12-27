@@ -303,8 +303,8 @@ impl Shell {
         read
     }
 
-    /// Whether a recording starting now is refused, the trial over — judged at each start, never
-    /// during a recording (D83) —, kept for the window to say.
+    /// Whether a recording starting now is refused — the trial over, or on the Mac neither tried nor bought (D139), which
+    /// offers the trial's page instead —: judged at each start, never during a recording (D83), and kept for the window.
     fn refuses(&self, licence: &Result<Licence, String>, sessions: &Path) -> bool {
         let refused = licence::refused(licence, sessions, seconds_now());
         let offered = *licence == Ok(Licence::NotBought);

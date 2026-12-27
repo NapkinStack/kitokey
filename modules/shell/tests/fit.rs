@@ -71,7 +71,7 @@ fn the_engine_is_expected_where_it_wrote_last() {
     let _ = std::fs::remove_file(&file);
     assert_eq!(llm::last_ran_on(&file), None);
     llm::keep_ran(&file, "2026-12-20_10-00", "2026-12-26T10:00:00+01:00", llm::PROCESSOR).unwrap();
-    llm::keep_ran(&file, "2026-12-25_10-00", "2026-12-25T11:00:00+01:00", "Vulkan0").unwrap();
+    llm::keep_ran(&file, "2026-12-25_10-00", "2026-12-26T10:30:00+02:00", "Vulkan0").unwrap();
     let last = llm::last_ran_on(&file);
     std::fs::remove_file(&file).unwrap();
     assert_eq!(last.as_deref(), Some(llm::PROCESSOR));

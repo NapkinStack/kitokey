@@ -1,4 +1,5 @@
-//! The Mac App Store's trial and purchase, as the window asks for them (PDR-0010, D139).
+//! The Mac App Store's trial and purchase, as the window asks for them (PDR-0010, D139), and each store's licence as
+//! Kitokey starts.
 
 use std::sync::OnceLock;
 
@@ -47,7 +48,7 @@ pub(crate) async fn store_asked(app: AppHandle, what: Asked) -> StoreAnswer {
     let answer = tauri::async_runtime::spawn_blocking(move || match what {
         Asked::Trial => purchases::buy(Product::Trial),
         Asked::Unlock => purchases::buy(Product::Unlock),
-        Asked::Restore => purchases::restore().map(Answer::Given),
+        Asked::Restore => purchases::restore(),
     })
     .await
     .unwrap_or_else(|error| Err(error.to_string()));
@@ -63,7 +64,7 @@ pub(crate) async fn store_asked(app: AppHandle, what: Asked) -> StoreAnswer {
     };
     if given {
         let again = app.clone();
-        let _ = tauri::async_runtime::spawn_blocking(move || judged(&again)).await;
+        let _ = tauri::async_runtime::spawn_blocking(move || licence_again(&again)).await;
         // Given back a trial that is over: nothing that lets anyone record.
         if *app.state::<Shell>().refused.lock().unwrap() {
             (said, given) = (Some("nothing"), false);
@@ -112,7 +113,7 @@ pub(crate) fn licence_at_start(app: &AppHandle) {
 }
 
 /// The licence read again, and what the window says of it.
-fn judged(app: &AppHandle) {
+pub(crate) fn licence_again(app: &AppHandle) {
     let shell = app.state::<Shell>();
     let licence = shell.licence(owner(app));
     shell.refuses(&licence, &shell.settings().sessions);
@@ -131,7 +132,7 @@ pub(crate) fn store_changes(app: &AppHandle) {
         let shell = app.state::<Shell>();
         if *shell.refused.lock().unwrap() || *shell.offered.lock().unwrap() {
             // On a thread of its own: the reading waits, and Apple calls from one its own answers need.
-            std::thread::spawn(|| judged(app));
+            std::thread::spawn(|| licence_again(app));
         }
     });
 }

@@ -31,8 +31,8 @@ pub enum Licence {
 ///
 /// With `KITOKEY_LICENCE` naming a file, in a build for trying Kitokey only, the file's word
 /// stands in for it — `bought`, `trial`, `trial since <seconds>`, `not bought`, `inactive` or `none`,
-/// anything else not read; the lines after it stand in for the Mac's store (`purchases`) —: the window's end-to-end scenario holds the gate on Linux. A build made
-/// for release has no such reading.
+/// anything else not read; the lines after it stand in for the Mac's store (`purchases`) —: the window's end-to-end
+/// scenario holds the gate on Linux. A build made for release has no such reading.
 ///
 /// On Windows, the Store's own answer (`StoreContext.GetAppLicenseAsync`): a process Windows did
 /// not start from a package — the zip — is not from the Store, asked nothing; a package answers

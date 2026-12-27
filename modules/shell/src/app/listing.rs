@@ -264,10 +264,8 @@ pub(crate) async fn buy(app: AppHandle) -> Header {
         Ok(Err(error)) => tracing::warn!(detail = %error, "shell.purchase_failed"),
         Err(error) => tracing::warn!(detail = %error, "shell.purchase_failed"),
     }
-    let shell = app.state::<Shell>();
-    let licence = shell.licence(owner);
-    shell.refuses(&licence, &shell.settings().sessions);
-    header(shell)
+    licence_again(&app);
+    header(app.state::<Shell>())
 }
 
 /// The window the Store's dialogs belong to (D83): the full window, hidden or not, else the small

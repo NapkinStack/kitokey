@@ -88,9 +88,11 @@ enum Store {
     }
 
     /// Asked by « Restore » alone: Apple may ask for the account's password.
-    static func restore(within seconds: TimeInterval = restoring) async throws -> Owned {
-        try await answered(within: seconds) { try await AppStore.sync() }
-        return try await owned()
+    static func restore(within seconds: TimeInterval = restoring) async throws -> Bought {
+        do { try await answered(within: seconds) { try await AppStore.sync() } } catch StoreKitError.userCancelled {
+            return .cancelled
+        }
+        return .bought(try await owned())
     }
 
     private static func given(by one: Transaction) -> Owned {

@@ -39,7 +39,7 @@ fn the_stand_in_sells_in_a_build_for_the_tests_alone() {
     let trial = Licence::TrialSince(1_793_869_200);
     assert_eq!(purchases::buy(Product::Trial), Ok(Answer::Given(trial)));
     assert_eq!(licence::read(None), Ok(trial));
-    assert_eq!(purchases::restore(), Ok(Licence::Bought));
+    assert_eq!(purchases::restore(), Ok(Answer::Given(Licence::Bought)));
     assert_eq!(licence::read(None), Ok(Licence::Bought));
     // Waiting for an approval, then a store that does not answer: neither gives anything.
     fs::write(&file, "not bought\nprice unread\nunlock pending\ntrial unread\nrestore unread\n").unwrap();
@@ -50,7 +50,10 @@ fn the_stand_in_sells_in_a_build_for_the_tests_alone() {
     assert_eq!(licence::read(None), Ok(Licence::NotBought));
     // Nothing restored is an answer: this account bought nothing.
     fs::write(&file, "not bought\nprice 69,00 €\nrestore not bought\n").unwrap();
-    assert_eq!(purchases::restore(), Ok(Licence::NotBought));
+    assert_eq!(purchases::restore(), Ok(Answer::Given(Licence::NotBought)));
+    // Apple's sign-in closed by the person: no failure.
+    fs::write(&file, "not bought\nprice 69,00 €\nrestore cancelled\n").unwrap();
+    assert_eq!(purchases::restore(), Ok(Answer::Cancelled));
     // A stand-in without a price is another store's: nothing sold here.
     fs::write(&file, "trial\n").unwrap();
     assert!(!purchases::sells());

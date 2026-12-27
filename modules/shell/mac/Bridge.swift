@@ -37,6 +37,15 @@ private func code(_ owned: Owned, _ since: UnsafeMutablePointer<Int64>) -> Int32
     }
 }
 
+private func code(_ answer: Result<Bought, Error>, _ since: UnsafeMutablePointer<Int64>) -> Int32 {
+    switch answer {
+    case .success(.bought(let owned)): return code(owned, since)
+    case .success(.cancelled): return 3
+    case .success(.pending): return 4
+    case .failure(let error): return code(error)
+    }
+}
+
 private func code(_ read: Result<Owned, Error>, _ since: UnsafeMutablePointer<Int64>) -> Int32 {
     switch read {
     case .success(let owned): return code(owned, since)
@@ -56,12 +65,7 @@ public func kitokeyStoreRestore(_ since: UnsafeMutablePointer<Int64>) -> Int32 {
 
 @_cdecl("kitokey_store_buy")
 public func kitokeyStoreBuy(_ trial: Bool, _ since: UnsafeMutablePointer<Int64>) -> Int32 {
-    switch waited({ try await Store.buy(trial ? Store.trial : Store.unlock) }) {
-    case .success(.bought(let owned)): return code(owned, since)
-    case .success(.cancelled): return 3
-    case .success(.pending): return 4
-    case .failure(let error): return code(error)
-    }
+    code(waited { try await Store.buy(trial ? Store.trial : Store.unlock) }, since)
 }
 
 /// The unlock's price in UTF-8, its length answered.

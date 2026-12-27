@@ -61,7 +61,7 @@ pub fn buy(product: Product) -> Result<Answer, String> {
 }
 
 /// What the account bought before, asked of Apple again: only on the person's gesture, it may ask for a password.
-pub fn restore() -> Result<Licence, String> {
+pub fn restore() -> Result<Answer, String> {
     #[cfg(debug_assertions)]
     if let Some(file) = stand_in::file() {
         return stand_in::restore(&file);
@@ -137,8 +137,10 @@ mod apple {
         licence(kitokey_store_owned)
     }
 
-    pub fn restore() -> Result<Licence, String> {
-        licence(kitokey_store_restore)
+    pub fn restore() -> Result<Answer, String> {
+        let mut since = 0;
+        // SAFETY: as in `licence`.
+        answer(unsafe { kitokey_store_restore(&mut since) }, since)
     }
 
     pub fn buy(product: Product) -> Result<Answer, String> {
@@ -183,7 +185,7 @@ mod apple {
 
 #[cfg(not(target_os = "macos"))]
 mod apple {
-    use super::{Answer, Licence, Product};
+    use super::{Answer, Product};
 
     const NONE: &str = "nothing is sold here";
 
@@ -195,7 +197,7 @@ mod apple {
         Err(NONE.into())
     }
 
-    pub fn restore() -> Result<Licence, String> {
+    pub fn restore() -> Result<Answer, String> {
         Err(NONE.into())
     }
 
@@ -239,10 +241,16 @@ mod stand_in {
     }
 
     pub fn buy(file: &Path, product: Product) -> Result<Answer, String> {
-        let asked = match product {
-            Product::Trial => "trial",
-            Product::Unlock => "unlock",
-        };
+        answered(
+            file,
+            match product {
+                Product::Trial => "trial",
+                Product::Unlock => "unlock",
+            },
+        )
+    }
+
+    fn answered(file: &Path, asked: &str) -> Result<Answer, String> {
         match word(file, asked).unwrap_or_default().as_str() {
             "cancelled" => Ok(Answer::Cancelled),
             "pending" => Ok(Answer::Pending),
@@ -250,7 +258,7 @@ mod stand_in {
         }
     }
 
-    pub fn restore(file: &Path) -> Result<Licence, String> {
-        given(file, &word(file, "restore").unwrap_or_default())
+    pub fn restore(file: &Path) -> Result<Answer, String> {
+        answered(file, "restore")
     }
 }

@@ -454,7 +454,7 @@ fn minutes_fits(shell: &Shell, folder: &Path) -> MinutesFits {
     let files = listed.iter().map(|model| model.id.clone()).chain(llm::files(&models_folder()));
     MinutesFits {
         models: files.map(|file| (file.clone(), said(&file))).collect(),
-        instead: fit::instead(listed, context, registry::this_computer_memory().unwrap_or(u64::MAX)).map(|model| model.id.clone()),
+        instead: fit::instead(listed, context, llm::memory()).map(|model| model.id.clone()),
         processor: llm::last_ran_on(&minutes_ran_file()).as_deref() == Some(llm::PROCESSOR),
     }
 }

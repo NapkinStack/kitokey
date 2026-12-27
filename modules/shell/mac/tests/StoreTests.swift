@@ -56,7 +56,7 @@ final class StoreTests: XCTestCase {
         let read = try await owned { $0 == .unlock }
         XCTAssertEqual(read, .unlock)
         let restored = try await Store.restore()
-        XCTAssertEqual(restored, .unlock)
+        XCTAssertEqual(restored, .bought(.unlock))
         let unlock = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == Store.unlock })
         try session.refundTransaction(identifier: UInt(unlock.identifier))
         let left = try await owned { $0 != .unlock }
@@ -90,6 +90,12 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(bought, .cancelled)
         let owned = try await Store.owned()
         XCTAssertEqual(owned, .nothing)
+    }
+
+    func testARestoreThePersonClosedIsCancelled() async throws {
+        try await session.setSimulatedError(.generic(.userCancelled), forAPI: .appStoreSync)
+        let restored = try await Store.restore()
+        XCTAssertEqual(restored, .cancelled)
     }
 
     func testAPurchaseNotVerifiedIsUnreadAndNeverGiven() async throws {
