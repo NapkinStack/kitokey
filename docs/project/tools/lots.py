@@ -50,13 +50,38 @@ def rows(text):
     return table
 
 
-def diagram(doc, table):
+def waits(doc):
+    """What each lot waits for: its own `after`, then what its deliverables' impose, as `nstack plan` completes it."""
+    after = {d["id"]: d.get("after") or [] for d in doc["deliverables"]}
+    home, found = {d: lot["id"] for lot in doc["lots"] for d in lot["deliverables"]}, {}
+    for lot in doc["lots"]:
+        mine = found[lot["id"]] = list(lot.get("after", []))
+        ahead, seen = [a for d in lot["deliverables"] for a in after.get(d, [])], set()
+        while ahead:
+            if (one := ahead.pop(0)) in seen:
+                continue
+            seen.add(one)
+            if one not in home:  # in no lot, its own wait still holds
+                ahead += after.get(one, [])
+            elif home[one] not in [lot["id"], *mine]:
+                mine.append(home[one])
+    return found
+
+
+def number(path):
+    """The cycle's number, which its file's name opens with."""
+    return int(path.name.split("-")[0])
+
+
+def diagram(doc, table, cycle):
     modules = {d["id"]: d.get("module") for d in doc["deliverables"]}
-    before = {a for lot in doc["lots"] for a in lot.get("after", [])}
+    # Before C13, the lots' own `after` alone, as when those cycles were accepted.
+    after = waits(doc) if cycle >= C13_FROM else {lot["id"]: lot["after"] for lot in doc["lots"]}
+    before = {a for ahead in after.values() for a in ahead}
     nodes, arrows = [], []
     for lot in doc["lots"]:
         name = table.get(str(lot["id"]), ("", ""))[0]
-        if not lot.get("after"):
+        if not after[lot["id"]]:
             colour = ":::free"
         elif lot["id"] not in before:
             colour = ":::last"
@@ -65,7 +90,7 @@ def diagram(doc, table):
         else:
             colour = ""
         nodes.append(f'    L{lot["id"]}["{lot["id"]} · {name}<br/>{", ".join(lot["deliverables"])}"]{colour}')
-        arrows += [f"    L{a} --> L{lot['id']}" for a in lot.get("after", [])]
+        arrows += [f"    L{a} --> L{lot['id']}" for a in after[lot["id"]]]
     return "\n".join([
         "```mermaid",
         "flowchart LR",
@@ -126,6 +151,8 @@ def check(text, cycle):
         errors, read = shape(doc)
         if not read:
             return errors, notes
+    elif not lots:
+        return ["`lots:` is empty: write the lots, or remove the line when no deliverable has a module"], notes
     elif not readable(lots):
         return ["the lots cannot be read: C13 says why, in `nstack pr-check`"], notes
     ids = {str(lot["id"]) for lot in lots}
@@ -144,7 +171,7 @@ def check(text, cycle):
             else:
                 errors.append(f"lot {lot['id']} holds {size}, fewer than {FEWEST}, with no reason: group it, within "
                               f"{BUDGET}, or say why in {'its `alone`' if alone else 'the table, « Why this lot »'}")
-    if diagram(doc, table) not in text:
+    if diagram(doc, table, cycle) not in text:
         errors.append("the diagram is not the one the lots draw: lots.py --diagram <cycle file> prints it")
     return errors, notes
 
@@ -185,12 +212,13 @@ def main(args):
         print(f"FAIL [lot] {said}" if said else "Lot: nothing left behind, or its reason given.")
         return int(bool(said))
     if args[:1] == ["--diagram"]:
-        text = Path(args[1]).read_text(encoding="utf-8")
-        print(diagram(front(text), rows(text)), end="")
+        path = Path(args[1])
+        text = path.read_text(encoding="utf-8")
+        print(diagram(front(text), rows(text), number(path)), end="")
         return 0
     failed = False
     for path in sorted(Path(__file__).parents[1].joinpath("cycles").glob("[0-9]*.md")):
-        errors, notes = check(path.read_text(encoding="utf-8"), int(path.name.split("-")[0]))
+        errors, notes = check(path.read_text(encoding="utf-8"), number(path))
         for line in notes:
             print(f"{path.name}: {line}")
         for line in errors:

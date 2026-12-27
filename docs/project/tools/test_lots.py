@@ -29,7 +29,7 @@ def cycle(data="[{id: A, deliverables: [D1, D2, D3], after: []}, {id: B, deliver
             + "".join(f"  - {{id: D{n}, module: shell}}\n" for n in range(1, 5))
             + "---\n\n# Cycle\n\n")
     if diagram is None:
-        diagram = lots.diagram(lots.front(text), lots.rows(table)) if "lots:" in text else ""
+        diagram = lots.diagram(lots.front(text), lots.rows(table), 22) if "lots:" in text else ""
     return text + diagram + "\n" + table
 
 
@@ -79,7 +79,7 @@ class Check(unittest.TestCase):
         self.refused("the diagram is not the one", diagram="```mermaid\nflowchart LR\n```\n")
 
     def test_the_diagram_is_drawn_from_the_data(self):
-        drawn = lots.diagram(lots.front(cycle()), lots.rows(TABLE))
+        drawn = lots.diagram(lots.front(cycle()), lots.rows(TABLE), 22)
         self.assertIn('LA["A · First<br/>D1, D2, D3"]:::free', drawn)
         self.assertIn('LB["B · Second<br/>D4"]:::last', drawn)
         self.assertIn("LA --> LB", drawn)
@@ -141,8 +141,54 @@ class SinceC13(unittest.TestCase):
                          ([], ["lot A holds 2: The only two that share a run", "lot B holds 2: Small, and last"]))
 
     def test_after_is_optional_and_its_absence_is_drawn_as_waiting_for_nothing(self):
-        self.assertIn(":::free", lots.diagram(lots.front(cycle(data=self.GOOD)), lots.rows(TABLE)))
+        self.assertIn(":::free", lots.diagram(lots.front(cycle(data=self.GOOD)), lots.rows(TABLE), 22))
         self.assertEqual(self.check()[0], [])
+
+    def test_a_wait_only_the_deliverables_write_is_drawn_as_nstack_plan_says_it(self):
+        lot_b = '[{id: A, deliverables: [D1, D2, D3]}, {id: B, deliverables: [D4], alone: "Small, and last"}]'
+        written = cycle(data=lot_b)
+        for name, items in (("directly", "after: [D1]}"), ("through one in no lot", "after: [D5]}\n  - {id: D5, module: null, after: [D1]}")):
+            text = written.replace("{id: D4, module: shell}", "{id: D4, module: shell, " + items)
+            drawn = lots.diagram(lots.front(text), lots.rows(TABLE), 22)
+            self.assertEqual(drawn.count("LA --> LB"), 1, name)
+            self.assertIn('D4"]:::last', drawn, name)
+            self.assertTrue(any("the diagram is not" in e for e in lots.check(text, 22)[0]), name)
+        # A lot that another waits for is not the last, even where only a deliverable says so.
+        chain = cycle(data="[{id: A, deliverables: [D1]}, {id: B, deliverables: [D2, D3], after: [A]}, {id: C, deliverables: [D4]}]")
+        chain = chain.replace("{id: D4, module: shell}", "{id: D4, module: shell, after: [D3]}")
+        drawn = lots.diagram(lots.front(chain), lots.rows(TABLE), 22)
+        self.assertEqual(re.findall(r'L(\w)\[.*:::last', drawn), ["C"])
+        # Written twice, drawn once; a wait inside the lot is none.
+        text = cycle(data=self.GOOD).replace("{id: D4, module: shell}", "{id: D4, module: shell, after: [D1, D2]}")
+        text = text.replace("{id: D2, module: shell}", "{id: D2, module: shell, after: [D1]}")
+        self.assertEqual(lots.check(text, 22)[0], [])
+
+    def test_empty_lots_are_told_what_to_do_as_c13_says_nothing_of_them(self):
+        for data in ("", "[]"):
+            errors, _ = self.check(data=data, diagram="")
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("remove the line", errors[0])
+
+    def test_the_command_judges_a_file_by_the_number_in_its_name(self):
+        for name, code, word in (("22-next.md", 0, "lot B holds 1"), ("21-last.md", 1, "only id, deliverables and after")):
+            with tempfile.TemporaryDirectory() as folder:
+                tools, cycles = Path(folder, "tools"), Path(folder, "cycles")
+                tools.mkdir()
+                cycles.mkdir()
+                shutil.copy(lots.__file__, tools)
+                Path(cycles, name).write_text(cycle(data=self.GOOD), encoding="utf-8")
+                ran = subprocess.run([sys.executable, "-B", Path(tools, "lots.py")], env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+                                     capture_output=True, encoding="utf-8", timeout=60)
+                self.assertEqual(ran.returncode, code, ran.stderr)
+                self.assertIn(word, ran.stdout + ran.stderr)
+
+    def test_a_cycle_accepted_before_c13_keeps_the_diagram_of_its_lots_own_after(self):
+        path = next(Path(lots.__file__).parents[1].joinpath("cycles").glob("21-*.md"))
+        ran = subprocess.run([sys.executable, "-B", lots.__file__, "--diagram", path], env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+                             capture_output=True, encoding="utf-8", timeout=60)
+        text = path.read_text(encoding="utf-8")
+        self.assertIn(ran.stdout, text)
+        self.assertNotEqual(ran.stdout, lots.diagram(lots.front(text), lots.rows(text), 22))
 
     def test_a_deliverable_of_no_module_stays_out(self):
         text = cycle(data=self.GOOD).replace("  - {id: D4, ", "  - {id: D5, module: null}\n  - {id: D4, ")
@@ -153,7 +199,7 @@ class SinceC13(unittest.TestCase):
         self.assertTrue(any("the diagram is not" in e for e in self.check(diagram="```mermaid\n```\n")[0]))
 
     def test_lots_that_cannot_be_read_are_left_to_c13_and_never_a_crash(self):
-        for data in ("null", "some", "[A]", "[{id: A}]", "[{id: A, deliverables: D1}]", "[{id: A, deliverables: [[D1]]}]",
+        for data in ("some", "[A]", "[{id: A}]", "[{id: A, deliverables: D1}]", "[{id: A, deliverables: [[D1]]}]",
                      "[{id: A, deliverables: [D1], after: B}]", "[{deliverables: [D1]}]"):
             errors, _ = self.check(data=data, diagram="")
             self.assertEqual(len(errors), 1, (data, errors))
