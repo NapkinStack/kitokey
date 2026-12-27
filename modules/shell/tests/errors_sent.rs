@@ -37,21 +37,26 @@ struct Server {
 }
 
 fn server(status: u16) -> Server {
+    server_with(status, String::new(), || ())
+}
+
+/// One that gives `headers` too, and does `before` once a request is read, before it answers.
+fn server_with(status: u16, headers: String, before: impl Fn() + Send + Sync + 'static) -> Server {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = Address::of(&format!("http://{}/api/1/envelope/", listener.local_addr().unwrap())).unwrap();
     let received = Arc::new(Mutex::new(Vec::new()));
     let status = Arc::new(AtomicU16::new(status));
-    let (noted, answers) = (received.clone(), status.clone());
+    let (noted, answers, given) = (received.clone(), status.clone(), Arc::new((headers, before)));
     thread::spawn(move || {
         for stream in listener.incoming() {
-            let (noted, answers) = (noted.clone(), answers.clone());
-            thread::spawn(move || answer(stream.unwrap(), &noted, &answers));
+            let (noted, answers, given) = (noted.clone(), answers.clone(), given.clone());
+            thread::spawn(move || answer(stream.unwrap(), &noted, &answers, &given.0, &given.1));
         }
     });
     Server { address, received, status }
 }
 
-fn answer(stream: TcpStream, noted: &Mutex<Vec<String>>, status: &AtomicU16) {
+fn answer(stream: TcpStream, noted: &Mutex<Vec<String>>, status: &AtomicU16, headers: &str, before: &impl Fn()) {
     let mut reader = BufReader::new(stream.try_clone().unwrap());
     let (mut request, mut length) = (String::new(), 0);
     loop {
@@ -71,12 +76,13 @@ fn answer(stream: TcpStream, noted: &Mutex<Vec<String>>, status: &AtomicU16) {
     reader.read_exact(&mut body).unwrap();
     request += &String::from_utf8(body).unwrap();
     noted.lock().unwrap().push(request);
+    before();
     match status.load(Relaxed) {
         0 => thread::sleep(Duration::from_secs(30)),
         status => {
             let _ = write!(
                 &stream,
-                "HTTP/1.1 {status} Said\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}"
+                "HTTP/1.1 {status} Said\r\n{headers}Content-Length: 2\r\nConnection: close\r\n\r\n{{}}"
             );
         }
     }
@@ -584,6 +590,42 @@ fn an_error_seen_again_after_it_was_sent_leaves_again_with_its_count() {
 }
 
 #[test]
+fn an_error_seen_again_while_its_report_leaves_is_not_taken_for_sent() {
+    let folder = tempfile::tempdir().unwrap();
+    let reports = reports(folder.path(), &on(true));
+    reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+    let (again, first) = (reports.clone(), AtomicBool::new(true));
+    let server = server_with(200, String::new(), move || {
+        if first.swap(false, Relaxed) {
+            again.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+        }
+    });
+    let patient = Limits {
+        a_try: Duration::from_secs(4),
+        ..QUICK
+    };
+    let _sender = Sender::begin(server.address.clone(), reports.clone(), patient);
+    let counts: Vec<_> = server.waits_for(2).iter().map(|sent| read_back(&event(sent)).count).collect();
+    assert_eq!(counts, [1, 2]);
+    until(|| states(&reports) == [State::Sent]);
+}
+
+#[test]
+fn a_server_that_sends_elsewhere_is_not_followed_and_the_report_waits() {
+    for status in [301, 302, 303, 307, 308] {
+        let folder = tempfile::tempdir().unwrap();
+        let elsewhere = server(200);
+        let there = format!("Location: http://{}/\r\n", elsewhere.address.host());
+        let (server, reports) = (server_with(status, there, || ()), reports(folder.path(), &on(true)));
+        reports.add("kitokey", seen("src/a.rs:1"), None).unwrap();
+        let _sender = Sender::begin(server.address.clone(), reports.clone(), QUICK);
+        server.waits_for(2);
+        assert_eq!(elsewhere.received(), [""; 0], "{status}");
+        assert_eq!(states(&reports), [State::Waits], "{status}");
+    }
+}
+
+#[test]
 fn a_server_that_refuses_or_never_answers_is_given_up_then_asked_again_with_no_gesture() {
     for status in [500, 0] {
         let folder = tempfile::tempdir().unwrap();
@@ -849,6 +891,25 @@ fn a_day_has_its_most_across_starts_and_the_rest_waits() {
     a_while();
     assert_eq!(server.received().len(), 3);
     assert_eq!(states(&reports), [State::Sent, State::Sent, State::Sent, State::Waits]);
+}
+
+#[test]
+fn another_day_has_its_own_most() {
+    let folder = tempfile::tempdir().unwrap();
+    let (server, reports, file) = (server(200), reports(folder.path(), &on(true)), folder.path().join("tries.json"));
+    let limits = Limits { a_day: 1, ..QUICK };
+    let tries = || serde_json::from_str::<Value>(&fs::read_to_string(&file).unwrap()).unwrap();
+    for sent in 1..=2 {
+        reports.add("kitokey", seen(&format!("src/a.rs:{sent}")), None).unwrap();
+        let _sender = Sender::begin(server.address.clone(), reports.clone(), limits);
+        server.waits_for(sent);
+        until(|| states(&reports) == vec![State::Sent; sent]);
+        // The day's one try is taken: the next leaves only because the day it was counted in is over.
+        let mut spent = tries();
+        assert_eq!(spent["count"], 1);
+        spent["day"] = "2026-01-01".into();
+        fs::write(&file, spent.to_string()).unwrap();
+    }
 }
 
 #[test]

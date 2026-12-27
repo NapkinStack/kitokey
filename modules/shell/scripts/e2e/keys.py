@@ -710,8 +710,10 @@ def gestures_answer(now: dt.datetime) -> None:
               running(browser) and said(browser) == "Arrêter l’enregistrement", said(browser))
         time.sleep(0.6)
         browser.execute_script("document.getElementById('record').click()")
-        wait_for(browser, lambda b: not running(b), 10)
-        time.sleep(0.6)
+        # Stopped, the button waits on « Arrêt… » until the header is asked again, up to 1.5 s after the recording's end: pressed
+        # before, it is off, and gives no click (e2e 52002665907).
+        offered = lambda b: not running(b) and said(b) == "Enregistrer" and b.find_element(By.ID, "record").is_enabled()
+        wait_for(browser, offered, 10)
         # Held for longer than the header takes to be asked again (1.5 s): WebKit gives no click when the words under the
         # finger are written again meanwhile, were they the same.
         held = lambda: ActionChains(browser).move_to_element(browser.find_element(By.ID, "record")).click_and_hold().pause(1.7).release().perform()
@@ -720,8 +722,7 @@ def gestures_answer(now: dt.datetime) -> None:
         time.sleep(0.6)
         held()
         check("« Enregistrer » pressed while the header is read again: recording; « Arrêter » the same: stopped",
-              [started, wait_for(browser, lambda b: not running(b), 5)] == [True, True], started)
-        time.sleep(0.6)
+              [started, wait_for(browser, offered, 5)] == [True, True], (started, said(browser)))
         # A press that does nothing, as a start that failed: the button comes back as soon as it is answered.
         browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'record' ? Promise.resolve() : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
         browser.execute_script("document.getElementById('record').click()")

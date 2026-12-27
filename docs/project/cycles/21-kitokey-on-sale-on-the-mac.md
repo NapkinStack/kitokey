@@ -1,9 +1,9 @@
 ---
 goal: "Kitokey can be sold on the Mac App Store: its trial and its purchase work there; and what still costs a person something for nothing is gone: recordings left ten times too large, a refusal that says « try again later » when trying again changes nothing, a long meeting's tasks cut short, a small computer that is told nothing"
-status: proposed          # accepted on the day below; cycle 20's closure starts it (C5)
+status: accepted          # accepted on the day below; started by cycle 20's early closure, 2026-12-27 (C5)
 appetite_weeks: 2
-start: 2026-12-28         # becomes cycle 20's closure day
-end: 2027-01-11           # start + appetite: the circuit breaker
+start: 2026-12-27         # cycle 20's early closure
+end: 2027-01-10           # start + appetite: the circuit breaker
 accepted_on: 2026-12-26   # the decider accepted the content, the lots, two weeks and the order of the cuts, in their conversation with the coordinator; D258 added last the same day, on their word
 lots:  # the order planned; no person, state or size (docs/project/tools/lots.py checks it)
   - {id: A, deliverables: [D139, D279, D281, D282, D284], after: []}
@@ -68,7 +68,7 @@ deliverables:
     issues: ["#1155"]
     acceptance:
       - "Given the seven lock files of the six modules in Rust (`modules/transcription/voices` has its own), when a pull request changes one, and once a week, then `cargo-deny` reads its advisories and its licences; one with a known vulnerability, withdrawn, or under a licence not accepted fails the check; held by a case of each kind, seen red"
-      - "Given what the first run finds, when it ends, then each finding is corrected, or is an exception with its reason and the date it is read again; the accepted licences are written once, and the notices use the same list"
+      - "Given what the first run finds, when it ends, then each finding is corrected, or is an exception with its reason and the date it is read again; the accepted licences are written in one list of reference, the check and the notices accept the same ones, and a difference between them is refused"
   - id: D286
     title: "What stays on a Windows computer after Kitokey is removed is said truly, with how to delete it"
     module: install
@@ -106,9 +106,9 @@ deliverables:
     state: ready
     issues: ["#1437"]
     acceptance:
-      - "Given a transcript of any length, when its minutes are asked, then it is asked for in parts whose answer fits under the engine's limit, an answer cut is asked again in smaller parts, and putting the parts together loses no task and groups them by subject; held by the module's tests with the engine stood in, on the invented meeting of 370 lines where some 240 assign a task (`modules/summary/scripts/repro_minutes.py`), red on main today; one run by the recommended model of least memory gives whole minutes with a task from each tenth that assigns one, its counts and times an example, never a threshold (rule 4 of `docs/project/rules/always.md`)"
-      - "Given the ordinary meeting of the bench, when its minutes are written before and after, then no task, decision or time that was there is lost; read by the verifier, both texts kept"
-      - "Given these two cannot both be held, when that is measured, then the prompt stays as it is, the record says so with its figures, and #1437 is closed as a known limit, said in `docs/support.md`"
+      - "Given a transcript of any length, when its minutes are asked, then it is asked for in parts whose answer fits under the engine's limit, an answer cut is asked again in smaller parts, and putting the parts together loses no task and groups them by subject; held by the module's tests with the engine stood in, on the invented meeting of 370 lines where some 240 assign a task (`modules/summary/scripts/repro_minutes.py`), red on main today; one run by the recommended model of least memory gives whole minutes, and the record names each tenth that assigns a task and has none in them, its counts and times an example, never a threshold (rule 4 of `docs/project/rules/always.md`)"
+      - "Given the ordinary meeting of the bench, when its minutes are asked before and after, then the request sent is the same byte for byte, so that nothing in it can lose a task, a decision or a time; both requests kept and compared by the verifier"
+      - "Given a long meeting asked in parts, when its request is compared with an ordinary meeting's, then the ordinary one is unchanged, byte for byte, and the long one's is kept as D276 writes it: each task under keys of its own, its line written by the program (decided on 2026-12-26). The record gives what was measured on the invented meeting with the recommended model of least memory: before, a task from three tenths in ten in one run and no minutes in another; after, whole minutes and a task from nine tenths in ten in one run, an example and never a threshold (rule 4 of `docs/project/rules/always.md`). The limit left, a model may still leave a task out or give it a wrong time, is written in `modules/summary/README.md`, with nothing added to `docs/support.md`"
   - id: D277
     title: "The minutes use the same TLS provider as sending"
     module: summary
@@ -313,7 +313,7 @@ check refuses anything: up to four pull requests more (`capture`, `export`, `sen
 | D139 | the decider | in App Store Connect, *Business*: accept the Paid Apps agreement, and give the bank and tax details |
 | D139 | the decider | in App Store Connect → Kitokey → *In-App Purchases*: create the two products with the names and prices the pull request gives |
 | D139 | the decider | once a build is on TestFlight: start the trial, buy, then restore with a sandbox account, and say to the coordinator what was seen |
-| D270, D271, D272, D285, D286, the records of D249, D287 and D288, and D276 if its third criterion applies | the decider | approve their pull requests on the forge: `contracts/`, `capture`, `docs/` and `.github/` are theirs |
+| D270, D271, D272, D285, D286, and the records of D249, D287 and D288 | the decider | approve their pull requests on the forge: `contracts/`, `capture`, `docs/` and `.github/` are theirs |
 | D258 | the decider | look at the screenshots in the pull request and approve it: `docs/store/` is yours |
 | D287 | the decider | read the ranked list and say which enter a cycle |
 
@@ -333,8 +333,10 @@ sending off by default.
 
 ## Later
 
-- #1884 (a slow export ended at 60 s) and #1442 (a test of the shell), if their pull request is not merged when cycle 20
-  closes.
+- D140, deferred by cycle 20: its build is on TestFlight, and what is left is a tester's install and call (#1429, #426).
+- D266, deferred by cycle 20: the relay and its contract are merged; it waits for a server, its one setting and the decider's word
+  to publish the site (#1907).
+- In no plan: #1946, #1939, #1912; and the trials on real computers, #482, #449, #426 and #255.
 - What D287 ranks and the decider does not take at once; what D249 proposes.
 - The error reports' sending off by default, in a later version: wanted by the decider (2026-12-24), no date.
 - The verifiers' mutants played on the forge's machines rather than on the workstation.
@@ -345,7 +347,7 @@ sending off by default.
 
 **Not blocking:** none.
 
-**If 2027-01-11 comes with work left**, cut in this order, accepted by the decider on 2026-12-26: D284, D288, D280 with D277 and D274, D276,
+**If 2027-01-10 comes with work left**, cut in this order, accepted by the decider on 2026-12-26: D284, D288, D280 with D277 and D274, D276,
 then D279. D139 and D258 are not cut.
 
 ## Closure
