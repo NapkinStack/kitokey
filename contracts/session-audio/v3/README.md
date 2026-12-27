@@ -155,7 +155,9 @@ the same number of frames, and each sample decoded equal to the WAV's.
   program holds open may not be removed, and both stay.
 - **Both there**: a WAV left beside its whole FLAC — not removed, or killed between the rename and the
   removal — holds the same samples; either is the track, and `capture` may remove that WAV later. Until
-  then, the session weighs what it did.
+  then, the session weighs what it did. **One FLAC apart**: one that does not read back equal to the WAV beside
+  it — damaged since, or put there by something else: `capture` makes none. The WAV alone is then the track,
+  never removed for that FLAC; a reader whose WAV does not open would read the FLAC, and nothing tells it so.
 - **Killed at any point**, a session holds a whole WAV, a whole FLAC, or both: never neither.
 - **The same samples**: *Written once* holds — compressing changes the file a track is kept in, never a
   sample it holds. `clock.jsonl` places the FLAC's frames as it placed the WAV's.
