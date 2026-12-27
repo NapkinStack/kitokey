@@ -232,9 +232,10 @@ def about_read_whole(browser, short: str, name: str) -> None:
                                    for empty, got in read.values()), read)
     # From a wide window to a narrow one with nothing typed: the field follows its words.
     browser.set_window_size(1100, 900)
-    wide = wait_for(browser, lambda b: shown()["whole"], 3) and shown()["rows"]
+    # Fewer rows than at 420 px: until then the window is still drawn narrow, and its rows are not the wide ones.
+    wide = wait_for(browser, lambda b: shown()["whole"] and shown()["rows"] < read[420][1]["rows"], 3) and shown()["rows"]
     browser.set_window_size(420, 900)
-    narrow = wait_for(browser, lambda b: shown()["whole"] and shown()["rows"] > wide, 3)
+    narrow = wide and wait_for(browser, lambda b: shown()["whole"] and shown()["rows"] > wide, 3)
     check(f"{short}: the window made narrow, it is still read whole, nothing typed (#2011)", wide and narrow, [wide, shown()])
     browser.set_window_size(1100, 900)
     emptied()
