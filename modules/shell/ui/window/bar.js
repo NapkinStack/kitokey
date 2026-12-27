@@ -576,8 +576,7 @@ function showSmall(words) {
     const device = now.devices[0], listed = known.list.find((one) => one.name === device) ?? (known.chosen?.name === device ? known.chosen : null);
     const recorded = device ? fill(words.bar_microphone_recorded, listed?.description ?? words.microphone_default) : words.bar_microphone_next;
     if (micNext.textContent !== recorded) micNext.textContent = recorded;
-    const whole = Math.floor(now.seconds);
-    time.textContent = [Math.floor(whole / 3600), Math.floor((whole % 3600) / 60), whole % 60].map((n) => String(n).padStart(2, "0")).join(":");
+    time.textContent = elapsed(now.seconds);
     for (const [index, id] of ["level-me", "level-others"].entries()) paintLevel(document.getElementById(id), now.levels[index]);
     // Written when it changes alone: a tick that rewrites text under a click loses it in WebKitGTK.
     for (const [index, check] of checks.entries()) {

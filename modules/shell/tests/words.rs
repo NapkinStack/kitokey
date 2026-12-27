@@ -2387,9 +2387,9 @@ fn a_day_and_an_hour_are_said_as_the_window_says_them() {
     );
     for (time, fr, en) in [
         ("12:00", "12:00", "12:00 PM"),
-        ("09:42", "09:42", "09:42 AM"),
+        ("09:42", "09:42", "9:42 AM"),
         ("00:05", "00:05", "12:05 AM"),
-        ("17:31", "17:31", "05:31 PM"),
+        ("17:31", "17:31", "5:31 PM"),
     ] {
         let when = at("2026-11-13", time);
         assert_eq!(words::hour(when.time(), Language::French), fr);
