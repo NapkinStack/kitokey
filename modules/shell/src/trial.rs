@@ -98,11 +98,18 @@ impl Left {
     }
 }
 
+/// The days left at `now` of the 14 that began at `first`, both in seconds since 1970: a day begun is a day left. A clock
+/// earlier than the first day is that day itself.
+pub fn days_left(first: i64, now: i64) -> u32 {
+    const DAY: i64 = 86_400;
+    let past = now.saturating_sub(first).clamp(0, DAYS * DAY);
+    ((DAYS * DAY - past + DAY - 1) / DAY) as u32
+}
+
 /// What is left of the trial at `now`, in seconds since 1970. Before its first day — none kept yet
 /// —, the 14 days whole and the 10 meetings. None on a doubt — a day, a list of the meetings made
 /// here or a folder of meetings that cannot be read —: a count that may be wrong is never said.
 pub fn left(meetings: &Path, now: i64) -> Option<Left> {
-    const DAY: i64 = 86_400;
     if fs::symlink_metadata(meetings.join(DAY_FILE)).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
         return Some(Left {
             days: DAYS as u32,
@@ -110,9 +117,6 @@ pub fn left(meetings: &Path, now: i64) -> Option<Left> {
         });
     }
     let first = day(meetings)?;
-    // A clock earlier than the day is the day itself.
-    let past = now.saturating_sub(first).clamp(0, DAYS * DAY);
-    let days = (DAYS * DAY - past + DAY - 1) / DAY;
     let made: HashSet<String> = match fs::read_to_string(meetings.join(MADE_FILE)) {
         Ok(made) => made.lines().map(str::to_owned).collect(),
         // Not there: no meeting was made here.
@@ -133,7 +137,7 @@ pub fn left(meetings: &Path, now: i64) -> Option<Left> {
         })
         .count();
     Some(Left {
-        days: days as u32,
+        days: days_left(first, now),
         meetings: MEETINGS.saturating_sub(counted) as u32,
     })
 }

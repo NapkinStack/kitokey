@@ -91,6 +91,9 @@ function paintState(said, shown, of) {
   // Being made, waiting, or failed with Try again: not offered a second time. Stopped, it is.
   const offered = document.getElementById(of.offer);
   if (offered) offered.hidden = shown !== null && shown.kind !== "stopped";
+  // Nor what fits in its place (D279): what is said of this computer stays while it writes.
+  const fits = said.parentElement?.querySelector("#page-minutes-fit button");
+  if (fits) fits.hidden = fits.textContent === "" || (shown !== null && shown.kind !== "stopped");
   // The engine offered: no model to choose on the page until it is here (#1461).
   const withLine = said.parentElement?.querySelector(".make-with");
   if (withLine) withLine.hidden = !!shown?.llm;
