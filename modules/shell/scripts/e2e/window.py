@@ -238,6 +238,19 @@ def tray_click(words: str) -> bool:
                            str(number), "clicked", "s", "", "0"], capture_output=True).returncode == 0
 
 
+RECORD_PRESSED = [0.0]
+
+
+def record_pressed(act) -> object:
+    """`act` presses « Démarrer » or « Arrêter », from the window or from the tray, once 0.6 s have passed since the last such
+    press: within 500 ms Kitokey takes it for that one's double click and drops it (D68, `toggle_recording`)."""
+    time.sleep(max(0, RECORD_PRESSED[0] + 0.6 - time.monotonic()))
+    try:
+        return act()
+    finally:
+        RECORD_PRESSED[0] = time.monotonic()
+
+
 class Window:
     """Kitokey with its window, for as long as the `with` lasts."""
 

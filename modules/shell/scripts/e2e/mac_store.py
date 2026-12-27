@@ -3,7 +3,6 @@ from __future__ import annotations
 import datetime as dt
 import os
 import threading
-import time
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -11,7 +10,7 @@ from e2e.look import axe_themed, shot_themed
 from e2e.page import press
 from e2e.report import check
 from e2e.standins import WORK
-from e2e.window import Window, playable, session, tray_click, wait_for
+from e2e.window import Window, playable, record_pressed, session, tray_click, wait_for
 
 PRICE = "69,00\u00a0€"
 SAID = "return [...document.querySelectorAll('#offer > h1, #offer > .says')].filter((e) => e.checkVisibility()).map((e) => e.textContent)"
@@ -58,11 +57,9 @@ def store_sold(now: dt.datetime) -> None:
 
     def records(browser) -> bool:
         asked.unlink(missing_ok=True)
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         live = wait_for(browser, lambda b: "live" in b.find_element(By.ID, "record").get_attribute("class") and asked.exists(), 5)
-        # A second press within half a second is the same one (D68).
-        wait_for(browser, lambda b: False, 1)
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         return live and wait_for(browser, lambda b: "live" not in b.find_element(By.ID, "record").get_attribute("class"), 5)
 
     def shots(browser, name: str) -> None:
@@ -118,7 +115,7 @@ def store_sold(now: dt.datetime) -> None:
         check("« Plus tard » while Apple is asked: the window, a meeting opens",
               left and wait_for(browser, lambda b: b.find_element(By.ID, "meeting").is_displayed(), 10))
         browser.execute_script("location.hash = '#/'; answered()")
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         wait_for(browser, lambda b: PRICE in (text(b, "offer-price") or ""), 5)
         freed = browser.execute_script(BUTTONS)
         check("Apple answered since: the page back at the next recording, each button to press",
@@ -133,38 +130,33 @@ def store_sold(now: dt.datetime) -> None:
               and wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#groups .session"), 5))
         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
         check("a meeting still opens", wait_for(browser, lambda b: b.find_element(By.ID, "meeting").is_displayed(), 10))
-        # A press less than half a second after the last one is that one's double click (D68).
-        time.sleep(0.5)
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         check("a recording asked for from the window: nothing recorded, the page back", offered(browser) and not asked.exists(), asked.exists())
         press(browser, "offer-later")
         # Read once the page is gone, it hides the sidebar; for longer than the header takes to be asked again.
         check("« Plus tard » again: the sidebar never says the trial has ended", gone(browser)
               and not wait_for(browser, lambda b: text(b, "refused") is not None, 2), text(browser, "refused"))
-        check("from the tray: nothing recorded, the page back", tray_click("Démarrer") and offered(browser) and not asked.exists(), asked.exists())
+        check("from the tray: nothing recorded, the page back", record_pressed(lambda: tray_click("Démarrer")) and offered(browser) and not asked.exists(), asked.exists())
         store("not bought", trial=begun)
         press(browser, "offer-start")
         check("the trial started: the page gone, the next recording records, without a restart", gone(browser) and records(browser))
         # The trial's end reached while it records: judged at the next start alone, never cut.
         asked.unlink(missing_ok=True)
-        wait_for(browser, lambda b: False, 1)
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         live = lambda b: "live" in b.find_element(By.ID, "record").get_attribute("class")  # noqa: E731
         began = wait_for(browser, lambda b: live(b) and asked.exists(), 5)
         store(over)
         cut = wait_for(browser, lambda b: not live(b), 4)
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         ended = wait_for(browser, lambda b: not live(b), 5)
-        wait_for(browser, lambda b: False, 1)
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         refused = wait_for(browser, lambda b: text(b, "refused") is not None, 5)
         check("the trial over during a recording: it goes on until stopped, the next one alone is refused",
               began and not cut and ended and refused, [began, cut, ended, refused])
         store(begun)
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         wait_for(browser, live, 5)
-        wait_for(browser, lambda b: False, 1)
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         wait_for(browser, lambda b: not live(b), 5)
         browser.execute_script("location.hash = '#/settings/general'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "trial-left"), 10)
@@ -202,7 +194,7 @@ def store_sold(now: dt.datetime) -> None:
     with opened("fr_FR.UTF-8") as browser:
         check("the trial over: the window opens on the meetings, never on a trial already had", gone(browser))
         asked.unlink(missing_ok=True)
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         wait_for(browser, lambda b: text(b, "buy"), 5)
         got = [text(browser, one) for one in ("buy", "restore", "store-said")]
         check("a recording asked for: nothing recorded, « Acheter Kitokey » and « Restaurer les achats »",
@@ -255,7 +247,7 @@ def store_sold(now: dt.datetime) -> None:
     store(over)
     with opened("en_GB.UTF-8") as browser:
         gone(browser)
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         wait_for(browser, lambda b: text(b, "buy"), 5)
         got = [text(browser, one) for one in ("buy", "restore")]
         check("in English: the trial over, « Buy Kitokey » and « Restore Purchases »", got == ["Buy Kitokey", "Restore Purchases"], got)
