@@ -108,6 +108,10 @@ def trial_over(now: dt.datetime) -> None:
               wait_for(browser, lambda b: logged("shell.purchase_asked") == purchases + 1, 5) and browser.find_element(By.ID, "refused").is_displayed())
         check("the purchase answered, « Acheter Kitokey » is enabled again",
               wait_for(browser, lambda b: not b.find_element(By.ID, "buy").get_property("disabled"), 5))
+        ActionChains(browser).move_to_element(browser.find_element(By.ID, "buy")).click_and_hold().pause(1.7).release().perform()
+        check("« Acheter Kitokey » pressed while the header is read again: the purchase asked",
+              wait_for(browser, lambda b: logged("shell.purchase_asked") == purchases + 2, 5), logged("shell.purchase_asked") - purchases)
+        wait_for(browser, lambda b: not b.find_element(By.ID, "buy").get_property("disabled"), 5)
         # From the small window: it has no room to say why; the full window comes in its place and says it.
         main = browser.current_window_handle
         press(browser, "small-link")

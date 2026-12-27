@@ -72,6 +72,8 @@ pub(crate) struct Opened {
     /// How fast it is played, and the speeds offered (D257).
     speed: f64,
     speeds: [f64; 3],
+    /// A wrong result can be told: Kitokey has an address (D269).
+    problem_told: bool,
 }
 
 pub(crate) fn versions(folder: &Path, sections: [&str; 3]) -> Versions {
@@ -254,6 +256,7 @@ fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
         title_kept: named::kept(&titles_file(), &folder),
         speed: shell.settings().speed,
         speeds: settings::SPEEDS,
+        problem_told: errors::sending::Address::built().is_some(),
     })
 }
 
