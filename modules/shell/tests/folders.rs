@@ -1,6 +1,6 @@
 //! A folder chosen, kept open to the Mac's sandboxed app at its next starts (#1758).
 
-use std::fs;
+use std::{fs, path::Path};
 
 use kitokey_shell::folders;
 
@@ -37,6 +37,41 @@ fn an_exported_file_is_shown_selected_on_the_mac_and_by_its_folder_elsewhere() {
     fs::remove_file(&file).unwrap();
     assert!(folders::shown(&file, false).is_some());
     assert_eq!(folders::shown(&place.path().join("gone").join("summary.md"), false), None);
+}
+
+/// The Mac's sandbox gives the app a home of its own, which the Finder does not call the home (#2011).
+#[test]
+fn a_folder_is_said_from_the_persons_home_the_sandboxs_own_told_apart() {
+    let said = |folder: &str, home: &str| folders::said(Path::new(folder), Some(Path::new(home)));
+    let boxed = "/Users/ada/Library/Containers/com.napkinstack.Kitokey/Data";
+    assert_eq!(
+        said(&format!("{boxed}/Documents/Kitokey"), boxed),
+        "~/Library/Containers/com.napkinstack.Kitokey/Data/Documents/Kitokey"
+    );
+    assert_eq!(
+        said("/Users/ada/Meetings", boxed),
+        "~/Meetings",
+        "one chosen in the person's own home"
+    );
+    assert_eq!(said("/Volumes/Disk/Meetings", boxed), "/Volumes/Disk/Meetings");
+    // Elsewhere, as before.
+    assert_eq!(said("/home/ada/Documents/Kitokey", "/home/ada"), "~/Documents/Kitokey");
+    assert_eq!(said("/home/ada", "/home/ada"), "~");
+    assert_eq!(said("/srv/meetings", "/home/ada"), "/srv/meetings");
+    assert_eq!(folders::said(Path::new("/srv/meetings"), None), "/srv/meetings");
+}
+
+/// Read from the source: the Mac's sandbox refuses the Finder's way, the crate's default, and no test runs in it
+/// (measured on macOS 26.7.3, #2011).
+#[test]
+fn everything_goes_to_the_trash_by_the_one_way_the_macs_sandbox_lets_through() {
+    let source: String = shell_sources::shell();
+    for direct in ["trash::delete", "TrashContext"] {
+        assert!(!source.contains(direct), "{direct}: not through folders::to_trash");
+    }
+    assert_eq!(source.matches("folders::to_trash(").count(), 4);
+    let one = include_str!("../src/folders.rs");
+    assert!(one.contains("set_delete_method(DeleteMethod::NsFileManager)"));
 }
 
 #[test]

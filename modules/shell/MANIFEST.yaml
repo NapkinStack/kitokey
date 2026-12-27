@@ -130,7 +130,7 @@ dependencies:
     purpose: Moves the audio kept longer than the settings say to the system's trash, never deleting it
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: >
-      One call, trash::delete_all, in src/main.rs; gio trash and the systems' own trash
+      One function, to_trash, in src/folders.rs; gio trash and the systems' own trash
       interfaces replace it.
   - name: http
     purpose: Reads a provider's address as kitokey-summary does, to tell one of this machine

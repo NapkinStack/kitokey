@@ -424,9 +424,9 @@ pub(crate) fn previous_forgotten(shell: State<'_, Shell>, name: String, step: St
         }
         versions::Step::Minutes => None,
     };
-    trash::delete(&kept).map_err(|error| shell.told(Failure::MeetingFile, error))?;
+    folders::to_trash(&[kept]).map_err(|error| shell.told(Failure::MeetingFile, error))?;
     if let Some(summary) = &paired {
-        trash::delete(summary).map_err(|error| shell.told(Failure::MeetingFile, error))?;
+        folders::to_trash(std::slice::from_ref(summary)).map_err(|error| shell.told(Failure::MeetingFile, error))?;
     }
     tracing::info!(?step, paired = paired.is_some(), "shell.previous_forgotten");
     Ok(())
