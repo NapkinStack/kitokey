@@ -172,8 +172,8 @@ def split(body, plan, lots):
     if unread := (plan["holds"] or {}).get("unread"):
         return f"what is delivered could not be read ({unread}): run this check again."
     return (f"this pull request leaves behind deliverables of its own lot — {'; '.join(left)}.\n"
-            "Action: add them here, each with its `Deliverable:` line; or say why they come apart, in one line of the "
-            "description: `Lot split: <reason>`.")
+            f"Action: add them here, each with its `Deliverable:` line, within {BUDGET}; or say why they come "
+            "apart, in one line of the description: `Lot split: <reason>`.")
 
 
 def main(args):

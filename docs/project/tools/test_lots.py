@@ -187,7 +187,7 @@ class Split(unittest.TestCase):
 
     def test_a_deliverable_alone_names_those_it_leaves_and_what_to_do(self):
         said = self.said("D283")
-        for word in ("D278, D280", "lot C", "shell", "Lot split:"):
+        for word in ("D278, D280", "lot C", "shell", "Lot split:", lots.BUDGET):
             self.assertIn(word, said)
         self.assertNotIn("D272", said)
         self.assertIn("D286", self.said("D285"))
