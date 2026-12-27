@@ -10,8 +10,10 @@ from e2e.standins import WORK
 from e2e.window import Window, stop_from_small, tray_click, wait_for
 
 SETTINGS = 'after = "nothing"\nreminder = false\n'
-# The page told neither that it has the focus nor that it is shown: a system that says none of it, as #1955's may.
-UNTOLD = ("window.addEventListener('focus', (event) => { if (event.target === window) event.stopImmediatePropagation(); }, true);"
+# The page told neither that it has the focus nor that it is shown: a system that says none of it, as #1955's may. Its
+# timers stopped too: the page of the meeting recorded, when it is the one open, sees the end by itself, even hidden.
+UNTOLD = ("clearInterval(pageLive); window.setInterval = () => 0;"
+          " window.addEventListener('focus', (event) => { if (event.target === window) event.stopImmediatePropagation(); }, true);"
           " Object.defineProperty(document, 'hidden', { get: () => true });")
 UNFOCUSED = "window.addEventListener('focus', (event) => { if (event.target === window) event.stopImmediatePropagation(); }, true);"
 SAID = ("return { live: document.getElementById('record').classList.contains('live'), said: document.getElementById('record-said').textContent,"
