@@ -1,10 +1,14 @@
-"""The end-to-end scenario of the last error report, in Settings, « Privacy » (D261; the drawings 22 and 23 of D247)."""
+"""The end-to-end scenarios of the error reports: the last one, in Settings, « Privacy » (D261; the drawings 22 and 23 of
+D247), and what is reported of the page (D268)."""
 from __future__ import annotations
 import contextlib
 import datetime as dt
 import json
 import os
+import re
 import signal
+import time
+from pathlib import Path
 from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
@@ -13,7 +17,7 @@ from e2e.look import axe_themed, drawn_ring, shot_themed, themed
 from e2e.page import dialog_rounded, press
 from e2e.report import check
 from e2e.standins import WORK
-from e2e.window import Window, instances, session, wait_for
+from e2e.window import HTTPError, Window, descendants, instances, session, wait_for
 
 
 # Two errors, the last seen at the end, with every field a report may hold; its time in universal time, the window's too here.
@@ -51,6 +55,14 @@ ROW = (PLAIN + " const card = document.getElementById('report-settings'); return
        " plain([...card.querySelectorAll('.said > span')].map((one) => one.textContent).join(' ')),"
        " [...card.querySelectorAll('button')].map((one) => one.textContent)]")
 STATUS = PLAIN + " const said = document.getElementById('report-said'); return said && [plain(said.textContent), said.dataset.state ?? null, said.getAttribute('role')]"
+
+
+def named(pid: int) -> str:
+    """A process's name, as the system cuts it; none once it is gone."""
+    try:
+        return Path(f"/proc/{pid}/comm").read_text().strip()
+    except OSError:
+        return ""
 
 
 def privacy(browser) -> list:
@@ -167,3 +179,74 @@ def last_report_read(now: dt.datetime) -> None:
     with opened("fr_FR.UTF-8", "last-report-faulted") as browser:
         privacy(browser)
         check("closed after that, then started again: no error more (D261)", errors() == fault, errors())
+
+
+def page_lost_drawn_again(now: dt.datetime) -> None:
+    """ER. D268: an error the page throws, then a promise it leaves refused, make reports of the file and the line, never
+    the sentence. A window that answers no more is said frozen, once, and nothing is stopped. The page's process lost, the report says the engine and the reason the system gives, and the page is
+    drawn again without a gesture; Settings then shows that report."""
+    print("ER. An error of the page's, then its process lost: reported, never its sentence, and the page drawn again (D268)")
+    meetings, state = WORK / "page-lost", WORK / "page-lost-state"
+    session(meetings / "2026-10-28_09-00", now - dt.timedelta(days=1), 10, {"local.wav": 1000})
+    file = state / "kitokey" / "reports" / "reports.json"
+    kept = lambda: json.loads(file.read_text()) if file.exists() else []
+    said = lambda: [[one["program"], one["code"], one.get("ended"), one.get("place"), one["count"]] for one in kept()]
+    pages = lambda: [pid for kitokey in instances() for pid in descendants(kitokey) if named(pid) == "WebKitWebProces"]
+
+    def opened() -> Window:
+        return Window(meetings, "fr_FR.UTF-8", "reminder = false\n", env={"XDG_STATE_HOME": str(state), "TZ": "UTC"})
+
+    try:
+        with opened() as browser:
+            # Thrown by the page's own code: a function of its own, given what it cannot read.
+            browser.execute_script("setTimeout(() => reportParts(null, {locale: 'fr'}))")
+            wait_for(None, lambda _: len(said()) == 1, 10)
+            thrown = said()
+            check("an error of the page's is one report: its file and its line (D268)",
+                  len(thrown) == 1 and thrown[0][:3] == ["kitokey", "page.failed", "TypeError"]
+                  and re.fullmatch(r"reports\.js:\d+", thrown[0][3] or "") is not None, thrown)
+            # Refused in the page's own code, which nobody waits for.
+            browser.execute_script("setTimeout(() => { Promise.resolve(null).then(weekOf); })")
+            wait_for(None, lambda _: len(said()) == 2, 10)
+            refused = said()[1:]
+            check("a promise refused is one too: its file and its line (D268)",
+                  len(refused) == 1 and refused[0][:3] == ["kitokey", "page.failed", "TypeError"]
+                  and re.fullmatch(r"page\.js:\d+", refused[0][3] or "") is not None, refused)
+            browser.execute_script("setTimeout(() => Promise.reject(new RangeError('Réunion avec Paul-Scenario')))")
+            wait_for(None, lambda _: len(said()) == 3, 10)
+            check("a sentence an error carries is never kept (D268)",
+                  [one[1:3] for one in said()][2:] == [["page.failed", "RangeError"]] and "Paul" not in file.read_text(), said())
+            frozen = lambda: [one for one in said() if one[1] == "window.frozen"]
+            before, held = pages(), time.monotonic()
+            try:
+                for pid in before:
+                    os.kill(pid, signal.SIGSTOP)
+                # A minute with no answer (`ANSWERS`), looked at every ten seconds.
+                wait_for(None, lambda _: frozen(), 100)
+                held = time.monotonic() - held
+                once = frozen()
+            finally:
+                for pid in before:
+                    with contextlib.suppress(ProcessLookupError):
+                        os.kill(pid, signal.SIGCONT)
+            check("a window that answers no more: one report, after its minute and not before (D268)",
+                  before != [] and once == [["kitokey", "window.frozen", None, None, 1]] and held >= 60, [before, held, said()])
+            time.sleep(12)  # one more question, answered
+            check("nothing is stopped for it: the same page answers again, and nothing more is said (D268)",
+                  pages() == before and browser.execute_script("return document.readyState") == "complete" and frozen() == once,
+                  [before, pages(), said()])
+            for pid in before:
+                os.kill(pid, signal.SIGKILL)  # as the system does when memory runs out; the engine may catch a SIGSEGV sent
+            drawn = wait_for(None, lambda _: pages() and not set(pages()) & set(before), 20)
+            lost = [one for one in said() if one[1] == "page.lost"]
+            check("the page's process lost: one report, the engine and the system's reason, and the page is drawn again (D268)",
+                  before != [] and bool(drawn) and lost == [["kitokey", "page.lost", "webkitgtk crashed", None, 1]], [before, pages(), said()])
+            check("Kitokey itself goes on (D268)", instances() != [], instances())
+    except (WebDriverException, HTTPError) as error:
+        # The driver's session is the lost page's: what it says after is no answer of Kitokey's.
+        print(f"    (the driver, its page lost: {type(error).__name__})")
+    with opened() as browser:
+        row = privacy(browser)
+        check("started again, Settings show the last of them, and nothing more was kept (D268)",
+              bool(row) and row[2] == [SAID["fr"]["see"]] and [one[1] for one in said()] == ["page.failed"] * 3 + ["window.frozen", "page.lost"],
+              [row, said()])

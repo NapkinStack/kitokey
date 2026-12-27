@@ -31,6 +31,9 @@ pub struct Window {
     /// D121, an export written, said once under the bar. Shows: a meeting's page, under its bar of actions. When: the
     /// file is written. At most: one line. Placeholders: {} the file's name, never its folder.
     pub export_done: &'static str,
+    /// An export being written (#1884), a calendar file included. Shows: a meeting's page, under its bar of actions, and
+    /// « Agenda »'s panel. When: until the file is written or refused. At most: about 24 characters. Placeholders: none.
+    pub export_making: &'static str,
     /// PDR-0007, amended 2026-11-24: how a confidential meeting is shared, a send asked again, an export kept here.
     /// Shows: a meeting's page, atop « Partager »'s menu, and its description for a screen reader. When: the meeting
     /// is confidential. At most: two short lines. Placeholders: none.
@@ -136,6 +139,27 @@ pub struct Window {
     /// Shows: in the place of `voices_off`, « Fermer » alone under it. When: only the user speaks. At most: two lines.
     /// Placeholders: none.
     pub voices_alone: &'static str,
+    /// D256. Shows: a meeting's page, the button on its date's line. When: the person named it, or nothing does, and a summary
+    /// is there or can be written. At most: 24 characters. Placeholders: none.
+    pub title_propose: &'static str,
+    /// Shows: in its place, an icon's name. When: the summary's title took the person's place. At most: 30 characters.
+    /// Placeholders: none.
+    pub title_back: &'static str,
+    /// Shows: the toast, `undo` beside it. When: `title_propose` was pressed. At most: one line. Placeholders: none.
+    pub title_proposed: &'static str,
+    /// Shows: in the place of `title_propose`, held. When: the summary is being written. At most: 40 characters.
+    /// Placeholders: none.
+    pub title_soon: &'static str,
+    /// Shows: a question, its heading then what it says; its answers `send_cancel` and `make_minutes`. When:
+    /// `title_propose` is pressed and there is no summary. At most: one line, then two. Placeholders: none.
+    pub title_none: [&'static str; 2],
+    /// Shows: the page's banner. When: the title could not be changed. At most: no limit. Placeholders: {} why.
+    pub title_unsaved: &'static str,
+    /// D257. Shows: nowhere; the name of the player's three speeds, for a screen reader. When: a meeting plays. At most: no
+    /// limit. Placeholders: none.
+    pub speed: &'static str,
+    /// Shows: one of them. When: with them. At most: 5 characters. Placeholders: {} how many times as fast.
+    pub speed_times: &'static str,
     /// D255, the names proposed for the voices of the call. Shows: a meeting's page, in the place of `voices_asked`, over a row a
     /// voice. When: a name was read. At most: one line. Placeholders: none.
     pub names_title: &'static str,
@@ -366,6 +390,7 @@ pub fn window(language: Language) -> Window {
             export_pdf: "Export to PDF",
             export_md: "Export to Markdown",
             export_done: "Exported: “{}”.",
+            export_making: "Exporting…",
             share_confidential: "Confidential: a send asks you first, an export stays on this computer.",
             meeting_redo: "Redo…",
             meeting_tabs: "The meeting’s summary and transcript",
@@ -404,6 +429,17 @@ pub fn window(language: Language) -> Window {
             voices_off_do: "Open Settings",
             voices_old: "This transcript comes from an older version of Kitokey. Write it again first, the voices will follow.",
             voices_alone: "Nobody but you speaks in this meeting.",
+            title_propose: "Suggest a title",
+            title_back: "Bring your title back",
+            title_proposed: "Title suggested by Kitokey.",
+            title_soon: "A title comes with the summary",
+            title_none: [
+                "No title to suggest yet",
+                "Kitokey takes the title from the summary, and this meeting has none yet.",
+            ],
+            title_unsaved: "Title not saved, yours is kept: {}",
+            speed: "Playback speed",
+            speed_times: "{}×",
             names_title: "Who was talking to you?",
             names_hint: "First names heard in the meeting. Nothing is written until you agree.",
             names_searching: "Kitokey is looking for their names in the transcript.",
@@ -497,6 +533,7 @@ pub fn window(language: Language) -> Window {
             export_pdf: "Exporter en PDF",
             export_md: "Exporter en Markdown",
             export_done: "Exporté\u{a0}: «\u{a0}{}\u{a0}».",
+            export_making: "Export en cours…",
             share_confidential: "Confidentielle\u{a0}: un envoi vous est redemandé, un export reste sur cet ordinateur.",
             meeting_redo: "Refaire…",
             meeting_tabs: "Compte rendu et transcription de la réunion",
@@ -535,6 +572,17 @@ pub fn window(language: Language) -> Window {
             voices_off_do: "Ouvrir les Réglages",
             voices_old: "Cette transcription vient d’une ancienne version de Kitokey. Refaites-la d’abord, les voix suivront.",
             voices_alone: "Personne d’autre que vous ne parle dans cette réunion.",
+            title_propose: "Proposer un titre",
+            title_back: "Reprendre votre titre",
+            title_proposed: "Titre proposé par Kitokey.",
+            title_soon: "Titre à venir avec le compte rendu",
+            title_none: [
+                "Pas encore de titre à proposer",
+                "Kitokey tire le titre du compte rendu, et cette réunion n’en a pas encore.",
+            ],
+            title_unsaved: "Titre non enregistré, le vôtre est gardé\u{a0}: {}",
+            speed: "Vitesse de lecture",
+            speed_times: "{}×",
             names_title: "Qui vous parlait\u{202f}?",
             names_hint: "Des prénoms entendus dans la réunion. Rien n’est écrit sans votre accord.",
             names_searching: "Kitokey cherche leurs prénoms dans la transcription.",
