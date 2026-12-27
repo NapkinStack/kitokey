@@ -1,5 +1,7 @@
 //! The meetings' list, its search, the window's header, and buying Kitokey from the Store.
 
+use std::sync::atomic::Ordering::Relaxed;
+
 use crate::*;
 
 /// What the window shows: its words, the folder it reads, and the sessions in it.
@@ -17,6 +19,8 @@ pub(crate) struct Listing {
     /// Whether a recording runs, and the shortcut's keys as the desktop granted them: the header's.
     recording: bool,
     stopping: bool,
+    /// How many recordings had ended when the folder was read (#1955).
+    ended: u32,
     shortcut: Option<String>,
     /// The sidebar folded, as the user left it (D61).
     folded: bool,
@@ -112,6 +116,8 @@ pub(crate) async fn listed(app: AppHandle) -> Result<Listing, Told> {
             let _saving = shell.saving.lock().unwrap();
             shell.reread().is_err()
         };
+        // Before the folder is read: a recording ended meanwhile has the window read the list again (#1955).
+        let ended = shell.ended.load(Relaxed);
         let recorded = shell.recorded.lock().unwrap().clone();
         let sessions = sessions::list(&shell.settings().sessions, recorded.as_deref());
         let mut kept = shell.shapes.lock().unwrap();
@@ -148,6 +154,7 @@ pub(crate) async fn listed(app: AppHandle) -> Result<Listing, Told> {
             shapes,
             recording: shell.recording_on(),
             stopping: *shell.stopping.lock().unwrap(),
+            ended,
             shortcut: shell.shortcut.lock().unwrap().clone(),
             folded: shell.settings().folded,
             single_keys: shell.settings().single_keys,
@@ -175,6 +182,8 @@ pub(crate) struct Header {
     recording: bool,
     /// Told to stop and not ended yet: the gesture waits (D68).
     stopping: bool,
+    /// As the list's: another number there, and the list shown is late (#1955).
+    ended: u32,
     shortcut: Option<String>,
     /// The last start refused, the trial over (D83).
     refused: bool,
@@ -206,6 +215,7 @@ pub(crate) fn header(shell: State<'_, Shell>) -> Header {
     Header {
         recording: shell.recording_on(),
         stopping: *shell.stopping.lock().unwrap(),
+        ended: shell.ended.load(Relaxed),
         shortcut: shell.shortcut.lock().unwrap().clone(),
         refused: *shell.refused.lock().unwrap(),
         offered: *shell.offered.lock().unwrap(),
