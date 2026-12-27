@@ -423,11 +423,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
 
 /// A folder as people write it: from their home, with a tilde.
 pub(crate) fn from_home_said(folder: &Path) -> String {
-    match dirs::home_dir().and_then(|home| folder.strip_prefix(home).ok().map(PathBuf::from)) {
-        Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
-        Some(rest) => format!("~/{}", rest.display()),
-        None => folder.display().to_string(),
-    }
+    folders::said(folder, dirs::home_dir().as_deref())
 }
 
 /// One choice the page changed.
@@ -646,7 +642,7 @@ pub(crate) fn expire(app: &AppHandle, refused: &mut Option<Refusal>) {
         .iter()
         .filter_map(|path| path.strip_prefix(&settings.sessions).ok()?.components().next())
         .collect();
-    let outcome = trash::delete_all(&gone)
+    let outcome = folders::to_trash(&gone)
         .map(|()| (meetings.len(), days))
         .map_err(|error| refusal(&error));
     let said_already = matches!((outcome, *refused), (Err(why), Some(said)) if why == said);

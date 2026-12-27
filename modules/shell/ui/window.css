@@ -265,7 +265,7 @@ select:hover { border-color: var(--edge); }
 .folder input { flex: 1 1 240px; min-width: 0; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid transparent; background: transparent; color: var(--soft); font: 13.5px var(--font-text); font-variant-numeric: tabular-nums; transition: background-color var(--d-instant) var(--ease-out); }
 .folder input:hover { border-color: var(--edge); }
 .folder input:hover, .folder input:focus { background: var(--ground); color: var(--ink); }
-.field input, .format-section-fields input[type=text], #voices-exact { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
+.field input, .format-section-fields input[type=text], .format-section-fields textarea, #voices-exact { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
 
 /* The agreement before a meeting first leaves (D11's fifth board). */
 #agree { align-items: center; }
@@ -415,7 +415,7 @@ select:hover { border-color: var(--edge); }
 .free-total { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 20px 24px; background: var(--raised); }
 /* Arrêter in the small window: red, as the recording it stops. */
 /* Disabled but kept in the focus order (#886): drawn and pointed at as a disabled button is (D170). */
-[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+[aria-disabled="true"], .icon-button[disabled] { opacity: 0.45; cursor: not-allowed; }
 .page-top { display: flex; align-items: baseline; gap: 18px; }
 .page-top h1 { margin: 0; font-size: 20px; }
 /* Refaire's « Format » above its list, as « Moteur de rédaction » above its cards (D173; D151, the UX audit's m4):
@@ -986,13 +986,14 @@ select:not(.setting select, .make-with .page-model):focus { border-width: 2px; p
 .format-editor { width: min(640px, calc(100vw - 32px)); }
 .format-editor .field { display: grid; gap: var(--sp-1); }
 .format-editor .field > .name, .format-sections > legend { font: 600 var(--fs-small) var(--font-text); color: var(--color-text); }
-.format-editor input[aria-invalid=true] { border: 2px solid var(--color-warning); }
+.format-editor [aria-invalid=true] { border: 2px solid var(--color-warning); }
 .format-sections { margin: 0; padding: 0; border: 0; display: grid; gap: var(--sp-2); min-width: 0; }
 .format-sections > legend { padding: 0; margin-bottom: var(--sp-2); }
 .format-section-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 .format-section { display: grid; grid-template-columns: 24px 1fr auto; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); }
 .format-section-place { padding-top: 7px; text-align: center; font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
 .format-section-fields { display: grid; gap: var(--sp-2); min-width: 0; }
+.format-section-fields textarea { padding-block: 5px; line-height: 1.4; resize: none; }
 .format-holds { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-small); }
 .format-section-tools { display: flex; flex-direction: column; gap: var(--sp-1); }
 .format-add { justify-self: start; }
