@@ -26,6 +26,8 @@ Records the audio sources of a conversation into a session.
   `session-audio/v3` unasked: the same, each track then kept as FLAC by `src/keep.rs`.
 - `src/keep.rs` keeps a stopped track as FLAC (`session-audio/v3`, ADR-0016), in the contract's order; it is
   told each step and may be stopped at any, which is how `tests/keep.rs` takes the folder a kill leaves there.
+  `keep` (`tests/later.rs`) is the same function on what was left. One program at a time on a session,
+  `Alone`: never lock a track or `session.json` instead, Windows would refuse them to their readers.
 - A point of the clock is the instant the system handed a piece of sound over, not the one
   it says the sound was captured at: measured on 2026-10-13, that one moved by whole periods
   of 21 ms from a piece to the next, and was wrong for the first.

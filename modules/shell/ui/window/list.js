@@ -61,6 +61,9 @@ function relabel(button, text) {
 // The header's button, as the shell says the recording is — or as the user just asked it to be,
 // until the command has answered (D68).
 let recordAsked = null;
+// Whether a recording ran, or was ending, when the list shown was read, and how many had ended by then (#1955).
+let listedRecording = false;
+let listedEnded = 0;
 let recordRefocus = false;
 // The shortcut, said in the recording's tooltip rather than on a line under it (D89).
 let recordKeys = null;
@@ -91,6 +94,7 @@ function paintRecord(recording, stopping) {
 
 // A start refused, the trial over (D83): no failure, said as information; buying, the one action
 // left, holds the primary style unless the pane shows its own (paintLead, D206), the recording's gesture its secondary one until bought (D69).
+let selling = false;
 function paintRefused(refused) {
   refusedNow = refused;
   paintLead();
@@ -100,6 +104,11 @@ function paintRefused(refused) {
   const buy = document.getElementById("buy");
   relabel(buy, words.buy);
   buy.hidden = !refused;
+  // The Mac's store gives a purchase back on the person's gesture (App Review Guidelines, 3.1.1).
+  const restore = document.getElementById("restore");
+  relabel(restore, words.restore);
+  restore.hidden = !refused || !selling;
+  if (!refused) document.getElementById("store-said").hidden = true;
 }
 
 // One primary action per view (D206, #1236; GNOME HIG's one suggested action, Apple HIG's one default button): the
@@ -135,7 +144,7 @@ new MutationObserver(() => {
 // A first run just ended (D126): its third screen is the empty window, said ready, until a meeting is there.
 let firstRunEnded = false;
 
-function show({ words, folder, sessions, recording, stopping, shortcut, folded, single_keys, zoom, unreadable, refused }) {
+function show({ words, folder, sessions, recording, stopping, ended, shortcut, folded, single_keys, zoom, unreadable, refused, sells }) {
   document.documentElement.lang = words.locale;
   // D175: the full window at the zoom left, over GNOME's text scale, read once at its first drawing.
   if (!zoomTaken && zoomed()) {
@@ -171,7 +180,10 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   // At rest too: the small window is the user's to choose (D35).
   document.getElementById("small-link").hidden = false;
   recordKeys = shortcut ?? null;
+  listedRecording = recording || stopping;
+  listedEnded = ended;
   paintRecord(recording, stopping);
+  selling = sells;
   paintRefused(refused);
   const keys = document.getElementById("empty-keys");
   keys.textContent = shortcut ?? "";
@@ -256,6 +268,7 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
     }
     current.list.append(row(session, words));
   }
+  paintChips(groups);
   rowStop();
   if (focused) groups.querySelector(`.session[href="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   sought();

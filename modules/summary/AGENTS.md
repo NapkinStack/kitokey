@@ -24,7 +24,7 @@ Writes the minutes of a transcript.
 - The request is written in English. It names the meeting's language when the transcript's header gives one, a code of ISO 639-1 (`in_language`, #1473): a small local model left to guess wrote French meetings in English. It closes, after the transcript, on one line in that language itself (« Réponds en français, titres compris. »): a 1B model follows the last words it reads. A header naming none (`null`): the request asks for the meeting's language, as before.
 - The answer may open on one title of first level: the meeting's name, written as `title` when `minutes/v3` lets it, never judged as a section.
 - An answer is minutes when it holds exactly three sections of second level (`minutes/v4`), or as many as its structure has (`minutes/v5`, `--structure` or `--format`), none empty, once the times it may not keep are gone. A structure's ids are the contract's (`tests/structure.rs` reads its page).
-- An engine — at an address of this computer, key or not, or asked with no key (`Provider::is_engine`, #1801) — is sent the sections' JSON schema (`shape()`, D141); its JSON becomes the Markdown above before it is judged (`in_sections()`). The request's rules are not changed by it.
+- An engine — at an address of this computer, key or not, or asked with no key (`Provider::is_engine`, #1801) — is sent the sections' JSON schema (`shape()`, D141); its JSON becomes the Markdown above before it is judged (`in_sections()`), a long meeting's tasks each from its keys, all it holds written whichever key holds it (`line_of()`, D276). The request's rules are not changed by it.
 - `src/naming.rs` (D253) knows no network: it asks who is called what and checks each name against its line. Its
   answer of another form is `answer.not_minutes` inside, so that `answered()` asks once more, and `provider.failed` outside.
 - A cost is read from `openrouter.ai` alone, the one host whose documentation names a currency. Its test puts that name on a stand-in in a namespace of its own (`tests/program.rs`), never the real host.
@@ -35,8 +35,10 @@ Writes the minutes of a transcript.
 - One host is contacted, the one configured: a redirection is refused, never followed, and no
   proxy the environment names is used. The host named is the host the request goes to.
 - **On the Mac, the system's TLS**: ureq's native-tls with the system's roots, `tls()` in
-  `src/provider.rs`; neither rustls nor ring is linked there (`tests/tls.rs`, D140: the Mac App Store's
-  export compliance).
+  `src/provider.rs`; neither rustls nor its cryptography is linked there (`tests/tls.rs`, D140: the Mac App
+  Store's export compliance).
+- **On Linux and Windows, rustls with aws-lc-rs alone**, the provider ureq takes from 3.6 (D277, as `send`, D275). It
+  needs a C compiler and nothing else: on Windows, rustls asks for its prebuilt NASM objects; a NASM found is used instead.
 - `local` is true: at an address of this computer, a model Ollama does not say is here is refused before `sending`
   (`held_here()`): its silence on `remote_host` proves nothing, the format of the model's file does.
 - Names are asked of this computer alone, and are on the output alone: never in a file, never in the log.
@@ -61,8 +63,8 @@ Writes the minutes of a transcript.
   it is not caught. A key that is a common word turns honest minutes away.
 
 - An engine (`Provider::is_engine`, D141): the schema's key order is the order the engine writes:
-  `shape()` writes it as text, never through serde_json's map, which sorts; its answer is bounded at 4096 tokens and a cut one asked again once, in the
-  same once as a form refused; a `qwen3` model, never a `qwen3.5` one, gets Qwen's settings. A loop to the bound is the
+  `shape()` writes it as text, never through serde_json's map, which sorts; its answer is bounded at 4096 tokens (`SHAPED_ANSWER`) and a cut one asked again in smaller parts
+  (`smaller()`, D276), or, where nothing is left to divide, once, in the same once as a form refused; `PART`, what a part holds, follows from that bound: change both or neither; a `qwen3` model, never a `qwen3.5` one, gets Qwen's settings. A loop to the bound is the
   model's, not the schema's: Ollama ran to 16 384 without one (2026-11-26).
 
 - Ollama's `/v1` ignores `options.num_ctx` and cuts a long request from its head, silently:

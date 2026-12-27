@@ -41,7 +41,7 @@ pub(crate) async fn voices_tried(shell: State<'_, Shell>, provider: String, mode
     if !output.status.success() {
         let said = summarising::last_said(&String::from_utf8_lossy(&output.stderr), telling::PROGRAM, output.status);
         tracing::warn!(detail = %said, "shell.voices_test_failed");
-        return Err(test_told(&shell, &output, &said));
+        return Err(test_told(&shell, &output, &said, words::cause));
     }
     tracing::info!("shell.voices_tested");
     Ok(elsewhere.is_some() && elsewhere != shell.settings().voices_agreed)

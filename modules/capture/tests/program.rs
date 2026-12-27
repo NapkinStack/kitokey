@@ -147,6 +147,9 @@ fn listening_ends_well_within_a_second_on_stop() {
     assert_eq!(left, Vec::<std::path::PathBuf>::new());
 }
 
+// Not on macOS: Core Audio's devices cannot be hidden by the environment, as Linux's are below, and a
+// hosted Mac offers one: there `listen` opened a source, and ended well 9 minutes later (run 51909368517).
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn listening_with_no_source_fails_as_a_recording_does_and_writes_nothing() {
     // No sound server: each source is said unavailable, then the program fails; nothing is written

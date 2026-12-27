@@ -168,8 +168,13 @@ impl List {
 
     /// The same, or one that left the list: how a model on disk is run (D241).
     pub fn known(&self, file: &str) -> Option<&Local> {
-        let left = || self.left.minutes.iter().find(|model| model.id == file)?.local.as_ref();
-        self.named(file).or_else(left)
+        self.run(file)?.local.as_ref()
+    }
+
+    /// That model with all its list says of it: the memory it needs, say (D279).
+    pub fn run(&self, file: &str) -> Option<&Curated> {
+        let mut models = self.places[0].models.iter().chain(&self.left.minutes);
+        models.find(|model| model.id == file && model.local.is_some())
     }
 
     /// Whether `model`, a file's name or a service's id, is named by this list or left one (D261, PDR-0014).

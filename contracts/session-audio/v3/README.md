@@ -145,7 +145,8 @@ the same number of frames, and each sample decoded equal to the WAV's.
 
 - **In this order, and no other**: the FLAC is written as `<track>.flac.part`, decoded and compared
   with the WAV sample by sample, renamed `<track>.flac` once equal, and only then is the WAV removed. A
-  `.flac.part` is never part of the session: no reader reads it, and `capture` may remove it.
+  `.flac.part` is never part of the session: no reader reads it, and `capture` may remove it. Nor is
+  `capture.lock`, an empty file `capture` may hold there while it compresses, so that one program does at a time.
 - **A track is its WAV while the WAV is there**, its FLAC once the WAV is gone. A reader opens
   `<track>.wav` when it is there and `<track>.flac` otherwise; a WAV it cannot open — gone between its
   check and its open, or refused, as Windows refuses a file being removed — is read from its FLAC,
@@ -154,12 +155,16 @@ the same number of frames, and each sample decoded equal to the WAV's.
   program holds open may not be removed, and both stay.
 - **Both there**: a WAV left beside its whole FLAC — not removed, or killed between the rename and the
   removal — holds the same samples; either is the track, and `capture` may remove that WAV later. Until
-  then, the session weighs what it did.
+  then, the session weighs what it did. **One FLAC apart**: one that does not read back equal to the WAV beside
+  it — damaged since, or put there by something else: `capture` makes none. The WAV alone is then the track,
+  never removed for that FLAC; a reader whose WAV does not open would read the FLAC, and nothing tells it so.
 - **Killed at any point**, a session holds a whole WAV, a whole FLAC, or both: never neither.
 - **The same samples**: *Written once* holds — compressing changes the file a track is kept in, never a
   sample it holds. `clock.jsonl` places the FLAC's frames as it placed the WAV's.
-- **When it is done**: `recording/v1` says which event tells that a meeting's tracks are final. A
+- **When it is done**: `recording/v1` says what tells that a recording's run leaves its tracks final. A
   reader started on `stopped` need not wait for it: by the rules above it reads one whole file.
+- **Later**: a track still WAV after that run may be kept as FLAC by another, `recording/v1`'s `keep` (cycle 21,
+  D270), in the same order and under the same rules: a reader sees nothing it did not see after `stopped`.
 
 **`clock.jsonl`**: UTF-8, one JSON object per line, appended while recording. A last line
 cut by a crash is ignored. Two kinds of line:
