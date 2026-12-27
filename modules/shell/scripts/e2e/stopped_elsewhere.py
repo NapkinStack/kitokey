@@ -1,0 +1,117 @@
+"""A recording started or stopped from elsewhere than the full window: the window says it, and its buttons ask what they say."""
+from __future__ import annotations
+import datetime as dt
+import time
+from selenium.common.exceptions import NoSuchWindowException
+from selenium.webdriver.common.by import By
+from e2e.page import press
+from e2e.report import check
+from e2e.standins import WORK
+from e2e.window import Window, stop_from_small, tray_click, wait_for
+
+SETTINGS = 'after = "nothing"\nreminder = false\n'
+# The page told neither that it has the focus nor that it is shown: a system that says none of it, as #1955's may.
+UNTOLD = ("window.addEventListener('focus', (event) => { if (event.target === window) event.stopImmediatePropagation(); }, true);"
+          " Object.defineProperty(document, 'hidden', { get: () => true });")
+UNFOCUSED = "window.addEventListener('focus', (event) => { if (event.target === window) event.stopImmediatePropagation(); }, true);"
+SAID = ("return { live: document.getElementById('record').classList.contains('live'), said: document.getElementById('record-said').textContent,"
+        " meetings: document.querySelectorAll('#groups .session').length }")
+RUNS = "const done = arguments[0]; window.__TAURI__.core.invoke('recording_now').then((now) => done(now.recording))"
+
+
+def bar_shown(browser, main: str) -> str:
+    """The compact bar in place of the full window, the driver on it."""
+    press(browser, "small-link")
+    wait_for(browser, lambda b: len(b.window_handles) == 2, 5)
+    small = next(handle for handle in browser.window_handles if handle != main)
+    browser.switch_to.window(small)
+    return small
+
+
+def runs(browser) -> bool:
+    return browser.execute_async_script(RUNS)
+
+
+def held(browser, wanted: bool, seconds: float = 2) -> bool:
+    """Whether the recording runs, or does not, as wanted for so long: a wrong press shows within the second."""
+    return not wait_for(browser, lambda b: runs(b) != wanted, seconds)
+
+
+def stopped_elsewhere(_: dt.datetime) -> None:
+    """EY. #1955: after a stop from the compact bar, the full window shows no recording and lists the meeting, whether or
+    not the system says it is shown or gives it the focus; « Arrêter » never starts a recording, « Enregistrer » never
+    stops one, whatever the window shows."""
+    print("EY. a recording stopped from the bar: the full window says it and lists the meeting; a button asks only what it says (#1955)")
+    at_rest = lambda b: b.execute_script(SAID) == {"live": False, "said": "Enregistrer", "meetings": 1}
+    live = lambda b: b.execute_script(SAID)["live"]
+    for way, page in (("the bar's button", None), ("a page asked by the bar", "#/meeting/2026-10-18_12-00")):
+        meetings = WORK / f"elsewhere-{'page' if page else 'button'}"
+        meetings.mkdir()
+        with Window(meetings, "fr_FR.UTF-8", SETTINGS) as browser:
+            main = browser.current_window_handle
+            browser.execute_script(UNTOLD)
+            press(browser, "record")
+            wait_for(browser, live, 5)
+            # Past the list read again after the press (1.2 s): what is read later is the window's own doing.
+            time.sleep(1.6)
+            small = bar_shown(browser, main)
+            wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed(), 5)
+            stop_from_small(browser)
+            wait_for(browser, lambda b: b.find_element(By.ID, "small-record").is_displayed(), 8)
+            browser.switch_to.window(main)
+            before = browser.execute_script(SAID)
+            check(f"back by {way}: hidden, the window still says the recording", before["live"], before)
+            browser.switch_to.window(small)
+            try:
+                if page:
+                    browser.execute_script("window.__TAURI__.core.invoke('full_window', { page: arguments[0] })", page)
+                else:
+                    press(browser, "small-full")
+            except NoSuchWindowException:
+                pass
+            wait_for(browser, lambda b: len(b.window_handles) == 1, 5)
+            browser.switch_to.window(main)
+            wait_for(browser, at_rest, 5)
+            check(f"back by {way}, neither shown nor focused as the page is told: no recording said, the meeting listed",
+                  at_rest(browser), browser.execute_script(SAID))
+    meetings = WORK / "elsewhere-pressed"
+    meetings.mkdir()
+    with Window(meetings, "fr_FR.UTF-8", SETTINGS) as browser:
+        main = browser.current_window_handle
+        # At rest, no meeting yet: both « Enregistrer » are there. The bar starts a recording the hidden window has not seen.
+        small = bar_shown(browser, main)
+        press(browser, "small-record")
+        wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed(), 8)
+        for button in ("record", "empty-record"):
+            browser.switch_to.window(main)
+            # Past the half second in which two presses are one.
+            time.sleep(0.7)
+            browser.execute_script("document.getElementById(arguments[0]).click()", button)
+            kept = held(browser, True)
+            check(f"« Enregistrer » ({button}) pressed in a window that has not seen the recording: it goes on", kept, browser.execute_script(SAID))
+        wait_for(browser, live, 5)
+        check("the window then says the recording under way", live(browser), browser.execute_script(SAID))
+        # The bar stops it: the hidden window still says it runs.
+        browser.switch_to.window(small)
+        wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_enabled(), 5)
+        time.sleep(0.7)
+        stop_from_small(browser)
+        wait_for(browser, lambda b: not runs(b), 8)
+        browser.switch_to.window(main)
+        said = browser.execute_script(SAID)
+        time.sleep(0.7)
+        browser.execute_script("document.getElementById('record').click()")
+        kept = held(browser, False)
+        check("« Arrêter » pressed in a window that has not seen the stop: no recording starts", said["live"] and kept, [said, browser.execute_script(SAID)])
+        wait_for(browser, at_rest, 5)
+        check("the window then says it is over, and lists the meeting", at_rest(browser), browser.execute_script(SAID))
+    meetings = WORK / "elsewhere-tray"
+    meetings.mkdir()
+    with Window(meetings, "fr_FR.UTF-8", SETTINGS) as browser:
+        browser.execute_script(UNFOCUSED)
+        started = tray_click("Démarrer") and wait_for(browser, live, 8)
+        time.sleep(0.7)
+        stopped = tray_click("Arrêter") and wait_for(browser, lambda b: not runs(b), 8)
+        wait_for(browser, at_rest, 5)
+        check("started and stopped from the tray, the window shown and never focused: the meeting listed with no gesture",
+              started and stopped and at_rest(browser), [started, stopped, browser.execute_script(SAID)])
