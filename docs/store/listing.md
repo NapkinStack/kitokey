@@ -55,7 +55,8 @@ default. No bot joins your meeting, and no account is asked for.
 
 Your meetings stay on your computer. Transcript and minutes are made there by default. If you
 prefer a service you trust, you choose it, with your own key, and you see where a meeting goes
-before anything is sent. A meeting you say confidential never leaves.
+before anything is sent. A meeting you say confidential is never given to an
+online service, and nothing you send from it leaves before you confirm once more.
 
 You tell the other participants that you are recording: Kitokey shows them nothing, and reminds
 you to.
@@ -79,7 +80,7 @@ Choose a service instead, and neither the speech nor the summary model is needed
 - Actions listed by who, what and by when
 - Listen again from any line; correct a line of the transcript
 - Minutes copied in one click, to paste where you write
-- A confidential meeting stays on this computer
+- A confidential meeting is transcribed and written up on this computer alone
 
 ## Français
 
@@ -96,7 +97,8 @@ demandé.
 
 Vos réunions restent sur votre ordinateur. La transcription et le compte rendu s'y font par défaut.
 Si vous préférez un service en qui vous avez confiance, vous le choisissez, avec votre propre clé,
-et vous voyez où part une réunion avant tout envoi. Une réunion dite confidentielle ne part jamais.
+et vous voyez où part une réunion avant tout envoi. Une réunion dite confidentielle n'est jamais confiée
+à un service en ligne, et rien de ce que vous en envoyez ne part avant une confirmation de plus.
 
 C'est à vous de prévenir les autres participants que vous enregistrez : Kitokey ne leur montre
 rien, et vous le rappelle.
@@ -120,7 +122,7 @@ de parole ni celui de rédaction n'est nécessaire.
 - Actions rangées par qui, quoi et pour quand
 - Réécoutez depuis une ligne ; corrigez une ligne de la transcription
 - Compte rendu copié en un clic, à coller là où vous écrivez
-- Une réunion confidentielle reste sur cet ordinateur
+- Une réunion confidentielle est transcrite et rédigée sur cet ordinateur seulement
 
 ## Partner Center — the submission's other fields
 
@@ -188,7 +190,7 @@ by its letter and function), a module's tests, or a decision. A promise nothing 
 | No bot in the call, no account | Kitokey records the computer's own sound and joins nothing; it has no account, and no meeting goes through us ([PDR-0001](../pdr/0001-wholeheard-open-on-linux-paid-on-macos-and-windows.md), [privacy policy](../privacy.md)) |
 | Transcript and minutes on your computer by default | AH `context_gaps` (« in private mode the context goes to Whisper and Kitokey's own engine on this computer alone »); Y `first_run` (D58) |
 | A service only if you choose it, with your own key; where a meeting goes seen before it is sent | Z `service_named` (its host agreed to first); CB `key_kept_to_its_host` (#964); AG `corrections_gated` |
-| A confidential meeting never leaves | AA `confidential_kept`, AI `confidential_every_way` (D60) |
+| A confidential meeting never given to an online service; what is sent from it confirmed once more | AA `confidential_kept`, AI `confidential_every_way` (D60), `confidential_sent` (PDR-0007, amended) |
 | Kitokey reminds you to tell the others you record | AM `announced` (D50, D90) |
 | Actions listed by who, what and by when | AK `actions_rows` (D46) |
 | Listen again from any line; correct a line of the transcript | R, in `main()`'s sections (D26); AB `transcript_corrected` (D62) |

@@ -52,7 +52,7 @@ ce qui vous a surpris.
 9. **Le moteur d'Apple**, sous macOS 26. Dans « Réglages », onglet « Moteurs », choisissez « SpeechAnalyzer d'Apple, sur ce
    Mac » pour la transcription, puis refaites celle de la réunion. Est-elle meilleure ou moins bonne ?
 10. **Un service en ligne**, sur une courte réunion d'essai, jamais une vraie, et seulement si vous en avez un. Un canal
-    de « Envoi des comptes rendus », onglet « Partage » ; ou une clé d'API dans « Moteurs », puis « Vérifier la clé ».
+    de « Envoi des comptes rendus », onglet « Partage » ; ou une clé d'API dans « Moteurs », puis « Vérifier et enregistrer ».
     Recopiez mot pour mot toute phrase d'erreur.
 11. **Le diagnostic.** Sur la page de la réunion de l'étape 6, ouvrez « Plus d'actions », puis « Copier un diagnostic ».
     Il ne contient aucun mot de la réunion.

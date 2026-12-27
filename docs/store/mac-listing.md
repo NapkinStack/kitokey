@@ -44,7 +44,8 @@ default. No bot joins your meeting, and no account is asked for.
 
 Your meetings stay on your Mac. Transcript and minutes are made there by default. If you prefer a
 service you trust, you choose it, with your own key, and you see where a meeting goes before anything
-is sent. A meeting you say confidential never leaves.
+is sent. A meeting you say confidential is never given to an
+online service, and nothing you send from it leaves before you confirm once more.
 
 You tell the other participants that you are recording: Kitokey shows them nothing, and reminds you to.
 
@@ -63,7 +64,7 @@ Features:
 - Actions listed by who, what and by when
 - Listen again from any line; correct a line of the transcript
 - Minutes copied in one click, to paste where you write
-- A confidential meeting stays on this Mac
+- A confidential meeting is transcribed and written up on this Mac alone
 
 **Keywords.** meeting minutes,meeting notes,transcription,call recorder,offline,summary,action items
 
@@ -83,7 +84,8 @@ n'est demandé.
 
 Vos réunions restent sur votre Mac. La transcription et le compte rendu s'y font par défaut. Si vous
 préférez un service en qui vous avez confiance, vous le choisissez, avec votre propre clé, et vous voyez
-où part une réunion avant tout envoi. Une réunion dite confidentielle ne part jamais.
+où part une réunion avant tout envoi. Une réunion dite confidentielle n'est jamais confiée
+à un service en ligne, et rien de ce que vous en envoyez ne part avant une confirmation de plus.
 
 C'est à vous de prévenir les autres participants que vous enregistrez : Kitokey ne leur montre rien, et
 vous le rappelle.
@@ -105,7 +107,7 @@ Fonctionnalités :
 - Actions rangées par qui, quoi et pour quand
 - Réécoutez depuis une ligne ; corrigez une ligne de la transcription
 - Compte rendu copié en un clic, à coller là où vous écrivez
-- Une réunion confidentielle reste sur ce Mac
+- Une réunion confidentielle est transcrite et rédigée sur ce Mac seulement
 
 **Keywords.** compte rendu,notes de réunion,transcription,enregistreur,hors ligne,résumé,actions
 

@@ -569,6 +569,16 @@ STAYS = {"en": "The sound stays on your Mac unless you choose an online service.
 check("the Mac's requests for the microphone and the sound end on D247's new sentence, in both languages, and say none of the old ones (D258 c3)",
       set(asked) == set(STAYS) and all(len(requests) == 2 and all(one.endswith(" " + STAYS[language]) and not old(one) for one in requests.values())
                                        for language, requests in asked.items()), asked)
+# D293 c2: a confidential meeting's summary and dates do leave, once confirmed again (PDR-0007, amended): no page says never.
+NEVER = ["confidential never leaves", "confidential meeting stays on", "never for a confidential meeting",
+         "confidentielle ne part jamais", "confidentielle reste sur", "jamais pour une réunion confidentielle"]
+promised = {}
+for page_told in ("listing.md", "mac-listing.md", "../privacy.md"):
+    with open(os.path.join(docs, page_told), encoding="utf-8") as words:
+        page_flat = " ".join(words.read().lower().split())
+    promised[page_told] = [sentence for sentence in NEVER if sentence in page_flat]
+check("neither the listings nor privacy.md say that a confidential meeting never leaves: it does, once confirmed again (D293 c2)",
+      not any(promised.values()), promised)
 # D293 c1: every field a store asks before a first sale has its value in docs/store/, or who owes it and where it is typed.
 ASKED = {
     "listing.md": ("Partner Center — the submission's other fields", {
