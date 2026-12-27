@@ -1,5 +1,6 @@
 //! When the tracks a recording left as WAV are kept as FLAC (D278, #1215), tried with a program played here: a script that
-//! does what `contracts/recording/v1`, *Keeping later*, says of `kitokey-capture keep`. No sound, no device.
+//! does what `contracts/recording/v1`, *Keeping later*, says of `kitokey-capture keep`; then with that program itself, where
+//! it is built (`real_`). No sound, no device.
 #![cfg(unix)]
 
 mod shell_sources;
@@ -10,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Mutex, MutexGuard,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     thread,
     time::{Duration, Instant},
@@ -269,4 +270,113 @@ fn each_deletion_of_audio_holds_the_keeping_off_before_it_lists_the_files() {
         deletions.push(name.to_string());
     }
     assert_eq!(deletions, ["freed", "expire"]);
+}
+
+/// The program itself: the one `KITOKEY_CAPTURE` names, else the one capture's build leaves beside this module.
+fn real() -> Option<PathBuf> {
+    let named = std::env::var_os("KITOKEY_CAPTURE").map(PathBuf::from);
+    let beside = || Path::new(env!("CARGO_MANIFEST_DIR")).join("../capture/target/debug/kitokey-capture");
+    let program = named.unwrap_or_else(beside);
+    if !program.exists() {
+        eprintln!("NOT RUN: kitokey-capture is not built, the keeping is not tried with it");
+        return None;
+    }
+    Some(program)
+}
+
+/// A track of `seconds`, mono, 24 bits, 48 kHz: a tone and a little noise, so that compressing it takes work.
+fn wav(file: &Path, seconds: u32) {
+    let length = 3 * 48_000 * seconds;
+    let mut bytes = Vec::with_capacity(44 + length as usize);
+    bytes.extend(b"RIFF");
+    bytes.extend((36 + length).to_le_bytes());
+    bytes.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
+    bytes.extend(48_000u32.to_le_bytes());
+    bytes.extend(144_000u32.to_le_bytes());
+    bytes.extend(b"\x03\0\x18\0data");
+    bytes.extend(length.to_le_bytes());
+    let mut noise = 1u32;
+    for at in 0..48_000 * seconds {
+        noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let sample = ((at as f32 * 0.05).sin() * 3e6) as i32 + (noise >> 18) as i32;
+        bytes.extend(&sample.to_le_bytes()[..3]);
+    }
+    fs::write(file, bytes).unwrap();
+}
+
+/// What the folder holds beside its `session.json`.
+fn tracks(folder: &Path) -> Vec<String> {
+    let names = fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap());
+    let mut names: Vec<String> = names.filter(|name| name != "session.json").collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn real_work_that_starts_stops_it_every_track_whole_and_it_is_taken_up_after() {
+    let Some(program) = real() else { return };
+    let tried = Tried::new("");
+    let folder = tried.meeting("a", "v3", true, &[]);
+    for track in ["local.wav", "remote.wav"] {
+        wav(&folder.join(track), 120);
+    }
+    let busy = || tried.busy.load(Ordering::SeqCst);
+    thread::scope(|scope| {
+        let taken = scope.spawn(|| tried.keeping.take_up(&program, &|| tried.sessions(), &busy));
+        until("the FLAC begun", || folder.join("local.flac.part").exists());
+        tried.busy.store(true, Ordering::SeqCst);
+        until("the program stopped", || tracks(&folder) == ["local.wav", "remote.wav"]);
+        thread::sleep(Duration::from_millis(900));
+        let meanwhile = (tracks(&folder), taken.is_finished());
+        tried.busy.store(false, Ordering::SeqCst);
+        taken.join().unwrap();
+        assert_eq!(meanwhile, (vec!["local.wav".into(), "remote.wav".into()], false));
+    });
+    assert_eq!(tracks(&folder), ["local.flac", "remote.flac"]);
+}
+
+#[test]
+fn real_audio_deleted_while_it_is_kept_never_comes_back_and_the_rest_is_kept() {
+    let Some(program) = real() else { return };
+    let tried = Tried::new("");
+    let folder = tried.meeting("a", "v3", true, &[]);
+    let other = tried.meeting("b", "v3", true, &[]);
+    wav(&folder.join("local.wav"), 120);
+    wav(&other.join("local.wav"), 1);
+    thread::scope(|scope| {
+        let taken = scope.spawn(|| tried.keeping.take_up(&program, &|| tried.sessions(), &|| false));
+        until("the FLAC begun", || folder.join("local.flac.part").exists());
+        let held = tried.keeping.held();
+        let found = tracks(&folder);
+        for track in &found {
+            fs::remove_file(folder.join(track)).unwrap();
+        }
+        thread::sleep(Duration::from_millis(900));
+        let during = (tracks(&folder), tracks(&other));
+        drop(held);
+        taken.join().unwrap();
+        assert_eq!(found, ["local.wav"], "listed before the program had ended");
+        assert_eq!(during, (vec![], vec!["local.wav".into()]), "it works while audio is deleted");
+    });
+    assert_eq!(tracks(&folder), [""; 0], "a file came back");
+    assert_eq!(tracks(&other), ["local.flac"]);
+}
+
+#[test]
+fn real_a_track_no_flac_can_be_made_of_is_not_tried_again_and_again() {
+    let Some(program) = real() else { return };
+    let tried = Tried::new("");
+    let folder = tried.meeting("a", "v3", true, &["local.wav"]);
+    let none = tempfile::tempdir().unwrap();
+    // Asked where the meetings are twice a try: past the first, nowhere, so that this test ends all the same.
+    let asked = AtomicUsize::new(0);
+    let sessions = || match asked.fetch_add(1, Ordering::SeqCst) {
+        0 | 1 => tried.sessions(),
+        _ => none.path().into(),
+    };
+    tried.keeping.take_up(&program, &sessions, &|| false);
+    assert_eq!(asked.load(Ordering::SeqCst), 2, "tried again");
+    assert_eq!(tracks(&folder), ["local.wav"]);
 }
