@@ -454,12 +454,13 @@ def meeting_told_once(now: dt.datetime) -> None:
             check("the focus elsewhere, a stop: one notification, the minutes', naming the meeting — the transcript not told on its own",
                   recorded and ready and not focused(browser) and "Transcription prête" not in told(mark)
                   and names(told(mark)) and "Cliquez pour l’ouvrir." in told(mark), seen(mark))
-            # Clicked as the desktop clicks it: the full window opens on that meeting's page.
+            # Clicked in GNOME's own notification, whose server tells Kitokey: the full window opens on that meeting's page.
             browser.execute_script("location.hash = '#/settings/listening'")
             wait_for(browser, lambda b: b.find_element(By.ID, "settings").is_displayed(), 5)
             number = re.findall(r"^ +uint32 (\d+)", answered.read_text(), re.M)[-1]
-            subprocess.run(["gdbus", "emit", "--session", "--object-path", "/org/freedesktop/Notifications", "--signal",
-                            "org.freedesktop.Notifications.ActionInvoked", f"uint32 {number}", "'default'"], capture_output=True)
+            subprocess.run(["gdbus", "call", "--session", "--dest", "org.gnome.Shell", "--object-path", "/org/gnome/Shell",
+                            "--method", "org.gnome.Shell.Eval",
+                            f"Main.notificationDaemon._fdoNotificationDaemon._notifications.get({number}).activate()"], capture_output=True)
             opened = wait_for(browser, lambda b: b.execute_script("return location.hash") == f"#/meeting/{meeting.name}"
                               and b.find_element(By.ID, "meeting").is_displayed(), 10)
             check("clicked: the full window opens on that meeting's page, never the file manager", opened,

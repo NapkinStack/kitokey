@@ -255,7 +255,7 @@ fn a_program_deaf_to_its_order_is_ended_before_the_audio_is_deleted_and_the_rest
 fn each_deletion_of_audio_holds_the_keeping_off_before_it_lists_the_files() {
     let source = shell_sources::shell();
     let mut deletions = Vec::new();
-    for (at, _) in source.match_indices("trash::delete_all(&gone)") {
+    for (at, _) in source.match_indices("folders::to_trash(&gone)") {
         let from = source[..at].rfind("\nfn ").unwrap() + 1;
         let body = &source[from..at];
         let name = &body[3..body.find('(').unwrap()];
