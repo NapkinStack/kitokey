@@ -109,7 +109,7 @@ this record's pull request.
 
 | What is seen | Proposed | Why |
 |---|---|---|
-| The first section's « up » and the last one's « down » are as dark as the others; the board greys them. The code disables them (`formats.js:261`), but an icon button has no style for it (`window.css:751`), where a button with words has one (`components.css:56`) | **To correct**, with [#2011](https://github.com/NapkinStack/kitokey/issues/2011), which already changes this editor. One line, one check | A person presses an arrow that looks live, and nothing happens |
+| The first section's « up » and the last one's « down » are as dark as the others; the board greys them. The code disables them (`formats.js:261`), but an icon button has no style for it (`window.css:751`), where a button with words has one (`components.css:56`) | **To correct**: proposed for [#2011](https://github.com/NapkinStack/kitokey/issues/2011), which already changes this editor; the approval confirms it. One line, one check | A person presses an arrow that looks live, and nothing happens |
 | « Add a section » has no « + » before it | To keep as it is | The words say what the button does |
 
 ## Candidate for cycle 22
