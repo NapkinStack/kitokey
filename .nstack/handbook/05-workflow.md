@@ -46,7 +46,7 @@ flowchart TD
     L --> S["SYNC: bring the branch current<br/>before its pull request"]
     S --> M["SUMMARISE: done / verified /<br/>assumed / not verified / risks"]
     M --> V["VERIFY: a verifier who is not the author<br/>runs the test sheet — when §7 requires one"]
-    V --> N["Human review + CI"]
+    V --> N["Approval + checks"]
     N --> Z["CLOSE: once merged and each criterion held,<br/>nstack deliver; the branch is gone —<br/>forge, workstation, worktree"]
 
     style D fill:#1f2937,color:#fff
@@ -108,19 +108,21 @@ request a human approves; the pull requests after its merge are measured by it. 
 reviews at Cisco (Cohen, *Best Kept Secrets of Peer Code Review*, 2006): past 200 to 400 lines in one
 review, the rate at which a reviewer finds defects drops. A larger budget is the
 decider's to choose, knowing that. A *lot* — several deliverables of one module in one pull request, up to
-`lot_size` (4 by default) — is one review by one verifier, measured by the same budget: the budget bounds
+`lot_size` — is one review by one verifier, measured by the same budget: the budget bounds
 what one reviewer reads, never how many deliverables it covers (`.nstack/playbooks/coordination.md`, *Group a lot*). Adjusting it per module, by criticality, is not automated: it
 is in the automation backlog. It covers:
 
-| Dimension | Indicative ceiling |
+| Dimension | Ceiling |
 |---|---|
-| Lines changed (excluding generated and lock files) | ~400 |
-| Files touched | ~15 |
+| Lines changed (excluding generated and lock files) | `review_budget_lines` |
+| Files touched | `review_budget_files` |
 | Modules touched | **1** |
 | Contracts changed | 1, and a dedicated PR |
 
-These values are starting points to calibrate, not truths. The principle matters more
-than the number: **the batch must be reviewable in one session of attention**.
+`nstack config` shows the project's values: starting points to calibrate, not truths. The principle
+matters more than the number: **the batch must be reviewable in one session of attention**, with room
+to spare for the files, the sheet and the evidence read beside it. A reviewer with a small context
+window may need a lower budget; a larger window is no reason to raise it.
 
 `nstack pr-scope` leaves out lock files and generated names (`*.generated.*`, `generated/`, the
 skills), and every path the project's `.gitattributes` marks `linguist-generated` (any value but
@@ -255,15 +257,15 @@ the turn, the head the forge will merge is verified, so that its evidence is not
    push to it (a fork that does not let maintainers edit): the lander asks, the turn waits;
 2. `nstack attest` on that head — the **landing attest**: a module's checks run in full when the
    update moved what they read — a module's manifest is one of them —, and are kept when it did
-   not and the same person attests: a lander attesting another's head runs them once — its line
+   not, within the bounds of `07-governance.md` §7, and the same person attests: a lander attesting another's head runs them once — its line
    says which, *run in full* or *kept from* an earlier run; the sheet's check fails only because
    the signature names the earlier head;
 3. where a sheet is owed, the verifier **re-signs** on the landing attest's record, kept or fresh, running nothing
-   again: the rows follow §7's rules for a new commit, with the landing head as the head, and
+   again: the rows follow this page's §7 for a new commit, with the landing head as the head, and
    mutants only on what moved since the signed commit (`verification.md`, *Mutants*);
 4. where a sheet is owed, `nstack attest` again, to read the signed sheet into the record — a
-   re-read: on the same head, base and engine, by the same person, every step that reads only the tree is kept from
-   the landing attest, and only what reads the description, the sheet or the forge runs: seconds;
+   re-read: on the same head, base and engine, by the same person, the steps that read only the tree are kept from
+   the landing attest (`07-governance.md` §7), and only what reads the description, the sheet or the forge runs: seconds;
 5. where stale approvals are dismissed (G13), the approval, which reads only what the update
    brought; then the merge, and the next entry's turn. With no forge, the lander makes the squash
    (`git merge --squash`, then one commit: the title the pull request would have, its author
@@ -372,7 +374,7 @@ refuses a change reads it here.
 
 Each row says who judges it:
 
-- **machine** — a check in CI fails when it is missing. You cannot forget it, and you cannot
+- **machine** — a check, in CI or in `nstack attest`, fails when it is missing. You cannot forget it, and you cannot
   talk your way past it.
 - **owed** — no check reads it. It is owed to a human, by name, and a row marked *owed* that
   nobody does is a decision the project took in silence.
@@ -437,7 +439,7 @@ Reading a diff tells nobody whether the product behaves as needed; an agent read
 well as a human. So a pull request that changes a module the table above asks a sheet of —
 one a user sees, from `standard` up, and any module of criticality `high` or `critical` —
 carries a **test sheet**: its scenarios in the description, written by the author, and the sheet *signed*
-by the verifier in a comment of their own (below). Editing
+by the verifier, in an object of their own (*Signed by the verifier*, below). Editing
 only a module's description — its manifest, `AGENTS.md`, `README.md`, `docs/` — changes no
 behaviour and needs no sheet, a framework update included; a manifest that moves the module's
 criticality or its user-visible surface does change the module. Both are read before and after
@@ -505,8 +507,8 @@ the lot with no row — every deliverable of a lot, whichever of its files asks 
   `github-actions[bot]` is not among them: an agent run in a workflow commits as it.
 - **A dependency bot's update** — a pull request opened by one of these bots (when the forge says who opened
   it), whose every commit is by that same bot, committed by it or by the forge, co-authored by no one else — owes **no deliverable**
-  and **no hand-run sheet**: the module's automated checks are its evidence, the approval stays, so a
-  major bump still meets a person. The matrix's row *A dependency bot's update carries the test sheet*
+  and **no hand-run sheet**: the module's automated checks are its evidence, the approval the
+  project asks for stays (`07-governance.md` §7). The matrix's row *A dependency bot's update carries the test sheet*
   keeps the sheet owed at `critical`. `pr-check` says the exemption in one line, never silently, and runs
   no cycle or hold rule (K1 to K5). A commit of a person, an agent or a second bot, another co-author, or a
   merge other than the forge's own *Update branch* (one that writes nothing of its own) ends it — read
@@ -644,7 +646,7 @@ never verifies its own work, and never approves it.
 | **Framer** | An agent | Interview the decider; propose the charter, the cycle, the deliverables and their criteria, the modules | Decide; propose more than the need; split on day one without a reason | Proposals (`.nstack/playbooks/framing.md`) |
 | **Author** | An agent | Deliver one deliverable — or a lot, up to `lot_size` of one module in one pull request —, within its criteria | Widen the scope; verify or approve its own work | The pull request and its oracle |
 | **Challenger** | An agent session other than the framer's, or a human | Attack a discovery: pre-mortem, the four risks, counter-evidence | Rewrite the document; soften an objection | Objections with their evidence (`.nstack/playbooks/discovery.md`) |
-| **Coordinator** | One agent, where several work on a project | Name each author its deliverable, which the author holds; name each change's verifier, order the merges, address the decider alone | Verify or approve a change it wrote; work around a hold; decide for the decider | The merge order, one message per milestone (`.nstack/playbooks/coordination.md`) |
+| **Coordinator** | One agent, where several work on a project | Name each author its deliverable or lot, which the author holds; name each change's verifier, order the merges, address the decider alone | Verify or approve a change it wrote; work around a hold; decide for the decider | The merge order, one message per milestone (`.nstack/playbooks/coordination.md`) |
 | **Verifier** | An agent session other than the author's, or a human | Run the test sheet against the change, before reading the diff | Fix the code; report a preference as a gap | Results and evidence (`.nstack/playbooks/verification.md`) |
 | **Approver** | A human code owner — or, on `approval: agent`, another agent for a `prototype` or `standard` module | Decide the merge on the evidence | Approve without the sheet where one is required; approve what it pushed | The approval |
 | **Decider** | The human who owns the project | Validate the charter, the cycle and its appetite; accept a change of scope; choose at the circuit breaker | Extend a cycle silently | Decisions recorded in `docs/project/` |
