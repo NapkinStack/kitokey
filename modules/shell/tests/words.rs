@@ -1934,7 +1934,7 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
         (french.settings.place_text_leaves, "Le texte et le contexte partent."),
         (
             french.settings.test_sends,
-            "Le test envoie une courte phrase à {}, rien de vos réunions.",
+            "Le test envoie un court exemple à {}, rien de vos réunions.",
         ),
         (
             french.settings.developer[1],

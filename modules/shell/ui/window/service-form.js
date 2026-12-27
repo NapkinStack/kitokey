@@ -147,6 +147,7 @@ function serviceForm({ path, words, locked, named, saved, keyKept = false, cards
     const asked = { provider: provider(), model: typedModel(), key: keyed.typed(keyId) };
     const agreed = consent?.given();
     const missing = awaiting ? null : consent?.missing(asked.provider);
+    const seen = modelsWrap.hidden ? "" : models.value;
     if (missing) return says(missing);
     // An answer for what the form shows no more, or for Settings left, says and keeps nothing.
     const over = () => guided[path].tried !== mine || !document.getElementById(`${path}-check`);
@@ -170,6 +171,11 @@ function serviceForm({ path, words, locked, named, saved, keyKept = false, cards
         }
         if (over()) return;
         answered(index, { said: "", models: names });
+        // For one meeting, the form is left once kept: a model not seen yet is shown first, and kept by the next press (D295).
+        if (awaiting && !asked.model && names.length && opensOn(names) !== seen) {
+          says(words.service_model_choose);
+          return document.getElementById(`${path}-models`)?.focus();
+        }
         asked.model ||= opensOn(names);
         if (!asked.model) return says(words.service_model_named);
       }

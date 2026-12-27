@@ -9,10 +9,10 @@ import time
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.page import SERVICE_SAID, choose, own_server, press
+from e2e.page import SERVICE_SAID, choose, own_server, press, redo_open
 from e2e.report import check
-from e2e.standins import WORK
-from e2e.window import Window, wait_for
+from e2e.standins import WORK, own_engine
+from e2e.window import Window, session, wait_for
 
 # The steps' programs played here: each trial kept beside it, with the address it was given and the key; one key refused.
 REFUSED = "sk-refused-by-own"
@@ -230,3 +230,58 @@ def filled_again(browser, step: str) -> None:
     """What the form's own server held taken out, for the keyboard to type it over."""
     browser.execute_script("for (const id of ['provider', 'model']) { const f = document.getElementById(`${arguments[0]}-${id}`);"
                            " f.value = ''; f.dispatchEvent(new Event('input', {bubbles: true})); }", step)
+
+
+MODEL_ASKED = {"fr": "Choisissez dans la liste, puis vérifiez à nouveau.", "en": "Choose from the list, then check again."}
+
+
+def model_shown_before_kept(now: dt.datetime) -> None:
+    """D295. From a meeting's « Refaire… », a service named is added for the transcript and for the minutes: its models come
+    with its key, so the first press shows them, one chosen, and keeps nothing; the second keeps the one shown."""
+    print("D295. Refaire: a service added for one meeting keeps no model the person has not seen")
+    with stood_in([]) as (_, _, env):
+        for locale, short in (("fr_FR.UTF-8", "fr"), ("en_US.UTF-8", "en")):
+            meetings = WORK / f"model-shown-{short}"
+            meeting = meetings / "2026-10-18_12-00"
+            session(meeting, now - dt.timedelta(hours=2), 3, {"local.wav": 1000})
+            (meeting / "transcript.jsonl").write_text(
+                '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+                '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
+            (meeting / "minutes.md").write_text("---\ncontract: minutes/v1\nmodel: m\ncontext: null\n---\n\n## A\n\n## B\n\n## C\n")
+            hearing = WORK / f"model-shown-{short}.bin"
+            hearing.write_bytes(b"\0" * 16)
+            window = Window(meetings, locale, f'after = "nothing"\nreminder = false\nmodel = "{hearing}"\n', env=own_engine(WORK / f"data-model-shown-{short}") | env)
+            with window as browser:
+                for step in ("transcription", "minutes"):
+                    model_shown(browser, window, f"{short}, {step}", step, (meeting.name, MODEL_ASKED[short]))
+
+
+def model_shown(browser, window: Window, name: str, step: str, expected: tuple[str, str]) -> None:
+    """One step's service added from the meeting's « Refaire… », its key typed, the button pressed twice."""
+    meeting, asked = expected
+    kept = lambda: window.file.read_text().partition("[[meeting_services]]")[2].count(f'step = "{step}"')
+    at = lambda: browser.execute_script("return location.hash")
+    browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting}")
+    wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == meeting, 10)
+    if redo_open(browser, step) is None or not browser.find_elements(By.ID, "redo-add-service"):
+        return check(f"{name}: Refaire's dialog offers « Ajouter un service… »", False, at())
+    press(browser, "redo-add-service")
+    wait_for(browser, lambda b: b.execute_script("return document.activeElement?.id") == f"{step}-service", 10)
+    before = browser.execute_script(SHOWN, f"{step}-models")
+    ActionChains(browser).send_keys(Keys.TAB).send_keys("sk-for-one-meeting").perform()
+    press(browser, f"{step}-check")
+    wait_for(browser, lambda b: at() != "#/settings/listening" or b.execute_script(SHOWN, f"{step}-models"), 10)
+    time.sleep(0.5)  # What the press would still keep is kept by then.
+    shown = [browser.execute_script(SHOWN, f"{step}-models"), browser.execute_script("return document.activeElement?.id"), browser.execute_script(SERVICE_SAID, step)]
+    check(f"{name}: a service added from « Refaire… »: the first press shows its model chosen, the focus on it, and keeps nothing (D295)",
+          before is None and shown[0] and shown[1:] == [f"{step}-models", asked] and at() == "#/settings/listening" and not kept(), [before, shown, at(), kept()])
+    if at() != "#/settings/listening":
+        # Kept unseen: the meeting's page and its dialog, closed for the next step.
+        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-cancel"), 5)
+        return press(browser, "redo-dialog-cancel")
+    press(browser, f"{step}-check")
+    back = wait_for(browser, lambda b: at() == f"#/meeting/{meeting}", 10)
+    check(f"{name}: pressed again, the model shown is kept for that meeting, and its page comes back (D295)",
+          back and kept() == 1 and f'model = "{shown[0]}"' in window.file.read_text().partition("[[meeting_services]]")[2], [at(), shown[0], window.file.read_text()])
+    wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-cancel"), 5)
+    return press(browser, "redo-dialog-cancel")

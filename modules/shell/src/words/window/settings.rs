@@ -109,6 +109,9 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the transcription's step, under « Enregistrer ». When: no
     /// model is named. At most: no limit. Placeholders: none.
     pub service_model_named: &'static str,
+    /// Shows: Settings, « Modèles », a service's form opened from a meeting's « Refaire… », over its button. When: its
+    /// models came with the key, one chosen that was not shown before. At most: no limit. Placeholders: none.
+    pub service_model_choose: &'static str,
     /// The model's name as people say it, and its size once installed.
     /// Shows: Settings, « Modèles », the transcription's step, a Whisper model of the list, after
     /// its name. When: the model is on this computer. At most: one line. Placeholders: {} its size.
@@ -507,6 +510,7 @@ pub fn window(language: Language) -> Window {
             service_agree: "I agree to send my meetings’ audio to {}",
             service_agree_first: "Not saved: first agree to send the audio to {}.",
             service_model_named: "Not saved: enter the name the service gives its engine.",
+            service_model_choose: "Choose from the list, then check again.",
             installed: "installed, {}",
             keep_other: "Other duration…",
             keep_not_days: "“{}” isn’t a valid number of days (1 to 36,500)",
@@ -623,8 +627,8 @@ pub fn window(language: Language) -> Window {
             shortcut_none: "No shortcut set",
             shortcut_where: "You can change it in your system’s keyboard settings.",
             shortcut_open: "Keyboard settings",
-            test_sends: "The test sends a short sentence to {}, nothing from your meetings.",
-            test_sends_here: "The test sends a short sentence to the engine on this computer, nothing from your meetings.",
+            test_sends: "The test sends a short sample to {}, nothing from your meetings.",
+            test_sends_here: "The test sends a short sample to the engine on this computer, nothing from your meetings.",
             testing: "Testing…",
             keep_audio: [
                 "Keep audio",
@@ -704,6 +708,7 @@ pub fn window(language: Language) -> Window {
             service_agree: "J’accepte que le son de mes réunions soit envoyé à {}",
             service_agree_first: "Non enregistré\u{a0}: cochez d’abord l’accord d’envoi du son à {}.",
             service_model_named: "Non enregistré\u{a0}: indiquez le nom que le service donne à son moteur.",
+            service_model_choose: "Choisissez dans la liste, puis vérifiez à nouveau.",
             installed: "installé, {}",
             keep_other: "Autre durée…",
             keep_not_days: "«\u{a0}{}\u{a0}» n’est pas un nombre de jours valide (de 1 à 36 500)",
@@ -826,8 +831,8 @@ pub fn window(language: Language) -> Window {
             shortcut_none: "Aucun raccourci défini",
             shortcut_where: "Vous pouvez le modifier dans les réglages clavier du système.",
             shortcut_open: "Réglages du clavier",
-            test_sends: "Le test envoie une courte phrase à {}, rien de vos réunions.",
-            test_sends_here: "Le test envoie une courte phrase au moteur de cet ordinateur, rien de vos réunions.",
+            test_sends: "Le test envoie un court exemple à {}, rien de vos réunions.",
+            test_sends_here: "Le test envoie un court exemple au moteur de cet ordinateur, rien de vos réunions.",
             testing: "Test en cours…",
             keep_audio: [
                 "Conserver l’audio",
