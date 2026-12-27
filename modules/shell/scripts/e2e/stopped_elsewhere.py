@@ -77,7 +77,9 @@ def stopped_elsewhere(_: dt.datetime) -> None:
     meetings.mkdir()
     with Window(meetings, "fr_FR.UTF-8", SETTINGS) as browser:
         main = browser.current_window_handle
-        # At rest, no meeting yet: both « Enregistrer » are there. The bar starts a recording the hidden window has not seen.
+        # At rest, no meeting yet: both « Enregistrer » are there. The bar starts a recording the hidden window has not seen,
+        # told nothing: hidden, it may still catch up by itself, and its button then says what runs.
+        browser.execute_script(UNTOLD)
         bar_shown(browser, main)
         press(browser, "small-record")
         wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed(), 8)
@@ -85,18 +87,22 @@ def stopped_elsewhere(_: dt.datetime) -> None:
             browser.switch_to.window(main)
             # Past the half second in which two presses are one.
             time.sleep(0.7)
-            browser.execute_script("document.getElementById(arguments[0]).click()", button)
+            said = browser.execute_script(f"const said = (() => {{ {SAID} }})(); document.getElementById(arguments[0]).click(); return said", button)
             kept = held(browser, True)
-            check(f"« Enregistrer » ({button}) pressed in a window that has not seen the recording: it goes on", kept, browser.execute_script(SAID))
+            # The first press has the header read again: the empty pane's own button always says « Enregistrer ».
+            late = button == "empty-record" or not said["live"]
+            check(f"« Enregistrer » ({button}) pressed in a window that has not seen the recording: it goes on", late and kept,
+                  [said, kept, browser.execute_script(SAID)])
         wait_for(browser, live, 5)
         check("the window then says the recording under way", live(browser), browser.execute_script(SAID))
     meetings = WORK / "elsewhere-stopped"
     meetings.mkdir()
     with Window(meetings, "fr_FR.UTF-8", SETTINGS) as browser:
         main = browser.current_window_handle
-        # Started from the tray, for the same reason; the bar stops it, and the hidden window still says it runs.
+        # Started from the tray, for the same reason; the bar stops it, and the hidden window, told nothing, still says it runs.
         tray_click("Démarrer")
         wait_for(browser, live, 8)
+        browser.execute_script(UNTOLD)
         bar_shown(browser, main)
         wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed(), 5)
         time.sleep(0.7)
