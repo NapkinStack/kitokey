@@ -6,9 +6,9 @@ start: 2026-12-27         # cycle 20's early closure
 end: 2027-01-10           # start + appetite: the circuit breaker
 accepted_on: 2026-12-26   # the decider accepted the content, the lots, two weeks and the order of the cuts, in their conversation with the coordinator; D258 added last the same day, on their word
 lots:  # the order planned; no person, state or size (docs/project/tools/lots.py checks it)
-  - {id: A, deliverables: [D139, D279, D281, D282, D284, D289], after: []}
+  - {id: A, deliverables: [D139, D279, D281, D282, D284], after: []}
   - {id: B, deliverables: [D271, D275, D273, D274, D276, D277], after: []}
-  - {id: C, deliverables: [D270, D272, D278, D280, D283], after: [A, B]}
+  - {id: C, deliverables: [D270, D272, D278, D280, D283, D289], after: [A, B]}
   - {id: D, deliverables: [D285, D286, D249, D287, D288], after: []}
   - {id: E, deliverables: [D258], after: [C, D]}
 deliverables:
@@ -205,9 +205,9 @@ no longer holds everyone.
 
 ```mermaid
 flowchart LR
-    LA["A · The Mac's trial and the window<br/>D139, D279, D281, D282, D284, D289"]:::free
+    LA["A · The Mac's trial and the window<br/>D139, D279, D281, D282, D284"]:::free
     LB["B · Services and long meetings<br/>D271, D275, D273, D274, D276, D277"]:::free
-    LC["C · The recording kept<br/>D270, D272, D278, D280, D283"]
+    LC["C · The recording kept<br/>D270, D272, D278, D280, D283, D289"]
     LD["D · Dependencies and studies<br/>D285, D286, D249, D287, D288"]:::free
     LE["E · The stores' screenshots<br/>D258"]:::last
     LA --> LC
@@ -224,9 +224,9 @@ merged before. Drawn from `lots` by `docs/project/tools/lots.py --diagram`.
 
 | Lot | Name | Module | Pull requests | Why this lot | Main risk |
 |---|---|---|---|---|---|
-| A | The Mac's trial and the window | shell | 3: the trial's rule with D279; then what is seen of the trial with D281, D282 and D284; then D289 alone | What the sale waits for goes first, and the window's small corrections share its end-to-end runs; one that fails leaves the lot, D139 never waits for it | Apple's review of how the trial is presented |
+| A | The Mac's trial and the window | shell | 2: the trial's rule with D279; then what is seen of the trial with D281, D282 and D284 | What the sale waits for goes first, and the window's small corrections share its end-to-end runs; one that fails leaves the lot, D139 never waits for it | Apple's review of how the trial is presented |
 | B | Services and long meetings | contracts, send, transcription, summary | 4, one for each module: D271; D275; D273 with D274; D276 with D277 | What the engines' programs say and how they reach a service; none touches the window, so it goes beside A. `send` proves the TLS provider before the others take it | Windows' build; complete and short minutes may not both be possible |
-| C | The recording kept | contracts, capture, shell | 3: D270; D272; D278 with D280 and D283 | One subject from the contract to the window; its last pull request takes what the shell owes to B. D270 and D272 wait for nothing outside the lot and start at once: only the last pull request comes after A and B | A sample lost: hence the WAV goes last |
+| C | The recording kept | contracts, capture, shell | 4: D270; D272; D283, gone first; D278 with D280 and D289 | One subject from the contract to the window; its last pull request takes what the shell owes to B, and the five differences of D289, which share its end-to-end run. D270 and D272 wait for nothing outside the lot and start at once: only the last pull request comes after A and B | A sample lost: hence the WAV goes last |
 | D | Dependencies and studies | install, then none | 2: D285 with D286; the three records | What touches no program of Kitokey's, done beside the rest | The first audit finds more than expected |
 | E | The stores' screenshots | install | 1 | Alone and last: every screen it photographs is finished, so that no shot is made twice | A screen corrected after the shots |
 
