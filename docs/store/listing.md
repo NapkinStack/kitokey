@@ -151,8 +151,8 @@ pages read the same day (ines, D103). Each field is entered in Partner Center, n
 | Release date | Owed by the decider, typed in Partner Center › Pricing and availability › Schedule | The same page: required, as soon as the certification passes by default |
 | Release notes | Left blank on the first submission; from the second on, the version's own, in both languages, 1500 characters at most | « leave this field blank » ([listing's fields](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/add-and-edit-store-listing-info), page of 2026-12-18, read 2026-12-27) |
 | Visibility | First a **private audience**: the decider and the three users; public only once [its test](private-audience-test.md) has heard both tracks of a real call on Windows (the coordinator, 2026-11-21) | A smoke test of install, licence and trial from the real Store. Each person given by the email of a *personal* Microsoft account ([visibility](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options)) — entered in Partner Center, never here |
-| Seller details | Owed by the decider, typed in Partner Center › Account settings | A trader under the Digital Services Act verifies the company (a DUNS number or a business document) and gives customer contact details ([company verification](https://learn.microsoft.com/en-us/windows/apps/publish/store-business-verification-reqs)) |
-| Payout and tax profiles | Owed by the decider, typed in Partner Center › Payout and tax | Needed before a paid product is submitted |
+| Seller details | The company's verification: done, said by the decider, 2026-12-28 | A trader under the Digital Services Act verifies the company (a DUNS number or a business document) and gives customer contact details ([company verification](https://learn.microsoft.com/en-us/windows/apps/publish/store-business-verification-reqs)) |
+| Payout and tax profiles | Both: done, said by the decider, 2026-12-28 | Needed before a paid product is submitted |
 
 **Search terms** — seven at most, no pricing term (Store Policies 10.1.3):
 

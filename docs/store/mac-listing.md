@@ -128,17 +128,17 @@ Typed in App Store Connect, not in the package. Apple's pages were read on 2026-
 | Age rating | « No » or « None » to every question | Required ([its topics](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions)): no web browsing, nothing published to other users, no messaging between them, no advertising, no gambling, no medical advice, no violent or sexual content. Apple works out the age |
 | Copyright | 2026 c12c | Required: the year and the owner; the same owner as in the [Microsoft Store](listing.md) |
 | Licence terms | Apple's standard licence agreement | As the Microsoft Store's standard terms, the decider's choice there |
-| Content rights | Owed by the decider, typed in App Store Connect › App Information | The models downloaded are other publishers', each under its own licence: the answer is the seller's to give |
+| Content rights | Owed by the decider, typed in App Store Connect › App Information | Proposed: yes, third-party content, with the rights to it; [each model and its licence](#the-models-and-their-licences). The answer is the seller's to give |
 | Purchase: the trial | `com.napkinstack.kitokey.trial14`, non-consumable, free | [PDR-0010](../pdr/0010-on-macos-a-14-day-trial-through-the-mac-app-store.md); the identifier is the app's (`modules/shell/mac/Store.swift`) and can never be changed |
 | Purchase: the unlock | `com.napkinstack.kitokey.unlock`, non-consumable, at the price below | The same. The first purchase goes in the same submission as a version ([Apple](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase)) |
-| Purchases' review picture | Owed by the decider, typed in App Store Connect › In-App Purchases | One picture of the page that offers the trial and the unlock, at a size of the Mac's screenshots, for both |
+| Purchases' review picture | Owed by the decider, typed in App Store Connect › In-App Purchases | One picture of the page that offers the trial and the unlock, for both: « used for review only », at any size of the app's own screenshots ([a purchase's fields](https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/in-app-purchase-information), read 2026-12-28). To be made by the shell's e2e, with the shots |
 | Price | 69 € once in the euro markets, 69 $ once in the dollar markets; the app itself is free | [PDR-0009](../pdr/0009-kitokey-sells-to-professionals-whose-client-calls-are-confidential.md); the unlock carries it |
 | Countries | Owed by the decider, typed in App Store Connect › Pricing and Availability | For the app and for each purchase |
 | Release date | Owed by the decider, typed in App Store Connect › the version's page | By hand, as soon as approved, or on a date |
 | Release notes | Not asked for a first version; from the second on, the version's own, in both languages | « Required for updates, not for the first version » |
 | App Review contact | Owed by the decider, typed in App Store Connect › the version's page | A name, an e-mail address and a telephone number: never written here |
-| Seller details | Owed by the decider, typed in App Store Connect › Business | The trader's address, telephone and e-mail the Digital Services Act has Apple show in the EU |
-| Agreement, tax and bank | Owed by the decider, typed in App Store Connect › Business | Without the Paid Apps Agreement the app can only be free, and no purchase loads, in TestFlight either |
+| Seller details | The trader status: done, said by the decider, 2026-12-28 | The trader's address, telephone and e-mail the Digital Services Act has Apple show in the EU |
+| Agreement, tax and bank | The Paid Apps Agreement: done, said by the decider, 2026-12-28 | Its status in App Store Connect was not read, nor the tax forms and the bank said apart. Without the Paid Apps Agreement the app can only be free, and no purchase loads, in TestFlight either |
 
 The purchases' words (a name of 2 to 30 characters, a description of 45 at most):
 
@@ -148,6 +148,21 @@ The purchases' words (a name of 2 to 30 characters, a description of 45 at most)
 | `com.napkinstack.kitokey.trial14` | Français | Essai de 14 jours | Enregistrez tout, gratuitement, 14 jours. |
 | `com.napkinstack.kitokey.unlock` | English | Kitokey, unlocked | Keep recording after the trial. Paid once. |
 | `com.napkinstack.kitokey.unlock` | Français | Kitokey débloqué | Enregistrez après l'essai. Un seul achat. |
+
+## The models and their licences
+
+What the app downloads after its installation, from Kitokey's own storage or huggingface.co. Each licence was read on 2026-12-28 in the
+repository the file comes from, but the last one's.
+
+| Model | Publisher | Licence | Read in |
+|---|---|---|---|
+| Whisper large-v3-turbo, Whisper small | OpenAI, converted by whisper.cpp | MIT | [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) |
+| Gemma 4 12B | Google | Apache-2.0 | [its card](https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf) |
+| Gemma 4 26B-A4B | Google | Apache-2.0 | [its card](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf) |
+| Qwen3 4B | Alibaba Cloud (Qwen) | Apache-2.0 | [its card](https://huggingface.co/Qwen/Qwen3-4B-GGUF) |
+| Qwen3 14B | Alibaba Cloud (Qwen) | Apache-2.0 | [its card](https://huggingface.co/Qwen/Qwen3-14B-GGUF) |
+| The voices: pyannote segmentation 3.0 | CNRS, converted by sherpa-onnx | MIT | [its licence file](https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/blob/main/LICENSE) |
+| The voices: 3D-Speaker CAM++ | Alibaba (3D-Speaker) | Apache-2.0 | The file's repository names none: [3D-Speaker's own](https://github.com/modelscope/3D-Speaker/blob/main/LICENSE), and [ADR-0023](../adr/0023-the-voices-told-apart-behind-one-interface-beside-transcription-s.md) |
 
 ## Notes for App Review
 
