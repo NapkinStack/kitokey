@@ -138,7 +138,9 @@ at rest the microphone and « Vérifier le son »; recording, the context, the m
 the one recorded, a change being for the next recording — and what follows the stop. No engine and no
 language (D125). Escape closes the options. One window at a time: going from one
 to the other replaces it, and the one left — `window` in the settings, `small` or `full` — is the
-one reopened. A settings file that cannot be read opens the full window, where it is said.
+one reopened. A settings file that cannot be read opens the full window, where it is said. The one hidden may be late
+on what runs (#1955): shown again, the full window is told so by the shell and reads the recording and the list anew, focused or not; and a
+window's button asks to start or to stop, as it says, never the opposite — only the tray's entry and the shortcut start or stop by what runs.
 
 On Linux, its name of the microphone opens *Auto* and what capture lists (D74, `recording/v1`), by keyboard
 alone, inside the window: the choice is kept (`microphone` in the settings) and applies to the next

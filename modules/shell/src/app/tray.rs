@@ -45,9 +45,7 @@ pub(crate) fn offer_recording(app: &AppHandle, application: String) {
             "record" => {
                 tracing::info!("shell.offer_taken");
                 // Started meanwhile from the menu: left as it is.
-                if app.state::<Shell>().recording.lock().unwrap().is_none() {
-                    toggle_recording(&app);
-                }
+                ask_recording(&app, Some(true));
             }
             "never" => {
                 tracing::info!("shell.offer_off");

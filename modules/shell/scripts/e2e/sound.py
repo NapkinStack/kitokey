@@ -358,9 +358,9 @@ def sound_checked(now: dt.datetime) -> None:
                   started and float(ended.read_text()) - asked <= 1.0 and float(ended.read_text()) <= (WORK / "recorder-args").stat().st_mtime,
                   [started, ended.is_file() and float(ended.read_text()) - asked])
             check("the panel goes with its listening", wait_for(browser, lambda b: b.execute_script("return document.getElementById('check-sound') === null"), 3))
-            # Stopped past the half-second in which a second press is the same gesture (toggle_recording).
+            # Stopped past the half-second in which a second press is the same gesture (ask_recording).
             time.sleep(0.7)
-            browser.execute_script("window.__TAURI__.core.invoke('record')")
+            browser.execute_script("window.__TAURI__.core.invoke('record', { start: false })")
             stopped = wait_for(browser, lambda b: not b.execute_script("return window.__TAURI__.core.invoke('recording_now').then(n => n.recording)"), 8)
             check("the recording from the tray stopped", stopped)
             # A panel that stops asking — its page gone, as a crash leaves it —: the shell gives its listening up.
@@ -392,7 +392,7 @@ def sound_checked(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.execute_script("return window.__TAURI__.core.invoke('recording_now').then(n => n.recording)"), 5)
             refused = browser.execute_script("return window.__TAURI__.core.invoke('sound_check_open')")
             check("never listening while a recording runs", refused == {"opened": False}, refused)
-            browser.execute_script("window.__TAURI__.core.invoke('record')")
+            browser.execute_script("window.__TAURI__.core.invoke('record', { start: false })")
             wait_for(browser, lambda b: not b.execute_script("return window.__TAURI__.core.invoke('recording_now').then(n => n.recording)"), 8)
         # Its window hidden with the panel open — the full window replaced by the bar, which only hides
         # it (`show_small` → `main.hide()`) —: the page hidden closes the panel (`visibilitychange`), and
