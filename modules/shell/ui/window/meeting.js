@@ -359,7 +359,7 @@ function voicesFetch(shown, coming, name) {
     coming, task: words.fetching_voices, fetch: () => invoke("voices_fetch", { name }), stop: () => invoke("voices_cancel") })];
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_blocked, voices_given, voices_told_other, voices_stage, voices_told_at, names, minutes_ran_on, after_offered }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_blocked, voices_given, voices_told_other, voices_stage, voices_told_at, names, minutes_ran_on, after_offered, title_offered, title_kept, speed, speeds }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -476,6 +476,11 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // Named by its minutes (D48): the date above the name.
   if (session.title) named.append(guessedOn(session, words, true));
   named.append(meetingName(session, words));
+  const proposing = titleButton(session, { transcript, minutes, title_offered, title_kept }, words);
+  // On the date's line; with no title the date is the name, and that line is the name's: the head stays 56 px (D89).
+  if (proposing) (named.querySelector(".on") ?? named).append(proposing);
+  named.classList.toggle("arrives", titleArrives);
+  titleArrives = false;
   const lasts = element("span", "lasts");
   if (session.seconds !== null) lasts.append(element("span", "length", length(session.seconds)));
   const held = holdings(session, words, true);
@@ -546,8 +551,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // A sound that does not play has no card (D121 criterion 5, the audit of 2026-11-26: a card with nothing to play read
   // as a fault): one muted line says why in its place, above the tabs, as Otter and Granola draw no player without audio.
   const sound = live || listened ? drawn
-    : playerBar(session, listened, total, words, drawing, [transcript.state === "present", minutes.state === "present"]);
-  if (!live && listened) drawn.append(playerBar(session, listened, total, words, drawing));
+    : playerBar(session, listened, total, words, drawing, { speed, speeds }, [transcript.state === "present", minutes.state === "present"]);
+  if (!live && listened) drawn.append(playerBar(session, listened, total, words, drawing, { speed, speeds }));
   const columns = element("div", "columns");
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);

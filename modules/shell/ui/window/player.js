@@ -73,7 +73,33 @@ function listen(name, url) {
 
 // The player of a meeting's page: Écouter / Pause, where the playback is, and the drawing of who
 // spoke as its control — a click, or the arrows on it, put the playback there (D26).
-function playerBar(session, listened, total, words, drawing, kept = [false, false]) {
+// Its speeds (D257), a radio each, as a player's menu keeps one: applied at once, and kept for the next meeting.
+let speedChosen = null;
+
+function speedPick(audio, speeds, kept, words) {
+  const group = element("div", "seg speeds");
+  group.setAttribute("role", "radiogroup");
+  group.setAttribute("aria-label", words.speed);
+  // What loads the sound again takes `playbackRate` back to the default one: both say it.
+  const plays = (speed) => (audio.defaultPlaybackRate = audio.playbackRate = speed);
+  const said = new Intl.NumberFormat(words.locale);
+  for (const speed of speeds) {
+    const label = element("label");
+    const radio = element("input");
+    Object.assign(radio, { type: "radio", name: "speed", value: String(speed), id: `speed-${speed * 10}`, checked: speed === (speedChosen ?? kept) });
+    radio.addEventListener("change", () => {
+      speedChosen = speed;
+      plays(speed);
+      window.__TAURI__.core.invoke("settings_saved", { change: { speed } }).catch(() => {});
+    });
+    label.append(radio, element("span", "", fill(words.speed_times, said.format(speed))));
+    group.append(label);
+  }
+  plays(speedChosen ?? kept);
+  return group;
+}
+
+function playerBar(session, listened, total, words, drawing, { speed, speeds }, kept = [false, false]) {
   if (!listened) {
     // Its audio freed while it played: nothing plays on.
     if (player?.name === nameOf(session)) {
@@ -168,7 +194,7 @@ function playerBar(session, listened, total, words, drawing, kept = [false, fals
     shown.seek(to);
   });
   paint(shown.time());
-  bar.append(toggleHeld, at, says);
+  bar.append(toggleHeld, at, says, speedPick(shown.audio, speeds, speed, words));
   return bar;
 }
 

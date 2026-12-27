@@ -35,8 +35,10 @@ Writes the minutes of a transcript.
 - One host is contacted, the one configured: a redirection is refused, never followed, and no
   proxy the environment names is used. The host named is the host the request goes to.
 - **On the Mac, the system's TLS**: ureq's native-tls with the system's roots, `tls()` in
-  `src/provider.rs`; neither rustls nor ring is linked there (`tests/tls.rs`, D140: the Mac App Store's
-  export compliance).
+  `src/provider.rs`; neither rustls nor its cryptography is linked there (`tests/tls.rs`, D140: the Mac App
+  Store's export compliance).
+- **On Linux and Windows, rustls with aws-lc-rs alone**, the provider ureq takes from 3.6 (D277, as `send`, D275). It
+  needs a C compiler and nothing else: on Windows, rustls asks for its prebuilt NASM objects; a NASM found is used instead.
 - `local` is true: at an address of this computer, a model Ollama does not say is here is refused before `sending`
   (`held_here()`): its silence on `remote_host` proves nothing, the format of the model's file does.
 - Names are asked of this computer alone, and are on the output alone: never in a file, never in the log.

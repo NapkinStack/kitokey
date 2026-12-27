@@ -481,6 +481,7 @@ fn main() {
             app::writing::previous_back,
             app::writing::previous_forgotten,
             app::meetings::title_saved,
+            app::meetings::title_suggested,
             app::meetings::confidential_set,
             app::sending::sending_of,
             app::sending::summary_sent,
