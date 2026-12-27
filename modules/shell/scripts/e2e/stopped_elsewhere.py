@@ -78,7 +78,7 @@ def stopped_elsewhere(_: dt.datetime) -> None:
     with Window(meetings, "fr_FR.UTF-8", SETTINGS) as browser:
         main = browser.current_window_handle
         # At rest, no meeting yet: both « Enregistrer » are there. The bar starts a recording the hidden window has not seen.
-        small = bar_shown(browser, main)
+        bar_shown(browser, main)
         press(browser, "small-record")
         wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed(), 8)
         for button in ("record", "empty-record"):
@@ -90,18 +90,25 @@ def stopped_elsewhere(_: dt.datetime) -> None:
             check(f"« Enregistrer » ({button}) pressed in a window that has not seen the recording: it goes on", kept, browser.execute_script(SAID))
         wait_for(browser, live, 5)
         check("the window then says the recording under way", live(browser), browser.execute_script(SAID))
-        # The bar stops it: the hidden window still says it runs.
-        browser.switch_to.window(small)
-        wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_enabled(), 5)
+    meetings = WORK / "elsewhere-stopped"
+    meetings.mkdir()
+    with Window(meetings, "fr_FR.UTF-8", SETTINGS) as browser:
+        main = browser.current_window_handle
+        # Started from the tray, for the same reason; the bar stops it, and the hidden window still says it runs.
+        tray_click("Démarrer")
+        wait_for(browser, live, 8)
+        bar_shown(browser, main)
+        wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed(), 5)
         time.sleep(0.7)
         stop_from_small(browser)
-        wait_for(browser, lambda b: not runs(b), 8)
-        browser.switch_to.window(main)
-        said = browser.execute_script(SAID)
+        ended = wait_for(browser, lambda b: not runs(b), 8)
         time.sleep(0.7)
-        browser.execute_script("document.getElementById('record').click()")
+        browser.switch_to.window(main)
+        # Read and pressed at once: what the button says is what is pressed.
+        said = browser.execute_script(f"const said = (() => {{ {SAID} }})(); document.getElementById('record').click(); return said")
         kept = held(browser, False)
-        check("« Arrêter » pressed in a window that has not seen the stop: no recording starts", said["live"] and kept, [said, browser.execute_script(SAID)])
+        check("« Arrêter » pressed in a window that has not seen the stop: no recording starts", ended and said["live"] and kept,
+              [ended, said, kept, browser.execute_script(SAID)])
         wait_for(browser, at_rest, 5)
         check("the window then says it is over, and lists the meeting", at_rest(browser), browser.execute_script(SAID))
     meetings = WORK / "elsewhere-tray"
