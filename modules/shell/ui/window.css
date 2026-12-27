@@ -90,8 +90,11 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
    (D89, board 4). */
 .top > .finding { flex: 1 1 160px; max-width: 320px; margin-left: auto; }
 .top > .finding .search { width: 100%; min-width: 160px; text-overflow: ellipsis; }
+/* Empty, its ✕ has nothing to clear: its room goes to the placeholder, as in the bar's context (D125, D289). */
+.top > .finding .search:placeholder-shown { padding-right: var(--sp-2); }
+.top > .finding .search:placeholder-shown::-webkit-search-cancel-button { display: none; }
 /* The copy's status while it says nothing: a live region, kept in the page, that takes no gap of the row (D289). */
-.top > .copied:empty { margin-inline-start: -10px; }
+.top > .copied:empty { margin-inline-start: calc(var(--sp-2) * -1); }
 .made { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .meeting-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); }
 /* The meeting's header (D89): its title in the display face at 24 px, as v5's (D152), its actions at its right. */
@@ -154,6 +157,8 @@ mark { background: var(--mark); color: var(--mark-ink); box-shadow: inset 0 -2px
 .label { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--soft); }
 .maker, .make-with, .note { margin: 0; color: var(--soft); font-size: 13px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+/* The two cards' heads, on the 4 px grid: « Rechercher dans le texte » whole beside four icons at 1440 px (D289). */
+.minutes > .top, .transcript > .top { column-gap: var(--sp-2); }
 .minutes-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 /* The summary sent to a destination (D110): its panel, one button a destination; what leaves said first; the
    outcome as a status; each send listed, quiet. */
