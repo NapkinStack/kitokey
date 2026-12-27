@@ -13,7 +13,7 @@ from e2e.look import PRIMARIES, shot
 from e2e.page import press, show_tab
 from e2e.report import check
 from e2e.standins import WORK
-from e2e.window import Window, session, tray_click, wait_for
+from e2e.window import Window, at_rest, record_pressed, session, tray_click, wait_for
 
 
 def trial_over(now: dt.datetime) -> None:
@@ -64,7 +64,7 @@ def trial_over(now: dt.datetime) -> None:
     window.env["KITOKEY_LICENCE"] = str(licence)
     with window as browser:
         asked.unlink(missing_ok=True)
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         said = wait_for(browser, lambda b: b.find_element(By.ID, "refused").is_displayed(), 5)
         time.sleep(1)
         check("from the window: nothing recorded, the button at rest, what stays said under it, as information, with « Acheter Kitokey » its primary action",
@@ -76,9 +76,8 @@ def trial_over(now: dt.datetime) -> None:
               and browser.execute_script(PRIMARIES) == ["buy"] and "secondary" in browser.find_element(By.ID, "record").get_attribute("class").split(),
               (text(browser, "refused"), asked.exists(), browser.execute_script(PRIMARIES), browser.find_element(By.ID, "record").get_attribute("class")))
         shot(browser, "d83-trial-over-fr")
-        time.sleep(0.6)
         check("from the tray: nothing recorded either, the refusal logged each time",
-              tray_click("Démarrer") and wait_for(browser, lambda b: logged("shell.recording_refused") == refusals + 2, 5) and not asked.exists(),
+              record_pressed(lambda: tray_click("Démarrer")) and wait_for(browser, lambda b: logged("shell.recording_refused") == refusals + 2, 5) and not asked.exists(),
               logged("shell.recording_refused") - refusals)
         # Every meeting still read, played, corrected and copied (PDR-0001).
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
@@ -118,9 +117,8 @@ def trial_over(now: dt.datetime) -> None:
         wait_for(browser, lambda b: len(b.window_handles) == 2, 5)
         browser.switch_to.window([h for h in browser.window_handles if h != main][0])
         wait_for(browser, lambda b: b.find_elements(By.ID, "small-record"))
-        time.sleep(0.6)
         try:
-            browser.find_element(By.ID, "small-record").click()
+            record_pressed(lambda: browser.find_element(By.ID, "small-record").click())
         except NoSuchWindowException:
             pass  # the small window goes with the click
         replaced = wait_for(browser, lambda b: len(b.window_handles) == 1, 5)
@@ -136,22 +134,21 @@ def trial_over(now: dt.datetime) -> None:
               wait_for(browser, lambda b: not b.find_element(By.ID, "refused").is_displayed(), 5)
               and not browser.find_element(By.ID, "buy").is_displayed() and not asked.exists())
         # Bought while Kitokey is open: the next recording records, no restart.
-        time.sleep(0.6)
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         recorded = wait_for(browser, lambda b: "live" in b.find_element(By.ID, "record").get_attribute("class") and asked.exists(), 5)
         check("bought while open: the next recording records, nothing said of the trial any more",
               recorded and not browser.find_element(By.ID, "refused").is_displayed() and not browser.find_element(By.ID, "buy").is_displayed()
               and browser.execute_script(PRIMARIES) == ["record"], browser.execute_script(PRIMARIES))
         time.sleep(1)
-        press(browser, "record")
-        wait_for(browser, lambda b: "live" not in b.find_element(By.ID, "record").get_attribute("class"), 5)
+        record_pressed(lambda: press(browser, "record"))
+        wait_for(browser, at_rest, 5)
         check("bought, a meeting is not counted for the trial", (meetings / ".kitokey-trial-meetings").read_text() == made)
     licence.write_text("trial")
     window = Window(meetings, "en_GB.UTF-8", 'reminder = false\nafter = "nothing"\n')
     window.env["KITOKEY_LICENCE"] = str(licence)
     with window as browser:
         asked.unlink(missing_ok=True)
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         said = wait_for(browser, lambda b: b.find_element(By.ID, "refused").is_displayed(), 5)
         check("in English: why, and « Buy Kitokey »", said and not asked.exists() and text(browser, "refused") == over_en
               and browser.find_element(By.ID, "buy").text == "Buy Kitokey", text(browser, "refused"))
@@ -161,12 +158,11 @@ def trial_over(now: dt.datetime) -> None:
         unread = logged("shell.licence_unread")
         for _ in range(2):
             asked.unlink(missing_ok=True)
-            time.sleep(0.6)
-            press(browser, "record")
+            record_pressed(lambda: press(browser, "record"))
             recorded = wait_for(browser, lambda b: "live" in b.find_element(By.ID, "record").get_attribute("class") and asked.exists(), 5)
             time.sleep(1)
-            press(browser, "record")
-            wait_for(browser, lambda b: "live" not in b.find_element(By.ID, "record").get_attribute("class"), 5)
+            record_pressed(lambda: press(browser, "record"))
+            wait_for(browser, at_rest, 5)
             check("a licence that cannot be read records", recorded)
         time.sleep(1)
         check("and is said once in the log", logged("shell.licence_unread") == unread + 1, logged("shell.licence_unread") - unread)
@@ -178,7 +174,7 @@ def trial_over(now: dt.datetime) -> None:
     window.env["KITOKEY_LICENCE"] = str(licence)
     with window as browser:
         check("the first start on a trial licence keeps its day", wait_for(browser, lambda b: (begun / ".kitokey-trial").is_file(), 5))
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         wait_for(browser, lambda b: "live" in b.find_element(By.ID, "record").get_attribute("class"), 5)
         counted = wait_for(browser, lambda b: (begun / ".kitokey-trial-meetings").is_file()
                            and (begun / ".kitokey-trial-meetings").read_text() == "2026-10-18_12-00\n", 5)
@@ -192,7 +188,7 @@ def trial_over(now: dt.datetime) -> None:
         time.sleep(2)
         check("a recording in progress when the limit is reached is not cut", "live" in browser.find_element(By.ID, "record").get_attribute("class")
               and '"stopped"' not in (begun / "2026-10-18_12-00" / "session.json").read_text())
-        press(browser, "record")
+        record_pressed(lambda: press(browser, "record"))
         stopped = wait_for(browser, lambda b: "live" not in b.find_element(By.ID, "record").get_attribute("class")
                            and '"stopped"' in (begun / "2026-10-18_12-00" / "session.json").read_text(), 5)
         check("and it stops as asked", stopped and not browser.find_element(By.ID, "refused").is_displayed())

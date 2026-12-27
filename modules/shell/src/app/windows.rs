@@ -24,6 +24,8 @@ pub(crate) fn show_full(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        // Said to the page, which may get neither a focus nor a word that it is shown (#1955).
+        let _ = window.eval("window.shownAgain?.()");
         return;
     }
     build_full(app, "");
