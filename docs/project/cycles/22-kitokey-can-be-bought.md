@@ -119,7 +119,7 @@ flowchart LR
     classDef last fill:#7c2d12,color:#fff
 ```
 
-**Legend**: green: waits for no lot; blue: the shell; no colour or red-brown: last; an arrow: must be merged before.
+**Legend**: green: waits for no lot; red-brown: last; an arrow: must be merged before.
 
 | Lot | Name | Why this lot | Main risk |
 |---|---|---|---|
