@@ -344,9 +344,17 @@ EXAMPLES = {
             {"event": "microphone_gone"},
             {"event": "microphone_back"},
             {"event": "microphone", "name": "alsa_input.analog-stereo", "description": "Digital Microphone"},
+            {"event": "kept", "folder": "<sessions-folder>/2026-10-13_14-05", "source": "me", "as": "flac"},
+            {"event": "kept", "folder": "<sessions-folder>/2026-10-13_14-05", "source": "others", "as": "wav"},
+            {"event": "kept", "folder": "<sessions-folder>/2026-10-13_14-05", "source": "others", "as": "both"},
             {"event": "an event of a later version"},
         ],
         [
+            {"event": "kept", "folder": "f", "source": "local", "as": "flac"},
+            {"event": "kept", "folder": "f", "source": "me", "as": "neither"},
+            {"event": "kept", "folder": "f", "source": "me"},
+            {"event": "kept", "source": "me", "as": "flac"},
+            {"event": "kept", "folder": "f", "as": "flac"},
             {"event": "microphone", "name": 3, "description": "Digital Microphone"},
             {"event": "microphone", "name": "", "description": "Digital Microphone"},
             {"event": "microphone", "name": "alsa_input.analog-stereo", "description": ""},
@@ -1270,6 +1278,57 @@ def test_recording_v1_shows_listening_say_whether_me_is_a_headset_s():
     # `me`'s first device says it is a headset's; `others`' says nothing of it.
     assert lines[0] == {**lines[0], "event": "device", "source": "me", "headset": True}
     assert lines[1]["event"] == "device" and "headset" not in lines[1]
+
+
+def test_recording_v1_shows_a_track_left_as_wav_kept_later_in_lines_of_its_own():
+    reads = jsonschema.Draft202012Validator(json.loads((CONTRACTS / "recording/v1/event.schema.json").read_text()))
+    page = (CONTRACTS / "recording/v1/README.md").read_text()
+    lines = [json.loads(line) for line in shown("recording/v1/README.md", "Valid — what `keep` prints")[0].splitlines()]
+    assert [line for line in lines if not reads.is_valid(line)] == []
+    # One line a track, and no line of a recording: nothing here started, nor stopped.
+    assert {line["event"] for line in lines} == {"kept"}
+    assert len({(line["folder"], line["source"]) for line in lines}) == len(lines)
+    # What a track can end as, and never neither: each is shown, and each is said on the page.
+    schema = json.loads((CONTRACTS / "recording/v1/event.schema.json").read_text())
+    kept = [kind for kind in schema["oneOf"] if kind["properties"]["event"].get("const") == "kept"]
+    assert [kind["properties"]["as"]["enum"] for kind in kept] == [["flac", "wav", "both"]]
+    assert {line["as"] for line in lines} == {"flac", "wav", "both"}
+    # The command is named, and what `record` promises at its end is said for that run.
+    section = page.split("## Keeping later", 1)[1].split("\n## ", 1)[0]
+    assert "`kitokey-capture keep <sessions-folder>`" in section
+    assert "for that run" in page.split("**The tracks final**", 1)[1].split("\n\n", 1)[0]
+    # What a consumer leans on while it runs, once it is stopped, and beside another: its lines wrap where they may.
+    said = " ".join(section.split())
+    assert "the track's WAV, its FLAC, or both, never neither, each whole" in said
+    assert "removes the `.flac.part` being written, and ends well, with no `kept` for the track it leaves" in said
+    assert "**One program at a time on a session**, `record` at its end included" in said
+    # `both` is not always a FLAC equal to its WAV: the WAV is the track, on the page and in the schema.
+    assert "or a FLAC found there, not read back equal to it, no other made: the WAV is the track" in said
+    assert "The WAV is the track" in kept[0]["properties"]["as"]["description"]
+    audio = " ".join((CONTRACTS / "session-audio/v3/README.md").read_text().split())
+    assert (
+        "- **Later**: a track still WAV after that run may be kept as FLAC by another, `recording/v1`'s `keep`" in audio
+    )
+    assert "in the same order and under the same rules" in audio.split("- **Later**", 1)[1]
+    # What it takes, and nothing else; its end; and who deletes a session waits for it.
+    assert (
+        "in each session of `session-audio/v3` whose `session.json` says `stopped`, each track that has a WAV" in said
+    )
+    assert (
+        "**Nothing else is touched**: a session of an earlier version, one still recording or ended by a crash" in said
+    )
+    assert (
+        "**Its end is told by its exit status alone**: a success, it went through the folder or stopped as asked"
+        in said
+    )
+    assert "**Whoever deletes a session, or its audio, stops it first and waits for its end**" in said
+    assert "only `keep`, when someone starts it, may later take a WAV left there to its FLAC" in " ".join(page.split())
+    assert "Nor is `capture.lock`" in audio
+    # A FLAC that is not its WAV: both pages say that the WAV alone is the track, and `capture` makes none.
+    both = audio.split("- **Both there**", 1)[1].split("- **Killed at any point**", 1)[0]
+    assert "does not read back equal to the WAV beside it" in both and "`capture` makes none" in both
+    assert "The WAV alone is then the track, never removed for that FLAC" in both
+    assert "one found there that is not its WAV is `session-audio/v3`'s to tell (*Both there*)" in said
 
 
 def test_session_audio_v3_shows_a_meetings_own_models_its_schema_allows():
