@@ -1,0 +1,95 @@
+# Kitokey's screens beside their accepted drawings (D287, 2026-12-27)
+
+```mermaid
+flowchart LR
+    B["49 lines noted<br/>since 2026-11-30"]:::in --> R{"Each screen beside<br/>its accepted board"}:::ask
+    P["Boards D201, D218, D247"]:::in --> R
+    R --> C["Corrected already"]:::done
+    R --> T["To correct:<br/>5, one small lot"]:::todo
+    R --> A["Accepted as it is,<br/>with its reason"]:::keep
+    T --> D{"The decider:<br/>which enter a cycle?"}:::ask
+```
+
+**Legend** — grey: what was read · dark blue: a question · green: nothing left to do · orange: a correction proposed ·
+violet: a difference kept.
+
+## Conclusion
+
+The finished screens follow their boards. Five differences are worth correcting; the first contradicts an accepted
+decision, the others are seen by whoever looks. All five are in `modules/shell`, in styles and one word.
+
+## To correct, by what a person notices
+
+| # | What is seen | Board or rule | Where, on `main` at 370dcad1 | Size |
+|---|---|---|---|---|
+| 1 | [The recording bar's lock turns **green** once confidential](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/1-bar-lock-board-above-app.png); the same state is violet on the meeting's page and in the list | D218, screen 12: violet. [PDR-0008](../../pdr/0008-kitokey-speaks-the-colours-and-words-users-already-know.md): « Confidentielle » is violet on any surface, green says success only | `ui/window.css:436`, since 2026-11-28 (b7cf3fca) | One line, one check |
+| 2 | [In « Actions », Hugo and Camille are written in blue](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/2-owners-in-your-blue.png), the colour of « You »; the transcript beside writes them in the others' colour | PDR-0008: blue is « You ». D247's boards draw them blue too, so this corrects the boards as well | `ui/window.css:194` | One line, one check |
+| 3 | [In French at 1440 px, the transcript's last icon falls alone on a second line](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/3-transcript-icon-alone-1440-fr.png); English holds on one | No board shows the two cards side by side at this width | `ui/window.css:89`, the search field's width | A few lines, one check in both languages |
+| 4 | [In Formats, « Built-in » touches the tile above it](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/4-formats-heading-under-tile.png) and reads as its caption | D201, the formats: a clear space before each group | `ui/window.css:944` | One line |
+| 5 | In French, [the button that names a voice](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/app-d202-name-voice-fr-light.png) says « Enregistrer », which is also the word that starts a recording. The capture stops above the button: the word was read in the code | D201, board 4: « Nommer » | `src/words/window/transcript.rs:208` | One word, and the checks that quote it |
+
+## Corrected already
+
+| Noted | Seen or read |
+|---|---|
+| Settings' frame: tabs on top, long « Record », an icon for Settings; the voices with no online card | [As the board](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-settings-engines.png) (D246, and the voices' service) |
+| « Redo the summary »: « Format » stuck to its list, in another style | [One style, one gap](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-redo.png) (D173) |
+| The steps after a recording, five lines: joined pills, 58 %, « next » with no icon, « Minutes », two at once | [Drawn again by D247's boards 12 to 15, and built as them](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-steps-to-redo.png) (D263) |
+| Header at 420 px: the lock alone on a line; the folded privacy button's radius | [One line](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/app-d172-header-420-light.png); `window.css:646` |
+| Two tooltips at once | [One](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/app-d144-tips-fr-1100-light.png), the focus on the lock and the pointer on « ··· » |
+| Fields' focus ring of another width; choice cards' edges | [The buttons' ring](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/app-d169-select-light.png) (D169) |
+| « Versions »: the summary's titles larger than the dialog's | [Smaller](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/app-d121-version-seen-light.png); the capture is taken while the dialog fades in |
+| Thirteen tokens apart from the accepted v5 | `scripts/design-align.py`: 0 differences, one kept with its reason |
+| Two primary « Record » in the empty window | [One](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-first-run-3.png) (D206) |
+| The player drawn in two ways | [One waveform](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-names.png) (D188) |
+| A chosen engine card's blurred outline | A border now, `components.css:157`; not measured |
+| « Other models »: a grey chosen row | [Blue, as the board](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-other-models.png) (D246); the unchosen radio's contrast was not measured again |
+| Recording bar in the design system; downloads' labels and progress; dark cards; disabled controls; the example's button | Delivered by D167, D222, D170 and D171; read in their issues, not measured again |
+
+## Accepted as it is, proposed
+
+| Difference | Why keep it |
+|---|---|
+| [The recording bar keeps its context, meters, options, window and hide buttons](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-recording-bar.png), and the system's own tooltips | No control is removed without a product decision; a drawn tooltip would not fit in a 48 px window (2026-12-19) |
+| [« Send the reports » is not the main button](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-reports-banner.png) | Written in #1940: no choice is pushed for a sending |
+| [« Skip » for « Later »](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-first-run-2.png); [no search and no sentence in an empty sidebar](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-first-run-3.png) | Decided on 2026-12-21; nothing to search yet |
+| [« Tell the others' voices apart » in Engines](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-settings-engines.png), not in « After a recording » | Beside the engine it switches (2026-12-19) |
+| [The question of the number of people under the steps](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-after-a-recording.png), not inside their card | It stays when the steps' card is gone |
+| [A service's form with no grey ground, the service and its key side by side](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-service-form.png) | Several services are offered since the board, which knew an address only |
+| [« Other models » with no size, speed nor state](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-other-models.png) | The capture lists a service's models, which have none on this computer |
+| [Formats' thumbnails as titles over grey bars; no limit of six formats](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-formats.png) | Readable; a limit nobody asked for is a product rule to decide first |
+| [The voices' model by its file name in a report](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-report-a-problem.png), and in the example the graphics card by its number | It says exactly what leaves |
+| « Download » set back from the edge in the voices' card, [seen here](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-steps-to-redo.png) | The place of « Cancel », kept so that nothing moves (`components.css:582`) |
+| The mark of a title Kitokey proposed | D247's board 8 draws it |
+| 15 spacings off the 4 px scale; two families of icon buttons; the gallery's « Cancel » in words | Not seen by a person; for whoever next changes those lines |
+
+## Left to others
+
+- **Durations** written two ways (« 00:00 – 01:00 », « 0:00 / 1:00 »): D281, this cycle.
+- **The stores' pictures**, seven lines: D258 makes them again, after this answer.
+
+## Not verified
+
+- « Default » overflowing by 14 px on the voices' card when it is **not** chosen, at 1100 px in French: no capture shows that state.
+- Two title bars under GNOME, and black images as the bar opens: a real desktop is needed.
+- A dark capture draws OpenRouter's mark black on black. The code picks the light one in a real dark theme
+  (`window.css:850`); the test puts the colours alone. Read in the code, not seen.
+- Boards with no capture of the same state: D218's 8; D247's 11, 12, 15, 18, 21 to 24, 26 to 29 and 31.
+- The boards older than D201, replaced since by D218 and D247 for the screens they share.
+
+## How it was read
+
+The captures are those of #1945's full run, whose `modules/shell/ui` is `main`'s, the same tree (1f913aa3). Each was put beside
+its board by the same script. The criterion asks for light and dark, French and English; the captures held allow this much:
+
+| Variants read | Boards |
+|---|---|
+| Light and dark, French and English | D201, the formats; D218's 5, 6 and 7; D247's 17, 20 and 25 |
+| Light French and dark English | D201, after a recording; D218's 1 and 11; D247's 1, 5 to 8, 10, 13, 14 and 16 |
+| One language or one theme only | D218's 2, 3, 4, 9, 10 and 12; D247's 2, 3, 4, 9, 19 and 30 |
+
+The boards were drawn by others than the session that read them (669c0b9c).
+
+## The decider's answer
+
+*Awaited*: which of the five enter a cycle, and which are closed for good.
