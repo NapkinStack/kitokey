@@ -76,11 +76,12 @@ function redoWarned(words, step, address, confirm) {
 
 // Settings' form saved for the meeting that awaits it (`awaiting`), its warning first: why its key was not kept, null once
 // it was, undefined when the warning is declined — nothing is kept then. No address or no model: the shell says so.
-async function redoKeeps(words, { name, step }, provider, model, key) {
+// `warned`: the step's own warning, when it has one (the voices).
+async function redoKeeps(words, { name, step }, provider, model, key, warned = (address) => redoWarned(words, step, address, words.voices_warn_accept)) {
   const address = provider.trim();
   const host = keyHost(address);
   const agreed = host !== address && model.trim() !== "" && !isHere(host);
-  if (agreed && !(await redoWarned(words, step, address, words.voices_warn_accept))) return undefined;
+  if (agreed && !(await warned(address))) return undefined;
   return settingsSaved(() => window.__TAURI__.core.invoke("meeting_service_kept", { name, step, provider, model, key: key || null, agreed }));
 }
 
@@ -108,7 +109,7 @@ function redoArrived() {
   if (!redoAwaits.saved) return document.getElementById(`${redoAwaits.step}-service`)?.focus();
   const { name, step } = redoAwaits;
   redoAwaits = null;
-  const again = document.getElementById(step === "minutes" ? "minutes-redo" : "transcript-redo");
+  const again = document.getElementById({ minutes: "minutes-redo", transcription: "transcript-redo", voices: "voices-redo" }[step]);
   if (!again || document.getElementById("meeting").dataset.name !== name) return;
   again.focus();
   redoAdded = true;
@@ -167,6 +168,7 @@ async function redoDialog(session, words, step, corrected = false) {
     lost.id = "redo-dialog-loses-corrections";
     notes.push(lost);
   }
+  const fit = fitNote(words, "redo-dialog-fit");
   const wrong = element("p", "note warn");
   wrong.id = "redo-dialog-wrong";
   wrong.setAttribute("role", "status");
@@ -235,6 +237,11 @@ async function redoDialog(session, words, step, corrected = false) {
     // Its service no longer offers the model of the online card (D251): another proposed, this making's once chosen. Its
     // list is asked once that card is the one checked: nothing is asked of a service while this computer transcribes.
     const still = () => {
+      if (writing) fit.show(offered, way === "here" ? here.model : null, (model) => {
+        picks.here = { ...here, model };
+        draw();
+        document.getElementById("redo-here-change").focus();
+      });
       if (way !== "online" || online?.engine !== "service" || engine.querySelector("#redo-model-gone")) return;
       cards.before(modelGone("redo-model-gone", words, online.provider, online.model, false, (model) => {
         way = "online";
@@ -283,7 +290,7 @@ async function redoDialog(session, words, step, corrected = false) {
   });
   const actions = element("div", "actions");
   actions.append(cancel, go);
-  dialog.append(heading, engine, ...notes, wrong, actions);
+  dialog.append(heading, engine, fit.box, ...notes, wrong, actions);
   dialog.addEventListener("cancel", (event) => {
     event.preventDefault();
     if (!go.disabled) close();

@@ -42,15 +42,16 @@ use kitokey_shell::{
     confidential::{self, Left, What},
     context, correction, dates, desktop, engines,
     errors::{self, Watch},
-    example, exporting, folders, formats, keys,
+    example, exporting, fit, folders, formats, keeping, keys,
     licence::{self, Licence},
     llm, log,
     meeting::{self, Read, Transcript},
     meeting_models, migrate,
     minutes::{self, Minutes},
     model::{self, Published},
-    named, player,
+    named, names, player,
     providers::{self, OnlineOffered},
+    purchases::{self, Answer, Product},
     recording::{self, Recording, Said, Source},
     registry, search, sending, services_kept,
     sessions::{self, Listed},
@@ -106,6 +107,9 @@ struct Shell {
     pressed: Mutex<Option<Instant>>,
     /// The recording was told to stop and has not ended yet.
     stopping: Mutex<bool>,
+    /// How many recordings have ended since Kitokey started: a window that saw neither the start nor the end of one
+    /// still knows its list is late (#1955).
+    ended: std::sync::atomic::AtomicU32,
     /// The menu's entry that makes the transcript of the last recording.
     transcribe: MenuItem<Wry>,
     /// The transcript being made, when there is one: one at a time.
@@ -153,8 +157,10 @@ struct Shell {
     /// that a later failure never shows an earlier one's cause (D29); and the model, when it was the
     /// meeting's own (D91): its gesture is then in *Refaire…*, not in Settings.
     minutes_failed: Mutex<HashMap<PathBuf, MinutesFailed>>,
-    /// The meetings whose summary could not be written to the export folder, and why (D109).
-    not_exported: Mutex<HashMap<PathBuf, String>>,
+    /// The meetings whose summary could not be written to the export folder (D109), and whether it took too long (#1884).
+    not_exported: Mutex<HashMap<PathBuf, bool>>,
+    /// The last file exported from each meeting's page (D282): the only one its « Afficher » shows.
+    exported: Mutex<HashMap<PathBuf, PathBuf>>,
     /// The loopback server the opened meeting is played from, started with the first (D26).
     served: Mutex<Option<player::Served>>,
     /// How many times each meeting's minutes were written since the start: a page drawn with
@@ -173,8 +179,8 @@ struct Shell {
     examples: Mutex<std::collections::HashSet<PathBuf>>,
     /// The model making the transcript, and since when: said on the meeting's page (D25).
     hearing_by: Mutex<Option<(String, Instant)>>,
-    /// Why a meeting's last transcript was not made, until one is begun (D25).
-    transcripts_failed: Mutex<HashMap<PathBuf, String>>,
+    /// Why a meeting's last transcript was not made, its cause when named, until one is begun (D25, D283).
+    transcripts_failed: Mutex<HashMap<PathBuf, (String, Option<summarising::Cause>)>>,
     /// How many transcripts each meeting got since the start: its page drawn with fewer is drawn
     /// again (D25).
     transcripts_made: Mutex<HashMap<PathBuf, u64>>,
@@ -233,6 +239,8 @@ struct Shell {
     voices_failed: Mutex<Option<String>>,
     /// A recording was refused, the trial over: the window says why until one starts (D83).
     refused: Mutex<bool>,
+    /// Neither tried nor bought on the Mac App Store: the window shows what the trial is, until chosen or left (D139).
+    offered: Mutex<bool>,
     /// A licence that could not be read was said in the log: once (D83).
     licence_unread: Mutex<bool>,
     /// « Vérifier le son » (D88): capture listening while the panel shows (`sound_check::Slot`).
@@ -249,8 +257,13 @@ struct Shell {
     /// The meetings a gesture asked the voices of before their files were here: told once they came, even when told on
     /// another transcript (D263).
     voices_awaited: Mutex<std::collections::HashSet<PathBuf>>,
-    /// The meetings the person said « On this computer » for after a service failed: theirs alone, until Kitokey quits (D239).
-    voices_told_here: Mutex<std::collections::HashSet<PathBuf>>,
+    /// Who tells a meeting's voices in place of Settings' choice, as its page said: this computer, or a service kept for a
+    /// meeting (D239, D254); its alone, until Kitokey quits.
+    voices_own: Mutex<HashMap<PathBuf, telling::Own>>,
+    /// The searches for the names of a meeting's voices (D255).
+    names: names::Searches,
+    /// The tracks left as WAV kept as FLAC while nothing else is under way (D278).
+    keeping: keeping::Keeping,
 }
 
 impl Shell {
@@ -297,11 +310,13 @@ impl Shell {
         read
     }
 
-    /// Whether a recording starting now is refused, the trial over — judged at each start, never
-    /// during a recording (D83) —, kept for the window to say.
+    /// Whether a recording starting now is refused — the trial over, or on the Mac neither tried nor bought (D139), which
+    /// offers the trial's page instead —: judged at each start, never during a recording (D83), and kept for the window.
     fn refuses(&self, licence: &Result<Licence, String>, sessions: &Path) -> bool {
         let refused = licence::refused(licence, sessions, seconds_now());
-        *self.refused.lock().unwrap() = refused;
+        let offered = *licence == Ok(Licence::NotBought);
+        *self.refused.lock().unwrap() = refused && !offered;
+        *self.offered.lock().unwrap() = offered;
         refused
     }
 
@@ -314,6 +329,7 @@ impl Shell {
     /// nothing of a meeting, no key and no path (`tests/log.rs`).
     fn told(&self, failure: Failure, detail: impl std::fmt::Display) -> Told {
         let detail = log::command_failed(&failure, &detail.to_string(), settings::file().as_deref());
+        errors::steps::command(failure, &detail);
         self.said(failure, &detail)
     }
 
@@ -387,7 +403,7 @@ fn main() {
             tracing::info!(file = name, "shell.leftover_removed");
         }
     }
-    let app = tauri::Builder::default()
+    let app = page_kept(tauri::Builder::default())
         // One Kitokey per session: a second start hands its arguments over and leaves — from
         // the applications' menu (`--window`) its window opens; started again with the session,
         // nothing does (D35, #386). The plugin comes first, as its documentation asks.
@@ -450,6 +466,9 @@ fn main() {
             app::minutes::makings,
             app::recording::record,
             app::listing::buy,
+            app::selling::store_price,
+            app::selling::store_asked,
+            app::selling::offer_later,
             app::recording::recording_now,
             app::windows::small_window,
             app::windows::bar_fit,
@@ -478,6 +497,7 @@ fn main() {
             app::writing::previous_back,
             app::writing::previous_forgotten,
             app::meetings::title_saved,
+            app::meetings::title_suggested,
             app::meetings::confidential_set,
             app::sending::sending_of,
             app::sending::summary_sent,
@@ -485,11 +505,16 @@ fn main() {
             app::transcripts::transcript_corrected,
             app::meetings::line_named,
             app::meetings::voice_named,
+            app::names::names_again,
+            app::names::name_set_aside,
+            app::names::name_given,
+            app::names::name_taken_back,
             app::transcripts::transcript_asked,
             app::transcripts::example_tried,
             app::transcripts::transcript_again,
             app::meetings::opened,
             app::files::open_folder,
+            app::files::open_exported,
             app::files::dates_resolved,
             app::files::date_google,
             app::files::about_open,
@@ -502,6 +527,11 @@ fn main() {
             app::meetings::peaks_of,
             app::settings::settings_shown,
             app::settings::settings_saved,
+            app::reports::reports_offered,
+            app::reports::reports_turned,
+            app::reports::report_sent,
+            app::reports::problem_shown,
+            app::reports::problem_told,
             app::windows::text_scale,
             app::settings::minutes_shown,
             app::settings::minutes_saved,
@@ -516,9 +546,12 @@ fn main() {
             app::settings::local_instead,
             app::settings::choose_folder,
             app::settings::shortcut_settings,
-            app::files::page_failed
+            app::files::page_failed,
+            app::page_watch::page_answers
         ])
         .setup(|app| {
+            windows_answer(app.handle());
+            errors::sending::begin();
             // Where the bar was left, on Windows and macOS (D231): its place alone — its size is the
             // bar's, its being shown the user's —, opened again only on a screen present; GNOME chooses.
             #[cfg(not(target_os = "linux"))]
@@ -638,7 +671,9 @@ fn main() {
                 voices: telling::Steps::new(program(telling::PROGRAM, "KITOKEY_VOICES")),
                 voices_coming: Mutex::default(),
                 voices_awaited: Mutex::default(),
-                voices_told_here: Mutex::default(),
+                voices_own: Mutex::default(),
+                names: names::Searches::default(),
+                keeping: keeping::Keeping::default(),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
                 corpus: search::Corpus::default(),
@@ -650,6 +685,7 @@ fn main() {
                 leaving: Mutex::new(false),
                 pressed: Mutex::new(None),
                 stopping: Mutex::new(false),
+                ended: Default::default(),
                 transcribe: again,
                 transcription: Mutex::new(None),
                 shortcut: Mutex::new(None),
@@ -670,6 +706,7 @@ fn main() {
                 awaiting: Mutex::new(Vec::new()),
                 minutes_failed: Mutex::new(HashMap::new()),
                 not_exported: Mutex::new(HashMap::new()),
+                exported: Mutex::new(HashMap::new()),
                 served: Mutex::new(None),
                 minutes_made: Mutex::new(HashMap::new()),
                 minutes_tried: Mutex::new(HashMap::new()),
@@ -704,26 +741,13 @@ fn main() {
                 llm_failed: Mutex::new(None),
                 voices_failed: Mutex::new(None),
                 refused: Mutex::new(false),
+                offered: Mutex::new(false),
                 licence_unread: Mutex::new(false),
                 sound_check: Mutex::default(),
                 holders: Mutex::default(),
             });
-            // The trial's first day, kept at the first start on a trial licence (PDR-0005).
-            let shell = app.state::<Shell>();
-            let licence = shell.licence(owner(app.handle()));
-            let sessions = shell.settings().sessions;
-            if licence == Ok(Licence::Trial)
-                && let Err(error) = trial::begin(&sessions, seconds_now())
-            {
-                tracing::warn!(kind = ?error.kind(), "shell.trial_not_begun");
-            }
-            // What the licence read at the start is, and whether a recording would be refused: what
-            // the Store answered, said once, for whoever reads after it (D83).
-            let answer = licence
-                .as_ref()
-                .map_or_else(|_| "unread".to_string(), |licence| format!("{licence:?}"));
-            let refused = licence::refused(&licence, &sessions, seconds_now());
-            tracing::info!(licence = %answer, refused, "shell.licence_read");
+            licence_at_start(app.handle());
+            store_changes(app.handle());
             if let Err(why) = read {
                 // The sentence of `settings.rs` to the log, by the file's name; the user is told which
                 // setting and what to do (#783).
@@ -738,6 +762,8 @@ fn main() {
             ends_on_sigterm(app.handle());
             first_resumed(app.handle());
             voices_caught_up(app.handle());
+            names_taken_up(app.handle());
+            tracks_kept(app.handle());
             // The audio kept longer than the settings say goes to the trash, now and every hour.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -770,6 +796,7 @@ fn main() {
                 errors::running::leaves();
                 let shell = app.state::<Shell>();
                 shell.voices.end();
+                shell.names.end();
                 shell.llm.stop_within(Duration::from_millis(500));
             }
             _ => {}
@@ -799,6 +826,8 @@ fn ends_on_sigterm(app: &AppHandle) {
         let shell = app.state::<Shell>();
         // The engine first: at a logout the display goes with the bus that sent SIGTERM, and GDK then
         // ends the process at once, RunEvent::Exit never reached (D143, the release run of 2026-12-07).
+        // The search for names before it: one that saw its engine die would say it failed (D255).
+        shell.names.end();
         shell.llm.stop_within(Duration::from_millis(500));
         shell.voices.end();
         tracing::info!("shell.terminated");
@@ -849,74 +878,6 @@ fn ends_on_sigterm(app: &AppHandle) {
 #[cfg(not(unix))]
 fn ends_on_sigterm(_: &AppHandle) {}
 
-type MadeAt = Option<chrono::DateTime<chrono::FixedOffset>>;
-
-/// When each version of a meeting's transcript and summary was made (D113, D189, #1070): the one shown first,
-/// then each kept (`versions`) — none where the file is absent or says no time.
-struct Versions {
-    transcripts: Vec<(PathBuf, MadeAt)>,
-    minutes: Vec<(PathBuf, MadeAt)>,
-}
-
-impl Versions {
-    /// Whether the summary made at `summary` was made on the transcript made at `transcript`, among all of them.
-    fn on(&self, summary: MadeAt, transcript: MadeAt) -> bool {
-        let (Some(summary), Some(transcript)) = (summary, transcript) else {
-            return false;
-        };
-        let next = self
-            .transcripts
-            .iter()
-            .filter_map(|(_, made)| *made)
-            .filter(|made| *made > transcript)
-            .min();
-        made_on(summary, transcript, next)
-    }
-
-    /// A transcript and the summary made from it are one version (#1070, the coordinator's decision,
-    /// 2026-11-21): the kept summary made on the kept transcript at `kept`, the newest, that comes back with it
-    /// when the one shown was made on the transcript shown.
-    fn paired(&self, kept: &Path) -> Option<PathBuf> {
-        let made = self.transcripts.iter().find(|(file, _)| file == kept)?.1;
-        let shown = self.transcripts.first()?.1;
-        self.on(self.minutes.first()?.1, shown).then_some(())?;
-        self.summary_of(made)
-    }
-
-    /// The kept summary made on the transcript made at `transcript`, the newest.
-    fn summary_of(&self, transcript: MadeAt) -> Option<PathBuf> {
-        self.minutes
-            .iter()
-            .skip(1)
-            .filter(|(_, made)| self.on(*made, transcript))
-            .max_by_key(|(_, made)| *made)
-            .map(|(file, _)| file.clone())
-    }
-
-    /// The summary shown was made on a transcript kept, not on the one shown.
-    fn minutes_on_other(&self) -> bool {
-        let (Some((_, shown)), Some((_, minutes))) = (self.transcripts.first(), self.minutes.first()) else {
-            return false;
-        };
-        !self.on(*minutes, *shown) && self.transcripts.iter().skip(1).any(|(_, kept)| self.on(*minutes, *kept))
-    }
-}
-
-/// Minutes asked while others were being written, as they were asked.
-struct Queued {
-    folder: PathBuf,
-    agreed: Option<String>,
-    chosen: Option<(String, String)>,
-    /// Its own token, from the line to its end (D92).
-    cancel: Cancel,
-}
-
-/// Minutes made again with a model, asked before the user agreed to send them.
-struct AskedAgain {
-    choice: (String, String),
-    named: Option<(String, String)>,
-}
-
 /// Seconds since 1970, by the system's clock.
 fn seconds_now() -> i64 {
     std::time::SystemTime::now()
@@ -926,35 +887,7 @@ fn seconds_now() -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{Versions, system_dark};
-    use std::path::PathBuf;
-
-    #[test]
-    fn a_kept_transcript_comes_back_with_the_summary_made_on_it_among_three() {
-        let at = |hour: u32| Some(chrono::DateTime::parse_from_rfc3339(&format!("2026-12-14T{hour:02}:00:00+01:00")).unwrap());
-        let file = |name: &str| PathBuf::from(name);
-        // Three transcripts made at 9, 11 and 13 h, the one shown the newest; a summary made after each.
-        let all = Versions {
-            transcripts: vec![(file("t13"), at(13)), (file("t9"), at(9)), (file("t11"), at(11))],
-            minutes: vec![(file("m14"), at(14)), (file("m12"), at(12)), (file("m10"), at(10))],
-        };
-        assert_eq!(all.paired(&file("t9")), Some(file("m10")));
-        assert_eq!(all.paired(&file("t11")), Some(file("m12")));
-        assert!(!all.minutes_on_other());
-        // The summary shown made on the transcript of 11 h: none comes back with a kept one, and the page says so.
-        let other = Versions {
-            minutes: vec![(file("m12"), at(12)), (file("m10"), at(10))],
-            ..all
-        };
-        assert_eq!(other.paired(&file("t9")), None);
-        assert!(other.minutes_on_other());
-        // A kept transcript no summary was made on comes back alone.
-        let alone = Versions {
-            transcripts: vec![(file("t13"), at(13)), (file("t11"), at(11))],
-            minutes: vec![(file("m14"), at(14))],
-        };
-        assert_eq!(alone.paired(&file("t11")), None);
-    }
+    use super::system_dark;
 
     /// Those the window itself starts and waits for (D261): not there, then stopped by a panic.
     #[cfg(unix)]

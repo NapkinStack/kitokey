@@ -23,7 +23,8 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, ChildStderr, Stdio},
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicU32, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
     },
     thread,
@@ -34,6 +35,7 @@ use crate::{
     cancel::Cancel,
     context,
     errors::Watch,
+    fit::{self, Fit},
     meeting,
     model::{self, Failed, Published},
     registry, speakers,
@@ -56,7 +58,24 @@ pub fn model() -> &'static str {
     model::file(&local.expect("a model of this computer is read with its file").published)
 }
 
-fn memory() -> u64 {
+/// Whether this computer's memory holds the engine started for `context` tokens (D279). A model of no list is not judged.
+pub fn fits(model: &str, context: usize) -> Fit {
+    registry::list()
+        .run(model)
+        .map_or(Fit::Whole, |model| fit::of(model, context, memory()))
+}
+
+/// Whether a first summary nobody asked for just now waits for a person (D279): this computer's own engine would write
+/// it, in more than its `memory`. Its page then says so and offers what fits. One already there is made again as asked.
+pub fn held_back(folder: &Path, (provider, model): (&str, &str), memory: u64) -> bool {
+    is_marker(provider)
+        && !folder.join("minutes.md").exists()
+        && registry::list()
+            .run(model)
+            .is_some_and(|listed| fit::of(listed, context_for(folder, whole(model)), memory) == Fit::TooLarge)
+}
+
+pub fn memory() -> u64 {
     registry::this_computer_memory().unwrap_or(u64::MAX)
 }
 
@@ -199,13 +218,15 @@ fn weight(text: &str) -> usize {
     bytes.len() + (0..bytes.len()).filter(|&at| alone(at)).count()
 }
 
-/// An engine ready: its address, where it said it runs, its key.
-type Ready = (String, Option<String>, String);
+/// An engine ready: its address, held. Never read, its asker gone, it lets go of the engine as it is dropped.
+type Ready = (String, Held);
 
 /// What a making needs of the engine: its model, a file's name in the models folder, and how many tokens (#1798).
 struct Needs {
     model: String,
     context: usize,
+    /// Where what it is given says it is let go.
+    asks: Sender<Ask>,
 }
 
 enum Ask {
@@ -220,6 +241,8 @@ enum Ask {
 pub struct Engine {
     asks: Sender<Ask>,
     starting: Starting,
+    /// How many wait for an address: a start is given up by the last of them alone.
+    asking: Mutex<usize>,
 }
 
 /// The pid of an engine being started, not yet ready, and since when it is waited for: a stop that cannot wait for it ends it by
@@ -265,6 +288,17 @@ impl Drop for Held {
     }
 }
 
+/// The last engine started, whoever asks (`computed`); zero before the first.
+static LAST: AtomicU32 = AtomicU32::new(0);
+
+/// What the engine computed, nothing before the first: minutes are written there, and `kitokey-summary` only waits.
+pub fn computed() -> u64 {
+    match LAST.load(Ordering::Relaxed) {
+        0 => 0,
+        pid => crate::errors::working::computed(pid),
+    }
+}
+
 fn gone() -> String {
     "kitokey-llm's thread has ended".into()
 }
@@ -278,7 +312,11 @@ impl Engine {
             .name("kitokey-llm".into())
             .spawn(move || run(&launch, &asked, &started))
             .expect("a thread for kitokey-llm");
-        Self { asks, starting }
+        Self {
+            asks,
+            starting,
+            asking: Mutex::default(),
+        }
     }
 
     /// The engine's address for `kitokey-summary`, the engine writing with `model`, a file's name in the models folder
@@ -291,34 +329,45 @@ impl Engine {
         let needs = Needs {
             model: model.into(),
             context,
+            asks: self.asks.clone(),
         };
-        self.asks.send(Ask::Address(needs, reply)).map_err(|_| gone())?;
-        let (address, ran_on, key) = loop {
+        {
+            let mut asking = self.asking();
+            self.asks.send(Ask::Address(needs, reply)).map_err(|_| gone())?;
+            *asking += 1;
+        }
+        let answered = loop {
             match answer.recv_timeout(Duration::from_millis(100)) {
-                Ok(answered) => break answered?,
-                Err(RecvTimeoutError::Disconnected) => return Err(gone()),
-                Err(RecvTimeoutError::Timeout) if cancel.cancelled() => self.give_up(),
+                Ok(answered) => break answered,
+                Err(RecvTimeoutError::Disconnected) => break Err(gone()),
+                Err(RecvTimeoutError::Timeout) if cancel.cancelled() && self.give_up() => return Err(STOPPED.into()),
                 Err(RecvTimeoutError::Timeout) => {}
             }
         };
-        Ok((
-            address,
-            Held {
-                asks: self.asks.clone(),
-                ran_on,
-                key,
-            },
-        ))
+        *self.asking() -= 1;
+        answered
+    }
+
+    fn asking(&self) -> MutexGuard<'_, usize> {
+        self.asking.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Gives up the engine still starting, if one is: `start` ends it once it reads that nothing is starting any more.
-    fn give_up(&self) {
+    /// Waited for by others too, it is left to them — a summary asked while the names are looked for (D255) —, and whether
+    /// it was is said: who gives it up waits no more. The count is held until the stop is asked: whoever asks next is behind it.
+    fn give_up(&self) -> bool {
+        let mut asking = self.asking();
+        if *asking > 1 {
+            *asking -= 1;
+            return true;
+        }
         let mut starting = self.starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some((pid, _)) = starting.take() {
             // What a start given up answers waits for (`run`): asked before anyone else can ask for an engine.
             let _ = self.asks.send(Ask::Stop(mpsc::channel().0));
             tracing::info!(pid, "shell.llm_killed");
         }
+        false
     }
 
     /// For how long an engine has been starting, its model not loaded yet; none is, nothing.
@@ -472,12 +521,17 @@ fn give(running: &mut Option<Running>, waiting: &mut Waiting, launch: &Launch, l
         }
         let (served, others) = std::mem::take(waiting).into_iter().partition(|(needs, _)| needs.model == model);
         *waiting = others;
-        for (_, reply) in Waiting::from(served) {
+        for (needs, reply) in Waiting::from(served) {
             let _ = reply.send(match (&given, running.as_mut()) {
                 (Ok(()), Some(engine)) => {
                     engine.holders += 1;
                     let address = format!("http://127.0.0.1:{}/v1", engine.port);
-                    Ok((address, engine.ran_on.clone(), engine.key.clone()))
+                    let held = Held {
+                        asks: needs.asks,
+                        ran_on: engine.ran_on.clone(),
+                        key: engine.key.clone(),
+                    };
+                    Ok((address, held))
                 }
                 (Err(why), _) => Err(why.clone()),
                 (Ok(()), None) => Err(gone()),
@@ -551,6 +605,7 @@ fn start(
         .args(SAYS_WHERE)
         .args(ONE_REQUEST)
         .args(["-c", &context.to_string()])
+        .args(fits(model, context).options())
         // Port 0: the engine binds a free port itself and says which. A port picked here and
         // released before the engine binds it can be taken meanwhile: the engine was lost, or
         // another server's answer taken for its own (#1481).
@@ -584,6 +639,7 @@ fn start(
         .inspect_err(|error| watch.not_started(error))
         .map_err(|error| format!("kitokey-llm could not be started ({error})"))?;
     *last_pid = Some(child.id());
+    LAST.store(child.id(), Ordering::Relaxed);
     *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((child.id(), since));
     let (said, place) = listening(child.stderr.take());
     #[cfg(windows)]
@@ -665,7 +721,7 @@ const KV_BUFFER: &str = " KV buffer size =";
 
 /// Where an engine ran whose layers were on no graphics device: the transcript's own word (`transcript/v1`, D185),
 /// as `kitokey-transcription` says it too (D203).
-pub(crate) const PROCESSOR: &str = "processor";
+pub const PROCESSOR: &str = "processor";
 
 /// Where the engine runs once it has said `line`, `place` being what it said before: the first graphics device a layer
 /// works on; the processor when they all work there; else as before — silence says no place (#1797).
@@ -876,17 +932,10 @@ struct Ran {
     ran_on: String,
 }
 
-fn ran(file: &Path) -> std::collections::BTreeMap<String, Ran> {
-    fs::read_to_string(file)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
-}
-
 /// Keeps where the engine wrote a meeting's minutes, made at `made`, in place of what was kept for it:
 /// written whole, beside then in place.
 pub fn keep_ran(file: &Path, meeting: &str, made: &str, ran_on: &str) -> std::io::Result<()> {
-    let mut all = ran(file);
+    let mut all = crate::beside::read::<Ran>(file);
     all.insert(
         meeting.to_string(),
         Ran {
@@ -894,12 +943,15 @@ pub fn keep_ran(file: &Path, meeting: &str, made: &str, ran_on: &str) -> std::io
             ran_on: ran_on.to_string(),
         },
     );
-    if let Some(parent) = file.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let beside = file.with_extension("json.part");
-    fs::write(&beside, serde_json::to_string_pretty(&all).map_err(std::io::Error::other)?)?;
-    fs::rename(&beside, file)
+    crate::beside::write(file, &all)
+}
+
+/// Where the engine wrote last, on this computer: where it is expected to write next (D279).
+pub fn last_ran_on(file: &Path) -> Option<String> {
+    let all = crate::beside::read::<Ran>(file);
+    all.into_values()
+        .max_by_key(|ran| chrono::DateTime::parse_from_rfc3339(&ran.made).ok())
+        .map(|last| last.ran_on)
 }
 
 /// Where the engine wrote the minutes made at `made`: only when those are the minutes kept for the
@@ -907,7 +959,7 @@ pub fn keep_ran(file: &Path, meeting: &str, made: &str, ran_on: &str) -> std::io
 /// control character, nothing.
 pub fn ran_on(file: &Path, meeting: &str, made: Option<&str>) -> Option<String> {
     let made = made?;
-    ran(file)
+    crate::beside::read::<Ran>(file)
         .remove(meeting)
         .filter(|kept| kept.made == made)
         .map(|kept| kept.ran_on)

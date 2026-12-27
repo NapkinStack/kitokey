@@ -77,8 +77,20 @@ jobs:
       - name: NapkinStack, the project version
         run: bash .nstack/install-engine.sh
 
+      # This project's own rule (#2002): a pull request takes its lot whole, or says why not. Its verdict is
+      # given with pr-check's, below, so that the required name carries both and each says what it found.
+      - name: Its lot, whole
+        id: lot
+        continue-on-error: true
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          nstack plan --json > "$RUNNER_TEMP/plan.json" || true   # its exit is the plan's own checks'
+          uv run --no-project --with pyyaml==6.0.3 python -B docs/project/tools/lots.py --split "$RUNNER_TEMP/plan.json"
+
       - name: Test sheet and cycle
         env:
+          LOT: ${{ steps.lot.outcome }}
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
@@ -96,6 +108,7 @@ jobs:
           nstack pr-check --root . --base "origin/$BASE_REF"
           code=$?
           set -e
+          [ "$LOT" = success ] || { echo "FAIL [lot] read the step « Its lot, whole », above."; code=1; }
           [ "$SAME_REPOSITORY" = true ] || exit "$code"
           case "$code" in
             0) state=success; said="compliant" ;;

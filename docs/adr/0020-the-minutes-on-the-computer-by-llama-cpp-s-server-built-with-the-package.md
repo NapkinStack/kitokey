@@ -154,6 +154,13 @@ Point by point, nothing measured anew:
 
 These figures are Qwen3-8B's, which left the list on 2026-12-23 (D242); none was taken with the models that replaced it.
 
+**Measured, 2026-12-26: the gesture works in the .deb, on Ubuntu 24.04 and on Debian 13.** The package of `main` at
+b4560974 ([run](https://github.com/NapkinStack/kitokey/actions/runs/51860203211)), in a clean container of each, without
+Ollama nor a graphics card: installed by apt, « Download » pressed in Settings, Qwen3-4B fetched from Hugging Face, its size
+and sum the list's, `kitokey-llm` ready, the minutes written by it. The meeting was six invented sentences: its time says
+nothing of the 9 minutes. The trial said « FAILED » on its last check alone, which looked for the model's name without the
+quotes the file has; corrected, that check passes on the two files kept. The trial was not played again as a whole.
+
 **Proposed to the decider**, who answers by approving or refusing the pull request that adds these lines: the decision is kept,
 llama.cpp's server in the package. Option 2 was read again: Ollama runs the same engine, so it would not lower the memory
 by itself, and it adds more than 1.6 GB to fetch. No new threshold is set.

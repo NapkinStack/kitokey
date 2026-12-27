@@ -14,9 +14,11 @@ use std::{
 
 use kitokey_shell::{
     confidential::{self, Left, What},
+    meeting_models::Step,
+    services_kept,
     settings::{self, Settings},
     summarising::Cause,
-    telling::{self, Model, Service, Steps, Teller, Told},
+    telling::{self, Model, Own, Service, Steps, Teller, Told},
 };
 
 const ADDRESS: &str = "https://voices.example/v1";
@@ -248,6 +250,72 @@ fn a_confidential_meeting_has_no_service_not_even_one_of_this_computer() {
     }
 }
 
+/// Settings on this computer, or with their own service; one kept for the meeting `mine` alone (D250, D254).
+fn with_kept(mut settings: Settings, address: &str) -> Settings {
+    services_kept::keep(&mut settings.meeting_services, Step::Voices, address, "m-kept", true).unwrap();
+    services_kept::agree(&mut settings.meeting_services, Step::Voices, address, "mine");
+    settings
+}
+
+#[test]
+fn a_service_kept_tells_the_meeting_that_chose_it_alone() {
+    let root = tempfile::tempdir().unwrap();
+    let [mine, next] = ["mine", "next"].map(|name| {
+        let folder = root.path().join(name);
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("session.json"), "{}").unwrap();
+        folder
+    });
+    let other = "https://other.example/v1";
+    let own = Own::Kept(other.into());
+    let who = |settings: &Settings, folder: &Path, own: Option<&Own>| {
+        telling::service_of(settings, folder, own).map(|service| (service.provider, service.model))
+    };
+    let kept = Some((other.to_string(), "m-kept".to_string()));
+    let here = with_kept(Settings::default(), other);
+    assert_eq!(who(&here, &mine, Some(&own)), kept);
+    assert_eq!(who(&here, &next, None), None, "the next meeting is told here");
+    assert_eq!(who(&here, &next, Some(&own)), None, "never one whose warning was not accepted");
+    // Beside Settings' own service, which stays the others' and this one's once it is said again.
+    let settings = with_kept(chosen(ADDRESS, Some(HOST)), other);
+    let theirs = Some((ADDRESS.to_string(), "m-diarize".to_string()));
+    assert_eq!(who(&settings, &mine, Some(&own)), kept);
+    assert_eq!(
+        (who(&settings, &mine, None), who(&settings, &next, None)),
+        (theirs.clone(), theirs.clone())
+    );
+    assert_eq!(who(&settings, &mine, Some(&Own::Here)), None);
+    // Forgotten since, or kept for another step: Settings' again.
+    let mut gone = settings.clone();
+    gone.meeting_services[0].step = Step::Transcription;
+    assert_eq!(who(&gone, &mine, Some(&own)), theirs);
+    // Confidential, nobody's (D60).
+    confidential::mark(&mine, true).unwrap();
+    assert_eq!(who(&settings, &mine, Some(&own)), None);
+}
+
+#[test]
+fn a_gesture_counts_for_the_service_it_was_made_for_whatever_another_meeting_s_is() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    let steps = program(root.path(), "exit 0");
+    let teller = |provider: &str| {
+        Teller::Service(Service {
+            provider: provider.into(),
+            model: "m".into(),
+            key: None,
+        })
+    };
+    let (other, another) = ("https://other.example/v1", root.path().join("another"));
+    steps.gesture(&folder, Some(other));
+    steps.gesture(&another, Some(ADDRESS));
+    assert!(steps.may(&folder, &teller(other)) && steps.may(&another, &teller(ADDRESS)));
+    assert!(!steps.may(&folder, &teller(ADDRESS)) && !steps.may(&another, &teller(other)));
+    // Said to be told here since: none for a service.
+    steps.gesture(&folder, None);
+    assert!(!steps.may(&folder, &teller(other)));
+}
+
 #[test]
 fn the_choice_is_kept_in_the_settings_file_and_never_a_key() {
     let folder = tempfile::tempdir().unwrap();
@@ -396,6 +464,36 @@ fn a_service_refused_at_its_start_the_voices_are_told_on_this_computer() {
         assert!(runs[0].contains("--segmentation") && !runs[0].contains("--provider"), "{runs:?}");
         assert_eq!(telling::hint(&folder), Some(number.unwrap_or(3)));
     }
+}
+
+/// D254: a number given while a service runs passes that run's gesture on to the number, but never over one the person
+/// made since for another service.
+#[test]
+fn a_gesture_made_for_another_service_while_one_runs_stays_its_own_once_a_number_is_given() {
+    const OTHER: &str = "https://other.example/v1";
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path());
+    let _one = one_at_a_time();
+    let steps = program(
+        root.path(),
+        &format!("case \"$*\" in *{OTHER}*) {WRITES} ;; *) {SENDS}; exec sleep 30 ;; esac"),
+    );
+    let first = given(&steps, &folder, 3).expect("the first service starts");
+    assert_eq!(sent_soon(&steps, &folder).as_deref(), Some(HOST));
+    steps.gesture(&folder, Some(OTHER));
+    let other = Teller::Service(Service {
+        provider: OTHER.into(),
+        model: "m-other".into(),
+        key: None,
+    });
+    let told = steps.given(&folder, 4, Some(&other), true).unwrap();
+    assert_eq!(end(&first), Told::Stopped);
+    assert_eq!(end(&told.expect("the other service starts on its own gesture")), Told::Made);
+    let runs = runs(root.path());
+    assert_eq!(runs.len(), 2, "{runs:?}");
+    assert!(runs[1].contains(&format!("--provider {OTHER} --model m-other")), "{runs:?}");
+    // The first's gesture was not kept beside it.
+    assert!(!steps.may(&folder, &service()));
 }
 
 #[test]

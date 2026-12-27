@@ -467,8 +467,18 @@ pub fn request_shaped(segments: &[Segment], context: Option<&str>, structure: Op
          the meeting said, once. What each section holds, under its key, in this order:\n"
     );
     asked.replace_range(from..to, &form);
+    if shape.contains(r#""tasks":"#) {
+        let alone = "In the actions, one action a line, a bullet each.";
+        let by_task = "The actions are a list of \"tasks\", one object for each task, each thing under its own key: \"about\", the \
+                       thing the task is about, in a few words, never a person, worded the same for each task about it; \
+                       \"task\", what is to be done; \"who\", who does it; \"when\", by when; \"time\", the one time, as [mm:ss], \
+                       of the passage it came from. \"who\", \"when\" and \"time\" are empty where the meeting does not say, \
+                       never a guess. A meeting without a task has one, which says so.";
+        asked = asked.replacen(alone, by_task, 1);
+    }
+    let from_sections = asked[from..].find("under its key, in this order:\n").expect("the form ends") + from;
     // The sections listed « 1. … » after it, each named by its key.
-    let mut at = from + form.len() - 1;
+    let mut at = from_sections;
     for (n, section) in sections.iter().enumerate() {
         let item = format!("\n{}. ", n + 1);
         at += asked[at..].find(&item).expect("the request lists each section") + item.len();
@@ -591,7 +601,7 @@ const SILENCE: f64 = 60.0;
 /// equal time, a line in the part it starts in — one may end a line later —, a part without a line left out. One, asked
 /// once. Only v4's sections and `general`'s: another structure's have no one summary to join.
 pub fn parts<'a>(segments: &'a [Segment], structure: Option<&Structure>) -> Vec<&'a [Segment]> {
-    if structure.is_some_and(|structure| structure.name != STRUCTURES[0].name) {
+    if !joins(structure) {
         return vec![segments];
     }
     // When each line starts, two said at once counted once and a silence for SILENCE at most.
@@ -618,12 +628,57 @@ pub fn parts<'a>(segments: &'a [Segment], structure: Option<&Structure>) -> Vec<
     parts
 }
 
+/// The most a part of a meeting takes in its request, in bytes, for its answer to fit in what an engine may write
+/// (D276): about half of it holds every line of the part copied out, at three bytes a token — French is 2.6 to 3.2, a
+/// Chinese or Japanese character three —, the rest its thinking. Qwen3-4B copied 18 kB of a 37-min meeting into
+/// its actions, line after line, until it was cut (2026-12-26). The number is the answer's, no model's.
+const PART: usize = provider::SHAPED_ANSWER / 2 * 3;
+
+/// A part as those that each hold [`PART`] of text at most, in order, or one line longer than that.
+pub fn divided(part: &[Segment]) -> Vec<&[Segment]> {
+    divided_by(part, PART)
+}
+
+fn divided_by(part: &[Segment], most: usize) -> Vec<&[Segment]> {
+    let (mut parts, mut from, mut held) = (Vec::new(), 0, 0);
+    for (n, line) in part.iter().enumerate() {
+        let long = in_request(line);
+        if n > from && held + long > most {
+            parts.push(&part[from..n]);
+            (from, held) = (n, 0);
+        }
+        held += long;
+    }
+    parts.push(&part[from..]);
+    parts
+}
+
+/// The smaller parts to ask of one whose answer was cut (D276): of [`PART`], else of its half, else of its quarter,
+/// where a copy fits in each section. None from there, one line alone or a structure not joined: it is asked once more.
+pub fn smaller<'a>(part: &'a [Segment], structure: Option<&Structure>) -> Option<Vec<&'a [Segment]>> {
+    let held: usize = part.iter().map(in_request).sum();
+    let most = [PART, PART / 2, PART / 4].into_iter().find(|most| held > *most)?;
+    (joins(structure) && part.len() > 1).then(|| divided_by(part, most))
+}
+
+/// Whether a structure's sections are joined, part after part: v4's and `general`'s; another's have no one summary.
+fn joins(structure: Option<&Structure>) -> bool {
+    structure.is_none_or(|structure| structure.name == STRUCTURES[0].name)
+}
+
+/// What a line takes in a request, in bytes, its time and its speaker's side counted.
+fn in_request(line: &Segment) -> usize {
+    "[00:00] : \n".len() + line.speaker.len() + line.text.len()
+}
+
 /// The minutes of one half, accepted: each section's title as it is written, and its content.
 #[derive(Debug)]
 pub struct Half {
     sections: Vec<(String, String)>,
     /// How many times its answer held that were not written.
     pub removed: usize,
+    /// The subject of each line of its actions; none where the answer lists none.
+    subjects: Vec<String>,
 }
 
 /// A provider's answer to a half's request — or the reason it is not minutes.
@@ -653,8 +708,57 @@ pub fn half(answer: &str, segments: &[Segment], structure: Option<&Structure>) -
             (body[title.clone()].trim_end().to_string(), content.to_string())
         })
         .collect();
-    Ok(Half { sections, removed })
+    let subjects = match titled(without_thought(answer)) {
+        Ok((_, said)) if said.get("actions").is_some() => tasks_of(&said).into_iter().map(|(subject, _)| subject).collect(),
+        _ => Vec::new(),
+    };
+    Ok(Half {
+        sections,
+        removed,
+        subjects,
+    })
 }
+
+/// Two neighbours' minutes as one half, for the joining that follows: [`joined`], its subjects known.
+pub fn half_of_two(
+    first: &Half,
+    second: &Half,
+    answer: &str,
+    segments: &[Segment],
+    structure: Option<&Structure>,
+) -> Result<Half, Refused> {
+    let mut both = half(&joined(first, second, answer)?, segments, structure)?;
+    both.subjects = by_subject(first, second).map_or(Vec::new(), |(_, subjects)| subjects);
+    Ok(both)
+}
+
+/// The actions of two halves, those of one subject together, where it was first said, and each line's subject; a line
+/// both say the same, once. None when
+/// a half's lines are not one for each task: they are written one half after the other then.
+fn by_subject(first: &Half, second: &Half) -> Option<(String, Vec<String>)> {
+    let mut lines: Vec<(&String, &str)> = Vec::new();
+    for half in [first, second] {
+        let written: Vec<&str> = half.sections.get(ACTIONS)?.1.lines().collect();
+        if written.is_empty() || written.len() != half.subjects.len() {
+            return None;
+        }
+        lines.extend(half.subjects.iter().zip(written));
+    }
+    let mut order: Vec<&String> = Vec::new();
+    for (subject, _) in &lines {
+        if !order.contains(subject) {
+            order.push(subject);
+        }
+    }
+    let mut said = std::collections::HashSet::new();
+    lines.retain(|line| said.insert(*line));
+    lines.sort_by_key(|(subject, _)| order.iter().position(|one| one == subject));
+    let written = lines.iter().map(|(_, line)| *line).collect::<Vec<_>>().join("\n");
+    Some((written, lines.into_iter().map(|(subject, _)| subject.clone()).collect()))
+}
+
+/// Where the actions are, of the sections a long meeting is asked in: v4's and `general`'s.
+const ACTIONS: usize = 1;
 
 /// What a provider is asked for the one summary of a meeting's two halves (#1437): measured on Qwen3-8B, its words
 /// are the trial's.
@@ -687,8 +791,10 @@ pub fn joined(first: &Half, second: &Half, answer: &str) -> Result<String, Refus
         return no_minutes("its JSON holds no summary");
     };
     let mut written = format!("# {title}\n\n{}\n\n{summary}\n\n", first.sections[0].0);
-    for ((named, one), (_, two)) in first.sections.iter().zip(&second.sections).skip(1) {
-        written.push_str(&format!("{named}\n\n{}\n\n", both(one, two)));
+    let actions = by_subject(first, second).map(|(actions, _)| actions);
+    for (n, ((named, one), (_, two))) in first.sections.iter().zip(&second.sections).enumerate().skip(1) {
+        let held = actions.clone().filter(|_| n == ACTIONS).unwrap_or_else(|| both(one, two));
+        written.push_str(&format!("{named}\n\n{held}\n\n"));
     }
     Ok(written)
 }
@@ -865,6 +971,21 @@ pub fn shape(structure: Option<&Structure>) -> String {
     )
 }
 
+/// The same for a part of a long meeting (D276): its actions a list of tasks, what each holds under a key of its own, for
+/// the program to write the line and for [`joined`] to put those of one subject together, whichever part they come from.
+pub fn shape_of_part(structure: Option<&Structure>) -> String {
+    let text = r#"{"type":"string","minLength":1}"#;
+    let content = format!(r#""content":{text}}},"required":["title","content"]"#);
+    let maybe = r#"{"type":"string"}"#;
+    let listed = format!(
+        r#""tasks":{{"type":"array","minItems":1,"items":{{"type":"object","properties":{{"about":{text},"task":{text},"who":{maybe},"when":{maybe},"time":{maybe}}},"required":["about","task","who","when","time"],"additionalProperties":false}}}}}},"required":["title","tasks"]"#
+    );
+    let whole = shape(structure);
+    let at = whole.find(r#""actions":{"#).expect("the parts' structure has actions");
+    let (before, actions) = whole.split_at(at);
+    format!("{before}{}", actions.replacen(&content, &listed, 1))
+}
+
 fn no_minutes<T>(why: impl std::fmt::Display) -> Result<T, Refused> {
     refused("answer.not_minutes", format!("the provider's answer is not minutes: {why}"))
 }
@@ -901,15 +1022,80 @@ fn in_sections<'a>(answer: &'a str, structure: Option<&Structure>) -> Result<std
     let mut written = format!("# {title}\n\n");
     for section in structure.unwrap_or(&STRUCTURES[0]).sections {
         let part = &said.get(section.id);
-        let (Some(named), Some(content)) = (
-            part.and_then(|part| part["title"].as_str()),
-            part.and_then(|part| part["content"].as_str()),
-        ) else {
+        let listed = part.and_then(|part| part["tasks"].as_array()).map(|_| {
+            let tasks = tasks_of(&said);
+            tasks.iter().map(|(_, task)| format!("- {task}")).collect::<Vec<_>>().join("\n")
+        });
+        let content = part.and_then(|part| part["content"].as_str());
+        let (Some(named), Some(content)) = (part.and_then(|part| part["title"].as_str()), listed.as_deref().or(content)) else {
             return no_minutes(format!("its JSON holds no section {}", section.id));
         };
         written.push_str(&format!("## {named}\n\n{content}\n\n"));
     }
     Ok(written.into())
+}
+
+/// The tasks a part's answer lists ([`shape_of_part`]), in order: what each is about, and its line. All a task holds is
+/// written, whichever key a model put it under: Qwen3-4B put the person where the subject goes (2026-12-26).
+fn tasks_of(said: &serde_json::Map<String, serde_json::Value>) -> Vec<(String, String)> {
+    let listed = said["actions"]["tasks"].as_array().into_iter().flatten();
+    listed
+        .filter_map(|task| Some((held(task, "about").to_lowercase(), line_of(task)?)))
+        .collect()
+}
+
+/// What a task holds under a key, on one line, without the bullet it may come with; nothing when it says nothing.
+fn held(task: &serde_json::Value, key: &str) -> String {
+    let words = task[key].as_str().unwrap_or_default().split_whitespace();
+    let text = words.collect::<Vec<_>>().join(" ");
+    match text.contains(char::is_alphanumeric) {
+        true => text.trim_start_matches(['-', '*', '+']).trim_start().into(),
+        false => String::new(),
+    }
+}
+
+/// A task's line: what is to be done — who does it — by when [mm:ss]. What it is about opens the line where the rest does
+/// not say it; who and by when are written even where the task says the same words, which may mean another thing there.
+fn line_of(task: &serde_json::Value) -> Option<String> {
+    let [about, what, who, when, time] = ["about", "task", "who", "when", "time"].map(|key| held(task, key));
+    let (what, its_own) = time_apart(&what);
+    let bare = time.trim_matches(['[', ']', '(', ')', '.', ' ']);
+    let timed = !times_in(bare).is_empty();
+    // Words in the time's place are no time: they are said with the rest.
+    let words = if timed { "" } else { time.as_str() };
+    let time = if timed { Some(bare) } else { its_own };
+    let mut line = [what, &who, &when, words]
+        .into_iter()
+        .filter(|text| !text.is_empty())
+        .collect::<Vec<_>>()
+        .join(" — ");
+    if !about.is_empty() && !says(&line, &about) {
+        line = if line.is_empty() { about } else { format!("{about} — {line}") };
+    }
+    if line.is_empty() {
+        return None;
+    }
+    Some(time.map_or(line.clone(), |time| format!("{line} [{time}]")))
+}
+
+/// Whether a line says these words, whole, whatever the case.
+fn says(line: &str, words: &str) -> bool {
+    let (line, words) = (line.to_lowercase(), words.to_lowercase());
+    let inside = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    line.match_indices(&words)
+        .any(|(at, _)| !inside(line[..at].chars().next_back()) && !inside(line[at + words.len()..].chars().next()))
+}
+
+/// A task without the one time it may end on, in square brackets or round ones, and that time.
+fn time_apart(task: &str) -> (&str, Option<&str>) {
+    let text = task.strip_suffix('.').unwrap_or(task);
+    [('[', ']'), ('(', ')')]
+        .into_iter()
+        .find_map(|(open, close)| {
+            let (before, time) = text.strip_suffix(close)?.rsplit_once(open)?;
+            seconds(time).map(|_| (before.trim_end(), Some(time)))
+        })
+        .unwrap_or((task, None))
 }
 
 /// An answer without the one title of first level it opens on (#353, D48): never judged as a

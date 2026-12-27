@@ -5,7 +5,7 @@
 //!
 //! [security-scoped bookmarks]: https://developer.apple.com/documentation/security/accessing-files-from-the-macos-app-sandbox
 
-use std::{fs, io, path::Path};
+use std::{ffi::OsStr, fs, io, path::Path};
 
 /// The meetings' folder's bookmark, beside `settings.toml`.
 pub const SESSIONS: &str = "sessions.bookmark";
@@ -41,6 +41,18 @@ pub fn open(kept: &Path) -> Result<bool, String> {
         tracing::warn!(name = ?kept.file_name(), %detail, "shell.folder_not_renewed");
     }
     Ok(true)
+}
+
+/// What the system's opener is handed to show an exported file where it was put (D282); nothing once that is gone. Its
+/// folder; on the Mac the file itself, selected in the Finder: the dialog opened the file alone to the sandboxed app,
+/// and `open` refuses it the folder.
+pub fn shown(file: &Path, mac: bool) -> Option<Vec<&OsStr>> {
+    if mac {
+        return file.is_file().then(|| vec![OsStr::new("-R"), file.as_os_str()]);
+    }
+    file.parent()
+        .filter(|folder| folder.is_dir())
+        .map(|folder| vec![folder.as_os_str()])
 }
 
 fn write(kept: &Path, bytes: &[u8]) -> io::Result<()> {

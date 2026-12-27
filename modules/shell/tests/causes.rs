@@ -2,6 +2,7 @@
 
 use kitokey_shell::{
     summarising::Cause,
+    transcription::Made,
     words::{self, Language, Minutes},
 };
 
@@ -101,5 +102,61 @@ fn minutes_not_made_say_their_cause_and_its_gesture_when_the_program_named_one()
                 .body
                 .contains(words::menu(language).minutes)
         );
+    }
+}
+
+#[test]
+fn settings_refused_say_where_a_model_computed_online_is_chosen() {
+    // A model named without its service's address is refused as settings: the sentence says the way out.
+    for (language, way_out) in [
+        (Language::English, "A model computed online is chosen with its service’s address."),
+        (
+            Language::French,
+            "Un modèle calculé en ligne se choisit avec l’adresse de son service.",
+        ),
+    ] {
+        let sentence = words::cause(Cause::Settings, language);
+        assert!(sentence.ends_with(way_out), "{sentence}");
+    }
+}
+
+/// A transcription service that refuses the request refuses it again: what to change is said, in Settings' test, on
+/// the page and in the notification alike, and nothing of voices (D283). One that fails still says to try later.
+#[test]
+fn a_transcription_service_that_refused_the_request_is_never_to_be_asked_again_later() {
+    for (language, refused, change, here, later) in [
+        (
+            Language::English,
+            "refused the request",
+            "another engine",
+            "on this computer",
+            "Try again later",
+        ),
+        (
+            Language::French,
+            "refusé la demande",
+            "autre moteur",
+            "sur cet ordinateur",
+            "Réessayez plus tard",
+        ),
+    ] {
+        let sentence = words::hearing_cause(Cause::RefusedRequest, language);
+        for said in [refused, change, here] {
+            assert!(sentence.contains(said), "{said}: {sentence}");
+        }
+        for never in ["later", "again", "plus tard", "éessayez", "voi", "—", "\u{2013}"] {
+            assert!(!sentence.contains(never), "{never}: {sentence}");
+        }
+        for failing in [Cause::ProviderFailed, Cause::Down] {
+            assert!(words::hearing_cause(failing, language).contains(later), "{failing:?}");
+        }
+        for cause in [Cause::RefusedRequest, Cause::ProviderFailed] {
+            let body = words::made(&Made::Failed("CANARY".into(), Some(cause)), language).body;
+            assert!(body.contains(words::hearing_cause(cause, language)), "{cause:?}: {body}");
+            assert!(
+                !body.contains("CANARY") && !body.contains(words::menu(language).transcribe),
+                "{cause:?}: {body}"
+            );
+        }
     }
 }

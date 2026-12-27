@@ -62,6 +62,8 @@ pub enum Step {
     Transcription,
     /// A provider neither set in Settings, nor kept for a meeting, nor on this computer.
     Minutes,
+    /// A service kept to tell the voices (D254): no `models.json` names one, so it is never gone.
+    Voices,
 }
 
 impl Step {
@@ -70,6 +72,7 @@ impl Step {
         match self {
             Step::Transcription => "transcription",
             Step::Minutes => "minutes",
+            Step::Voices => "voices",
         }
     }
 }
@@ -306,6 +309,8 @@ pub fn stand_in(settings: &Settings, step: Step, confidential: bool, own: &str, 
             let place = place(&provider, name);
             (model, place)
         }
+        // Never asked: a meeting's file names nobody to tell its voices.
+        Step::Voices => (String::new(), Place::Here),
     };
     StandIn { step, model, place }
 }

@@ -15,7 +15,7 @@ from selenium.webdriver.support.wait import WebDriverWait
 from e2e.look import shot, shot_themed
 from e2e.page import TOAST_WATCH, advanced_unfolded, choose, free, press, tester_click, toast_said
 from e2e.report import check, lines_seen
-from e2e.standins import TEST_CAUSES, WORK, transcribing
+from e2e.standins import HEARING_CAUSES, TEST_CAUSES, WORK, transcribing
 from e2e.window import Window, session, wait_for
 
 
@@ -174,13 +174,17 @@ def service_named(now: dt.datetime) -> None:
         check("another model saved while Tester asks: the answer is not said, the button given back",
               moved and back and not browser.execute_script(said).startswith(hears), browser.execute_script(said))
         browser.execute_script("window.restore()")
-        browser.execute_script(model_to, "whisper-1")
-        wait_for(browser, lambda b: 'transcription_model = "whisper-1"' in window.file.read_text(), 5)
+        # Its end awaited in the page, not its file's writing: ended later, it would clear what Tester said meanwhile (#1487).
+        browser.execute_script("const real = window.__TAURI__.core; window.saves = 0; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " asked === 'transcription_saved' ? real.invoke(asked, ...rest).finally(() => { window.saves += 1; }) : real.invoke(asked, ...rest) };"
+                               " window.restore = () => { window.__TAURI__.core = real; }; " + model_to, "whisper-1")
+        saved = wait_for(browser, lambda b: b.execute_script("return window.saves") == 1, 5)
+        browser.execute_script("window.restore()")
         # What was saved cannot be read to bind the answer: said, the button given back.
         browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'settings_shown' ? Promise.reject('REFUS') : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; }; document.getElementById('transcription-test').click()")
         told = wait_for(browser, lambda b: b.execute_script(said) == "REFUS" and not b.execute_script(testing), 5)
         browser.execute_script("window.restore()")
-        check("what was saved not read: said, the button given back", told, browser.execute_script(said))
+        check("what was saved not read: said, the button given back", saved and told, browser.execute_script(said))
         # Who heard a meeting, said where it is read: the service's host, never « sur cet ordinateur ».
         browser.execute_script("location.hash = '#/meeting/heard'")
         makers = lambda b: lines_seen(b, "#meeting .maker")
@@ -228,7 +232,8 @@ def service_named(now: dt.datetime) -> None:
         asked = browser.execute_script("const a = document.getElementById('transcription-agreed'); return !!a && a.getClientRects().length > 0")
         check("OpenRouter's stand-in on this computer: no agreement asked to send the sound (#859)", not asked, asked)
         press(browser, "transcription-save")
-        saved = wait_for(browser, lambda b: f'transcription_provider = "{stand}"' in window.file.read_text(), 5)
+        # A forge's machine held every program for seconds here, the save written 6.5 s after the press (#1931).
+        saved = wait_for(browser, lambda b: f'transcription_provider = "{stand}"' in window.file.read_text(), 20)
         text = window.file.read_text()
         check("saved: OpenRouter's address, the model chosen in its list, the key never in the settings",
               saved and 'transcription_model = "vendor/scribe"' in text and "sk-stand-in" not in text, text)
@@ -240,7 +245,7 @@ def service_named(now: dt.datetime) -> None:
         # Each cause its own sentence (D72); the raw text never, outside developer mode.
         code = WORK / "test-code"
         try:
-            for cause, sentence in TEST_CAUSES:
+            for cause, sentence in TEST_CAUSES + HEARING_CAUSES:
                 free(browser, "transcription-test", f"a service, {cause}")
                 code.write_text(cause)
                 tester_click(browser, "transcription-test", f"a service, {cause}")
@@ -255,6 +260,23 @@ def service_named(now: dt.datetime) -> None:
             check("a code unknown is read as no code: today's sentence", unknown and "vérifiez l’adresse, le nom du modèle et la clé" in browser.execute_script(said), browser.execute_script(said))
         finally:
             code.unlink(missing_ok=True)
+        # The same service failing a meeting (D283): refused, what to change is said; failing, to try later.
+        failing = WORK / "fail-hearing"
+        row = "return document.getElementById('making-step')?.textContent || ''"
+        try:
+            for at, (cause, sentence) in enumerate(HEARING_CAUSES):
+                name = f"asked-{at}"
+                session(meetings / name, now - dt.timedelta(hours=2 + at), 2, {"local.wav": 1000})
+                failing.write_text(cause)
+                browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
+                wait_for(browser, lambda b, name=name: b.execute_script("return document.getElementById('meeting').dataset.name") == name, 10)
+                browser.execute_script("window.__TAURI__.core.invoke('transcript_asked', {name: arguments[0]})", name)
+                wanted = f"La transcription n’a pas pu être faite. L’audio est intact. {sentence}"
+                told = wait_for(browser, lambda b, wanted=wanted: b.execute_script(row) == wanted, 15)
+                check(f"a meeting its service fails, {cause}: the row says why and what to do (D283)", told, browser.execute_script(row))
+                shot(browser, f"d283-{at}")
+        finally:
+            failing.unlink(missing_ok=True)
         browser.execute_script("location.hash = '#/'")
         wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 5)
         browser.execute_script("location.hash = '#/settings/listening'")

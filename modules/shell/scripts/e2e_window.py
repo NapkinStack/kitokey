@@ -29,11 +29,12 @@ from e2e.keys import gestures_answer, keys_first_surfaces, keys_keep_place, keys
 from e2e.lifecycle import ends_on_sigterm
 from e2e.listening import meeting_listened_to
 from e2e.looks import axe_first_surfaces, empty_pictured, gallery_shown, pages_seen, window_looks
-from e2e.meeting_actions import meeting_exported, meeting_named, meeting_renamed, meeting_trashed
+from e2e.meeting_actions import meeting_exported, meeting_named, meeting_renamed
 from e2e.meeting_head import meeting_actions_bar, meeting_icon_tooltips, meta_line_a_chip
 from e2e.meeting_page import channel_added_from_page, page_estimate, page_one_bar, steps_named
 from e2e.meeting_panes import meeting_details, meeting_tabs, sidebar_folded, two_panes
-from e2e.meetings import meetings_by_week, meetings_in_english, space_freed
+from e2e.meeting_trashed import meeting_trashed
+from e2e.meetings import left_tracks_kept, meetings_by_week, meetings_in_english, space_freed
 from e2e.microphone import microphone_chosen, microphone_latest_answer, microphone_rollback
 from e2e.minutes import (after_offered_under_first_summary, minutes_beside_transcript, minutes_checked, minutes_copied,
                          summaries_to_a_folder)
@@ -44,9 +45,11 @@ from e2e.player import cloud_chip_left, player_drawn, player_when_it_plays, ring
 from e2e.pointer import press_on_the_page_left
 from e2e.previous import previous_summary_back, previous_transcript_back, versions_kept, versions_tidied
 from e2e.redo import redo_adds_a_service, redo_changes_the_model, redo_choice_starts_nothing, redo_from_the_bar, redo_offers_the_services_models, redo_says_what_follows, redo_says_what_is_wrong
+from e2e.redo_fits import redo_says_what_fits
 from e2e.redo_service import redo_one_meeting_online
 from e2e.report import FAILED, section, timed
-from e2e.reports import last_report_read
+from e2e.reports import last_report_read, page_lost_drawn_again
+from e2e.reports_sent import problem_told, reports_sent
 from e2e.search import actions_rows, found_by_what_was_said, titled_from_highlight
 from e2e.sending import sent_on_the_word
 from e2e.services import destinations_kept, example_tried, key_kept_to_its_host, service_named, summary_sent
@@ -58,11 +61,16 @@ from e2e.settings_saved import settings_saved_at_once
 from e2e.silence import nothing_silent
 from e2e.sound import heard_checked, sound_checked
 from e2e.steps_row import steps_no_longer_matching
+from e2e.stopped_elsewhere import stopped_elsewhere
 from e2e.store import store_shots_mac, store_shots_microsoft
 from e2e.transcript import agreement_kept_drawn_again, corrections_gated, lines_play_from_their_time, marks_coloured, transcript_corrected, word_after_a_gap, words_folded
+from e2e.mac_store import store_sold
 from e2e.trial import trial_left, trial_over
 from e2e.voices import speakers_by_line, speakers_named, voices_number_asked, voices_on_the_lines
 from e2e.voices_files import voices_files_asked
+from e2e.voices_again import voices_told_again
+from e2e.voices_names import voices_names_proposed
+from e2e.title_speed import speed_chosen, title_proposed
 from e2e.voices_chosen import voices_service_chosen
 from e2e.voices_service import voices_by_a_service
 
@@ -178,6 +186,7 @@ def main() -> int:
     redo_adds_a_service(now)
     redo_one_meeting_online(now)
     redo_changes_the_model(now)
+    redo_says_what_fits(now)
     models_on_the_page(now)
     unsaved_choice_kept(now)
     key_kept_to_its_host(now)
@@ -194,6 +203,10 @@ def main() -> int:
     models_left(now)
     voices_by_a_service(now)
     voices_service_chosen(now)
+    voices_told_again(now)
+    voices_names_proposed(now)
+    title_proposed(now)
+    speed_chosen(now)
     waveform_drawn(now)
     waveform_at_first_opening(now)
     settings_version(now)
@@ -203,6 +216,9 @@ def main() -> int:
     settings_tabbed(now)
     settings_menu_beside(now)
     last_report_read(now)
+    page_lost_drawn_again(now)
+    reports_sent(now)
+    problem_told(now)
     focus_swept_fr(now)
     focus_swept_en(now)
     meeting_actions_bar(now)
@@ -227,6 +243,7 @@ def main() -> int:
     fields_ringed(now)
     disclosures_alike(now)
     bar_after_stop(now)
+    stopped_elsewhere(now)
     summaries_to_a_folder(now)
     axe_first_surfaces(now)
     gallery_shown(now)
@@ -257,7 +274,9 @@ def main() -> int:
     meeting_renamed(now)
     trial_over(now)
     trial_left(now)
+    store_sold(now)
     zoomed_with_keys(now)
+    left_tracks_kept(now)
     return 1 if FAILED else 0
 
 

@@ -1,6 +1,6 @@
 # Kitokey: privacy policy / politique de confidentialité
 
-Last changed / dernière modification: 2026-12-24. Publisher / éditeur: c12c (NapkinStack).
+Last changed / dernière modification: 2026-12-26. Publisher / éditeur: c12c (NapkinStack).
 [English](#english) · [Français](#français)
 
 ```mermaid
@@ -92,7 +92,10 @@ telemetry ever exist, it will be off until you turn it on, and will show what it
     the window's web cache `~/.local/share/com.napkinstack.Kitokey`,
     and the start-at-login entry `~/.config/autostart/com.napkinstack.Kitokey.desktop`;
   - Windows, from the Store's package: removing it removes settings, models and logs; your
-    meetings stay in `Documents\Kitokey` until you delete them;
+    meetings stay in `Documents\Kitokey` until you delete them. If you had used Kitokey from its zip
+    before, these folders stay too, with your settings, models and logs; delete them:
+    `%LOCALAPPDATA%\Kitokey`, `%APPDATA%\kitokey` and `%LOCALAPPDATA%\com.napkinstack.Kitokey`
+    ([how](support.md#how-do-i-remove-kitokey-from-windows));
   - macOS: `~/Library/Application Support/kitokey` and `~/Library/Logs/Kitokey`.
 - A key you gave stays in your system's keyring until you delete it there (under
   `com.napkinstack.Kitokey`); for a service set up for one meeting, « Remove » in Settings erases it too,
@@ -204,7 +207,11 @@ montrerait ce qu'elle envoie et où.
     le cache web de la fenêtre `~/.local/share/com.napkinstack.Kitokey`,
     et l'entrée de démarrage à l'ouverture de session `~/.config/autostart/com.napkinstack.Kitokey.desktop` ;
   - Windows, depuis le paquet du Store : le retirer retire réglages, modèles et journaux ; vos
-    réunions restent dans `Documents\Kitokey` jusqu'à ce que vous les supprimiez ;
+    réunions restent dans `Documents\Kitokey` jusqu'à ce que vous les supprimiez. Si vous aviez utilisé
+    Kitokey depuis son zip auparavant, ces dossiers restent aussi, avec vos réglages, modèles et
+    journaux ; supprimez-les : `%LOCALAPPDATA%\Kitokey`, `%APPDATA%\kitokey` et
+    `%LOCALAPPDATA%\com.napkinstack.Kitokey`
+    ([comment](support.md#comment-retirer-kitokey-de-windows-)) ;
   - macOS : `~/Library/Application Support/kitokey` et `~/Library/Logs/Kitokey`.
 - Une clé donnée reste dans le trousseau de votre système jusqu'à ce que vous l'y supprimiez
   (sous `com.napkinstack.Kitokey`) ; pour un service configuré pour une seule réunion, « Supprimer » dans

@@ -2,6 +2,21 @@
 
 use crate::*;
 
+/// Minutes asked while others were being written, as they were asked.
+pub(crate) struct Queued {
+    pub(crate) folder: PathBuf,
+    pub(crate) agreed: Option<String>,
+    pub(crate) chosen: Option<(String, String)>,
+    /// Its own token, from the line to its end (D92).
+    pub(crate) cancel: Cancel,
+}
+
+/// Minutes made again with a model, asked before the user agreed to send them.
+pub(crate) struct AskedAgain {
+    pub(crate) choice: (String, String),
+    pub(crate) named: Option<(String, String)>,
+}
+
 /// The same, `agreed_now` naming the host the user just agreed to send this meeting to, once:
 /// the gate is passed only if that is still the host the settings name as it is read here.
 pub(crate) fn write_minutes(app: &AppHandle, folder: PathBuf, agreed_now: Option<&str>, chosen: Option<(String, String)>) {
@@ -31,6 +46,17 @@ fn writer_of(settings: &Settings, folder: &Path, chosen: Option<(String, String)
         None => marked.then(|| llm::model().to_string()),
     };
     (wanted, waited)
+}
+
+/// Whether the summary that would start by itself waits for a person instead, this computer's memory too small for the
+/// meeting (D279). A person's own press never asks this.
+pub(crate) fn held_back(shell: &Shell, folder: &Path) -> bool {
+    let Ok(settings) = shell.reread() else {
+        return false;
+    };
+    let (wanted, waited) = writer_of(&settings, folder, None);
+    let writer = waited.map(|file| (llm::MARKER.to_string(), file)).or(wanted);
+    writer.is_some_and(|(provider, model)| llm::held_back(folder, (&provider, &model), llm::memory()))
 }
 
 /// Another writer chosen in Settings: the minutes that waited for a model are offered again on their page, a

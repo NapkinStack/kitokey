@@ -26,6 +26,8 @@ SUMMARY.write_text(
 here=$(dirname "$0")
 printf '%s\\n' "$*" > "$here/summary-args"
 printf '%s' "${KITOKEY_PROVIDER_KEY:-none}" > "$here/summary-key"
+# The names of a meeting's voices (D255): none, where a scenario says nothing of them.
+[ "$1" = --names ] && { echo '{"event": "proposed", "voices": {}}'; exit 0; }
 if [ "$1" != --test ]; then
   provider=local
   case "$3" in http://127.0.0.1*|http://localhost*) ;; *) provider=$(python3 -c "$HOST" "$3"); [ -n "$STANDIN" ] && python3 -c "$SEND" "$STANDIN/write";; esac
@@ -62,7 +64,8 @@ SUMMARY.chmod(0o755)
 
 # kitokey-export played here, as exporting/v1 says it (D108, D109): its arguments and its input
 # kept beside it; the file asked for written whole at `to` — the meeting's minutes, as an md would
-# hold them —, then `written`; with `export-refuse` there, `failed` with `file.unwritable`, nothing written.
+# hold them —, then `written`; with `export-refuse` there, `failed` with `file.unwritable`, nothing written;
+# with `export-slow` there, it waits for that file to go, 10 s at most.
 EXPORTER = WORK / "kitokey-export"
 
 
@@ -71,6 +74,8 @@ EXPORTER.write_text(
 here=$(dirname "$0")
 printf '%s\\n' "$*" > "$here/export-args"
 cat > "$here/export-input"
+waited=0
+while [ -e "$here/export-slow" ] && [ $waited -lt 100 ]; do sleep 0.1; waited=$((waited + 1)); done
 if [ -e "$here/export-refuse" ]; then
   echo '{"event": "failed", "code": "file.unwritable"}'
   echo "kitokey-export: the file could not be written" >&2
@@ -157,6 +162,8 @@ if [ "$1" = --test ]; then
   [ -e "$(dirname "$0")/test-code" ] && { echo '{"event": "started"}'; echo '{"event": "failed", "code": "'"$(cat "$(dirname "$0")/test-code")"'"}'; echo; echo "an earlier line" >&2; echo "kitokey-transcription: raw words of the service" >&2; exit 1; }
   exit 0
 fi
+# A service that fails a meeting names its cause (D273): the code the file holds, none when it is empty.
+[ -s "$(dirname "$0")/fail-hearing" ] && echo '{"event": "failed", "code": "'"$(cat "$(dirname "$0")/fail-hearing")"'"}'
 [ -e "$(dirname "$0")/fail-hearing" ] && { echo "kitokey-transcription: the engine stopped" >&2; exit 1; }
 engine=whisper.cpp
 model=$(basename "$3" .bin)
@@ -175,12 +182,15 @@ if [ -e "$(dirname "$0")/hold-hearing" ]; then
   echo $$ > "$(dirname "$0")/held-hearing"; ( trap '' TERM; exec sleep 60 ) & echo $! > "$(dirname "$0")/held-hearing-child"; sleep 60; exit 0
 fi
 context=$(python3 -c "$CONTEXT" "$1")
+# As long as its recording when that one lasted: less sound than was recorded is an error Kitokey reports (D269).
+sound=1.0
+[ -e "$(dirname "$0")/recorded" ] && read -r seconds folder < "$(dirname "$0")/recorded" && [ "$folder" = "$1" ] && [ "$seconds" -ge 10 ] && sound=$seconds.0
 # A call heard (D232): its transcript holds a line of the call's track and is dated, so that the voices step follows it.
 if [ -e "$(dirname "$0")/call-hearing" ]; then
   printf '{"type":"header","contract":"transcript/v1","engine":"%s","model":"%s","language":null,"context":%s}\\n{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"On commence ?"}\\n{"type":"segment","speaker":"others","track":"remote","start":1.5,"end":2.5,"text":"Oui."}\\n{"type":"complete","duration":3.0,"made":"2026-12-14T10:30:00+01:00"}\\n' "$engine" "$model" "$context" > "$1/transcript.jsonl"
   exit 0
 fi
-printf '{"type":"header","contract":"transcript/v1","engine":"%s","model":"%s","language":null,"context":%s}\\n{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Refait avec %s."}\\n{"type":"complete","duration":1.0}\\n' "$engine" "$model" "$context" "$model" > "$1/transcript.jsonl"
+printf '{"type":"header","contract":"transcript/v1","engine":"%s","model":"%s","language":null,"context":%s}\\n{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Refait avec %s."}\\n{"type":"complete","duration":%s}\\n' "$engine" "$model" "$context" "$model" "$sound" > "$1/transcript.jsonl"
 """
 )
 
@@ -204,6 +214,24 @@ if [ "$1" = microphones ]; then
   [ -e "$here/microphones" ] && cat "$here/microphones"
   exit 0
 fi
+# Tracks left as WAV kept as FLAC (D278), as recording/v1's *Keeping later* says it: for each FLAC the scenario gives in
+# `keeps`, put in place whole, its WAV gone after it; with `keep-slow` there, it waits for that file to go. A line or its
+# input closed stops it before the next track. Each run and each stop noted. Nothing given, nothing kept.
+if [ "$1" = keep ]; then
+  echo "$2" >> "$here/keep-runs"
+  [ -d "$here/keeps" ] || exit 0
+  for flac in "$here"/keeps/*/*.flac; do
+    track=$(basename "$flac" .flac); folder="$2/$(basename "$(dirname "$flac")")"
+    [ -e "$folder/$track.wav" ] || continue
+    while :; do
+      read -t 0.1 line; got=$?
+      [ "$got" -gt 128 ] || { echo "${line:-closed}" >> "$here/keep-told"; exit 0; }
+      [ -e "$here/keep-slow" ] || break
+    done
+    cp "$flac" "$folder/$track.flac.part" && mv "$folder/$track.flac.part" "$folder/$track.flac" && rm -f "$folder/$track.wav"
+  done
+  exit 0
+fi
 # Listening for « Vérifier le son » (D88): a real stream on the run's microphone, held as capture holds
 # its own, read in the graph by the scenario; each side's level ten times a second — the meeting's loud
 # while the scenario says it hears the test sound —; ended by « stop », its input closed or a signal.
@@ -221,9 +249,11 @@ if [ "$1" = listen ]; then
   headset=false; [ -e "$here/listen-headset" ] && headset=true
   echo '{"event":"device","source":"me","device":"Kitokey e2e mic","headset":'$headset'}'
   echo '{"event":"device","source":"others","device":"Kitokey e2e output"}'
+  told=
   while :; do
-    read -t 0.1 line; got=$?
-    if [ "$got" = 0 ]; then echo "$line" > "$here/listen-told"; ended told; fi
+    # Its time up on a line half come, `read` gives that half and the next one the rest: both kept, or « stop » reads « top ».
+    read -t 0.1 line; got=$?; told+=$line
+    if [ "$got" = 0 ]; then echo "$told" > "$here/listen-told"; ended told; fi
     [ "$got" -gt 128 ] || ended eof
     loud=0.05; [ -e "$here/listen-loud" ] && loud=0.8
     # The call never heard, where the scenario says so (D227's silent line).
@@ -242,6 +272,7 @@ printf '{"contract":"session-audio/v2","started":"%s","tracks":{}}' "$at" > "$fo
 tracks='{}'; track=""
 if [ -e "$2/playable-track" ]; then tracks='{"local":{"device":"Mic"}}'; track="$2/playable-track"; fi
 written() {
+  echo "$SECONDS $folder" > "$here/recorded"
   if [ -n "$track" ]; then cp "$track" "$folder/local.wav"; echo '{"track":"local","sample":0,"at":0.0}' > "$folder/clock.jsonl"; fi
   printf '{"contract":"session-audio/v2","started":"%s","stopped":"%s","tracks":%s}' "$at" "$until" "$tracks" > "$folder/session.json"
 }
@@ -313,6 +344,12 @@ TEST_CAUSES = [
     ("provider.too_many", "Le service limite le nombre de demandes, ou votre quota est atteint. Patientez, ou vérifiez votre abonnement."),
     ("provider.down", "Le service rencontre un problème. Réessayez plus tard. Si le modèle tourne sur cet ordinateur, il est peut-être trop gros pour sa mémoire\u00a0: choisissez-en un plus petit."),
     ("provider.unreachable", "Impossible de joindre le service. Vérifiez votre connexion, ou qu’il est bien lancé s’il tourne sur cet ordinateur, puis réessayez."),
+]
+
+# What a transcription service says besides, or otherwise than the minutes' and the voices' (D283).
+HEARING_CAUSES = [
+    ("provider.refused_request", "Le service a refusé la demande. Choisissez un autre moteur dans les Réglages ou transcrivez sur cet ordinateur."),
+    ("provider.failed", "Le service n’a pas pu répondre. Réessayez plus tard."),
 ]
 
 

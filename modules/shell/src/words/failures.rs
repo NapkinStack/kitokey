@@ -38,6 +38,8 @@ pub enum Failure {
     Busy,
     NotComplete,
     MeetingFile,
+    /// A name answered on voices told again, or named otherwise, since the page showed them (D255).
+    VoicesChanged,
     Trash(Refusal),
     Confidential,
     NoneChosen,
@@ -64,6 +66,8 @@ pub enum Failure {
     DatesNotSaved,
     /// A meeting exported (D121): the file not written where the user chose.
     ExportNotWritten,
+    /// An export, a calendar file included, whose program no longer worked and was ended (#1884).
+    ExportTooLong,
     KeyboardSettings,
     Keyring,
     ProgramNotStarted,
@@ -97,6 +101,8 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::MeetingFile, French) => {
             "impossible d’écrire dans son dossier. Vérifiez l’espace disque et vos droits sur ce dossier, puis réessayez."
         }
+        (Failure::VoicesChanged, English) => "its voices have changed since. Check the names shown, then try again.",
+        (Failure::VoicesChanged, French) => "ses voix ont changé depuis. Vérifiez les prénoms affichés, puis réessayez.",
         (Failure::Confidential, English) => "this meeting is confidential, so nothing is sent.",
         (Failure::Confidential, French) => "cette réunion est confidentielle\u{a0}: rien n’est envoyé.",
         (Failure::NoneChosen, English) => "no model chosen. Choose one in Settings, then try again.",
@@ -178,6 +184,8 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::FolderNotOpened, French) => "Impossible d’ouvrir le dossier. Ouvrez-le depuis votre gestionnaire de fichiers.",
         (Failure::DatesNotSaved, English) => "the calendar file wasn’t written. Choose another folder, then try again.",
         (Failure::DatesNotSaved, French) => "le fichier d’agenda n’a pas pu être écrit. Choisissez un autre dossier, puis réessayez.",
+        (Failure::ExportTooLong, English) => "the file took too long to write. Try again.",
+        (Failure::ExportTooLong, French) => "le fichier a mis trop longtemps à s’écrire. Réessayez.",
         (Failure::ExportNotWritten, English) => "the file couldn’t be written. Choose another folder, or free some space, then try again.",
         (Failure::ExportNotWritten, French) => "le fichier n’a pas pu être écrit. Choisissez un autre dossier, ou libérez de la place, puis réessayez.",
         (Failure::LinkNotOpened, English) => "Couldn’t open your browser. Save the dates as a calendar file instead.",
@@ -238,8 +246,12 @@ pub fn test_refused(told: Told, language: Language) -> Told {
 
 /// *Tester* failed for a cause its program named: that sentence alone, the raw text only in developer mode.
 pub fn test_caused(which: Cause, detail: &str, language: Language, developer: bool) -> Told {
+    test_said(cause(which, language), detail, developer)
+}
+
+/// The same, its sentence the one of the step tested.
+pub fn test_said(sentence: &str, detail: &str, developer: bool) -> Told {
     let shown = shown_detail(detail, developer);
-    let sentence = cause(which, language);
     Told(if shown.is_empty() {
         sentence.to_string()
     } else {
@@ -409,6 +421,22 @@ pub fn cause_own(cause: Cause, language: Language) -> Option<&'static str> {
     })
 }
 
+/// Why a service did not transcribe, and what to do, as kitokey-transcription coded it (transcript/v1): `cause`'s
+/// sentence, but for a request refused, which the voices step says of the voices (D283).
+pub fn hearing_cause(cause: Cause, language: Language) -> &'static str {
+    // Shows: why a service did not transcribe, and the gesture, in Settings' test, on a meeting's page and in a
+    // notification. When: the service refused the request itself. At most: no limit. Placeholders: none.
+    match (cause, language) {
+        (Cause::RefusedRequest, Language::English) => {
+            "The service refused the request. Choose another engine in Settings or transcribe on this computer."
+        }
+        (Cause::RefusedRequest, Language::French) => {
+            "Le service a refusé la demande. Choisissez un autre moteur dans les Réglages ou transcrivez sur cet ordinateur."
+        }
+        _ => self::cause(cause, language),
+    }
+}
+
 /// Why minutes were not made, and what to do, as kitokey-summary coded it (summarising/v1).
 pub fn cause(cause: Cause, language: Language) -> &'static str {
     // Shows: why minutes were not made, and the gesture, on a meeting's page and in a notification.
@@ -469,8 +497,12 @@ pub fn cause(cause: Cause, language: Language) -> &'static str {
         (Cause::TranscriptUnusable, French) => "La transcription est illisible. Refaites-la d’abord.",
         (Cause::NoSpeech, English) => "No speech in the transcript, so nothing to summarize. Check the recording.",
         (Cause::NoSpeech, French) => "Aucune parole dans la transcription\u{a0}: rien à résumer. Vérifiez l’enregistrement.",
-        (Cause::Settings, English) => "The service’s address, model or key isn’t valid. Fix them in Settings.",
-        (Cause::Settings, French) => "L’adresse, le modèle ou la clé du service ne sont pas valides. Corrigez-les dans les Réglages.",
+        (Cause::Settings, English) => {
+            "The service’s address, model or key isn’t valid. Fix them in Settings. A model computed online is chosen with its service’s address."
+        }
+        (Cause::Settings, French) => {
+            "L’adresse, le modèle ou la clé du service ne sont pas valides. Corrigez-les dans les Réglages. Un modèle calculé en ligne se choisit avec l’adresse de son service."
+        }
         (Cause::Unwritable, English) => "Couldn’t save the summary in the meeting’s folder. Free up space or check the folder.",
         (Cause::Unwritable, French) => {
             "Impossible d’enregistrer le compte rendu dans le dossier de la réunion. Libérez de l’espace ou vérifiez le dossier."
@@ -630,7 +662,8 @@ pub fn made(made: &Made, language: Language) -> Notice {
                 "Click to open it."
             } else {
                 "Find it in the Kitokey window."
-            },
+            }
+            .to_string(),
         ),
         (Made::Written(_), French) => (
             "Transcription prête",
@@ -638,16 +671,29 @@ pub fn made(made: &Made, language: Language) -> Notice {
                 "Cliquez pour l’ouvrir."
             } else {
                 "Retrouvez-la dans la fenêtre de Kitokey."
-            },
+            }
+            .to_string(),
         ),
-        (Made::Failed(_), English) => (
+        // Shows: a notification, its title then its body. When: a service did not transcribe, its cause named.
+        // At most: the title, 50 characters; the body, no limit. Placeholders: {} the cause's sentence.
+        (Made::Failed(_, Some(cause)), English) => (
             "Transcription failed",
-            "The recording is safe. Choose “Transcribe last recording” in the Kitokey menu to resume where it stopped.",
+            format!("The recording is safe. {}", hearing_cause(*cause, language)),
         ),
-        (Made::Failed(_), French) => (
+        (Made::Failed(_, Some(cause)), French) => (
             "La transcription a échoué",
-            "L’enregistrement est intact. Choisissez «\u{a0}Transcrire le dernier enregistrement\u{a0}» dans le menu de Kitokey pour reprendre là où elle s’est arrêtée.",
+            format!("L’enregistrement est intact. {}", hearing_cause(*cause, language)),
+        ),
+        // Shows: a notification, its title then its body. When: a transcript was not made, no cause named.
+        // At most: the title, 50 characters; the body, no limit. Placeholders: none.
+        (Made::Failed(_, None), English) => (
+            "Transcription failed",
+            "The recording is safe. Choose “Transcribe last recording” in the Kitokey menu to resume where it stopped.".to_string(),
+        ),
+        (Made::Failed(_, None), French) => (
+            "La transcription a échoué",
+            "L’enregistrement est intact. Choisissez «\u{a0}Transcrire le dernier enregistrement\u{a0}» dans le menu de Kitokey pour reprendre là où elle s’est arrêtée.".to_string(),
         ),
     };
-    notice(title, body.to_string()).expect("a transcript's end is always said")
+    notice(title, body).expect("a transcript's end is always said")
 }

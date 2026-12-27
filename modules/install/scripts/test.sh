@@ -73,6 +73,15 @@ got = named("linux", SHELL + b"kitokey-absent\0", BESIDE)
 check("a program no list names is refused, and it is named", got[0] == 1 and "kitokey-absent" in got[1] and "kitokey-voices" not in got[1], got)
 got = named("linux", SHELL + b"kitokey-llm-tool\0", BESIDE)
 check("one that only starts as another does is refused too", got[0] == 1 and "kitokey-llm-tool" in got[1], got)
+# An option's text laid after a name begins with « -- », which no program's name holds: Fedora 45's build had this one (#1992).
+GLUED = SHELL.replace(b"kitokey-summary\0", b"kitokey-summary--languagefault\0")
+got = named("linux", GLUED, BESIDE)
+check("a program's name with an option laid after it is that program (#1992)", got == (0, ""), got)
+got = named("linux", GLUED, [name for name in BESIDE if name != "kitokey-summary"])
+check("the package without that program is refused all the same (#1992)", got[0] == 1 and "names kitokey-summary" in got[1] and got[1].count("kitokey-") == 1, got)
+for unknown in ("kitokey-absent", "kitokey-llm-tool"):
+    got = named("linux", SHELL + unknown.encode() + b"--languagefault\0", BESIDE)
+    check(f"{unknown}, no program of the package, is refused with an option laid after it too (#1992)", got[0] == 1 and f"names {unknown}" in got[1], got)
 got = named("linux", SHELL + b"/build/kitokey-wt/src/main.rs\0C:\\a\\kitokey-wt\\src\\main.rs\0", BESIDE)
 check("a folder in a path is no program", got == (0, ""), got)
 # Launchpad builds in a folder it draws at random, /build/kitokey-<6 letters and digits>: 1.1.0's was this one (#1880).
@@ -796,6 +805,30 @@ with tempfile.TemporaryDirectory() as work:
 certification = open(os.path.join(os.path.dirname(mac), "windows", "certification.md"), encoding="utf-8").read()
 check("the notes for certification say why runFullTrust and the microphone, and what removal keeps",
       all(word in certification for word in ("runFullTrust", "microphone", "both sides", "Documents", "removes")))
+# What stays on Windows after the package goes, for who had used the zip (D286): the two pages, their two languages.
+import stays
+pages = {page: open(os.path.join(os.path.dirname(mac), "..", "..", "docs", page), encoding="utf-8").read() for page in ("privacy.md", "support.md")}
+try:
+    folders = stays.agreed(pages)
+except ValueError as error:
+    folders = str(error)
+check("privacy.md and support.md name the same Windows folders, in English and in French, and the notes for certification too",
+      isinstance(folders, list) and all(f"`{folder}`" in certification for folder in folders), folders)
+for page in pages:
+    try:
+        stays.agreed({**pages, page: "".join(pages[page].rsplit("`%APPDATA%\\kitokey`", 1))})
+        refused = False
+    except ValueError:
+        refused = True
+    check(f"a folder missing from {page}'s French half is refused", refused)
+# How to delete each: the steps under support.md's own heading, which privacy.md sends to.
+for heading, steps, link in (
+        ("### How do I remove Kitokey from Windows?", ("**Windows + R**", "go up one folder and delete it"), "(support.md#how-do-i-remove-kitokey-from-windows)"),
+        ("### Comment retirer Kitokey de Windows ?", ("**Windows + R**", "remontez d'un dossier et supprimez-le"), "(support.md#comment-retirer-kitokey-de-windows-)")):
+    told = " ".join(pages["support.md"].partition(heading)[2].partition("\n### ")[0].split())
+    check(f"« {heading[4:]} » says how to delete each folder, and privacy.md sends there",
+          isinstance(folders, list) and all(f"`{folder}`" in told for folder in folders) and all(step in told for step in steps)
+          and link in pages["privacy.md"], told)
 # The certification kit's report (D77): written on Windows by appcert.exe, read here from a report it wrote.
 import appcert
 said = appcert.said(os.path.join(os.path.dirname(mac), "tests", "appcert-report.xml"))

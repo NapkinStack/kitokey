@@ -2,6 +2,7 @@
 
 mod page;
 mod shell_sources;
+mod words_kept;
 mod words_sources;
 
 use kitokey_shell::{
@@ -10,6 +11,7 @@ use kitokey_shell::{
     words::{self, Failure, Language, Notice, Refusal},
 };
 use std::path::PathBuf;
+use words_kept::KEPT;
 
 const BOTH: [Language; 2] = [Language::English, Language::French];
 
@@ -259,7 +261,7 @@ fn no_notice_of_a_failure_carries_what_a_program_or_the_system_said() {
             words::trouble(&Trouble::NoRecorder(SAID.into()), language),
             words::trouble(&Trouble::Shortcut(SAID.into()), language),
             words::trouble(&Trouble::NoTranscriber(SAID.into()), language),
-            words::made(&Made::Failed(SAID.into()), language),
+            words::made(&Made::Failed(SAID.into(), None), language),
             words::minutes(&Minutes::Failed(None), language),
             words::minutes(&Minutes::RedoFailed(None), language),
             words::fetched(&Err(SAID.into()), true, language),
@@ -364,7 +366,7 @@ fn a_transcript_is_said_ready_or_not_with_how_to_have_it_again() {
     assert!(!ready(Language::French).body.contains("dossier"));
     // Failed: the recording safe, the menu's entry by its name — never what the program said.
     let failed = words::made(
-        &Made::Failed("kitokey-transcription: the model cannot be loaded".into()),
+        &Made::Failed("kitokey-transcription: the model cannot be loaded".into(), None),
         Language::English,
     );
     assert!(
@@ -373,12 +375,12 @@ fn a_transcript_is_said_ready_or_not_with_how_to_have_it_again() {
         failed.body
     );
     assert!(!failed.body.contains("cannot be loaded"), "{}", failed.body);
-    let french = words::made(&Made::Failed(String::new()), Language::French);
+    let french = words::made(&Made::Failed(String::new(), None), Language::French);
     assert!(french.body.contains("Transcrire le dernier enregistrement") && !french.body.contains('('));
     // The entry named in the sentences is the menu's own.
     for language in BOTH {
         let entry = words::menu(language).transcribe;
-        assert!(words::made(&Made::Failed(String::new()), language).body.contains(entry), "{entry}");
+        assert!(words::made(&Made::Failed(String::new(), None), language).body.contains(entry));
         assert!(
             words::trouble(&Trouble::NoModel(String::new()), language).body.contains(entry),
             "{entry}"
@@ -1618,168 +1620,6 @@ fn broken(text: &str) -> Vec<&'static str> {
     rules
 }
 
-/// The sentences right to keep against a rule of D124, each by its key, with its reason: an action
-/// in progress or an entry that opens a dialog keeps its « … » (V3, GNOME HIG and Apple HIG); a raw
-/// value shown under « Avancé », « Détails » or the developer mode keeps it (V1). Never a pattern.
-const KEPT: [(&str, &str, &str); 52] = [
-    (
-        "model",
-        r#"cause "This model doesn’t tell voices apart. Choose another one in Settings.""#,
-        "D239's criteria",
-    ),
-    (
-        "model",
-        r#"cause "Ce modèle ne distingue pas les voix. Choisissez-en un autre dans les Réglages.""#,
-        "D239's criteria",
-    ),
-    (
-        "model",
-        r#"cause "The service refused the request. The model may not tell voices apart, or the meeting may be too long. Tell its voices on this computer or choose another model in Settings.""#,
-        "D239's criteria",
-    ),
-    (
-        "model",
-        r#"cause "Le service a refusé la demande. Le modèle ne distingue peut-être pas les voix, ou la réunion est trop longue. Distinguez ses voix sur cet ordinateur ou choisissez un autre modèle dans les Réglages.""#,
-        "D239's criteria",
-    ),
-    ("model", r#"window.report_lines[10] "Model in use: {}""#, "D247 (D261)"),
-    ("model", r#"window.report_lines[10] "Modèle en cours\u{a0}: {}""#, "D247 (D261)"),
-    ("model", r#"window.place_change[0] "Change model""#, "D218's words (D223)"),
-    ("model", r#"window.place_change[0] "Changer de modèle""#, "D218's words (D223)"),
-    ("model", r#"window.model_choice_others[0] "Other models ({})""#, "D218 (D224)"),
-    ("model", r#"window.model_choice_others[0] "Autres modèles ({})""#, "D218 (D224)"),
-    ("model", r#"window.model_choice_steps[1] "Other models""#, "D218 (D224)"),
-    ("model", r#"window.model_choice_steps[1] "Autres modèles""#, "D218 (D224)"),
-    ("model", r#"window.model_choice_title[0] "Summary model""#, "D218 (D224)"),
-    ("model", r#"window.model_choice_title[0] "Modèle du compte rendu""#, "D218 (D224)"),
-    ("model", r#"window.model_choice_use[0] "Use this model""#, "D218 (D224)"),
-    ("model", r#"window.model_choice_use[0] "Utiliser ce modèle""#, "D218 (D224)"),
-    ("ellipsis", r#"window.place_add_service[0] "Add a service…""#, "D225"),
-    ("ellipsis", r#"window.place_add_service[0] "Ajouter un service…""#, "D225"),
-    ("ellipsis", r#"window.place_set_up[0] "Set up…""#, "opens a form (D223)"),
-    ("ellipsis", r#"window.place_set_up[0] "Configurer…""#, "opens a form (D223)"),
-    ("ellipsis", r#"window.seeking[0] "Searching…""#, "a search still reading (D127 c2)"),
-    ("ellipsis", r#"window.seeking[0] "Recherche…""#, "a search still reading (D127 c2)"),
-    (
-        "ellipsis",
-        r#"window.version_forget[0] "Delete…""#,
-        "an entry that opens a dialog, « Versions »' delete asked first (D121 4a)",
-    ),
-    (
-        "ellipsis",
-        r#"window.version_forget[0] "Supprimer…""#,
-        "an entry that opens a dialog, « Versions »' delete asked first (D121 4a)",
-    ),
-    (
-        "ellipsis",
-        r#"window.meeting_redo[0] "Redo…""#,
-        "a button that opens a dialog, a card's redo set to its step (D160)",
-    ),
-    (
-        "ellipsis",
-        r#"window.meeting_redo[0] "Refaire…""#,
-        "a button that opens a dialog, a card's redo set to its step (D160)",
-    ),
-    (
-        "ellipsis",
-        r#"menu.minuting[0] "Rédaction du compte rendu…""#,
-        "an action in progress, in the tray's menu",
-    ),
-    (
-        "ellipsis",
-        r#"menu.minuting[0] "Writing summary…""#,
-        "an action in progress, in the tray's menu",
-    ),
-    (
-        "ellipsis",
-        r#"menu.stopping[0] "Arrêt en cours…""#,
-        "an action in progress, in the tray's menu",
-    ),
-    ("ellipsis", r#"menu.stopping[0] "Stopping…""#, "in progress, in the tray's menu"),
-    (
-        "ellipsis",
-        r#"menu.transcribing[0] "Transcribing…""#,
-        "an action in progress, in the tray's menu",
-    ),
-    (
-        "ellipsis",
-        r#"menu.transcribing[0] "Transcription en cours…""#,
-        "an action in progress, in the tray's menu",
-    ),
-    (
-        "ellipsis",
-        r#"window.chip_making[0] "Compte rendu…""#,
-        "a meeting's label while its summary is written",
-    ),
-    (
-        "ellipsis",
-        r#"window.chip_making[0] "Summary…""#,
-        "a meeting's label while its summary is written",
-    ),
-    (
-        "ellipsis",
-        r#"window.chip_transcribing[0] "Transcript…""#,
-        "a meeting's label while it is transcribed",
-    ),
-    (
-        "ellipsis",
-        r#"window.chip_transcribing[0] "Transcription…""#,
-        "a meeting's label while it is transcribed",
-    ),
-    ("ellipsis", r#"window.choose[0] "Choisir…""#, "opens the system's folder chooser"),
-    ("ellipsis", r#"window.choose[0] "Choose…""#, "opens the system's folder chooser"),
-    (
-        "ellipsis",
-        r#"window.keep_other[0] "Autre durée…""#,
-        "an entry that opens the field of a duration",
-    ),
-    (
-        "ellipsis",
-        r#"window.keep_other[0] "Other duration…""#,
-        "an entry that opens the field of a duration",
-    ),
-    (
-        "ellipsis",
-        r#"window.record_starting[0] "Démarrage…""#,
-        "the record button while the recording starts",
-    ),
-    (
-        "ellipsis",
-        r#"window.record_starting[0] "Starting…""#,
-        "the record button while the recording starts",
-    ),
-    (
-        "ellipsis",
-        r#"window.record_stopping[0] "Arrêt…""#,
-        "the record button while the recording stops",
-    ),
-    (
-        "ellipsis",
-        r#"window.record_stopping[0] "Stopping…""#,
-        "the record button while the recording stops",
-    ),
-    ("ellipsis", r#"window.send_open[0] "Envoyer…""#, "opens the choice of a channel"),
-    ("ellipsis", r#"window.send_open[0] "Send…""#, "opens the choice of a channel"),
-    (
-        "ellipsis",
-        r#"window.send_sending[0] "Envoi vers «\u{a0}{}\u{a0}»…""#,
-        "a sending in progress",
-    ),
-    ("ellipsis", r#"window.send_sending[0] "Sending to “{}”…""#, "a sending in progress"),
-    (
-        "ellipsis",
-        r#"window.speakers_open[0] "Name the speakers…""#,
-        "opens the naming of the speakers",
-    ),
-    (
-        "ellipsis",
-        r#"window.speakers_open[0] "Nommer les intervenants…""#,
-        "opens the naming of the speakers",
-    ),
-    ("ellipsis", r#"window.testing[0] "Test en cours…""#, "a test in progress"),
-    ("ellipsis", r#"window.testing[0] "Testing…""#, "a test in progress"),
-];
-
 /// D124: no em dash, no arrow, no decorative « … », no « modèle » nor "model", no host, port,
 /// path, engine's raw id or size under 1 Mo, in any sentence of either language (`docs/voice.md`,
 /// V1, V3, V6; PDR-0008). What a screen's pull request has still to rewrite is listed, the list
@@ -2244,16 +2084,16 @@ fn a_command_hands_the_page_no_text_of_its_own_only_a_sentence_of_these_words() 
     assert!(structs.len() > 10, "{structs:?}");
     for (signature, body) in &commands {
         if let Some((_, answer)) = signature.rsplit_once("-> ") {
-            // Every name of its answer is known here: an alias could hide a text. `formats::Offered` holds a
-            // structure, the person's own name for their format, two marks, and its sections: the person's own,
-            // or a built-in one's in the words its copy starts with (D130's screen).
+            // Every name of its answer is known here: an alias could hide a text. `Left` is one of four words of the code;
+            // `formats::Offered` holds a format's structure, name and marks, and its sections, a copy's first words (D130).
             for name in answer
                 .split(|c: char| !c.is_alphanumeric() && c != '_')
                 .filter(|name| !name.is_empty())
             {
                 assert!(
                     [
-                        "Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status", "formats", "Offered", "f64", "bool"
+                        "Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status", "formats", "Offered", "f64", "bool",
+                        "Left"
                     ]
                     .contains(&name)
                         || structs.iter().any(|known| known == name),
@@ -2294,7 +2134,7 @@ fn an_answer_holds_a_failure_as_a_sentence_or_for_developer_mode_never_as_raw_te
     // Those of `makings`, the page's reading of the makings: what a program said, through
     // `shown_detail`, and its cause's sentence.
     // `kitokey-llm`'s fetch: its notice's body, a sentence of `llm_fetched` (D143).
-    const THROUGH_THE_WORDS: [&str; 4] = ["failed", "transcripts_failed", "failed_said", "llm_failed"];
+    const THROUGH_THE_WORDS: [&str; 3] = ["failed", "failed_said", "llm_failed"];
     let payloads = payloads();
     let mut read = 0;
     for (name, fields) in &payloads {
@@ -2304,7 +2144,7 @@ fn an_answer_holds_a_failure_as_a_sentence_or_for_developer_mode_never_as_raw_te
             }
             read += 1;
             assert!(
-                !kind.contains("String") || (name == "Makings" && THROUGH_THE_WORDS.contains(&field.as_str())),
+                !kind.contains("String") || (name == "Makings" && THROUGH_THE_WORDS.contains(&field.trim_start_matches("transcripts_"))),
                 "{name}.{field}: {kind} hands the page raw text"
             );
         }
@@ -2547,9 +2387,9 @@ fn a_day_and_an_hour_are_said_as_the_window_says_them() {
     );
     for (time, fr, en) in [
         ("12:00", "12:00", "12:00 PM"),
-        ("09:42", "09:42", "09:42 AM"),
+        ("09:42", "09:42", "9:42 AM"),
         ("00:05", "00:05", "12:05 AM"),
-        ("17:31", "17:31", "05:31 PM"),
+        ("17:31", "17:31", "5:31 PM"),
     ] {
         let when = at("2026-11-13", time);
         assert_eq!(words::hour(when.time(), Language::French), fr);
@@ -2818,9 +2658,9 @@ fn every_notice(language: Language) -> Vec<Notice> {
         }
         notices.push(words::trouble(&trouble, language));
     }
-    for made in [Made::Written(PathBuf::from("/s/transcript.jsonl")), Made::Failed("x".into())] {
+    for made in [Made::Written(PathBuf::from("/s/transcript.jsonl")), Made::Failed("x".into(), None)] {
         match made {
-            Made::Written(_) | Made::Failed(_) => {}
+            Made::Written(_) | Made::Failed(..) => {}
         }
         notices.push(words::made(&made, language));
     }
