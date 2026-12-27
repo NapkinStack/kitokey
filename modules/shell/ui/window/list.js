@@ -61,6 +61,8 @@ function relabel(button, text) {
 // The header's button, as the shell says the recording is — or as the user just asked it to be,
 // until the command has answered (D68).
 let recordAsked = null;
+// Whether a recording ran, or was ending, when the list shown was read (#1955).
+let listedRecording = false;
 let recordRefocus = false;
 // The shortcut, said in the recording's tooltip rather than on a line under it (D89).
 let recordKeys = null;
@@ -171,6 +173,7 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   // At rest too: the small window is the user's to choose (D35).
   document.getElementById("small-link").hidden = false;
   recordKeys = shortcut ?? null;
+  listedRecording = recording || stopping;
   paintRecord(recording, stopping);
   paintRefused(refused);
   const keys = document.getElementById("empty-keys");
