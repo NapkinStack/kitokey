@@ -130,7 +130,7 @@ dependencies:
     purpose: Moves the audio kept longer than the settings say to the system's trash, never deleting it
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: >
-      One call, trash::delete_all, in src/main.rs; gio trash and the systems' own trash
+      One function, to_trash, in src/folders.rs; gio trash and the systems' own trash
       interfaces replace it.
   - name: http
     purpose: Reads a provider's address as kitokey-summary does, to tell one of this machine
@@ -164,9 +164,11 @@ dependencies:
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: One function, tell, in src/main.rs.
   - name: ashpd
-    purpose: Asks a Linux desktop's portal for the global shortcut (ADR-0002)
+    purpose: >
+      Asks a Linux desktop's portal for the global shortcut (ADR-0002), and its notification server for the button
+      pressed (src/notified.rs)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
-    exit_strategy: One function, bound, in src/main.rs; elsewhere tauri-plugin-global-shortcut does it.
+    exit_strategy: bound in src/app/tray.rs, answered_on in src/notified.rs; zbus does the second alone.
   - name: libc
     purpose: >
       The system's calls, on Linux and macOS: ends a transcript with what its program started, by signalling its
@@ -185,10 +187,6 @@ dependencies:
     purpose: The registers and the stack a fault's place is read from on macOS, asked of the kernel (D261)
     adr: docs/adr/0026-a-native-fault-is-said-in-one-line-by-crash-handler-never-in-a-dump.md
     exit_strategy: The calls of src/errors/fault/macos.rs, declared by hand in their place.
-  - name: notify-rust
-    purpose: A notification whose click opens the session's folder, under Linux; the toolkit's plugin tells no click
-    adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
-    exit_strategy: One function, tell_opening, in src/main.rs; the toolkit's plugin, the day it tells a click.
   - name: ureq
     purpose: >
       Fetches the default model, on the user's word, from where its authors publish it; its TLS rustls

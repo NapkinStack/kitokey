@@ -135,7 +135,8 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .offer-said > p + p { margin-top: 2px; }
 .offer-said .offer-wrong { color: var(--color-warning); }
 .offer-does { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-#offer-banner #offer-see { margin-right: auto; }
+/* What is sent reads as a link (#2011; the drawing 20 of D247): its words from the sentence's edge, its ring around them. */
+#offer-banner #offer-see { justify-content: flex-start; margin-inline: calc(-1px - var(--sp-3)) auto; color: var(--color-accent); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 839px) { #offer-banner { margin: var(--sp-3) var(--sp-4); } }
 @media (max-width: 559px) {
   #offer-banner .button { flex: 1 1 auto; }

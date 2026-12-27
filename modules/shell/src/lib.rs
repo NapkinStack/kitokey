@@ -45,6 +45,8 @@ pub mod model;
 pub mod named;
 pub mod names;
 pub mod notices;
+#[cfg(target_os = "linux")]
+pub mod notified;
 pub mod peaks;
 pub mod player;
 pub mod providers;

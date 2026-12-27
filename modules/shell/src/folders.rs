@@ -5,7 +5,11 @@
 //!
 //! [security-scoped bookmarks]: https://developer.apple.com/documentation/security/accessing-files-from-the-macos-app-sandbox
 
-use std::{ffi::OsStr, fs, io, path::Path};
+use std::{
+    ffi::OsStr,
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 /// The meetings' folder's bookmark, beside `settings.toml`.
 pub const SESSIONS: &str = "sessions.bookmark";
@@ -41,6 +45,36 @@ pub fn open(kept: &Path) -> Result<bool, String> {
         tracing::warn!(name = ?kept.file_name(), %detail, "shell.folder_not_renewed");
     }
     Ok(true)
+}
+
+/// A folder as people write it: from their home, with a tilde. The Mac's sandbox gives the app a home of its own, in the
+/// person's `Library/Containers`: it is said from theirs, the one « Go to Folder… » opens (#2011).
+pub fn said(folder: &Path, home: Option<&Path>) -> String {
+    let theirs = home.map(|home| persons(home).unwrap_or(home));
+    match theirs.and_then(|home| folder.strip_prefix(home).ok()) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
+        Some(rest) => format!("~/{}", rest.display()),
+        None => folder.display().to_string(),
+    }
+}
+
+/// The person's home, from the one the sandbox gives: `<theirs>/Library/Containers/<app>/Data`.
+fn persons(home: &Path) -> Option<&Path> {
+    let containers = home.ends_with("Data").then(|| home.ancestors().nth(2))??;
+    containers.ends_with("Library/Containers").then(|| containers.ancestors().nth(2))?
+}
+
+/// Sends files and folders to the system's trash, never deleted. On the Mac by `NSFileManager`: the crate's default asks
+/// the Finder, which the sandbox refuses (macOS 26.7.3, #2011).
+pub fn to_trash(gone: &[PathBuf]) -> Result<(), trash::Error> {
+    #[cfg_attr(not(target_os = "macos"), expect(unused_mut))]
+    let mut trash = trash::TrashContext::default();
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        trash.set_delete_method(DeleteMethod::NsFileManager);
+    }
+    trash.delete_all(gone)
 }
 
 /// What the system's opener is handed to show an exported file where it was put (D282); nothing once that is gone. Its
