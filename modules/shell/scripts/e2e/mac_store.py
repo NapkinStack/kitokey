@@ -10,7 +10,7 @@ from e2e.look import axe_themed, shot_themed
 from e2e.page import press
 from e2e.report import check
 from e2e.standins import WORK
-from e2e.window import Window, playable, record_pressed, session, tray_click, wait_for
+from e2e.window import Window, at_rest, playable, record_pressed, session, tray_click, wait_for
 
 PRICE = "69,00\u00a0€"
 SAID = "return [...document.querySelectorAll('#offer > h1, #offer > .says')].filter((e) => e.checkVisibility()).map((e) => e.textContent)"
@@ -60,7 +60,7 @@ def store_sold(now: dt.datetime) -> None:
         record_pressed(lambda: press(browser, "record"))
         live = wait_for(browser, lambda b: "live" in b.find_element(By.ID, "record").get_attribute("class") and asked.exists(), 5)
         record_pressed(lambda: press(browser, "record"))
-        return live and wait_for(browser, lambda b: "live" not in b.find_element(By.ID, "record").get_attribute("class"), 5)
+        return live and wait_for(browser, at_rest, 5)
 
     def shots(browser, name: str) -> None:
         # The picture at rest, its motion run once.
@@ -148,7 +148,7 @@ def store_sold(now: dt.datetime) -> None:
         store(over)
         cut = wait_for(browser, lambda b: not live(b), 4)
         record_pressed(lambda: press(browser, "record"))
-        ended = wait_for(browser, lambda b: not live(b), 5)
+        ended = wait_for(browser, at_rest, 5)
         record_pressed(lambda: press(browser, "record"))
         refused = wait_for(browser, lambda b: text(b, "refused") is not None, 5)
         check("the trial over during a recording: it goes on until stopped, the next one alone is refused",
@@ -157,7 +157,7 @@ def store_sold(now: dt.datetime) -> None:
         record_pressed(lambda: press(browser, "record"))
         wait_for(browser, live, 5)
         record_pressed(lambda: press(browser, "record"))
-        wait_for(browser, lambda b: not live(b), 5)
+        wait_for(browser, at_rest, 5)
         browser.execute_script("location.hash = '#/settings/general'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "trial-left"), 10)
         got = browser.execute_script(CARD)

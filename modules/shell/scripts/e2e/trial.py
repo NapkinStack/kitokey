@@ -13,7 +13,7 @@ from e2e.look import PRIMARIES, shot
 from e2e.page import press, show_tab
 from e2e.report import check
 from e2e.standins import WORK
-from e2e.window import Window, record_pressed, session, tray_click, wait_for
+from e2e.window import Window, at_rest, record_pressed, session, tray_click, wait_for
 
 
 def trial_over(now: dt.datetime) -> None:
@@ -141,7 +141,7 @@ def trial_over(now: dt.datetime) -> None:
               and browser.execute_script(PRIMARIES) == ["record"], browser.execute_script(PRIMARIES))
         time.sleep(1)
         record_pressed(lambda: press(browser, "record"))
-        wait_for(browser, lambda b: "live" not in b.find_element(By.ID, "record").get_attribute("class"), 5)
+        wait_for(browser, at_rest, 5)
         check("bought, a meeting is not counted for the trial", (meetings / ".kitokey-trial-meetings").read_text() == made)
     licence.write_text("trial")
     window = Window(meetings, "en_GB.UTF-8", 'reminder = false\nafter = "nothing"\n')
@@ -162,7 +162,7 @@ def trial_over(now: dt.datetime) -> None:
             recorded = wait_for(browser, lambda b: "live" in b.find_element(By.ID, "record").get_attribute("class") and asked.exists(), 5)
             time.sleep(1)
             record_pressed(lambda: press(browser, "record"))
-            wait_for(browser, lambda b: "live" not in b.find_element(By.ID, "record").get_attribute("class"), 5)
+            wait_for(browser, at_rest, 5)
             check("a licence that cannot be read records", recorded)
         time.sleep(1)
         check("and is said once in the log", logged("shell.licence_unread") == unread + 1, logged("shell.licence_unread") - unread)

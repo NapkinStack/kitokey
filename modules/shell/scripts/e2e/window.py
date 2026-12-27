@@ -251,6 +251,13 @@ def record_pressed(act) -> object:
         RECORD_PRESSED[0] = time.monotonic()
 
 
+def at_rest(browser) -> bool:
+    """The recording ended and its button to press again. Pressed, the button leaves « Arrêter » at once, then waits, disabled,
+    « Arrêt… », until the header is read anew, up to 1.2 s later: a click meanwhile does nothing, and the driver says nothing."""
+    button = browser.find_element(By.ID, "record")
+    return "live" not in button.get_attribute("class") and button.is_enabled()
+
+
 class Window:
     """Kitokey with its window, for as long as the `with` lasts."""
 
