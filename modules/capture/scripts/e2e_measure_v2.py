@@ -2,6 +2,7 @@
 kept as FLAC once stopped —, never listened to, and the sound is a note made for the run."""
 import datetime
 import json
+import math
 import os
 import signal
 import struct
@@ -91,6 +92,56 @@ def breaks(one, hertz, told):
     if last is not None and one["frames"] - last > 2 * period and not whole(last, one["frames"]) and not any(b >= one["frames"] for _, b in told):
         found.append((last, one["frames"]))
     return found
+
+
+def named(one, hole, hertz, witness):
+    """What a hole no line of the clock tells of is, and whose (#2020): what its frames hold, how long it is in periods
+    of the note — a whole number, the note went on underneath —, and whether `witness`, the same source recorded by
+    another program, has it too. A hole as long there came with the sound; a whole witness heard what the track lost."""
+    since, until = hole
+    held, value, start = 0, None, since + 1
+    for at in range(since + 1, until + 1):
+        if at == until or one["first"][at] != one["first"][start]:
+            if at - start > held:
+                held, value = at - start, one["first"][start]
+            start = at
+    what = ("no sample held" if held < 5 else f"{held} frames of zeros" if value == 0
+            else f"{held} frames of the file's rest" if abs(value - one["rests"][0]) < 0.02 * one["rests"][0] else f"{held} frames held at {value}")
+    lasts = f"{until - since} frames, {(until - since) * hertz / one['rate']:.1f} periods, {what}"
+    beside = [b - a for a, b in breaks(witness, hertz, [])]
+    if any(abs(frames - (until - since)) <= 2 for frames in beside):
+        return f"{lasts}: the witness holds it too, it came from the player or the graph"
+    if beside:
+        return f"{lasts}: the witness breaks too, for {beside} frames: not told whose it is"
+    return f"{lasts}: the witness is whole, kitokey-capture lost it"
+
+
+def made_up(hole=None, value=0, lost=0):
+    """A track made here, four seconds of the run's 440 Hz: `hole` frames of `value` in place of the note at its
+    third second, the note going on underneath, or `lost` frames taken out."""
+    first = [int(FULL * (REST + LEVELS[0] * math.sin(2 * math.pi * 440 * n / 48000))) for n in range(4 * 48000)]
+    if hole:
+        first[96_000:96_000 + hole] = [value] * hole
+    del first[96_000:96_000 + lost]
+    return {"name": "local", "rate": 48000, "frames": len(first), "first": first, "rests": [REST * FULL]}
+
+
+def tells():
+    """The naming of a hole tried on tracks made here, before a run needs it (#2020)."""
+    holed, whole, rest = made_up(2182), made_up(), int(REST * FULL)
+    for what, one, witness, wanted in [
+        ("the same hole in the witness", holed, made_up(2182), ("the player or the graph", "zeros")),
+        ("a whole witness", holed, whole, ("kitokey-capture lost it", "zeros", "21.0 periods")),
+        ("the file's rest in the hole", made_up(2182, rest), made_up(2182, rest), ("the player or the graph", "the file's rest")),
+        ("frames taken out, a whole witness", made_up(lost=1000), whole, ("kitokey-capture lost it", "no sample held")),
+        ("another hole in the witness", holed, made_up(900), ("not told",)),
+    ]:
+        broken = breaks(one, 440, [])
+        assert len(broken) == 1, f"{what}: {broken}"
+        said = named(one, broken[0], 440, witness)
+        assert all(words in said for words in wanted), f"{what}: « {said} », where {wanted} was owed"
+    assert not breaks(whole, 440, []), "a whole note is said broken"
+    print("    a hole of the player's or the graph's is told from one of kitokey-capture's")
 
 
 def pitch(one):
@@ -367,7 +418,7 @@ def ended(pid):
         return True
 
 
-def main(what, folder, *args):
+def main(what, folder=None, *args):
     if what == "pause":
         # Not a measure: stops the recorder's own stream for a track, then starts it again.
         node, seconds = stream(int(folder), args[0]), float(args[1])
@@ -423,6 +474,8 @@ def main(what, folder, *args):
         return moves_said(folder, *args)
     if what == "passive":
         return passive(folder)
+    if what == "tells":
+        return tells()
     if what == "local-pitch":
         return local_pitch(folder, args[0])
     if what == "not-running":
@@ -482,8 +535,15 @@ def main(what, folder, *args):
     for name, hertz in {"stopped": [("local", 440)], "killed": [("local", 440)], "stopped-source": [("local", 440), ("remote", 880)]}.get(what, []):
         points, silences, off = clocks[name]
         broken = breaks(tracks[name], hertz, [*silences, *((b[0] - 1, b[0]) for _, b in off)])
+        beside = ""
+        if what == "stopped-source" and name == "local":
+            # The witness: the same source, recorded by pw-record from before the recording to after it.
+            witness = track(args[0], "witness")
+            assert witness["frames"] >= tracks[name]["frames"] and abs(pitch(witness) - hertz) < 20, (
+                f"the witness holds {witness['frames']} frames at {pitch(witness):.0f} Hz, for {tracks[name]['frames']} of {name}'s: it tells nothing")
+            beside = "".join(f"\n    {named(tracks[name], hole, hertz, witness)}" for hole in broken)
         assert not broken, (f"{name}: its note breaks between the frames {broken[0][0]} and {broken[0][1]} — {len(broken)} place(s) — "
-                            "and no line of the clock tells of it")
+                            f"and no line of the clock tells of it{beside}")
     if what == "stopped":
         assert "stopped" in read, "session.json carries no stopped"
         lasted = datetime.datetime.fromisoformat(read["stopped"]).timestamp() - start
