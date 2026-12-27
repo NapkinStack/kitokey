@@ -5,8 +5,6 @@
 - **Status**: Proposed — the decider's choices of 2026-11-26, relayed by the coordinator the same day. The
   decider's approval of the pull request that carries it accepts it, the forge recording its day.
 - **Date**: 2026-11-26
-- **Amendment proposed, 2026-12-27** (cycle 22's D290): the first success criterion takes a new date. The decider's
-  approval of the pull request that carries it accepts it.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Modules affected**: `site` (its message, sections and call to action); `shell` (the end of the trial on macOS).
 
@@ -75,14 +73,14 @@ with its URL).
 
 | Situation | What the person sees or gets |
 |---|---|
-| A lawyer lands on the site | The promise, one button for their system, « Sans compte. Sans abonnement. Aucun robot dans l’appel. » |
+| A lawyer lands on the site | The promise, one button for their system, « Sans compte. Sans abonnement. Rien ne quitte votre ordinateur. » |
 | They look for the price | 69 €, once, and what the trial holds |
 | Their trial ends on macOS | Their meetings, transcripts and minutes stay readable and exportable; recording asks for the purchase |
 
 ## Success criterion
 
-- 2027-03-31 *(proposed on 2026-12-27; it was 2026-12-31, when no store sells Kitokey yet)*: the site's new version is
-  published with this promise, the price and the button of each store that sells Kitokey, every claim on it true of the app on main (checked by an audit like 2026-11-26's).
+- 2026-12-31: the site's new version is published with this promise, the price and the Store's button, every
+  claim on it true of the app on main (checked by an audit like 2026-11-26's).
 - 2027-06-30: the trial's conversion read from the Store's figures, without telemetry (PDR-0003).
 
 ## Removal condition

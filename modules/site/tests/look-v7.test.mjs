@@ -252,8 +252,8 @@ test("the Store's and the Mac's marks stand on their text's baseline, the Window
           return { bottom: Math.round(m.bottom - p.bottom), height: Math.round(m.height - p.height), cap: Math.round(p.height), shown: m.height > 0,
             tint: getComputedStyle(mark).backgroundColor === getComputedStyle(mark.parentElement).color };
         };
-        const mac = [...document.querySelectorAll(".hero .cta-note img.mark")].find((m) => m.getBoundingClientRect().height > 0);
-        return [against(document.querySelector(".hero .cta-note .mark.win")), mac ? against(mac) : null];
+        const mac = [...document.querySelectorAll(".hero .store img.mark")].find((m) => m.getBoundingClientRect().height > 0);
+        return [against(document.querySelector(".hero .store .mark.win")), mac ? against(mac) : null];
       });
       if (!store.shown || Math.abs(store.bottom) > 1 || Math.abs(store.height) > 1 || !store.tint) found.push([lang, scheme, "store", store]);
       if (!mac || Math.abs(mac.bottom) > 1) found.push([lang, scheme, "mac", mac]);

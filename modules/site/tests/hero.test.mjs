@@ -26,13 +26,12 @@ for (const lang of ["fr", "en"]) {
     const html = await hero(lang);
     const [line, tell, linux] = landing.buy[lang];
     assert.equal(line, lang === "fr" ? "Essai gratuit, puis 69\u202f€ une fois." : "Free trial, then $69 once.");
-    assert.ok(html.includes(`<p class="buy-line" data-price>${line}</p>`));
+    assert.ok(html.includes(`<p class="buy-line">${line}</p>`));
     // B7 (the audit, bonus 1): the release's form in the hero, its button's words the last call's too.
-    assert.match(html, new RegExp(`<form class="notify hero-notify" data-os="windows mac" method="post" action="/notify">[\\s\\S]*<button type="submit">${tell}</button>`));
+    assert.match(html, new RegExp(`<form class="notify hero-notify" method="post" action="/notify">[\\s\\S]*<button type="submit">${tell}</button>`));
     assert.doesNotMatch(html, /ms-store|get\.microsoft\.com/, "a Store badge before the listing exists");
-    assert.match(html, new RegExp(`<a class="offer" data-os="linux" href="#[a-z]+"><img class="tux" src="/img/brands/tux\\.svg"[^>]*>${linux}</a>`));
-    assert.ok(html.includes(landing.stores[lang].soon.both));
-    for (const [, target] of html.matchAll(/<a class="offer"[^>]* href="#([a-z]+)"/g)) {
+    assert.match(html, new RegExp(`<a class="quiet" href="#[a-z]+"><img class="tux" src="/img/brands/tux\\.svg"[^>]*>${linux}</a>`));
+    for (const [, target] of html.matchAll(/<a class="(?:store-soon|quiet)" href="#([a-z]+)"/g)) {
       assert.match(await page(lang), new RegExp(`<(?:section|form)[^>]* id="${target}"`), `#${target} is no section, nor the release's form`);
     }
   });

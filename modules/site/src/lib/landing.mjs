@@ -36,13 +36,11 @@ const raw = {
     en: ["Free trial, then $69 once.", "Tell me when it’s out", "Linux, free"],
     keeps: "PDR-0009, 69 € once on macOS and Windows after a free trial, 69 $ where the price is said in English (amended in #1311), « Me prévenir de la sortie » until a store sells it, leading to the release's form (ADR-0021); PDR-0001, free on Linux",
   },
-  // D292: each store's button and, until its address is set (site.config.mjs, `stores`), the line that says it is to come.
+  // D292: the two stores' buttons, each « soon » until its address is set (site.config.mjs, `pages`).
   stores: {
-    fr: { get: { windows: "Télécharger dans le Microsoft Store", mac: "Télécharger dans le Mac App Store" },
-      soon: { windows: "Bientôt sous Windows, au même prix.", mac: "Bientôt sur Mac, au même prix.", both: "Bientôt sous Windows et sur Mac, au même prix." } },
-    en: { get: { windows: "Download from the Microsoft Store", mac: "Download on the Mac App Store" },
-      soon: { windows: "Coming to Windows, at the same price.", mac: "Coming to the Mac, at the same price.", both: "Coming to Windows and the Mac, at the same price." } },
-    keeps: "site.config.mjs, `stores`: a button only to a store's page that is set, the line only for a system without one (tests/stores.test.mjs); PDR-0009, one price on both",
+    fr: { windows: "Microsoft Store", mac: "Mac App Store", soon: "bientôt" },
+    en: { windows: "Microsoft Store", mac: "Mac App Store", soon: "soon" },
+    keeps: "site.config.mjs, `pages`: a store's page only once it is set, « soon » until then (tests/stores.test.mjs); no official badge, theirs for an app that is there",
   },
   assure: {
     fr: ["Sans compte.", "Sans abonnement.", "Aucun robot dans l’appel."],
@@ -188,14 +186,14 @@ const raw = {
     fr: {
       kicker: "Tarifs", h: "Essayez avant de payer.",
       // B7.3 (the audit, point 6): « no subscription » on the price's line, the band of what both include gone.
-      main: ["Windows et macOS", "69\u202f€", "une fois, sans abonnement", "Les mises à jour de la version 1 comprises.", "L’essai gratuit", [["14 jours et 10 réunions", "sous Windows, au plus long des deux"], ["14 jours", "sur Mac"], ["Sans compte", "rien à créer"]],
+      main: ["Windows et macOS", "69\u202f€", "une fois, sans abonnement", "Les mises à jour de la version 1 comprises.", "L’essai gratuit", [["14 jours", "d’essai"], ["et 10 réunions", "sous Windows"], ["Sans compte", "rien à créer"]],
         "Après l’essai, vos réunions restent lisibles."],
       linux: ["Linux", "Gratuit", "Le même Kitokey, sans essai ni paiement.", "Les distributions", [["Fedora", "depuis un dépôt"], ["Ubuntu", "depuis un dépôt"], ["Debian", "depuis le code source"]],
         "Son code source est public, sous GPL v3.", "Installer sur Linux"],
     },
     en: {
       kicker: "Pricing", h: "Try before you pay.",
-      main: ["Windows and macOS", "$69", "once, no subscription", "Updates of version 1 included.", "The free trial", [["14 days and 10 meetings", "on Windows, whichever lasts longer"], ["14 days", "on a Mac"], ["No account", "nothing to create"]],
+      main: ["Windows and macOS", "$69", "once, no subscription", "Updates of version 1 included.", "The free trial", [["14 days", "of trial"], ["and 10 meetings", "on Windows"], ["No account", "nothing to create"]],
         "After the trial, your meetings stay readable."],
       linux: ["Linux", "Free", "The same Kitokey, with no trial and no payment.", "The distributions", [["Fedora", "from a repository"], ["Ubuntu", "from a repository"], ["Debian", "from the source code"]],
         "Its source code is public, under GPL v3.", "Install on Linux"],

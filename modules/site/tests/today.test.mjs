@@ -11,8 +11,8 @@ const text = (html) => unwrapped(html).replace(/<[^>]+>/g, " ").replace(/[\s\u00
 const page = (lang) => readFile(join(dist, lang, "index.html"), "utf8");
 
 const TRIAL = {
-  fr: { card: /14 jours et 10 réunions sous Windows, au plus long des deux 14 jours sur Mac/, answer: [/Sous Windows, l’essai dure 14 jours et 10 réunions, au plus long des deux/, /Sur Mac, il dure 14 jours/], old: /au moins 14 jours|14 jours d’essai au moins|10 réunions au moins/ },
-  en: { card: /14 days and 10 meetings on Windows, whichever lasts longer 14 days on a Mac/, answer: [/On Windows, the trial lasts 14 days and 10 meetings, whichever lasts longer/, /On a Mac, it lasts 14 days/], old: /at least 14 days|14 days of trial at least|10 meetings at least/ },
+  fr: { card: /14 jours d’essai et 10 réunions sous Windows/, answer: [/Sous Windows, l’essai dure 14 jours et 10 réunions, au plus long des deux/, /Sur Mac, il dure 14 jours/], old: /au moins 14 jours|14 jours d’essai au moins|10 réunions au moins/ },
+  en: { card: /14 days of trial and 10 meetings on Windows/, answer: [/On Windows, the trial lasts 14 days and 10 meetings, whichever lasts longer/, /On a Mac, it lasts 14 days/], old: /at least 14 days|14 days of trial at least|10 meetings at least/ },
 };
 for (const lang of ["fr", "en"]) {
   test(`/${lang}/: the trial is Windows' 14 days and 10 meetings, whichever comes last, and the Mac's 14 days (PDR-0005, PDR-0010)`, async () => {
