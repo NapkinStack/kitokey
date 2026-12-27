@@ -98,8 +98,9 @@ ends in failure with one sentence on its error stream, starting `kitokey-transcr
 the log, and its output's last line says the cause when a person acts on it differently, as
 `{"event": "failed", "code": "provider.no_times"}`; otherwise no line says it, and the sentence alone does: a refusal in the service's own words (HTTP 400), wrong arguments.
 
-A transcript a service was asked for ends on the same line when the service is what fails it: it ends in failure,
-whatever the code, and what was heard before stays in `transcript.jsonl`.
+A transcript a service was asked for says its cause as a test does, when the service is what fails it: the same line,
+the last, with the same codes; and no line where a test has none, a refusal in the service's own words (HTTP 400)
+included. With a line or without, it ends in failure, and what was heard before stays in `transcript.jsonl`.
 
 | `code` | The cause | What a person does |
 |---|---|---|

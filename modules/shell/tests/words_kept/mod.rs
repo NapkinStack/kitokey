@@ -3,7 +3,7 @@
 /// The sentences right to keep against a rule of D124, each by its key, with its reason: an action
 /// in progress or an entry that opens a dialog keeps its « … » (V3, GNOME HIG and Apple HIG); a raw
 /// value shown under « Avancé », « Détails » or the developer mode keeps it (V1). Never a pattern.
-pub const KEPT: [(&str, &str, &str); 60] = [
+pub const KEPT: [(&str, &str, &str); 62] = [
     (
         "model",
         r#"cause "This model doesn’t tell voices apart. Choose another one in Settings.""#,
@@ -131,6 +131,16 @@ pub const KEPT: [(&str, &str, &str); 60] = [
         "ellipsis",
         r#"window.chip_transcribing[0] "Transcription…""#,
         "a meeting's label while it is transcribed",
+    ),
+    (
+        "ellipsis",
+        r#"window.export_making[0] "Export en cours…""#,
+        "said while a file is written",
+    ),
+    (
+        "ellipsis",
+        r#"window.export_making[0] "Exporting…""#,
+        "said while a file is written",
     ),
     ("ellipsis", r#"window.choose[0] "Choisir…""#, "opens the system's folder chooser"),
     ("ellipsis", r#"window.choose[0] "Choose…""#, "opens the system's folder chooser"),

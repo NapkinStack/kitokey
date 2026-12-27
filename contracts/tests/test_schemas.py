@@ -1253,8 +1253,13 @@ def test_transcript_v1_tells_a_request_refused_from_a_service_that_failed():
         assert status in codes[code][0], code
     # A meeting's transcript says it too, and a reader that does not know the code still ends on a failure.
     flat = " ".join(section.split())
-    assert "A transcript a service was asked for ends on the same line" in flat
-    assert "it ends in failure, whatever the code" in flat
+    assert "A transcript a service was asked for says its cause as a test does" in flat
+    assert "no line where a test has none, a refusal in the service's own words (HTTP 400) included" in flat
+    assert "With a line or without, it ends in failure" in flat
+    assert "A consumer reads a code this page does not list as no code" in flat
+    # What passes later is no refusal, and each redirection named keeps its code.
+    assert "HTTP 408 and 425 among them" in codes["provider.failed"][0]
+    assert "HTTP 300, 301, 302, 303, 307 or 308" in codes["provider.redirected"][0]
 
 
 def test_recording_v1_shows_listening_say_whether_me_is_a_headset_s():

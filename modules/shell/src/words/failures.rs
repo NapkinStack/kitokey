@@ -66,6 +66,8 @@ pub enum Failure {
     DatesNotSaved,
     /// A meeting exported (D121): the file not written where the user chose.
     ExportNotWritten,
+    /// An export, a calendar file included, whose program no longer worked and was ended (#1884).
+    ExportTooLong,
     KeyboardSettings,
     Keyring,
     ProgramNotStarted,
@@ -182,6 +184,8 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::FolderNotOpened, French) => "Impossible d’ouvrir le dossier. Ouvrez-le depuis votre gestionnaire de fichiers.",
         (Failure::DatesNotSaved, English) => "the calendar file wasn’t written. Choose another folder, then try again.",
         (Failure::DatesNotSaved, French) => "le fichier d’agenda n’a pas pu être écrit. Choisissez un autre dossier, puis réessayez.",
+        (Failure::ExportTooLong, English) => "the file took too long to write. Try again.",
+        (Failure::ExportTooLong, French) => "le fichier a mis trop longtemps à s’écrire. Réessayez.",
         (Failure::ExportNotWritten, English) => "the file couldn’t be written. Choose another folder, or free some space, then try again.",
         (Failure::ExportNotWritten, French) => "le fichier n’a pas pu être écrit. Choisissez un autre dossier, ou libérez de la place, puis réessayez.",
         (Failure::LinkNotOpened, English) => "Couldn’t open your browser. Save the dates as a calendar file instead.",

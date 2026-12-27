@@ -239,9 +239,12 @@ def meeting_listened_to(now) -> None:
         check("from the start, past the end of the shorter track, it plays on", past and playing(browser), at(browser))
         ended = wait_for(browser, lambda b: browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter", 5)
         check("at the end of the last, the meeting stops", ended and not playing(browser))
+        # Loaded again first, « emptied » says so: WebKitGTK may else say « playing » at 0 for good (e2e 52012267475).
+        browser.execute_script("window.__again = false; document.querySelector('audio.track').addEventListener('emptied', () => (window.__again = true), {once: true})")
         press(browser, "play")
         anew = wait_for(browser, lambda b: 0 < at(b) < 1.4, 5)
-        check("played again, it starts over", anew, at(browser))
+        check("played again, it starts over, its sound loaded again", anew and browser.execute_script("return window.__again"),
+              browser.execute_script("const a = document.querySelector('audio.track'); return [window.__again, a.paused, a.currentTime, a.readyState, a.networkState]"))
         # Paused at once, the sound not yet loaded: no failure is said.
         browser.execute_script("location.hash = '#/settings'")
         wait_for(browser, lambda b: b.find_element(By.ID, "settings").is_displayed(), 10)
