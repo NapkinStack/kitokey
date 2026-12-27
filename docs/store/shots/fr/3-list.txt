@@ -1,4 +1,6 @@
-Démarrer un enregistrement
+Enregistrer
+
+2 réunions trouvées.
 
 Comptes rendus
 L’Atelier Lumen valide le périmètre : la boutique en ligne avant les fêtes, le paiement en trois fois au second lot. Le devis révisé passe à 21 400 € HT, en…
@@ -6,16 +8,17 @@ Atelier Lumen, devis et planning
 L’Atelier Lumen veut une boutique en ligne avant les fêtes : 400 produits, un budget autour de 20 000 €.
 Atelier Lumen, cadrage du projet
 Transcriptions
-01:13
+1:13
 Il faudra aussi former l’équipe de la boutique.
 Atelier Lumen, devis et planning
-00:10
+0:10
 Nos ventes en ligne passent par Instagram, on veut une vraie boutique.
 Atelier Lumen, cadrage du projet
 149 Mo
 ·
 6 réunions
-dim. 13 déc. · 10:15 Titre proposé par Kitokey
+Réglages
+mer. 16 déc. · 10:15 Titre proposé par Kitokey
 Atelier Lumen, cadrage du projet
 25 min
 
@@ -23,17 +26,31 @@ Partager
 Agenda
 2
 Confidentielle
-Rien ne quitte cet ordinateur
+Cette réunion reste sur cet ordinateur
 Détails de la réunion
+mer
+16
+déc
+Mercredi 16 décembre 2026
+De 10:15 à 10:39 · 25 min
+V
+Vous
+Les autres
+Ajouter un contexte
+Langue parlée :
+Ouvrir le dossier
 Vous (votre micro)
 Les autres (le son de l’appel)
-00:00 – 24:45
+0:00 – 24:45
 0:00 / 24:45
 
+1×
+1,5×
+2×
 COMPTE RENDU
 
-Qwen3 8B
-13 déc. à 10:43
+Gemma 4 12B
+16 déc. à 10:43
 
 Rédigé par une IA : relisez-le avant de le partager.
 
@@ -46,295 +63,295 @@ QuiQuoiPour quand
 Vous	Envoyer une proposition chiffrée 24:24	vendredi
 Vous	Chiffrer à part le paiement en plusieurs fois 24:38	vendredi
 Points clés
-Les fêtes font 40 % des ventes de l’année. 00:22
-400 produits, avec leurs déclinaisons de couleur. 00:29
+Les fêtes font 40 % des ventes de l’année. 0:22
+400 produits, avec leurs déclinaisons de couleur. 0:29
 TRANSCRIPTION
 
 Whisper large v3 turbo
 
-00:03
+0:03
 Vous
 Merci d’être venus. Racontez-nous ce qui vous amène.
-00:10
+0:10
 Les autres
 Nos ventes en ligne passent par Instagram, on veut une vraie boutique.
-00:19
+0:19
 Vous
 Pour quand ?
-00:22
+0:22
 Les autres
 Avant les fêtes, c’est là qu’on fait 40 % de l’année.
-00:29
+0:29
 Les autres
 Et on a 400 produits, avec leurs déclinaisons de couleur.
-00:36
+0:36
 Vous
 Vous avez une enveloppe en tête ?
-00:41
+0:41
 Les autres
 Autour de 20 000 €, un peu plus si ça vaut le coup.
-00:48
+0:48
 Les autres
 Parfait, ça nous fera gagner du temps.
-00:56
+0:56
 Les autres
 Qui validera les maquettes chez vous ?
-01:04
+1:04
 Les autres
 Moi, avec Léa pour les textes.
-01:09
+1:09
 Les autres
 On vous propose un point toutes les deux semaines.
-01:18
+1:18
 Les autres
 Ça nous va très bien.
-01:22
+1:22
 Les autres
 Aujourd’hui, comment vous gérez les commandes ?
-01:30
+1:30
 Les autres
 Sur un tableur, et les paiements par virement.
-01:39
+1:39
 Vous
 Et les stocks, ils sont à jour où ?
-01:45
+1:45
 Vous
 Dans le même tableur, mis à jour le soir.
-01:52
+1:52
 Vous
 On pourra le relier à la boutique.
-01:58
+1:58
 Vous
 Vous avez déjà des photos des produits ?
-02:05
+2:05
 Vous
 Oui, pour la plupart, sur fond blanc.
-02:13
+2:13
 Vous
 Parfait, ça nous fera gagner du temps.
-02:21
+2:21
 Vous
 Qui validera les maquettes chez vous ?
-02:26
+2:26
 Vous
 Moi, avec Léa pour les textes.
-02:31
+2:31
 Vous
 On vous propose un point toutes les deux semaines.
-02:37
+2:37
 Vous
 Ça nous va très bien.
-02:41
+2:41
 Vous
 Aujourd’hui, comment vous gérez les commandes ?
-02:49
+2:49
 Vous
 Sur un tableur, et les paiements par virement.
-02:57
+2:57
 Les autres
 Et les stocks, ils sont à jour où ?
-03:02
+3:02
 Les autres
 Dans le même tableur, mis à jour le soir.
-03:09
+3:09
 Les autres
 On pourra le relier à la boutique.
-03:15
+3:15
 Les autres
 Vous avez déjà des photos des produits ?
-03:22
+3:22
 Les autres
 Oui, pour la plupart, sur fond blanc.
-03:28
+3:28
 Les autres
 Parfait, ça nous fera gagner du temps.
-03:35
+3:35
 Vous
 Qui validera les maquettes chez vous ?
-03:42
+3:42
 Vous
 Moi, avec Léa pour les textes.
-03:46
+3:46
 Vous
 On vous propose un point toutes les deux semaines.
-03:55
+3:55
 Vous
 Ça nous va très bien.
-03:59
+3:59
 Vous
 Aujourd’hui, comment vous gérez les commandes ?
-04:06
+4:06
 Vous
 Sur un tableur, et les paiements par virement.
-04:11
+4:11
 Vous
 Et les stocks, ils sont à jour où ?
-04:16
+4:16
 Les autres
 Dans le même tableur, mis à jour le soir.
-04:24
+4:24
 Les autres
 On pourra le relier à la boutique.
-04:30
+4:30
 Les autres
 Vous avez déjà des photos des produits ?
-04:37
+4:37
 Les autres
 Oui, pour la plupart, sur fond blanc.
-04:43
+4:43
 Les autres
 Parfait, ça nous fera gagner du temps.
-04:50
+4:50
 Les autres
 Qui validera les maquettes chez vous ?
-04:54
+4:54
 Vous
 Moi, avec Léa pour les textes.
-05:00
+5:00
 Vous
 On vous propose un point toutes les deux semaines.
-05:07
+5:07
 Vous
 Ça nous va très bien.
-05:14
+5:14
 Vous
 Aujourd’hui, comment vous gérez les commandes ?
-05:21
+5:21
 Vous
 Sur un tableur, et les paiements par virement.
-05:27
+5:27
 Vous
 Et les stocks, ils sont à jour où ?
-05:33
+5:33
 Vous
 Dans le même tableur, mis à jour le soir.
-05:40
+5:40
 Vous
 On pourra le relier à la boutique.
-05:44
+5:44
 Vous
 Vous avez déjà des photos des produits ?
-05:49
+5:49
 Vous
 Oui, pour la plupart, sur fond blanc.
-05:57
+5:57
 Vous
 Parfait, ça nous fera gagner du temps.
-06:03
+6:03
 Vous
 Qui validera les maquettes chez vous ?
-06:09
+6:09
 Vous
 Moi, avec Léa pour les textes.
-06:16
+6:16
 Vous
 On vous propose un point toutes les deux semaines.
-06:23
+6:23
 Vous
 Ça nous va très bien.
-06:28
+6:28
 Vous
 Aujourd’hui, comment vous gérez les commandes ?
-06:35
+6:35
 Vous
 Sur un tableur, et les paiements par virement.
-06:40
+6:40
 Vous
 Et les stocks, ils sont à jour où ?
-06:46
+6:46
 Les autres
 Dans le même tableur, mis à jour le soir.
-06:52
+6:52
 Les autres
 On pourra le relier à la boutique.
-06:56
+6:56
 Les autres
 Vous avez déjà des photos des produits ?
-07:02
+7:02
 Les autres
 Oui, pour la plupart, sur fond blanc.
-07:09
+7:09
 Les autres
 Parfait, ça nous fera gagner du temps.
-07:15
+7:15
 Les autres
 Qui validera les maquettes chez vous ?
-07:22
+7:22
 Les autres
 Moi, avec Léa pour les textes.
-07:26
+7:26
 Les autres
 On vous propose un point toutes les deux semaines.
-07:34
+7:34
 Les autres
 Ça nous va très bien.
-07:40
+7:40
 Les autres
 Aujourd’hui, comment vous gérez les commandes ?
-07:47
+7:47
 Les autres
 Sur un tableur, et les paiements par virement.
-07:54
+7:54
 Les autres
 Et les stocks, ils sont à jour où ?
-08:01
+8:01
 Les autres
 Dans le même tableur, mis à jour le soir.
-08:07
+8:07
 Les autres
 On pourra le relier à la boutique.
-08:12
+8:12
 Les autres
 Vous avez déjà des photos des produits ?
-08:19
+8:19
 Les autres
 Oui, pour la plupart, sur fond blanc.
-08:26
+8:26
 Les autres
 Parfait, ça nous fera gagner du temps.
-08:32
+8:32
 Les autres
 Qui validera les maquettes chez vous ?
-08:39
+8:39
 Vous
 Moi, avec Léa pour les textes.
-08:43
+8:43
 Vous
 On vous propose un point toutes les deux semaines.
-08:51
+8:51
 Vous
 Ça nous va très bien.
-08:57
+8:57
 Vous
 Aujourd’hui, comment vous gérez les commandes ?
-09:02
+9:02
 Vous
 Sur un tableur, et les paiements par virement.
-09:10
+9:10
 Vous
 Et les stocks, ils sont à jour où ?
-09:15
+9:15
 Vous
 Dans le même tableur, mis à jour le soir.
-09:22
+9:22
 Vous
 On pourra le relier à la boutique.
-09:28
+9:28
 Vous
 Vous avez déjà des photos des produits ?
-09:33
+9:33
 Vous
 Oui, pour la plupart, sur fond blanc.
-09:39
+9:39
 Vous
 Parfait, ça nous fera gagner du temps.
-09:45
+9:45
 Vous
 Qui validera les maquettes chez vous ?
-09:51
+9:51
 Vous
 Moi, avec Léa pour les textes.
-09:57
+9:57
 Les autres
 On vous propose un point toutes les deux semaines.
 10:03

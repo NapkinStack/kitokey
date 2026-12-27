@@ -1,31 +1,34 @@
-Start recording
+Record
 
-Last week
+This week
 Weekly product review
-Sun, Dec 20 · 2:30 PM 
+Thu, Dec 24 · 2:30 PM 
 21 min
 Steering committee Q4
-Fri, Dec 18 · 11:00 AM 
+Tue, Dec 22 · 11:00 AM 
 45 min
+Last week
 Lumen Studio, quote call
-Wed, Dec 16 · 4:30 PM 
+Fri, Dec 18 · 4:30 PM 
 29 min
 Lumen Studio, project kickoff
-Mon, Dec 14 · 10:15 AM 
+Wed, Dec 16 · 10:15 AM 
 24 min
-Earlier in December
 1:1 with Hugo
-Sat, Dec 12 · 2:00 PM 
+Mon, Dec 14 · 2:00 PM 
 30 min
+Earlier in December
 Weekly team check-in
-Thu, Dec 10 · 9:30 AM 
+Fri, Dec 11 · 9:30 AM 
 25 min
 143 MB
 ·
 6 meetings
 Settings
+Settings
 Recording
 Engines
+After a recording
 Sharing
 Privacy
 General
@@ -35,7 +38,7 @@ Turns the sound into text.
 
 On this computer
 Default
-Nothing leaves this computer.
+Nothing from your meetings leaves for this step.
 Ready
 Whisper large v3 turbo
 Change model
@@ -49,70 +52,32 @@ Voices
 Tells the others’ voices apart.
 
 On this computer
-Nothing leaves this computer.
+Default
+Nothing from your meetings leaves for this step.
 To download
 3D-Speaker CAM++
 34 MB
 Download
+Online service or your server
+Only the call’s sound leaves, never your microphone’s.
+To set up
+Set up…
 
 Tell the others’ voices apart
-After the call, Kitokey asks how many people spoke, then marks each voice on the call’s lines: “Voice 1”, “Voice 2” and so on. On this computer, nothing leaves.
+After the call, Kitokey asks how many people spoke, then marks each voice on the call’s lines: “Voice 1”, “Voice 2” and so on. It’s all done on this computer.
 Summary
 
 Writes the summary from the transcript.
 
 On this computer
 Default
-Nothing leaves this computer.
+Nothing from your meetings leaves for this step.
 Ready
-Qwen3 8B
+Gemma 4 12B
 Change model
 Online service or your server
-Only the text leaves, never the sound.
+The meeting’s text and its context leave.
 To set up
 Set up…
 
-“On this computer” lists the models installed. API keys are stored in your keyring, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.
-
-After a recording
-Do nothing
-The audio is kept. Transcribe it whenever you like.
-Transcribe
-On this computer, offline.
-Transcribe, then summarize
-One after the other. You’ll get a notification when the summary is ready.
-Formats
-
-The shape a summary is written in: its sections, in their order. One is the default; each meeting can use another.
-
-Yours
-New format
-Starts from Standard. Or duplicate a built-in one below.
-Built in
-Highlights
-Actions
-Key points
-Standard
-Default
-Updates
-Feedback
-Actions
-One-to-one
-Progress
-Blockers
-Actions
-Stand-up
-Needs
-Questions
-Next steps
-Client call
-Background
-Answers
-Questions
-Next steps
-Interview
-Status
-Risks
-Decisions
-Actions
-Project review
+API keys are stored in your keyring, never in a file.

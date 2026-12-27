@@ -1,29 +1,31 @@
-Start recording
+Record
 
-Last week
+This week
 Weekly product review
-Sat, Dec 19 · 2:30 PM 
+Thu, Dec 24 · 2:30 PM 
 21 min
 Steering committee Q4
-Thu, Dec 17 · 11:00 AM 
+Tue, Dec 22 · 11:00 AM 
 45 min
+Last week
 Lumen Studio, quote call
-Tue, Dec 15 · 4:30 PM 
+Fri, Dec 18 · 4:30 PM 
 29 min
-Earlier in December
 Lumen Studio, project kickoff
-Sun, Dec 13 · 10:15 AM 
+Wed, Dec 16 · 10:15 AM 
 24 min
 1:1 with Hugo
-Fri, Dec 11 · 2:00 PM 
+Mon, Dec 14 · 2:00 PM 
 30 min
+Earlier in December
 Weekly team check-in
-Wed, Dec 9 · 9:30 AM 
+Fri, Dec 11 · 9:30 AM 
 25 min
 143 MB
 ·
 6 meetings
-Sat, Dec 19 · 2:30 PM Title suggested by Kitokey
+Settings
+Thu, Dec 24 · 2:30 PM Title suggested by Kitokey
 Weekly product review
 21 min
 
@@ -31,17 +33,35 @@ Share
 Calendar
 3
 Confidential
-Nothing leaves this computer
+This meeting stays on this computer
 Meeting details
+Thu
+24
+Dec
+Thursday, December 24, 2026
+2:30 PM to 2:50 PM · 21 min
+3 people spoke
+S
+Sarah
+H
+Hugo
+C
+Camille
+Add context
+Spoken language:
+Open folder
 You (your microphone)
 Others (the call’s audio)
-00:00 – 20:59
+0:00 – 20:59
 0:00 / 20:59
 
+1×
+1.5×
+2×
 SUMMARY
 
-Qwen3 8B
-Dec 19 at 2:54 PM
+Gemma 4 12B
+Dec 24 at 2:54 PM
 
 Written by AI: read it before you share it.
 
@@ -53,291 +73,291 @@ Actions
 WhoWhatWhen
 Hugo	Tell support the export is delayed 20:19	tomorrow
 Camille	Write the release notes 20:32	Wednesday
-Camille	Give Lumen Studio and Horizon Insurance a test version 01:00	Friday
+Camille	Give Lumen Studio and Horizon Insurance a test version 1:00	Friday
 Key points
-Load tests pass since the cache fix. 00:09
-Two customers need the export for their month-end close. 00:37
+Load tests pass since the cache fix. 0:09
+Two customers need the export for their month-end close. 0:37
 TRANSCRIPT
 
 Whisper large v3 turbo
 
-00:03
+0:03
 Sarah
 Let’s start with 2.4: Hugo, where are the tests?
-00:09
+0:09
 Hugo
 Everything passes since the cache fix, load tests included.
-00:16
+0:16
 Sarah
 Good. And the PDF export, do we keep it in this version?
-00:22
+0:22
 Camille
 I’d rather move it a week, two cases are still uncovered.
-00:28
+0:28
 Camille
 Tables over several pages, and the customers’ logos.
-00:37
+0:37
 Hugo
 Fine, but two customers need it for their month-end close.
-00:43
+0:43
 Sarah
 Which ones?
-00:47
+0:47
 Hugo
 Lumen Studio and Horizon Insurance, they asked in September.
-00:54
+0:54
 Sarah
 Can we give them a test version?
-01:00
+1:00
 Camille
 Yes, from Friday, if the tables hold.
-01:08
+1:08
 Hugo
 The mock-ups are ready, we test them on Monday with five customers.
-01:16
+1:16
 Hugo
 Great, let’s pick it up next week.
-01:23
+1:23
 Camille
 On support, tickets are down 15% this month.
-01:32
+1:32
 Camille
 Half of them are still about SSO sign-in.
-01:39
+1:39
 Hugo
 We have a lead, it’s the token’s expiry time.
-01:45
+1:45
 Camille
 Can you look at it before 2.5?
-01:52
+1:52
 Hugo
 Yes, I’ll put it at the top of the list.
-01:57
+1:57
 Camille
 For onboarding, the first feedback is good.
-02:04
+2:04
 Hugo
 Activation goes from 41 to 48%.
-02:09
+2:09
 Hugo
 We should show that at the steering committee.
-02:16
+2:16
 Camille
 I’ll prepare two slides for Tuesday.
-02:22
+2:22
 Camille
 And the notifications redesign, is it moving?
-02:30
+2:30
 Camille
 The mock-ups are ready, we test them on Monday with five customers.
-02:38
+2:38
 Camille
 Great, let’s pick it up next week.
-02:43
+2:43
 Hugo
 On support, tickets are down 15% this month.
-02:51
+2:51
 Camille
 Half of them are still about SSO sign-in.
-02:55
+2:55
 Sarah
 We have a lead, it’s the token’s expiry time.
-03:01
+3:01
 Sarah
 Can you look at it before 2.5?
-03:07
+3:07
 Sarah
 Yes, I’ll put it at the top of the list.
-03:14
+3:14
 Sarah
 For onboarding, the first feedback is good.
-03:21
+3:21
 Sarah
 Activation goes from 41 to 48%.
-03:26
+3:26
 Sarah
 We should show that at the steering committee.
-03:31
+3:31
 Sarah
 I’ll prepare two slides for Tuesday.
-03:37
+3:37
 Sarah
 And the notifications redesign, is it moving?
-03:45
+3:45
 Sarah
 The mock-ups are ready, we test them on Monday with five customers.
-03:51
+3:51
 Sarah
 Great, let’s pick it up next week.
-03:58
+3:58
 Sarah
 On support, tickets are down 15% this month.
-04:04
+4:04
 Sarah
 Half of them are still about SSO sign-in.
-04:10
+4:10
 Sarah
 We have a lead, it’s the token’s expiry time.
-04:15
+4:15
 Sarah
 Can you look at it before 2.5?
-04:21
+4:21
 Camille
 Yes, I’ll put it at the top of the list.
-04:26
+4:26
 Hugo
 For onboarding, the first feedback is good.
-04:32
+4:32
 Hugo
 Activation goes from 41 to 48%.
-04:38
+4:38
 Camille
 We should show that at the steering committee.
-04:46
+4:46
 Camille
 I’ll prepare two slides for Tuesday.
-04:50
+4:50
 Hugo
 And the notifications redesign, is it moving?
-04:56
+4:56
 Camille
 The mock-ups are ready, we test them on Monday with five customers.
-05:05
+5:05
 Hugo
 Great, let’s pick it up next week.
-05:11
+5:11
 Camille
 On support, tickets are down 15% this month.
-05:18
+5:18
 Camille
 Half of them are still about SSO sign-in.
-05:23
+5:23
 Hugo
 We have a lead, it’s the token’s expiry time.
-05:30
+5:30
 Hugo
 Can you look at it before 2.5?
-05:36
+5:36
 Camille
 Yes, I’ll put it at the top of the list.
-05:42
+5:42
 Hugo
 For onboarding, the first feedback is good.
-05:47
+5:47
 Camille
 Activation goes from 41 to 48%.
-05:52
+5:52
 Sarah
 We should show that at the steering committee.
-05:58
+5:58
 Sarah
 I’ll prepare two slides for Tuesday.
-06:05
+6:05
 Sarah
 And the notifications redesign, is it moving?
-06:11
+6:11
 Sarah
 The mock-ups are ready, we test them on Monday with five customers.
-06:18
+6:18
 Sarah
 Great, let’s pick it up next week.
-06:26
+6:26
 Sarah
 On support, tickets are down 15% this month.
-06:33
+6:33
 Sarah
 Half of them are still about SSO sign-in.
-06:39
+6:39
 Sarah
 We have a lead, it’s the token’s expiry time.
-06:46
+6:46
 Sarah
 Can you look at it before 2.5?
-06:51
+6:51
 Sarah
 Yes, I’ll put it at the top of the list.
-06:57
+6:57
 Sarah
 For onboarding, the first feedback is good.
-07:01
+7:01
 Camille
 Activation goes from 41 to 48%.
-07:08
+7:08
 Hugo
 We should show that at the steering committee.
-07:15
+7:15
 Camille
 I’ll prepare two slides for Tuesday.
-07:23
+7:23
 Camille
 And the notifications redesign, is it moving?
-07:30
+7:30
 Camille
 The mock-ups are ready, we test them on Monday with five customers.
-07:39
+7:39
 Camille
 Great, let’s pick it up next week.
-07:45
+7:45
 Hugo
 On support, tickets are down 15% this month.
-07:49
+7:49
 Hugo
 Half of them are still about SSO sign-in.
-07:57
+7:57
 Camille
 We have a lead, it’s the token’s expiry time.
-08:01
+8:01
 Camille
 Can you look at it before 2.5?
-08:09
+8:09
 Hugo
 Yes, I’ll put it at the top of the list.
-08:14
+8:14
 Hugo
 For onboarding, the first feedback is good.
-08:21
+8:21
 Hugo
 Activation goes from 41 to 48%.
-08:27
+8:27
 Sarah
 We should show that at the steering committee.
-08:34
+8:34
 Sarah
 I’ll prepare two slides for Tuesday.
-08:42
+8:42
 Sarah
 And the notifications redesign, is it moving?
-08:49
+8:49
 Sarah
 The mock-ups are ready, we test them on Monday with five customers.
-08:57
+8:57
 Sarah
 Great, let’s pick it up next week.
-09:03
+9:03
 Sarah
 On support, tickets are down 15% this month.
-09:09
+9:09
 Sarah
 Half of them are still about SSO sign-in.
-09:18
+9:18
 Sarah
 We have a lead, it’s the token’s expiry time.
-09:25
+9:25
 Sarah
 Can you look at it before 2.5?
-09:32
+9:32
 Sarah
 Yes, I’ll put it at the top of the list.
-09:38
+9:38
 Sarah
 For onboarding, the first feedback is good.
-09:46
+9:46
 Sarah
 Activation goes from 41 to 48%.
-09:51
+9:51
 Sarah
 We should show that at the steering committee.
-09:57
+9:57
 Sarah
 I’ll prepare two slides for Tuesday.
 10:03

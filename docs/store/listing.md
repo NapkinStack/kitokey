@@ -28,14 +28,12 @@ runs back-to-back calls recognises at a glance. Their captions, the decider's «
 records, its time large and both sides' levels (#1076, #1112, #1126); its caption, the coordinator's acceptance
 (2026-11-22), for the decider.
 
-The shots to upload are those of 2026-12-14, in [`shots/en/`](shots/en/) and [`shots/fr/`](shots/fr/), made at
-the head of D176's pull request on main `909b6aec` (cycle 15's lots in). Shot 1's transcript names who spoke, as
-its owner named them (#1205, D131: no voice told by the app); shots 1 and 3 draw the meeting's waveform. Shot 2 is a minute into its recording, both
-meters drawn from a seed the run reports (`STORE_SEEDS`); shot 3 shows the search's results under their group
-headings (D127a); shot 4, made again on 2026-12-22 (D223), shows what stays
-on the transcription's card whole, 8 px at least above the bottom edge (D176). Each
-shot's words, as its page drew them, sit beside it as `<n>-<what>.txt`: `tests/words.rs` reads them (D145, D152,
-D160, D137).
+The shots to upload are those of 2026-12-27, in [`shots/en/`](shots/en/) and [`shots/fr/`](shots/fr/), made once on the
+finished screens, on main `ba6d69d9` (D258). Shot 1's transcript names who spoke, as its owner named them (#1205, D131);
+shots 1 and 3 draw the meeting's waveform. Shot 2 is a minute into its recording, both meters drawn from a seed the run
+reports (`STORE_SEEDS`); shot 3 shows the search's results under their group headings (D127a); shot 4 shows what stays on
+the transcription's card whole (D176). Each shot's words, as its page drew them, sit beside it as `<n>-<what>.txt`:
+`tests/words.rs` reads them (D145, D152, D160, D137).
 
 | # | File | Caption (English) | Légende (français) |
 |---|---|---|---|

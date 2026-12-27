@@ -1,29 +1,31 @@
-Démarrer un enregistrement
+Enregistrer
 
-La semaine dernière
+Cette semaine
 Revue produit de la semaine
-sam. 19 déc. · 14:30 
+jeu. 24 déc. · 14:30 
 22 min
 Comité de pilotage T4
-jeu. 17 déc. · 11:00 
+mar. 22 déc. · 11:00 
 45 min
+La semaine dernière
 Atelier Lumen, devis et planning
-mar. 15 déc. · 16:30 
+ven. 18 déc. · 16:30 
 31 min
-Plus tôt en décembre
 Atelier Lumen, cadrage du projet
-dim. 13 déc. · 10:15 
+mer. 16 déc. · 10:15 
 25 min
 Point individuel avec Hugo
-ven. 11 déc. · 14:00 
+lun. 14 déc. · 14:00 
 30 min
+Plus tôt en décembre
 Point d’équipe hebdo
-mer. 9 déc. · 09:30 
+ven. 11 déc. · 09:30 
 25 min
 149 Mo
 ·
 6 réunions
-sam. 19 déc. · 14:30 Titre proposé par Kitokey
+Réglages
+jeu. 24 déc. · 14:30 Titre proposé par Kitokey
 Revue produit de la semaine
 22 min
 
@@ -31,17 +33,35 @@ Partager
 Agenda
 3
 Confidentielle
-Rien ne quitte cet ordinateur
+Cette réunion reste sur cet ordinateur
 Détails de la réunion
+jeu
+24
+déc
+Jeudi 24 décembre 2026
+De 14:30 à 14:51 · 22 min
+3 personnes ont parlé
+S
+Sarah
+H
+Hugo
+C
+Camille
+Ajouter un contexte
+Langue parlée :
+Ouvrir le dossier
 Vous (votre micro)
 Les autres (le son de l’appel)
-00:00 – 21:56
+0:00 – 21:56
 0:00 / 21:56
 
+1×
+1,5×
+2×
 COMPTE RENDU
 
-Qwen3 8B
-19 déc. à 14:55
+Gemma 4 12B
+24 déc. à 14:55
 
 Rédigé par une IA : relisez-le avant de le partager.
 
@@ -53,279 +73,279 @@ Actions
 QuiQuoiPour quand
 Hugo	Prévenir le support du report de l’export 21:14	demain
 Camille	Préparer les notes de version 21:28	mercredi
-Camille	Ouvrir une version de test à Atelier Lumen et à la mutuelle Horizon 01:04	vendredi
+Camille	Ouvrir une version de test à Atelier Lumen et à la mutuelle Horizon 1:04	vendredi
 Points clés
-Les tests de charge passent depuis la correction du cache. 00:10
-Deux clients attendent l’export pour leur clôture du mois. 00:39
+Les tests de charge passent depuis la correction du cache. 0:10
+Deux clients attendent l’export pour leur clôture du mois. 0:39
 TRANSCRIPTION
 
 Whisper large v3 turbo
 
-00:03
+0:03
 Sarah
 On commence par la 2.4 : Hugo, où en sont les tests ?
-00:10
+0:10
 Hugo
 Tout passe depuis la correction du cache, les tests de charge aussi.
-00:17
+0:17
 Sarah
 Bien. Et l’export PDF, on le garde dans cette version ?
-00:22
+0:22
 Camille
 Je préférerais le décaler d’une semaine, il reste deux cas à couvrir.
-00:29
+0:29
 Camille
 Les tableaux sur plusieurs pages, et les logos des clients.
-00:39
+0:39
 Hugo
 D’accord, mais deux clients l’attendent pour leur clôture du mois.
-00:45
+0:45
 Sarah
 Lesquels ?
-00:50
+0:50
 Hugo
 Atelier Lumen et la mutuelle Horizon, ils l’ont demandé en septembre.
-00:57
+0:57
 Sarah
 On peut leur ouvrir une version de test ?
-01:04
+1:04
 Camille
 Oui, dès vendredi, si les tableaux tiennent.
-01:12
+1:12
 Hugo
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
-01:20
+1:20
 Hugo
 Très bien, on en reparle la semaine prochaine.
-01:28
+1:28
 Camille
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
-01:37
+1:37
 Camille
 La moitié concerne encore la connexion SSO.
-01:45
+1:45
 Hugo
 On a une piste, c’est le délai d’expiration du jeton.
-01:52
+1:52
 Camille
 Tu peux regarder ça avant la 2.5 ?
-01:59
+1:59
 Hugo
 Oui, je le mets en haut de la liste.
-02:04
+2:04
 Camille
 Pour l’onboarding, les premiers retours sont bons.
-02:11
+2:11
 Hugo
 Le taux d’activation passe de 41 à 48 %.
-02:17
+2:17
 Hugo
 Il faudrait le montrer au comité de pilotage.
-02:24
+2:24
 Camille
 Je prépare deux diapositives pour mardi.
-02:30
+2:30
 Camille
 Et la refonte des notifications, elle avance ?
-02:38
+2:38
 Camille
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
-02:45
+2:45
 Camille
 Très bien, on en reparle la semaine prochaine.
-02:52
+2:52
 Hugo
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
-03:00
+3:00
 Camille
 La moitié concerne encore la connexion SSO.
-03:04
+3:04
 Sarah
 On a une piste, c’est le délai d’expiration du jeton.
-03:11
+3:11
 Sarah
 Tu peux regarder ça avant la 2.5 ?
-03:17
+3:17
 Sarah
 Oui, je le mets en haut de la liste.
-03:24
+3:24
 Sarah
 Pour l’onboarding, les premiers retours sont bons.
-03:31
+3:31
 Sarah
 Le taux d’activation passe de 41 à 48 %.
-03:36
+3:36
 Sarah
 Il faudrait le montrer au comité de pilotage.
-03:42
+3:42
 Sarah
 Je prépare deux diapositives pour mardi.
-03:48
+3:48
 Sarah
 Et la refonte des notifications, elle avance ?
-03:56
+3:56
 Sarah
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
-04:02
+4:02
 Sarah
 Très bien, on en reparle la semaine prochaine.
-04:09
+4:09
 Sarah
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
-04:17
+4:17
 Sarah
 La moitié concerne encore la connexion SSO.
-04:23
+4:23
 Sarah
 On a une piste, c’est le délai d’expiration du jeton.
-04:28
+4:28
 Sarah
 Tu peux regarder ça avant la 2.5 ?
-04:35
+4:35
 Camille
 Oui, je le mets en haut de la liste.
-04:40
+4:40
 Hugo
 Pour l’onboarding, les premiers retours sont bons.
-04:45
+4:45
 Hugo
 Le taux d’activation passe de 41 à 48 %.
-04:52
+4:52
 Camille
 Il faudrait le montrer au comité de pilotage.
-05:00
+5:00
 Camille
 Je prépare deux diapositives pour mardi.
-05:05
+5:05
 Hugo
 Et la refonte des notifications, elle avance ?
-05:11
+5:11
 Camille
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
-05:20
+5:20
 Hugo
 Très bien, on en reparle la semaine prochaine.
-05:26
+5:26
 Camille
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
-05:33
+5:33
 Camille
 La moitié concerne encore la connexion SSO.
-05:39
+5:39
 Hugo
 On a une piste, c’est le délai d’expiration du jeton.
-05:46
+5:46
 Hugo
 Tu peux regarder ça avant la 2.5 ?
-05:52
+5:52
 Camille
 Oui, je le mets en haut de la liste.
-05:58
+5:58
 Hugo
 Pour l’onboarding, les premiers retours sont bons.
-06:04
+6:04
 Camille
 Le taux d’activation passe de 41 à 48 %.
-06:10
+6:10
 Sarah
 Il faudrait le montrer au comité de pilotage.
-06:16
+6:16
 Sarah
 Je prépare deux diapositives pour mardi.
-06:22
+6:22
 Sarah
 Et la refonte des notifications, elle avance ?
-06:29
+6:29
 Sarah
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
-06:36
+6:36
 Sarah
 Très bien, on en reparle la semaine prochaine.
-06:44
+6:44
 Sarah
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
-06:52
+6:52
 Sarah
 La moitié concerne encore la connexion SSO.
-06:58
+6:58
 Sarah
 On a une piste, c’est le délai d’expiration du jeton.
-07:06
+7:06
 Sarah
 Tu peux regarder ça avant la 2.5 ?
-07:11
+7:11
 Sarah
 Oui, je le mets en haut de la liste.
-07:17
+7:17
 Sarah
 Pour l’onboarding, les premiers retours sont bons.
-07:22
+7:22
 Camille
 Le taux d’activation passe de 41 à 48 %.
-07:29
+7:29
 Hugo
 Il faudrait le montrer au comité de pilotage.
-07:36
+7:36
 Camille
 Je prépare deux diapositives pour mardi.
-07:44
+7:44
 Camille
 Et la refonte des notifications, elle avance ?
-07:51
+7:51
 Camille
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
-08:00
+8:00
 Camille
 Très bien, on en reparle la semaine prochaine.
-08:06
+8:06
 Hugo
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
-08:12
+8:12
 Hugo
 La moitié concerne encore la connexion SSO.
-08:19
+8:19
 Camille
 On a une piste, c’est le délai d’expiration du jeton.
-08:25
+8:25
 Camille
 Tu peux regarder ça avant la 2.5 ?
-08:33
+8:33
 Hugo
 Oui, je le mets en haut de la liste.
-08:37
+8:37
 Hugo
 Pour l’onboarding, les premiers retours sont bons.
-08:44
+8:44
 Hugo
 Le taux d’activation passe de 41 à 48 %.
-08:51
+8:51
 Sarah
 Il faudrait le montrer au comité de pilotage.
-08:59
+8:59
 Sarah
 Je prépare deux diapositives pour mardi.
-09:07
+9:07
 Sarah
 Et la refonte des notifications, elle avance ?
-09:14
+9:14
 Sarah
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
-09:21
+9:21
 Sarah
 Très bien, on en reparle la semaine prochaine.
-09:28
+9:28
 Sarah
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
-09:36
+9:36
 Sarah
 La moitié concerne encore la connexion SSO.
-09:44
+9:44
 Sarah
 On a une piste, c’est le délai d’expiration du jeton.
-09:52
+9:52
 Sarah
 Tu peux regarder ça avant la 2.5 ?
-09:59
+9:59
 Sarah
 Oui, je le mets en haut de la liste.
 10:05
