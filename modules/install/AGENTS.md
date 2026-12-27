@@ -60,6 +60,13 @@
 - `scripts/as-user.sh`: a user's first start, chosen folder and meeting, and how a later start is
   read, sourced in the container by `removal.sh` (D80), `minutes-fit.sh` (#1805) and `copr/upgrade-inside.sh` (D78).
 
+- `scripts/dependencies.py` holds the seven lock files of the Rust modules to one list, `dependencies/deny.toml` (D285), with
+  the `cargo-deny` it pins: `audit` reads them, `test` shows that each kind of finding is refused. It needs the network
+  (`CARGO_DENY` and `--offline`: what is already there), so it is in no module's `check` or `test`; the workflow
+  `dependencies.yml` runs both. A finding is corrected in the module's `Cargo.lock`, its notices made again; an exception
+  says why and ends with « read again on YYYY-MM-DD », refused once that day is past. A licence is accepted in the
+  module's `about.toml` and in `deny.toml`, or in neither.
+
 ## Business invariants
 
 - Nothing outside `/usr`: removing the package never touches a user's meetings or settings
