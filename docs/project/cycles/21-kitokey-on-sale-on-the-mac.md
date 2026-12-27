@@ -420,19 +420,19 @@ agreement and the two products (*What needs a person*), for a person's trial (#2
 **Still owed by a person**; none holds cycle 22's start: the trial, the purchase, the restoration and « Show » on a Mac (#2006), before
 the version is submitted; and D288's defect, ready to be reported to WebKit, the report and its name being the decider's (#1454).
 
-**The open issues**: <TO CONFIRM: sorted on which day, by a session that did not frame this cycle, and what it closed>. Out of any
-cycle, #1955 is corrected (#1986). The sandboxed Mac's trash and folder and two corrections from D287 (#2011), with the notifications'
-buttons (#2014): <TO CONFIRM: #2012 merged>. The notices that name no author (#1949): <TO CONFIRM: #2017 and #2018 merged>. zbus
-(#2004) keeps its dated exception, read again on 2027-01-04.
+**The open issues**, sorted on 2026-12-27 by a session that did not frame this cycle: no duplicate, none obsolete, none to close on
+that day. The sandboxed Mac's trash and folder, two corrections from D287 (#2011) and the notifications' buttons (#2014) are corrected
+(#2012). The notices that name no author (#1949): <TO CONFIRM: #2017 and #2018 merged>. zbus (#2004) keeps its dated exception, read
+again on 2027-01-04. The others stay open, each waiting for a person's trial, another project's correction or a later cycle. Out of any
+cycle, #1955 is corrected (#1986).
 
 **Success criteria moved**: none recorded.
 
-**Due at this closure**: ADR-0025 and PDR-0012, which name it for two points: the release build fetching its models from R2, and the
-two cards on the end-to-end screens. Neither is read yet <TO CONFIRM: read before the merge, or moved to cycle 22's closure by the
-decider>. The closure does not wait for 2026-12-31: ADR-0013, ADR-0014, PDR-0002, PDR-0006, PDR-0009 and ADR-0020 carry that date, and
-are read in cycle 22 from that day on.
+**Due at this closure**: ADR-0025 and PDR-0012, one point each. The same two cards are on the end-to-end screens of the three steps:
+met. No run shows the release build receiving a model from R2: missed so far, and owed before 2027-01-31. The closure does not wait for
+2026-12-31: ADR-0013, ADR-0014, PDR-0002, PDR-0006, PDR-0009 and ADR-0020 carry that date, and are read in cycle 22 from that day on.
 
-**Documents brought current:** by this pull request, cycle 22's file. By the deliverables' own: the privacy policy and the support page
+**Documents brought current:** by this pull request, cycle 22's file, ADR-0025 and PDR-0012. By the deliverables' own: the privacy policy and the support page
 (#1982), the Mac's store listing (#1980), the contracts `transcript` (#1987), `recording` and `session-audio` (#1988), the three
 studies' records (#1978, #1979, #1983) and the pages of each module that changed. Beside them: the same two pages for the Mac (#2010),
 and the readings of ADR-0025, PDR-0012 and PDR-0013 (#1989). The front page and the module map did not change: no module was created,

@@ -217,7 +217,8 @@ In the order in which they are owed; each « unless it is done ».
 | No tester with a Windows 11 computer or a Mac | the decider | the public sale on that system; no deliverable | named by 2027-01-08 *(framer, to confirm)* |
 | No server chosen for the error reports | the decider | the address in a version; no deliverable | none |
 
-Decision records to read: from 2026-12-31 on, ADR-0013, ADR-0014, PDR-0002, PDR-0006, PDR-0009 and ADR-0020; ADR-0028, due 2027-01-15.
+Decision records to read: from 2026-12-31 on, ADR-0013, ADR-0014, PDR-0002, PDR-0006, PDR-0009 and ADR-0020.
+ADR-0028, due 2027-01-15, is read at cycle 23's closure. Owed before 2027-01-31 (ADR-0025): a build of main seen receiving a model from R2.
 
 A sale is not a criterion of this cycle: two companies decide it.
 
@@ -237,7 +238,7 @@ A new transcription or voices engine; a feature a store does not ask for; anythi
 - `chrono` replaced in five modules (#1939), and the exceptions for `zip` and `quick-xml` read again: 2027-03-31.
 - zbus (#2004): read each Monday, its exception on 2027-01-04.
 - The error reports' sending off by default, in a later version: wanted by the decider (2026-12-24), no date.
-- The search's results told to a screen reader on Linux (#1454): in WebKitGTK's hands.
+- The search's results told to a screen reader on Linux (#1454): in WebKitGTK's hands; the report is ready, and waits for an account on its tracker.
 - The verifiers' mutants played on the forge's machines; the progress page (#1912).
 - The trials on Fedora and Ubuntu (#449, #255).
 
