@@ -410,7 +410,7 @@ def bar_after_stop(now: dt.datetime) -> None:
 
     def running(browser) -> bool:
         """Recording, its time past 00:00:00: a second at least since the start, past the 500 ms in which the
-        shell takes a second press for the same one (`toggle_recording`)."""
+        shell takes a second press for the same one (`ask_recording`)."""
         return wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed()
                         and b.find_element(By.CSS_SELECTOR, "#small .time").text not in ("", "00:00:00"), 10)
 
@@ -789,7 +789,7 @@ def bar_opened(now: dt.datetime) -> None:
                         answered_late(browser, late)
                         # Half a second after the last press: a second within it is the same one (D68).
                         time.sleep(0.6)
-                        browser.execute_script("window.__invoked('record')")
+                        browser.execute_script("window.__invoked('record', { start: true })")
                         started = wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed() and b.execute_script("return document.getElementById('check-sound') === null"), 8)
                         # Held a while: a focus given back late by the panel's close must not take it away.
                         time.sleep(1)
