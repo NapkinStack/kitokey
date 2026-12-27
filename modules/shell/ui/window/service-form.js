@@ -12,6 +12,13 @@ function checkSays(path, tried) {
   if (button) waiting(button, tried.asking);
 }
 
+// A line's words, changed where they stand while the form changes height: replaced as `textContent` does, WebKitGTK lays the
+// page out once with the line empty, and at the page's end it scrolls back by that line (#944, D101).
+function wordsIn(line, text) {
+  if (line.firstChild) line.firstChild.data = text;
+  else line.textContent = text;
+}
+
 // The word a transcription's service asks for in its form (D43): nothing of a meeting is sent before the user agreed to its
 // host; a host on this computer needs none (#859). Ticked only for the host already agreed to.
 function hearingConsent(shown, words, locked) {
@@ -29,7 +36,7 @@ function hearingConsent(shown, words, locked) {
     row.hidden = isHere(now);
     if (now === asked) return;
     asked = now;
-    said.textContent = fill(words.service_agree, now || "—");
+    wordsIn(said, fill(words.service_agree, now || "—"));
     box.checked = !!shown.transcription_agreed && shown.transcription_agreed === now;
   };
   // An address that is none is the shell's to refuse, in its own words.
@@ -137,7 +144,7 @@ function serviceForm({ path, words, locked, named, saved, keyKept = false, cards
     key.placeholder = keyKept && provider() === saved?.address ? words.key_kept : "";
     keyed.shown();
     const host = keyHost(provider());
-    sends.textContent = isHere(host) ? words.test_sends_here : fill(words.test_sends, host || "—");
+    wordsIn(sends, isHere(host) ? words.test_sends_here : fill(words.test_sends, host || "—"));
     consent?.host(host);
     if (consent && awaiting) consent.row.hidden = true;
   };
