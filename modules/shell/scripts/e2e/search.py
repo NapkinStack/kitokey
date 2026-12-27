@@ -463,14 +463,16 @@ def actions_rows(now: dt.datetime) -> None:
     print("AK. the minutes' actions as rows — who in its colour, by when in the text face with tabular figures, an item that does not split shown as written (D46)")
     meetings = WORK / "acting"
     folder = meetings / "2026-10-28_14-00"
-    session(folder, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
+    session(folder, now - dt.timedelta(days=1), 10, {"local.wav": 1000}, form="v3")
+    # The one who records named themself Marc (#1205): Marc's actions are theirs, as « Vous » and « You » are (D289).
+    (folder / "speakers.json").write_text(json.dumps({"me": "Marc"}))
     (folder / "transcript.jsonl").write_text(
         '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
         '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
     (folder / "minutes.md").write_text(
         "---\ncontract: minutes/v1\nmade: 2026-10-28T15:00:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
         "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Envoyer le devis — Inès — vendredi\n- Réserver la salle — non précisé — non précisé\n"
-        "- Relancer le fournisseur — Paul\n- Rappeler **Jiří** — Marc — 2026-11-04\n"
+        "- Relancer le fournisseur — Paul\n- Relire le contrat — Vous — lundi\n- Read the offer — You — Monday\n- Rappeler **Jiří** — Marc — 2026-11-04\n"
         "- Valider le budget — Alexandre, Inès, Paul et le comité scientifique — avant la réunion du comité de pilotage de novembre\n\n## 3.\n\n- Le devis du traiteur est attendu\n")
     rows = ("return [...document.querySelectorAll('#meeting .minutes table.actions tbody tr')].map(r =>"
             " [...r.cells].map(c => [c.className, c.textContent]))")
@@ -483,7 +485,9 @@ def actions_rows(now: dt.datetime) -> None:
               got == [[["who", "Inès"], ["what", "Envoyer le devis"], ["when", "vendredi"]],
                       [["who unsettled", "non précisé"], ["what", "Réserver la salle"], ["when unsettled", "non précisé"]],
                       [["written", "Relancer le fournisseur — Paul"]],
-                      [["who", "Marc"], ["what", "Rappeler Jiří"], ["when", "2026-11-04"]],
+                      [["who local", "Vous"], ["what", "Relire le contrat"], ["when", "lundi"]],
+                      [["who local", "You"], ["what", "Read the offer"], ["when", "Monday"]],
+                      [["who local", "Marc"], ["what", "Rappeler Jiří"], ["when", "2026-11-04"]],
                       [["who long", "Alexandre, Inès, Paul et le comité scientifique"], ["what", "Valider le budget"],
                        ["when long", "avant la réunion du comité de pilotage de novembre"]]], got)
         heads = browser.execute_script(
@@ -496,10 +500,10 @@ def actions_rows(now: dt.datetime) -> None:
         check("a summary whose sections all hold items says « Rien de noté » nowhere (#1234)", empties == 0, empties)
         looks = browser.execute_script(
             TOKEN_COLOUR + "const of = (v) => token(v, document.querySelector('#meeting'));"
-            "const s = (q) => getComputedStyle(document.querySelector(q));"
-            "return [s('#meeting table.actions td.who:not(.unsettled)').color === of('--accent'), [s('#meeting table.actions td.when').fontFamily, s('#meeting table.actions td.when').fontVariantNumeric],"
+            "const s = (q) => { const e = document.querySelector(q); return e && getComputedStyle(e); };"
+            "return [s('#meeting table.actions td.who:not(.unsettled)').color === of('--color-voice-others') && s('#meeting table.actions td.who.local')?.color === of('--color-voice-you'), [s('#meeting table.actions td.when').fontFamily, s('#meeting table.actions td.when').fontVariantNumeric],"
             " s('#meeting table.actions td.who.unsettled').color === of('--soft')]")
-        check("who in its colour, by when in the text face with tabular figures, « non précisé » in the soft colour (D152)",
+        check("who in its voice's colour, « Vous » in blue and the others never (D289), by when in the text face with tabular figures, « non précisé » in the soft colour (D152)",
               looks[0] and "monospace" not in looks[1][0] and "tabular-nums" in looks[1][1] and looks[2], looks)
         # Long names and dates come back to the line: nothing overflows the card, at 1100 nor at 640 px.
         wide = "const b = document.querySelector('#meeting .minutes .body'); return [b.scrollWidth, b.clientWidth]"

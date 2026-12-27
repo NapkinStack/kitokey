@@ -52,8 +52,8 @@ try {
         if ($LASTEXITCODE) { throw "trial: $package was not signed" }
     }
 
-    function Start-Kitokey($Installed) {
-        $logs = Join-Path $env:LOCALAPPDATA "Packages\$($Installed.PackageFamilyName)\LocalCache\Local\Kitokey\logs"
+    function Start-Kitokey($Installed, $Local) {
+        $logs = Join-Path $Local 'Kitokey\logs'
         $licenceRead = {
             @(Get-ChildItem $logs -Filter 'shell.*.jsonl' -ErrorAction SilentlyContinue | Get-Content |
                 Where-Object { $_ -like '*"message":"shell.licence_read"*' })
@@ -114,7 +114,7 @@ try {
     Check 'no self-updater in the installed kitokey.exe: no `updater` in it' ($at -lt 0)
     $own = Join-Path $env:LOCALAPPDATA "Packages\$($installed.PackageFamilyName)\LocalCache"
     try {
-        Start-Kitokey $installed
+        Start-Kitokey $installed (Join-Path $own 'Local')
     } finally {
         if (Test-Path $own) { Get-ChildItem $own -Recurse | ForEach-Object { Write-Output $_.FullName } }
     }
@@ -137,13 +137,54 @@ try {
     Check "upgraded over it, version $later.0" ($installed.Version -eq "$later.0")
     Check 'the meeting folder is still there' (Test-Path (Join-Path $meeting 'transcript.md'))
     Check 'the settings are still there' (Test-Path $settings)
-    Start-Kitokey $installed
+    Start-Kitokey $installed (Join-Path $own 'Local')
 
     Remove-AppxPackage -Package $installed.PackageFullName
     Check 'removed' (-not (Get-AppxPackage -Name $identity.name))
     Check 'the meeting folder is still there' (Test-Path (Join-Path $meeting 'transcript.md'))
     Wait-For 'the settings gone with the package' 60 { -not (Test-Path $settings) } | Out-Null
     Check 'the settings went with it: certification.md says so' $true
+
+    # D286: a person who used the zip, then the Store's package, then removed it. What stays under AppData
+    # is what docs/privacy.md and docs/support.md name, no more and no less.
+    $roots = [ordered]@{ '%LOCALAPPDATA%' = $env:LOCALAPPDATA; '%APPDATA%' = $env:APPDATA }
+    function Get-Folders {
+        foreach ($root in $roots.Keys) { Get-ChildItem $roots[$root] -Directory -Force | ForEach-Object { "$root\$($_.Name)" } }
+    }
+    $were = @(Get-Folders)
+    $unpacked = Join-Path $env:RUNNER_TEMP 'zip-before-the-package'
+    Expand-Archive (Join-Path $Out "Kitokey-$version-windows-x64.zip") $unpacked
+    $zip = Start-Process (Join-Path $unpacked 'Kitokey\kitokey.exe') -PassThru
+    $engine = Join-Path $env:LOCALAPPDATA 'com.napkinstack.Kitokey'
+    Wait-For "the zip's Kitokey, its window open and its web engine's folder made" 90 {
+        $zip.Refresh()
+        if ($zip.HasExited) { throw "trial: the zip's Kitokey ended, code $($zip.ExitCode)" }
+        $zip.MainWindowHandle -ne 0 -and (Test-Path $engine)
+    } | Out-Null
+    # Its web engine is Windows' own program, told by the folder it was given: none writes after this.
+    $web = @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" |
+        Where-Object { $_.CommandLine -like "*$engine*" } | ForEach-Object { $_.ProcessId })
+    $running = @(Get-Process | Where-Object { $_.Path -like "$unpacked*" -or $web -contains $_.Id })
+    $running | Stop-Process -Force -ErrorAction SilentlyContinue
+    foreach ($one in $running) { Check "the zip's $($one.Name) ended" $one.WaitForExit(30000) }
+    # The settings its first screen writes once answered, which nobody answers here.
+    $settings = Join-Path $env:APPDATA 'kitokey\settings.toml'
+    New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
+    Set-Content $settings 'welcomed = true'
+
+    Add-AppxPackage -Path $first
+    $installed = Get-AppxPackage -Name $identity.name
+    $since = Get-Date
+    Start-Kitokey $installed $env:LOCALAPPDATA
+    $written = @(Get-ChildItem $engine -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $since })
+    Write-Output "  the package wrote $($written.Count) files in the web engine's folder the zip had made"
+    Remove-AppxPackage -Package $installed.PackageFullName
+    Check 'removed, after the zip' (-not (Get-AppxPackage -Name $identity.name))
+    $stay = @(Get-Folders | Where-Object { $were -notcontains $_ } | Sort-Object)
+    $stay | ForEach-Object { Write-Output "  stays: $_" }
+    $said = @(& python (Join-Path $here 'stays.py'))
+    Check 'docs/privacy.md and docs/support.md name the same folders, in both languages' ($LASTEXITCODE -eq 0)
+    Check "what stays is what they name: $($said -join ', ')" (-not (Compare-Object $stay $said))
 } finally {
     Remove-Item "Cert:\LocalMachine\TrustedPeople\$($certificate.Thumbprint)" -ErrorAction SilentlyContinue
     Remove-Item "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -ErrorAction SilentlyContinue

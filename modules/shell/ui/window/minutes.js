@@ -25,7 +25,7 @@ function minutesStale(read, transcript, otherVersion) {
   return corrected > (Date.parse(read.made ?? "") || 0) ? "corrected" : null;
 }
 
-function minutesCard(read, words, session, transcript, onPage, previous) {
+function minutesCard(read, words, session, transcript, onPage, previous, me) {
   const card = element("article", "card minutes");
   // Its title, and Refaire… beside it: the state below them never sits under a button.
   const top = element("div", "top");
@@ -117,7 +117,7 @@ function minutesCard(read, words, session, transcript, onPage, previous) {
   const body = element("div", "body");
   body.innerHTML = read.body;
   sectionsSaid(body, words);
-  const rows = actionRows(body, words, read.actions);
+  const rows = actionRows(body, words, read.actions, me);
   const mentioned = [...rows, ...otherLines(body, read.actions)];
   lineTimes(body, session, transcript, words);
   card.append(body);
