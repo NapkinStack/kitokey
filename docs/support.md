@@ -36,16 +36,17 @@ your own key, or the address of a server of your own.
 
 ### What does Kitokey download?
 
-Only what you choose, on a click:
+What you choose, on a click; the list of models alone is read again by itself, when Settings open:
 
 | What | Size | From |
 |---|---|---|
 | The speech model, Whisper large v3 turbo, which transcribes on your computer | 874 MB | Kitokey's own storage or `huggingface.co`, checked against the fingerprint its authors publish |
 | The summary engine's model, which writes the minutes on your computer: the one for your computer's memory, above, or the one you choose | 2.5 GB, 7.0 GB, 9.0 GB or 14.4 GB | Kitokey's own storage or `huggingface.co`, checked before use |
+| The two files that tell the voices apart, on your computer | 34 MB | Kitokey's own storage or `huggingface.co`, checked before use |
 | The list of models, read again | a small file | `raw.githubusercontent.com` |
 
-The first start offers the speech model; nothing is downloaded before you choose it. Everything
-that leaves your computer, and to which host, is in the [privacy policy](privacy.md).
+The first start offers these models in one download, its total size said first; no model is
+downloaded before you choose it. Everything that leaves your computer, and to which host, is in the [privacy policy](privacy.md).
 
 ### How does the free trial work?
 
@@ -87,7 +88,8 @@ Other systems, and a key you gave: the [privacy policy](privacy.md#how-to-remove
 
 ### How do I report a problem?
 
-1. On the meeting's page, open **More actions**, then **Copy a diagnostic**. It copies the steps
+1. In **Settings**, under **Advanced**, turn **Developer mode** on. On the meeting's page, open
+   **More actions**, then **Copy a diagnostic**. It copies the steps
    Kitokey took for that meeting — never a word of the meeting, nor a key.
 2. Write to us (below), say what you did and what you saw, and paste the diagnostic.
 
@@ -119,16 +121,17 @@ serveur à vous.
 
 ### Que télécharge Kitokey ?
 
-Seulement ce que vous choisissez, sur un clic :
+Ce que vous choisissez, sur un clic ; seule la liste des modèles est relue d'elle-même, à l'ouverture des Réglages :
 
 | Quoi | Taille | Depuis |
 |---|---|---|
 | Le modèle de parole, Whisper large v3 turbo, qui transcrit sur votre ordinateur | 874 Mo | le stockage de Kitokey ou `huggingface.co`, vérifié avec l'empreinte que publient ses auteurs |
 | Le modèle du moteur de rédaction, qui rédige le compte rendu sur votre ordinateur : celui de sa mémoire, ci-dessus, ou celui que vous choisissez | 2,5 Go, 7,0 Go, 9,0 Go ou 14,4 Go | le stockage de Kitokey ou `huggingface.co`, vérifié avant utilisation |
+| Les deux fichiers qui distinguent les voix, sur votre ordinateur | 34 Mo | le stockage de Kitokey ou `huggingface.co`, vérifiés avant utilisation |
 | La liste des modèles, relue | un petit fichier | `raw.githubusercontent.com` |
 
-Le premier démarrage propose le modèle de parole ; rien n'est téléchargé avant que vous le
-choisissiez. Tout ce qui quitte votre ordinateur, et vers quel hôte, est dans la
+Le premier démarrage propose ces modèles en un seul téléchargement, sa taille totale dite
+d'abord ; aucun modèle n'est téléchargé avant que vous le choisissiez. Tout ce qui quitte votre ordinateur, et vers quel hôte, est dans la
 [politique de confidentialité](privacy.md).
 
 ### Comment marche l'essai gratuit ?
@@ -173,7 +176,8 @@ Autres systèmes, et une clé donnée : la [politique de confidentialité](priva
 
 ### Comment signaler un problème ?
 
-1. Sur la page de la réunion, ouvrez **Plus d'actions**, puis **Copier un diagnostic**. Il copie
+1. Dans les **Réglages**, sous **Avancé**, activez **Mode développeur**. Sur la page de la réunion,
+   ouvrez **Plus d'actions**, puis **Copier un diagnostic**. Il copie
    les étapes de Kitokey pour cette réunion — jamais un mot de la réunion, ni une clé.
 2. Écrivez-nous (ci-dessous), dites ce que vous avez fait et ce que vous avez vu, et collez le
    diagnostic.

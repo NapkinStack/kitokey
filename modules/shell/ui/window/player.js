@@ -25,9 +25,10 @@ function listen(name, url) {
   };
   shown.time = () => audio.currentTime;
   shown.playing = () => !audio.paused;
-  // After a failure, the sound is asked for again before it is played.
+  // After a failure, the sound is asked for again before it is played. Ended, too: taken back to its start by itself,
+  // WebKitGTK may wait for good for what it had read, said « playing » and its time still (35 of 1735; none loaded again).
   shown.play = () => {
-    if (audio.error) audio.load();
+    if (audio.error || audio.ended) audio.load();
     return audio.play().catch(failed);
   };
   shown.pause = () => audio.pause();
