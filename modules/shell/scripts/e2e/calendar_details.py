@@ -8,7 +8,7 @@ from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import axe_violations, contrast, layout_audit, ring_audit_sees, shot_themed
+from e2e.look import axe_violations, contrast, layout_audit, ring_audit_sees, rows_audit_sees, shot_themed
 from e2e.page import press
 from e2e.report import check
 from e2e.standins import WORK
@@ -189,6 +189,7 @@ def calendar_and_details(now: dt.datetime) -> None:
                           "people": [said["me"], ["H", "Hugo"], ["C", "Camille"]], "controls": [True, True, True]}, got)
             measured(browser, "meeting-details", f"{where}, details", theme)
             ring_audit_sees(browser, where)
+            rows_audit_sees(browser, where)
             for width in (1440, 1100, 420):
                 browser.set_window_size(width, 800)
                 time.sleep(0.5)
