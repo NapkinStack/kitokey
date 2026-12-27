@@ -159,6 +159,13 @@ weigh 33 % (`headset`) to 36 % (the three others) as FLAC, compressed in 1.2 s; 
 times, an hour — 2,063 MB of WAV — weighs 731 MB (35 %), compressed in 14 s: 0.4 % of its length, in
 5 MB of memory. `--as v2` and `--as v1` are never compressed.
 
+**Kept later** (D272, `recording/v1`, *Keeping later*): `kitokey-capture keep <sessions-folder>` takes up what
+that left as WAV — alone, beside a `.flac.part`, or beside its FLAC, which is read back and not written again when
+it is equal —, in the stopped sessions of `session-audio/v3` alone, and prints one `kept` line a track. The line
+`stop`, its input closed or a signal stops it; the next run takes up the rest. `record` and `keep` hold a session
+by `capture.lock` in its folder, gone with the program that holds it: the second to come leaves the session, logged
+as `capture.left_to_another`.
+
 ## What it owes its crates' authors
 
 `release` puts `THIRD-PARTY-NOTICES.html` beside the program, for the package to ship (D102): each
