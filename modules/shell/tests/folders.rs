@@ -59,6 +59,9 @@ fn a_folder_is_said_from_the_persons_home_the_sandboxs_own_told_apart() {
     assert_eq!(said("/people/ada/Documents/Kitokey", "/people/ada"), tilde("Documents/Kitokey"));
     assert_eq!(said("/people/ada", "/people/ada"), "~");
     assert_eq!(said("/srv/meetings", "/people/ada"), "/srv/meetings");
+    // A home that only ends as the sandbox's does is the person's own.
+    let data = "/people/team/ada/work/Data";
+    assert_eq!(said(&format!("{data}/Meetings"), data), tilde("Meetings"));
     assert_eq!(folders::said(Path::new("/srv/meetings"), None), "/srv/meetings");
 }
 
