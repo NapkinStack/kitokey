@@ -1,17 +1,21 @@
-"""The window's e2e: a server of one's own, the one asked and the one shown, for the three steps (D294)."""
+"""The window's e2e: a server of one's own, the one asked and the one shown (D294), a choice of « Service » (D295), for the three steps."""
 from __future__ import annotations
+import contextlib
 import datetime as dt
 import http.server
 import json
 import threading
 import time
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
-from e2e.page import own_server, press
+from selenium.webdriver.common.keys import Keys
+from e2e.page import SERVICE_SAID, choose, own_server, press
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, wait_for
 
-# The steps' programs played here: each trial kept beside it, with the address it was given and the key.
+# The steps' programs played here: each trial kept beside it, with the address it was given and the key; one key refused.
+REFUSED = "sk-refused-by-own"
 PROGRAM, TRIALS = WORK / "kitokey-own-tried", WORK / "own-tried.jsonl"
 PROGRAM.write_text(
     f"""#!/usr/bin/env python3
@@ -21,6 +25,9 @@ args = sys.argv[1:]
 if "--test" in args:
     with open(Path(sys.argv[0]).parent / "{TRIALS.name}", "a") as trials:
         trials.write(json.dumps([args[args.index("--provider") + 1], os.environ.get("KITOKEY_PROVIDER_KEY")]) + "\\n")
+    if os.environ.get("KITOKEY_PROVIDER_KEY") == "{REFUSED}":
+        print(json.dumps({{"event": "failed", "code": "provider.refused_key"}}))
+        sys.exit(1)
 """
 )
 PROGRAM.chmod(0o755)
@@ -32,14 +39,10 @@ CHOSEN = "return document.getElementById(`${arguments[0]}-service`)?.selectedOpt
 SHOWN = "const f = document.getElementById(arguments[0]); return f?.checkVisibility() ? f.value : null"
 
 
-def service_of_ones_own(now: dt.datetime) -> None:
-    """D294. A key kept for the service named OpenRouter, then an address of one's own typed: checked, for the
-    transcript, the voices and the minutes, that address alone is asked, no named service hears of it, and the key kept
-    for OpenRouter does not leave for it. Saved, Settings opened again show that address in each form, and never a named
-    service as the one in use. A stand-in for each service."""
-    print("D294. Settings: a server of one's own is the one asked, and the one shown")
-    heard: list[list[str | None]] = []
-
+@contextlib.contextmanager
+def stood_in(heard: list[list[str | None]]):
+    """A stand-in for each service, and one for a server of one's own, each request noted in `heard` with its key: the
+    address of OpenRouter's for each step, one's own, and the window's environment."""
     def stand_in(name: str):
         class Service(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
@@ -62,28 +65,53 @@ def service_of_ones_own(now: dt.datetime) -> None:
     known = {"transcription": hearing, "voices": telling, "minutes": online}
     env = dict(KITOKEY_ONLINE=online, KITOKEY_HEARING=hearing, KITOKEY_HEARING_MISTRAL=mistral, KITOKEY_TELLING=telling,
                KITOKEY_TRANSCRIPTION=str(PROGRAM), KITOKEY_VOICES=str(PROGRAM), KITOKEY_SUMMARY=str(PROGRAM))
-    trials = lambda: [json.loads(line) for line in TRIALS.read_text().splitlines()] if TRIALS.is_file() else []
+    try:
+        yield known, own, env
+    finally:
+        for server in servers:
+            server.shutdown()
+
+
+def trials() -> list[list[str | None]]:
+    """The trials the steps' programs were asked: the address and the key of each."""
+    return [json.loads(line) for line in TRIALS.read_text().splitlines()] if TRIALS.is_file() else []
+
+
+def opened(browser) -> None:
+    """Settings' « Moteurs », its three steps drawn."""
+    browser.execute_script("location.hash = '#/settings/listening'")
+    wait_for(browser, lambda b: b.find_elements(By.ID, "engine-cards-voices") and b.find_elements(By.ID, "minutes-online"), 10)
+
+
+def openrouter_saved(browser, known: dict[str, str], key: str) -> None:
+    """OpenRouter's stand-in saved for the three steps with its key, and Settings drawn anew."""
+    for step, address in known.items():
+        failed = browser.execute_async_script(
+            "const [command, asked, done] = arguments; window.__TAURI__.core.invoke(command, asked).then(done, (why) => done(String(why)))",
+            f"{step}_saved", {"provider": address, "model": "vendor/model", "key": key, "agreed": True})
+        check(f"{step}: OpenRouter's stand-in saved with its key", failed is None, failed)
+    browser.execute_script("window.__old = document.getElementById('minutes-service'); refresh()")
+    wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById('minutes-service')"), 10)
+
+
+def service_of_ones_own(now: dt.datetime) -> None:
+    """D294. A key kept for the service named OpenRouter, then an address of one's own typed: checked, for the
+    transcript, the voices and the minutes, that address alone is asked, no named service hears of it, and the key kept
+    for OpenRouter does not leave for it. Saved, Settings opened again show that address in each form, and never a named
+    service as the one in use. A stand-in for each service."""
+    print("D294. Settings: a server of one's own is the one asked, and the one shown")
     meetings = WORK / "own-service"
     meetings.mkdir(exist_ok=True)
     kept_key, own_key = "sk-kept-for-openrouter", "sk-typed-for-own"
 
-    def opened(browser) -> None:
-        browser.execute_script("location.hash = '#/settings/listening'")
-        wait_for(browser, lambda b: b.find_elements(By.ID, "engine-cards-voices") and b.find_elements(By.ID, "minutes-online"), 10)
-
     def typed(browser, element_id: str, text: str) -> None:
         browser.execute_script("const f = document.getElementById(arguments[0]); f.value = arguments[1]; f.dispatchEvent(new Event('input'))", element_id, text)
 
-    try:
+    heard: list[list[str | None]] = []
+    with stood_in(heard) as (known, own, env):
         with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n', env=env) as browser:
             opened(browser)
-            for step, address in known.items():
-                failed = browser.execute_async_script(
-                    "const [command, asked, done] = arguments; window.__TAURI__.core.invoke(command, asked).then(done, (why) => done(String(why)))",
-                    f"{step}_saved", {"provider": address, "model": "vendor/model", "key": kept_key, "agreed": True})
-                check(f"{step}: OpenRouter's stand-in saved with its key", failed is None, failed)
-            browser.execute_script("window.__old = document.getElementById('minutes-service'); refresh()")
-            wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById('minutes-service')"), 10)
+            openrouter_saved(browser, known, kept_key)
             for step in STEPS:
                 named = browser.execute_script(CHOSEN, step)
                 own_server(browser, step, own, "own-model")
@@ -110,6 +138,95 @@ def service_of_ones_own(now: dt.datetime) -> None:
                 got = [browser.execute_script(CHOSEN, step), browser.execute_script(SHOWN, f"{step}-provider")]
                 check(f"{step}: an address of one's own saved, Settings opened again: no named service shown as the one in use, that address shown (D294)",
                       got[0] is not None and not any(name in got[0] for name in NAMED) and got[1] == own, got)
-    finally:
-        for server in servers:
-            server.shutdown()
+
+
+# What a step's form asks, as it is shown: its fields and its two buttons, in the page's order.
+ASKED = ("const p = arguments[0]; return ['provider', 'key', 'models', 'advanced', 'model', 'cancel', 'check'].map((id) => document.getElementById(`${p}-${id}`))"
+         ".filter((e) => e?.checkVisibility()).sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1)).map((e) => e.id.slice(p.length + 1))")
+OFFERED = "return [...document.getElementById(`${arguments[0]}-service`).options].map((o) => o.textContent)"
+OWN_SAID = {"fr": ("Votre serveur", "Le service a refusé la clé d’API. Saisissez-la à nouveau dans les Réglages."),
+            "en": ("Your own server", "The service rejected the API key. Enter it again in Settings.")}
+
+
+def own_server_offered(now: dt.datetime) -> None:
+    """D295. « Service » offers a server of one's own last, after the services named: chosen, its address is asked beside
+    its key, with its model, and « Avancé » is not there. By the keyboard, in both languages, for the three steps: a key
+    refused is said and not kept, « Annuler » leaves the service that was there, one button checks and keeps."""
+    print("D295. Settings: one's own server is the last choice of « Service », the three forms do the same, by the keyboard")
+    heard: list[list[str | None]] = []
+    with stood_in(heard) as (known, own, env):
+        for locale, short in (("fr_FR.UTF-8", "fr"), ("en_US.UTF-8", "en")):
+            label, refusal = OWN_SAID[short]
+            meetings = WORK / f"own-offered-{short}"
+            meetings.mkdir(exist_ok=True)
+            window = Window(meetings, locale, 'after = "nothing"\nreminder = false\n', env=env)
+            with window as browser:
+                opened(browser)
+                openrouter_saved(browser, known, "sk-kept-for-openrouter")
+                for step in STEPS:
+                    own_offered(browser, window, f"{short}, {step}", step, (label, refusal), (known[step], own))
+
+
+def own_offered(browser, window: Window, name: str, step: str, said: tuple[str, str], addresses: tuple[str, str]) -> None:
+    """One step's form in one language, its service saved OpenRouter's stand-in, then one's own server."""
+    (label, refusal), (named, own) = said, addresses
+    kept = lambda address: f'{step}_provider = "{address}"' in window.file.read_text()
+    focused = lambda: (browser.execute_script("return document.activeElement?.id ?? ''")).removeprefix(f"{step}-")
+
+    def filled(key: str) -> list[str]:
+        """One's own server chosen, then its fields typed and its buttons reached by Tab alone: where the focus went."""
+        choose(browser, f"{step}-service", "own")
+        wait_for(browser, lambda b: b.find_element(By.ID, f"{step}-provider").is_displayed(), 5)
+        browser.execute_script("document.getElementById(arguments[0]).focus()", f"{step}-service")
+        went = []
+        for text in (own, key, "own-model", "", ""):
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+            went.append(focused())
+            if text:
+                ActionChains(browser).send_keys(text).perform()
+        return went
+
+    before = browser.execute_script(ASKED, step)
+    offered = browser.execute_script(OFFERED, step)
+    check(f"{name}: one's own server is the last choice of « Service », after the services named, once (D295)",
+          len(offered) > 1 and offered[-1] == label and offered.count(label) == 1 and offered[0] == "OpenRouter", offered)
+    check(f"{name}: a service named asks no address, and keeps « Avancé » (D295)", "provider" not in before and "advanced" in before, before)
+    TRIALS.unlink(missing_ok=True)
+    went = filled(REFUSED)
+    asked = browser.execute_script(ASKED, step)
+    check(f"{name}: one's own server chosen: its address beside its key, then its model, no « Avancé » (D295)",
+          asked == ["provider", "key", "model", "cancel", "check"], asked)
+    check(f"{name}: Tab goes from the service to its address, its key, its model, « Annuler », then the button that checks (D295)", went == asked, went)
+    ActionChains(browser).send_keys(Keys.ENTER).perform()
+    told = wait_for(browser, lambda b: b.execute_script(SERVICE_SAID, step) == refusal, 10)
+    check(f"{name}: a key refused: its reason is said, and nothing is saved (D295)",
+          told and trials() == [[own, REFUSED]] and kept(named) and not kept(own), [browser.execute_script(SERVICE_SAID, step), trials()])
+    # « Annuler », by the keyboard: from the button that checks, one Shift+Tab back.
+    browser.execute_script("window.__old = document.getElementById(arguments[0])", f"{step}-check")
+    ActionChains(browser).key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT).perform()
+    at = focused()
+    ActionChains(browser).send_keys(Keys.ENTER).perform()
+    wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected"), 10)
+    shown = [browser.execute_script(CHOSEN, step), browser.execute_script(SHOWN, f"{step}-key"), browser.execute_script(SERVICE_SAID, step)]
+    check(f"{name}: « Annuler »: the service that was there is shown again, nothing typed left, nothing saved (D295)",
+          at == "cancel" and shown == ["OpenRouter", "", ""] and kept(named) and not kept(own), [at, shown])
+    # No key typed: the program is given none, so the one refused was kept nowhere.
+    for key, given in (("", None), ("sk-typed-for-own", "sk-typed-for-own"), ("", "sk-typed-for-own")):
+        TRIALS.unlink(missing_ok=True)
+        browser.execute_script("window.__old = document.getElementById(arguments[0])", f"{step}-check")
+        filled_again(browser, step)
+        filled(key)
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected"), 10)
+        what = {"": "no key typed" if given is None else "no key typed again"}.get(key, "a key typed")
+        check(f"{name}: {what}: one press checks one's own server with {'none, the one refused was not kept' if given is None else 'that key'}, and keeps it (D295)",
+              trials() == [[own, given]] and kept(own), [trials(), browser.execute_script(SERVICE_SAID, step)])
+    check(f"{name}: saved, « Service » shows one's own server, its address and its model (D295)",
+          [browser.execute_script(CHOSEN, step), browser.execute_script(SHOWN, f"{step}-provider"), browser.execute_script(SHOWN, f"{step}-model")] == [label, own, "own-model"],
+          browser.execute_script(CHOSEN, step))
+
+
+def filled_again(browser, step: str) -> None:
+    """What the form's own server held taken out, for the keyboard to type it over."""
+    browser.execute_script("for (const id of ['provider', 'model']) { const f = document.getElementById(`${arguments[0]}-${id}`);"
+                           " f.value = ''; f.dispatchEvent(new Event('input', {bubbles: true})); }", step)

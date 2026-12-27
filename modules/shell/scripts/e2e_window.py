@@ -52,7 +52,7 @@ from e2e.reports import last_report_read, page_lost_drawn_again
 from e2e.reports_sent import problem_told, reports_sent
 from e2e.search import actions_rows, found_by_what_was_said, titled_from_highlight
 from e2e.sending import sent_on_the_word
-from e2e.service_own import service_of_ones_own
+from e2e.service_own import own_server_offered, service_of_ones_own
 from e2e.services import destinations_kept, example_tried, key_kept_to_its_host, service_named, summary_sent
 from e2e.settings import app_language, appearance_chosen, meeting_language, settings_folded, settings_narrow_without_model, settings_tabbed, settings_version, text_size_kept, unsaved_choice_kept, zoomed_with_keys
 from e2e.settings_engines import bar_offers_no_engine_nor_language, disclosures_alike, fields_ringed, settings_engine_cards
@@ -192,6 +192,7 @@ def main() -> int:
     unsaved_choice_kept(now)
     key_kept_to_its_host(now)
     service_of_ones_own(now)
+    own_server_offered(now)
     settings_folded(now)
     destinations_kept(now)
     summary_sent(now)
