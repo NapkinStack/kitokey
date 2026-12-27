@@ -488,6 +488,10 @@ evidence:
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-transcription")(?=.*"code":"step\.failed")'
       level: warning
       scenario: Z
+    # The same scenario: a service that refuses the request, then one that fails (D283).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"kitokey-transcription")(?=.*"provider\.(refused_request|failed)")'
+      level: warning
+      scenario: Z
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-voices")(?=.*"code":"step\.failed")'
       level: warning
       scenario: DW

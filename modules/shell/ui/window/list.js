@@ -268,6 +268,7 @@ function show({ words, folder, sessions, recording, stopping, ended, shortcut, f
     }
     current.list.append(row(session, words));
   }
+  paintChips(groups);
   rowStop();
   if (focused) groups.querySelector(`.session[href="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   sought();
