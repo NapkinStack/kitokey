@@ -49,11 +49,10 @@ def stopped_elsewhere(_: dt.datetime) -> None:
         meetings.mkdir()
         with Window(meetings, "fr_FR.UTF-8", SETTINGS) as browser:
             main = browser.current_window_handle
+            # From the tray, as from a call's offer: no press in the window, whose list, read again 1.2 s later, would hide the defect.
+            tray_click("Démarrer")
+            wait_for(browser, live, 8)
             browser.execute_script(UNTOLD)
-            press(browser, "record")
-            wait_for(browser, live, 5)
-            # Past the list read again after the press (1.2 s): what is read later is the window's own doing.
-            time.sleep(1.6)
             small = bar_shown(browser, main)
             wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed(), 5)
             stop_from_small(browser)
