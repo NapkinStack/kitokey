@@ -272,15 +272,13 @@ fn each_deletion_of_audio_holds_the_keeping_off_before_it_lists_the_files() {
     assert_eq!(deletions, ["freed", "expire"]);
 }
 
-/// The program itself: the one `KITOKEY_CAPTURE` names, else the one capture's build leaves beside this module.
+/// The program itself, where `KITOKEY_CAPTURE` says, as for the shell; a name that leads nowhere fails.
 fn real() -> Option<PathBuf> {
-    let named = std::env::var_os("KITOKEY_CAPTURE").map(PathBuf::from);
-    let beside = || Path::new(env!("CARGO_MANIFEST_DIR")).join("../capture/target/debug/kitokey-capture");
-    let program = named.unwrap_or_else(beside);
-    if !program.exists() {
-        eprintln!("NOT RUN: kitokey-capture is not built, the keeping is not tried with it");
+    let Some(program) = std::env::var_os("KITOKEY_CAPTURE").map(PathBuf::from) else {
+        eprintln!("NOT RUN: KITOKEY_CAPTURE names no kitokey-capture, the keeping is not tried with it");
         return None;
-    }
+    };
+    assert!(program.exists(), "KITOKEY_CAPTURE names no file: {}", program.display());
     Some(program)
 }
 
