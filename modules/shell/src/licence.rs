@@ -16,7 +16,7 @@ pub enum Licence {
     Bought,
     /// The Microsoft Store's trial, whose days and meetings Kitokey counts (`trial`).
     Trial,
-    /// The Mac App Store's « 14-day Trial », since the date Apple gives its purchase, in seconds since 1970.
+    /// The Mac App Store's « 14-day Trial », since the date Apple gives its first purchase, in seconds since 1970.
     TrialSince(i64),
     /// The Mac App Store's download, neither its trial started nor Kitokey bought.
     NotBought,

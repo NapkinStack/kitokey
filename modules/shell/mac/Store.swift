@@ -103,7 +103,7 @@ enum Store {
         return .bought(try await owned())
     }
 
-    /// The trial's first day: a restored purchase has a `purchaseDate` of its own, and the fourteen days never start anew
+    /// The trial's first day: by Apple's page, `purchaseDate` may be a restoration's, and the fourteen days never start anew
     /// (PDR-0010).
     static func first(of one: some Dated) -> Date { one.originalPurchaseDate }
 
