@@ -1,6 +1,6 @@
 # Kitokey
 
-**Be in the meeting. The minutes write themselves — and never leave your machine.**
+**Be in the meeting. The minutes write themselves — and stay on your machine, unless you decide otherwise.**
 
 Kitokey records a conversation, transcribes it and writes its minutes on Linux, Windows and macOS — four steps, each usable alone and with the provider you choose, on your machine by default — for people who want to keep control of their data and of their costs.
 

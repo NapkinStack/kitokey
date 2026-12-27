@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { dist, unwrapped } from "./helpers.mjs";
+import { installSource } from "../site.config.mjs";
 import { channels, landing } from "../src/lib/landing.mjs";
 
 const text = (html) => unwrapped(html).replace(/<[^>]+>/g, " ").replace(/[\s\u00a0\u202f]+/g, " ");
@@ -36,3 +37,12 @@ test("Ubuntu is installed from its PPA, with the system's updates, in both langu
   assert.equal(landing.price.fr.linux[4][1][1], "depuis un dépôt");
   assert.equal(landing.price.en.linux[4][1][1], "from a repository");
 });
+
+for (const lang of ["fr", "en"]) {
+  test(`/${lang}/: the requirements name each system Kitokey runs on, the distributions README.md installs it on`, async () => {
+    const said = text((await page(lang)).match(/<ul class="need-os">[\s\S]*?<\/ul>/)?.[0] ?? "");
+    for (const words of [/Windows 10 \(version 2004\)/, /Windows 11/, /macOS 14\.6/, /Ubuntu 24\.04/, /Debian 13/, lang === "fr" ? /Fedora 43 à 45/ : /Fedora 43 to 45/]) assert.match(said, words);
+    const readme = await readFile(installSource, "utf8");
+    for (const words of ["On Fedora 43, 44 and 45", "On Ubuntu 24.04", "On Debian 13"]) assert.ok(readme.includes(words), words);
+  });
+}

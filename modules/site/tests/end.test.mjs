@@ -16,23 +16,21 @@ const text = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>
 const ids = { fr: ["prix", "besoins", "faq"], en: ["price", "needs", "faq"] };
 
 for (const lang of ["fr", "en"]) {
-  test(`/${lang}/: the price is 69 € once, 69 $ in English (PDR-0009, #1311), the trial 14 days and 10 meetings at least, no account, no subscription`, async () => {
+  test(`/${lang}/: the price is 69 € once, 69 $ in English (PDR-0009, #1311), no account, no subscription; each system's trial, tests/today.test.mjs`, async () => {
     const html = await section(lang, ids[lang][0]);
     const said = text(html);
     assert.match(said, lang === "fr" ? /69 € une fois/ : /\$69 once/);
-    assert.match(said, lang === "fr" ? /14 jours d’essai au moins/ : /14 days of trial at least/);
-    assert.match(said, lang === "fr" ? /10 réunions au moins/ : /10 meetings at least/);
     assert.match(said, lang === "fr" ? /69 € une fois, sans abonnement/ : /\$69 once, no subscription/);
-    assert.match(said, lang === "fr" ? /Sur macOS bientôt, au même prix/ : /On macOS soon, at the same price/);
+    assert.match(said, lang === "fr" ? /Sans compte rien à créer/ : /No account nothing to create/);
     assert.doesNotMatch(said, /exportable|export/i, "the meetings said exportable after the trial");
   });
 
   test(`/${lang}/: no Store badge or link before its listing; Linux free, its three distributions as README.md builds them`, async () => {
     const html = await section(lang, ids[lang][0]);
     assert.doesNotMatch(html, /ms-store|get\.microsoft\.com|apps\.microsoft\.com/);
-    // Said as plain text, the Windows mark before it, not a grey pill that reads as a disabled button (the coordinator,
+    // Said as plain text, not a grey pill that reads as a disabled button (the coordinator,
     // 2026-11-28, after #1343): the form under it is what can be done.
-    assert.match(html, new RegExp(`<p class="soon-line"><span class="mark" aria-hidden="true"></span>${landing.price[lang].main[7]}</p>`));
+    assert.match(html, new RegExp(`<p class="soon-line">${landing.stores[lang].soon.both}</p>`));
     assert.doesNotMatch(html, /is-soon/, "the grey pill still drawn");
     // Each distribution after its mark, as the install tabs show it (the audit, 2026-11-28).
     const distros = [...html.matchAll(/<span><b><img class="mark-(fedora|ubuntu|debian)" src="\/img\/brands\/[a-z0-9-]+\.svg" alt=""[^>]*>(Fedora|Ubuntu|Debian)<\/b>([^<]+)<\/span>/g)]
@@ -92,10 +90,9 @@ test("the end takes no style of the old page by a class they share, but the ones
   assert.deepEqual(shared.filter((c) => !(c in SHARED)), [], "the end takes the old page's style by these classes");
 });
 
-test("« Bientôt dans le Microsoft Store » is text: no ground, no edge, no button's height", async () => {
+test("« Bientôt sous Windows et sur Mac » is text: no ground, no edge, no button's height", async () => {
   const { readFile } = await import("node:fs/promises");
   const css = (await readFile(new URL("../src/styles/end.css", import.meta.url), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
-  // The line's own rules (the selector ends on it), not its mark's, whose ground is the text's colour through a mask.
   const rules = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)].filter((m) => /\.soon-line\s*$/.test(m[1])).map((m) => m[2]).join(";");
   assert.ok(rules, "no rule for .soon-line");
   assert.doesNotMatch(rules, /background|outline|border(?!-radius)|min-height/, "soon-line has no ground, no edge");

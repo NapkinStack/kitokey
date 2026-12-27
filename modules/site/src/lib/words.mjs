@@ -37,8 +37,8 @@ export const words = {
   },
   // « Me prévenir de la sortie » (ADR-0021): the form in the price, and the three pages /notify answers with.
   notify: {
-    en: ["Your e-mail address", "One message, when Kitokey is out in the Microsoft Store, then we delete your address. You confirm it first, by a link we send you.", "What we do with it", "Tell me"],
-    fr: ["Votre adresse e-mail", "Un seul message, à la sortie de Kitokey dans le Microsoft Store, puis nous effaçons votre adresse. Vous la confirmez d’abord, par un lien que nous vous envoyons.", "Ce que nous en faisons", "Me prévenir"],
+    en: ["Your e-mail address", "One message, when Kitokey is out, then we delete your address. You confirm it first, by a link we send you.", "What we do with it", "Tell me"],
+    fr: ["Votre adresse e-mail", "Un seul message, à la sortie de Kitokey, puis nous effaçons votre adresse. Vous la confirmez d’abord, par un lien que nous vous envoyons.", "Ce que nous en faisons", "Me prévenir"],
     keeps: "functions/notify.js and Brevo's double opt-in (ADR-0021); docs/privacy.md, This website: one message at the release, then the list deleted",
   },
   notified: {

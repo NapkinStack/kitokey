@@ -8,6 +8,7 @@ import Scene from "./Scene.astro";
 import { channels, landing as w } from "../lib/landing.mjs";
 import { ico } from "../lib/icons.mjs";
 import { say } from "../lib/words.mjs";
+import { stores } from "../../site.config.mjs";
 import "../styles/walk.css";
 import "../styles/middle.css";
 import "../styles/end.css";
@@ -25,7 +26,12 @@ const wh = t("who");
 const rd = t("ready");
 const wTitles = wk.tabs.map(([title]) => title);
 const [h1a, h1b, lead] = t("hero");
-const [buyLine, storeSoon, linuxFree, macSoon] = t("buy");
+const [buyLine, tellMe, linuxFree] = t("buy");
+// D292: the systems whose store sells Kitokey, each with its page, and those that wait, offered to be told of the release.
+const st = t("stores");
+const sold = Object.entries(stores).filter(([, to]) => to);
+const waits = Object.keys(stores).filter((os) => !stores[os]);
+const soon = waits.length ? st.soon[waits.length > 1 ? "both" : waits[0]] : null;
 const [sceneAlt, callTitle, you, when, confidential, mTitle, mMeta, mProv, mHigh, mText, mActs, acts] = t("scene");
 const [gEyebrow, gH, gLead, copy, osLabel, copied, failed, copyName] = t("install");
 const pr = t("price");
@@ -43,7 +49,7 @@ const marks = { fedora: ["/img/brands/fedora-icon-2021.svg", 18, 18], ubuntu: ["
 const mark = (os) => marks[os] && `<img class="mark-${os}" src="${marks[os][0]}" alt="" width="${marks[os][1]}" height="${marks[os][2]}" />`;
 const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ </span>${c.replace(/&/g, "&amp;").replace(/</g, "&lt;")}`).join("\n");
 ---
-<Page lang={lang} title={t("title")} description={t("description")} path="" nav={t("nav")} notify={mailGo}>
+<Page lang={lang} title={t("title")} description={t("description")} path="" nav={t("nav")} notify={waits.length ? mailGo : undefined}>
   <script slot="head" src="/site.js" defer is:inline></script>
   <script slot="head" src="/hero.js" defer is:inline></script>
   <script slot="head" src="/walk.js" defer is:inline></script>
@@ -56,19 +62,22 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
         <p class="lead">{lead}</p>
         <div class="buy">
           <p class="buy-line">{buyLine}</p>
-          <div class="cta">
+          {/* D292: one offer a system, the first drawn as the button; public/system.js puts the visitor's first. */}
+          <div class="cta" data-offers="hero">
+            {sold.map(([os, to]) => <a class="offer" data-os={os} href={to}>{st.get[os]}</a>)}
             {/* B7 (the audit, bonus 1): the release's form in the hero, one field and its button on one line, as
                 Superhuman's and Linear's waiting lists were; posted to /notify, no script needed; the price card keeps its own. */}
-            <form class="notify hero-notify" method="post" action="/notify">
-              <div class="notify-row"><input id="hero-email" type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" placeholder={mailLabel} aria-label={mailLabel} aria-describedby="hero-said" /><button type="submit"><span class="mark" aria-hidden="true"></span>{storeSoon}</button></div>
+            {waits.length > 0 && <form class="notify hero-notify" data-os={waits.join(" ")} method="post" action="/notify">
+              <div class="notify-row"><input id="hero-email" type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" placeholder={mailLabel} aria-label={mailLabel} aria-describedby="hero-said" /><button type="submit">{tellMe}</button></div>
               <input type="hidden" name="lang" value={lang} />
               <div class="trap" aria-hidden="true"><input name="hp_field" type="text" tabindex="-1" autocomplete="off" /></div>
               <p class="notify-said" id="hero-said">{mailSaid} <a href={`/${lang}/privacy/`}>{mailWhat}</a></p>
-            </form>
-            <a class="quiet" href={`#${installId}`}><img class="tux" src="/img/brands/tux.svg" alt="" width="22" height="26" />{linuxFree}</a>
-          </div>
+            </form>}
+            <a class="offer" data-os="linux" href={`#${installId}`}><img class="tux" src="/img/brands/tux.svg" alt="" width="22" height="26" />{linuxFree}</a>
+          </div><!--offers-->
+          <script src="/system.js" is:inline></script>
         </div>
-        <p class="cta-note"><img class="mark on-light" src="/img/brands/apple-logo-black.svg" alt="" width="14" height="17" /><img class="mark on-dark" src="/img/brands/apple-logo-white.svg" alt="" width="14" height="17" />{macSoon}</p>
+        {soon && <p class="cta-note">{waits.includes("windows") && <span class="mark win" aria-hidden="true"></span>}{waits.includes("mac") && <><img class="mark on-light" src="/img/brands/apple-logo-black.svg" alt="" width="14" height="17" /><img class="mark on-dark" src="/img/brands/apple-logo-white.svg" alt="" width="14" height="17" /></>}{soon}</p>}
         <p class="assure">{t("assure").map((said) => <span><Fragment set:html={ico("check")} />{said}</span>)}</p>
       </div>
       <div class="scene" role="img" aria-label={sceneAlt}>
@@ -189,7 +198,7 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
   <section class="mid" id={readyId} aria-labelledby={`${readyId}-h`}>
     <div class="wrap">
       <div class="sh rise"><p class="kicker">{rd.kicker}</p><h2 id={`${readyId}-h`}>{rd.h}</h2><p>{rd.lead}</p></div>
-      <div class="feats rise">{rd.feats.map(([icon, title, said, soon]) => <article class="ft"><Scene kind={icon} /><h3>{title}{soon && <span class="chip">{rd.soon}</span>}</h3><p>{said}</p></article>)}</div>
+      <div class="feats rise">{rd.feats.map(([icon, title, said]) => <article class="ft"><Scene kind={icon} /><h3>{title}</h3><p>{said}</p></article>)}</div>
     </div>
   </section>
 
@@ -247,19 +256,19 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
         <article class="pcard main">
           <h3 class="sr-only">{pr.main[0]}</h3>
           {/* B6: the systems' marks on the price's line, one row less (the decider: the price in one screen). */}
-          <div class="pblock"><div class="amount"><b class="num">{pr.main[1]}</b><span>{pr.main[2]}</span><span class="oslogos"><span class="lg win"><img src="/img/brands/windows-logo-2021.svg" alt="Windows" width="30" height="30" /></span><span class="lg apl"><img class="on-light" src="/img/brands/apple-logo-black.svg" alt="macOS" width="26" height="32" /><img class="on-dark" src="/img/brands/apple-logo-white.svg" alt="macOS" width="26" height="32" /><span class="chip chip-warning">{pr.soon}</span></span></span></div><p class="pnote">{pr.main[3]}</p></div>
+          <div class="pblock"><div class="amount"><b class="num">{pr.main[1]}</b><span>{pr.main[2]}</span><span class="oslogos"><span class="lg win"><img src="/img/brands/windows-logo-2021.svg" alt="Windows" width="30" height="30" /></span><span class="lg apl"><img class="on-light" src="/img/brands/apple-logo-black.svg" alt="macOS" width="26" height="32" /><img class="on-dark" src="/img/brands/apple-logo-white.svg" alt="macOS" width="26" height="32" /></span></span></div><p class="pnote">{pr.main[3]}</p></div>
           <div class="strip" role="group" aria-label={pr.main[4]}>{pr.main[5].map(([big, small]) => <span><b class="num">{big}</b>{small}</span>)}</div>
           <p class="mac">{pr.main[6]}</p>
-          <div class="row-b"><p class="soon-line"><span class="mark" aria-hidden="true"></span>{pr.main[7]}</p></div>
+          <div class="row-b">{sold.map(([os, to]) => <a class="install-l" href={to}>{st.get[os]}</a>)}{soon && <p class="soon-line">{soon}</p>}</div>
           {/* « Me prévenir de la sortie » (ADR-0021): posted to the site's own /notify, no script needed. The trap is a
               field no person sees nor reaches; a robot that fills it is told it worked. */}
-          <form class="notify" id="notify" method="post" action="/notify">
+          {waits.length > 0 && <form class="notify" id="notify" method="post" action="/notify">
             <label for="notify-email">{mailLabel}</label>
             <div class="notify-row"><input id="notify-email" type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" aria-describedby="notify-said" /><button type="submit">{mailGo}</button></div>
             <input type="hidden" name="lang" value={lang} />
             <div class="trap" aria-hidden="true"><input name="hp_field" type="text" tabindex="-1" autocomplete="off" /></div>
             <p class="notify-said" id="notify-said">{mailSaid} <a href={`/${lang}/privacy/`}>{mailWhat}</a></p>
-          </form>
+          </form>}
         </article>
         <article class="pcard linux">
           <h3 class="sr-only">{pr.linux[0]}</h3>
@@ -273,7 +282,8 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
           « System requirements » by the buy button; its anchor kept (#besoins, #needs). */}
       <details class="need req" id={needId}>
         <summary><Fragment set:html={ico("chip")} /><span class="req-s">{t("need")[0]} <span class="more">{t("need")[1]}</span></span><Fragment set:html={ico("chev", "ico chev")} /></summary>
-        <div class="need-body">{t("hardware").map(([, h, sub, lines]) => <div><h3>{h}</h3><p>{sub}</p><ul>{lines.map((x) => <li>{x}</li>)}</ul></div>)}</div>
+        <div class="need-body">{t("hardware").map(([, h, sub, lines]) => <div><h3>{h}</h3><p>{sub}</p><ul>{lines.map((x) => <li>{x}</li>)}</ul></div>)}
+          <ul class="need-os">{t("systems").map(([os, said]) => <li><b>{os}</b> {said}</li>)}</ul></div>
       </details>
     </div>
   </section>
@@ -324,7 +334,8 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
       </svg>
       <h2 id="final-h">{finalH}</h2>
       <p>{finalP}</p>
-      <div class="cta"><a class="store-soon" href="#notify"><span><span class="mark" aria-hidden="true"></span>{storeSoon}</span></a><a class="quiet" href={`#${installId}`}><img class="tux" src="/img/brands/tux.svg" alt="" width="22" height="26" />{linuxFree}</a></div>
+      <div class="cta" data-offers="final">{sold.map(([os, to]) => <a class="offer" data-os={os} href={to}>{st.get[os]}</a>)}{waits.length > 0 && <a class="offer" data-os={waits.join(" ")} href="#notify">{tellMe}</a>}<a class="offer" data-os="linux" href={`#${installId}`}><img class="tux" src="/img/brands/tux.svg" alt="" width="22" height="26" />{linuxFree}</a></div><!--offers-->
+      <script src="/system.js" is:inline></script>
     </div>
   </section>
 </Page>

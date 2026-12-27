@@ -12,8 +12,8 @@ import { landing } from "../src/lib/landing.mjs";
 const page = (lang) => readFile(join(dist, lang, "index.html"), "utf8").then(unwrapped);
 const hero = async (lang) => (await page(lang)).match(/<section class="hero"[\s\S]*?<\/section>/)?.[0] ?? "";
 const PROMISE = {
-  fr: ["Vos rendez-vous clients ont leur compte rendu.", "Rien ne quitte votre ordinateur."],
-  en: ["Every client call gets its minutes.", "Nothing leaves your computer."],
+  fr: ["Vos rendez-vous clients ont leur compte rendu.", "Vos réunions restent sur votre ordinateur, sauf si vous en décidez autrement."],
+  en: ["Every client call gets its minutes.", "Your meetings stay on your computer unless you decide otherwise."],
 };
 
 for (const lang of ["fr", "en"]) {
@@ -24,15 +24,15 @@ for (const lang of ["fr", "en"]) {
 
   test(`/${lang}/: the price is PDR-0009's, 69 € once after a free trial, 69 $ in English (#1311); no Store badge before its listing; Linux free`, async () => {
     const html = await hero(lang);
-    const [line, store, linux, mac] = landing.buy[lang];
+    const [line, tell, linux] = landing.buy[lang];
     assert.equal(line, lang === "fr" ? "Essai gratuit, puis 69\u202f€ une fois." : "Free trial, then $69 once.");
     assert.ok(html.includes(`<p class="buy-line">${line}</p>`));
-    // B7 (the audit, bonus 1): the release's form in the hero, its button the Store's words and mark.
-    assert.match(html, new RegExp(`<form class="notify hero-notify" method="post" action="/notify">[\\s\\S]*<button type="submit"><span class="mark" aria-hidden="true"></span>${store}</button>`));
+    // B7 (the audit, bonus 1): the release's form in the hero, its button's words the last call's too.
+    assert.match(html, new RegExp(`<form class="notify hero-notify" data-os="windows mac" method="post" action="/notify">[\\s\\S]*<button type="submit">${tell}</button>`));
     assert.doesNotMatch(html, /ms-store|get\.microsoft\.com/, "a Store badge before the listing exists");
-    assert.match(html, new RegExp(`<a class="quiet" href="#[a-z]+"><img class="tux" src="/img/brands/tux\\.svg"[^>]*>${linux}</a>`));
-    assert.ok(html.includes(mac));
-    for (const [, target] of html.matchAll(/<a class="(?:store-soon|quiet)" href="#([a-z]+)"/g)) {
+    assert.match(html, new RegExp(`<a class="offer" data-os="linux" href="#[a-z]+"><img class="tux" src="/img/brands/tux\\.svg"[^>]*>${linux}</a>`));
+    assert.ok(html.includes(landing.stores[lang].soon.both));
+    for (const [, target] of html.matchAll(/<a class="offer"[^>]* href="#([a-z]+)"/g)) {
       assert.match(await page(lang), new RegExp(`<(?:section|form)[^>]* id="${target}"`), `#${target} is no section, nor the release's form`);
     }
   });

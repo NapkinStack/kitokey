@@ -80,20 +80,19 @@ test("« Toujours sur votre ordinateur » follows the lock, in its tile", async 
   }
 });
 
-test("the Store's line bears the Windows mark (the coordinator, 2026-11-28: the Store's bag comes with its badge), the Mac's the Apple's", async () => {
+test("the line of what is to come bears the Windows and the Apple's marks (the coordinator, 2026-11-28); no button bears one: the offer to be told is both systems' (D292)", async () => {
   for (const lang of ["fr", "en"]) {
     const html = await page(lang);
-    const store = html.match(/<a class="store-soon"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
-    assert.match(store, /<span class="mark" aria-hidden="true"><\/span>/, `/${lang}/: the Windows mark`);
-    assert.doesNotMatch(store, /<img/, `/${lang}/: the mark in its own colours`);
-    const mac = html.match(/<p class="cta-note">[\s\S]*?<\/p>/)?.[0] ?? "";
-    assert.match(mac, /<img[^>]*src="\/img\/brands\/apple-logo-(black|white)\.svg"[^>]*alt=""/, `/${lang}/: the Mac's mark`);
+    const line = html.match(/<p class="cta-note">[\s\S]*?<\/p>/)?.[0] ?? "";
+    assert.match(line, /<span class="mark win" aria-hidden="true"><\/span>/, `/${lang}/: the Windows mark`);
+    assert.match(line, /<img[^>]*src="\/img\/brands\/apple-logo-(black|white)\.svg"[^>]*alt=""/, `/${lang}/: the Mac's mark`);
+    for (const [offer] of html.matchAll(/<(?:a class="offer" data-os="windows mac"|button type="submit")[\s\S]*?<\/(?:a|button)>/g)) assert.doesNotMatch(offer, /class="mark/, `/${lang}/: ${offer}`);
   }
 });
 
-test("the Windows mark is the button's one colour, its owner's file as a mask, no plate, as tall as the capitals", async () => {
+test("the Windows mark is the line's one colour, its owner's file as a mask, no plate, as tall as the capitals", async () => {
   const css = await readFile(join(root, "src", "styles", "hero.css"), "utf8");
-  const rule = css.match(/\.store-soon \.mark \{[^}]*\}/)?.[0] ?? "";
+  const rule = css.match(/\.cta-note \.mark\.win \{[^}]*\}/)?.[0] ?? "";
   assert.match(rule, /background: currentColor/);
   assert.match(rule, /(?<!-webkit-)mask: url\(\/img\/brands\/windows-logo-2021\.svg\)/);
   assert.match(rule, /-webkit-mask: url\(\/img\/brands\/windows-logo-2021\.svg\)/);

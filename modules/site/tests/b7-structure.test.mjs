@@ -96,7 +96,7 @@ for (const lang of ["fr", "en"]) {
     const proof = between(page, '<p class="proofs"', "</p>");
     assert.ok(proof, "no proof line");
     assert.doesNotMatch(proof, /<img/);
-    for (const said of lang === "fr" ? ["Code source public (GPL v3)", "Aucun serveur Kitokey", "8 langues", "Zoom, Meet, Teams"] : ["Public source code (GPL v3)", "No Kitokey server", "8 languages", "Zoom, Meet, Teams"]) {
+    for (const said of lang === "fr" ? ["Code source public (GPL v3)", "Aucun compte à créer", "8 langues", "Zoom, Meet, Teams"] : ["Public source code (GPL v3)", "No account to create", "8 languages", "Zoom, Meet, Teams"]) {
       assert.ok(text(proof).includes(said), said);
     }
   });

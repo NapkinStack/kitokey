@@ -21,20 +21,28 @@ const raw = {
   // Site v7, the hero (validated by the decider on 2026-11-26): PDR-0009's promise, the price, the Store's
   // button, and a drawn scene of the call, the bar and the minutes. French first.
   hero: {
-    fr: ["Vos rendez-vous clients ont leur compte rendu.", "Rien ne quitte votre ordinateur.", "Kitokey enregistre l’appel, le transcrit et en écrit le compte rendu, sur votre ordinateur. Il marche avec Zoom, Meet, Teams ou tout autre logiciel d’appel."],
-    en: ["Every client call gets its minutes.", "Nothing leaves your computer.", "Kitokey records the call, transcribes it and writes its minutes, on your computer. It works with Zoom, Meet, Teams or any other calling app."],
+    fr: ["Vos rendez-vous clients ont leur compte rendu.", "Vos réunions restent sur votre ordinateur, sauf si vous en décidez autrement.", "Kitokey enregistre l’appel, le transcrit et en écrit le compte rendu, sur votre ordinateur. Il marche avec Zoom, Meet, Teams ou tout autre logiciel d’appel."],
+    en: ["Every client call gets its minutes.", "Your meetings stay on your computer unless you decide otherwise.", "Kitokey records the call, transcribes it and writes its minutes, on your computer. It works with Zoom, Meet, Teams or any other calling app."],
     keeps: "PDR-0009, the promise; docs/store/listing.md: the minutes written on the computer, any calling app, no bot in the call (D103)",
   },
   // B7 (the audit, bonus 2): what can be checked, said in words, no third party's logo; each its source in keeps.
   proofs: {
-    fr: ["Code source public (GPL v3)", "Aucun serveur Kitokey", "8 langues", "Zoom, Meet, Teams et les autres"],
-    en: ["Public source code (GPL v3)", "No Kitokey server", "8 languages", "Zoom, Meet, Teams and the rest"],
-    keeps: "LICENSE (GPL-3.0); PDR-0001 and PDR-0003, no server and no account; the app's « Langue parlée », eight spoken languages offered for a meeting (Windows and Linux; on a Mac, SpeechAnalyzer's French and English); modules/capture, the computer's sound, any calling app (D103)",
+    fr: ["Code source public (GPL v3)", "Aucun compte à créer", "8 langues", "Zoom, Meet, Teams et les autres"],
+    en: ["Public source code (GPL v3)", "No account to create", "8 languages", "Zoom, Meet, Teams and the rest"],
+    keeps: "LICENSE (GPL-3.0); PDR-0001 and PDR-0003, no account; the app's « Langue parlée », eight spoken languages offered for a meeting (Windows and Linux; on a Mac, SpeechAnalyzer's French and English); modules/capture, the computer's sound, any calling app (D103)",
   },
   buy: {
-    fr: ["Essai gratuit, puis 69\u202f€ une fois.", "Me prévenir de la sortie", "Linux, gratuit", "Bientôt sur Mac, au même prix."],
-    en: ["Free trial, then $69 once.", "Tell me when it’s out", "Linux, free", "Coming to the Mac, at the same price."],
-    keeps: "PDR-0009, 69 € once on macOS and Windows after a free trial, 69 $ where the price is said in English (amended in #1311), the Store's button once its listing exists (until then « Me prévenir de la sortie », leading to the release's form, ADR-0021; no badge); PDR-0001, free on Linux",
+    fr: ["Essai gratuit, puis 69\u202f€ une fois.", "Me prévenir de la sortie", "Linux, gratuit"],
+    en: ["Free trial, then $69 once.", "Tell me when it’s out", "Linux, free"],
+    keeps: "PDR-0009, 69 € once on macOS and Windows after a free trial, 69 $ where the price is said in English (amended in #1311), « Me prévenir de la sortie » until a store sells it, leading to the release's form (ADR-0021); PDR-0001, free on Linux",
+  },
+  // D292: each store's button and, until its address is set (site.config.mjs, `stores`), the line that says it is to come.
+  stores: {
+    fr: { get: { windows: "Télécharger dans le Microsoft Store", mac: "Télécharger dans le Mac App Store" },
+      soon: { windows: "Bientôt sous Windows, au même prix.", mac: "Bientôt sur Mac, au même prix.", both: "Bientôt sous Windows et sur Mac, au même prix." } },
+    en: { get: { windows: "Download from the Microsoft Store", mac: "Download on the Mac App Store" },
+      soon: { windows: "Coming to Windows, at the same price.", mac: "Coming to the Mac, at the same price.", both: "Coming to Windows and the Mac, at the same price." } },
+    keeps: "site.config.mjs, `stores`: a button only to a store's page that is set, the line only for a system without one (tests/stores.test.mjs); PDR-0009, one price on both",
   },
   assure: {
     fr: ["Sans compte.", "Sans abonnement.", "Aucun robot dans l’appel."],
@@ -114,27 +122,27 @@ const raw = {
     keeps: "a drawn scene, made-up meeting: modules/capture records the microphone and the call's sound apart, no bot (D103); the bar's lock makes a meeting confidential, never given to an online service (D110, D118, D119); each line timed, each side named (#1205); the minutes written after the recording, on the computer (#1276), highlights and dated actions (minutes/v5); the dates mentioned to Google Calendar or an .ics file (the shell's « Dates mentionnées »); the minutes sent to Slack or Discord, a confidential meeting's asked first (D110, the shell's « Envoyer… »)",
   },
   // Site v7, what stays and what leaves, who it is for, and what is ready after the call. Each claim with what
-  // holds it in « keeps »; « Bientôt » on what main does not hold yet. French first.
+  // holds it in « keeps »; nothing main does not hold (D291). French first.
   sovereign: {
     fr: {
-      kicker: "Confidentialité", h: "Privé dès la conception.", stay: "Vous restez souverain.", lead: "Pas de serveur Kitokey, pas de compte. Ce qui reste sur votre ordinateur, et ce qui n’en sort que si vous le décidez. Aucune de vos réunions ne passe par nous, ce qui simplifie vos obligations RGPD.",
+      kicker: "Confidentialité", h: "Privé dès la conception.", stay: "Vous restez souverain.", lead: "Pas de compte. Ce qui reste de vos réunions sur votre ordinateur, et ce qui n’en sort que si vous le décidez. Aucune de vos réunions ne passe par nous, ce qui simplifie vos obligations RGPD.",
       here: ["Toujours sur votre ordinateur", "Dans le dossier de votre choix.", "Sur votre ordinateur"],
       stays: [["mic", "L’audio de l’appel", "Votre micro et le son de l’appel, en deux pistes."], ["file", "La transcription", "Écrite par un moteur d’écoute installé chez vous."], ["sparkles", "Le compte rendu", "Rédigé sur cet ordinateur, par défaut."]],
       leaves: ["Seulement si vous le choisissez", "Rien de ceci n’est activé au départ.", "Désactivé"],
       chosen: [["file", "Un service en ligne, si vous le choisissez", "Avec votre clé, pour aller plus vite. Il reçoit le texte pour rédiger, ou le son pour transcrire, selon ce que vous lui confiez."], ["share", "Un compte rendu que vous envoyez", "Vers Slack ou Discord, d’un geste, quand vous le décidez."]],
-      proof: [["lock", "Confidentielle en un geste"], ["download", "Moteurs téléchargés une fois"], ["code", "Vérifiable, code ouvert"], ["eyeoff", "Zéro traceur"]],
+      proof: [["lock", "Confidentielle en un geste"], ["download", "Moteurs téléchargés une fois"], ["code", "Vérifiable, code ouvert"], ["eyeoff", "Vos réunions jamais lues par nous"]],
       shot: "La page d’une réunion dans Kitokey : « Atelier Lumen, cadrage du projet », mar. 17 nov., son compte rendu et ses actions datées.",
     },
     en: {
-      kicker: "Privacy", h: "Private by design.", stay: "You stay in control.", lead: "No Kitokey server, no account. What stays on your computer, and what leaves it only if you decide so. None of your meetings goes through us, which keeps your GDPR obligations simpler.",
+      kicker: "Privacy", h: "Private by design.", stay: "You stay in control.", lead: "No account. What stays on your computer from your meetings, and what leaves it only if you decide so. None of your meetings goes through us, which keeps your GDPR obligations simpler.",
       here: ["Always on your computer", "In the folder you choose.", "On your computer"],
       stays: [["mic", "The call’s audio", "Your microphone and the call’s sound, in two tracks."], ["file", "The transcript", "Written by a listening engine installed on your computer."], ["sparkles", "The minutes", "Written on this computer, by default."]],
       leaves: ["Only if you choose", "None of this is on at first.", "Off"],
       chosen: [["file", "An online service, if you choose one", "With your key, to go faster. It receives the text to write, or the sound to transcribe, as you entrust it."], ["share", "Minutes you send", "To Slack or Discord, in one gesture, when you decide."]],
-      proof: [["lock", "Confidential in one click"], ["download", "Engines downloaded once"], ["code", "Verifiable, open source"], ["eyeoff", "Zero trackers"]],
+      proof: [["lock", "Confidential in one click"], ["download", "Engines downloaded once"], ["code", "Verifiable, open source"], ["eyeoff", "Your meetings never read by us"]],
       shot: "A meeting’s page in Kitokey: “Atelier Lumen, project kick-off”, Tue 17 Nov, its minutes and their dated actions.",
     },
-    keeps: "PDR-0001 and PDR-0003, no server and no account, no telemetry; session-audio, two tracks (modules/capture); the transcription engine (D40) and the summary's « Auto », on this computer by default (D122); D96 and D110, an online service only with the user's key and choice; D116, a send on a gesture; D60 and D118, a confidential meeting never online; registry/models.json, the engines downloaded once; LICENSE, GPL v3; _headers, no third-party request on the site, and no telemetry in the app (PDR-0001, PDR-0003): « Zéro traceur »; D119, a meeting made confidential by its one switch: « en un geste ». The capture: the app's own page, shot by a run of modules/shell's end-to-end tests on the hero's made-up « Atelier Lumen », in each theme (B7.1b)",
+    keeps: "PDR-0001 and PDR-0003, no account, no meeting through us; session-audio, two tracks (modules/capture); the transcription engine (D40) and the summary's « Auto », on this computer by default (D122); D96 and D110, an online service only with the user's key and choice; D116, a send on a gesture; D60 and D118, a confidential meeting never online; registry/models.json, the engines downloaded once; LICENSE, GPL v3; docs/privacy.md, a meeting goes only to a service or a channel the person set up, never to us: « Vos réunions jamais lues par nous » (D290); D119, a meeting made confidential by its one switch: « en un geste ». The capture: the app's own page, shot by a run of modules/shell's end-to-end tests on the hero's made-up « Atelier Lumen », in each theme (B7.1b)",
   },
   who: {
     fr: {
@@ -153,46 +161,46 @@ const raw = {
   },
   ready: {
     fr: {
-      kicker: "Fonctionnalités", h: "Votre assistant de réunion, au quotidien.", lead: "Le compte rendu ne reste pas dans un tiroir : il part où vous travaillez.", soon: "Bientôt",
-      feats: [["share", "Partager d’un geste", "Vers Slack, Discord ou un webhook, quand vous le décidez : rien ne part jamais tout seul.", false],
-        ["calendar", "Les dates dans votre agenda", "Les échéances dites pendant l’appel vont dans Google Agenda ou dans un fichier .ics.", false],
-        ["headphones", "Réécouter un passage", "Un chiffre à vérifier ? Cliquez la phrase et vous entendez ce moment précis de l’appel.", false],
-        ["folder", "Un fichier dans votre dossier", "Un dossier choisi dans les Réglages reçoit chaque compte rendu en Markdown, sauf les confidentiels.", false],
-        ["history", "Les versions gardées", "Refaites un compte rendu sans perdre le précédent, et revenez-y si vous le préférez.", false],
-        ["file", "Exporter en PDF", "Un PDF accessible, prêt à joindre au dossier du client, depuis le bouton Partager.", true],
-        ["search", "Chercher dans ce qui a été dit", "Un seul mot suffit pour retrouver la réunion et le passage où il a été prononcé.", true],
-        ["format", "Personnaliser le format de vos comptes rendus", "Choisissez les rubriques de vos comptes rendus, et gardez un format par type de rendez-vous.", true]],
+      kicker: "Fonctionnalités", h: "Votre assistant de réunion, au quotidien.", lead: "Le compte rendu ne reste pas dans un tiroir : il part où vous travaillez.",
+      feats: [["share", "Partager d’un geste", "Vers Slack, Discord ou un webhook, quand vous le décidez : un compte rendu ne part jamais tout seul."],
+        ["calendar", "Les dates dans votre agenda", "Les échéances dites pendant l’appel vont dans Google Agenda ou dans un fichier .ics."],
+        ["headphones", "Réécouter un passage", "Un chiffre à vérifier ? Cliquez la phrase et vous entendez ce moment précis de l’appel."],
+        ["folder", "Un fichier dans votre dossier", "Un dossier choisi dans les Réglages reçoit chaque compte rendu en Markdown, sauf les confidentiels."],
+        ["voices", "Qui a dit quoi", "Kitokey distingue les voix de l’appel, « Voix 1 », « Voix 2 », et vous donnez un nom à chacune."],
+        ["file", "Exporter en PDF", "Un PDF accessible, prêt à joindre au dossier du client, depuis le bouton Partager."],
+        ["search", "Chercher dans ce qui a été dit", "Un seul mot suffit pour retrouver la réunion et le passage où il a été prononcé."],
+        ["format", "Personnaliser le format de vos comptes rendus", "Six formats prêts à l’emploi, ou le vôtre, rubrique par rubrique. Vous choisissez à chaque fois."]],
     },
     en: {
-      kicker: "Features", h: "Your everyday meeting assistant.", lead: "The minutes don’t sit in a drawer: they go where you work.", soon: "Soon",
-      feats: [["share", "Share in one gesture", "To Slack, Discord or a webhook, when you decide: nothing ever leaves on its own.", false],
-        ["calendar", "Dates in your calendar", "Deadlines said during the call go to Google Calendar or into an .ics file you keep.", false],
-        ["headphones", "Hear a passage again", "A figure to check? Click the line and you hear that very moment of the call again.", false],
-        ["folder", "A file in your folder", "With a folder chosen in Settings, each summary is saved there in Markdown, except confidential ones.", false],
-        ["history", "Versions kept", "Redo a summary without losing the previous one, and go back to it if you prefer it.", false],
-        ["file", "Export to PDF", "An accessible PDF, ready to attach to the client’s file, right from the Share button.", true],
-        ["search", "Search what was said", "A single word finds the meeting again, and the very passage where it was said aloud.", true],
-        ["format", "Customize your minutes’ format", "Pick the sections of your minutes, and keep one format for each kind of meeting you hold.", true]],
+      kicker: "Features", h: "Your everyday meeting assistant.", lead: "The minutes don’t sit in a drawer: they go where you work.",
+      feats: [["share", "Share in one gesture", "To Slack, Discord or a webhook, when you decide: a summary never leaves on its own."],
+        ["calendar", "Dates in your calendar", "Deadlines said during the call go to Google Calendar or into an .ics file you keep."],
+        ["headphones", "Hear a passage again", "A figure to check? Click the line and you hear that very moment of the call again."],
+        ["folder", "A file in your folder", "With a folder chosen in Settings, each summary is saved there in Markdown, except confidential ones."],
+        ["voices", "Who said what", "Kitokey tells the call’s voices apart, “Voice 1”, “Voice 2”, and you give each one a name."],
+        ["file", "Export to PDF", "An accessible PDF, ready to attach to the client’s file, right from the Share button."],
+        ["search", "Search what was said", "A single word finds the meeting again, and the very passage where it was said aloud."],
+        ["format", "Customize your minutes’ format", "Six formats ready to use, or your own, section by section. You choose each time minutes are written."]],
     },
-    keeps: "on main: D116 the send, D113 the dates and .ics (RFC 5545), D26 a line played, D109 every summary written to a folder in Markdown, never a confidential meeting's (D60, e2e CF), D113 the previous version kept; « Bientôt », cycle 12 and not on main yet: D121 the PDF from the window (the program is D108's, merged), D127 the search, D129 and D130 the formats. Importing a file is not planned: not said",
+    keeps: "on main: D116 the send, D113 the dates and .ics (RFC 5545), D26 a line played, D109 every summary written to a folder in Markdown, never a confidential meeting's (D60, e2e CF), D200 and D255, the voices of the call told apart and named; D121 the PDF from the window, D127 the search, D129 and D130 the formats, six given and the person's own, one to six sections, chosen at each writing (modules/shell, formats.rs). Importing a file is not planned: not said",
   },
   price: {
     fr: {
-      kicker: "Tarifs", h: "Essayez avant de payer.", soon: "Bientôt",
+      kicker: "Tarifs", h: "Essayez avant de payer.",
       // B7.3 (the audit, point 6): « no subscription » on the price's line, the band of what both include gone.
-      main: ["Windows et macOS", "69\u202f€", "une fois, sans abonnement", "Les mises à jour de la version 1 comprises.", "L’essai gratuit", [["14 jours", "d’essai au moins"], ["10 réunions", "au moins"], ["Sans compte", "rien à créer"]],
-        "Après l’essai, vos réunions restent lisibles. Sur macOS bientôt, au même prix.", "Bientôt dans le Microsoft Store"],
-      linux: ["Linux", "Gratuit", "Le même Kitokey, sans essai ni paiement.", "Les distributions", [["Fedora", "depuis un dépôt"], ["Ubuntu", "depuis le code source"], ["Debian", "depuis le code source"]],
+      main: ["Windows et macOS", "69\u202f€", "une fois, sans abonnement", "Les mises à jour de la version 1 comprises.", "L’essai gratuit", [["14 jours et 10 réunions", "sous Windows, au plus long des deux"], ["14 jours", "sur Mac"], ["Sans compte", "rien à créer"]],
+        "Après l’essai, vos réunions restent lisibles."],
+      linux: ["Linux", "Gratuit", "Le même Kitokey, sans essai ni paiement.", "Les distributions", [["Fedora", "depuis un dépôt"], ["Ubuntu", "depuis un dépôt"], ["Debian", "depuis le code source"]],
         "Son code source est public, sous GPL v3.", "Installer sur Linux"],
     },
     en: {
-      kicker: "Pricing", h: "Try before you pay.", soon: "Soon",
-      main: ["Windows and macOS", "$69", "once, no subscription", "Updates of version 1 included.", "The free trial", [["14 days", "of trial at least"], ["10 meetings", "at least"], ["No account", "nothing to create"]],
-        "After the trial, your meetings stay readable. On macOS soon, at the same price.", "Coming soon to the Microsoft Store"],
-      linux: ["Linux", "Free", "The same Kitokey, with no trial and no payment.", "The distributions", [["Fedora", "from a repository"], ["Ubuntu", "from the source code"], ["Debian", "from the source code"]],
+      kicker: "Pricing", h: "Try before you pay.",
+      main: ["Windows and macOS", "$69", "once, no subscription", "Updates of version 1 included.", "The free trial", [["14 days and 10 meetings", "on Windows, whichever lasts longer"], ["14 days", "on a Mac"], ["No account", "nothing to create"]],
+        "After the trial, your meetings stay readable."],
+      linux: ["Linux", "Free", "The same Kitokey, with no trial and no payment.", "The distributions", [["Fedora", "from a repository"], ["Ubuntu", "from a repository"], ["Debian", "from the source code"]],
         "Its source code is public, under GPL v3.", "Install on Linux"],
     },
-    keeps: "PDR-0009, 69 € once on Windows and macOS after a free trial, 69 $ where the price is said in English (amended in #1311), the same price on the Mac, the Store's button once its listing exists; PDR-0001 and PDR-0005, a trial of at least 14 days and 10 meetings, no account, minor versions included, the meetings readable after it; PDR-0001, free on Linux; README.md, Fedora from Copr, Ubuntu 24.04 and Debian 13 built from the source; LICENSE, GPL v3",
+    keeps: "PDR-0009, 69 € once on Windows and macOS after a free trial, 69 $ where the price is said in English (amended in #1311), the same price on the Mac; PDR-0005, the trial on Windows, 14 days and 10 meetings, whichever comes last (modules/shell, trial.rs); PDR-0010, on a Mac 14 days (licence.rs); no account, minor versions included, the meetings readable after it; PDR-0001, free on Linux; README.md, Fedora from Copr, Ubuntu 24.04 from its PPA, Debian 13 built from the source; LICENSE, GPL v3",
   },
   need: {
     fr: ["Configuration requise : un ordinateur récent avec 8 Go de mémoire.", "Voir le détail"],
@@ -201,28 +209,28 @@ const raw = {
   },
   faq: {
     fr: ["Questions", "Ce qu’on nous demande avant d’essayer.", [
-      ["Mon client voit-il quelque chose\u202f?", ["Non. Aucun robot ne rejoint l’appel et rien ne s’affiche chez lui. Kitokey enregistre le son de votre ordinateur, votre micro d’un côté, l’appel de l’autre.", "C’est à vous d’annoncer l’enregistrement et d’obtenir son accord. Kitokey vous le rappelle à chaque début d’appel."]],
-      ["Est-ce compatible avec mon secret professionnel\u202f?", ["Voici ce que fait Kitokey, pour que vous en jugiez. L’audio, la transcription et le compte rendu sont écrits sur votre ordinateur, dans un dossier que vous choisissez. Kitokey n’a pas de serveur et ne demande pas de compte. Un moteur en ligne n’est utilisé que si vous le choisissez, et jamais pour une réunion confidentielle.", "Ce que votre profession exige, votre ordre ou votre barreau est seul à le dire. Kitokey ne remplace pas leur avis."]],
+      ["Mon client voit-il quelque chose\u202f?", ["Non. Aucun robot ne rejoint l’appel et rien ne s’affiche chez lui. Kitokey enregistre le son de votre ordinateur, votre micro d’un côté, l’appel de l’autre.", "C’est à vous d’annoncer l’enregistrement et d’obtenir son accord. Kitokey vous le rappelle à chaque début d’enregistrement."]],
+      ["Est-ce compatible avec mon secret professionnel\u202f?", ["Voici ce que fait Kitokey, pour que vous en jugiez. L’audio, la transcription et le compte rendu sont écrits sur votre ordinateur, dans un dossier que vous choisissez. Aucune réunion ne passe par nous, et aucun compte n’est demandé. Un moteur en ligne n’est utilisé que si vous le choisissez, et jamais pour une réunion confidentielle.", "Ce que votre profession exige, votre ordre ou votre barreau est seul à le dire. Kitokey ne remplace pas leur avis."]],
       ["Où sont mes réunions, et comment les supprimer\u202f?", ["Dans un dossier que vous choisissez, sur votre ordinateur\u00a0: l’audio, la transcription et le compte rendu de chaque réunion. Supprimer une réunion la place dans la corbeille de votre ordinateur, d’où vous pouvez la restaurer."]],
       ["Faut-il installer quelque chose dans Zoom, Meet ou Teams\u202f?", ["Non. Kitokey écoute le son de l’ordinateur, il marche donc avec tout logiciel d’appel, et avec un appel téléphonique passé depuis l’ordinateur."]],
-      ["Kitokey reconnaît-il chaque participant\u202f?", ["Il sépare deux côtés\u00a0: votre micro (Vous) et le son de l’appel (Les autres). Vous nommez chacun, par exemple «\u00a0Sarah\u00a0» et «\u00a0Camille, Hugo et Léa\u00a0», et ces noms passent dans le compte rendu. Il ne distingue pas encore les voix des autres participants entre elles."]],
-      ["Le compte rendu peut-il se tromper\u202f?", ["Oui. Il est écrit par une IA, et Kitokey le rappelle en tête de chaque compte rendu. Relisez-le avant de le remettre. La transcription se corrige ligne par ligne, et chaque phrase se réécoute."]],
+      ["Kitokey reconnaît-il chaque participant\u202f?", ["Il sépare votre micro (Vous) du son de l’appel (Les autres). Après l’appel, il vous demande combien de personnes vous parlaient, puis distingue leurs voix\u00a0: «\u00a0Voix 1\u00a0», «\u00a0Voix 2\u00a0».", "Vous donnez un nom à chacune. Quand un nom est dit pendant l’appel, Kitokey peut vous le proposer, avec la phrase où il l’a trouvé."]],
+      ["Le compte rendu peut-il se tromper\u202f?", ["Oui. Il est écrit par une IA, et Kitokey le rappelle en tête de chaque compte rendu. Relisez-le avant de le remettre. La transcription se corrige ligne par ligne, et chaque phrase se réécoute. Vous pouvez aussi refaire un compte rendu\u00a0: le précédent est gardé."]],
       ["Combien de temps faut-il pour le compte rendu\u202f?", ["Cela dépend de votre ordinateur et de la durée de l’appel, puisque le travail se fait chez vous et pas sur un serveur. Comptez quelques minutes plutôt que quelques secondes. Il démarre tout seul à la fin de l’appel, dès qu’un moteur de rédaction est prêt."]],
-      ["Que se passe-t-il à la fin de l’essai\u202f?", ["L’essai dure au moins 14 jours et 10 réunions. Ensuite, Kitokey vous propose d’acheter avant tout nouvel enregistrement. Les réunions déjà faites restent à vous\u00a0: vous les lisez et les réécoutez, que vous achetiez ou non."]],
+      ["Que se passe-t-il à la fin de l’essai\u202f?", ["Sous Windows, l’essai dure 14 jours et 10 réunions, au plus long des deux. Sur Mac, il dure 14 jours. Ensuite, Kitokey vous propose d’acheter avant tout nouvel enregistrement. Les réunions déjà faites restent à vous\u00a0: vous les lisez et les réécoutez, que vous achetiez ou non."]],
       ["Quelles langues sont transcrites\u202f?", ["Kitokey détecte la langue parlée, ou vous la choisissez pour une réunion parmi huit\u00a0: le français, l’anglais, l’allemand, l’espagnol, l’italien, le portugais, le néerlandais et l’arabe."]],
       ["Quel ordinateur faut-il\u202f?", ["Un ordinateur récent avec 8 Go de mémoire, ou n’importe lequel si vous choisissez un service en ligne : <a href=\"#besoins\">la configuration requise</a> donne le détail."]]]],
     en: ["Questions", "What people ask us before they try.", [
-      ["Does my client see anything?", ["No. No bot joins the call and nothing shows on their side. Kitokey records your computer’s sound, your microphone on one side, the call on the other.", "It is up to you to tell them you are recording and to get their agreement. Kitokey reminds you as each call starts."]],
-      ["Does it fit my professional secrecy?", ["Here is what Kitokey does, so that you can judge. The audio, the transcript and the minutes are written on your computer, in a folder you choose. Kitokey has no server and asks for no account. An online engine is used only if you choose one, and never for a confidential meeting.", "What your profession requires, only your order or your bar can say. Kitokey does not replace their advice."]],
+      ["Does my client see anything?", ["No. No bot joins the call and nothing shows on their side. Kitokey records your computer’s sound, your microphone on one side, the call on the other.", "It is up to you to tell them you are recording and to get their agreement. Kitokey reminds you each time a recording starts."]],
+      ["Does it fit my professional secrecy?", ["Here is what Kitokey does, so that you can judge. The audio, the transcript and the minutes are written on your computer, in a folder you choose. None of your meetings goes through us, and no account is asked for. An online engine is used only if you choose one, and never for a confidential meeting.", "What your profession requires, only your order or your bar can say. Kitokey does not replace their advice."]],
       ["Where are my meetings, and how do I delete them?", ["In a folder you choose, on your computer: the audio, the transcript and the minutes of each meeting. Deleting a meeting moves it to your computer’s trash, from where you can restore it."]],
       ["Do I need to install anything in Zoom, Meet or Teams?", ["No. Kitokey listens to the computer’s sound, so it works with any calling app, and with a phone call made from the computer."]],
-      ["Does Kitokey recognise each participant?", ["It separates two sides: your microphone (You) and the call’s sound (Others). You name each, for instance “Sarah” and “Camille, Hugo and Léa”, and these names go into the minutes. It does not yet tell the other participants’ voices apart."]],
-      ["Can the minutes be wrong?", ["Yes. They are written by an AI, and Kitokey says so at the top of each one. Read them over before you hand them over. The transcript can be corrected line by line, and each line played again."]],
+      ["Does Kitokey recognise each participant?", ["It separates your microphone (You) from the call’s sound (Others). After the call, it asks how many people were talking to you, then tells their voices apart: “Voice 1”, “Voice 2”.", "You give each one a name. When a name is said during the call, Kitokey can suggest it, with the sentence it found it in."]],
+      ["Can the minutes be wrong?", ["Yes. They are written by an AI, and Kitokey says so at the top of each one. Read them over before you hand them over. The transcript can be corrected line by line, and each line played again. You can also have the minutes written again: the previous ones are kept."]],
       ["How long do the minutes take?", ["It depends on your computer and the length of the call, since the work is done on your computer and not on a server. Count a few minutes rather than a few seconds. They start on their own when the call ends, as soon as a writing engine is ready."]],
-      ["What happens when the trial ends?", ["The trial lasts at least 14 days and 10 meetings. Then Kitokey offers to buy before any new recording. The meetings already made stay yours: you read them and play them again, whether you buy or not."]],
+      ["What happens when the trial ends?", ["On Windows, the trial lasts 14 days and 10 meetings, whichever lasts longer. On a Mac, it lasts 14 days. Then Kitokey offers to buy before any new recording. The meetings already made stay yours: you read them and play them again, whether you buy or not."]],
       ["Which languages are transcribed?", ["Kitokey detects the language spoken, or you choose it for a meeting among eight: French, English, German, Spanish, Italian, Portuguese, Dutch and Arabic."]],
       ["What computer do I need?", ["A recent computer with 8 GB of memory, or any computer if you choose an online service: <a href=\"#needs\">the requirements</a> give the details."]]]],
-    keeps: "capture: the computer's sound, two sides, no bot (D103); the reminder (settings.rs reminder = true); PDR-0001 and PDR-0003, no server, no account; D60 and D118, a confidential meeting never online; the trash (D113); the sides named (#1205); minutes/v5's AI line; the transcript corrected (ADR-0014) and a line played (D26); the minutes started after a recording (#1276); PDR-0005, the trial and the meetings kept readable; spoken.rs, the eight languages offered; README.md, « What a computer needs », for the last",
+    keeps: "capture: the computer's sound, two sides, no bot (D103); the reminder (settings.rs reminder = true); PDR-0001 and PDR-0003, no account and no meeting through us; D60 and D118, a confidential meeting never online; the trash (D113); the voices told apart after the number of people is given, a name proposed with its sentence (D200, D255); minutes/v5's AI line; the previous minutes kept (D113); the transcript corrected (ADR-0014) and a line played (D26); the minutes started after a recording (#1276); PDR-0005 and PDR-0010, each system's trial, and the meetings kept readable; spoken.rs, the eight languages offered; README.md, « What a computer needs », for the last",
   },
   final: {
     fr: ["Essayez-le sur votre prochain rendez-vous client.", "Installez-le avant l’appel, cliquez sur Enregistrer, et lisez le compte rendu quand vous raccrochez. Essai gratuit, puis 69\u00a0€ une fois."],
@@ -230,14 +238,20 @@ const raw = {
     keeps: "the app's record button; PDR-0009, the price after a free trial",
   },
   install: {
-    en: ["Install", "Install Kitokey.", "Pick your system, open a terminal and paste the commands.", "Copy", "System", "Copied", "Select and copy", "Copy the commands"],
-    fr: ["Installer", "Installez Kitokey.", "Choisissez votre système, ouvrez un terminal et collez les commandes.", "Copier", "Système", "Copié", "Sélectionnez et copiez", "Copier les commandes"],
+    en: ["Install", "Install Kitokey on Linux.", "Pick your distribution, open a terminal and paste the commands.", "Copy", "Distribution", "Copied", "Select and copy", "Copy the commands"],
+    fr: ["Installer", "Installez Kitokey sur Linux.", "Choisissez votre distribution, ouvrez un terminal et collez les commandes.", "Copier", "Distribution", "Copié", "Sélectionnez et copiez", "Copier les commandes"],
     keeps: "README.md, « Install it », the commands below",
   },
   channelNotes: {
     en: { fedora: "Package published on Copr, the <a href=\"https://fedoraproject.org/\">Fedora® Project</a>’s build service." },
     fr: { fedora: "Paquet publié sur Copr, le service de construction du <a href=\"https://fedoraproject.org/\">projet Fedora®</a>." },
     keeps: "README.md, Fedora from Copr; Fedora's trademark guidelines, Business websites: a prominent link to the Fedora Project's website where the logo cannot be one (in a tab), « Fedora® » at its first mention; the decider, 2026-11-29: Fedora's note alone, none for Ubuntu and Debian",
+  },
+  // The systems Kitokey runs on, one line each, in the requirements' fold.
+  systems: {
+    fr: [["Windows", "Windows 10 (version 2004) ou Windows 11, en 64 bits"], ["Mac", "puce Apple, macOS 14.6 ou plus récent"], ["Linux", "Fedora 43 à 45, Ubuntu 24.04 ou Debian 13"]],
+    en: [["Windows", "Windows 10 (version 2004) or Windows 11, 64-bit"], ["Mac", "Apple silicon, macOS 14.6 or later"], ["Linux", "Fedora 43 to 45, Ubuntu 24.04 or Debian 13"]],
+    keeps: "modules/install: the Windows package's least version (10.0.19041), the Mac's (14.6, Apple silicon); README.md, « Install it », the distributions",
   },
   hardware: {
     fr: [["chip", "Tout sur votre ordinateur", "Le choix par défaut.", ["Un ordinateur récent avec 8 Go de mémoire ; 12 Go ou plus si vos réunions sont longues", "Kitokey vous conseille ce qui convient à votre ordinateur", "De 4 à 16 Go de place libre, selon votre ordinateur", "Une heure d’enregistrement prend environ 2 Go, puis dix fois moins une fois l’appel terminé"]],
@@ -260,10 +274,10 @@ function typo(v) {
 }
 
 export const landing = Object.fromEntries(Object.entries(raw).map(([k, w]) => [k, { ...w, fr: typo(w.fr) }]));
-// The install's commands, as README.md gives them: Fedora from Copr (D78, published 2026-11-18); Ubuntu built as
-// README.md says, until a repository is published; Debian 13 takes Ubuntu's package (README.md, « Install it »).
+// The install's commands, as README.md gives them: Fedora from Copr (D78, published 2026-11-18); Ubuntu from its PPA;
+// Debian 13 takes Ubuntu's package, built from the source (README.md, « Install it »).
 export const channels = [
   ["fedora", "Fedora", "sudo dnf copr enable @napkinstack/kitokey\nsudo dnf install kitokey"],
-  ["ubuntu", "Ubuntu 24.04", "git clone https://github.com/NapkinStack/kitokey && cd kitokey\nbash .nstack/install-engine.sh\nKITOKEY_TARGET=ubuntu-24.04 nstack release\nsudo apt install ./dist/install/kitokey_*_amd64.deb"],
+  ["ubuntu", "Ubuntu 24.04", "sudo add-apt-repository ppa:napkinstack/kitokey\nsudo apt install kitokey"],
   ["debian", "Debian 13", "git clone https://github.com/NapkinStack/kitokey && cd kitokey\nbash .nstack/install-engine.sh\nKITOKEY_TARGET=ubuntu-24.04 nstack release\nsudo apt install ./dist/install/kitokey_*_amd64.deb"],
 ];

@@ -5,6 +5,8 @@
 - **Status**: Proposed — the decider's choices of 2026-11-26, relayed by the coordinator the same day. The
   decider's approval of the pull request that carries it accepts it, the forge recording its day.
 - **Date**: 2026-11-26
+- **Amendment proposed, 2026-12-27** (cycle 22's D290): the promise's second sentence is said of the meetings, and the
+  first success criterion takes a new date. The decider's approval of the pull request that carries it accepts it.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Modules affected**: `site` (its message, sections and call to action); `shell` (the end of the trial on macOS).
 
@@ -22,7 +24,7 @@ whether Kitokey is for them, what it costs, or where to get it on macOS and Wind
 ## Goal
 
 A professional who records client calls understands on the first screen that Kitokey writes their minutes
-without anything leaving the computer, that it is paid once, and how to try it.
+and that the meetings stay on the computer unless they decide otherwise, that it is paid once, and how to try it.
 
 ## Out of scope
 
@@ -57,9 +59,11 @@ with its URL).
 1. **Whom the site sells to first**: independents and small firms whose client calls are confidential
    (consultants, lawyers, accountants, coaches, HR, finance), in **French and English**. Second: employees under a
    « no bot, no cloud » policy.
-2. **The promise**: FR « Vos rendez-vous clients ont leur compte rendu. Rien ne quitte votre ordinateur. » —
-   EN « Every client call gets its minutes. Nothing leaves your computer. » Four pillars: on your computer,
-   invisible in the call, minutes to hand over, paid once.
+2. **The promise**: FR « Vos rendez-vous clients ont leur compte rendu. Vos réunions restent sur votre ordinateur, sauf
+   si vous en décidez autrement. » — EN « Every client call gets its minutes. Your meetings stay on your computer
+   unless you decide otherwise. » Four pillars: on your computer, invisible in the call, minutes to hand over, paid once.
+   *Proposed on 2026-12-27*, in place of « Rien ne quitte votre ordinateur. » / « Nothing leaves your computer. »: false
+   once a person chooses an online service or sends their minutes, and once technical error reports exist (PDR-0014).
 3. **The price**: **69 € once**, the same on macOS and Windows, after a free trial (within PDR-0001's range).
    Amended by the decider on 2026-11-27: **69 $ once** where the price is said in English, the site's English
    pages and the Store's dollar markets; 69 € stays the euro markets' price. The Store sets each market's price
@@ -73,14 +77,14 @@ with its URL).
 
 | Situation | What the person sees or gets |
 |---|---|
-| A lawyer lands on the site | The promise, one button for their system, « Sans compte. Sans abonnement. Rien ne quitte votre ordinateur. » |
+| A lawyer lands on the site | The promise, one button for their system, « Sans compte. Sans abonnement. Aucun robot dans l’appel. » |
 | They look for the price | 69 €, once, and what the trial holds |
 | Their trial ends on macOS | Their meetings, transcripts and minutes stay readable and exportable; recording asks for the purchase |
 
 ## Success criterion
 
-- 2026-12-31: the site's new version is published with this promise, the price and the Store's button, every
-  claim on it true of the app on main (checked by an audit like 2026-11-26's).
+- 2027-03-31 *(proposed on 2026-12-27; it was 2026-12-31, when no store sells Kitokey yet)*: the site's new version is
+  published with this promise, the price and the button of each store that sells Kitokey, every claim on it true of the app on main (checked by an audit like 2026-11-26's).
 - 2027-06-30: the trial's conversion read from the Store's figures, without telemetry (PDR-0003).
 
 ## Removal condition
