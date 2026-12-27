@@ -1,12 +1,19 @@
 //! On macOS, HTTPS through the system's TLS (D140, the decider on 2026-12-19): Security.framework, by
 //! ureq's native-tls, and the system's trusted roots, so that the Mac App Store's export compliance is
 //! answered « no non-exempt encryption ». Neither rustls nor ring is linked into the program built for
-//! the Mac; Linux and Windows keep rustls, with ring alone. Both programs of the module are held to it: the
+//! the Mac; Linux and Windows keep rustls, with aws-lc-rs alone, the provider rustls and ureq maintain (D274).
+//! What a build script alone uses is not read: it ships nothing. Both programs of the module are held to it: the
 //! transcription's, and the voices' (`voices/`, its own Cargo.lock, ADR-0023), which reaches HTTPS through
 //! this crate.
 
+use std::io::Read;
+use std::net::TcpListener;
 use std::path::Path;
 use std::process::Command;
+use std::thread;
+use std::time::Duration;
+
+use kitokey_transcription::online::asked;
 
 /// The module's programs: the folder of each one's Cargo.toml, under the module's.
 const PROGRAMS: [&str; 2] = [".", "voices"];
@@ -37,7 +44,10 @@ fn linked(program: &str, target: &str) -> Vec<String> {
 fn on_macos_the_program_links_the_system_tls_and_neither_rustls_nor_ring() {
     for program in PROGRAMS {
         let mac = linked(program, "aarch64-apple-darwin");
-        let own: Vec<_> = mac.iter().filter(|name| ["rustls", "ring"].contains(&name.as_str())).collect();
+        let own: Vec<_> = mac
+            .iter()
+            .filter(|name| ["rustls", "ring"].contains(&name.as_str()) || name.starts_with("aws-lc"))
+            .collect();
         assert!(own.is_empty(), "{program}: the Mac's program links its own TLS: {own:?}");
         assert!(
             mac.iter().any(|name| name == "native-tls") && mac.iter().any(|name| name == "security-framework"),
@@ -47,7 +57,7 @@ fn on_macos_the_program_links_the_system_tls_and_neither_rustls_nor_ring() {
 }
 
 #[test]
-fn on_linux_and_windows_the_program_keeps_rustls_with_ring_alone() {
+fn on_linux_and_windows_the_program_keeps_rustls_with_aws_lc_rs_alone() {
     for program in PROGRAMS {
         for target in ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"] {
             let linked = linked(program, target);
@@ -59,10 +69,10 @@ fn on_linux_and_windows_the_program_keeps_rustls_with_ring_alone() {
                 !linked.iter().any(|name| name == "native-tls"),
                 "{program}, {target}: native-tls in {linked:?}"
             );
-            // The two locks drift apart unseen: ureq 3.6 takes aws-lc-rs where 3.4 takes ring (#1785).
+            // The two locks drift apart unseen: ureq 3.6 takes aws-lc-rs where 3.5 takes ring (#1785).
             assert!(
-                linked.iter().any(|name| name == "ring") && !linked.iter().any(|name| name.starts_with("aws-lc")),
-                "{program}, {target}: rustls with another cryptography than ring alone in {linked:?}"
+                linked.iter().any(|name| name == "aws-lc-rs") && !linked.iter().any(|name| name == "ring"),
+                "{program}, {target}: rustls with another cryptography than aws-lc-rs alone in {linked:?}"
             );
         }
     }
@@ -173,4 +183,20 @@ fn on_macos_the_tls_is_the_systems_with_the_systems_roots() {
     for given in [".provider(TlsProvider::NativeTls)", ".root_certs(RootCerts::PlatformVerifier)"] {
         assert!(mac.contains(given), "the Mac's TLS lacks {given}: {mac}");
     }
+}
+
+/// Each system's TLS, played with no network: up to 3.4, ureq's `native-tls-no-default` linked native-tls and compiled no
+/// connector, and every HTTPS request of the Mac's program ended by a panic.
+#[test]
+fn an_https_service_is_spoken_to_and_one_that_hangs_up_is_unreachable() {
+    let service = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("https://{}/v1", service.local_addr().unwrap());
+    let heard = thread::spawn(move || {
+        let mut first = [0];
+        service.accept().unwrap().0.read_exact(&mut first).map(|()| first[0])
+    });
+    let refused = asked(&address, "the service", None, "text/plain", b"a body", Duration::from_secs(5)).unwrap_err();
+    assert_eq!(refused.code, Some("provider.unreachable"));
+    // 22: a TLS handshake was begun.
+    assert_eq!(heard.join().unwrap().unwrap(), 22);
 }
