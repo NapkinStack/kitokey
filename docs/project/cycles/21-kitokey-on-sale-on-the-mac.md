@@ -6,7 +6,7 @@ start: 2026-12-27         # cycle 20's early closure
 end: 2027-01-10           # start + appetite: the circuit breaker
 accepted_on: 2026-12-26   # the decider accepted the content, the lots, two weeks and the order of the cuts, in their conversation with the coordinator; D258 added last the same day, on their word
 lots:  # the order planned; no person, state or size (docs/project/tools/lots.py checks it)
-  - {id: A, deliverables: [D139, D279, D281, D282, D284], after: []}
+  - {id: A, deliverables: [D139, D279, D281, D282, D284, D289], after: []}
   - {id: B, deliverables: [D271, D275, D273, D274, D276, D277], after: []}
   - {id: C, deliverables: [D270, D272, D278, D280, D283], after: [A, B]}
   - {id: D, deliverables: [D285, D286, D249, D287, D288], after: []}
@@ -168,11 +168,20 @@ deliverables:
     after: [D275]
     acceptance:
       - "Given Kitokey built for Linux and Windows, when what it links is read, then it is aws-lc-rs and *ring* is absent; the Mac is unchanged; a model is downloaded on both by CI; held by the shell's test, which names the provider, red on main today"
+  - id: D289
+    title: "The five differences a person sees between Kitokey and its drawings are gone"
+    module: shell
+    state: ready          # added on 2026-12-27: the decider's answer to D287, the five differences its record ranks
+    after: [D139, D281, D287]
+    acceptance:
+      - "Given a meeting kept confidential, when it is recorded, then the bar's lock is violet as on the meeting's page and in the list; and given tasks assigned to other people, when « Actions » are read, then their names are not in the blue of « You »; each held by a check that reads the colours in light and dark, red on main today"
+      - "Given a window 1440 px wide, in French and in English, when a meeting is open, then the transcript's search and its icons hold on one line; and given Formats, when its groups are read, then a clear space stands before « Built-in », as before every group; held by the window's e2e, which measures both, red on main today"
+      - "Given a voice to name, in French, when its button is read, then it says « Nommer », and « Enregistrer » starts a recording and nothing else there; held by the checks that read the word, red on main today"
   - id: D258
     title: "The stores show Kitokey as it is: the screenshots made once, on the finished screens"
     module: install
     state: ready          # deferred by cycle 20 (the decider, 2026-12-26); back under its id and title, its first criterion widened to this cycle's screens
-    after: [D139, D279, D281, D282, D283, D284, D287]
+    after: [D139, D279, D281, D282, D283, D284, D287, D289]
     acceptance:
       - "Given the stores' four shots, when the screens of D250, D251, D254 to D257, D260, D263, D264 and D269, and of this cycle's D139, D279 and D281 to D284, are merged, or cut, then they are made once, in French and English, for Windows and the Mac, from an invented meeting, at the sizes each store asks for; until then a pull request makes one again only when a test of the shots fails; held by the sheet, and the decider's approval of `docs/store/`"
       - "Given the listings, when their files are read, then every shot they name exists at its size, in both languages, and no sentence promises what the shots do not show; held by the test of the listings' files and the sheet"
@@ -196,7 +205,7 @@ no longer holds everyone.
 
 ```mermaid
 flowchart LR
-    LA["A · The Mac's trial and the window<br/>D139, D279, D281, D282, D284"]:::free
+    LA["A · The Mac's trial and the window<br/>D139, D279, D281, D282, D284, D289"]:::free
     LB["B · Services and long meetings<br/>D271, D275, D273, D274, D276, D277"]:::free
     LC["C · The recording kept<br/>D270, D272, D278, D280, D283"]
     LD["D · Dependencies and studies<br/>D285, D286, D249, D287, D288"]:::free
@@ -215,7 +224,7 @@ merged before. Drawn from `lots` by `docs/project/tools/lots.py --diagram`.
 
 | Lot | Name | Module | Pull requests | Why this lot | Main risk |
 |---|---|---|---|---|---|
-| A | The Mac's trial and the window | shell | 2: the trial's rule with D279; then what is seen of the trial with D281, D282 and D284 | What the sale waits for goes first, and the window's small corrections share its end-to-end runs; one that fails leaves the lot, D139 never waits for it | Apple's review of how the trial is presented |
+| A | The Mac's trial and the window | shell | 3: the trial's rule with D279; then what is seen of the trial with D281, D282 and D284; then D289 alone | What the sale waits for goes first, and the window's small corrections share its end-to-end runs; one that fails leaves the lot, D139 never waits for it | Apple's review of how the trial is presented |
 | B | Services and long meetings | contracts, send, transcription, summary | 4, one for each module: D271; D275; D273 with D274; D276 with D277 | What the engines' programs say and how they reach a service; none touches the window, so it goes beside A. `send` proves the TLS provider before the others take it | Windows' build; complete and short minutes may not both be possible |
 | C | The recording kept | contracts, capture, shell | 3: D270; D272; D278 with D280 and D283 | One subject from the contract to the window; its last pull request takes what the shell owes to B. D270 and D272 wait for nothing outside the lot and start at once: only the last pull request comes after A and B | A sample lost: hence the WAV goes last |
 | D | Dependencies and studies | install, then none | 2: D285 with D286; the three records | What touches no program of Kitokey's, done beside the rest | The first audit finds more than expected |
@@ -293,6 +302,11 @@ kept at 8 bits. An 8 GB computer therefore stays at its limit: the second criter
 Studies: a negative answer is a delivered one. D288 may end with a defect to report outside; what is reported, and under
 which name, is the decider's.
 
+### D289
+
+D287's record ranks five differences, in the shell's styles and one word (2026-12-27). It lets the shots of D258 be taken
+once, on screens that are finished.
+
 ### D258
 
 The last work of the cycle: no version is submitted for sale, and none is given the error reports' address, before it. The
@@ -347,7 +361,7 @@ sending off by default.
 
 **Not blocking:** none.
 
-**If 2027-01-10 comes with work left**, cut in this order, accepted by the decider on 2026-12-26: D284, D288, D280 with D277 and D274, D276,
+**If 2027-01-10 comes with work left**, cut in this order, accepted by the decider on 2026-12-26 (D289, added since, goes first): D289, D284, D288, D280 with D277 and D274, D276,
 then D279. D139 and D258 are not cut.
 
 ## Closure

@@ -144,8 +144,12 @@ each package; D192 fetches from Kitokey's store with Hugging Face behind; ADR-00
 > its package gets its transcript, voices and minutes with no download nor install of the person's, the release
 > build fetching from R2 (D192's proof), and no source file of `modules/shell` names Ollama**.
 
-How it is observed: the shell's e2e with a fake store; a tester's answer on Windows and macOS (cycle 20);
+How it is observed: the shell's e2e with a fake store; a tester's answer on Windows and macOS (the cycle that carries the testers' trials);
 `grep -ri ollama modules/shell/src modules/shell/ui` empty.
+
+Read at 20-kitokey-complete-for-the-stores's closure, 2026-12-27: missed so far, for want of a tester: no trial on Windows or macOS was asked for in
+that cycle. No source file of `modules/shell` names Ollama. The testers' part moves to the cycle that carries the testers' trials; the
+date and the rest are unchanged.
 
 If it is not met: a click comes back for the minutes' model (decision 2 for Whisper alone), by a new ADR.
 
