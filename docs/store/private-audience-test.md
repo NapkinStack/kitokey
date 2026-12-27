@@ -23,7 +23,19 @@ flowchart LR
 
 **Legend**: blue is a step of the test; grey is the question that decides; green is public visibility; red is a stop.
 
-The steps are written in French, the testers' language. The words in « » are Kitokey's, exactly as they appear.
+The steps are written in French, the testers' language. The words in « » are Kitokey's, exactly as they appear; those of
+Windows are in **bold**. The answers go to [#482](https://github.com/NapkinStack/kitokey/issues/482) and nowhere else.
+
+## From the private audience to the public
+
+1. A **first submission**, its audience private: the named testers alone find Kitokey, by its link.
+2. **Their call**, the test below. It decides.
+3. A **second submission**, its audience public. It cannot be undone: once public, « you can't choose **Private audience** in
+   a later submission » ([Microsoft's page](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options),
+   of 2026-08-28, read on 2026-12-27).
+
+The same page says that testers « will have to pay that price » when the app is not free; it does not say whether the free
+trial is theirs too. Step 1 asks them to take the trial, and to stop if the Store offers the purchase alone.
 
 ---
 
@@ -31,49 +43,42 @@ The steps are written in French, the testers' language. The words in « » are K
 
 **Il vous faut** :
 - un PC sous Windows 11 ou Windows 10 (version 2004 ou plus récente), en x64 ;
-- le compte Microsoft *personnel* dont vous avez donné l'adresse : c'est elle que le décideur a ajoutée à
-  l'audience privée. Un compte professionnel ou scolaire ne peut pas installer Kitokey ainsi ;
+- le compte Microsoft *personnel* dont vous avez donné l'adresse : un compte professionnel ou scolaire ne peut pas
+  installer Kitokey ainsi ; et un compte GitHub pour répondre ;
 - un vrai appel d'au moins cinq minutes avec au moins une autre personne (Teams, Meet, Zoom…, dans son
-  application ou dans un navigateur). Choisissez un appel sans rien de confidentiel : vous n'enverrez ni son
-  son ni ses mots, mais vous allez les écouter.
+  application ou dans un navigateur), sans rien de confidentiel.
 
-Comptez environ trente minutes, plus le temps de l'appel.
+Comptez trente minutes, plus l'appel et le téléchargement des moteurs. Pour chaque étape, notez **oui** ou **non**, et ce
+qui vous a surpris.
 
-Pour chaque étape, notez **oui** ou **non**, et ce qui vous a surpris.
+1. **Installer depuis le Store.** Ouvrez le lien qu'on vous a envoyé, connecté avec ce compte personnel : Kitokey
+   n'apparaît pas dans une recherche. Prenez l'essai gratuit. Si le Store ne propose que l'achat, n'achetez pas et
+   écrivez-le. Attendu : aucun avertissement de Windows.
+2. **Le premier démarrage.** Lancez Kitokey depuis le menu Démarrer. Attendu : « Vos réunions restent sur cet
+   ordinateur. », et rien n'est téléchargé avant votre clic sur le bouton qui commence par **Télécharger** et dit une
+   taille. Cliquez dessus, puis continuez.
+3. **Le son.** À « Vérifions le son. », dites quelques mots, puis jouez le son de test. Attendu : « Entendu » sur les deux
+   lignes. Notez si Windows vous a demandé l'accès au micro. S'il est refusé : **Paramètres**, **Confidentialité et
+   sécurité**, **Microphone**, et permettez-le aux applications de bureau.
+4. **Les réglages.** Ouvrez « Réglages ». Attendu : sous « Essai gratuit », il reste 14 jours et 10 réunions. Dans l'onglet
+   « Général », activez « Lancer Kitokey à l'ouverture de session » ; puis ouvrez « Avancé » et activez « Mode
+   développeur » : l'étape 8 en a besoin.
+5. **Le vrai appel.** Prévenez les autres, puis cliquez sur « Enregistrer ». Parlez, laissez parler les autres, et cliquez
+   sur « Arrêter l'enregistrement » à la fin.
+6. **Les deux côtés, l'étape qui décide.** Ouvrez la réunion, onglet « Transcription ». Écoutez une ligne « Vous » au
+   début, au milieu et à la fin : entendez-vous votre voix ? Faites de même avec une ligne des autres. Notez pour chacun :
+   la voix, le silence, ou rien à écouter.
+7. **La transcription et le compte rendu.** La page dit-elle que la transcription a été faite « sur la carte graphique » ?
+   Attendu : le compte rendu s'écrit ensuite, sans rien installer d'autre. Notez les deux durées. Est-il juste ? Répondez
+   sans citer la réunion.
+8. **Le diagnostic.** Sur la page de la réunion, ouvrez « Plus d'actions », puis « Copier un diagnostic ». Il ne contient
+   aucun mot de la réunion.
+9. **L'ouverture de session.** Fermez votre session Windows, puis rouvrez-la. Attendu : l'icône de Kitokey est près de
+   l'horloge, et aucune fenêtre ne s'ouvre.
 
-1. **Installé depuis le Store.** Ouvrez le lien privé du Store qu'on vous a envoyé, connecté avec ce compte
-   personnel, puis **Obtenir**. Ce lien est le seul chemin : Kitokey n'apparaît pas dans une recherche du
-   Store. Attendu : Kitokey s'installe sans avertissement de Windows (pas de
-   « Windows a protégé votre ordinateur »).
-2. **Premier démarrage.** Lancez Kitokey depuis le menu Démarrer. Attendu : l'assistant s'ouvre une fois et
-   vous pose ses questions. Acceptez le téléchargement du modèle de parole (874 Mo). Attendu : rien n'est
-   téléchargé avant votre clic. Notez combien de temps il a pris.
-3. **L'essai.** Ouvrez « Réglages ». Attendu : il reste 14 jours et 10 réunions. Notez aussi si « Lancer
-   Kitokey à l'ouverture de session » est coché ou non.
-4. **Le micro.** Cliquez sur « Enregistrer », puis sur « Arrêter l'enregistrement » au bout de
-   quelques secondes. Notez si Windows vous a demandé l'accès au micro, et ce qu'il a dit. Si l'enregistrement
-   refuse de démarrer, allez dans Paramètres → Confidentialité et sécurité → Microphone : l'accès doit être
-   permis aux applications de bureau.
-5. **Le vrai appel.** Au début de l'appel, cliquez sur « Enregistrer ». Parlez, laissez parler
-   les autres, puis « Arrêter l'enregistrement » à la fin.
-6. **Les deux pistes, l'étape qui décide.** Ouvrez la réunion. Dans la transcription :
-   - cliquez sur une ligne marquée « Vous » au début, au milieu et à la fin : entendez-vous votre voix ?
-   - faites de même avec « Les autres » : entendez-vous la voix des autres ?
-
-   Notez pour chacune : la voix, le silence, ou rien à cliquer. Si la transcription n'a pas encore de
-   lignes, attendez qu'elle soit faite.
-7. **Le compte rendu.** Si le moteur de rédaction est téléchargé, le compte rendu s'écrit après la
-   transcription. Sinon, la page dit qu'il attend son moteur et propose de le télécharger : c'est le
-   comportement attendu, notez-le.
-8. **Un diagnostic.** Sur la page de la réunion, ouvrez « Plus d'actions », puis « Copier un diagnostic ».
-   Collez-le dans votre réponse. Il ne contient aucun mot de la réunion.
-
-**Ce que vous renvoyez**, par courriel à support@kitokey.com, objet « Test privé Kitokey » :
-- votre PC (modèle) et la version de Windows (touche Windows, tapez `winver`) ;
-- la version de Kitokey (Paramètres → Applications → Applications installées → Kitokey) ;
-- l'application de l'appel ;
-- vos réponses aux étapes 1 à 8, chacune oui ou non, et ce qui vous a surpris ;
-- le diagnostic de l'étape 8.
+**Répondez en commentaire de [#482](https://github.com/NapkinStack/kitokey/issues/482)**, qui est public : le modèle du PC,
+sa carte graphique et la version de Windows (touche Windows, tapez **winver**), la version de Kitokey, l'application de
+l'appel, vos réponses étape par étape, et le diagnostic.
 
 **Jamais** le son de la réunion, ni ses mots, ni une capture où on les lit.
 
@@ -85,8 +90,8 @@ Pour chaque étape, notez **oui** ou **non**, et ce qui vous a surpris.
 |---|---|
 | Step 6: both voices heard at the start, middle and end, on at least one PC | The listing's first promise is held on Windows. Visibility goes **public**, and « What holds each promise » cites this test, the PC and the date |
 | Step 6: one track silent, or missing | **Stop**: Kitokey stays private. An issue in `capture` carries the PC, Windows' version, the call's application and the diagnostic. The listing's first line changes, or waits for the fix |
-| Step 1, 3 or 4 not as expected | An issue: the install (`install`) or the licence (`shell`). The public release waits for it if a buyer would hit it |
-| Step 7: minutes waiting for the summary engine's model | Expected: the listing says the model is downloaded on a click |
+| Step 1, 3, 4 or 9 not as expected | An issue: the install (`install`) or the licence (`shell`). The public release waits for it if a buyer would hit it |
+| Step 7: minutes waiting for the summary engine's model | Expected if the download was skipped: the listing says the model is downloaded on a click |
 
-Nothing a tester sends is committed to this repository: their answers stay in the mailbox, and the issues
-carry only what the table above names.
+Nothing a tester sends is committed to this repository; the issue is public, so neither page asks for a name, a title or a
+word of the meeting.

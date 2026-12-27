@@ -580,16 +580,16 @@ ASKED = {
         "Copyright", "Licence terms", "Content rights", "Purchase: the trial", "Purchase: the unlock", "Purchases' review picture",
         "Price", "Countries", "Release date", "Release notes", "App Review contact", "Seller details", "Agreement, tax and bank"}),
 }
-OWED = re.compile(r"Owed by [^,|]+, typed in [^,|]+")
+DEBT = re.compile(r"Owed by [^,|]+, typed in [^,|]+")
 def unanswered(text, section, asked):
     part = text.split(f"\n## {section}\n", 1)[-1].split("\n## ", 1)[0] if f"\n## {section}\n" in text else ""
     rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in part.splitlines() if line.startswith("|")]
     values = {row[0]: row[1] for row in rows if len(row) == 3 and row[0] != "Field" and not re.fullmatch(r":?-+:?", row[0])}
     return sorted({f"no row: {name}" for name in asked - set(values)}
                   | {f"neither a value nor who owes it and where it is typed: {name}" for name, value in values.items()
-                     if not value or re.match(r"(owed|none|tbd|to do|to be|unknown|\?|-|—)", value, re.I) and not OWED.match(value)})
-for name, (section, asked) in ASKED.items():
-    missing = unanswered({"listing.md": microsoft, "mac-listing.md": listing}[name], section, asked)
+                     if not value or re.match(r"(owed|none|tbd|to do|to be|unknown|\?|-|—)", value, re.I) and not DEBT.match(value)})
+for name, (section, required) in ASKED.items():
+    missing = unanswered({"listing.md": microsoft, "mac-listing.md": listing}[name], section, required)
     check(f"docs/store/{name}: each field its store asks before a first sale has a value, or who owes it and where it is typed (D293 c1)",
           not missing, missing)
 told = re.findall(r"^\| `(com\.napkinstack\.kitokey\.\w+)` \| (English|Français) \| ([^|]+) \| ([^|]+) \|$", listing, re.M)
@@ -603,17 +603,17 @@ check("that reading refuses an empty value, « Owed by the decider » alone and 
       and not any(unanswered(sample.format(value), "S", {"A"}) for value in ("x", "Owed by the decider, typed in Partner Center")))
 # D299 c1: the two testers' pages, in French between « Le test » and the next heading: what they quote in « » is the app's own,
 # their answer goes to one place, their issue, and no path in them is dead.
-words = os.path.join(os.path.dirname(os.path.dirname(mac)), "shell", "src", "words")
+spoken = os.path.join(os.path.dirname(os.path.dirname(mac)), "shell", "src", "words")
 def flat(text):
     return " ".join(re.sub(r"\\u\{(?:a0|202f)\}", " ", text).replace("\u00a0", " ").replace("\u202f", " ").replace("\u2019", "'").split())
-said = set()
-for at, _, names in os.walk(words):
+app_says = set()
+for at, _, names in os.walk(spoken):
     for name in names:
         with open(os.path.join(at, name), encoding="utf-8") as one:
-            said |= {flat(text) for text in re.findall(r'"((?:[^"\\]|\\.)*)"', "\n".join(line for line in one if not line.lstrip().startswith("//")))}
+            app_says |= {flat(text) for text in re.findall(r'"((?:[^"\\]|\\.)*)"', "\n".join(line for line in one if not line.lstrip().startswith("//")))}
 def unread(page):
     quoted = [flat(text) for text in re.findall(r"«([^»]+)»", page.split("\n## Le test", 1)[-1].split("\n## ", 1)[0])]
-    return ["nothing quoted"] if not quoted else sorted({text for text in quoted if text not in said})
+    return ["nothing quoted"] if not quoted else sorted({text for text in quoted if text not in app_says})
 TESTED = {"private-audience-test.md": "482", "testflight-test.md": "426"}
 for name, issue in TESTED.items():
     whole = os.path.join(docs, name)
