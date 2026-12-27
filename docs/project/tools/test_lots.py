@@ -1,6 +1,13 @@
 """The lots of a cycle (NapkinStack/kitokey#1912): what lots.py refuses, reports and draws."""
 
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 import lots
 
@@ -88,8 +95,8 @@ MODULES_21 = {
 }
 
 
-def plan(delivered=(), unread=None):
-    found = [{"id": d, "module": m, "state": "delivered" if d in delivered else "ready"}
+def plan(delivered=(), started=(), unread=None):
+    found = [{"id": d, "module": m, "state": "delivered" if d in delivered else "in-progress" if d in started else "ready"}
              for m, ids in MODULES_21.items() for d in ids]
     return {"cycles": [{"name": "20", "status": "closed", "deliverables": [{"id": "D9", "module": "shell", "state": "ready"}]},
                        {"name": "21", "status": "accepted", "deliverables": found}], "holds": {"unread": unread}}
@@ -114,6 +121,24 @@ class Split(unittest.TestCase):
     def test_what_is_delivered_is_not_left_behind(self):
         self.assertIsNotNone(self.said("D278", "D280"))
         self.assertIsNone(self.said("D278", "D280", delivered=["D283"]))
+
+    def test_what_is_in_progress_is_left_behind_too(self):
+        self.assertIn("D286", self.said("D285", started=["D286"]))
+
+    def test_the_command_fails_on_a_refusal_and_on_nothing_else(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools, cycles = Path(folder, "tools"), Path(folder, "cycles")
+            tools.mkdir()
+            cycles.mkdir()
+            shutil.copy(lots.__file__, tools)
+            Path(cycles, "21.md").write_text(f"---\nlots: {json.dumps(LOTS_21)}\n---\n", encoding="utf-8")
+            Path(folder, "plan.json").write_text(json.dumps(plan()), encoding="utf-8")
+            for body, code, word in (("Deliverable: D285", 1, "D286"), ("Deliverable: D272", 0, "Lot:")):
+                ran = subprocess.run([sys.executable, "-B", Path(tools, "lots.py"), "--split", Path(folder, "plan.json")],
+                                     env={**os.environ, "PR_BODY": body, "PYTHONIOENCODING": "utf-8"},
+                                     capture_output=True, encoding="utf-8", timeout=60)
+                self.assertEqual(ran.returncode, code, ran.stderr)
+                self.assertIn(word, ran.stdout)
 
     def test_a_split_is_accepted_with_its_reason_and_only_with_one(self):
         self.assertIsNotNone(self.said("D139", "D279"))
