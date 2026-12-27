@@ -1,9 +1,10 @@
 ---
 goal: "Kitokey can be bought: the two stores have all they ask for, the site and every page say only what is true and lead to the store, and a person who chose a service of their own is shown that one"
-status: proposed          # its content and lots accepted by the decider, 2026-12-27; `accepted_on` with its pull request
+status: accepted          # accepted on the day below; started by cycle 21's early closure (C5)
 appetite_weeks: 2
-start: 2027-01-10         # cycle 21's end; its closure, if earlier, moves both dates
-end: 2027-01-24           # start + appetite: the circuit breaker
+start: 2026-12-27         # cycle 21's early closure <TO CONFIRM: the closing date>
+end: 2027-01-10           # start + appetite: the circuit breaker <TO CONFIRM: it follows `start`>
+accepted_on: 2026-12-27   # <TO CONFIRM: the day of the decider's word; its content and lots were accepted on 2026-12-27>
 lots:  # the order planned; one module each (C13, docs/project/tools/lots.py)
   - {id: A, deliverables: [D290, D291, D292]}
   - {id: B, deliverables: [D258, D293, D299]}
@@ -90,8 +91,8 @@ deliverables:
 
 Cycle 21 finishes the product for the Mac. What then stands between Kitokey and its first buyer is no
 longer a feature: it is what the stores ask and show, what the site says, and the people's gestures. This cycle does the first two
-and makes the third short. ADR-0022 wants Kitokey on sale on the Mac App Store before **2027-01-31**, one week after this
-cycle's end. The seller's accounts, a real call by a tester and the stores' reviews set that date, not our lots: what needs
+and makes the third short. ADR-0022 wants Kitokey on sale on the Mac App Store before **2027-01-31**, three weeks after
+this cycle's end. The seller's accounts, a real call by a tester and the stores' reviews set that date, not our lots: what needs
 a person starts at once (*What needs a person*), and the version is submitted as soon as D298 is in, not at the end of the
 cycle.
 
@@ -216,6 +217,8 @@ In the order in which they are owed; each « unless it is done ».
 | No tester with a Windows 11 computer or a Mac | the decider | the public sale on that system; no deliverable | named by 2027-01-08 *(framer, to confirm)* |
 | No server chosen for the error reports | the decider | the address in a version; no deliverable | none |
 
+Decision records to read: from 2026-12-31 on, ADR-0013, ADR-0014, PDR-0002, PDR-0006, PDR-0009 and ADR-0020; ADR-0028, due 2027-01-15.
+
 A sale is not a criterion of this cycle: two companies decide it.
 
 ## Out of scope
@@ -247,7 +250,7 @@ A new transcription or voices engine; a feature a store does not ask for; anythi
 - The countries of sale: proposed, every country each store serves.
 - The error reports' server: proposed after the first sale; the version is submitted without it.
 
-**If 2027-01-24 comes with work left**, cut in this order *(framer, to confirm)*: D295, then D292. The rest is not cut.
+**If the end date comes with work left**, cut in this order *(framer, to confirm)*: D295, then D292. The rest is not cut.
 
 ## Closure
 
