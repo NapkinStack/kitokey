@@ -1,8 +1,8 @@
 # The project's own folder — `docs/project/`
 
 It holds what the framework cannot know about this project: who it is for, when it is finished,
-and what is being delivered now. Every agent session reads the charter and the current
-cycle before working (`AGENTS.md` §4).
+and what is being delivered now. What an agent session reads of it, and in which order, is
+`AGENTS.md` §4.
 
 | File | Holds | Written by | Accepted by |
 |---|---|---|---|
@@ -59,8 +59,8 @@ missing.
 
 | Check | When | Rules |
 |---|---|---|
-| The plan, a fitness function | Every push | Formats; one accepted cycle at a time, under an accepted charter; `end` = `start` + the appetite; acceptance criteria once a deliverable is ready; closures recorded; a discovery decided with its decider and date, a charter only after a go. A charter, a cycle or a deliverable still holding the template's words — a `<placeholder>`, or an opening TODO — is refused; code in backticks, such as `` `<select>` ``, is code, never the template's words. A decision record due at a closure and not yet read is warned of, never refused (C10) |
-| The pull request check | Every pull request changing a module beyond its description — manifest, `AGENTS.md`, `README.md`, `docs/`, unless the manifest moves its criticality or its user-visible surface; not a framework update — **once the charter is accepted** | An accepted cycle; not past its end date; a ready or in-progress deliverable named — each of a lot's, one `Deliverable:` line each, at most `lot_size` of one module, one of no module on its own —, in the title too, as the squash leaves it: `D<n> — …` or `… (D<n>)`, a lot `… (D<n>, D<m>)`, naming none without its `Deliverable:` line, and on GitHub the one commit's subject of a single-commit pull request —, and, when someone holds it, delivered by its holder — or the `out-of-cycle` label with its justification. An accepted charter changed with no decision record is warned of (C9); on any pull request, a cycle it leaves `proposed` with no `accepted_on`, which its approval does not accept (C11) |
+| The plan, a fitness function | Every push | Formats; one accepted cycle at a time, under an accepted charter; `end` = `start` + the appetite; acceptance criteria once a deliverable is ready; closures recorded; a discovery decided with its decider and date, a charter accepted over a discovery only after its go. A charter, a cycle or a deliverable still holding the template's words — a `<placeholder>`, or an opening TODO — is refused; code in backticks, such as `` `<select>` ``, is code, never the template's words. A decision record due at a closure and not yet read is warned of, never refused (C10) |
+| The pull request check | Every pull request changing a module beyond its description — manifest, `AGENTS.md`, `README.md`, `docs/`, unless the manifest moves its criticality or its user-visible surface; not a framework update, nor a dependency bot's (`05-workflow.md` §7) — **once the charter is accepted** | An accepted cycle; not past its end date; a ready or in-progress deliverable named — each of a lot's, one `Deliverable:` line each, at most `lot_size` of one module, one of no module on its own —, in the title too, as the squash leaves it: `D<n> — …` or `… (D<n>)`, a lot `… (D<n>, D<m>)`, naming none without its `Deliverable:` line, and on GitHub the one commit's subject of a single-commit pull request —, and, when someone holds it, delivered by its holder — or the `out-of-cycle` label with its justification. An accepted charter changed with no decision record is warned of (C9); on any pull request, a cycle it leaves `proposed` with no `accepted_on`, which its approval does not accept (C11). A pull request that accepts a cycle is refused unless its `lots:` are written and hold together, and a later one that breaks them too (C13, `.nstack/playbooks/framing.md` §2); a cycle accepted before without them is not judged |
 
 ## A cycle's progress
 
@@ -117,7 +117,8 @@ progress gives this line, so that one figure circulates.
 
 ### On the forge
 
-The same plan, where a person already looks: after every merge to the default branch, and once a
+On GitHub only — elsewhere `nstack plan` is the display, and an issue a deliverable takes up is closed
+by hand. The same plan, where a person already looks: after every merge to the default branch, and once a
 day — so that a new holder shows within a day —, the workflow *Plan on the forge* runs `nstack board`. Each cycle the decider accepted,
 closed or stopped is a **milestone** — titled by the cycle file's heading, due on its end date,
 its description carrying the line above, counts only — and each deliverable an **issue** in it: its acceptance
@@ -246,10 +247,12 @@ without a new number: `schema`; `stage` (`framed`, `unframed`, `unreadable` or n
 (the lines, each whole where the text cuts a long gesture, or null) and `needs_you_unknown` (why
 they cannot be said, or null); `checks` (`passed`, and `said`, the findings' text); `cycle` (`name`,
 `progress`, or null); `cycles` (every cycle file, in order: `number`, `name`, `title` — its heading
-—, `goal`, `status`, `accepted_on`, `start`, `end`, `ended_on`, `outcome`, and `deliverables`, each
+—, `goal`, `status`, `accepted_on`, `start`, `end`, `ended_on`, `outcome`, `lots`, `lots_problem` and `deliverables`, each
 `{id, title, module, state, acceptance, takes, after}` — the state `nstack plan` counts, `delivered` read
 from the records; `acceptance` one entry per criterion, in its order; null where the file says
-nothing readable, such as a criterion holding `: ` and written without quotes); `project` (its
+nothing readable, such as a criterion holding `: ` and written without quotes; `lots`, each `{id, deliverables, after,
+alone}`, `after` holding what the deliverables' own order adds and `alone` null on a lot of several; null
+where none is written, and where they do not hold together: `lots_problem` then says why, in one sentence, and is null otherwise); `project` (its
 lines); `holds` (null with no accepted cycle, here or on the default branch, else `cycle`, `remote`,
 `stale_after_days`, `unread` — why the holds were not read, or null —, `differs` — why this
 checkout's cycle is not the default branch's, which the holds follow when it has one, or null —,
@@ -258,7 +261,7 @@ checkout's cycle is not the default branch's, which the holds follow when it has
 sessions, since, last_worked, said}` — `id` a string for a deliverable (`D3`), a number for an issue
 (`40`); `person` null when free —, `state` one of `free`, `held`, `stale`, `ended`, `delivered`,
 times in UTC (`2026-12-14T08:00:00Z`); one of `holds.deliverables` also has `takes`, the issue
-numbers its `issues:` names (`[40]`, or `[]`), `waits_for`, those of its `after:` neither accepted
+numbers its `issues:` names (`[40]`, or `[]`), `lot`, the id of its lot, or null, `waits_for`, those of its `after:` neither accepted
 nor delivered (`["D1"]`, or `[]`; `[]` once it is itself `delivered` or `ended`), and `merges`, its merges since the cycle started,
 reverted ones left out, each `{commit, pull_request}` — the number the commit's title gives, or null
 —, null when they cannot be read (a shallow clone, a cycle with no start, no remote and no branch
@@ -303,7 +306,7 @@ accountable; it proves nobody's identity.
 
 **A hold lasts its cycle.** Once the cycle is closed or stopped, nothing it guarded can be delivered, and
 a deliverable framed again is held afresh, on a branch of the new cycle. `nstack unclaim` says such a
-hold ended rather than refusing it. Its branch is never deleted — the ruleset forbids it: it is the
+hold ended rather than refusing it. Its branch is never deleted (G20, where the forge can refuse it): it is the
 hold's record, and the cycle in its name tells a finished hold from a live one.
 
 The charter changes only through a PDR (`.nstack/handbook/06-decisions.md` §4). A cycle is never

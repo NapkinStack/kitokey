@@ -200,6 +200,58 @@ def format_menu(browser, structure: str, action: str | None = None) -> list | No
     return got
 
 
+# What a section holds, as a reader of the screen meets it (#2011): its rows shown, nothing of it under its edge.
+ABOUT_SHOWN = ("const f = document.getElementById(arguments[0]); const s = getComputedStyle(f); const line = parseFloat(s.lineHeight);"
+               " return {rows: Math.round((f.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)) / line),"
+               " whole: f.scrollHeight <= f.clientHeight && f.scrollWidth <= f.clientWidth, value: f.value, name: f.getAttribute('aria-label'),"
+               " focused: document.activeElement === f, aside: document.documentElement.scrollWidth <= innerWidth}")
+
+
+def about_read_whole(browser, short: str, name: str) -> None:
+    """#2011: in the editor open, what a section holds is read whole up to its 200 characters, at 1100 and 420 px wide, on
+    two rows at least; Enter adds no line, a text pasted on several lines is laid on one. Left as it was found."""
+    at = "format-about-0"
+    shown = lambda: browser.execute_script(ABOUT_SHOWN, at)
+    field = browser.find_element(By.ID, at)
+    before = field.get_property("value")
+    emptied = lambda: field.send_keys(Keys.CONTROL, "a", Keys.NULL, Keys.BACKSPACE)
+    long = ("Les décisions prises, avec qui les porte et pour quand, " * 4)[:199] + "."
+    read = {}
+    for width in (1100, 420):
+        browser.set_window_size(width, 900)
+        emptied()
+        empty = wait_for(browser, lambda b: shown()["rows"] == 2, 3)
+        field.send_keys(long)
+        wait_for(browser, lambda b: shown()["whole"], 3)
+        read[width] = [bool(empty), shown()]
+        for theme in ("light", "dark"):
+            browser.execute_script("document.getElementById(arguments[0]).scrollIntoView({block: 'center'})", at)
+            shot_themed(browser, f"dv-about-{width}-{short}-{theme}", theme)
+    check(f"{short}: what a section holds is read whole, its 200 characters, at 1100 and 420 px, on two rows when empty; it keeps its name (#2011)",
+          len(long) == 200 and all(empty and got["whole"] and got["rows"] >= 2 and got["value"] == long and got["name"] == name and got["aside"]
+                                   for empty, got in read.values()), read)
+    # From a wide window to a narrow one with nothing typed: the field follows its words.
+    browser.set_window_size(1100, 900)
+    # Fewer rows than at 420 px: until then the window is still drawn narrow, and its rows are not the wide ones.
+    wide = wait_for(browser, lambda b: shown()["whole"] and shown()["rows"] < read[420][1]["rows"], 3) and shown()["rows"]
+    browser.set_window_size(420, 900)
+    narrow = wide and wait_for(browser, lambda b: shown()["whole"] and shown()["rows"] > wide, 3)
+    check(f"{short}: the window made narrow, it is still read whole, nothing typed (#2011)", wide and narrow, [wide, shown()])
+    browser.set_window_size(1100, 900)
+    emptied()
+    field.send_keys("Qui", Keys.ENTER, " fait quoi")
+    entered = shown()
+    check(f"{short}: Enter adds no line to what a section holds, and the focus stays (#2011)", entered["value"] == "Qui fait quoi" and entered["focused"], entered)
+    # Pasted: the text and the event a paste gives the field, the caret after it, between two words already there.
+    pasted = browser.execute_script(
+        "const f = document.getElementById(arguments[0]); f.focus(); f.setRangeText('un\\ndeux\\n  trois', 4, 8, 'end');"
+        " f.dispatchEvent(new InputEvent('input', {inputType: 'insertFromPaste', bubbles: true})); return [f.value, f.selectionStart]", at)
+    check(f"{short}: a text pasted on several lines is laid on one, a space for each break, the caret after it (#2011)",
+          pasted == ["Qui un deux trois quoi", 17], pasted)
+    emptied()
+    field.send_keys(before)
+
+
 def formats_managed(now: dt.datetime) -> None:
     """DV. D130, criteria 2 to 6: Settings' « Formats » lists the six built in and a person's own in « Refaire… »'s order,
     the default marked, a hidden one said; none of one's own, one line says what a format is and offers to make one;
@@ -310,6 +362,12 @@ def formats_managed(now: dt.datetime) -> None:
         found = axe_violations(browser)
         check("D130 c5: the editor in French, light: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
         shot_themed(browser, "dv-editor-fr-light", "light")
+        about_read_whole(browser, "fr", "Ce que contient la section 1")
+        # The first section's ↑ and the last one's ↓ do nothing: they look it, as the app's other buttons (#2011).
+        looks = browser.execute_script("return ['format-up-0', 'format-down-0', 'format-up-2', 'format-down-2'].map((id) => {"
+                                       " const b = document.getElementById(id); const s = getComputedStyle(b); return [b.disabled, s.opacity, s.cursor]; })")
+        off, on = [True, "0.45", "not-allowed"], [False, "1", "pointer"]
+        check("an arrow that moves nothing looks inactive, as every inactive button, the others do not (#2011)", looks == [off, on, on, off], looks)
         press(browser, "format-save")
         wait_for(browser, lambda b: (editor(b) or {}).get("refused"), 3)
         refused = editor(browser)
@@ -502,6 +560,8 @@ def formats_managed(now: dt.datetime) -> None:
             found = axe_violations(browser)
             check(f"D130 c5: the editor in English, {theme}: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
             shot_themed(browser, f"dv-editor-en-{theme}", theme)
+            if theme == "light":
+                about_read_whole(browser, "en", "What section 1 holds")
             press(browser, "format-cancel")
             wait_for(browser, lambda b: editor(b) is None, 3)
             format_menu(browser, "appel_client_copie", "delete")

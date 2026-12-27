@@ -15,6 +15,37 @@ const FORMAT_SECTIONS_MOST = 6;
 const FORMAT_TITLE_MOST = 40;
 const FORMAT_ABOUT_MOST = 200;
 
+// What a section holds (#2011): one line of text, as `one_line` asks, read whole — a field as high as its words, two rows
+// at least, again when its width changes. Enter adds no line; one pasted or dropped on several lines is laid on one.
+// `field-sizing: content` would do it alone, but an older WebKitGTK Kitokey runs on lacks it.
+function aboutField() {
+  const area = element("textarea");
+  area.rows = 2;
+  const flat = (text) => text.replace(/\s*[\r\n]+\s*/g, " ");
+  const fit = () => {
+    const holder = area.closest("dialog");
+    if (!holder) return;
+    // Shortened to be measured, it would let the dialog scroll back.
+    const at = holder.scrollTop;
+    area.style.height = "auto";
+    area.style.height = `${area.scrollHeight + area.offsetHeight - area.clientHeight}px`;
+    holder.scrollTop = at;
+  };
+  area.addEventListener("beforeinput", (event) => {
+    if (/^insert(LineBreak|Paragraph)$/.test(event.inputType)) event.preventDefault();
+  });
+  area.addEventListener("input", () => {
+    if (/[\r\n]/.test(area.value)) {
+      const caret = flat(area.value.slice(0, area.selectionEnd)).length;
+      area.value = flat(area.value);
+      area.setSelectionRange(caret, caret);
+    }
+    fit();
+  });
+  new ResizeObserver(() => requestAnimationFrame(fit)).observe(area);
+  return area;
+}
+
 // A format's thumbnail (D218, accepted with the decider's thumbnails): a reduced page drawn from its real structure —
 // a title, each section's own title, grey bars for what it will hold. Decorative: its card is named by its words.
 // The one thumbnail of every screen that shows a format.
@@ -226,8 +257,8 @@ function formatEditor(words, format, from, asked, closed) {
       const place = at + 1;
       const fields = element("div", "format-section-fields");
       const field = (key, label, value) => {
-        const input = element("input");
-        input.type = "text";
+        const input = key === "about" ? aboutField() : element("input");
+        if (key === "title") input.type = "text";
         input.id = `format-${key}-${at}`;
         input.value = value;
         input.setAttribute("aria-label", fill(label, place));

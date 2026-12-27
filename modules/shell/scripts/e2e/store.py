@@ -20,6 +20,7 @@ from e2e.look import nothing_private
 from e2e.page import press
 from e2e.report import check
 from e2e.standins import LLM_MARKER, LLM_MODEL, WORK, own_engine
+from e2e.store_days import store_days
 from e2e.window import Window, session, wait_for
 
 
@@ -457,8 +458,8 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
         # transcription's privacy shown, its size as it is.
         with open(model, "wb") as made:
             made.truncate(874_188_075)
-        starts = [(now - dt.timedelta(days=2 * (len(said["titles"]) - index))).replace(hour=hour, minute=minute, second=0, microsecond=0)
-                  for index, (hour, minute) in enumerate(STORE_HOURS)]
+        starts = [dt.datetime.combine(day, dt.time(hour, minute), now.tzinfo)
+                  for day, (hour, minute) in zip(store_days(now.date(), len(STORE_HOURS)), STORE_HOURS)]
         names = [start.strftime("%Y-%m-%d_%H-%M") for start in starts]
         kept = {5: said, 3: said["call"], 2: said["kickoff"]}
         for index, (name, title) in enumerate(zip(names, said["titles"])):
