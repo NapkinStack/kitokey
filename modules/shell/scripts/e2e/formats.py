@@ -266,6 +266,13 @@ def formats_managed(now: dt.datetime) -> None:
             " return [p.closest('[data-structure]')?.dataset.structure, squeezed, over]; })")
         check("D130 c2: each thumbnail shows its section titles whole, never squeezed, and the default's chip clear of its title bar",
               drawn and all(not squeezed and not over for _, squeezed, over in drawn), drawn)
+        # The space above each group's title, from what stands before it, and under it, to its cards: a title reads with its own.
+        spaces = browser.execute_script(
+            "return [...document.querySelectorAll('#formats .formats-group')].map((g) => { const h = g.querySelector('h3').getBoundingClientRect();"
+            " const before = (g.previousElementSibling ?? document.querySelector('#formats > .says')).getBoundingClientRect();"
+            " return [g.dataset.group, Math.round(h.top - before.bottom), Math.round(g.querySelector('.format-track').getBoundingClientRect().top - h.bottom)]; })")
+        check("a clear space before each group's title, « Intégrés » as « Les vôtres »: 16 px at least, and more than under it (D201, D289)",
+              [group for group, *_ in spaces] == ["own", "built"] and all(above >= 16 and above > under for _, above, under in spaces), spaces)
         hidden = browser.execute_script("const h = document.getElementById('formats-hidden'); return h && !h.hidden"
                                         " ? [h.textContent, [...h.querySelectorAll('button')].map((b) => b.id)] : null")
         check("D130 c2: the hidden built-in one said as hidden, with its « Afficher »",
