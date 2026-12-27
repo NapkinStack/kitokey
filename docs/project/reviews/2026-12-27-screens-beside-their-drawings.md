@@ -8,10 +8,13 @@ flowchart LR
     R --> T["To correct:<br/>5, one small lot"]:::todo
     R --> A["Accepted as it is,<br/>closed for good"]:::keep
     T --> D["In cycle 21,<br/>as D289"]:::todo
-    R --> N["Found on a second<br/>reading: 2 to correct,<br/>10 to keep"]:::ask
+    R --> N["Found on a second<br/>reading: 12"]:::in
+    N --> M["2 to correct,<br/>in cycle 21 too"]:::todo
+    N --> K["8 to keep"]:::keep
+    N --> O["2 still open"]:::ask
 ```
 
-**Legend** — grey: what was read · dark blue: a question, the last one still open for the decider · green: nothing left to do · orange: a correction to make ·
+**Legend** — grey: what was read · dark blue: a question, « 2 still open » being the decider's · green: nothing left to do · orange: a correction to make ·
 violet: a difference kept.
 
 ## Conclusion
@@ -20,8 +23,8 @@ The finished screens follow their boards. Five differences are worth correcting;
 decision, the others are seen by whoever looks. All five are in `modules/shell`, in styles and one word. The decider took
 all five into cycle 21, as D289, and closed the others for good ([the answer](#the-deciders-answer)).
 
-A second reading, after LINA's review, found twelve more: two to propose for cycle 22, ten to accept. They are
-[new to the decider](#found-on-the-second-reading-for-the-decider), and nothing here answers for them yet.
+A second reading, after LINA's review, found [twelve more](#found-on-the-second-reading-for-the-decider): two to correct, which
+the decider took into cycle 21 as well, and ten to keep. Eight of the ten suit the decider; two are still open.
 
 ## To correct, by what a person notices
 
@@ -69,29 +72,45 @@ A second reading, after LINA's review, found twelve more: two to propose for cyc
 
 ## Found on the second reading, for the decider
 
-Seen in the captures, and not in the list the decider answered on 2026-12-27. Approving this record's pull request answers for them.
+Seen in the captures, and not in the list the decider answered by approving #1989. The decider answered for ten of them the same day;
+the two marked **open** wait for the approval of this record's pull request.
 
-**To propose for cycle 22**: cycle 21 takes nothing beyond D289.
+**To correct, in cycle 21**: outside any deliverable, by issue [#2011](https://github.com/NapkinStack/kitokey/issues/2011) (SAM).
 
 | What is seen | Board | Why correct it | Size |
 |---|---|---|---|
 | [« View what is sent », on the reports' banner, reads as plain text](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-reports-banner.png): black, no underline, no edge | D247, board 20: a blue, underlined link | A person must find what leaves before agreeing to send it | One line, one check |
 | [In a format's editor, what a section holds is cut after some fifty characters](https://github.com/NapkinStack/kitokey/blob/8a5c81680a27896e0e3cf717cbd05e13cb74316a/evidence/d287/pair-format-editor.png), though it may hold 200 | D201, the formats' editor: a field that shows the text on several lines | A person cannot read what they wrote, nor the built-in text they start from | A few lines, one check |
 
-**Accepted as it is, proposed**
+**To keep as it is**
 
 | Difference | Why keep it |
 |---|---|
 | [« Change model » under the model's name](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-settings-engines.png), not to its right; [when a summary is made again too](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-redo.png) | A long name keeps its line |
-| [« Other models » has no list on this computer](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-other-models.png): board 3 draws one, with sizes, speeds and « To download ». **It was not built** (`model-choice.js:44`); the capture is a service's list, which has none of the three | This computer's models are the signed list's, four, all on the cards (ADR-0025, decision 4): nothing is left to list. A model of one's own is used through « your server » |
+| **Open.** [« Other models » has no list on this computer](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-other-models.png): board 3 draws one, with sizes, speeds and « To download ». **It was not built** (`model-choice.js:44`); the capture is a service's list, which has none of the three | This computer's models are the signed list's, four, all on the cards (ADR-0025, decision 4): nothing is left to list. A model of one's own is used through « your server » |
 | [The rows of that list each in a dark outline](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-other-models.png), where board 3 draws light lines | The outline of every list row in the app, at 3.56:1 on the page (measured on 2026-12-22); a lighter one is a change to the design system |
 | [No « Advanced » under that list](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-other-models.png) | It held the model's id, which Settings' own « Advanced » takes (PDR-0012, decision 5) |
 | [A model's card with no sentence, and a bin to delete the model](https://github.com/NapkinStack/kitokey/blob/8a5c81680a27896e0e3cf717cbd05e13cb74316a/evidence/d287/pair-model-cards.png) | Size, speed and quality say what the sentence said; the bin gives back several gigabytes |
 | [In French, « Refaire le compte rendu » and « Moteur de rédaction »](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-redo.png), where board 4 says « Réécrire » and « Qui l'écrit » | The words of the rest of the app |
 | [« Nothing leaves this computer » and « Everything stays » said otherwise](https://github.com/NapkinStack/kitokey/blob/8a5c81680a27896e0e3cf717cbd05e13cb74316a/evidence/d287/pair-first-run-1.png), [on the dates too](https://github.com/NapkinStack/kitokey/blob/8a5c81680a27896e0e3cf717cbd05e13cb74316a/evidence/d287/pair-dates.png) | Cycle 20's criterion: a promise is made of the meetings alone, since error reports may leave |
-| [« Check the key », with no « Cancel »](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-service-form.png), where board 10 says « Check and keep » | The form is part of the page: there is nothing to close |
+| **Open.** [« Check the key », with no « Cancel »](https://github.com/NapkinStack/kitokey/blob/5882481809b23f59e3871ce0f14e73bdaa3e4af9/evidence/d287/pair-service-form.png), where board 10 says « Check and keep » | To be settled with [the person's own server](#candidate-for-cycle-22). The reason first written, « nothing to close », does not hold: the voices' form, on the same page, has a « Cancel » (`voices-service.js:86`) |
 | [In the format's editor, a cross for the bin; a refused field with no amber edge nor icon](https://github.com/NapkinStack/kitokey/blob/8a5c81680a27896e0e3cf717cbd05e13cb74316a/evidence/d287/pair-format-editor.png) | The sentence in amber says what to do, and the field takes the focus |
 | The bar's context field has no visible label beside it (`bar.js:73`), noted on 2026-12-08; no picture linked | Its hint is its label (D168), and a screen reader hears the same words; the bar has no room for two |
+
+## Candidate for cycle 22
+
+**The person's own server as the last choice of « Service »**, after OpenRouter, OpenAI and Mistral: the three names kept, none added.
+Today its address is typed under « Advanced ». Two defects of the summary's form go with it, read in the code of `main` at
+91a358cd, **not seen on a screen**:
+
+- An address of one's own, once saved, leaves « Service » on OpenRouter: a service not found falls back to the first of the
+  list (`fields.js:479`, `providers.rs:19`).
+- « Check the key » asks the service named in the list, never the address typed under « Advanced » (`fields.js:536`).
+
+## An independent review, the same day
+
+Reported by the coordinator, on the twelve differences of the second reading: two to correct, ten to keep, nothing superfluous. It found the
+reason given for « Check the key » weak, and proposed the candidate above; both were checked in the code before being written here.
 
 ## Left to others
 
@@ -135,6 +154,14 @@ Given on 2026-12-27, by approving [#1989](https://github.com/NapkinStack/kitokey
 | The five of « To correct, by what a person notices » | They enter cycle 21, as D289, before the stores' pictures (D258) |
 | Those of « Accepted as it is » | Closed for good |
 
-« Other models » was on that list with an incomplete reason: it is put to the decider again, above. *Awaited*: the answer
-for the twelve differences of the second reading. What « Not verified » lists is neither: no difference was established
+Given the same day, the captures seen, for the twelve of the second reading:
+
+| Differences | Answer |
+|---|---|
+| The two to correct | They enter cycle 21, outside any deliverable, by issue [#2011](https://github.com/NapkinStack/kitokey/issues/2011) |
+| Eight of the ten to keep | They suit the decider |
+| « Other models » | *Awaited.* The decider questioned it; it was explained, and nothing to do is proposed. It was on the first list too, with an incomplete reason |
+| « Check the key » | *Awaited.* The decider questioned it; it stays open with the candidate for cycle 22 |
+
+Approving this record's pull request, #1983, answers for the last two. What « Not verified » lists is neither: no difference was established
 there.
