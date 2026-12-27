@@ -442,14 +442,13 @@ else
   call() { timeout "$1" pw-record --target kitokey_e2e_offer /dev/null || true; }
   offers() { titles 'pw-cat utilise votre micro'; }
   offered() { for _ in $(seq 30); do [ "$(offers)" -ge "$1" ] && return 0; sleep 0.1; done; return 1; }
-  # The desktop's answers to Kitokey: each notification's number, for its gestures to be
-  # pressed as a click presses them — the signal the desktop sends, typed as it types it (u, s).
+  # The desktop's answers to Kitokey: each notification's number, for its buttons to be pressed.
   dbus-monitor --session "type='method_return',sender='org.freedesktop.Notifications'" > "$work/answered" 2>/dev/null &
   answers=$!
   # The offer is counted when Kitokey asks for it; its number comes with the desktop's answer to
   # that very call, a moment later: a gesture waits for it, never takes the last number seen.
-  gesture() {
-    local call id=""
+  number() {
+    local call; id=""
     call=$(awk -v title="   string \"pw-cat utilise votre micro\"" '
       /^method call/ { ours = / destination=org\.freedesktop\.Notifications /
         match($0, / sender=[^ ]+/); from = substr($0, RSTART + 8, RLENGTH - 8)
@@ -462,8 +461,14 @@ else
       [ -n "$id" ] && break
       sleep 0.1
     done
-    gdbus emit --session --object-path /org/freedesktop/Notifications --signal \
-      org.freedesktop.Notifications.ActionInvoked "uint32 $id" "'$1'" >/dev/null
+    asker=${call% *}
+  }
+  # A button pressed in GNOME's own notification: its server tells Kitokey, as for a person's click. GNOME runs this
+  # only in the e2e's session (headless.sh, unsafe mode).
+  gesture() {
+    number
+    check grep -q "^(true" <<< "$(gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval \
+      "Main.notificationDaemon._fdoNotificationDaemon._notifications.get($id).actions.find(a => a.label === '$1').activate()" 2>&1)"
     sleep 1
   }
   settings_file="$work/config/kitokey/settings.toml"
@@ -472,7 +477,16 @@ else
   reminded=$(titles 'Enregistrement en cours')
   call 4 & calling=$!
   check offered 1                                  # within three seconds, named
-  gesture record                                   # Record: as from the menu, the reminder too
+  # Another program of the session says Record was pressed, to all then to Kitokey alone: nothing starts.
+  number
+  for to in "" "--dest=$asker"; do
+    gdbus emit --session $to --object-path /org/freedesktop/Notifications --signal \
+      org.freedesktop.Notifications.ActionInvoked "uint32 $id" "'record'"
+  done
+  sleep 1
+  check test -n "$id"
+  check test ! -e "$work/sessions/given"
+  gesture Enregistrer                              # Record: as from the menu, the reminder too
   check test -s "$work/sessions/given"
   check is "$(titles 'Enregistrement en cours')" "$((reminded + 1))"
   wait "$calling"
@@ -482,11 +496,11 @@ else
   call 2 & calling=$!; call 2; wait "$calling"     # two applications at once: one offer each
   check offered 3
   rm -f "$work/sessions/given"
-  gesture later                                    # Not this time: nothing more
+  gesture "Pas cette fois"                         # Not this time: nothing more
   check test ! -e "$work/sessions/given"
   call 2 & calling=$!
   check offered 4
-  gesture never                                    # Never offer: kept in the settings file
+  gesture "Ne plus proposer"                       # Never offer: kept in the settings file
   wait "$calling"
   check grep -q '^offer = false' "$settings_file"
   call 2
@@ -530,7 +544,7 @@ else
   check test "$(read_at_start NotFromStore false)" -ge 1
   call 4 & calling=$!
   check offered 5
-  gesture record                                   # Record: refused, said in the window
+  gesture Enregistrer                              # Record: refused, said in the window
   wait "$calling"
   check test ! -e "$work/sessions/given"
   check test "$(windows)" -ge 1

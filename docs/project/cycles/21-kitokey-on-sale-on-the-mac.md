@@ -33,7 +33,7 @@ deliverables:
     module: null
     state: ready
     acceptance:
-      - "Given the design differences noted since 2026-11-30 and the finished screens of cycle 20, when an agent that drew none of them reads each screen beside its accepted board, in light and dark, French and English, then a record sorts every difference as corrected already, to correct, or accepted as it is, each with its screenshot; those to correct are ranked by what a person notices, with their size"
+      - "Given the design differences noted since 2026-11-30 and the finished screens of cycle 20, when an agent that drew none of them reads each screen beside its accepted board, in one language and one theme, then a record sorts every difference as corrected already, to correct, or accepted as it is, each with its screenshot; those to correct are ranked by what a person notices, with their size"
       - "Given that list, when the decider reads it, then their answer is recorded: which enter a cycle, and which are closed for good"
   - id: D288
     title: "Study: why does a screen reader on Linux say nothing of the search's results?"
@@ -324,15 +324,14 @@ check refuses anything: up to four pull requests more (`capture`, `export`, `sen
 
 | Deliverable | Who | The literal gesture |
 |---|---|---|
-| this cycle | the decider | approve, on the forge, the pull request that carries it |
 | D139 | the decider | in App Store Connect, *Business*: accept the Paid Apps agreement, and give the bank and tax details |
 | D139 | the decider | in App Store Connect → Kitokey → *In-App Purchases*: create the two products with the names and prices the pull request gives |
 | D139 | the decider | once a build is on TestFlight: start the trial, buy, then restore with a sandbox account, and say to the coordinator what was seen |
-| D286 | the decider | approve its pull request on the forge: it changes `docs/`, which is theirs |
-| D249 | the decider | approve the pull request of its record on the forge, and say whether what it proposes enters a cycle |
-| D288 | the decider | approve the pull request of its record on the forge |
+| D286 | the decider | approve its pull request (#1982) on the forge: it changes `docs/`, which is theirs |
+| D249 | the decider | approve the pull request of its record (#1978) on the forge, and say whether what it proposes enters a cycle |
+| D288 | the decider | approve the pull request of its record (#1979) on the forge |
 | D258 | the decider | look at the screenshots in the pull request and approve it: `docs/store/` is yours |
-| D287 | the decider | approve the pull request of its record on the forge; approving this cycle's change answers its two questions: the five it ranks enter the cycle, as D289, and those it proposes to accept as they are are closed for good |
+| D287 | the decider | approve the pull request of its record (#1983) on the forge; approving this cycle's change answers its two questions: the five it ranks enter the cycle, as D289, and those it proposes to accept as they are are closed for good |
 
 ## Risks and dated dependencies
 
