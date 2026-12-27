@@ -37,7 +37,7 @@ function showSmall(words) {
     button.disabled = true;
     named(button, said);
     unanswered = true;
-    await window.__TAURI__.core.invoke("record");
+    await window.__TAURI__.core.invoke("record", { start: wanted });
     unanswered = false;
     const header = await window.__TAURI__.core.invoke("header");
     if (header.recording !== wanted) {
