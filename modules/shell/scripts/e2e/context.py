@@ -8,7 +8,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, buttons_fit, shot_themed
-from e2e.page import BAR_H, BAR_W, context_opened, drawn_under, press, tab_for
+from e2e.page import BAR_H, BAR_W, PLACEHOLDER_FITS, context_opened, drawn_under, press, tab_for
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, session, stop_from_small, tray_click, wait_for
@@ -30,15 +30,6 @@ def context_before_start(now: dt.datetime) -> None:
              "return {value: a.value, placeholder: a.placeholder, name: a.getAttribute('aria-label'), closed: a.readOnly || a.disabled, shown: seen(a),"
              " in_row: !!a.closest('.bar-row'), kept: k ? k.textContent : null, kept_shown: seen(k), clear: seen(x), clear_name: x ? x.getAttribute('aria-label') : null,"
              " described: (a.getAttribute('aria-describedby') || '').split(' '), height: " + BAR_H + "}")
-    # The placeholder whole in its field (D125): its text measured in the field's own font against the room
-    # inside its padding, and the field's own scroll, at the bar's one width, 440; 12 px to spare, as macOS's
-    # and Windows' faces are wider or narrower than this one (the coordinator, 2026-11-29).
-    placeholder_fits = ("const a = document.getElementById('small-next-context'); const s = getComputedStyle(a);"
-                        "const c = document.createElement('canvas').getContext('2d'); c.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;"
-                        "const room = a.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);"
-                        "return {text: a.placeholder, needs: Math.ceil(c.measureText(a.placeholder).width), room: Math.floor(room),"
-                        " scroll: [a.scrollWidth, a.clientWidth], width: " + BAR_W + ","
-                        " others: (arguments[0] || []).map((t) => [t, Math.floor(room) - Math.ceil(c.measureText(t).width)])}")
     fits = ("const e = document.scrollingElement; const p = document.getElementById('small');"
             "const out = [...p.querySelectorAll('*')].filter(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0"
             " && (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5); }).map(x => x.id || x.className.baseVal || x.className);"
@@ -93,7 +84,7 @@ def context_before_start(now: dt.datetime) -> None:
         fit(browser, "fr light: at rest, the field empty")
         violations = axe_violations(browser)
         check("fr light: the bar at rest, its context's field shown: axe finds no violation of WCAG 2.2 A and AA (D168)", violations == [], violations)
-        got = browser.execute_script(placeholder_fits)
+        got = browser.execute_script(PLACEHOLDER_FITS, "small-next-context")
         # Measured: what the sentence leaves, for whoever changes it next (D125, the coordinator, 2026-11-29).
         print(f"    measured: fr light, at 440 px, the field's room {got['room']} px; « {got['text']} » leaves {got['room'] - got['needs']} px;"
               + "".join(f" « {text} » would leave {left} px;" for text, left in got["others"]))
@@ -216,7 +207,7 @@ def context_before_start(now: dt.datetime) -> None:
     typed = "Q4 budget with Inès Durand and the purchasing team."
     with window as browser:
         wait_for(browser, lambda b: b.execute_script(focused) == "small-record", 10)
-        got = browser.execute_script(placeholder_fits)
+        got = browser.execute_script(PLACEHOLDER_FITS, "small-next-context")
         print(f"    measured: en dark, at 440 px, the field's room {got['room']} px; « {got['text']} » leaves {got['room'] - got['needs']} px")
         check("en dark: at rest, 440 wide, the placeholder « Call topic, attendees » whole in its field, 12 px to spare for other fonts (D125)",
               got["text"] == "Call topic, attendees" and got["width"] == 440 and got["needs"] + 12 <= got["room"]
@@ -246,6 +237,9 @@ def context_written(now: dt.datetime) -> None:
     focused = lambda b: b.execute_script("return document.activeElement.id")
     fits = lambda b: b.execute_script("const e = document.scrollingElement; return [e.scrollHeight, e.clientHeight];")
     count = lambda b, id_: b.execute_script("return document.getElementById(arguments[0]).textContent", f"{id_}-count")
+    # The bar's window follows what it shows (`bar_fit`), after it: waited for, never a time.
+    held = lambda b: wait_for(b, lambda b: fits(b)[0] <= fits(b)[1], 3)
+    grown = "Math.abs(" + BAR_H + " - Math.ceil(document.getElementById('small').getBoundingClientRect().height)) <= 1"
     model = WORK / "context-model.bin"
     model.write_bytes(b"\0" * 16)
     settings = (f'after = "minutes"\nreminder = false\nmodel = "{model}"\n'
@@ -291,14 +285,20 @@ def context_written(now: dt.datetime) -> None:
               and more.get_attribute("aria-expanded") == "false" and not browser.find_element(By.ID, "small-context").is_displayed(), more.get_attribute("aria-label"))
         time.sleep(0.4)
         seen(browser, "d59-1-small-closed-light")
-        check("closed, it holds in its window", fits(browser)[0] <= fits(browser)[1], fits(browser))
+        check("closed, it holds in its window", held(browser), fits(browser))
         reached = to_field(browser)
         opened = wait_for(browser, lambda b: focused(b) == "small-context", 2)
         area = browser.find_element(By.ID, "small-context")
         check("the options opened by Enter, the field reached by Tab, named by its label",
               reached and opened and area.get_attribute("aria-label") == "De quoi parle la réunion ? Qui y participe ?"
               and area.get_attribute("placeholder") == area.get_attribute("aria-label"), (reached, focused(browser), area.get_attribute("aria-label")))
-        check("open, the note on the transcript under it, the bar growing to hold both", browser.find_element(By.ID, "small-note").is_displayed())
+        # Opened, the options fade in from nothing (`settle`): WebDriver says the note is not displayed until the first
+        # frame has drawn it, late on a loaded machine (e2e 51989726450). The window grown is checked with it.
+        note = browser.find_element(By.ID, "small-note")
+        both = wait_for(browser, lambda b: note.is_displayed() and b.execute_script("return " + grown), 3)
+        check("open, the note on the transcript under it, the bar growing to hold both", both,
+              browser.execute_script("const n = arguments[0]; return {hidden: n.hidden, opacity: getComputedStyle(n.closest('.small-live')).opacity,"
+                                     " bar: " + BAR_H + ", shown: document.getElementById('small').getBoundingClientRect().height}", note))
         check("its count is said where a screen reader hears it, before a word is typed",
               browser.find_element(By.ID, "small-context-count").get_attribute("role") == "status"
               and area.get_attribute("aria-describedby") == "small-context-count"
@@ -310,17 +310,15 @@ def context_written(now: dt.datetime) -> None:
         kept = wait_for(browser, lambda b: (meeting / "context.txt").exists() and (meeting / "context.txt").read_text() == said, 3)
         check("what is typed is the meeting's context.txt, whole, as typed", kept, (meeting / "context.txt").read_text() if (meeting / "context.txt").exists() else None)
         check("nothing is left beside it", sorted(p.name for p in meeting.iterdir()) == ["context.txt", "session.json"], sorted(p.name for p in meeting.iterdir()))
-        time.sleep(0.3)
-        check("open and written, it holds in the bar — 440 wide, as tall as it shows", fits(browser)[0] <= fits(browser)[1]
+        check("open and written, it holds in the bar — 440 wide, as tall as it shows", held(browser)
               and browser.execute_script("return " + BAR_W) == 440, (fits(browser), browser.execute_script("return [" + BAR_W + ", " + BAR_H + "]")))
         seen(browser, "d59-2-small-open-light")
         # Another script: said in the count, the window still whole.
         keys(browser, " Γιώργος Παπαδόπουλος.")
         other = wait_for(browser, lambda b: "Dans cet alphabet" in count(b, "small-context"), 2)
-        time.sleep(0.3)
         check("a Greek name is said: Whisper may keep only its end, a service may refuse it", other
               and count(browser, "small-context").startswith(f"{left - len(' Γιώργος Παπαδόπουλος.')} restants"), count(browser, "small-context"))
-        check("said, it still holds in its window", fits(browser)[0] <= fits(browser)[1], fits(browser))
+        check("said, it still holds in its window", held(browser), fits(browser))
         seen(browser, "d59-3-small-script-light")
         for _ in range(len(" Γιώργος Παπαδόπουλος.")):
             keys(browser, Keys.BACKSPACE)
@@ -471,15 +469,13 @@ def context_written(now: dt.datetime) -> None:
         keys(browser, english)
         counted = wait_for(browser, lambda b: count(b, "small-context") == f"400 characters max · {400 - len(english)} left", 2)
         kept = wait_for(browser, lambda b: (meeting / "context.txt").exists() and (meeting / "context.txt").read_text() == english, 3)
-        time.sleep(0.3)
-        check("in English, counted, kept, and holding in its window", counted and kept and fits(browser)[0] <= fits(browser)[1],
+        check("in English, counted, kept, and holding in its window", counted and kept and held(browser),
               (count(browser, "small-context"), fits(browser)))
         seen(browser, "d59-2-small-open-dark")
         keys(browser, " 王小明")
         wait_for(browser, lambda b: "In this script" in count(b, "small-context"), 2)
-        time.sleep(0.3)
         check("a Chinese name is said, in English, the window whole", "In this script" in count(browser, "small-context")
-              and fits(browser)[0] <= fits(browser)[1], (count(browser, "small-context"), fits(browser)))
+              and held(browser), (count(browser, "small-context"), fits(browser)))
         seen(browser, "d59-3-small-script-dark")
         stop_from_small(browser)
         wait_for(browser, lambda b: (meeting / "minutes.md").exists(), 15)

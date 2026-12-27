@@ -19,8 +19,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
+    background::{self, LOOK},
     beside,
     cancel::Cancel,
+    errors::Watch,
     speakers, summarising, telling, transcription,
     voices::{self, Refused},
 };
@@ -216,8 +218,6 @@ pub fn nobody(file: &Path, folder: &Path) -> bool {
         && !unnamed(folder).is_empty()
 }
 
-const LOOK: Duration = Duration::from_millis(100);
-
 /// The searches for names, one at a time: each waits for everything the person asked for, gives way to it as soon as it
 /// is asked, and is taken up again after it. Due on disk (`due`), one left by a quit is taken up at the next start.
 #[derive(Default)]
@@ -249,14 +249,8 @@ impl Searches {
     ) {
         let _one = held(&self.one);
         while let Some(folder) = all_wanted(file, meetings).into_iter().rfind(|folder| !self.failed(folder)) {
-            // Free for half a second: between two steps of a meeting, nothing says one runs.
-            let mut free = 0;
-            while free < 5 {
-                if self.ended.load(Ordering::SeqCst) {
-                    return;
-                }
-                thread::sleep(LOOK);
-                free = if busy() { 0 } else { free + 1 };
+            if !background::free(busy, &|| self.ended.load(Ordering::SeqCst)) {
+                return;
             }
             // Read again: named, or told again, while it waited.
             let Some(told) = telling::told_at(&folder).filter(|_| wanted(file, &folder)) else {
@@ -335,7 +329,7 @@ impl Searches {
 /// sentence. An answer that is not whole is a failure, never a meeting that names nobody.
 pub fn ask(program: &Path, folder: &Path, address: &str, model: &str, key: &str, cancel: &Cancel) -> Result<Found, String> {
     let (trace, _) = crate::log::making();
-    let mut command = crate::background::command(program);
+    let mut command = background::command(program);
     command
         .arg("--names")
         .arg(folder)
@@ -347,7 +341,14 @@ pub fn ask(program: &Path, folder: &Path, address: &str, model: &str, key: &str,
         .stderr(Stdio::piped());
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
-    let mut child = command.spawn().map_err(|error| error.to_string())?;
+    let watch = Watch::asking("kitokey-summary", model, address);
+    let mut child = command
+        .spawn()
+        .inspect_err(|error| watch.not_started(error))
+        .map_err(|error| error.to_string())?;
+    if watch.asks_kitokey() {
+        watch.works_within(crate::errors::frozen::WORKS, child.id(), crate::llm::computed);
+    }
     let (output, errors) = (child.stdout.take(), child.stderr.take());
     // Both read as they come: a pipe left full would stop the program.
     let read = |from: Option<Box<dyn io::Read + Send>>| {
@@ -362,8 +363,9 @@ pub fn ask(program: &Path, folder: &Path, address: &str, model: &str, key: &str,
     let output = read(output.map(|output| Box::new(output) as _));
     let errors = read(errors.map(|errors| Box::new(errors) as _));
     let child = Arc::new(Mutex::new(child));
-    let stopped = Arc::clone(&child);
+    let (stopped, watched) = (Arc::clone(&child), watch.clone());
     cancel.hold(move || {
+        watched.stopped();
         thread::spawn(move || transcription::cancel(&stopped));
     });
     let status = loop {
@@ -375,6 +377,8 @@ pub fn ask(program: &Path, folder: &Path, address: &str, model: &str, key: &str,
         thread::sleep(Duration::from_millis(100));
     };
     let (output, errors) = (output.join().unwrap_or_default(), errors.join().unwrap_or_default());
+    output.lines().for_each(|line| watch.says(line));
+    let errors = watch.read(errors.as_bytes(), status);
     let last: Value = output
         .lines()
         .next_back()

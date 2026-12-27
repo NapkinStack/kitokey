@@ -1,14 +1,14 @@
 ---
 goal: "Kitokey can be sold on the Mac App Store: its trial and its purchase work there; and what still costs a person something for nothing is gone: recordings left ten times too large, a refusal that says « try again later » when trying again changes nothing, a long meeting's tasks cut short, a small computer that is told nothing"
-status: proposed          # accepted on the day below; cycle 20's closure starts it (C5)
+status: accepted          # accepted on the day below; started by cycle 20's early closure, 2026-12-27 (C5)
 appetite_weeks: 2
-start: 2026-12-28         # becomes cycle 20's closure day
-end: 2027-01-11           # start + appetite: the circuit breaker
+start: 2026-12-27         # cycle 20's early closure
+end: 2027-01-10           # start + appetite: the circuit breaker
 accepted_on: 2026-12-26   # the decider accepted the content, the lots, two weeks and the order of the cuts, in their conversation with the coordinator; D258 added last the same day, on their word
 lots:  # the order planned; no person, state or size (docs/project/tools/lots.py checks it)
   - {id: A, deliverables: [D139, D279, D281, D282, D284], after: []}
   - {id: B, deliverables: [D271, D275, D273, D274, D276, D277], after: []}
-  - {id: C, deliverables: [D270, D272, D278, D280, D283], after: [A, B]}
+  - {id: C, deliverables: [D270, D272, D278, D280, D283, D289], after: [A, B]}
   - {id: D, deliverables: [D285, D286, D249, D287, D288], after: []}
   - {id: E, deliverables: [D258], after: [C, D]}
 deliverables:
@@ -33,7 +33,7 @@ deliverables:
     module: null
     state: ready
     acceptance:
-      - "Given the design differences noted since 2026-11-30 and the finished screens of cycle 20, when an agent that drew none of them reads each screen beside its accepted board, in light and dark, French and English, then a record sorts every difference as corrected already, to correct, or accepted as it is, each with its screenshot; those to correct are ranked by what a person notices, with their size"
+      - "Given the design differences noted since 2026-11-30 and the finished screens of cycle 20, when an agent that drew none of them reads each screen beside its accepted board, in one language and one theme, then a record sorts every difference as corrected already, to correct, or accepted as it is, each with its screenshot; those to correct are ranked by what a person notices, with their size"
       - "Given that list, when the decider reads it, then their answer is recorded: which enter a cycle, and which are closed for good"
   - id: D288
     title: "Study: why does a screen reader on Linux say nothing of the search's results?"
@@ -68,7 +68,7 @@ deliverables:
     issues: ["#1155"]
     acceptance:
       - "Given the seven lock files of the six modules in Rust (`modules/transcription/voices` has its own), when a pull request changes one, and once a week, then `cargo-deny` reads its advisories and its licences; one with a known vulnerability, withdrawn, or under a licence not accepted fails the check; held by a case of each kind, seen red"
-      - "Given what the first run finds, when it ends, then each finding is corrected, or is an exception with its reason and the date it is read again; the accepted licences are written once, and the notices use the same list"
+      - "Given what the first run finds, when it ends, then each finding is corrected, or is an exception with its reason and the date it is read again; the accepted licences are written in one list of reference, the check and the notices accept the same ones, and a difference between them is refused"
   - id: D286
     title: "What stays on a Windows computer after Kitokey is removed is said truly, with how to delete it"
     module: install
@@ -106,9 +106,9 @@ deliverables:
     state: ready
     issues: ["#1437"]
     acceptance:
-      - "Given a transcript of any length, when its minutes are asked, then it is asked for in parts whose answer fits under the engine's limit, an answer cut is asked again in smaller parts, and putting the parts together loses no task and groups them by subject; held by the module's tests with the engine stood in, on the invented meeting of 370 lines where some 240 assign a task (`modules/summary/scripts/repro_minutes.py`), red on main today; one run by the recommended model of least memory gives whole minutes with a task from each tenth that assigns one, its counts and times an example, never a threshold (rule 4 of `docs/project/rules/always.md`)"
-      - "Given the ordinary meeting of the bench, when its minutes are written before and after, then no task, decision or time that was there is lost; read by the verifier, both texts kept"
-      - "Given these two cannot both be held, when that is measured, then the prompt stays as it is, the record says so with its figures, and #1437 is closed as a known limit, said in `docs/support.md`"
+      - "Given a transcript of any length, when its minutes are asked, then it is asked for in parts whose answer fits under the engine's limit, an answer cut is asked again in smaller parts, and putting the parts together loses no task and groups them by subject; held by the module's tests with the engine stood in, on the invented meeting of 370 lines where some 240 assign a task (`modules/summary/scripts/repro_minutes.py`), red on main today; one run by the recommended model of least memory gives whole minutes, and the record names each tenth that assigns a task and has none in them, its counts and times an example, never a threshold (rule 4 of `docs/project/rules/always.md`)"
+      - "Given the ordinary meeting of the bench, when its minutes are asked before and after, then the request sent is the same byte for byte, so that nothing in it can lose a task, a decision or a time; both requests kept and compared by the verifier"
+      - "Given a long meeting asked in parts, when its request is compared with an ordinary meeting's, then the ordinary one is unchanged, byte for byte, and the long one's is kept as D276 writes it: each task under keys of its own, its line written by the program (decided on 2026-12-26). The record gives what was measured on the invented meeting with the recommended model of least memory: before, a task from three tenths in ten in one run and no minutes in another; after, whole minutes and a task from nine tenths in ten in one run, an example and never a threshold (rule 4 of `docs/project/rules/always.md`). The limit left, a model may still leave a task out or give it a wrong time, is written in `modules/summary/README.md`, with nothing added to `docs/support.md`"
   - id: D277
     title: "The minutes use the same TLS provider as sending"
     module: summary
@@ -168,11 +168,20 @@ deliverables:
     after: [D275]
     acceptance:
       - "Given Kitokey built for Linux and Windows, when what it links is read, then it is aws-lc-rs and *ring* is absent; the Mac is unchanged; a model is downloaded on both by CI; held by the shell's test, which names the provider, red on main today"
+  - id: D289
+    title: "The five differences D287 ranks on Kitokey's screens are gone"
+    module: shell
+    state: ready          # added on 2026-12-27: the decider's answer to D287, the five differences its record ranks
+    after: [D139, D281, D287]
+    acceptance:
+      - "Given a meeting kept confidential, when it is recorded, then the bar's lock is violet as on the meeting's page and in the list; and given tasks assigned to other people, when « Actions » are read, then their names are not in the blue of « You »; each held by a check that reads the colours in light and dark, red on main today"
+      - "Given a window 1440 px wide, in French and in English, when a meeting is open, then the transcript's search and its icons hold on one line; and given Formats, when its groups are read, then a clear space stands before « Built-in », as before every group; held by the window's e2e, which measures both, red on main today"
+      - "Given a voice to name, in French, when its button is read, then it says « Nommer », and « Enregistrer » starts a recording and nothing else on a meeting's page; held by the checks that read the word, red on main today"
   - id: D258
     title: "The stores show Kitokey as it is: the screenshots made once, on the finished screens"
     module: install
     state: ready          # deferred by cycle 20 (the decider, 2026-12-26); back under its id and title, its first criterion widened to this cycle's screens
-    after: [D139, D279, D281, D282, D283, D284, D287]
+    after: [D139, D279, D281, D282, D283, D284, D287, D289]
     acceptance:
       - "Given the stores' four shots, when the screens of D250, D251, D254 to D257, D260, D263, D264 and D269, and of this cycle's D139, D279 and D281 to D284, are merged, or cut, then they are made once, in French and English, for Windows and the Mac, from an invented meeting, at the sizes each store asks for; until then a pull request makes one again only when a test of the shots fails; held by the sheet, and the decider's approval of `docs/store/`"
       - "Given the listings, when their files are read, then every shot they name exists at its size, in both languages, and no sentence promises what the shots do not show; held by the test of the listings' files and the sheet"
@@ -198,7 +207,7 @@ no longer holds everyone.
 flowchart LR
     LA["A · The Mac's trial and the window<br/>D139, D279, D281, D282, D284"]:::free
     LB["B · Services and long meetings<br/>D271, D275, D273, D274, D276, D277"]:::free
-    LC["C · The recording kept<br/>D270, D272, D278, D280, D283"]
+    LC["C · The recording kept<br/>D270, D272, D278, D280, D283, D289"]
     LD["D · Dependencies and studies<br/>D285, D286, D249, D287, D288"]:::free
     LE["E · The stores' screenshots<br/>D258"]:::last
     LA --> LC
@@ -217,13 +226,13 @@ merged before. Drawn from `lots` by `docs/project/tools/lots.py --diagram`.
 |---|---|---|---|---|---|
 | A | The Mac's trial and the window | shell | 2: the trial's rule with D279; then what is seen of the trial with D281, D282 and D284 | What the sale waits for goes first, and the window's small corrections share its end-to-end runs; one that fails leaves the lot, D139 never waits for it | Apple's review of how the trial is presented |
 | B | Services and long meetings | contracts, send, transcription, summary | 4, one for each module: D271; D275; D273 with D274; D276 with D277 | What the engines' programs say and how they reach a service; none touches the window, so it goes beside A. `send` proves the TLS provider before the others take it | Windows' build; complete and short minutes may not both be possible |
-| C | The recording kept | contracts, capture, shell | 3: D270; D272; D278 with D280 and D283 | One subject from the contract to the window; its last pull request takes what the shell owes to B. D270 and D272 wait for nothing outside the lot and start at once: only the last pull request comes after A and B | A sample lost: hence the WAV goes last |
+| C | The recording kept | contracts, capture, shell | 4: D270; D272; D283, gone first; D278 with D280 and D289 | One subject from the contract to the window; its last pull request takes what the shell owes to B, and the five differences of D289, which share its end-to-end run. D270 and D272 wait for nothing outside the lot and start at once: only the last pull request comes after A and B | A sample lost: hence the WAV goes last |
 | D | Dependencies and studies | install, then none | 2: D285 with D286; the three records | What touches no program of Kitokey's, done beside the rest | The first audit finds more than expected |
 | E | The stores' screenshots | install | 1 | Alone and last: every screen it photographs is finished, so that no shot is made twice | A screen corrected after the shots |
 
 A lot has one verifier, who wrote none of it; a pull request stays within one module.
 
-**Size** *(estimates, not measures)*: about 3,000 written lines, tests included, 1,900 of them in the shell; twelve pull
+**Size** *(estimates, not measures)*: about 3,000 written lines, tests included, 1,900 of them in the shell; thirteen pull
 requests, up to four more of lock files alone (D285), and three whole end-to-end runs. D139 is 800 of the lines, the recordings 600, the TLS provider 190.
 
 ## The models read against the market
@@ -293,6 +302,12 @@ kept at 8 bits. An 8 GB computer therefore stays at its limit: the second criter
 Studies: a negative answer is a delivered one. D288 may end with a defect to report outside; what is reported, and under
 which name, is the decider's.
 
+### D289
+
+D287's record ranks five differences, in the shell's styles and one word (2026-12-27): under 150 lines, checks included, an
+estimate. It lets the shots of D258 be taken
+once, on screens that are finished.
+
 ### D258
 
 The last work of the cycle: no version is submitted for sale, and none is given the error reports' address, before it. The
@@ -309,13 +324,14 @@ check refuses anything: up to four pull requests more (`capture`, `export`, `sen
 
 | Deliverable | Who | The literal gesture |
 |---|---|---|
-| this cycle | the decider | approve, on the forge, the pull request that carries it |
 | D139 | the decider | in App Store Connect, *Business*: accept the Paid Apps agreement, and give the bank and tax details |
 | D139 | the decider | in App Store Connect → Kitokey → *In-App Purchases*: create the two products with the names and prices the pull request gives |
 | D139 | the decider | once a build is on TestFlight: start the trial, buy, then restore with a sandbox account, and say to the coordinator what was seen |
-| D270, D271, D272, D285, D286, the records of D249, D287 and D288, and D276 if its third criterion applies | the decider | approve their pull requests on the forge: `contracts/`, `capture`, `docs/` and `.github/` are theirs |
+| D286 | the decider | approve its pull request (#1982) on the forge: it changes `docs/`, which is theirs |
+| D249 | the decider | approve the pull request of its record (#1978) on the forge, and say whether what it proposes enters a cycle |
+| D288 | the decider | approve the pull request of its record (#1979) on the forge |
 | D258 | the decider | look at the screenshots in the pull request and approve it: `docs/store/` is yours |
-| D287 | the decider | read the ranked list and say which enter a cycle |
+| D287 | the decider | approve the pull request of its record (#1983) on the forge; approving this cycle's change answers its two questions: the five it ranks enter the cycle, as D289, and those it proposes to accept as they are are closed for good |
 
 ## Risks and dated dependencies
 
@@ -333,9 +349,12 @@ sending off by default.
 
 ## Later
 
-- #1884 (a slow export ended at 60 s) and #1442 (a test of the shell), if their pull request is not merged when cycle 20
-  closes.
-- What D287 ranks and the decider does not take at once; what D249 proposes.
+- D140, deferred by cycle 20: its build is on TestFlight, and what is left is a tester's install and call (#1429, #426).
+- D266, deferred by cycle 20: the relay and its contract are merged; it waits for a server, its one setting and the decider's word
+  to publish the site (#1907).
+- In no plan: #1946, #1939, #1912; and the trials on real computers, #482, #449, #426 and #255.
+- What D249 proposes.
+- The first run's median time to « Ready », measured by the e2e: PDR-0013's criterion asks for it, due 2027-03-31.
 - The error reports' sending off by default, in a later version: wanted by the decider (2026-12-24), no date.
 - The verifiers' mutants played on the forge's machines rather than on the workstation.
 
@@ -345,7 +364,7 @@ sending off by default.
 
 **Not blocking:** none.
 
-**If 2027-01-11 comes with work left**, cut in this order, accepted by the decider on 2026-12-26: D284, D288, D280 with D277 and D274, D276,
+**If 2027-01-10 comes with work left**, cut in this order, accepted by the decider on 2026-12-26 (D289, added since, goes first): D289, D284, D288, D280 with D277 and D274, D276,
 then D279. D139 and D258 are not cut.
 
 ## Closure

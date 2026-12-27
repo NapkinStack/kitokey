@@ -149,7 +149,7 @@ def palette_used(now: dt.datetime) -> None:
         got = browser.execute_script(seen) or {}
         check("« d »'s answer coming after « devis »'s: « devis »'s alone is drawn, and stays",
               late and browser.execute_script("return window.__late") >= 2
-              and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."],
+              and options(got, "Réunions") == ["Revue produit de la semaine 0:04 On renvoie le devis vendredi."],
               [browser.execute_script("return window.__late"), got.get("groups"), got.get("said")])
         browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
         # D127 c2: the shell answers in parts. A double of `searched` — for « devis » alone, the « d », « de »… typed key by
@@ -180,7 +180,7 @@ def palette_used(now: dt.datetime) -> None:
         listed = wait_for(browser, lambda b: options(b.execute_script(seen) or {}, "Réunions") != [], 5)
         got = browser.execute_script(seen) or {}
         check("the later part, complete: the meeting it found listed under « Réunions », its passage beneath, nothing said",
-              listed and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."] and got.get("said") == ""
+              listed and options(got, "Réunions") == ["Revue produit de la semaine 0:04 On renvoie le devis vendredi."] and got.get("said") == ""
               and browser.execute_script("return window.__asked") == 2,
               [got.get("groups"), got.get("said"), browser.execute_script("return window.__asked")])
         browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
@@ -191,7 +191,7 @@ def palette_used(now: dt.datetime) -> None:
         got = browser.execute_script(seen) or {}
         marks = browser.execute_script("return [...document.querySelectorAll('#palette [role=option] mark')].map((m) => m.textContent)")
         check("« devis », said in a meeting: that meeting under « Réunions », its passage and time beneath, the word marked, the list expanded, nothing said",
-              found and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."] and marks == ["devis"]
+              found and options(got, "Réunions") == ["Revue produit de la semaine 0:04 On renvoie le devis vendredi."] and marks == ["devis"]
               and got.get("said") == "" and got.get("expanded") == "true",
               [got.get("groups"), marks, got.get("said"), got.get("expanded")])
         violations = axe_violations(browser)
@@ -391,6 +391,30 @@ def dates_mentioned(now: dt.datetime) -> None:
             check(f"{language}: the .ics refused: the dialog stays open, the refusal said in it, nothing said by the toast (#1487)",
                   refused and kept[0] and toast_said(browser) == [], [kept, toast_said(browser)])
             browser.execute_script("window.restoreIcs()")
+            # Slow, then refused: said while it is made, the focus kept on its button, a date ticked meanwhile asks for no second
+            # file; refused with none ticked, nothing left to save (#1884).
+            browser.execute_script("const real = window.__TAURI__.core; window.icsAsked = 0; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
+                                   " asked === 'dates_ics' ? (window.icsAsked += 1, new Promise((_, no) => (window.icsRefuse = () => no('REFUS')))) : real.invoke(asked, ...rest)};"
+                                   " window.restoreIcs = () => { window.__TAURI__.core = real; };")
+            browser.execute_script("document.getElementById('dates-ics').focus()")
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+            making = {"fr": "Export en cours…", "en": "Exporting…"}[language[:2]]
+            state = ("const b = document.getElementById('dates-ics'); return [document.getElementById('dates-making').textContent, document.activeElement?.id ?? null,"
+                     " b.disabled || b.getAttribute('aria-disabled') === 'true', window.icsAsked]")
+            wait_for(browser, lambda b: b.execute_script(state)[3] == 1, 5)
+            during = browser.execute_script(state)
+            tick = "document.querySelector('#dates .dates-item input:checked')?.click()"
+            browser.execute_script("window.icsTicked = document.querySelector('#dates .dates-item input:checked')")
+            browser.execute_script(tick)
+            press(browser, "dates-ics")
+            time.sleep(0.3)
+            twice = browser.execute_script(state)
+            browser.execute_script("document.getElementById('dates-ics').focus(); window.icsRefuse()")
+            wait_for(browser, lambda b: b.execute_script(state)[0] == "", 5)
+            unticked = browser.execute_script("return [document.querySelectorAll('#dates .dates-item input:checked').length, document.getElementById('dates-ics').disabled]")
+            browser.execute_script("window.restoreIcs(); window.icsTicked.click()")
+            check(f"{language}: a slow .ics: « {making} » said, the focus on its button, one file asked for; refused with no date ticked, its button off (#1884)",
+                  during == [making, "dates-ics", True, 1] and twice[2:] == [True, 1] and unticked[0] == 0 and unticked[1] is True, [during, twice, unticked])
             browser.execute_script(TOAST_WATCH)
             press(browser, "dates-ics")
             done = {"fr": f"Enregistré dans {ics.name}.", "en": f"Saved in {ics.name}."}[language[:2]]

@@ -405,7 +405,7 @@ def versions_kept(now: dt.datetime) -> None:
             press(browser, "transcript-seen-0")
         heard = browser.execute_script(seen, "transcript")
         check("the transcript's kept version seen the same way: its lines, their time and text, read-only (part 4b-2c)",
-              heard is not None and heard[:2] == ["true", True] and "[00:00]" in heard[4] and "premiere." in heard[4] and "deuxieme" not in heard[4]
+              heard is not None and heard[:2] == ["true", True] and "[0:00]" in heard[4] and "premiere." in heard[4] and "deuxieme" not in heard[4]
               and heard[5] == 0 and heard[6] == ["Revenir à cette version"], heard)
         ActionChains(browser).send_keys(Keys.ESCAPE).perform()
         wait_for(browser, lambda b: not b.execute_script(rows), 3)

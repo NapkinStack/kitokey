@@ -49,11 +49,12 @@ function lineTimes(body, session, transcript, words) {
 }
 
 // The minutes' actions as rows (D46): « what — who — by when », as `minutes/v1` writes them, shown
-// Qui · Quoi · Pour quand, who in its colour, by when in monospace, the cells named for assistive
+// Qui · Quoi · Pour quand, who in its voice's colour — the user's, « You » or the name `me` they gave themself,
+// apart from everyone else's (D289) —, by when in monospace, the cells named for assistive
 // technology alone; an item that does not split in three is shown as written, in its place. A
 // line's time is none of the three (`minutes/v3`). `at` is the actions' section, counted from one, as
 // the shell read it: v1 to v4's second, v5's named by its id (D111); none, no rows.
-function actionRows(body, words, at) {
+function actionRows(body, words, at, me) {
   // Every second-level title, as the shell's reader counts them.
   const titles = body.querySelectorAll("h2");
   // Each row split in three whose by when is said, for « Dates mentionnées » (D115).
@@ -70,6 +71,8 @@ function actionRows(body, words, at) {
   head.append(named);
   const rows = element("tbody");
   const unsettled = (text) => [words.unsettled, "non précisé", "not specified"].includes(text.toLowerCase());
+  // The user, whichever of the two languages the minutes were written in.
+  const own = (text) => [words.here, "Vous", "You", me].includes(text);
   for (const item of list.children) {
     const time = item.querySelector("time");
     const held = time?.parentElement;
@@ -83,7 +86,8 @@ function actionRows(body, words, at) {
       for (const [text, kind] of [[who, "who"], [what, "what"], [when, "when"]]) {
         // Short, on one line; long, back to the line between words, never pushing the card wider.
         const long = kind !== "what" && text.length > 18 ? " long" : "";
-        const cell = element("td", (unsettled(text) ? `${kind} unsettled` : kind) + long, text);
+        const side = kind === "who" && own(text) ? " local" : "";
+        const cell = element("td", (unsettled(text) ? `${kind} unsettled` : kind) + side + long, text);
         if (kind === "what" && time) cell.append(" ", time);
         row.append(cell);
       }

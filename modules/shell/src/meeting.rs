@@ -66,6 +66,13 @@ pub fn transcript(folder: &Path) -> Read<Transcript> {
     read_from(&folder.join("transcript.jsonl"))
 }
 
+/// The seconds of sound a complete transcript says it was made from; none for one that is not complete.
+pub fn sound(folder: &Path) -> Option<f64> {
+    let text = fs::read_to_string(folder.join("transcript.jsonl")).ok()?;
+    let mut lines = text.lines().filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok());
+    lines.rfind(|line| line["type"] == "complete")?["duration"].as_f64()
+}
+
 /// The last transcript a redo replaced before D189, kept beside it under a name no step reads (D113,
 /// `session-audio/v3`): a meeting's oldest kept version (`versions`).
 pub const PREVIOUS: &str = "transcript-previous.jsonl";

@@ -65,6 +65,7 @@ async function found(value, typed) {
   const seeking = document.getElementById("seeking");
   const none = document.getElementById("none-found");
   none.hidden = true;
+  foundSaid(0);
   if (typed === "") {
     seeking.hidden = box.hidden = true;
     groups.hidden = false;
@@ -89,6 +90,7 @@ async function found(value, typed) {
         box.replaceChildren();
         groups.hidden = false;
         none.hidden = titleFiltered(typed);
+        foundSaid(groups.querySelectorAll("li:not([hidden]) > a.session").length);
       }
       return;
     }
@@ -118,8 +120,14 @@ async function found(value, typed) {
     seeking.hidden = result.complete;
     // « Nothing found » once every meeting is read, never while it reads.
     none.hidden = !result.complete || drawn.size > 0;
-    if (result.complete) return;
+    if (result.complete) return foundSaid(new Set([...drawn.values()].flatMap((group) => group.hits.map(nameOf))).size);
   }
+}
+
+// How many meetings were found, said once every meeting is read (#1946): the results are in sight, so to a screen reader
+// alone. Its status is always in the page: one shown with its words already in it is not announced (WCAG 2.2, ARIA22).
+function foundSaid(count) {
+  document.getElementById("found-said").textContent = count === 0 ? "" : fill(words.found_counted[count === 1 ? 0 : 1], count);
 }
 
 // An answer's results not yet come, appended to their group, the group made in its place when it has its first; a

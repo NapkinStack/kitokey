@@ -191,8 +191,8 @@ dependencies:
     exit_strategy: One function, tell_opening, in src/main.rs; the toolkit's plugin, the day it tells a click.
   - name: ureq
     purpose: >
-      Fetches the default model, on the user's word, from where its authors publish it; its TLS rustls,
-      but the system's on the Mac (native-tls: Security.framework, src/tls.rs, D140)
+      Fetches the default model, on the user's word, from where its authors publish it; its TLS rustls
+      with aws-lc-rs (D280), but the system's on the Mac (native-tls: Security.framework, src/tls.rs, D140)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: One function, receive, in src/model.rs; any HTTP client that sends a Range.
   - name: sha2
@@ -360,9 +360,9 @@ commands:
     && { ! command -v node >/dev/null
     || for script in ui/*.js ui/window/*.js; do node --check "$script" || exit 1; done; }
     && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
-  # And the licence's tests built for release, where the stand-in licence must never be read
+  # And the licence's tests built for release, where the stand-in licence and store must never be read
   # (D83): a build for release is what the Store sells.
-  test: cargo test --locked && cargo test --locked --release --test licence
+  test: cargo test --locked && cargo test --locked --release --test licence --test purchases
   run: cargo run --locked --release --bin kitokey
   release: bash scripts/release.sh
   # GitHub's run of this commit, judged (ADR-0028); KITOKEY_E2E=local plays it here, in a GNOME of the
@@ -433,6 +433,9 @@ evidence:
     - pattern: '"message":"shell\.model_fetch_failed"'
       level: error
       scenario: G
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"download\.not_published")'
+      level: warning
+      scenario: G
     # The list of models read again, refused: no key built in yet, nothing asked (the window's W, D40, D56).
     - pattern: '"message":"shell\.registry_refused"'
       level: warning
@@ -467,17 +470,82 @@ evidence:
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"fault\.memory")'
       level: warning
       scenario: EM
-    # Kitokey killed outright while it records: its next start in the same session says it (D261).
+    # The window's AH: a meeting's folder made read-only, its context not kept (D268).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"right\.missing")'
+      level: warning
+      scenario: AH
+    # What the scenarios above provoke, reported too (D268): no room for a model, an answer that is no minutes, a folder
+    # that refuses an export, a service and the voices' program that fail.
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"download\.no_room")'
+      level: warning
+      scenario: DR
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-summary")(?=.*"code":"answer\.not_minutes")'
+      level: warning
+      scenario: N
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-export")(?=.*"code":"file\.unwritable")'
+      level: warning
+      scenario: CF
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-transcription")(?=.*"code":"step\.failed")'
+      level: warning
+      scenario: Z
+    # The same scenario: a service that refuses the request, then one that fails (D283).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"kitokey-transcription")(?=.*"provider\.(refused_request|failed)")'
+      level: warning
+      scenario: Z
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-voices")(?=.*"code":"step\.failed")'
+      level: warning
+      scenario: DW
+    # Kitokey killed while it records (C, S2), said at its next start; no recorder, then one that opens nothing (D; the
+    # window's AO, its list unread); a trash that cannot be made (L).
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"gone")'
       level: warning
       scenario: C
-    # No recorder there; and the window's BN, a transcription that may not run (D261).
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-capture")(?=.*"code":"not_started\.missing")'
       level: warning
       scenario: D
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-capture")(?=.*"code":"step\.failed")'
+      level: warning
+      scenario: D
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"audio\.not_trashed")'
+      level: warning
+      scenario: L
+    # The window's: a summary's program that fails and names no code (K, N); the transcription's, its right to run taken
+    # away (BN).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey-summary")(?=.*"code":"step\.failed")'
+      level: warning
+      scenario: K
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"kitokey-transcription")(?=.*"code":"not_started\.refused")'
       level: warning
       scenario: BN
+    # Asked past the page, refused and reported: a confidential meeting's date not confirmed again (CM), an address of
+    # the page's own (DA); a context over its 400 characters (BB).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"opening\.refused")'
+      level: warning
+      scenario: CM
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"meeting\.unwritable")'
+      level: warning
+      scenario: BB
+    # The window's EK: a confidential meeting, a service not agreed to, sent past the page: refused, reported (D268).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"command\.unexpected")'
+      level: warning
+      scenario: EK
+    # The window's ER: an error of the page's thrown, promises refused, its process held, then lost (D268).
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"page\.(failed|lost)")'
+      level: warning
+      scenario: ER
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"window\.frozen")'
+      level: warning
+      scenario: ER
+    - pattern: '^(?=.*"message":"shell\.page_failed")(?=.*"kind":"TypeError")(?=.*"file":"(reports|page)\.js")'
+      level: error
+      scenario: ER
+    - pattern: '^(?=.*"message":"shell\.page_failed")(?=.*"kind":"RangeError")(?=.*"file":"")'
+      level: error
+      scenario: ER
+    # The window's EU: errors thrown for the sending, by the driver, whose script has no file (D265).
+    - pattern: '^(?=.*"message":"shell\.page_failed")(?=.*"kind":"TypeError")(?=.*"file":"")'
+      level: error
+      scenario: EU
     # The window's DR: kitokey-llm's model fetched with no room, cut, then a wrong sum, each said in
     # place with Try again (D143).
     - pattern: '"message":"shell\.llm_fetch_failed"'
@@ -538,6 +606,13 @@ evidence:
     - pattern: '^(?=.*"message":"shell\.names_not_proposed")(?=.*"detail":"the model''s answer is not names")'
       level: warning
       scenario: EO
+    # The window's EW: the Mac's store, stood in, answers no purchase, then no price; the page says each (D139).
+    - pattern: '"message":"shell\.store_failed"'
+      level: warning
+      scenario: EW
+    - pattern: '"message":"shell\.price_unread"'
+      level: warning
+      scenario: EW
 
 docs:
   readme: README.md

@@ -79,6 +79,11 @@ function say(text, action = null) {
 // latest wins, never a making said still made over the stop that followed it (D92).
 let makingsAsked = 0;
 
+// Refaire's dialog (D121) is the page's too, though outside #meeting: its card's « Refaire… » to come back to.
+function typingInMeeting() {
+  return document.querySelector("#meeting input:focus, #meeting textarea:focus, dialog.redo-dialog[open]") !== null;
+}
+
 async function readMakings() {
   const asked = ++makingsAsked;
   const read = await window.__TAURI__.core.invoke("makings").catch(() => null);
@@ -90,8 +95,6 @@ async function readMakings() {
   // The minutes or the transcript of the meeting shown written since its page was drawn, however
   // quickly: drawn again, to show them — unless the user has a panel open there, or is typing in
   // it, which a redraw would take from under them; then once that is done.
-  // Refaire's dialog (D121) is the page's too, though outside #meeting: its card's « Refaire… » to come back to.
-  const busy = document.querySelector("#meeting input:focus, #meeting textarea:focus, dialog.redo-dialog[open]");
   const drawn = (id) => document.getElementById(id)?.dataset.made;
   const moved = opened && makings
     && ((String(makings.made[opened] ?? 0) !== drawn("minutes-state") && minutesState(opened)?.kind !== "making")
@@ -101,7 +104,7 @@ async function readMakings() {
   // the page is drawn anew, which nothing made asks for — drawn once more, then (D92).
   const unoffered = cancelledFrom && !cancelledFrom.drawn && cancelledFrom.id === "transcript-state" && cancelledFrom.name === opened
     && transcriptState(opened)?.kind === "stopped" && !document.getElementById("make-transcript");
-  if ((moved || unoffered) && !busy) {
+  if ((moved || unoffered) && !typingInMeeting()) {
     if (unoffered) cancelledFrom.drawn = true;
     refresh();
   }

@@ -130,7 +130,7 @@ function nameRow(name, voice, answer, read, words) {
     else said.append(one.text.slice(0, cut), element("mark", "", read.name), one.text.slice(cut + read.name.length));
     quote.append(said);
   });
-  const at = playClock(read.proof[0]?.start ?? 0);
+  const at = clock(read.proof[0]?.start ?? 0);
   // Its time plays it; nothing to play, it is a time alone.
   const plays = player?.name === name;
   const time = element(plays ? "button" : "span", plays ? "line-time" : "at", at);

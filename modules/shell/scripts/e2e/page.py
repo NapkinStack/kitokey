@@ -31,6 +31,15 @@ BAR_W = ("(innerWidth - parseFloat(getComputedStyle(document.body).paddingLeft)"
 
 BAR_H = ("(innerHeight - parseFloat(getComputedStyle(document.body).paddingTop)"
          " - parseFloat(getComputedStyle(document.body).paddingBottom))")
+# A field's placeholder whole in it (D125, D289): its text measured in the field's own font against the room
+# inside its padding, and the field's own scroll. The bar asks 12 px to spare at its one width, 440, as macOS's
+# and Windows' faces are wider or narrower than this one (the coordinator, 2026-11-29).
+PLACEHOLDER_FITS = ("const a = document.getElementById(arguments[0]); const s = getComputedStyle(a);"
+                    "const c = document.createElement('canvas').getContext('2d'); c.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;"
+                    "const room = a.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);"
+                    "return {text: a.placeholder, needs: Math.ceil(c.measureText(a.placeholder).width), room: Math.floor(room),"
+                    " scroll: [a.scrollWidth, a.clientWidth], width: " + BAR_W + ","
+                    " others: (arguments[1] || []).map((t) => [t, Math.floor(room) - Math.ceil(c.measureText(t).width)])}")
 
 
 def technical(said: str) -> list[str]:
