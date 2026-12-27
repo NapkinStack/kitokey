@@ -11,7 +11,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import TOKEN_COLOUR, axe_violations, shot, shot_themed
-from e2e.page import pane_lead, press
+from e2e.page import pane_lead, press, readings_held, readings_released
 from e2e.report import check, page_said
 from e2e.standins import WORK
 from e2e.window import Window, session, wait_for
@@ -229,6 +229,24 @@ def meeting_exported(now: dt.datetime) -> None:
             drawn = wait_for(browser, lambda b: b.execute_script("return !window.oldSaid.isConnected"), 5)
             check(f"{short}: « Partager » pressed as the window comes back: its menu open, the page drawn anew once it is closed",
                   opened and drawn, [opened, drawn])
+            # A drawing asked before the press, its meeting read once the menu is open: it waits too, and for the next press.
+            browser.execute_script("window.oldSaid = document.getElementById('share-said')")
+            readings_held(browser, "opened", answered=True)
+            browser.execute_script("refresh()")
+            read = wait_for(browser, lambda b: b.execute_script("return window.__answered"), 5)
+            press(browser, "share-open")
+            wait_for(browser, lambda b: b.execute_script(menu), 3)
+            readings_released(browser)
+            time.sleep(1)
+            left = "return window.oldSaid.isConnected"
+            stays = browser.execute_script(menu) is not None and browser.execute_script(left)
+            ActionChains(browser).move_to_element(browser.find_element(By.ID, "more-open")).click_and_hold().pause(0.6).release().perform()
+            time.sleep(0.6)
+            other = browser.execute_script("return document.getElementById('more-menu')?.hidden === false") and browser.execute_script(left)
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            drawn = wait_for(browser, lambda b: not b.execute_script(left), 5)
+            check(f"{short}: a drawing on its way as « Partager » is pressed: its menu stays, « ⋯ » pressed then opens, the page drawn anew once closed",
+                  read and stays and other and drawn, [read, stays, other, drawn])
             shot_themed(browser, f"me-exported-{short}-{theme}", theme)
 
 
@@ -322,7 +340,7 @@ def meeting_trashed(now: dt.datetime) -> None:
             listed = wait_for(browser, lambda b: b.execute_script(focused) == "list", 5)
             check(f"{short}: the last meeting confirmed: in the trash, the focus on the list itself (D100)", moved and listed, browser.execute_script(focused))
             # Recorded: refused, said why, nothing moved.
-            browser.execute_script("window.__TAURI__.core.invoke('record')")
+            browser.execute_script("window.__TAURI__.core.invoke('record', { start: true })")
             recording = wait_for(None, lambda _: any((p / "session.json").is_file() for p in meetings.iterdir() if p.is_dir()), 10)
             live = next((p for p in meetings.iterdir() if p.is_dir()), None)
             if recording and live is not None:
@@ -871,12 +889,12 @@ def renaming(now: dt.datetime) -> None:
         now_meeting = ("const done = arguments[arguments.length - 1]; window.__TAURI__.core.invoke('recording_now')"
                        ".then((n) => done(n.recording && n.meeting ? n.meeting : null), () => done(null))")
         # Pressed only once the shell holds no recording nor its stop: before, a press counts as the stop going on, and
-        # is let go (`toggle_recording`) — s1076ok2's red was that press, not the page.
+        # is let go (`ask_recording`) — s1076ok2's red was that press, not the page.
         idle_header = ("const done = arguments[arguments.length - 1]; window.__TAURI__.core.invoke('header')"
                        ".then((h) => done(!h.recording && !h.stopping), () => done(false))")
         wait_for(browser, lambda b: b.execute_async_script(idle_header), 10)
         time.sleep(0.6)
-        browser.execute_script("window.__TAURI__.core.invoke('record')")
+        browser.execute_script("window.__TAURI__.core.invoke('record', { start: true })")
         wait_for(browser, lambda b: b.execute_async_script(now_meeting), 10)
         again = browser.execute_async_script(now_meeting)
         first_drawn = None
@@ -919,7 +937,7 @@ def renaming(now: dt.datetime) -> None:
               seen_tracked and got_tracked is not None and got_tracked["meters"] == 2 and got_tracked["in_slider"] == 0 and not got_tracked["time_in_slider"],
               got_tracked)
         time.sleep(0.8)
-        browser.execute_script("window.__TAURI__.core.invoke('record')")
+        browser.execute_script("window.__TAURI__.core.invoke('record', { start: false })")
         drawn_back = live_again and wait_for(browser, lambda b: b.execute_script(alive) is None and at_rest(b), 5)
         check("stopped from elsewhere, the window's button not pressed: the page draws its rest back by itself (#1076, #1134)", drawn_back,
               [again, live_again, browser.execute_script(alive), browser.execute_script(resting)])

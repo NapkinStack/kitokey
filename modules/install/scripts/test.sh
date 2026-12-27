@@ -73,6 +73,15 @@ got = named("linux", SHELL + b"kitokey-absent\0", BESIDE)
 check("a program no list names is refused, and it is named", got[0] == 1 and "kitokey-absent" in got[1] and "kitokey-voices" not in got[1], got)
 got = named("linux", SHELL + b"kitokey-llm-tool\0", BESIDE)
 check("one that only starts as another does is refused too", got[0] == 1 and "kitokey-llm-tool" in got[1], got)
+# An option's text laid after a name begins with « -- », which no program's name holds: Fedora 45's build had this one (#1992).
+GLUED = SHELL.replace(b"kitokey-summary\0", b"kitokey-summary--languagefault\0")
+got = named("linux", GLUED, BESIDE)
+check("a program's name with an option laid after it is that program (#1992)", got == (0, ""), got)
+got = named("linux", GLUED, [name for name in BESIDE if name != "kitokey-summary"])
+check("the package without that program is refused all the same (#1992)", got[0] == 1 and "names kitokey-summary" in got[1] and got[1].count("kitokey-") == 1, got)
+for unknown in ("kitokey-absent", "kitokey-llm-tool"):
+    got = named("linux", SHELL + unknown.encode() + b"--languagefault\0", BESIDE)
+    check(f"{unknown}, no program of the package, is refused with an option laid after it too (#1992)", got[0] == 1 and f"names {unknown}" in got[1], got)
 got = named("linux", SHELL + b"/build/kitokey-wt/src/main.rs\0C:\\a\\kitokey-wt\\src\\main.rs\0", BESIDE)
 check("a folder in a path is no program", got == (0, ""), got)
 # Launchpad builds in a folder it draws at random, /build/kitokey-<6 letters and digits>: 1.1.0's was this one (#1880).
