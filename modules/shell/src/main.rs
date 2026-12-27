@@ -106,6 +106,9 @@ struct Shell {
     pressed: Mutex<Option<Instant>>,
     /// The recording was told to stop and has not ended yet.
     stopping: Mutex<bool>,
+    /// How many recordings have ended since Kitokey started: a window that saw neither the start nor the end of one
+    /// still knows its list is late (#1955).
+    ended: std::sync::atomic::AtomicU32,
     /// The menu's entry that makes the transcript of the last recording.
     transcribe: MenuItem<Wry>,
     /// The transcript being made, when there is one: one at a time.
@@ -668,6 +671,7 @@ fn main() {
                 leaving: Mutex::new(false),
                 pressed: Mutex::new(None),
                 stopping: Mutex::new(false),
+                ended: Default::default(),
                 transcribe: again,
                 transcription: Mutex::new(None),
                 shortcut: Mutex::new(None),

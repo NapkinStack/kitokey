@@ -65,7 +65,7 @@ async function followHeader() {
   if (asked === null) return;
   lastStopped = asked.last ?? null;
   readMakings();
-  const { recording, stopping, shortcut, refused } = asked;
+  const { recording, stopping, ended, shortcut, refused } = asked;
   takeAppearance(asked.appearance);
   // Where its banner is seen: neither the small window nor the first run's assistant (D265).
   if (asked.reports_due && document.querySelector(".frame").checkVisibility()) offerReports();
@@ -76,9 +76,12 @@ async function followHeader() {
   const keys = document.getElementById("empty-keys");
   keys.textContent = shortcut ?? "";
   keys.hidden = !shortcut;
-  // The list too — the bar has none —, once per change, never under what is typed or chosen: then once that is done (#1955).
-  if (location.hash !== "#/small" && (recording || stopping) !== listedRecording && !choosing() && !typingInMeeting()) {
+  // The list too — the bar has none —, once per change, never under what is typed or chosen: then once that is done (#1955),
+  // a recording both started and ended meanwhile counted.
+  const late = (recording || stopping) !== listedRecording || ended !== listedEnded;
+  if (location.hash !== "#/small" && late && !choosing() && !typingInMeeting()) {
     listedRecording = recording || stopping;
+    listedEnded = ended;
     refresh();
   }
 }

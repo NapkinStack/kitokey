@@ -1,5 +1,7 @@
 //! Recording: started, stopped, heard; the microphones and the sound check.
 
+use std::sync::atomic::Ordering::Relaxed;
+
 use crate::*;
 
 /// What the small window shows (D22), asked ten times a second: whether a recording runs, for
@@ -408,6 +410,7 @@ pub(crate) fn listen(app: &AppHandle, said: &Receiver<Said>, trial: Option<&Path
     small_recording(app, false);
     let ended = shell.recording.lock().unwrap().take();
     *shell.stopping.lock().unwrap() = false;
+    shell.ended.fetch_add(1, Relaxed);
     show(app, Shown::Idle);
     if *shell.leaving.lock().unwrap() {
         app.exit(0);

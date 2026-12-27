@@ -3,11 +3,13 @@ from __future__ import annotations
 import datetime as dt
 import time
 from selenium.common.exceptions import NoSuchWindowException
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 from e2e.page import press
 from e2e.report import check
 from e2e.standins import WORK
-from e2e.window import Window, stop_from_small, tray_click, wait_for
+from e2e.window import Window, session, stop_from_small, tray_click, wait_for
 
 SETTINGS = 'after = "nothing"\nreminder = false\n'
 # The page told neither that it has the focus nor that it is shown: a system that says none of it, as #1955's may. Its
@@ -39,10 +41,11 @@ def held(browser, wanted: bool, seconds: float = 2) -> bool:
     return not wait_for(browser, lambda b: runs(b) != wanted, seconds)
 
 
-def stopped_elsewhere(_: dt.datetime) -> None:
+def stopped_elsewhere(now: dt.datetime) -> None:
     """EY. #1955: after a stop from the compact bar, the full window shows no recording and lists the meeting, whether or
     not the system says it is shown or gives it the focus; « Arrêter » never starts a recording, « Enregistrer » never
-    stops one, whatever the window shows."""
+    stops one, whatever the window shows. A recording it saw neither start nor end — a name being typed, the page
+    hidden — is listed as soon as it may be, never under what is typed."""
     print("EY. a recording stopped from the bar: the full window says it and lists the meeting; a button asks only what it says (#1955)")
     at_rest = lambda b: b.execute_script(SAID) == {"live": False, "said": "Enregistrer", "meetings": 1}
     live = lambda b: b.execute_script(SAID)["live"]
@@ -129,3 +132,39 @@ def stopped_elsewhere(_: dt.datetime) -> None:
         wait_for(browser, at_rest, 5)
         check("started and stopped from the tray, the window shown and never focused: the meeting listed with no gesture",
               started and stopped and at_rest(browser), [started, stopped, browser.execute_script(SAID)])
+    meetings = WORK / "elsewhere-unseen"
+    old = meetings / "2026-10-28_14-00"
+    session(old, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
+    listed = lambda count: lambda b: b.execute_script(SAID) == {"live": False, "said": "Enregistrer", "meetings": count}
+    typed = "return document.activeElement?.id === 'naming' && document.activeElement.value.includes('Tape')"
+
+    def recorded_from_the_tray(browser) -> bool:
+        """Started then stopped from the tray, past the half second in which two presses are one."""
+        time.sleep(0.7)
+        started = tray_click("Démarrer") and wait_for(browser, runs, 8)
+        time.sleep(1.5)
+        return started and tray_click("Arrêter") and wait_for(browser, lambda b: not runs(b), 8)
+
+    with Window(meetings, "fr_FR.UTF-8", SETTINGS) as browser:
+        browser.execute_script(UNFOCUSED + " window.away = false; Object.defineProperty(document, 'hidden', { get: () => window.away });"
+                               " location.hash = arguments[0]", f"#/meeting/{old.name}")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "rename"), 10)
+        press(browser, "rename")
+        wait_for(browser, lambda b: b.execute_script("return document.activeElement?.id") == "naming", 5)
+        ActionChains(browser).send_keys("Tape").perform()
+        done = recorded_from_the_tray(browser)
+        # Two of the header's readings and more: the list is left as it is under the name being typed.
+        time.sleep(4)
+        under = [browser.execute_script(typed), browser.execute_script(SAID)["meetings"]]
+        check("started and stopped from the tray while a name is typed: the field and what it holds stay, the list not read under it",
+              done and under == [True, 1], [done, under])
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        wait_for(browser, listed(2), 5)
+        check("the typing left after the stop: the meeting listed with no other gesture", listed(2)(browser), browser.execute_script(SAID))
+        browser.execute_script("window.away = true")
+        done = recorded_from_the_tray(browser)
+        hidden = browser.execute_script(SAID)["meetings"]
+        browser.execute_script("window.away = false")
+        wait_for(browser, listed(3), 5)
+        check("started and stopped while the page is hidden, then shown and never focused: the meeting listed with no gesture",
+              done and hidden == 2 and listed(3)(browser), [done, hidden, browser.execute_script(SAID)])
