@@ -31,6 +31,9 @@ pub struct Window {
     /// D121, an export written, said once under the bar. Shows: a meeting's page, under its bar of actions. When: the
     /// file is written. At most: one line. Placeholders: {} the file's name, never its folder.
     pub export_done: &'static str,
+    /// An export being written (#1884), a calendar file included. Shows: a meeting's page, under its bar of actions, and
+    /// « Agenda »'s panel. When: until the file is written or refused. At most: about 24 characters. Placeholders: none.
+    pub export_making: &'static str,
     /// PDR-0007, amended 2026-11-24: how a confidential meeting is shared, a send asked again, an export kept here.
     /// Shows: a meeting's page, atop « Partager »'s menu, and its description for a screen reader. When: the meeting
     /// is confidential. At most: two short lines. Placeholders: none.
@@ -387,6 +390,7 @@ pub fn window(language: Language) -> Window {
             export_pdf: "Export to PDF",
             export_md: "Export to Markdown",
             export_done: "Exported: “{}”.",
+            export_making: "Exporting…",
             share_confidential: "Confidential: a send asks you first, an export stays on this computer.",
             meeting_redo: "Redo…",
             meeting_tabs: "The meeting’s summary and transcript",
@@ -529,6 +533,7 @@ pub fn window(language: Language) -> Window {
             export_pdf: "Exporter en PDF",
             export_md: "Exporter en Markdown",
             export_done: "Exporté\u{a0}: «\u{a0}{}\u{a0}».",
+            export_making: "Export en cours…",
             share_confidential: "Confidentielle\u{a0}: un envoi vous est redemandé, un export reste sur cet ordinateur.",
             meeting_redo: "Refaire…",
             meeting_tabs: "Compte rendu et transcription de la réunion",
