@@ -151,6 +151,12 @@ and not answered, on Windows none was: no answer says whether a step's place is 
 not read for this: they need no tester, and are read at cycle 21's closure. The testers' part moves to the cycle that carries their
 trials. Due, unchanged: **2027-03-31**.
 
+Read at 21-kitokey-on-sale-on-the-mac's closure, 2026-12-27: met for the two cards on the e2e's screens, the one point read here. In run
+52169839999 (#2012, whose `modules/shell` is main's at ba6d69d91), the screenshots show « On this computer » and « Online service or
+your server » for the transcript, the voices and the minutes, in Settings and in « Refaire… ». The transcript's « Refaire… » was seen
+only where its service had withdrawn the model, with a notice above the same two cards. The testers' part stays with the cycle that
+carries their trials. Due, unchanged: **2027-03-31**.
+
 If the criterion is not met: the cards' step is read again with the testers' words, by a new PDR.
 
 ---

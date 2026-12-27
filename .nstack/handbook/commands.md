@@ -35,7 +35,7 @@ nstack runs, `--help` says the same for the version this project pins.
 | [`nstack claim`](#nstack-claim) | takes a ready deliverable for your session, before its first change |
 | [`nstack unclaim`](#nstack-unclaim) | gives a held deliverable back: its holder, the decider, or anyone once stale |
 | [`nstack deliver`](#nstack-deliver) | records a merged deliverable as delivered, criterion by criterion |
-| [`nstack board`](#nstack-board) | shows the cycles and deliverables on the forge as milestones and issues |
+| [`nstack board`](#nstack-board) | shows the cycles and deliverables on GitHub as milestones and issues |
 | [`nstack discover`](#nstack-discover) | starts a discovery from an idea file, for the team's agent |
 | [`nstack feedback`](#nstack-feedback) | reports a friction with nstack itself upstream: a draft, sent at once or by a person |
 | [`nstack feedback draft`](#nstack-feedback-draft) | builds a report from your sections: versions, doctor, related issues, leak check |
@@ -98,7 +98,7 @@ positional arguments:
     claim         takes a ready deliverable for your session, before its first change
     unclaim       gives a held deliverable back: its holder, the decider, or anyone once stale
     deliver       records a merged deliverable as delivered, criterion by criterion
-    board         shows the cycles and deliverables on the forge as milestones and issues
+    board         shows the cycles and deliverables on GitHub as milestones and issues
     discover      starts a discovery from an idea file, for the team's agent
     feedback      reports a friction with nstack itself upstream: a draft, sent at once or by a
                   person
@@ -163,10 +163,10 @@ Examples:
 usage: nstack plan [-h] [--root ROOT] [--json] [--prune]
 
 Says first what needs a person, then the discovery, the charter and the cycles,
-the decisions due at a closure, the project across its cycles and who holds
-what. Use it at the start of a session and before choosing work; a hold names
-its agent (a GitHub App), --json gives it all as data for a script. Not for the
-forge's view (use nstack board).
+the decisions due at a closure, the project across its cycles, who holds what
+and in which lot. Use it at the start of a session and before choosing work; a
+hold names its agent (a GitHub App), --json gives it all as data for a script.
+Not for the forge's view (use nstack board).
 
 options:
   -h, --help   show this help message and exit
@@ -624,12 +624,12 @@ Then, usually: nstack compat
 usage: nstack pr-check [-h] [--root ROOT] [--base BASE] [--body-file BODY_FILE] [--title TITLE]
                        [--labels LABELS]
 
-Checks a pull request as CI does: the test sheet, the cycle it belongs to, the
-attested checks, the approvals and the title. Use it on a description before
-pushing it. Not for running the checks (use nstack attest), nor the scope (use
-nstack pr-scope). Exit 3: only the verifier's signature on a sheet not yet run
-is short — waiting. A dependency bot's update owes no deliverable, nor a sheet
-below critical.
+Checks a pull request as CI does: the test sheet, the cycle it belongs to or
+accepts, the attested checks, the approvals and the title. Use it on a
+description before pushing it. Not for running the checks (use nstack attest),
+nor the scope (use nstack pr-scope). Exit 3: only the verifier's signature on a
+sheet not yet run is short — waiting. A dependency bot's update owes no
+deliverable, nor a sheet below critical.
 
 options:
   -h, --help            show this help message and exit
@@ -722,8 +722,8 @@ usage: nstack claim [-h] [--root ROOT] [--session SESSION] [--person PERSON] [--
 
 Takes a ready deliverable of the accepted cycle — or an issue no cycle plans —
 for your session, on a branch of its own the shared remote refuses to a second
-taker. Use it before your first change to it. Held by someone else: stop and
-say who.
+taker, and says the lot it goes in. Use it before your first change to it. Held
+by someone else: stop and say who.
 
 positional arguments:
   deliverable        the deliverable's identifier, D<n>, in the accepted cycle — or an issue no
@@ -819,12 +819,12 @@ Then, usually: nstack plan
 ```text
 usage: nstack board [-h] [--root ROOT] [--dry-run]
 
-Shows the cycles and their deliverables on the forge, one way, as milestones
-and issues; it closes the issues a deliverable takes up as duplicates, and
-reopens them when the deliverable is cut. CI runs it, a run by hand goes
-through the workflow. Use it with --dry-run to see what would change, or what
-accepting a proposed cycle would create or close. Not for what to do next (use
-nstack plan).
+Shows the cycles and their deliverables on GitHub, one way, as milestones and
+issues; it closes the issues a deliverable takes up as duplicates, and reopens
+them when the deliverable is cut. CI runs it, a run by hand goes through the
+workflow. Use it with --dry-run to see what would change, or what accepting a
+proposed cycle would create or close. Not for what to do next (use nstack
+plan).
 
 options:
   -h, --help   show this help message and exit
@@ -900,7 +900,8 @@ Builds an upstream report from your sections with the versions and doctor's
 findings, lists issues that may already say it, and refuses addresses, home
 paths, secrets and this project's names. Use it on a friction with the
 framework itself; when an open issue says it, --on <issue> drafts a comment
-there. Sent at once where upstream_feedback is auto, else kept for a person.
+there. Sent at once where upstream_feedback is auto, refused where it is off,
+else kept for a person.
 
 options:
   -h, --help        show this help message and exit

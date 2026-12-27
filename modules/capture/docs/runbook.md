@@ -23,7 +23,7 @@ Logs are one JSON line per event, never a word of a meeting:
 |---|---|
 | Linux | `$XDG_STATE_HOME/kitokey/logs/capture.<date>.jsonl` (`~/.local/state/…` by default) |
 | Windows | `%LOCALAPPDATA%\Kitokey\logs\` |
-| macOS | `~/Library/Logs/Kitokey/` |
+| macOS | the App Store's app: `~/Library/Containers/com.napkinstack.Kitokey/Data/Library/Logs/Kitokey/`, macOS giving a sandboxed app that home; built from the sources, with no sandbox: `~/Library/Logs/Kitokey/` |
 
 ```bash
 grep -E '"capture\.(failed|stream_error|unavailable|zeros|not_followed|silent|me_lost|me_not_attached|me_not_closed|me_form_changed|microphone_gone)"' "${XDG_STATE_HOME:-$HOME/.local/state}"/kitokey/logs/capture.*.jsonl
