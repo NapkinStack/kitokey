@@ -239,12 +239,17 @@ pub fn told(which: Failure, detail: &str, language: Language, developer: bool) -
     })
 }
 
-/// *Tester* failed with no cause named: the sentence that says the model does not answer, whatever came.
+/// « Check and save » failed with no cause named: the sentence that says the model does not answer, whatever came.
 pub fn test_refused(told: Told, language: Language) -> Told {
     Told(window(language).models.test_failed.replacen("{}", &told.0, 1))
 }
 
-/// *Tester* failed for a cause its program named: that sentence alone, the raw text only in developer mode.
+/// What kept a service from being tried, said as what it is for the person: nothing was saved.
+pub fn not_saved(told: Told, language: Language) -> Told {
+    Told(window(language).meeting.not_saved.replacen("{}", &told.0, 1))
+}
+
+/// « Check and save » failed for a cause its program named: that sentence alone, the raw text only in developer mode.
 pub fn test_caused(which: Cause, detail: &str, language: Language, developer: bool) -> Told {
     test_said(cause(which, language), detail, developer)
 }

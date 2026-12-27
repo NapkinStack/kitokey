@@ -1936,7 +1936,6 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
             french.settings.test_sends,
             "Le test envoie une courte phrase à {}, rien de vos réunions.",
         ),
-        (french.settings.test_answered, "Ça fonctionne\u{a0}: le modèle répond."),
         (
             french.settings.developer[1],
             "Affiche le détail technique sous chaque erreur, pour aider au diagnostic.",
@@ -1960,7 +1959,6 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
             french.settings.shortcut_where,
             "Vous pouvez le modifier dans les réglages clavier du système.",
         ),
-        (french.bar.key, "Clé d’API"),
         // #933: a button that starts a making names it, as D113's Refaire… does.
         (french.meeting.agree_local, "Rédiger plutôt le compte rendu sur cet ordinateur"),
     ] {
@@ -2806,10 +2804,12 @@ fn every_sentence_of_the_window_is_read_by_the_code() {
             code += &std::fs::read_to_string(path).unwrap();
         }
     }
-    // The shell's sources, its program's areas in `src/app/` (D236) with them.
+    // The shell's sources, its program's areas in `src/app/` (D236) with them, and the sentences made of others in
+    // `src/words/`, never the window's own list below it.
     let sources = std::fs::read_dir(format!("{root}/src"))
         .unwrap()
-        .chain(std::fs::read_dir(format!("{root}/src/app")).unwrap());
+        .chain(std::fs::read_dir(format!("{root}/src/app")).unwrap())
+        .chain(std::fs::read_dir(format!("{root}/src/words")).unwrap());
     for entry in sources {
         let path = entry.unwrap().path();
         if path.extension().is_some_and(|extension| extension == "rs") {

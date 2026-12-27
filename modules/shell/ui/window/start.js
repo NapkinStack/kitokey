@@ -131,12 +131,7 @@ window.addEventListener("hashchange", (event) => {
   rowLeft = true;
   document.getElementById("pane-said").hidden = true;
   notShown(false);
-  serviceAnswer = null;
-  for (const path of Object.values(guided)) {
-    path.answers = new Map();
-    path.chosen = {};
-    path.advanced = null;
-  }
+  for (const path of Object.keys(guided)) Object.assign(guided[path], guidedAnew());
   if (nameRefused) paneSays(nameRefused);
   nameRefused = null;
   // Another address: the assistant, shown again, is drawn anew — even if the drawing that left it was cut short.

@@ -125,6 +125,21 @@ def typed(browser, element_id: str, text: str) -> bool:
     return True
 
 
+# What a step's service form said last: « Vérifier et enregistrer »'s refusal, or nothing.
+SERVICE_SAID = "return document.getElementById(`${arguments[0]}-service-said`)?.textContent ?? ''"
+
+
+def own_server(browser, step: str, address: str, model: str) -> None:
+    """A server of one's own typed in `step`'s service form — the transcription's, the voices' or the minutes' —, over what
+    was there: its address and its model. The one place that knows where the form asks them."""
+    if browser.find_element(By.ID, f"{step}-advanced").get_attribute("aria-expanded") != "true":
+        press(browser, f"{step}-advanced")
+    wait_for(browser, lambda b: b.find_element(By.ID, f"{step}-provider").is_displayed(), 5)
+    for field, text in (("provider", address), ("model", model)):
+        browser.execute_script("const f = document.getElementById(arguments[0]); f.value = ''; f.dispatchEvent(new Event('input', {bubbles: true}))", f"{step}-{field}")
+        browser.find_element(By.ID, f"{step}-{field}").send_keys(text)
+
+
 def chosen(browser, element_id: str, value: str) -> None:
     """A list's value chosen on the list as drawn now: a choice saved draws Settings anew, and the list
     found a moment before is gone (#922). Not chosen within 10 s, a FAIL names it."""

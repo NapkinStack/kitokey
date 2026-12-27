@@ -6,7 +6,7 @@ import json
 import threading
 import time
 from selenium.webdriver.common.by import By
-from e2e.page import choose, press
+from e2e.page import own_server, press
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, wait_for
@@ -25,12 +25,9 @@ if "--test" in args:
 )
 PROGRAM.chmod(0o755)
 NAMED = ("OpenRouter", "OpenAI", "Mistral")
-# By step: the field of the address, the one of the model, the button that checks.
-FORMS = {
-    "transcription": ("transcription-provider", "transcription-model", "transcription-key-test"),
-    "voices": ("voices-provider", "voices-model", "voices-check"),
-    "minutes": ("minutes-address", "minutes-model", "minutes-key-test"),
-}
+STEPS = ("transcription", "voices", "minutes")
+# A model that tells the voices, as OpenRouter's list says it: without one, the voices' form asks its list again.
+TELLS = {"endpoints": [{"output_modalities": [{"type": "transcription", "supported_parameters": {"diarize": {"type": "boolean"}}}]}]}
 CHOSEN = "return document.getElementById(`${arguments[0]}-service`)?.selectedOptions[0]?.textContent ?? null"
 SHOWN = "const f = document.getElementById(arguments[0]); return f?.checkVisibility() ? f.value : null"
 
@@ -47,7 +44,7 @@ def service_of_ones_own(now: dt.datetime) -> None:
         class Service(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 heard.append([name, (self.headers.get("authorization") or "").removeprefix("Bearer ") or None])
-                raw = json.dumps({"data": [{"id": "vendor/model"}]}).encode()
+                raw = json.dumps({"data": [{"id": "vendor/model", **TELLS}]}).encode()
                 self.send_response(200)
                 self.send_header("content-length", str(len(raw)))
                 self.end_headers()
@@ -87,20 +84,14 @@ def service_of_ones_own(now: dt.datetime) -> None:
                 check(f"{step}: OpenRouter's stand-in saved with its key", failed is None, failed)
             browser.execute_script("window.__old = document.getElementById('minutes-service'); refresh()")
             wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById('minutes-service')"), 10)
-            for step, (address, model, button) in FORMS.items():
+            for step in STEPS:
                 named = browser.execute_script(CHOSEN, step)
-                if browser.execute_script("return !!document.querySelector(`#${arguments[0]}-service option[value=own]`)", step):
-                    choose(browser, f"{step}-service", "own")
-                else:
-                    press(browser, f"{step}-advanced")
-                wait_for(browser, lambda b: b.find_element(By.ID, address).is_displayed(), 5)
-                typed(browser, address, own)
-                typed(browser, model, "own-model")
+                own_server(browser, step, own, "own-model")
                 typed(browser, f"{step}-key", own_key)
                 time.sleep(0.5)  # What opening the form asks is heard before the press.
                 heard.clear()
                 TRIALS.unlink(missing_ok=True)
-                press(browser, button)
+                press(browser, f"{step}-check")
                 wait_for(browser, lambda b: heard or trials(), 10)
                 time.sleep(1)
                 got = {"at first": named, "heard": heard[:], "tried": trials()}
@@ -108,11 +99,15 @@ def service_of_ones_own(now: dt.datetime) -> None:
                 keys = [key for _, key in heard + trials()]
                 check(f"{step}: OpenRouter's key kept, an address of one's own typed: checked, that address alone is asked, with the key typed for it (D294)",
                       named == "OpenRouter" and told != [] and all(told) and set(keys) == {own_key}, got)
-        saved = "".join(f'{step}_provider = "{own}"\n{step}_model = "own-model"\n' for step in FORMS)
+        heard.clear()
+        saved = "".join(f'{step}_provider = "{own}"\n{step}_model = "own-model"\n' for step in STEPS)
         with Window(meetings, "en_US.UTF-8", f'after = "nothing"\nreminder = false\nengine = "service"\n{saved}', env=env) as browser:
             opened(browser)
-            for step, (address, *_) in FORMS.items():
-                got = [browser.execute_script(CHOSEN, step), browser.execute_script(SHOWN, address)]
+            time.sleep(1)  # A list asked as the forms are drawn is heard by then.
+            check("addresses of one's own saved, Settings opened again: no named service is asked anything (D294)",
+                  all(who == "own" for who, _ in heard), heard[:])
+            for step in STEPS:
+                got = [browser.execute_script(CHOSEN, step), browser.execute_script(SHOWN, f"{step}-provider")]
                 check(f"{step}: an address of one's own saved, Settings opened again: no named service shown as the one in use, that address shown (D294)",
                       got[0] is not None and not any(name in got[0] for name in NAMED) and got[1] == own, got)
     finally:
