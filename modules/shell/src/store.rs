@@ -90,10 +90,11 @@ pub fn fetch(published: &Published, store: Option<&Store>, to: &Path, progress: 
     model::fetch_checked(&fallen, published.address, to, progress)
 }
 
-/// Asks the worker for `file`'s address in the bucket: the address, or why there is none.
-fn signed(store: &Store, file: &str) -> Result<String, &'static str> {
+/// Asks the worker for `file`'s address in the bucket: the address, or why there is none — a refusal with its HTTP status
+/// alone, which tells a model it does not sign (400), a request it refuses (403) and too many of them (429) apart.
+fn signed(store: &Store, file: &str) -> Result<String, String> {
     if file.is_empty() || !file.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte)) {
-        return Err("a file name the worker is not asked for");
+        return Err("a file name the worker is not asked for".into());
     }
     let ts = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -116,8 +117,9 @@ fn signed(store: &Store, file: &str) -> Result<String, &'static str> {
         .query("sig", signature(store.secret, file, ts))
         .call()
         .map_err(|_| "the worker was not reached")?;
-    if answer.status().as_u16() != 200 {
-        return Err("the worker refused");
+    let status = answer.status().as_u16();
+    if status != 200 {
+        return Err(format!("the worker refused: HTTP {status}"));
     }
     let mut text = String::new();
     answer
@@ -136,7 +138,7 @@ fn signed(store: &Store, file: &str) -> Result<String, &'static str> {
         .strip_prefix(store.bucket)
         .ok_or("the worker's address is not in the bucket")?;
     if rest != file && !rest.starts_with(&format!("{file}?")) {
-        return Err("the worker's address is another file's");
+        return Err("the worker's address is another file's".into());
     }
     Ok(signed.url)
 }

@@ -28,8 +28,8 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
         french.first_run.first_silent
     );
     // D218's screen 5, its promise, in both languages.
-    assert_eq!(french.first_run.first_title, "Tout reste sur cet ordinateur.");
-    assert_eq!(english.first_run.first_title, "Everything stays on this computer.");
+    assert_eq!(french.first_run.first_title, "Vos réunions restent sur cet ordinateur.");
+    assert_eq!(english.first_run.first_title, "Your meetings stay on this computer.");
 }
 
 #[test]
@@ -110,7 +110,7 @@ fn a_confidential_meeting_s_words_are_said_in_both_languages_french_typeset_as_f
     let english = words::window(Language::English);
     // The switch's name and words, as D60's criterion says them.
     assert_eq!(french.bar.confidential_name, "Réunion confidentielle");
-    assert_eq!(french.list.confidential_says, "Rien ne quitte cet ordinateur");
+    assert_eq!(french.list.confidential_says, "Cette réunion reste sur cet ordinateur");
     assert_eq!(english.bar.confidential_name, "Confidential meeting");
     for sentence in [
         french.list.confidential_left,
