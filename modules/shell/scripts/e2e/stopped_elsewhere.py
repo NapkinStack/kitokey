@@ -20,6 +20,8 @@ UNTOLD = ("clearInterval(pageLive); window.setInterval = () => 0;"
 UNFOCUSED = "window.addEventListener('focus', (event) => { if (event.target === window) event.stopImmediatePropagation(); }, true);"
 SAID = ("return { live: document.getElementById('record').classList.contains('live'), said: document.getElementById('record-said').textContent,"
         " meetings: document.querySelectorAll('#groups .session').length }")
+# Each meeting listed: whether its row says it is being recorded.
+UNDER_WAY = "return [...document.querySelectorAll('#groups .session')].map((row) => row.querySelector('.chip.live') !== null)"
 RUNS = "const done = arguments[0]; window.__TAURI__.core.invoke('recording_now').then((now) => done(now.recording))"
 
 
@@ -127,6 +129,11 @@ def stopped_elsewhere(now: dt.datetime) -> None:
     with Window(meetings, "fr_FR.UTF-8", SETTINGS) as browser:
         browser.execute_script(UNFOCUSED)
         started = tray_click("Démarrer") and wait_for(browser, live, 8)
+        # The list read again at the start too: the meeting under way has its row, and the row says so (#1991).
+        wait_for(browser, lambda b: b.execute_script(UNDER_WAY) == [True], 5)
+        rows = browser.execute_script(UNDER_WAY)
+        check("started from the tray, the window shown and never focused: the meeting under way listed, said to be recorded",
+              started and live(browser) and rows == [True], [started, rows, browser.execute_script(SAID)])
         time.sleep(0.7)
         stopped = tray_click("Arrêter") and wait_for(browser, lambda b: not runs(b), 8)
         wait_for(browser, at_rest, 5)

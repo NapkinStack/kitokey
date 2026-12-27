@@ -205,7 +205,7 @@ pub fn window(language: Language) -> Window {
             voice: "voix {}",
             voice_told: "Voix {}",
             speakers_open: "Nommer les intervenants…",
-            speakers_save: "Enregistrer",
+            speakers_save: "Nommer",
             speakers_cancel: "Annuler",
             speakers_hint: "Gardés avec cette réunion. Laissez un champ vide pour garder «\u{a0}Vous\u{a0}» ou «\u{a0}Les autres\u{a0}».",
             speakers_not_saved: "Kitokey n’a pas pu enregistrer ces noms. Réessayez.",

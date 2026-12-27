@@ -15,6 +15,10 @@ from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, session, wait_for
 
+# A naming button's word, by its id, and the buttons of the meeting's page that say « Enregistrer ».
+NAMING = ("return [document.getElementById(arguments[0])?.textContent ?? null,"
+          " [...document.querySelectorAll('#meeting button')].filter((b) => b.textContent.trim() === 'Enregistrer').map((b) => b.id)]")
+
 
 def speakers_named(now: dt.datetime) -> None:
     """CQ. #1205, session-audio/v3's speakers.json: the two sides of a complete transcript named from its card —
@@ -63,6 +67,9 @@ def speakers_named(now: dt.datetime) -> None:
         check("the panel opens with the focus on « Vous »'s field, each field labelled by its side",
               opened and focused == "speaker-me" and labels == ["Vous (votre micro)", "Les autres (le son de l’appel)"]
               and browser.find_element(By.ID, "speakers-open").get_attribute("aria-expanded") == "true", [focused, labels])
+        named = browser.execute_script(NAMING, "speakers-save")
+        check("the panel's button says « Nommer »; no button of the meeting's page says « Enregistrer », the recording's own word (D201, D289)",
+              named == ["Nommer", []], named)
         ActionChains(browser).send_keys("Sarah").perform()
         # Back to the window while typing (window.js's focus draws the page anew): the panel and what is typed stay.
         browser.execute_script("window.dispatchEvent(new Event('focus'))")
@@ -222,6 +229,8 @@ def speakers_by_line(now: dt.datetime) -> None:
             " document.getElementById('voice-line')?.checked, document.getElementById(arguments[0] ?? '')?.getAttribute('aria-expanded')] : null", who(2))
         check("Enter on a line's speaker opens « Qui parle sur cette ligne ? », its field focused and labelled, « Cette ligne seulement » chosen",
               opened and got == ["voice-name", "Qui parle sur cette ligne\u202f?", True, "true"], got)
+        named = browser.execute_script(NAMING, "voice-save")
+        check("the line's button says « Nommer »; no button of the meeting's page says « Enregistrer » (D201, D289)", named == ["Nommer", []], named)
         violations = axe_violations(browser) if opened else [("the field absent", None, 0, [])]
         check("axe: the open field, WCAG 2.2 A and AA, no violation", violations == [], violations)
         typed = "return document.getElementById('voice-name')?.value ?? null"
