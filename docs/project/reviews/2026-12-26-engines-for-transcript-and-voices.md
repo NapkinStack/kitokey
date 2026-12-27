@@ -6,7 +6,7 @@ flowchart LR
     M --> V{"Voices:<br/>sherpa-onnx or<br/>another?"}:::ask
     M --> B{"Both in<br/>one model?"}:::ask
     T --> K["Keep whisper large-v3-turbo<br/>as the recommended model"]:::keep
-    T --> F["Change « faster »:<br/>whisper small fails in French"]:::change
+    T --> F["Change « faster »:<br/>whisper small errs too much in French"]:::change
     V --> S["Keep segmentation 3.0<br/>and CAM++"]:::keep
     B --> N["No: none gives French text,<br/>voices and times together"]:::keep
 ```
@@ -20,14 +20,14 @@ WER: words wrong in a hundred. DER: time given to the wrong voice, missed or mad
 
 | Step | Conclusion | Why |
 |---|---|---|
-| Transcript, recommended | **Keep** whisper large-v3-turbo on whisper.cpp | Cohere Transcribe 2.0 passes the threshold on read sentences, but no French **meeting** figure exists for it, and it loses three things Kitokey uses: the meeting's context, the language it detected, and 86 of 100 languages |
-| Transcript, « faster » | **Change proposed**: Cohere Transcribe 2.0 nano, for its 14 languages, whisper small staying for the others | whisper small does not keep its promise in French: 13.30 against turbo's 5.51, and 28 to 37 on spontaneous French. Nano: 4.86, and faster on the one machine where both are published, a Ryzen 4750U; on a Mac, no speed of nano is published |
+| Transcript, recommended | **Keep** whisper large-v3-turbo on whisper.cpp, **for want of a French meeting figure**, not because it is ahead | Nano and Cohere Transcribe 2.0 are lower than turbo in both languages: on read sentences, and in English meetings, 7.70 and 6.52 against 13.88 [3, 8]. But no French **meeting** figure exists for either; turbo holds 6.30 to 9.86 on spontaneous French [2]; and both lose three things Kitokey uses: the meeting's context, the language it detected, and 86 of 100 languages |
+| Transcript, « faster » | **Change proposed**: Cohere Transcribe 2.0 nano, for its 14 languages, whisper small staying for the others | The words « Faster, less accurate: for older computers » hold: small is 3.9 times as fast as turbo on a Ryzen 4750U. What they do not say is how much less accurate in French: 13.30 against 5.51, and 28 to 37 on spontaneous French, about one word in three, too many to write minutes from. Nano: 4.86, and faster than small on that same machine, the only one where both are published; on a Mac, no speed of nano is |
 | Voices | **Keep** segmentation 3.0 and CAM++ on sherpa-onnx | No figure is published for our pair, so no lower one can be shown; the best candidate takes no number of voices and is uneven in French |
 | One model for both | **No** | See [Both at once](#both-at-once) |
 
-The change is a proposal: it needs a deliverable, whose criteria hold at least these two: a French meeting transcribed by both
-models, and nano at least as fast as whisper small on a Mac, where small is published at 39.8 × real time on an M4 and 88.2 × on
-an M4 Max, by Metal [1].
+The change is a proposal: it needs a deliverable, whose criteria hold at least these two: a French meeting transcribed by small,
+nano **and turbo**, which also answers for the recommended model; and nano at least as fast as whisper small on a Mac, where
+small is published at 39.8 × real time on an M4 and 88.2 × on an M4 Max, by Metal [1].
 
 ## Transcript
 
@@ -53,12 +53,16 @@ How far these figures go:
 - **No French meeting figure was found for any of the five.** The nearest is spontaneous French, Quebec's public inquiries:
   turbo 6.30 to 9.86, small 28.22 to 36.83 over four sets; neither Cohere nor Parakeet is in it. Its authors say that FLEURS
   does not predict what they observe [2].
-- Cohere's own runs on FLEURS in French [3]: 2.0 2.73, nano 4.31, Parakeet v3 4.81, whisper large-v3 5.01. Turbo is not in them,
-  but a model derived from it is, TheStage AI's `thewhisper-large-v3-turbo` [8]: 4.21, ahead of nano in French and in English
-  meetings (AMI: 7.01 against 7.70), behind it on FLEURS in English (4.05 against 3.95). It is not the file Kitokey ships; that a
-  turbo can stand level with nano is one more reason to keep turbo, and changes nothing against small.
-- In English meetings (AMI), Cohere's own card gives 6.52 for 2.0, 7.70 for nano, 9.01 for Parakeet v3, 13.63 for whisper
-  large-v3; turbo is not in it [3]. The Open ASR Leaderboard itself could not be opened: no figure here is read from it.
+- Elsewhere, the turbo Kitokey ships is behind both Cohere models. Its figures are the Open ASR Leaderboard's of 2026-12-09, the
+  column « Original » of TheStage AI's card [8]; the others are on Cohere's card [3], its French runs its own: near, not one measure.
+
+| | whisper large-v3-turbo, the original [8] | Cohere nano [3] | Cohere 2.0 [3] | Parakeet v3 [3] | whisper large-v3 [3] |
+|---|---|---|---|---|---|
+| AMI, meetings in English | 13.88 | 7.70 | 6.52 | 9.01 | 13.63 |
+| FLEURS, French | 4.92 | 4.31 | 2.73 | 4.81 | 5.01 |
+
+- The file Kitokey ships is an 8-bit one of that turbo. TheStage AI's own version of it, with 7.01 on AMI, is another model: its
+  figures say nothing of ours. The leaderboard itself could not be opened: it is read through these two cards.
 
 | | whisper.cpp | transcribe.cpp 0.6.0 (2026-12-07) [4] |
 |---|---|---|
@@ -90,7 +94,8 @@ languages each hears; and the loss of `context.txt` for that model, said to the 
 | Licence | Apache-2.0; the models' in ADR-0023 | OpenMDW-1.1; whether the GPL accepts it was **not assessed** |
 | Open defects | [4315](https://github.com/k2-fsa/sherpa-onnx/issues/4315): two voices merged by AVX2; [1466](https://github.com/k2-fsa/sherpa-onnx/issues/1466): worse without the number; [4269](https://github.com/k2-fsa/sherpa-onnx/issues/4269): cannot be stopped midway | — |
 
-The one French comparison found is LINAGORA's [7], DER with the number of voices unknown, then given. Its page says neither the
+The one French comparison found is LINAGORA's [7]. This is an **extract**: three of its seven systems, its four French sets, DER
+with the number of voices unknown, then given. Its page says neither the
 margin allowed around a change of voice (the collar) nor how voices that overlap are counted:
 
 | System | ETAPE (3 files) | LINAGORA's meetings (10) | SUMM-RE (34) | Simsamu (23) |
@@ -99,8 +104,12 @@ margin allowed around a change of voice (the collar) nor how voices that overlap
 | pyannote community-1 | 12.80 / 28.76 | 29.49 / 42.50 | 28.88 / 29.41 | 19.25 / 18.38 |
 | Nemotron 3 | 23.34 | 36.08 | **19.08** | **17.29** |
 
-Nemotron 3 is the best on two sets of four and the worst on the two others; two files of ETAPE and three of LINAGORA's hold
-more than its 8 voices. Our pair is in no row, and our 15.3 is a median over other files: it cannot be set beside them.
+Among these three, Nemotron 3 is the best on two sets of four and the worst on the two others. Among the seven, it is the best on
+SUMM-RE alone: pyannote 2.1 is ahead on Simsamu (16.75, then 15.84), and LINAGORA's own linto-simple on ETAPE (7.50) and on
+LINAGORA's meetings (23.02), the number unknown. On those meetings its gap with community-1 is mostly speech missed (25.7 against
+14.6), where the references count pauses as speech; it confuses the voices less (6.0 against 9.4). Two files of ETAPE and three of
+LINAGORA's hold more than its 8 voices.
+Our pair is in no row, and our 15.3 is a median over other files: it cannot be set beside them.
 A change here would cost a new model and its licence, and the number the person gives would no longer be used.
 
 ## Both at once
@@ -111,7 +120,8 @@ Multitalker in English.
 
 ## What would change this conclusion
 
-- A French meeting figure for Cohere 2.0, published or from the deliverable proposed: it could then be the recommended model.
+- A French meeting figure for nano or Cohere 2.0, published or from the deliverable proposed: lower than turbo's, it reopens the
+  recommended model.
 - A sherpa-onnx version with Nemotron 3 **and** its licence assessed: read the voices again.
 
 ## Sources
@@ -123,4 +133,4 @@ Multitalker in English.
 5. whisper.cpp's releases: <https://github.com/ggml-org/whisper.cpp/releases>
 6. Nemotron 3 Diarization's card, collar 0 but for CALLHOME: <https://huggingface.co/nvidia/Nemotron-3-Diarization>
 7. LINAGORA's benchmark: <https://github.com/linagora-labs/speaker-diarization-benchmark>
-8. TheStage AI's card, « quantized » from openai/whisper-large-v3-turbo: <https://huggingface.co/TheStageAI/thewhisper-large-v3-turbo>
+8. TheStage AI's card, whose column « Original » is openai/whisper-large-v3-turbo on the leaderboard: <https://huggingface.co/TheStageAI/thewhisper-large-v3-turbo>
