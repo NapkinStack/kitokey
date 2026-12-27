@@ -68,10 +68,11 @@ you made stays yours: you can still read it, play it, correct it and copy its mi
 
 **What it downloads, before you buy.** To transcribe on your computer, Kitokey downloads its speech model,
 Whisper large-v3-turbo (874 MB), from Kitokey's own storage or huggingface.co, when you click to get it. To write minutes on your
-computer, it downloads its summary engine's model on your click too, and checks it before use. Kitokey
+computer, it downloads its summary engine's model on your click too, and checks it before use. To tell the voices
+apart, it downloads two small files (34 MB). Kitokey
 recommends one for your computer's memory: Qwen3 4B (2.5 GB) with 8 GB, Gemma 4 12B (7.0 GB) with 12, 16 or 24 GB,
 Gemma 4 26B-A4B (14.4 GB) with 32 GB or more. You may choose another, Qwen3 14B (9.0 GB) too.
-Choose a service instead, and neither download is needed.
+Choose a service instead, and neither the speech nor the summary model is needed.
 
 **Features.**
 - Records your microphone and your computer's sound, in any call application
@@ -110,9 +111,9 @@ pouvez toujours les lire, les écouter, les corriger et copier leur compte rendu
 **Ce qu'il télécharge, avant l'achat.** Pour transcrire sur votre ordinateur, Kitokey télécharge son modèle de
 parole, Whisper large-v3-turbo (874 Mo), depuis le stockage de Kitokey ou huggingface.co, quand vous cliquez pour l'obtenir. Pour écrire le
 compte rendu sur votre ordinateur, il télécharge le modèle de son moteur de rédaction, sur votre clic aussi, et le
-vérifie avant utilisation. Kitokey en recommande un selon la mémoire de votre ordinateur : Qwen3 4B (2,5 Go) avec
-8 Go, Gemma 4 12B (7,0 Go) avec 12, 16 ou 24 Go, Gemma 4 26B-A4B (14,4 Go) avec 32 Go ou plus. Vous pouvez en choisir un autre, Qwen3 14B (9,0 Go) aussi. Choisissez plutôt un service, et aucun de ces téléchargements
-n'est nécessaire.
+vérifie avant utilisation. Pour distinguer les voix, il télécharge deux petits fichiers (34 Mo). Kitokey en recommande un selon la mémoire de votre ordinateur : Qwen3 4B (2,5 Go) avec
+8 Go, Gemma 4 12B (7,0 Go) avec 12, 16 ou 24 Go, Gemma 4 26B-A4B (14,4 Go) avec 32 Go ou plus. Vous pouvez en choisir un autre, Qwen3 14B (9,0 Go) aussi. Choisissez plutôt un service, et ni le modèle
+de parole ni celui de rédaction n'est nécessaire.
 
 **Fonctionnalités.**
 - Enregistre votre micro et le son de votre ordinateur, dans toute application d'appel
@@ -133,9 +134,9 @@ pages read the same day (ines, D103). Each field is entered in Partner Center, n
 | Listing languages | English (`en-us`), French (`fr-fr`) | The package's languages (`modules/install/windows/AppxManifest.xml.in`): one listing each |
 | Category | Productivity, no subcategory | [Categories](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/categories-and-subcategories): Productivity has none; « Specifying a category is required » |
 | Privacy policy | <https://kitokey.com/en/privacy/> (English), <https://kitokey.com/fr/privacy/> (French): the site's copy of docs/privacy.md (D114) | Required: a desktop app « inherently ha[s] access to Personal Information », and Kitokey records the microphone ([Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) 10.5.1) |
-| Website | <https://github.com/NapkinStack/kitokey> | Optional; « a page on your own website, not your app's web listing in the Store » ([support info](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/support-info)) |
+| Website | <https://kitokey.com/en/> (English), <https://kitokey.com/fr/> (French) | Optional; « a page on your own website, not your app's web listing in the Store » ([support info](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/support-info)) |
 | Support contact | <https://github.com/NapkinStack/kitokey/blob/main/docs/support.md>, which gives `support@kitokey.com` | The decider: « Une page de support »; the address, « Ok on valide support@kitokey.com » (2026-11-21 ~12:05), the same for support and for data requests (`privacy.md`); the mailbox's reception confirmed before submission |
-| System requirements | None declared yet | Optional ([system requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/system-requirements)). Memory and disk come from D105's measure of the release build, once run; the package already asks Windows 10, version 2004 (10.0.19041) or later |
+| System requirements | Left empty: the package alone asks Windows 10, version 2004, or later | Optional ([system requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/system-requirements)). Memory and disk come from D105's measure of the release build, once run; the package already asks Windows 10, version 2004 (10.0.19041) or later |
 | « This product has been tested to meet accessibility guidelines » | Not checked | D106 is a first pass by the keyboard, not an audit; checked when a sheet holds it |
 | « This product incorporates generative AI features » | Checked | The coordinator, 2026-11-21: an LLM writes the minutes. [Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) 11.16, *Live Generative AI Content*: the use is disclosed in the description (above), and users can report a minutes' content to `support@kitokey.com` ([support](../support.md)) ([product declarations](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/product-declarations)) |
 | « … make purchases, but does not use the Microsoft Store commerce system » | Not checked | The Store sells the licence (`licence.rs`, `StoreContext`) |
@@ -145,10 +146,13 @@ pages read the same day (ines, D103). Each field is entered in Partner Center, n
 | Licence terms | Microsoft's standard application licence terms | The decider. The Store's binary is distributed by its copyright holder under them while the source stays GPL with a CLA ([PDR-0001](../pdr/0001-wholeheard-open-on-linux-paid-on-macos-and-windows.md)); marc checks no third-party dependency forbids it |
 | Version | 1.1.1 | The decider |
 | Free trial | Unlimited, in the Store | Kitokey's own trial counts days and meetings, which the Store's cannot (the decider, 2026-11-20, cycle 11) |
-| Price, markets, release date | Owed by the decider | [Price and availability](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability) |
+| Price | 69 € once in the euro markets, 69 $ once in the dollar markets | [PDR-0009](../pdr/0009-kitokey-sells-to-professionals-whose-client-calls-are-confidential.md). « You are required to select a base price for your app »; a market's own price replaces it there ([price and availability](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability), page of 2026-12-16, read 2026-12-27) |
+| Countries | Owed by the decider, typed in Partner Center › Pricing and availability › Markets | The same page: required, every market by default |
+| Release date | Owed by the decider, typed in Partner Center › Pricing and availability › Schedule | The same page: required, as soon as the certification passes by default |
+| Release notes | Left blank on the first submission; from the second on, the version's own, in both languages, 1500 characters at most | « leave this field blank » ([listing's fields](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/add-and-edit-store-listing-info), page of 2026-12-18, read 2026-12-27) |
 | Visibility | First a **private audience**: the decider and the three users; public only once [its test](private-audience-test.md) has heard both tracks of a real call on Windows (the coordinator, 2026-11-21) | A smoke test of install, licence and trial from the real Store. Each person given by the email of a *personal* Microsoft account ([visibility](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options)) — entered in Partner Center, never here |
-| Seller details (EU) | c12c's, in the account | A trader under the Digital Services Act verifies the company (a DUNS number or a business document) and gives customer contact details ([company verification](https://learn.microsoft.com/en-us/windows/apps/publish/store-business-verification-reqs)): the decider, in Partner Center |
-| Payout and tax profiles | Owed by the decider | Needed before a paid product is submitted |
+| Seller details | Owed by the decider, typed in Partner Center › Account settings | A trader under the Digital Services Act verifies the company (a DUNS number or a business document) and gives customer contact details ([company verification](https://learn.microsoft.com/en-us/windows/apps/publish/store-business-verification-reqs)) |
+| Payout and tax profiles | Owed by the decider, typed in Partner Center › Payout and tax | Needed before a paid product is submitted |
 
 **Search terms** — seven at most, no pricing term (Store Policies 10.1.3):
 
@@ -168,7 +172,8 @@ declarations](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/
 > Kitokey records a meeting from its window or its bar: « Record », then « Stop recording ». No account is needed.
 > The transcript needs a speech model, offered at first start and downloaded only on a click (874 MB,
 > Kitokey's own storage or huggingface.co). The minutes need a summary model, downloaded only on a click too (2.5 GB, 7.0 GB or
-> 14.4 GB, the one recommended for the computer's memory; 9.0 GB for one more the user may choose) and run on the computer by Kitokey's own engine. Until one of them is here, the transcript is made and the window says the
+> 14.4 GB, the one recommended for the computer's memory; 9.0 GB for one more the user may choose) and run on the computer by Kitokey's own engine. Telling the voices apart needs two
+> small files (34 MB), downloaded the same way. Until one of them is here, the transcript is made and the window says the
 > minutes wait. The trial is Kitokey's own — 14 days and 10
 > meetings, whichever comes last —, shown in Settings; the Store's trial is set to « Unlimited » and the Store
 > sells the licence. Kitokey starts with Windows only when the user turns it on in Settings.

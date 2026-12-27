@@ -87,8 +87,9 @@ goes only after you confirm it once more, every time: Kitokey asks before each o
 never remembers your answer. Kitokey sends no mail. Copying its minutes or its transcript puts them on your clipboard,
 and they go where you paste them.
 
-There is no telemetry, no analytics, no advertising, and we receive no data about you. Should
-telemetry ever exist, it will be off until you turn it on, and will show what it sends and where.
+There is no telemetry, no analytics, no advertising, and we receive no data about you. Before a version
+sends technical error reports, this page will say so: what leaves, to whom, how long it is kept, and how to
+turn it off.
 
 ### How to remove it all
 
@@ -213,8 +214,8 @@ avant chacun de ses envois, et ne retient jamais votre réponse. Kitokey n'envoi
 transcription les met dans votre presse-papiers, et ils vont là où vous les collez.
 
 Il n'y a ni télémétrie, ni mesure d'audience, ni publicité, et nous ne recevons aucune donnée sur
-vous. Si une télémétrie existait un jour, elle resterait coupée tant que vous ne l'activez pas, et
-montrerait ce qu'elle envoie et où.
+vous. Avant qu'une version envoie des rapports d'erreur techniques, cette page le dira : ce qui part, à qui,
+combien de temps c'est gardé, et comment le désactiver.
 
 ### Comment tout supprimer
 

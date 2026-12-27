@@ -109,6 +109,44 @@ Fonctionnalités :
 
 **Keywords.** compte rendu,notes de réunion,transcription,enregistreur,hors ligne,résumé,actions
 
+## App Store Connect — the submission's other fields
+
+Typed in App Store Connect, not in the package. Apple's pages were read on 2026-12-27:
+[the app](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information), [the version](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information),
+[a purchase](https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/in-app-purchase-information).
+
+| Field | Value | Why, and its source |
+|---|---|---|
+| Listing languages | English, French | The app's two languages |
+| Category | Productivity | The app's own `LSApplicationCategoryType` (`modules/install/mac/info.py`) |
+| Privacy policy | <https://kitokey.com/en/privacy/> (English), <https://kitokey.com/fr/privacy/> (French) | Required for a Mac app; the site's copy of `docs/privacy.md` (D114) |
+| Privacy answers | Data not collected | Apple's « collect » is sending data off the device so that « you and/or your third-party partners » can keep it; a partner is one « whose code you've added to your app » ([privacy details](https://developer.apple.com/app-store/app-privacy-details/)). We receive nothing, and a service the person chooses, with their own key, is no partner of ours: Apple's page does not name that case, this is our reading. To answer again before a version sends error reports (PDR-0014) |
+| Support address | <https://github.com/NapkinStack/kitokey/blob/main/docs/support.md> | Required. The page gives `support@kitokey.com` |
+| Marketing address | <https://kitokey.com/en/> (English), <https://kitokey.com/fr/> (French) | Optional |
+| Age rating | « No » or « None » to every question | Required ([its topics](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions)): no web browsing, nothing published to other users, no messaging between them, no advertising, no gambling, no medical advice, no violent or sexual content. Apple works out the age |
+| Copyright | 2026 c12c | Required: the year and the owner; the same owner as in the [Microsoft Store](listing.md) |
+| Licence terms | Apple's standard licence agreement | As the Microsoft Store's standard terms, the decider's choice there |
+| Content rights | Owed by the decider, typed in App Store Connect › App Information | The models downloaded are other publishers', each under its own licence: the answer is the seller's to give |
+| Purchase: the trial | `com.napkinstack.kitokey.trial14`, non-consumable, free | [PDR-0010](../pdr/0010-on-macos-a-14-day-trial-through-the-mac-app-store.md); the identifier is the app's (`modules/shell/mac/Store.swift`) and can never be changed |
+| Purchase: the unlock | `com.napkinstack.kitokey.unlock`, non-consumable, at the price below | The same. The first purchase goes in the same submission as a version ([Apple](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase)) |
+| Purchases' review picture | Owed by the decider, typed in App Store Connect › In-App Purchases | One picture of the page that offers the trial and the unlock, at a size of the Mac's screenshots, for both |
+| Price | 69 € once in the euro markets, 69 $ once in the dollar markets; the app itself is free | [PDR-0009](../pdr/0009-kitokey-sells-to-professionals-whose-client-calls-are-confidential.md); the unlock carries it |
+| Countries | Owed by the decider, typed in App Store Connect › Pricing and Availability | For the app and for each purchase |
+| Release date | Owed by the decider, typed in App Store Connect › the version's page | By hand, as soon as approved, or on a date |
+| Release notes | Not asked for a first version; from the second on, the version's own, in both languages | « Required for updates, not for the first version » |
+| App Review contact | Owed by the decider, typed in App Store Connect › the version's page | A name, an e-mail address and a telephone number: never written here |
+| Seller details | Owed by the decider, typed in App Store Connect › Business | The trader's address, telephone and e-mail the Digital Services Act has Apple show in the EU |
+| Agreement, tax and bank | Owed by the decider, typed in App Store Connect › Business | Without the Paid Apps Agreement the app can only be free, and no purchase loads, in TestFlight either |
+
+The purchases' words (a name of 2 to 30 characters, a description of 45 at most):
+
+| Purchase | Language | Name | Description |
+|---|---|---|---|
+| `com.napkinstack.kitokey.trial14` | English | 14-day Trial | Record all your meetings, free for 14 days. |
+| `com.napkinstack.kitokey.trial14` | Français | Essai de 14 jours | Enregistrez tout, gratuitement, 14 jours. |
+| `com.napkinstack.kitokey.unlock` | English | Kitokey, unlocked | Keep recording after the trial. Paid once. |
+| `com.napkinstack.kitokey.unlock` | Français | Kitokey débloqué | Enregistrez après l'essai. Un seul achat. |
+
 ## Notes for App Review
 
 Kitokey records a meeting from its window (« Record ») or its menu bar item (« Start recording »), then « Stop

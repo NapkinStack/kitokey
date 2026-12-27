@@ -592,6 +592,10 @@ for name, (section, asked) in ASKED.items():
     missing = unanswered({"listing.md": microsoft, "mac-listing.md": listing}[name], section, asked)
     check(f"docs/store/{name}: each field its store asks before a first sale has a value, or who owes it and where it is typed (D293 c1)",
           not missing, missing)
+told = re.findall(r"^\| `(com\.napkinstack\.kitokey\.\w+)` \| (English|Français) \| ([^|]+) \| ([^|]+) \|$", listing, re.M)
+check("the Mac's two purchases are named and described in both languages, within App Store Connect's limits (D293 c1)",
+      [row[:2] for row in told] == [(f"com.napkinstack.kitokey.{one}", language) for one in ("trial14", "unlock") for language in ("English", "Français")]
+      and all(2 <= len(name) <= 30 and 0 < len(words) <= 45 for *_, name, words in told), told)
 sample = "\n## S\n\n| Field | Value | Why |\n|---|---|---|\n| A | {} | w |\n"
 check("that reading refuses an empty value, « Owed by the decider » alone and a row that is not there, and takes a value or a whole debt (D293 c1)",
       all(unanswered(sample.format(value), "S", {"A"}) for value in ("", "Owed by the decider", "None declared yet"))
