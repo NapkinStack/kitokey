@@ -245,6 +245,7 @@ pub(crate) fn sent(folder: &Path, kind: &str, address: &str, meeting: &str, conf
             Ok(None) if begun.elapsed() < SEND_DEADLINE => std::thread::sleep(std::time::Duration::from_millis(100)),
             // Past the deadline: it may have arrived; never sent again (posting/v1, « Once »).
             Ok(None) => {
+                watch.frozen();
                 let _ = child.kill();
                 let _ = child.wait();
                 return sending::Outcome::Failed {
@@ -257,8 +258,10 @@ pub(crate) fn sent(folder: &Path, kind: &str, address: &str, meeting: &str, conf
     }
     match child.wait_with_output() {
         Ok(output) => {
+            let said = String::from_utf8_lossy(&output.stdout);
+            said.lines().for_each(|line| watch.says(line));
             watch.read(&output.stderr, output.status);
-            sending::read(&String::from_utf8_lossy(&output.stdout))
+            sending::read(&said)
         }
         Err(_) => none,
     }

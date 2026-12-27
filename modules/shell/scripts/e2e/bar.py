@@ -410,7 +410,7 @@ def bar_after_stop(now: dt.datetime) -> None:
 
     def running(browser) -> bool:
         """Recording, its time past 00:00:00: a second at least since the start, past the 500 ms in which the
-        shell takes a second press for the same one (`toggle_recording`)."""
+        shell takes a second press for the same one (`ask_recording`)."""
         return wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed()
                         and b.find_element(By.CSS_SELECTOR, "#small .time").text not in ("", "00:00:00"), 10)
 
@@ -555,6 +555,14 @@ def bar_after_stop(now: dt.datetime) -> None:
                     browser, lambda b: b.execute_script(said).endswith(refused) and b.execute_script(shown), 20)
                 check(f"{short}: its summary written, not to the export folder: the bar says so as its page does, « Ouvrir » beside it (D109)",
                       noted and not any(folder.iterdir()), [browser.execute_script(said), browser.execute_script(shown)])
+                late = {"fr": "Le compte rendu a mis trop longtemps à s’écrire dans le dossier d’export. Exportez-le depuis «\u00a0Partager\u00a0».",
+                        "en": "The summary took too long to write to the export folder. Export it from “Share”."}[short]
+                browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: async (asked, ...rest) => {"
+                                       " const got = await real.invoke(asked, ...rest); if (asked === 'makings') for (const name in got.not_exported) got.not_exported[name] = true; return got; }};"
+                                       " window.restore = () => { window.__TAURI__.core = real; };")
+                check(f"{short}: an export that took too long says so in the bar, not another folder (#1884)",
+                      wait_for(browser, lambda b: b.execute_script(said).endswith(late), 5), browser.execute_script(said))
+                browser.execute_script("window.restore()")
             finally:
                 for gate in gates:
                     gate.unlink(missing_ok=True)
@@ -781,7 +789,7 @@ def bar_opened(now: dt.datetime) -> None:
                         answered_late(browser, late)
                         # Half a second after the last press: a second within it is the same one (D68).
                         time.sleep(0.6)
-                        browser.execute_script("window.__invoked('record')")
+                        browser.execute_script("window.__invoked('record', { start: true })")
                         started = wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed() and b.execute_script("return document.getElementById('check-sound') === null"), 8)
                         # Held a while: a focus given back late by the panel's close must not take it away.
                         time.sleep(1)

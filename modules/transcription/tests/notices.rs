@@ -140,6 +140,42 @@ fn the_notices_carry_whisper_cpps_licence_under_the_crate_that_links_it() {
     );
 }
 
+/// aws-lc's licences ask that its authors' names be kept: cargo-about recognises neither crate's LICENSE and prints
+/// the blank form, « Copyright <year> <owner> », without about.toml's `clarify` (D274).
+#[test]
+fn the_notices_name_aws_lcs_authors() {
+    for program in PROGRAMS {
+        let notices = page(program);
+        for (named, author) in [("aws-lc-sys", "Stephan Mueller"), ("aws-lc-rs", "Copyright Amazon.com, Inc.")] {
+            let held = notices
+                .split("<h3>")
+                .skip(1)
+                .any(|licence| licence.contains(&format!("data-crate=\"{named}@")) && licence.contains(author));
+            assert!(
+                held,
+                "{program}: {named}'s notice does not name {author}: about.toml's clarify, then make the page again"
+            );
+        }
+    }
+}
+
+/// A crate's licence names who holds its copyright: cargo-about prints the licence's blank form, « <year> <owner> »,
+/// for a crate published without its licence file.
+#[test]
+fn no_crates_licence_is_a_blank_form() {
+    for program in PROGRAMS {
+        let notices = page(program);
+        for licence in notices.split("<h3>").skip(1).filter(|licence| licence.contains("data-crate=\"")) {
+            let blank = ["&lt;year&gt;", "&lt;owner&gt;", "&lt;copyright holders&gt;"];
+            assert!(
+                !blank.iter().any(|form| licence.contains(form)),
+                "{program}: a licence without its authors: about.toml's clarify, then make the page again: {}",
+                licence.chars().take(400).collect::<String>()
+            );
+        }
+    }
+}
+
 /// No GNU licence's text on the page — GPL, LGPL, AGPL, FDL: about.toml accepts none, and a crate's
 /// sources may carry one for parts it does not build (libflac-sys, for FLAC's programs). Each opens
 /// with the sentence below; MPL-2.0, which names the GPL as a Secondary License, does not.

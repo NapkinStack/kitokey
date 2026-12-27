@@ -170,7 +170,7 @@ def nothing_silent(now: dt.datetime) -> None:
                 check("Tab leaves « More » closed, not expanded (D89)",
                       left_ and browser.execute_script("return document.getElementById('more-open').getAttribute('aria-expanded')") == "false")
                 described = browser.execute_script("const b = document.getElementById('confidential-switch'); return document.getElementById(b.getAttribute('aria-describedby'))?.textContent")
-                check("in English, the switch's description: « Nothing leaves this computer » (D89)", described == "Nothing leaves this computer", described)
+                check("in English, the switch's description: « This meeting stays on this computer » (D89)", described == "This meeting stays on this computer", described)
     # What the page reads and cannot: said where the eye is, in the user's language; asked by no gesture
     # or not, never only a line in the log (D67).
     for language, not_opened, not_read, unread, gone in (
@@ -219,7 +219,8 @@ def nothing_silent(now: dt.datetime) -> None:
             browser.execute_script("window.restore()")
             browser.execute_script(refuse, "opened")
             browser.execute_script("location.hash = '#/meeting/2026-10-20_10-00'")
-            said = wait_for(browser, lambda b: shown(b, "pane-said") and text(b, "pane-said") == not_opened + "REFUS", 5)
+            # The sentence is said first, the list drawn after: what is judged is waited for whole, here and below (#1998).
+            said = wait_for(browser, lambda b: shown(b, "pane-said") and text(b, "pane-said") == not_opened + "REFUS" and not shown(b, "meeting"), 5)
             check(f"a meeting that cannot be opened: said in the pane, back at the list ({language})",
                   said and browser.execute_script("return location.hash") == "#/" and not shown(browser, "meeting"), text(browser, "pane-said"))
             browser.execute_script("window.restore(); location.hash = '#/settings/listening'")
@@ -248,7 +249,7 @@ def nothing_silent(now: dt.datetime) -> None:
             browser.execute_script(refuse, "opened")
             browser.execute_script("location.hash = '#/meeting/2026-10-20_10-00'")
             place = "const r = document.getElementById('pane-said').getBoundingClientRect(), l = document.querySelector('#groups .session').getBoundingClientRect(); return [r.width > innerWidth * 0.8, r.top >= 0, r.bottom <= innerHeight, r.bottom <= l.top, location.hash, getComputedStyle(document.querySelector('.pane > .back')).display]"
-            seen = wait_for(browser, lambda b: text(b, "pane-said") == not_opened + "REFUS" and b.execute_script(place)[:3] == [True, True, True], 5)
+            seen = wait_for(browser, lambda b: text(b, "pane-said") == not_opened + "REFUS" and b.execute_script(place) == [True, True, True, True, "#/", "none"], 5)
             check(f"at 420 × 400, back at the list: the sentence is seen, above the list, no way back offered ({language})",
                   seen and browser.execute_script(place) == [True, True, True, True, "#/", "none"], browser.execute_script(place))
             browser.execute_script("window.restore(); location.hash = '#/settings/listening'")
@@ -290,7 +291,8 @@ def nothing_silent(now: dt.datetime) -> None:
         # No meeting at all: the sentence alone comes first, the header and Démarrer still in sight.
         browser.execute_script("location.hash = '#/meeting/gone'")
         place = "const y = (id) => document.getElementById(id).getBoundingClientRect(); return [y('pane-said').top >= 0, y('pane-said').bottom <= y('record').top, y('record').bottom <= innerHeight, y('record').bottom <= y('empty-record').top]"
-        seen = wait_for(browser, lambda b: shown(b, "pane-said") and text(b, "pane-said").startswith("Impossible d’ouvrir cette réunion"), 5)
+        seen = wait_for(browser, lambda b: shown(b, "pane-said") and text(b, "pane-said").startswith("Impossible d’ouvrir cette réunion")
+                        and b.execute_script(place) == [True, True, True, True], 5)
         check("no meeting, at 420 × 400: the sentence, then the header and Démarrer in sight, what to do under them",
               seen and browser.execute_script(place) == [True, True, True, True], browser.execute_script(place))
         browser.execute_script("location.hash = '#/settings/listening'")

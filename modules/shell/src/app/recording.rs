@@ -1,5 +1,7 @@
 //! Recording: started, stopped, heard; the microphones and the sound check.
 
+use std::sync::atomic::Ordering::Relaxed;
+
 use crate::*;
 
 /// What the small window shows (D22), asked ten times a second: whether a recording runs, for
@@ -211,12 +213,12 @@ pub(crate) fn sound_check_stopped(app: &AppHandle) {
     }
 }
 
-/// The header's button: starts a recording, or stops the one running — as the tray and the
-/// shortcut do. Answers once a start is decided, started or refused, without the window's thread
-/// waiting on it (D83).
+/// A window's button: starts a recording, or stops the one running, as `start` says — what the button
+/// said when it was pressed, a window sometimes late on what runs (#1955). Answers once a start is
+/// decided, started or refused, without the window's thread waiting on it (D83).
 #[tauri::command]
-pub(crate) async fn record(app: AppHandle) {
-    if let Some(start) = toggle_recording(&app) {
+pub(crate) async fn record(app: AppHandle, start: bool) {
+    if let Some(start) = ask_recording(&app, Some(start)) {
         let _ = tauri::async_runtime::spawn_blocking(move || start.join()).await;
     }
 }
@@ -233,19 +235,29 @@ pub(crate) fn program(name: &str, variable: &str) -> PathBuf {
 }
 
 /// Starts a recording when there is none, stops it when there is one: the menu's entry and
-/// the global shortcut both come here. A stop is done here and never judged; a start is decided on
-/// a thread of its own, which is returned: the licence it reads may wait on the Store, and the
-/// window's thread, where the tray, the shortcut and the window call this, never waits on it (D83).
-pub(crate) fn toggle_recording(app: &AppHandle) -> Option<std::thread::JoinHandle<()>> {
+/// the global shortcut both come here.
+pub(crate) fn toggle_recording(app: &AppHandle) {
+    ask_recording(app, None);
+}
+
+/// A recording started (`start` true), stopped (false), or whichever of the two is not so (none said):
+/// already so, nothing is done — a start asked never stops, a stop asked never starts (#1955). A stop is
+/// done here and never judged; a start is decided on a thread of its own, which is returned: the licence
+/// it reads may wait on the Store, and the window's thread, where the tray, the shortcut and the window
+/// call this, never waits on it (D83).
+pub(crate) fn ask_recording(app: &AppHandle, start: Option<bool>) -> Option<std::thread::JoinHandle<()>> {
     let shell = app.state::<Shell>();
     // The window the Store's dialogs belong to, asked before any lock is held (D83).
     let owner = owner(app);
     let mut pressed = shell.pressed.lock().unwrap();
+    let mut recording = shell.recording.lock().unwrap();
+    if start == Some(recording.is_some()) {
+        return None;
+    }
     if pressed.is_some_and(|last| last.elapsed() < Duration::from_millis(500)) {
         return None;
     }
     *pressed = Some(Instant::now());
-    let mut recording = shell.recording.lock().unwrap();
     if let Some(running) = recording.as_mut() {
         // Told once: a recording that is stopping is not told again. A stop that cannot be
         // said means the program is already ending: its end is told by what it says.
@@ -259,7 +271,7 @@ pub(crate) fn toggle_recording(app: &AppHandle) -> Option<std::thread::JoinHandl
     Some(std::thread::spawn(move || start_recording(&app, owner)))
 }
 
-/// A recording started, unless the trial refuses it — off the window's thread (`toggle_recording`).
+/// A recording started, unless the trial refuses it — off the window's thread (`ask_recording`).
 pub(crate) fn start_recording(app: &AppHandle, owner: licence::Owner) {
     let shell = app.state::<Shell>();
     // The settings as the file says them now: the user may have changed it by hand.
@@ -286,6 +298,7 @@ pub(crate) fn start_recording(app: &AppHandle, owner: licence::Owner) {
     sound_check_stopped(app);
     if let Err(error) = sessions::writable(&sessions) {
         tracing::error!(detail = %error, "shell.sessions_refused");
+        errors::steps::failed("meetings.unwritable", &error.to_string(), None);
         return tell(
             app,
             &words::trouble(&Trouble::NoFolder(sessions.display().to_string()), shell.language()),
@@ -317,6 +330,7 @@ pub(crate) fn listen(app: &AppHandle, said: &Receiver<Said>, trial: Option<&Path
         started |= matches!(event, Said::Started(..));
         shell.devices.lock().unwrap().heard(&event);
         shell.checks.lock().unwrap().heard(&event);
+        errors::shorter::RECORDED.heard(&event, Instant::now());
         match &event {
             Said::MicrophoneGone => *shell.microphone_gone.lock().unwrap() = true,
             Said::MicrophoneBack => *shell.microphone_gone.lock().unwrap() = false,
@@ -396,6 +410,7 @@ pub(crate) fn listen(app: &AppHandle, said: &Receiver<Said>, trial: Option<&Path
     small_recording(app, false);
     let ended = shell.recording.lock().unwrap().take();
     *shell.stopping.lock().unwrap() = false;
+    shell.ended.fetch_add(1, Relaxed);
     show(app, Shown::Idle);
     if *shell.leaving.lock().unwrap() {
         app.exit(0);
@@ -455,6 +470,7 @@ pub(crate) fn heard(shell: &Shell, folder: &Path, made: &Made, cancelled: bool) 
     let by = shell.hearing_by.lock().unwrap().take();
     shell.hearing_host.lock().unwrap().take();
     if matches!(made, Made::Written(_)) {
+        errors::shorter::judged(folder, by.as_ref().map(|(model, _)| model.as_str()));
         measured(shell, Step::Transcript, folder, by);
     }
     let here = shell.heard_here.lock().unwrap().remove(folder);

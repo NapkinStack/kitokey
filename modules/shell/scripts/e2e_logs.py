@@ -37,7 +37,8 @@ for number, log in enumerate(sorted(work.glob("**/logs/*.jsonl"))):
         hit = [item["pattern"] for item, pattern in patterns if item["level"] == level and pattern.search(line)]
         seen.update(hit)
         if not hit:
-            unknown.setdefault(entry.get("message", line), line)
+            # One line of each message; of a report, one of each error it names, every one of them owed its own entry.
+            unknown.setdefault((entry.get("message", line), entry.get("program"), entry.get("code")), line)
 unseen = [item for item in declared if item["pattern"] not in seen]
 # A partial run (KITOKEY_E2E_ONLY), or a shard (KITOKEY_E2E_PART, #862), plays some scenarios: what
 # the others provoke is not owed — a sharded run judges every shard's logs together, once.
