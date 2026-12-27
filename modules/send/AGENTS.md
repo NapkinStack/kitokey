@@ -24,8 +24,10 @@
   through the library; no flag of the program, no variable, loosens it.
 - Only the answer's status and `Retry-After` are read; never its body.
 - **On the Mac, the system's TLS**: ureq's native-tls with the system's roots, `tls()` in `src/lib.rs`;
-  neither rustls nor ring is linked there (`tests/tls.rs`, D140: the Mac App Store's export compliance).
+  neither rustls nor its cryptography is linked there (`tests/tls.rs`, D140: the Mac App Store's export compliance).
   `tests/tls.rs` also reads the sources: an agent is made by `Agent::config_builder()` with `.tls_config(tls())` (#1776).
+- **On Linux and Windows, rustls with aws-lc-rs alone**, the provider ureq takes from 3.6 (D275). It needs a C compiler
+  and nothing else: on Windows, rustls asks for its prebuilt NASM objects; a NASM found on the machine is used instead.
 
 ## Known traps
 
@@ -33,4 +35,7 @@
   proves nothing (`no_proxy_of_the_environment_is_followed`).
 - A name the system cannot resolve fails as a generic I/O error: `Judging` marks it `Unresolved`, else it
   would read « maybe arrived » (`a_name_not_resolved_is_unreachable`).
-- ureq's resolver API is « unversioned »: an upgrade of ureq is read against `Judging` and its tests.
+- A failure before the connection is made, its TLS included, is `network.unreachable`; any after it, « maybe arrived »:
+  `Connecting` tells them apart by their moment, never by ureq's kinds (a certificate refused is a plain I/O error).
+- ureq's resolver and connector APIs are « unversioned »: an upgrade of ureq is read against `Judging`, `Connecting`
+  and their tests.
