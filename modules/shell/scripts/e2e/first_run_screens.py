@@ -7,6 +7,7 @@ import os
 import re
 import threading
 import time
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from e2e.look import axe_themed, rings_off, shot_themed
 from e2e.page import face_plain, press, real_keys
@@ -125,8 +126,8 @@ def first_run_screens(now: dt.datetime) -> None:
 
     try:
         # D218's words, in French; the English ones are the same keys' (words.rs).
-        for locale, lang, words, words2 in (("fr_FR.UTF-8", "fr", "Tout reste sur cet ordinateur.", "Vérifions le son."),
-                                            ("en_US.UTF-8", "en", "Everything stays on this computer.", "Let’s check the sound.")):
+        for locale, lang, words, words2 in (("fr_FR.UTF-8", "fr", "Vos réunions restent sur cet ordinateur.", "Vérifions le son."),
+                                            ("en_US.UTF-8", "en", "Your meetings stay on this computer.", "Let’s check the sound.")):
             asked.clear()
             flowing.clear()
             silent.unlink(missing_ok=True)
@@ -256,9 +257,13 @@ def first_run_screens(now: dt.datetime) -> None:
                     browser.execute_script("location.hash = '#/settings/general'")
                     wait_for(browser, lambda b: b.find_elements(By.ID, "welcome-again"), 5)
                     browser.execute_script("const d = document.getElementById('welcome-again').closest('details'); if (d) d.open = true")
-                    press(browser, "welcome-again")
+                    # Held while Settings are read again, as the press that brings the window back does (#1442).
+                    browser.execute_script("document.getElementById('welcome-again').scrollIntoView({ block: 'center' });"
+                                           " window.addEventListener('mousedown', () => setTimeout(() => window.dispatchEvent(new Event('focus')), 200), { capture: true, once: true })")
+                    time.sleep(0.3)
+                    ActionChains(browser).move_to_element(browser.find_element(By.ID, "welcome-again")).click_and_hold().pause(1.2).release().perform()
                     redone = wait_for(browser, lambda b: b.execute_script(title) == words, 5)
-                    check("Settings › General: « Refaire la configuration » opens the first run's screen (1)", redone, browser.execute_script(welcome))
+                    check("Settings › General: « Refaire la configuration », pressed while the page is read again, opens the first run's screen (1)", redone, browser.execute_script(welcome))
             if lang == "fr":
                 window.args = ["--window"]
                 with window as browser:

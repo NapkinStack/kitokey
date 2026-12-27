@@ -46,7 +46,8 @@ from e2e.previous import previous_summary_back, previous_transcript_back, versio
 from e2e.redo import redo_adds_a_service, redo_changes_the_model, redo_choice_starts_nothing, redo_from_the_bar, redo_offers_the_services_models, redo_says_what_follows, redo_says_what_is_wrong
 from e2e.redo_service import redo_one_meeting_online
 from e2e.report import FAILED, section, timed
-from e2e.reports import last_report_read
+from e2e.reports import last_report_read, page_lost_drawn_again
+from e2e.reports_sent import problem_told, reports_sent
 from e2e.search import actions_rows, found_by_what_was_said, titled_from_highlight
 from e2e.sending import sent_on_the_word
 from e2e.services import destinations_kept, example_tried, key_kept_to_its_host, service_named, summary_sent
@@ -58,6 +59,7 @@ from e2e.settings_saved import settings_saved_at_once
 from e2e.silence import nothing_silent
 from e2e.sound import heard_checked, sound_checked
 from e2e.steps_row import steps_no_longer_matching
+from e2e.stopped_elsewhere import stopped_elsewhere
 from e2e.store import store_shots_mac, store_shots_microsoft
 from e2e.transcript import agreement_kept_drawn_again, corrections_gated, lines_play_from_their_time, marks_coloured, transcript_corrected, word_after_a_gap, words_folded
 from e2e.trial import trial_left, trial_over
@@ -65,6 +67,7 @@ from e2e.voices import speakers_by_line, speakers_named, voices_number_asked, vo
 from e2e.voices_files import voices_files_asked
 from e2e.voices_again import voices_told_again
 from e2e.voices_names import voices_names_proposed
+from e2e.title_speed import speed_chosen, title_proposed
 from e2e.voices_chosen import voices_service_chosen
 from e2e.voices_service import voices_by_a_service
 
@@ -198,6 +201,8 @@ def main() -> int:
     voices_service_chosen(now)
     voices_told_again(now)
     voices_names_proposed(now)
+    title_proposed(now)
+    speed_chosen(now)
     waveform_drawn(now)
     waveform_at_first_opening(now)
     settings_version(now)
@@ -207,6 +212,9 @@ def main() -> int:
     settings_tabbed(now)
     settings_menu_beside(now)
     last_report_read(now)
+    page_lost_drawn_again(now)
+    reports_sent(now)
+    problem_told(now)
     focus_swept_fr(now)
     focus_swept_en(now)
     meeting_actions_bar(now)
@@ -231,6 +239,7 @@ def main() -> int:
     fields_ringed(now)
     disclosures_alike(now)
     bar_after_stop(now)
+    stopped_elsewhere(now)
     summaries_to_a_folder(now)
     axe_first_surfaces(now)
     gallery_shown(now)

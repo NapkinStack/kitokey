@@ -201,3 +201,65 @@ fn a_name_not_resolved_is_unreachable() {
     let url = Url::parse("http://kitokey-test.invalid/hook").unwrap();
     assert_eq!(post(&url, &json(), here()), Outcome::Unreachable);
 }
+
+/// A server that reads what comes first, answers `bytes`, then closes; reached by `scheme`.
+fn closing(scheme: &str, bytes: &'static [u8]) -> Url {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            BufReader::new(&stream).fill_buf().ok();
+            stream.write_all(bytes).ok();
+        }
+    });
+    Url::parse(&format!("{scheme}://localhost:{port}/api/webhooks/1/token")).unwrap()
+}
+
+/// `posting/v1`: a connection whose TLS is refused is `network.unreachable`, nothing sent. The request leaves only
+/// once the handshake is done, whichever side ends it, so none of these may read « maybe arrived ».
+#[test]
+fn a_handshake_that_fails_is_unreachable_nothing_was_sent() {
+    for (how, bytes) in [
+        ("refused by a TLS alert, handshake_failure", &b"\x15\x03\x03\x00\x02\x02\x28"[..]),
+        ("answered by what is not TLS", &b"HTTP/1.1 400 Bad Request\r\n\r\n"[..]),
+        ("closed with no answer", &b""[..]),
+    ] {
+        assert_eq!(post(&closing("https", bytes), &json(), here()), Outcome::Unreachable, "{how}");
+    }
+}
+
+/// The certificate no root vouches for, the failure ureq gives as a plain I/O error: the service hears no request, and
+/// in TLS 1.2 the client's alert on it; in 1.3 ureq closes before the alert leaves.
+#[test]
+fn a_certificate_refused_is_unreachable_nothing_was_sent() {
+    let made = rcgen::generate_simple_self_signed(["localhost".to_owned()]).unwrap();
+    for version in [&rustls::version::TLS12, &rustls::version::TLS13] {
+        let key = rustls::pki_types::PrivatePkcs8KeyDer::from(made.signing_key.serialize_der());
+        let config = rustls::ServerConfig::builder_with_provider(rustls::crypto::aws_lc_rs::default_provider().into())
+            .with_protocol_versions(&[version])
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![made.cert.der().clone()], key.into())
+            .unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let service = thread::spawn(move || {
+            let mut stream = listener.accept().unwrap().0;
+            let mut tls = rustls::ServerConnection::new(config.into()).unwrap();
+            rustls::Stream::new(&mut tls, &mut stream).read(&mut [0]).unwrap_err().to_string()
+        });
+        let url = Url::parse(&format!("https://localhost:{port}/hook")).unwrap();
+        assert_eq!(post(&url, &json(), here()), Outcome::Unreachable, "{version:?}");
+        let heard = service.join().unwrap();
+        assert!(
+            version.version == rustls::ProtocolVersion::TLSv1_3 || heard.contains("UnknownCA"),
+            "{heard}"
+        );
+    }
+}
+
+#[test]
+fn a_connection_closed_once_the_request_left_stays_silent() {
+    assert_eq!(post(&closing("http", b""), &json(), here()), Outcome::Silent);
+}

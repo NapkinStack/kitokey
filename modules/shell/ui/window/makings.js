@@ -489,20 +489,10 @@ function paintArriving(line = document.getElementById("engines-arriving")) {
 // The model being fetched when the page was last painted: once it ends, Settings are drawn again.
 let lastFetching = null;
 
-function paintMakings() {
-  paintLast?.();
-  // Drawn again first, never painted then drawn over: what is under the focus stays one drawing.
-  const fetching = makings?.model_fetching?.file ?? null;
-  const ended = lastFetching !== null && fetching === null;
-  lastFetching = fetching;
-  // The next one's speed is its own, the same file asked again included (D143).
-  if (ended) fetchSpeed = null;
-  if (ended && document.getElementById("offered")) return refresh();
-  paintArriving();
-  paintModel();
-  paintOffered();
-  paintVoicesCard();
-  for (const chip_ of document.querySelectorAll(".chip.making")) {
+// What is being made for a meeting, on its row and its page's header. A list drawn anew says it at once, as last read:
+// never rows without their states until the shell has answered (#1996).
+function paintChips(within) {
+  for (const chip_ of within.querySelectorAll(".chip.making")) {
     // The minutes' state first; else the transcript's, which comes before them. Stopped: no chip.
     const chipped = (state) => (state?.kind === "stopped" ? null : state);
     const minutes = chipped(minutesState(chip_.dataset.name));
@@ -537,13 +527,34 @@ function paintMakings() {
     if (chip_.parentElement?.classList.contains("marks")) chip_.closest(".session").querySelector(".holds")?.append(chip_);
     // Minutes kept, a redo of them failed (#772): said as the redo's failure, never as none made.
     const kept = chip_.dataset.first === "false";
-    chip_.textContent = minutes
+    const said = minutes
       ? { making: words.chip_making, waiting: words.chip_waiting, engine: words.chip_waiting, awaiting: words.chip_awaiting, failed: kept ? words.chip_redo_failed : words.chip_failed }[state.kind]
       : { making: words.chip_transcribing, waiting: words.chip_waiting, model: words.chip_waiting, failed: words.chip_transcript_failed }[state.kind];
     chip_.classList.toggle("failed", state.kind === "failed");
     // Being made, its role's colour; failed, the warning's and its triangle (D159).
-    stateChip(chip_, state.kind === "failed" ? icon("triangle-alert") : null);
+    // Its words written only when they change, its glyph with them (`relabel`).
+    if (chip_.textContent !== said) {
+      chip_.textContent = said;
+      stateChip(chip_, state.kind === "failed" ? icon("triangle-alert") : null);
+    }
   }
+}
+
+function paintMakings() {
+  paintLast?.();
+  // Drawn again first, never painted then drawn over: what is under the focus stays one drawing.
+  const fetching = makings?.model_fetching?.file ?? null;
+  const ended = lastFetching !== null && fetching === null;
+  lastFetching = fetching;
+  // The next one's speed is its own, the same file asked again included (D143).
+  if (ended) fetchSpeed = null;
+  if (ended && document.getElementById("offered")) return refresh();
+  paintArriving();
+  paintModel();
+  paintOffered();
+  paintVoicesCard();
+  paintTitle();
+  paintChips(document);
   const minutes = document.getElementById("minutes-state");
   if (minutes) {
     paintState(minutes, minutesState(minutes.dataset.name), { offer: "make-minutes", stopped: words.minutes_stopped });
@@ -551,9 +562,9 @@ function paintMakings() {
   // The summary not written to the export folder, or a confidential meeting's never (D109, D60).
   const exported = document.getElementById("export-said");
   if (exported) {
-    const failed = makings?.not_exported.includes(exported.dataset.name);
+    const late = makings?.not_exported[exported.dataset.name];
     const kept = makings?.export && exported.dataset.confidential === "true";
-    const text = failed ? words.export_failed : kept ? words.export_confidential : "";
+    const text = late !== undefined ? (late ? words.export_too_long : words.export_failed) : kept ? words.export_confidential : "";
     if (exported.textContent !== text) exported.textContent = text;
     exported.hidden = text === "";
   }
