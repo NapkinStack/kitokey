@@ -1,16 +1,14 @@
 ---
 goal: "Kitokey can be bought: the two stores have all they ask for, the site and every page say only what is true and lead to the store, and a person who chose a service of their own is shown that one"
-status: proposed          # the decider accepts
-appetite_weeks: 2         # (framer, to confirm)
+status: proposed          # its content and lots accepted by the decider, 2026-12-27; `accepted_on` with its pull request
+appetite_weeks: 2
 start: 2027-01-10         # cycle 21's end; its closure, if earlier, moves both dates
 end: 2027-01-24           # start + appetite: the circuit breaker
 lots:  # the order planned; one module each (C13, docs/project/tools/lots.py)
   - {id: A, deliverables: [D290, D291, D292]}
-  - {id: B, deliverables: [D293, D299]}
+  - {id: B, deliverables: [D258, D293, D299]}
   - {id: C, deliverables: [D294, D295]}
-  - {id: D, deliverables: [D296], alone: "one notice of capture's, which nothing else ready in capture goes with"}
-  - {id: E, deliverables: [D297], alone: "one notice of export's, which nothing else ready in export goes with"}
-  - {id: F, deliverables: [D298], alone: "last: it is made from everything the other lots merge"}
+  - {id: D, deliverables: [D298], alone: "last: it is made from everything the other lots merge"}
 deliverables:
   - id: D290
     title: "No page of ours promises what Kitokey no longer does: what is said of the computer is said of the meetings"
@@ -33,6 +31,15 @@ deliverables:
     acceptance:
       - "Given one setting for each store, its page's address, when it is empty, then the page offers to be told, as today; when it is filled, then the store's button takes that place for that system, and the other system's is unchanged; held by the module's tests in both languages, red on main today"
       - "Given a person on Windows, on a Mac, on Linux or on a telephone, when the page opens, then the first button is their system's, and the others stay reachable by the keyboard; without JavaScript every system is offered; held by the module's tests"
+  - id: D258
+    title: "The stores show Kitokey as it is: the screenshots made once, on the finished screens"
+    module: install
+    state: ready          # cycle 21's, not built there: the decider moved it to this lot (2026-12-27)
+    acceptance:
+      - "Given the stores' four shots, when the screens of D250, D251, D254 to D257, D260, D263, D264 and D269, and of cycle 21's D139, D279 and D281 to D284, are merged, or cut, then they are made once, in French and English, for Windows and the Mac, from an invented meeting, at the sizes each store asks for; until then a pull request makes one again only when a test of the shots fails; held by the sheet, and the decider's approval of `docs/store/`"
+      - "Given the listings, when their files are read, then every shot they name exists at its size, in both languages, and no sentence promises what the shots do not show; held by the test of the listings' files and the sheet"
+      - "Given the shots and the system's requests for the microphone and the sound (`modules/install/mac/words.json`), when their words are read in both languages, then what they promise is said of the meetings and none says that nothing leaves the computer or the Mac; held by a test that refuses the old sentences of D247's table there, D265's exception for the shots gone, red on main today; merged before a version is given the address"
+      - "Given the server the decider chose for the error reports, when `docs/privacy.md`, each store's declaration and the release notes are read in both languages, then they say that technical error reports are sent by default, what leaves, to whom, how long it is kept and how to turn it off (taken from cycle 20's D265); held by the sheet; no server chosen, then no version is given the address, D265's test refuses the build, and the closure says so"
   - id: D293
     title: "Everything a store asks before a first sale is written once, up to date, in both languages"
     module: install
@@ -63,23 +70,11 @@ deliverables:
       - "Given the transcript, the voices and the minutes, when « Service » is opened, then the own server is the last choice, after the services offered for that step; chosen, its address is asked beside its key, and it no longer needs « Advanced »; held by the window's e2e in both languages, red on main today"
       - "Given a key typed, when it is checked, then the three forms do the same: one button checks and keeps, « Cancel » leaves what was there; a refused key is not kept and its reason is said; held by the same e2e, by the keyboard too"
       - "Given settings written by an earlier version, when this one reads them, then the same service and the same key are used, with nothing asked; held by the shell's tests"
-  - id: D296
-    title: "The notices of the recording's program name every author whose licence asks for it"
-    module: capture
-    state: ready
-    acceptance:
-      - "Given the module's third-party notices, when they are read, then no text is left with a blank `<year>` or `<copyright holders>`, and the five packages it covered name their authors as their sources do; held by the test the shell has for its own (`the_notices_name_the_authors_and_no_blank_form`), red on main today"
-  - id: D297
-    title: "The notices of the export's program name every author whose licence asks for it"
-    module: export
-    state: ready
-    acceptance:
-      - "Given the module's third-party notices, when they are read, then no text is left with a blank `<year>` or `<copyright holders>`, and `docx-rs` and `libm` name their authors as their sources do; held by the test the shell has for its own (`the_notices_name_the_authors_and_no_blank_form`), red on main today"
   - id: D298
     title: "The version to submit exists: its number, its notes in both languages, its packages for the three systems"
     module: install
     state: ready
-    after: [D293, D294, D296, D297]
+    after: [D258, D293, D294]
     acceptance:
       - "Given `main` with cycle 21's work in, when the version is made, then its packages come from CI for Windows, the Mac, Fedora, Debian and Ubuntu, each says the same number, and the release notes say in French and in English what changed since 1.1.1; held by the release's own checks"
       - "Given version 1.1.1 on Linux with a meeting and settings of its own, when the new one replaces it, then the meeting opens and plays, the settings are kept and no model already there is downloaded again; held by a run on CI; on Windows, the sheet cites the upgrade `windows-app.yml` plays and says what it does not hold"
@@ -93,8 +88,8 @@ deliverables:
 
 ## Goal
 
-Cycle 21 finishes the product for the Mac and photographs it. What then stands between Kitokey and its first buyer is no
-longer a feature: it is what the stores ask, what the site says, and the people's gestures. This cycle does the first two
+Cycle 21 finishes the product for the Mac. What then stands between Kitokey and its first buyer is no
+longer a feature: it is what the stores ask and show, what the site says, and the people's gestures. This cycle does the first two
 and makes the third short. ADR-0022 wants Kitokey on sale on the Mac App Store before **2027-01-31**, one week after this
 cycle's end. The seller's accounts, a real call by a tester and the stores' reviews set that date, not our lots: what needs
 a person starts at once (*What needs a person*), and the version is submitted as soon as D298 is in, not at the end of the
@@ -105,15 +100,11 @@ cycle.
 ```mermaid
 flowchart LR
     LA["A · The site, true and ready to sell<br/>D290, D291, D292"]:::free
-    LB["B · What is typed, what is tried<br/>D293, D299"]:::free
+    LB["B · What the stores show and ask, what is tried<br/>D258, D293, D299"]:::free
     LC["C · The service a person chose<br/>D294, D295"]:::free
-    LD["D · The recording's notices<br/>D296"]:::free
-    LE["E · The export's notices<br/>D297"]:::free
-    LF["F · The version<br/>D298"]:::last
-    LB --> LF
-    LC --> LF
-    LD --> LF
-    LE --> LF
+    LD["D · The version<br/>D298"]:::last
+    LB --> LD
+    LC --> LD
     classDef free fill:#065f46,color:#fff
     classDef shell fill:#1e3a8a,color:#fff
     classDef last fill:#7c2d12,color:#fff
@@ -124,16 +115,14 @@ flowchart LR
 | Lot | Name | Why this lot | Main risk |
 |---|---|---|---|
 | A | The site, true and ready to sell | One page, one reading of its claims, one publication | The decider's word to publish, which no agent replaces |
-| B | What is typed, what is tried | Two, on the first day: the decider types from the one and the testers follow the other, and neither waits for code | A field a store adds between the reading and the submission |
+| B | What the stores show and ask, what is tried | One module and one subject: the pictures, the fields and the testers' page are read against the same app by one verifier, and `docs/store/` is approved once | A field a store adds between the reading and the submission |
 | C | The service a person chose | Two: the forms share their code and their end-to-end run, and nothing else in the shell serves the first sale | A setting of an earlier version read wrongly: hence its own criterion |
-| D | The recording's notices | A licence's condition, met before anything is sold | `capture` is critical: the decider approves |
-| E | The export's notices | The same, in its own module | none known |
-| F | The version | Made once, from everything | A long run of every system's packages |
+| D | The version | Made once, from everything | A long run of every system's packages |
 
 A lot has one verifier, who wrote none of it, and is one pull request within one module.
 
-**Size** *(estimates, not measures)*: about 1,300 written lines, tests included: A 400, B 300, C 450, D and E under 60 each
-beside the generated notices, F 80. One whole end-to-end run (C).
+**Size** *(estimates, not measures)*: about 1,300 written lines beside the pictures, tests included: A 400, B 350, C 450, D 80.
+One whole end-to-end run (C).
 
 ## The models read against the market
 
@@ -151,11 +140,16 @@ D266 is merged (#1918, #1920); the rest of that deliverable stays deferred until
 `kitokey.com` still shows its version of 2026-11-29, with a privacy policy of 28 November to which both stores will link. Lot A
 is published before the public submission; the policy's page goes with it.
 
+### D258
+
+Cycle 21's last deliverable, of which only the words and their test are written. The decider moved it here on 2026-12-27: its
+pictures serve the submission alone, and cycle 21 closes without waiting for them.
+
 ### D293
 
 Nothing here sends anything to a store. fastlane's `deliver` could fill App Store Connect from the repository; for a first
 version of some thirty fields, typed once, it costs more than it saves *(framer, to confirm)*; read again at the third version.
-D258 (cycle 21) makes the pictures and the declarations about error reports; D293 takes the rest and copies none of it.
+D258 makes the pictures and the declarations about error reports; D293 takes the rest and copies none of it.
 
 ### D299
 
@@ -171,14 +165,12 @@ code reads: what is wrong is which service answers. The voices' form already ask
 keeps in one gesture, as board 10 of D247 draws it: the two others follow it. No service is added. The version waits for D294
 alone: D295 is the first to be cut.
 
-### D296, D297
-
-#1949, whose part in the shell and in transcription is done (#2007, #1990). In the voices' program the author of KISS FFT is
-already named, beside the library's own blank form: nothing is owed there. #1949 is closed by the last of the two.
-
 ### D298
 
-Its number is 1.2.0 *(framer, to confirm)*. Unless a server is chosen before, it is made without the error reports' address:
+The notices of the recording's and the export's programs (#1949) are corrected outside this cycle, at once; the version is
+not made before they are in.
+
+Its number is 1.2.0. Unless a server is chosen before, it is made without the error reports' address:
 nothing is sent, and its declarations say so (PDR-0014, D265's test).
 
 ## What needs a person
@@ -203,9 +195,8 @@ In the order in which they are owed; each « unless it is done ».
 |---|---|---|
 | D299 | the Mac's tester | install from TestFlight, record a real call and answer in #426 |
 | D299 | the decider | on a Mac, with a sandbox account: the trial, the purchase and the restoration, and answer in #2006 |
-| D293 | the decider | say the countries of sale; approve the pull request: `docs/store/` is yours |
+| D258, D293 | the decider | say the countries of sale; look at the pictures and approve the pull request: `docs/store/` is yours |
 | D290 | the decider | look at the site's preview, approve PDR-0009's amendment, and say « publie » |
-| D296 | the decider | approve its pull request: `modules/capture/` is yours |
 
 **Once the version is made (D298), in this order.**
 
