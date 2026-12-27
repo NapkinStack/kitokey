@@ -4,6 +4,8 @@
 # every failure leaves one `::error::` naming the check and the secret by its NAME, and no secret's value is
 # printed. openssl alone, no network.
 set -euo pipefail
+# No pipe here ends in a reader that may leave early (`head`, `grep -q`): its writer would die of SIGPIPE, and the test
+# with it, exit 141 and not a word. Ubuntu 26.04's `head -c` writes once more when all is said.
 mac=$(cd "$(dirname "$0")/.." && pwd)/mac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -22,7 +24,7 @@ case $1 in
     fi
     grep -qi "^MAC:" <<<"$info" || { echo "security: SecKeychainItemImport: Unknown format in import."; exit 1; }
     # An identity is a certificate with its private key: a certificate alone is held, and listed by no find-identity.
-    openssl pkcs12 -in "$2" -passin "pass:$6" -nocerts -nodes 2>/dev/null | grep -q "PRIVATE KEY" || exit 0
+    openssl pkcs12 -in "$2" -passin "pass:$6" -nocerts -nodes 2>/dev/null | grep "PRIVATE KEY" >/dev/null || exit 0
     openssl pkcs12 -in "$2" -passin "pass:$6" -nokeys 2>/dev/null | openssl x509 -noout -fingerprint -sha1 -subject -nameopt multiline |
       sed -n -e '/ingerprint=/{s/.*=//;s/://g;h;}' -e '/^ *commonName *= /{s///;G;s/\(.*\)\n\(.*\)/  1) \2 "\1"/p;}' >>"$4" ;;
   find-identity) cat "$2" ;;
@@ -95,7 +97,7 @@ said() { # said <what> <exit wanted: 0 or 1> <each text the annotation holds…>
   [ "$got" = "$wanted" ] || held="exit $got"
   count=$(grep -c '^::error::' "$work/out") || true
   [ "$count" = "$wanted" ] || held="annotations: $count"
-  for text in "$@"; do grep '^::error::' "$work/out" | grep -qF -- "$text" || held="not said: $text"; done
+  for text in "$@"; do grep '^::error::' "$work/out" | grep -F -- "$text" >/dev/null || held="not said: $text"; done
   for value in "${values[@]}"; do if grep -qF -- "$value" "$work/out"; then held="a secret's value is printed"; fi; done
   if [ "$held" = yes ]; then echo "  ok    $what"; else echo "  FAIL  $what ($held)"; sed 's/^/        /' "$work/out" | cut -c1-200; failed=1; fi
 }
@@ -106,7 +108,7 @@ identities() { # identities <VAR=value…>: the step's secrets, all good, but fo
   local set=("APP_CERT=$app" "APP_CERT_PASSWORD=app-pass-7Q" "APP_IDENTITY=Apple Distribution: Fake One" "PKG_CERT=$pkg"
     "PKG_CERT_PASSWORD=pkg-pass-9Z" "PKG_IDENTITY=Installer: Fake Two" "$@") one
   values=()
-  for one in "${set[@]}"; do values+=("$(head -c 60 <<<"${one#*=}" | head -1)"); done
+  for one in "${set[@]}"; do one=${one#*=} one=${one%%$'\n'*}; values+=("${one:0:60}"); done
   got=0
   : >"$work/keychain"
   : >"$work/calls"
