@@ -33,6 +33,15 @@ fn eight_bits_are_used_only_where_sixteen_would_not_fit() {
     assert_eq!(fit::of(&model, 40_960, EIGHT), Fit::TooLarge);
 }
 
+/// A person may start one too large all the same (S6): its context is at 8 bits there too, the least it can take.
+#[test]
+fn a_model_the_memory_holds_not_at_sixteen_bits_is_started_at_eight() {
+    let eight = ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0"];
+    assert!(Fit::Whole.options().is_empty());
+    assert_eq!(Fit::EightBits.options(), eight);
+    assert_eq!(Fit::TooLarge.options(), eight);
+}
+
 #[test]
 fn a_model_the_list_says_too_little_of_is_started_as_before() {
     let mut model = smallest();
@@ -59,6 +68,7 @@ fn what_fits_in_its_place_is_the_largest_that_holds_the_meeting() {
     let models = registry::minutes(registry::SHIPPED).unwrap().swap_remove(0).models;
     let of = |context, memory| fit::instead(&models, context, memory).map(|model| model.id.clone());
     assert_eq!(of(8_192, EIGHT), Some(smallest().id));
+    assert_eq!(of(32_768, EIGHT), Some(smallest().id), "held with its context at 8 bits");
     assert_eq!(of(40_960, EIGHT), None);
     let largest = models.iter().max_by_key(|model| model.memory).unwrap();
     assert_eq!(of(8_192, u64::MAX), Some(largest.id.clone()));
