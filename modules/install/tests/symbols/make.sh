@@ -7,7 +7,7 @@ out=$PWD work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp fault.c "$work" && cd "$work"
 # Called by a relative path: a .pdb keeps the linker's, which would name a person's folder.
-ln -s "$(find "$(rustc --print sysroot)" -name rust-lld | head -1)" linker
+ln -s "$(find "$(rustc --print sysroot)" -name rust-lld -print -quit)" linker
 quiet=(-g -O1 -c -ffile-prefix-map="$work"=. -fdebug-compilation-dir=. -fno-ident)
 clang --target=x86_64-unknown-linux-gnu "${quiet[@]}" -fPIE fault.c -o linux.o
 ./linker -flavor gnu -pie --build-id -e start --no-dynamic-linker linux.o -o kitokey-linux

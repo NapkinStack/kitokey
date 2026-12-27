@@ -8,13 +8,21 @@ import threading
 import time
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
-from e2e.look import axe_themed, shot_themed
+from e2e.look import axe_themed, shot_themed, themed
 from e2e.page import press
 from e2e.report import check
 from e2e.reports import LINES, PLAIN, privacy
 from e2e.standins import WORK
 from e2e.window import Window, session, wait_for
 
+# « Voir ce qui est envoyé », read beside the banner's other buttons (#2011; the drawing 20 of D247): the accent, underlined,
+# its words from the sentence's own edge.
+LINKED = ("const probe = document.body.appendChild(document.createElement('i')); probe.style.color = 'var(--color-accent)';"
+          " const accent = getComputedStyle(probe).color; probe.remove();"
+          " const left = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left; };"
+          " const look = (e) => { const s = getComputedStyle(e); return [s.color === accent, s.textDecorationLine]; };"
+          " const see = document.getElementById('offer-see');"
+          " return [look(see), Math.abs(left(see) - left(document.getElementById('offer-says'))) <= 1, look(document.getElementById('offer-no'))]")
 BANNER = (PLAIN + " const banner = document.getElementById('offer-banner'); return banner && [plain(banner.querySelector('.offer-title').textContent),"
           " plain(document.getElementById('offer-says').textContent), [...banner.querySelectorAll('button')].map((one) => one.textContent)]")
 TOAST = PLAIN + " const toast = document.getElementById('toast'); return toast.hidden ? null : plain(toast.querySelector('span').textContent)"
@@ -155,6 +163,10 @@ def reports_sent(now: dt.datetime) -> None:
                 browser.set_window_size(width, 800)
                 for theme in ("light", "dark"):
                     shot_themed(browser, f"eu-banner-{width}-{short}-{theme}", theme)
+                    with themed(browser, theme):
+                        linked = browser.execute_script(LINKED)
+                    check(f"{short}, {theme}, {width} px: what is sent reads as a link, in the accent and underlined, at the sentence's edge; the refusal does not (#2011)",
+                          linked == [[True, "underline"], True, [False, "none"]], linked)
                     found = axe_themed(browser, theme)
                     check(f"{short}, {theme}, {width} px: the banner, no violation of axe's WCAG 2.2 A and AA rules (D265)", found == [], found)
                 shown = browser.execute_script("const at = (id) => document.getElementById(id).getBoundingClientRect(); const [banner, list] = [at('offer-banner'), at('list')];"

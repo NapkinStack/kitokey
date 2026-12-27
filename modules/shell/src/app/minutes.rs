@@ -428,7 +428,7 @@ pub(crate) fn freed(shell: State<'_, Shell>, names: Vec<String>, whole: bool) ->
         }
     }
     // Its reason alone: the system's own wording names a file.
-    let trashed = trash::delete_all(&gone);
+    let trashed = folders::to_trash(&gone);
     if whole {
         // Those it took before it refused one, too.
         let taken: Vec<String> = names
