@@ -5,9 +5,9 @@ flowchart LR
     B["44 notes<br/>since 2026-11-30"]:::in --> R{"Each screen beside<br/>its accepted board"}:::ask
     P["Boards D201, D218, D247"]:::in --> R
     R --> C["Corrected already"]:::done
-    R --> T["To correct:<br/>5, one small lot"]:::todo
+    R --> T["5 to correct"]:::in
     R --> A["Accepted as it is,<br/>closed for good"]:::keep
-    T --> D["In cycle 21,<br/>as D289"]:::todo
+    T --> D["Corrected by D289,<br/>on main"]:::done
     R --> N["Found on a second<br/>reading: 12"]:::in
     N --> M["2 to correct,<br/>in cycle 21 too"]:::todo
     N --> K["8 to keep"]:::keep
@@ -21,12 +21,15 @@ violet: a difference kept.
 
 The finished screens follow their boards. Five differences are worth correcting; the first contradicts an accepted
 decision, the others are seen by whoever looks. All five are in `modules/shell`, in styles and one word. The decider took
-all five into cycle 21, as D289, and closed the others for good ([the answer](#the-deciders-answer)).
+all five into cycle 21, as D289, and closed the others for good ([the answer](#the-deciders-answer)). D289 is on `main` since the same
+day ([#2007](https://github.com/NapkinStack/kitokey/pull/2007)): the five are corrected.
 
 A second reading, after LINA's review, found [twelve more](#found-on-the-second-reading-for-the-decider): two to correct, which
 the decider took into cycle 21 as well, and ten to keep. Eight of the ten suit the decider; two are still open.
 
 ## To correct, by what a person notices
+
+As read before D289, which corrected all five ([#2007](https://github.com/NapkinStack/kitokey/pull/2007), at 3ccfcf77). The pictures show the screens before it.
 
 | # | What is seen | Board or rule | Where, on `main` at 370dcad1 | Size |
 |---|---|---|---|---|
@@ -75,7 +78,7 @@ the decider took into cycle 21 as well, and ten to keep. Eight of the ten suit t
 Seen in the captures, and not in the list the decider answered by approving #1989. The decider answered for ten of them the same day;
 the two marked **open** wait for the approval of this record's pull request.
 
-**To correct, in cycle 21**: outside any deliverable, by issue [#2011](https://github.com/NapkinStack/kitokey/issues/2011) (SAM).
+**To correct, in cycle 21**: outside any deliverable, by issue [#2011](https://github.com/NapkinStack/kitokey/issues/2011) (SAM), points 3 and 4.
 
 | What is seen | Board | Why correct it | Size |
 |---|---|---|---|
@@ -101,7 +104,7 @@ the two marked **open** wait for the approval of this record's pull request.
 
 **The person's own server as the last choice of « Service »**, after OpenRouter, OpenAI and Mistral: the three names kept, none added.
 Today its address is typed under « Advanced ». Two defects of the summary's form go with it, read in the code of `main` at
-91a358cd, **not seen on a screen**:
+3ccfcf77, **not seen on a screen**:
 
 - An address of one's own, once saved, leaves « Service » on OpenRouter: a service not found falls back to the first of the
   list (`fields.js:479`, `providers.rs:19`).
@@ -114,7 +117,7 @@ reason given for « Check the key » weak, and proposed the candidate above; bot
 
 ## Left to others
 
-- **Durations** written two ways (« 00:00 – 01:00 », « 0:00 / 1:00 »): D281, this cycle.
+- **Durations** written two ways (« 00:00 – 01:00 », « 0:00 / 1:00 »): D281, on `main` since ([#1981](https://github.com/NapkinStack/kitokey/pull/1981)).
 - **The stores' pictures**, seven lines: D258 makes them again, after this answer.
 
 ## Not verified
@@ -151,7 +154,7 @@ Given on 2026-12-27, by approving [#1989](https://github.com/NapkinStack/kitokey
 
 | Differences | Answer |
 |---|---|
-| The five of « To correct, by what a person notices » | They enter cycle 21, as D289, before the stores' pictures (D258) |
+| The five of « To correct, by what a person notices » | They enter cycle 21, as D289, before the stores' pictures (D258); on `main` since the same day, by [#2007](https://github.com/NapkinStack/kitokey/pull/2007) |
 | Those of « Accepted as it is » | Closed for good |
 
 Given the same day, the captures seen, for the twelve of the second reading:
