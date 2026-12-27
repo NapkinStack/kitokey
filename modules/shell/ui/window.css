@@ -415,7 +415,7 @@ select:hover { border-color: var(--edge); }
 .free-total { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 20px 24px; background: var(--raised); }
 /* Arrêter in the small window: red, as the recording it stops. */
 /* Disabled but kept in the focus order (#886): drawn and pointed at as a disabled button is (D170). */
-[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+[aria-disabled="true"], .icon-button[disabled] { opacity: 0.45; cursor: not-allowed; }
 .page-top { display: flex; align-items: baseline; gap: 18px; }
 .page-top h1 { margin: 0; font-size: 20px; }
 /* Refaire's « Format » above its list, as « Moteur de rédaction » above its cards (D173; D151, the UX audit's m4):

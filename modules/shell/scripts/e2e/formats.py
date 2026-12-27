@@ -362,6 +362,11 @@ def formats_managed(now: dt.datetime) -> None:
         check("D130 c5: the editor in French, light: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
         shot_themed(browser, "dv-editor-fr-light", "light")
         about_read_whole(browser, "fr", "Ce que contient la section 1")
+        # The first section's ↑ and the last one's ↓ do nothing: they look it, as the app's other buttons (#2011).
+        looks = browser.execute_script("return ['format-up-0', 'format-down-0', 'format-up-2', 'format-down-2'].map((id) => {"
+                                       " const b = document.getElementById(id); const s = getComputedStyle(b); return [b.disabled, s.opacity, s.cursor]; })")
+        off, on = [True, "0.45", "not-allowed"], [False, "1", "pointer"]
+        check("an arrow that moves nothing looks inactive, as every inactive button, the others do not (#2011)", looks == [off, on, on, off], looks)
         press(browser, "format-save")
         wait_for(browser, lambda b: (editor(b) or {}).get("refused"), 3)
         refused = editor(browser)
