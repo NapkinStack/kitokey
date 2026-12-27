@@ -774,7 +774,7 @@ def redo_adds_a_service(now: dt.datetime) -> None:
             kept = wait_for(browser, lambda b: f'minutes_model = "{other}"' not in settings(), 5)
             check("come for the transcription's service, the minutes' saved: Settings stay, no dialog comes back",
                   kept and stays(browser), [browser.execute_script(at), settings()])
-            press(browser, "transcription-advanced")
+            choose(browser, "transcription-service", "own")
             if not typed(browser, "transcription-provider", "https://hears.example/v1") or not typed(browser, "transcription-model", "whisper-1"):
                 return
             box = browser.find_element(By.ID, "transcription-agreed").is_displayed()

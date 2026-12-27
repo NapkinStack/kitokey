@@ -132,8 +132,7 @@ SERVICE_SAID = "return document.getElementById(`${arguments[0]}-service-said`)?.
 def own_server(browser, step: str, address: str, model: str) -> None:
     """A server of one's own typed in `step`'s service form — the transcription's, the voices' or the minutes' —, over what
     was there: its address and its model. The one place that knows where the form asks them."""
-    if browser.find_element(By.ID, f"{step}-advanced").get_attribute("aria-expanded") != "true":
-        press(browser, f"{step}-advanced")
+    choose(browser, f"{step}-service", "own")
     wait_for(browser, lambda b: b.find_element(By.ID, f"{step}-provider").is_displayed(), 5)
     for field, text in (("provider", address), ("model", model)):
         browser.execute_script("const f = document.getElementById(arguments[0]); f.value = ''; f.dispatchEvent(new Event('input', {bubbles: true}))", f"{step}-{field}")

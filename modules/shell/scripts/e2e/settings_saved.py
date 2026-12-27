@@ -340,7 +340,7 @@ def settings_saved_at_once(now) -> None:
         offered = browser.execute_script("return [!!document.getElementById('minutes'), [...document.querySelectorAll('#minutes-service option')].map(o => o.textContent)]")
         check(
             "who can write the minutes: Kitokey's own engine here, no list of another engine's models; the online services by name (D219)",
-            offered == [False, ["OpenRouter", "OpenAI", "Mistral"]] and browser.find_element(By.ID, "minutes-here").is_selected(),
+            offered == [False, ["OpenRouter", "OpenAI", "Mistral", "Votre serveur"]] and browser.find_element(By.ID, "minutes-here").is_selected(),
             offered,
         )
         # D157, S8: reached by Tab from just under the window's edge, a card's button comes into view with its ring whole

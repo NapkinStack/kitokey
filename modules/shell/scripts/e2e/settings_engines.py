@@ -300,7 +300,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
             fields = page(browser).get("fields")
             check(f"{path}: the form asks no address and no model's id outside « Avancé »", form and not set(own_fields) & set(fields or []), fields)
             held = browser.execute_script("return [...(document.getElementById(arguments[0])?.querySelectorAll('input, select, button') ?? [])].map((c) => c.id)", f"{path}-advanced-panel")
-            check(f"{path}: « Avancé » holds only the own server: its address, its model", held == own_fields, held)
+            check(f"{path}: « Avancé » holds only a model named by hand", held == own_fields[1:], held)
             # The choice the user leaves stays over a drawing: the service chosen, not saved, Settings drawn again.
             browser.execute_script(marked, f"engine-cards-{job}")
             browser.execute_script("refresh()")

@@ -294,12 +294,14 @@ function keyHost(address) {
     return address;
   }
 }
-function keyFor(address, serviceAddress, index) {
-  const own = address.trim();
-  return own && keyHost(own) !== keyHost(serviceAddress) ? `host:${keyHost(own)}` : `service:${index}`;
+function keyFor(address, named, index) {
+  if (index !== "own") return `service:${index}`;
+  const same = named.findIndex((service) => keyHost(service.address) === keyHost(address));
+  return same < 0 ? `host:${keyHost(address)}` : `service:${same}`;
 }
 
-// « Avancé », folded unless the path keeps it unfolded or `own` is saved: what it holds hidden.
+// « Avancé », folded unless the user left it unfolded: what it holds hidden. At a server of one's own (`own()`) nothing is
+// folded, no button is there (D295); `shown` says it again as the service changes.
 function guidedAdvanced(path, words, own, contents) {
   const toggle = element("button", "disclose-advanced");
   toggle.type = "button";
@@ -309,16 +311,20 @@ function guidedAdvanced(path, words, own, contents) {
   const panel = element("div", "fields");
   panel.id = `${path}-advanced-panel`;
   panel.append(...contents);
-  const unfold = (now) => {
-    guided[path].advanced = now;
+  const shown = () => {
+    const now = !!guided[path].advanced;
     toggle.setAttribute("aria-expanded", String(now));
     toggle.firstChild.replaceWith(icon(now ? "chevron-down" : "chevron-right"));
-    panel.hidden = !now;
+    toggle.hidden = own();
+    panel.hidden = !now && !own();
   };
-  toggle.addEventListener("click", () => unfold(!guided[path].advanced));
-  // Folded or unfolded by the user, kept across a drawing; else unfolded when what is saved is of its own (#948).
-  unfold(guided[path].advanced ?? own);
-  return [toggle, panel];
+  // Folded or unfolded by the user, kept across a drawing (#948).
+  toggle.addEventListener("click", () => {
+    guided[path].advanced = !guided[path].advanced;
+    shown();
+  });
+  shown();
+  return [toggle, panel, shown];
 }
 
 // A model chosen in a list, not saved yet: kept across a drawing, as the way and the service above it are — Settings are
@@ -329,7 +335,7 @@ function chosenKeeps(path, list, key) {
   });
 }
 
-// A field of « Avancé » typed and not yet saved — an address, a model's name —: kept across a drawing as the key is,
+// A field typed and not yet saved — an address, a model's name —: kept across a drawing as the key is,
 // in the page's memory alone (#1843). Its `defaultValue` stays what is saved: `choosing` still tells the two apart.
 function typedKept(path, input) {
   input.value = guided[path].chosen.typed?.[input.id] ?? input.value;

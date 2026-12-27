@@ -558,8 +558,8 @@ def models_guided(now: dt.datetime) -> None:
         check("on this computer: Kitokey's own engine alone, its model not here said on its card, its line shown, no list, nothing to save (D219, D223)",
               here, browser.execute_script(engine))
         press(browser, "minutes-online")
-        named = wait_for(browser, lambda b: b.execute_script(options, "minutes-service") == ["OpenRouter", "OpenAI", "Mistral"], 5)
-        check("a service: OpenRouter, OpenAI, Mistral, by name", named, browser.execute_script(options, "minutes-service"))
+        named = wait_for(browser, lambda b: b.execute_script(options, "minutes-service") == ["OpenRouter", "OpenAI", "Mistral", "Votre serveur"], 5)
+        check("a service: OpenRouter, OpenAI, Mistral, by name, one's own server last (D295)", named, browser.execute_script(options, "minutes-service"))
         check("a service, the common case: no address asked, « Avancé » folded (E5)",
               browser.execute_script(addresses) == [] and browser.find_element(By.ID, "minutes-advanced").get_attribute("aria-expanded") == "false",
               browser.execute_script(addresses))
@@ -626,10 +626,10 @@ def models_guided(now: dt.datetime) -> None:
         browser.execute_script("location.hash = '#/settings/listening'")
         again = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-online").is_selected() and b.find_element(By.ID, "minutes-service").get_attribute("value") == "0", 5)
         check("drawn again: a service chosen, OpenRouter, no address shown", again and browser.execute_script(addresses) == [], browser.execute_script(addresses))
-        # The user's own address, under « Avancé » alone (E5).
+        # A model named by hand, under « Avancé » alone (E5); the user's own address is a choice of « Service » (D295).
         press(browser, "minutes-advanced")
-        unfolded = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-provider").is_displayed(), 3)
-        check("« Avancé » unfolded: an address of one's own, and a model named by hand", unfolded and browser.find_element(By.ID, "minutes-model").is_displayed())
+        unfolded = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-model").is_displayed(), 3)
+        check("« Avancé » unfolded: a model named by hand, no address asked", unfolded and browser.execute_script(addresses) == [], browser.execute_script(addresses))
         # One button saves, as the transcription's (#860), « Avancé » unfolded or not (#968).
         saves = "return [...document.querySelectorAll('#minutes-away .actions button')].filter((b) => b.getClientRects().length > 0).map((b) => b.id)"
         check("« Avancé » unfolded: one button saves, beside « Annuler » (#968)",
@@ -637,9 +637,9 @@ def models_guided(now: dt.datetime) -> None:
         shot_themed(browser, "d95-models-service-light", "light")
         shot_themed(browser, "d95-models-service-dark", "dark")
         # A model the service does not list — a new release, an id of its own —: typed by hand under
-        # « Avancé », the address left empty, saved with the service chosen above, and read again.
-        check("« Avancé », its address left empty: the service chosen above shown standing in",
-              browser.find_element(By.ID, "minutes-provider").get_attribute("placeholder") == stand, browser.find_element(By.ID, "minutes-provider").get_attribute("placeholder"))
+        # « Avancé », saved with the service chosen above, and read again.
+        towards = browser.execute_script("return document.getElementById('minutes-test-sends').textContent")
+        check("« Avancé » unfolded: the check goes to the service chosen above, said by its host", "cet ordinateur" in towards or stand.split("/")[2] in towards, towards)
         browser.find_element(By.ID, "minutes-model").send_keys("vendor/new-model")
         service_checked(browser, "minutes")
         typed = wait_for(browser, lambda b: 'minutes_model = "vendor/new-model"' in window.file.read_text(), 5)
@@ -722,8 +722,8 @@ def transcription_guided(now: dt.datetime) -> None:
             check("on this computer: the models said by name — no file, no path, no service among them",
                   here and local != [] and not any("/" in o or ".bin" in o or "ggml" in o or o in ("OpenRouter", "OpenAI") for o in local), local)
             press(browser, "transcription-online")
-            named = wait_for(browser, lambda b: b.execute_script(options, "transcription-service") == ["OpenRouter", "Mistral"], 5)
-            check("a service: OpenRouter or Mistral, by name (D251)", named, browser.execute_script(options, "transcription-service"))
+            named = wait_for(browser, lambda b: b.execute_script(options, "transcription-service") == ["OpenRouter", "Mistral", "Votre serveur"], 5)
+            check("a service: OpenRouter or Mistral, by name, one's own server last (D251, D295)", named, browser.execute_script(options, "transcription-service"))
             check("a service, the common case: no address asked, « Avancé » folded (E5)",
                   browser.execute_script(addresses) == [] and browser.find_element(By.ID, "transcription-advanced").get_attribute("aria-expanded") == "false",
                   browser.execute_script(addresses))
@@ -787,10 +787,11 @@ def transcription_guided(now: dt.datetime) -> None:
             again = wait_for(browser, lambda b: b.find_element(By.ID, "transcription-online").is_selected()
                              and b.find_element(By.ID, "transcription-service").get_attribute("value") == "0", 5)
             check("drawn again: a service chosen, OpenRouter, no address shown", again and browser.execute_script(addresses) == [], browser.execute_script(addresses))
-            # The user's own address, under « Avancé » alone (E5).
-            press(browser, "transcription-advanced")
+            # The user's own server, a choice of « Service » (D295).
+            choose(browser, "transcription-service", "own")
             unfolded = wait_for(browser, lambda b: b.find_element(By.ID, "transcription-provider").is_displayed(), 3)
-            check("« Avancé » unfolded: an address of one's own, and a model named by hand", unfolded and browser.find_element(By.ID, "transcription-model").is_displayed())
+            check("one's own server chosen: its address and its model asked, no « Avancé »",
+                  unfolded and browser.find_element(By.ID, "transcription-model").is_displayed() and not browser.find_element(By.ID, "transcription-advanced").is_displayed())
             # One's own address: an agreement asked for a host elsewhere, none for this computer (#859).
             own_agreement = "const a = document.getElementById('transcription-agreed'); return !!a && a.getClientRects().length > 0"
             own = browser.find_element(By.ID, "transcription-provider")
@@ -802,13 +803,12 @@ def transcription_guided(now: dt.datetime) -> None:
             away_asked = wait_for(browser, lambda b: b.execute_script(own_agreement), 3)
             check("one's own address: no agreement for this computer, one for a host elsewhere (#859)", here_none and away_asked, [here_none, away_asked])
             both = browser.execute_script("return [...document.querySelectorAll('#transcription-away input[type=checkbox]')].filter((e) => e.getClientRects().length > 0).map((e) => e.id)")
-            check("a host elsewhere typed under « Avancé »: one agreement shown (#860)", both == ["transcription-agreed"], both)
+            check("a host elsewhere typed: one agreement shown (#860)", both == ["transcription-agreed"], both)
             own.clear()
             browser.execute_script("document.getElementById('engine-cards-transcribe').scrollIntoView({block: 'start'})")
             shot_themed(browser, "d95-transcription-service-light", "light")
             shot_themed(browser, "d95-transcription-service-dark", "dark")
             # Mistral (D251): its key tried before it is kept, then the two models it names.
-            press(browser, "transcription-advanced")
             choose(browser, "transcription-service", "1")
             before = window.file.read_text()
             key = browser.find_element(By.ID, "transcription-key")

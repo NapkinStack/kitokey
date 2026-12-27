@@ -427,6 +427,8 @@ pub struct Window {
     /// transcription's and the summary's steps (D95). When: a service is chosen. At most: one line.
     /// Placeholders: none.
     pub service_name: &'static str,
+    /// The last choice of « Service »: a server of the person's own (D295).
+    pub service_own: &'static str,
     /// Shows: Settings, « Général », the row that opens the first run's assistant (D58) again: its
     /// name, then its line under it. When: always. At most: one line for the name, the line wraps.
     /// Placeholders: none.
@@ -639,6 +641,7 @@ pub fn window(language: Language) -> Window {
             model_name: "Model",
             key_kept: "Key saved. Enter a new one to replace it",
             service_name: "Service",
+            service_own: "Your own server",
             welcome_again: [
                 "Run setup again",
                 "Goes back through the first-launch questions with your current choices. Nothing changes until the last step.",
@@ -841,6 +844,7 @@ pub fn window(language: Language) -> Window {
             model_name: "Modèle",
             key_kept: "Clé enregistrée. Saisissez-en une nouvelle pour la remplacer",
             service_name: "Service",
+            service_own: "Votre serveur",
             welcome_again: [
                 "Refaire la configuration",
                 "Reprend les questions du premier lancement, avec vos choix actuels. Rien ne change avant la dernière étape.",

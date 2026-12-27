@@ -8,7 +8,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, layout_audit, shot_themed
-from e2e.page import REDO_DIALOG, press, redo_closed, redo_warned, show_tab, typed
+from e2e.page import REDO_DIALOG, choose, press, redo_closed, redo_warned, show_tab, typed
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, playable, session, wait_for
@@ -248,7 +248,7 @@ def voices_told_again(now: dt.datetime) -> None:
                                      " return document.getElementById(f?.getAttribute('aria-describedby') ?? '')?.textContent ?? null")
         check("the form says whom the service is for: this meeting alone",
               got == "Ce service sert à cette réunion seulement. Les autres suivent les Réglages.", got)
-        press(browser, "voices-advanced")
+        choose(browser, "voices-service", "own")
         typed(browser, "voices-provider", f"https://{HOST}/v1")
         typed(browser, "voices-model", "m-diarize")
         typed(browser, "voices-key", key)

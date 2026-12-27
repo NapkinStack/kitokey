@@ -204,8 +204,10 @@ def service_named(now: dt.datetime) -> None:
         choose(browser, "transcription-service", "0")
         mark = browser.execute_script("return document.getElementById('transcription-service')?.parentElement.querySelector('.service-mark img')?.getAttribute('src') ?? null")
         check("the service chosen shows its mark beside its list: OpenRouter's glyph (#1238)", mark == "brands/openrouter-glyph-ink.svg", mark)
-        press(browser, "transcription-advanced")
         wait_for(browser, lambda b: not b.find_element(By.ID, "transcription-provider").is_displayed(), 3)
+        # « Avancé » unfolded, then folded by the user.
+        press(browser, "transcription-advanced")
+        press(browser, "transcription-advanced")
         browser.find_element(By.ID, "transcription-key").send_keys("sk-stand-in-not-a-key")
         # Drawn anew before it is checked — another control saved, say —: the key typed is still there (#948).
         redrawn(browser, "transcription-key")
@@ -235,7 +237,7 @@ def service_named(now: dt.datetime) -> None:
         check("drawn anew before « Vérifier et enregistrer »: « Avancé » left folded as the user folded it, the button offered (#948)",
               folded == ["false", True], folded)
         # The stand-in is on this computer: no agreement asked, and it saves without one (#859); a host
-        # elsewhere is agreed to above, under « Avancé ».
+        # elsewhere is agreed to above, at one's own server.
         asked = browser.execute_script("const a = document.getElementById('transcription-agreed'); return !!a && a.getClientRects().length > 0")
         check("OpenRouter's stand-in on this computer: no agreement asked to send the sound (#859)", not asked, asked)
         (WORK / "hearing-key").unlink(missing_ok=True)
@@ -289,11 +291,11 @@ def service_named(now: dt.datetime) -> None:
                         and b.find_element(By.ID, "transcription-models").get_attribute("value") == "vendor/scribe", 5)
         check("drawn again: OpenRouter chosen, its model in its list", kept)
         # A model the service does not list — a new release, an id of its own —: typed by hand under
-        # « Avancé », the address left empty, saved with the service chosen above, and read again.
+        # « Avancé », saved with the service chosen above, and read again.
         press(browser, "transcription-advanced")
         wait_for(browser, lambda b: b.find_element(By.ID, "transcription-model").is_displayed(), 3)
         # One button (#860), as macOS's and GNOME's settings have it: « Avancé » unfolded shows one « Vérifier et
-        # enregistrer » and one agreement at most, and it saves what the page shows — the address left empty, the model
+        # enregistrer » and one agreement at most, and it saves what the page shows — the service chosen, the model
         # typed or else the one chosen in the list.
         shown_of = "return [...document.querySelectorAll(arguments[0])].filter((e) => e.getClientRects().length > 0).map((e) => e.id)"
         one = browser.execute_script(shown_of, "#transcription-away .actions button")
@@ -306,9 +308,8 @@ def service_named(now: dt.datetime) -> None:
               answer == "" and tried() == f"--test --provider {stand} --model vendor/scribe"
               and 'transcription_model = "vendor/scribe"' in window.file.read_text() and f'transcription_provider = "{stand}"' in window.file.read_text(),
               (answer, tried(), window.file.read_text()))
-        check("« Avancé », its address left empty: the service chosen above shown standing in",
-              browser.find_element(By.ID, "transcription-provider").get_attribute("placeholder") == stand,
-              browser.find_element(By.ID, "transcription-provider").get_attribute("placeholder"))
+        asked = [browser.find_element(By.ID, f"transcription-{field}").is_displayed() for field in ("provider", "model")]
+        check("« Avancé » unfolded: a model named by hand, no address asked (D295)", asked == [False, True], asked)
         browser.find_element(By.ID, "transcription-model").send_keys("vendor/new-scribe")
         service_checked(browser, "transcription")
         typed = wait_for(browser, lambda b: 'transcription_model = "vendor/new-scribe"' in window.file.read_text(), 5)
@@ -824,52 +825,51 @@ def key_kept_to_its_host(now: dt.datetime) -> None:
                   [empty, refused, [key == zero for _, key in asked], told])
             choose(browser, "minutes-service", "0")
             check("the summary: back to the first service, the key typed for it is back (#964)", browser.execute_script(value, "minutes-key", zero))
-            # (3) « Avancé »: an address of one's own on another host. Each sequence reads its own gestures alone.
+            # (3) One's own server, on another host. Each sequence reads its own gestures alone.
             own_server(browser, "minutes", b, "vendor/model")
             other = browser.execute_script(value, "minutes-key", "")
-            # A key typed for B, « Avancé » unfolded: B alone is tried, with it; the service hears nothing (#964, D294).
+            # A key typed for B: B alone is tried, with it; the service hears nothing (#964, D294).
             browser.find_element(By.ID, "minutes-key").send_keys(own)
             refused = tried_only(browser, "minutes")
             told = [browser.execute_script(sent, f"minutes_{asks}", own) for asks in ("models", "tried")]
             to = browser.execute_script(towards, "minutes_tried")
-            check("the summary's « Avancé » on another host, a key typed for it: « Vérifier et enregistrer » sends that key to that host alone, the service asked nothing (#964, D294)",
+            check("the summary's own server on another host, a key typed for it: « Vérifier et enregistrer » sends that key to that host alone, the service asked nothing (#964, D294)",
                   refused and asked == [] and told == [[], [True]] and to == [b], [refused, [name for name, _ in asked], told, to])
-            browser.execute_script(address_to, "minutes-provider", "")
+            choose(browser, "minutes-service", "0")
             back = browser.execute_script(value, "minutes-key", zero)
+            choose(browser, "minutes-service", "own")
             browser.execute_script(address_to, "minutes-provider", a.replace("/api/v1", "/v1"))
             same = browser.execute_script(value, "minutes-key", zero)
-            check("the summary's « Avancé »: an address on another host, its key field empty; empty again, or on the service's host, the key typed for it back (#964)",
+            check("the summary's own server on another host: its key field empty; the service chosen again, or an address on the service's host, the key typed for it back (#964)",
                   other and back and same, [other, back, same])
             browser.execute_script(address_to, "minutes-provider", b)
             answer = service_checked(browser, "minutes")
             saved = wait_for(browser, lambda b_: f'minutes_provider = "{b}"' in window.file.read_text(), 5)
             handed = [browser.execute_script(sent, "minutes_saved", key) for key in (zero, own)]
-            check("the summary's « Avancé », saved for another host: its own key handed, none typed for the service (#964)",
+            check("the summary's own server, saved for another host: its own key handed, none typed for the service (#964)",
                   answer == "" and saved and handed == [[False], [True]] and zero not in window.file.read_text() and own not in window.file.read_text(),
                   [answer, saved, handed])
-            # « Avancé » folded over an address typed on B: the field is the service's, its key back (#963).
+            # A service named chosen over an address on B: the field is the service's, its key back (#963).
             choose(browser, "minutes-service", "0")
-            browser.execute_script(address_to, "minutes-provider", b)
-            press(browser, "minutes-advanced")
             wait_for(browser, lambda b_: not b_.find_element(By.ID, "minutes-provider").is_displayed(), 3)
             folded = browser.execute_script("return [document.getElementById('minutes-provider').value === arguments[0], document.getElementById('minutes-key').value === arguments[1]]", b, zero)
-            check("the summary's « Avancé » folded over an address on another host: the key field is the service's, its key typed back (#963)",
+            check("the summary's service chosen over an address on another host: the key field is the service's, its key typed back (#963)",
                   folded == [True, True], folded)
-            # Unfolded again on B, a key typed for B: B is the one tried, never the service above it (#968);
-            # folded, the service is, and saved with its own key (#964).
-            press(browser, "minutes-advanced")
+            # One's own server chosen again, on B, a key typed for B: B is the one tried, never the service (#968);
+            # the service chosen back, it is, and saved with its own key (#964).
+            choose(browser, "minutes-service", "own")
             wait_for(browser, lambda b_: b_.find_element(By.ID, "minutes-provider").is_displayed(), 3)
             browser.find_element(By.ID, "minutes-key").send_keys(own)
             refused = tried_only(browser, "minutes")
             to = browser.execute_script(towards, "minutes_tried")
-            check("the summary's « Avancé » unfolded on another host: that host tried, the service above it neither asked nor saved (#968)",
+            check("the summary's own server chosen again: that host tried, the service neither asked nor saved (#968)",
                   refused and to == [b] and asked == [] and f'minutes_provider = "{b}"' in window.file.read_text(), [refused, to, [name for name, _ in asked]])
-            press(browser, "minutes-advanced")
+            choose(browser, "minutes-service", "0")
             wait_for(browser, lambda b_: not b_.find_element(By.ID, "minutes-provider").is_displayed(), 3)
             answer = service_checked(browser, "minutes")
             wait_for(browser, lambda b_: f'minutes_provider = "{a}"' in window.file.read_text(), 5)
             handed = browser.execute_script(sent, "minutes_saved", zero)[-1:] == [True] and browser.execute_script(sent, "minutes_saved", own)[-1:] == [False]
-            check("the summary's service saved, « Avancé » folded over another host with a key typed for it: the service's key handed, nothing typed for that host (#964)",
+            check("the summary's service saved, over another host with a key typed for it: the service's key handed, nothing typed for that host (#964)",
                   answer == "" and handed and own not in window.file.read_text(), [answer, handed])
             listed = wait_for(browser, lambda b_: b_.find_element(By.ID, "minutes-models").is_displayed(), 10)
             forgotten = browser.execute_script(value, "minutes-key", "")
@@ -887,7 +887,7 @@ def key_kept_to_its_host(now: dt.datetime) -> None:
             check("the transcription, saved with its key: drawn anew, the key no longer in its field (#963)",
                   saved and forgotten and browser.execute_script(sent, "transcription_saved", hears) == [True] and hears not in window.file.read_text(),
                   [saved, forgotten])
-            # Its « Avancé »: an address of one's own on another host, saved there: nothing typed for the service handed with it.
+            # One's own server, on another host, saved there: nothing typed for the service handed with it.
             # A key typed for the service again, not saved: the one that could leave for the other host (ines' S5).
             browser.find_element(By.ID, "transcription-key").send_keys(hears)
             own_server(browser, "transcription", b, "whisper-1")
@@ -896,7 +896,7 @@ def key_kept_to_its_host(now: dt.datetime) -> None:
             refused = tried_only(browser, "transcription")
             told = [browser.execute_script(sent, f"transcription_{asks}", own) for asks in ("models", "tried")]
             to = browser.execute_script(towards, "transcription_tried")
-            check("the transcription's « Avancé » on another host, a key typed for it: « Vérifier et enregistrer » sends that key to that host alone, the service asked nothing (#964, D294)",
+            check("the transcription's own server on another host, a key typed for it: « Vérifier et enregistrer » sends that key to that host alone, the service asked nothing (#964, D294)",
                   refused and asked == [] and told == [[], [True]] and to == [b], [refused, [name for name, _ in asked], told, to])
             answer = service_checked(browser, "transcription")
             saved = wait_for(browser, lambda b_: f'transcription_provider = "{b}"' in window.file.read_text(), 5)

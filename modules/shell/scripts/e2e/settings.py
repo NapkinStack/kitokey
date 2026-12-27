@@ -664,9 +664,9 @@ def typed_kept(browser, window: Window, path: str, address: str, what: str) -> N
     by itself — 1.2 s after « Record », a model's download ended, another setting saved — and through a save refused; then
     forgotten once saved, and once the form is closed. Its key is never printed: only whether each field holds what was typed."""
     fields = [f"{path}-key", address, f"{path}-model"]
-    if browser.execute_script("return document.getElementById(arguments[0]).getAttribute('aria-expanded')", f"{path}-advanced") != "true":
+    if not browser.execute_script("return document.getElementById(arguments[0]).checkVisibility()", address):
         press(browser, f"{path}-online")
-        press(browser, f"{path}-advanced")
+        choose(browser, f"{path}-service", "own")
     wait_for(browser, lambda b: b.find_element(By.ID, address).is_displayed(), 5)
     download_ends = ("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
                      " ? real.invoke(asked, ...rest).then((m) => ({ ...m, model_fetching: { file: 'typed-kept.gguf', held: 1, bytes: 2 } })) : real.invoke(asked, ...rest) };"
@@ -709,11 +709,11 @@ def typed_kept(browser, window: Window, path: str, address: str, what: str) -> N
     again = wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById(arguments[0])", address), 5)
     got = [said and again, before, browser.execute_script(holds, fields, refused)]
     check(f"Settings, {what}: an address that is none, its save refused: drawn again, the three kept to be corrected (#1843)", got == [True, whole, whole], got)
-    # Two keys typed, each for its own host: the service's with « Avancé » folded, the address's back once unfolded.
-    press(browser, f"{path}-advanced")
+    # Two keys typed, each for its own host: the service's once it is chosen, the address's back with one's own server.
+    choose(browser, f"{path}-service", "0")
     browser.find_element(By.ID, fields[0]).send_keys("sk-service")
     two = [browser.execute_script(holds, fields[:1], ["sk-service"])]
-    press(browser, f"{path}-advanced")
+    choose(browser, f"{path}-service", "own")
     two.append(browser.execute_script(holds, fields[:1], texts[:1]))
     # The form closed for this computer, then opened again; drawn again too: nothing of it is left.
     empty = []

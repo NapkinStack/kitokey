@@ -57,10 +57,11 @@ function serviceForm({ path, words, locked, named, saved, keyKept = false, cards
 
   const [serviceWrap, servicePick] = guidedList(`${path}-service`, words.service_name, locked);
   named.forEach((service, index) => guidedOption(servicePick, String(index), service.name));
-  // An address of one's own in use: shown by its host, never as a service it is not.
-  if (own) guidedOption(servicePick, "own", keyHost(saved.address));
+  // A server of one's own, after the services named (D295): its address and its model are asked, never « Avancé ».
+  guidedOption(servicePick, "own", words.service_own);
   servicePick.value = chosen.service ?? (own ? "own" : String(Math.max(preset, 0)));
-  const service = () => named[Number(servicePick.value)] ?? null;
+  const isOwn = () => servicePick.value === "own";
+  const service = () => (isOwn() ? null : named[Number(servicePick.value)]);
   serviceMarked(servicePick, () => service()?.name);
   const [keyWrap, key] = guidedField(`${path}-key`, words.service_key, "password", "", locked);
   key.autocomplete = "off";
@@ -72,13 +73,12 @@ function serviceForm({ path, words, locked, named, saved, keyKept = false, cards
   const [addressWrap, address] = guidedField(`${path}-provider`, words.service_address, "url", own ? saved.address : "", locked);
   const [modelWrap, model] = guidedField(`${path}-model`, words.service_model, "text", own ? saved.model : "", locked);
   for (const input of [address, model]) typedKept(path, input);
-  const [toggle, advanced] = guidedAdvanced(path, words, own, [addressWrap, modelWrap]);
-  // « Avancé » folded, what it hides is not what is asked (#963): the service above is, with its model chosen.
-  const typedAddress = () => (guided[path].advanced || service() === null ? address.value.trim() : "");
-  const isOwn = () => service() === null || typedAddress() !== "";
-  const provider = () => (isOwn() ? typedAddress() : service().address);
-  const typedModel = () => (guided[path].advanced || service() === null ? model.value.trim() : "");
-  const keyNow = () => keyFor(typedAddress(), service()?.address ?? "", servicePick.value);
+  address.placeholder = "https://";
+  const [toggle, advanced, advancedShown] = guidedAdvanced(path, words, isOwn, [modelWrap]);
+  // What is hidden is not what is asked (#963): a service named is asked at its own address, with its model chosen.
+  const provider = () => (isOwn() ? address.value.trim() : service().address);
+  const typedModel = () => (guided[path].advanced || isOwn() ? model.value.trim() : "");
+  const keyNow = () => keyFor(provider(), named, servicePick.value);
   const keyed = keysTyped(path, key, keyNow);
 
   // The model saved with the service shown, and the one its list opens on: chosen there and not saved yet, else the one
@@ -132,7 +132,8 @@ function serviceForm({ path, words, locked, named, saved, keyKept = false, cards
   const says = (sentence) => checkSays(path, { said: sentence, asking: false });
   // What the form shows changed: its key, its models, its word asked and where the check goes.
   const paint = () => {
-    address.placeholder = service()?.address ?? "";
+    addressWrap.hidden = !isOwn();
+    advancedShown();
     key.placeholder = keyKept && provider() === saved?.address ? words.key_kept : "";
     keyed.shown();
     const host = keyHost(provider());
@@ -202,7 +203,7 @@ function serviceForm({ path, words, locked, named, saved, keyKept = false, cards
   form.id = `${path}-away`;
   const actions = element("div", "actions");
   actions.append(cancel, check);
-  form.append(...(awaiting ? [redoForOne(words, path, servicePick)] : []), serviceWrap, keyWrap, modelsWrap, listSaid, toggle, advanced,
+  form.append(...(awaiting ? [redoForOne(words, path, servicePick)] : []), serviceWrap, addressWrap, keyWrap, modelsWrap, listSaid, toggle, advanced,
     ...(consent ? [consent.row] : []), sends, said, actions);
   // Written again while a check asks: its answer is of what was there.
   form.addEventListener("input", () => guided[path].tried.asking && says(""));
@@ -214,18 +215,11 @@ function serviceForm({ path, words, locked, named, saved, keyKept = false, cards
   };
   servicePick.addEventListener("change", () => {
     chosen.service = servicePick.value;
-    // A service named again: the address of one's own is no longer the one asked.
-    address.value = service() === null ? saved.address : "";
-    address.dispatchEvent(new Event("input"));
+    paint();
     says("");
     read();
   });
-  for (const [control, kind] of [[address, "input"], [toggle, "click"]]) {
-    control.addEventListener(kind, () => {
-      paint();
-      listed();
-    });
-  }
+  address.addEventListener("input", paint);
   setup.addEventListener("click", () => {
     awayRadio.click();
     servicePick.focus();
