@@ -489,21 +489,10 @@ function paintArriving(line = document.getElementById("engines-arriving")) {
 // The model being fetched when the page was last painted: once it ends, Settings are drawn again.
 let lastFetching = null;
 
-function paintMakings() {
-  paintLast?.();
-  // Drawn again first, never painted then drawn over: what is under the focus stays one drawing.
-  const fetching = makings?.model_fetching?.file ?? null;
-  const ended = lastFetching !== null && fetching === null;
-  lastFetching = fetching;
-  // The next one's speed is its own, the same file asked again included (D143).
-  if (ended) fetchSpeed = null;
-  if (ended && document.getElementById("offered")) return refresh();
-  paintArriving();
-  paintModel();
-  paintOffered();
-  paintVoicesCard();
-  paintTitle();
-  for (const chip_ of document.querySelectorAll(".chip.making")) {
+// What is being made for a meeting, on its row and its page's header. A list drawn anew says it at once, as last read:
+// never rows without their states until the shell has answered (#1996).
+function paintChips(within) {
+  for (const chip_ of within.querySelectorAll(".chip.making")) {
     // The minutes' state first; else the transcript's, which comes before them. Stopped: no chip.
     const chipped = (state) => (state?.kind === "stopped" ? null : state);
     const minutes = chipped(minutesState(chip_.dataset.name));
@@ -549,6 +538,23 @@ function paintMakings() {
       stateChip(chip_, state.kind === "failed" ? icon("triangle-alert") : null);
     }
   }
+}
+
+function paintMakings() {
+  paintLast?.();
+  // Drawn again first, never painted then drawn over: what is under the focus stays one drawing.
+  const fetching = makings?.model_fetching?.file ?? null;
+  const ended = lastFetching !== null && fetching === null;
+  lastFetching = fetching;
+  // The next one's speed is its own, the same file asked again included (D143).
+  if (ended) fetchSpeed = null;
+  if (ended && document.getElementById("offered")) return refresh();
+  paintArriving();
+  paintModel();
+  paintOffered();
+  paintVoicesCard();
+  paintTitle();
+  paintChips(document);
   const minutes = document.getElementById("minutes-state");
   if (minutes) {
     paintState(minutes, minutesState(minutes.dataset.name), { offer: "make-minutes", stopped: words.minutes_stopped });
