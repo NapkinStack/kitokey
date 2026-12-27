@@ -458,6 +458,9 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
         # transcription's privacy shown, its size as it is.
         with open(model, "wb") as made:
             made.truncate(874_188_075)
+        # The voices' two files too: « Prêt » on their card, as on the two others.
+        for file in ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"):
+            (model.parent / file).write_bytes(b"\0" * 16)
         starts = [dt.datetime.combine(day, dt.time(hour, minute), now.tzinfo)
                   for day, (hour, minute) in zip(store_days(now.date(), len(STORE_HOURS)), STORE_HOURS)]
         names = [start.strftime("%Y-%m-%d_%H-%M") for start in starts]
@@ -546,6 +549,9 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
             browser.execute_script("location.hash = '#/settings/listening'")
             # Its tabs drawn: Settings show empty first, and an empty `main` has its padding, so it is displayed already.
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#settings [role=tablist]"), 10)
+            states = "return ['transcribe', 'voices', 'write'].map((job) => document.querySelector(`#engine-cards-${job} [data-where=here]`)?.dataset.state ?? null)"
+            ready = wait_for(browser, lambda b: b.execute_script(states) == ["ready"] * 3, 10)
+            check(f"{short}: Settings' shot, the three steps ready on this computer, nothing « To download »", ready, browser.execute_script(states))
             # From its top (D123, the coordinator, 2026-11-28): the tabs, then the models —
             # on this computer, nothing sent —; the card under them going on past the image's edge between two rows;
             # the page's scrollbar, an artefact of the shot's height, hidden for it alone.
