@@ -1,0 +1,80 @@
+name: Probe — the rpm, as Copr builds it
+
+# Never merged. copr.yml runs on a tag alone: the same source package (copr/srpm.sh), its BuildRequires installed on what
+# Copr's buildroot holds, built without the network on each Fedora release Copr supports, installed, and run (D275).
+
+on:
+  push:
+    branches: [probe-rpm-main]
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: The source package
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash modules/install/copr/srpm.sh "$GITHUB_SHA" "$(jq -r .version modules/shell/tauri.conf.json)" dist/copr
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source
+          path: dist/copr/kitokey-*.src.rpm
+          if-no-files-found: error
+          retention-days: 3
+
+  build:
+    name: Fedora ${{ matrix.release }}
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        # Those of https://copr.fedorainfracloud.org/api_3/mock-chroots/list, read 2026-12-27.
+        release: [45]
+    env:
+      IMAGE: registry.fedoraproject.org/fedora:${{ matrix.release }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: source
+          path: source
+      - name: The buildroot, and what the spec asks for
+        run: |
+          mkdir -p out
+          podman run --name deps --security-opt label=disable -v "$PWD/source:/source:ro" "$IMAGE" bash -euo pipefail -c '
+            dnf install -y -q bash bzip2 coreutils cpio diffutils findutils gawk glibc-minimal-langpack grep gzip info \
+              patch redhat-rpm-config rpm-build sed shadow-utils tar unzip util-linux which xz dnf5-plugins
+            dnf builddep -y -q /source/kitokey-*.src.rpm' > out/deps.log 2>&1 ||
+            { tail -40 out/deps.log; echo "::error::the BuildRequires do not install"; exit 1; }
+          podman commit -q deps built-in && podman rm -f deps
+      - name: Built without the network
+        run: |
+          podman run --rm --network=none --security-opt label=disable -v "$PWD/source:/source:ro" -v "$PWD/out:/out" \
+            built-in bash -euo pipefail -c '
+            rpmbuild --rebuild /source/kitokey-*.src.rpm --define "_rpmdir /out" > /out/build.log 2>&1' ||
+            { grep -nE "error(\[|:)|No such file|not found|panicked|Bad exit" out/build.log | head -20
+              tail -60 out/build.log; echo "::error::$(grep -m1 -E "^error|error:|panicked" out/build.log)"; exit 1; }
+          ls -l out/x86_64
+      - name: Installed in a clean container, each program run
+        run: |
+          rpm=$(basename "$(find out/x86_64 -name 'kitokey-[0-9]*.rpm')")
+          podman run --rm --security-opt label=disable -v "$PWD/out/x86_64/$rpm:/tmp/$rpm:ro" -e rpm="$rpm" "$IMAGE" bash -euo pipefail -c '
+            dnf install -y -q "/tmp/$rpm" >/tmp/log 2>&1 || { tail -20 /tmp/log; exit 1; }
+            version=$(rpm -q --qf "%{version}" kitokey)
+            for program in kitokey-send kitokey kitokey-capture kitokey-transcription kitokey-voices kitokey-summary kitokey-export; do
+              said=$($program --version); echo "$said"; test "$said" = "$program $version"
+            done
+            kitokey-llm --version >/dev/null 2>&1; echo "kitokey-llm runs"'
+      - name: The build's log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: log-${{ matrix.release }}
+          path: out/*.log
+          retention-days: 3
