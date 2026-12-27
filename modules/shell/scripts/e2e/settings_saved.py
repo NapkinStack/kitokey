@@ -11,7 +11,7 @@ from selenium.webdriver.support.expected_conditions import staleness_of
 from selenium.webdriver.support.select import Select
 from selenium.webdriver.support.wait import WebDriverWait
 from e2e.look import shot, shot_themed
-from e2e.page import advanced_unfolded, choose, free, press, tester_click, to_settings
+from e2e.page import advanced_unfolded, service_checked, choose, free, own_server, press, tester_click, to_settings
 from e2e.report import check
 from e2e.standins import TEST_CAUSES, WORK, own_engine
 from e2e.window import Window, read, session, wait_for
@@ -362,24 +362,24 @@ def settings_saved_at_once(now) -> None:
             got = tabbed_from_under(before, target)
             check(f"by Tab from under the window's edge, « {named} » comes into view with its ring whole (D157, S8; D223)",
                   got[0] == target and got[1] >= 0 and got[2] <= got[3], got)
-        # A server of the person's own on this computer: Tester asks kitokey-summary about it, no key sent.
+        # A server of the person's own on this computer: checked, kitokey-summary is asked about it, no key sent.
         saved = window.file.read_text() if window.file.exists() else ""
         window.file.write_text(f'minutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "mistral:7b"\n{saved}')
         # The page drawn anew from the file just written: its last drawing waited out, so that the
-        # old Tester, hidden, is never the one pressed (as #302 found of the agreement page).
+        # old button, hidden, is never the one pressed (as #302 found of the agreement page).
         browser.execute_script("location.hash = '#/'")
         to_settings(browser)
-        wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-test"), 5)
-        press(browser, "minutes-test")
-        answered = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-tested").text == "Ça fonctionne : le modèle répond.", 10)  # U+00A0 read as a space
+        wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-check"), 5)
+        (WORK / "summary-args").unlink(missing_ok=True)
+        answer = service_checked(browser, "minutes")
         check(
-            "Tester says the model answers, asking kitokey-summary with the choice saved",
-            answered
+            "« Vérifier et enregistrer » asks kitokey-summary with the choice saved, and says nothing when the model answers",
+            answer == ""
             and (WORK / "summary-args").read_text().split() == ["--test", "--provider", "http://127.0.0.1:9/v1", "--model", "mistral:7b"]
             and (WORK / "summary-key").read_text() == "none",
-            browser.find_element(By.ID, "minutes-tested").text,
+            answer,
         )
-        # OpenRouter's own address, typed under « Avancé » here: no service of the run is asked (D95) —
+        # An address of one's own, typed under « Avancé » here: no service of the run is asked (D95) —
         # every ask of a service's models counted, none made.
         browser.execute_script("const real = window.__TAURI__.core; window.modelsAsked = 0; window.__TAURI__.core = { ...real,"
                                " invoke: (asked, ...rest) => { if (asked === 'minutes_models') window.modelsAsked += 1; return real.invoke(asked, ...rest); } }")
@@ -387,25 +387,19 @@ def settings_saved_at_once(now) -> None:
         key = browser.find_element(By.ID, "minutes-key")
         check("a key is typed where it is not shown, and never filled in", key.get_attribute("type") == "password" and key.get_attribute("value") == "")
         # The address of the person's own saved just above opens « Avancé », its fields filled with it (D219: no
-        # longer Ollama's, so no longer « on this computer »): pressed only if closed, each field typed anew.
-        if browser.find_element(By.ID, "minutes-advanced").get_attribute("aria-expanded") != "true":
-            press(browser, "minutes-advanced")
-        for field, typed in (("minutes-address", "https://openrouter.ai/api/v1"), ("minutes-model", "anthropic/claude-sonnet")):
-            browser.find_element(By.ID, field).clear()
-            browser.find_element(By.ID, field).send_keys(typed)
+        # longer Ollama's, so no longer « on this computer »): each field typed anew.
+        own_server(browser, "minutes", "https://writes.example/v1", "anthropic/claude-sonnet")
         key.send_keys("sk-scenario")
-        before = browser.find_element(By.ID, "minutes-here")
-        browser.find_element(By.ID, "minutes-own-save").click()
         # Saved, the page is drawn again: what follows acts on the new one.
-        WebDriverWait(browser, 5).until(staleness_of(before))
-        online = wait_for(browser, lambda b: "openrouter.ai" in window.file.read_text(), 5)
+        service_checked(browser, "minutes")
+        online = wait_for(browser, lambda b: "writes.example" in window.file.read_text(), 5)
         text = window.file.read_text()
         check(
             "an online service, with its address and the model named",
-            online and 'minutes_provider = "https://openrouter.ai/api/v1"' in text and 'minutes_model = "anthropic/claude-sonnet"' in text,
+            online and 'minutes_provider = "https://writes.example/v1"' in text and 'minutes_model = "anthropic/claude-sonnet"' in text,
             text,
         )
-        check("saved under « Avancé »: no key test, nothing asked of openrouter.ai", browser.execute_script("return window.modelsAsked") == 0,
+        check("saved under « Avancé »: no named service asked its models", browser.execute_script("return window.modelsAsked") == 0,
               browser.execute_script("return window.modelsAsked"))
         kept = browser.find_element(By.ID, "minutes-key")
         browser.execute_script("arguments[0].scrollIntoView({block: 'center'})", kept)
@@ -419,47 +413,41 @@ def settings_saved_at_once(now) -> None:
         code = WORK / "test-code"
         try:
             for cause, sentence in TEST_CAUSES:
-                free(browser, "minutes-test", f"the minutes, {cause}")
+                free(browser, "minutes-check", f"the minutes, {cause}")
                 code.write_text(cause)
-                tester_click(browser, "minutes-test", f"the minutes, {cause}")
-                held = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-tested").get_attribute("textContent") == sentence, 10)
-                check(f"Tester of the minutes, {cause}: its own sentence, what to do, no raw text", held, browser.find_element(By.ID, "minutes-tested").get_attribute("textContent"))
+                tester_click(browser, "minutes-check", f"the minutes, {cause}")
+                held = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-service-said").get_attribute("textContent") == sentence, 10)
+                check(f"Tester of the minutes, {cause}: its own sentence, what to do, no raw text", held, browser.find_element(By.ID, "minutes-service-said").get_attribute("textContent"))
                 # A second test in flight once the sentence is read: the next case waits for it (#799).
-                tester_click(browser, "minutes-test", f"the minutes, {cause} again")
+                tester_click(browser, "minutes-check", f"the minutes, {cause} again")
             # In developer mode, the sentence and the program's last line, its name off.
             changed(lambda: advanced_unfolded(browser).click())
-            free(browser, "minutes-test", "the minutes in developer mode")
-            tester_click(browser, "minutes-test", "the minutes in developer mode")
-            raw = wait_for(browser, lambda b: "raw words of the provider" in b.find_element(By.ID, "minutes-tested").get_attribute("textContent"), 10)
-            told = browser.find_element(By.ID, "minutes-tested").get_attribute("textContent")
+            free(browser, "minutes-check", "the minutes in developer mode")
+            tester_click(browser, "minutes-check", "the minutes in developer mode")
+            raw = wait_for(browser, lambda b: "raw words of the provider" in b.find_element(By.ID, "minutes-service-said").get_attribute("textContent"), 10)
+            told = browser.find_element(By.ID, "minutes-service-said").get_attribute("textContent")
             check("Tester in developer mode: the cause, then the raw line alone", raw and told.startswith(TEST_CAUSES[-1][1]) and "kitokey-summary:" not in told and "earlier line" not in told, told)
             changed(lambda: advanced_unfolded(browser).click())
             text = window.file.read_text()
         finally:
             code.unlink(missing_ok=True)
-        free(browser, "minutes-test", "the minutes refused")
-        tester_click(browser, "minutes-test", "the minutes refused")
-        refused = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-tested").text.startswith("Le modèle ne répond pas"), 10)
-        said = browser.find_element(By.ID, "minutes-tested").text
+        # OpenRouter's address typed by hand, its stand-in's model not answering: refused, nothing saved.
+        own_server(browser, "minutes", "https://openrouter.ai/api/v1", "anthropic/claude-sonnet")
+        browser.find_element(By.ID, "minutes-key").send_keys("sk-scenario")
+        said = service_checked(browser, "minutes")
         check(
             "a model that does not answer is said in one sentence; the key goes by the environment, never the arguments",
-            refused
+            said.startswith("Le modèle ne répond pas")
+            and window.file.read_text() == text
             and said.endswith("vérifiez l’adresse, le nom du modèle et la clé, puis réessayez.")
             and "openrouter.ai" not in said
             and (WORK / "summary-key").read_text() == "sk-scenario"
             and "sk-scenario" not in (WORK / "summary-args").read_text(),
             said,
         )
-        if browser.find_element(By.ID, "minutes-advanced").get_attribute("aria-expanded") != "true":
-            press(browser, "minutes-advanced")
-        browser.find_element(By.ID, "minutes-address").send_keys("not an address")
-        browser.find_element(By.ID, "minutes-model").send_keys("m")
-        before = browser.find_element(By.ID, "minutes-here")
-        browser.find_element(By.ID, "minutes-own-save").click()
-        # Refused, the page is drawn again too, the refusal said on the new one.
-        WebDriverWait(browser, 5).until(staleness_of(before))
-        said = wait_for(browser, lambda b: b.find_element(By.ID, "not-saved").is_displayed(), 5)
-        check("an address that is none is said, and nothing changes", said and window.file.read_text() == text, browser.find_element(By.ID, "not-saved").text)
+        own_server(browser, "minutes", "not an address", "m")
+        said = service_checked(browser, "minutes")
+        check("an address that is none is said, and nothing changes", "l’adresse doit commencer par" in said and window.file.read_text() == text, said)
         check("to its end, no service asked its models: no request for openrouter.ai left the run", browser.execute_script("return window.modelsAsked") == 0,
               browser.execute_script("return window.modelsAsked"))
     broken = WORK / "broken"

@@ -140,6 +140,24 @@ def own_server(browser, step: str, address: str, model: str) -> None:
         browser.find_element(By.ID, f"{step}-{field}").send_keys(text)
 
 
+def redrawn(browser, element_id: str) -> bool:
+    """The page drawn anew with no gesture — a model come, the window back do it —, and `element_id` with it."""
+    browser.execute_script("window.__old = document.getElementById(arguments[0]); refresh()", element_id)
+    return wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById(arguments[0])", element_id), 5)
+
+
+def service_checked(browser, step: str) -> str:
+    """« Vérifier et enregistrer » pressed in `step`'s service form, its end awaited: what the form then says, "" once
+    what it shows is saved and Settings are drawn anew."""
+    browser.execute_script("window.__checked = document.getElementById(arguments[0])", f"{step}-check")
+    press(browser, f"{step}-check")
+    over = ("const b = document.getElementById(`${arguments[0]}-check`), said = document.getElementById(`${arguments[0]}-service-said`);"
+            " return !!b && b.getAttribute('aria-disabled') !== 'true' && (said.textContent !== '' || b !== window.__checked)")
+    if not wait_for(browser, lambda b: b.execute_script(over, step), 20):
+        return f"still asking after 20 s: {browser.execute_script(SERVICE_SAID, step)!r}"
+    return browser.execute_script(SERVICE_SAID, step)
+
+
 def chosen(browser, element_id: str, value: str) -> None:
     """A list's value chosen on the list as drawn now: a choice saved draws Settings anew, and the list
     found a moment before is gone (#922). Not chosen within 10 s, a FAIL names it."""
@@ -292,8 +310,10 @@ def said_in_place(browser, words: str) -> list:
 
 def free(browser, element_id: str, case: str) -> None:
     """A Tester's button offered again before the next case's click: a click on it disabled is
-    lost without an error, its code never asked, the last sentence read again (#799)."""
-    if not wait_for(browser, lambda b: b.find_element(By.ID, element_id).is_enabled(), 10):
+    lost without an error, its code never asked, the last sentence read again (#799). Busy, it says so by
+    aria-disabled."""
+    if not wait_for(browser, lambda b: b.find_element(By.ID, element_id).is_enabled()
+                    and b.find_element(By.ID, element_id).get_attribute("aria-disabled") != "true", 10):
         check(f"Tester still busy before {case}", False, f"#{element_id} disabled for 10 s")
 
 

@@ -6,7 +6,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import shot, shot_themed
-from e2e.page import context_opened, press
+from e2e.page import service_checked, context_opened, press
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, session, wait_for
@@ -57,10 +57,11 @@ def nothing_silent(now: dt.datetime) -> None:
         # Settings drawn before, drawn anew: the key tested once that drawing is done.
         time.sleep(1)
         press(browser, "transcription-online")
-        press(browser, "transcription-key-test")
-        refused = wait_for(browser, lambda b: text(b, "transcription-key-said") == "REFUS", 5)
+        if shown(browser, "transcription-agreed"):
+            press(browser, "transcription-agreed")
+        answer = service_checked(browser, "transcription")
         check("a hearing service's key test refused: said where it is asked, no model listed (D95)",
-              refused and not shown(browser, "transcription-models"), text(browser, "transcription-key-said"))
+              answer == "REFUS" and not shown(browser, "transcription-models"), answer)
         browser.execute_script("window.restore()")
         browser.execute_script("location.hash = '#/'")
         # The folder refused, then given back: said, and read again on the click.

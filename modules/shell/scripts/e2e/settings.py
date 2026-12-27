@@ -1,8 +1,10 @@
 """The window's e2e: settings (moved from e2e_window.py, D234)."""
 from __future__ import annotations
 import datetime as dt
+import http.server
 import re
 import subprocess
+import threading
 import time
 from selenium.common.exceptions import NoSuchWindowException
 from selenium.webdriver.common.action_chains import ActionChains
@@ -10,7 +12,8 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.select import Select
 from e2e.look import SETTINGS_OVERFLOW, axe_violations, shot, tabs_underlined
-from e2e.page import TOAST_WATCH, away, choose, chosen, press, said_in_place, toast_now, toast_said
+from e2e.page import TOAST_WATCH, away, service_checked, choose, chosen, press, said_in_place, toast_now, toast_said
+from e2e.redo import ServiceAnswer
 from e2e.report import check
 from e2e.standins import BINARY, WORK, own_engine
 from e2e.window import Window, session, tray_labels, wait_for
@@ -697,13 +700,11 @@ def typed_kept(browser, window: Window, path: str, address: str, what: str) -> N
     check(f"Settings, {what}: the three typed, not saved, then another setting saved: drawn again, the three kept (#1843)",
           reminder not in window.file.read_text() and got[:3] == [True, whole, whole], got)
     # A save refused, then the page drawn again: nothing typed is lost with it.
-    # Its refusal said first — on the page drawn after it, for the minutes' —, then another drawing asked and waited for:
-    # none is left to come under the next gesture.
+    # Its refusal said first, then another drawing asked and waited for: none is left to come under the next gesture.
     refused = [texts[0], "not an address", texts[2]]
     written(refused)
     before = browser.execute_script(holds, fields, refused)
-    press(browser, f"{path}-own-save")
-    said = wait_for(browser, lambda b: b.execute_script("return !document.getElementById('not-saved').hidden || !!document.getElementById('transcription-said')?.textContent"), 5)
+    said = "l’adresse doit commencer par" in service_checked(browser, path)
     browser.execute_script("window.__old = document.getElementById(arguments[0]); refresh()", address)
     again = wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById(arguments[0])", address), 5)
     got = [said and again, before, browser.execute_script(holds, fields, refused)]
@@ -726,7 +727,7 @@ def typed_kept(browser, window: Window, path: str, address: str, what: str) -> N
           two == [[True], [True]] and empty == [whole, whole], [two, empty])
     # A model named by hand for the service above, saved: said in that service's list from then on, no longer in its field.
     browser.find_element(By.ID, fields[2]).send_keys("vendor/typed-kept")
-    press(browser, f"{path}-own-save")
+    service_checked(browser, path)
     saved = wait_for(browser, lambda b: f'{path}_model = "vendor/typed-kept"' in window.file.read_text(), 5)
     browser.execute_script("window.__old = document.getElementById(arguments[0]); refresh()", address)
     wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById(arguments[0])", address), 5)
@@ -792,21 +793,25 @@ def open_kept(browser, window) -> None:
 
 def unsaved_choice_kept(now: dt.datetime) -> None:
     """CA. #948: a way chosen in Settings for the minutes and not yet saved — « Service en ligne ou votre serveur » waits
-    for its form's « Enregistrer » — stays chosen, nothing saved, when another control is saved and the page drawn anew."""
+    for its form's « Vérifier et enregistrer » — stays chosen, nothing saved, when another control is saved and the page drawn anew."""
     print("CA. Settings: a way chosen and not yet saved, kept when another control is saved (#948)")
     # Settings' minutes by the person's own server on this computer; Kitokey's own engine, its model here (D219).
     own = "http://127.0.0.1:9"
     meetings = WORK / "unsaved-choice"
     meetings.mkdir(exist_ok=True)
+    # The named services' stand-in, no key asked: a model named by hand is saved once its service answered.
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), type("Keyless", (ServiceAnswer,), {"accepted": ""}))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    stand = f"http://127.0.0.1:{server.server_address[1]}/api/v1"
     window = Window(meetings, "fr_FR.UTF-8", f'reminder = false\nminutes_provider = "{own}/v1"\nminutes_model = "qwen3:14b"\n',
-                    env={**own_engine(WORK / "data-unsaved-choice"), "KITOKEY_HEARING": f"{own}/api/v1"})
+                    env={**own_engine(WORK / "data-unsaved-choice"), "KITOKEY_HEARING": stand, "KITOKEY_ONLINE": stand})
     ways = "return ['minutes-here', 'minutes-online'].map((id) => document.getElementById(id)?.checked ?? null)"
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
         wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-here") and b.find_elements(By.ID, "reminder"), 10)
-        # What « Tester » sends and to whom, a server of this computer saved: said so, never its address (#1080).
-        sends = browser.execute_script("return document.getElementById('minutes-tested')?.textContent ?? null")
-        check("Tester, a server of this computer saved: « … au moteur de cet ordinateur, rien de vos réunions. », no address nor name (#1080, D145)",
+        # What the check sends and to whom, a server of this computer saved: said so, never its address (#1080).
+        sends = browser.execute_script("return document.getElementById('minutes-test-sends')?.textContent ?? null")
+        check("The minutes' form, a server of this computer saved: « … au moteur de cet ordinateur, rien de vos réunions. », no address nor name (#1080, D145)",
               sends == "Le test envoie une courte phrase au moteur de cet ordinateur, rien de vos réunions.", sends)
         press(browser, "minutes-here")
         here = wait_for(browser, lambda b: "minutes_provider" not in window.file.read_text() and b.execute_script(ways) == [True, False], 5)
@@ -822,9 +827,10 @@ def unsaved_choice_kept(now: dt.datetime) -> None:
         got = browser.execute_script(ways)
         check("Settings: a service chosen and not yet saved, another control saved meanwhile: still chosen, nothing saved (#948, D223)",
               saved and redrawn and got == [False, True] and "minutes_provider" not in window.file.read_text(), [saved, redrawn, got, window.file.read_text()])
-        typed_kept(browser, window, "minutes", "minutes-address", "the minutes")
+        typed_kept(browser, window, "minutes", "minutes-provider", "the minutes")
         typed_kept(browser, window, "transcription", "transcription-provider", "the transcription")
         open_kept(browser, window)
+    server.shutdown()
 
 
 # Whatever of a page reaches past the window's sides: each shown element's box, its left and right in the window's width.

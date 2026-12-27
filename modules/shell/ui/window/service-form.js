@@ -159,10 +159,14 @@ function serviceForm({ path, words, locked, named, saved, keyKept = false, cards
     try {
       // A named service's key first, by its list: refused, its trial is not asked for.
       if (!isOwn() && !reads) {
-        const names = await list(Number(index), asked.key).catch((why) => {
-          if (!over()) answered(index, null);
-          throw why;
-        });
+        let names;
+        try {
+          names = await list(Number(index), asked.key);
+        } catch (why) {
+          if (over()) return;
+          answered(index, null);
+          return says(why);
+        }
         if (over()) return;
         answered(index, { said: "", models: names });
         asked.model ||= opensOn(names);

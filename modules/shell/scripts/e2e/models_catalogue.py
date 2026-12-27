@@ -13,7 +13,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.expected_conditions import staleness_of
 from selenium.webdriver.support.select import Select
 from e2e.look import axe_themed, buttons_fit, fetch_measured, measured_where_asked, shot_themed
-from e2e.page import TOAST_WATCH, choose, face_plain, press, readings_held, readings_released, toast_said
+from e2e.page import TOAST_WATCH, service_checked, choose, face_plain, press, readings_held, readings_released, toast_said
 from e2e.report import check
 from e2e.standins import TEST_CAUSES, WORK, ListServed, list_served, transcribing
 from e2e.window import Window, session, tray_labels, wait_for
@@ -538,7 +538,7 @@ def models_guided(now: dt.datetime) -> None:
     guided.mkdir()
     window = Window(guided, "fr_FR.UTF-8")
     window.env.update(KITOKEY_ONLINE=stand)
-    said = "return document.getElementById('minutes-key-said')?.textContent || ''"
+    said = "return document.getElementById('minutes-service-said')?.textContent || ''"
     options = "return [...document.querySelectorAll(`#${arguments[0]} option`)].filter(o => !o.disabled).map(o => o.textContent)"
     # What a field of the common case shows: no address, nothing a machine reads (E5).
     addresses = "return [...document.querySelectorAll('#settings input[type=url]')].filter(i => i.getClientRects().length > 0).map(i => i.id)"
@@ -564,40 +564,40 @@ def models_guided(now: dt.datetime) -> None:
               browser.execute_script(addresses) == [] and browser.find_element(By.ID, "minutes-advanced").get_attribute("aria-expanded") == "false",
               browser.execute_script(addresses))
         check("a service, before its key: no model offered", not browser.find_element(By.ID, "minutes-models").is_displayed())
-        # Nothing to save before a model is listed: its « Enregistrer » not offered (#968, ines' V4).
-        check("a service, before its key: its « Enregistrer » not offered, nothing to save", not browser.find_element(By.ID, "minutes-online-save").is_displayed())
+        # Nothing to save before its key is taken (#968, ines' V4).
+        bare = service_checked(browser, "minutes")
+        check("a service, before its key: checked, refused and said, nothing saved", bare != "" and "minutes_provider" not in window.file.read_text(), bare)
         # A false key: refused at once, its cause said in a sentence, nothing of the service's own words (E4).
         choose(browser, "minutes-service", "0")
         browser.find_element(By.ID, "minutes-key").send_keys(false)
-        press(browser, "minutes-key-test")
+        press(browser, "minutes-check")
         refused = wait_for(browser, lambda b: b.execute_script(said) == TEST_CAUSES[0][1], 10)
         told = browser.execute_script(said)
         check("a false key: refused at once, said with its cause — no HTTP, no raw word of the service's (E4)",
               refused and "401" not in told and "HTTP" not in told and "Invalid" not in told and not browser.find_element(By.ID, "minutes-models").is_displayed(), told)
         check("the false key asked of OpenRouter's key route, its models not asked", ["/api/v1/key", false] in asked and ["/api/v1/models", false] not in asked, asked)
         # Drawn again with no gesture — a model come, the window crossing 840 px —: the refusal stays (ux.md).
-        drawn_again = "window.__old = document.getElementById('minutes-key-said'); refresh()"
-        anew = "return !window.__old.isConnected && document.getElementById('minutes-key-said') !== null"
+        drawn_again = "window.__old = document.getElementById('minutes-service-said'); refresh()"
+        anew = "return !window.__old.isConnected && document.getElementById('minutes-service-said') !== null"
         browser.execute_script(drawn_again)
         wait_for(browser, lambda b: b.execute_script(anew), 5)
         check("drawn again by itself: the refusal still said, until the key is tried again", browser.execute_script(said) == TEST_CAUSES[0][1], browser.execute_script(said))
-        # A key taken by a service that lists no model: nothing to save, its « Enregistrer » not offered (#968, ines' V5).
+        # A key taken by a service that lists no model: nothing saved, and said (#968, ines' V5).
         empty.append(True)
         key = browser.find_element(By.ID, "minutes-key")
         key.clear()
         key.send_keys(good)
         del asked[:]
-        press(browser, "minutes-key-test")
-        answered = wait_for(browser, lambda b: ["/api/v1/models", good] in asked, 10)
-        time.sleep(1)
-        bare = [browser.find_element(By.ID, i).is_displayed() for i in ("minutes-models", "minutes-online-save")]
-        check("a key taken, no model listed by the service: no list, its « Enregistrer » not offered", answered and bare == [False, False], [answered, bare])
+        bare = service_checked(browser, "minutes")
+        answered = ["/api/v1/models", good] in asked
+        check("a key taken, no model listed by the service: said, no list, nothing saved",
+              answered and bare != "" and not browser.find_element(By.ID, "minutes-models").is_displayed() and "minutes_provider" not in window.file.read_text(), [answered, bare])
         empty.clear()
         # The good one: taken, the service's models listed as people say them.
         key = browser.find_element(By.ID, "minutes-key")
         key.clear()
         key.send_keys(good)
-        press(browser, "minutes-key-test")
+        service_checked(browser, "minutes")
         listed = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-models").is_displayed(), 10)
         offered = browser.execute_script(options, "minutes-models")
         check("the good key: the models listed, each as people say it (E4)",
@@ -607,16 +607,15 @@ def models_guided(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(anew), 5)
         check("drawn again by itself: the models listed with the key still offered",
               browser.find_element(By.ID, "minutes-models").is_displayed() and browser.execute_script(options, "minutes-models") == offered, browser.execute_script(options, "minutes-models"))
-        # Another model chosen, then drawn anew before « Enregistrer »: it stays chosen (#948).
+        # Another model chosen, then drawn anew before « Vérifier et enregistrer »: it stays chosen (#948).
         choose(browser, "minutes-models", "openai/gpt-4o-mini")
         browser.execute_script("window.__old = document.getElementById('minutes-models'); refresh()")
         wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById('minutes-models')"), 5)
-        check("drawn anew before « Enregistrer »: the summary's model chosen in the service's list still chosen (#948)",
+        check("drawn anew before « Vérifier et enregistrer »: the summary's model chosen in the service's list still chosen (#948)",
               browser.execute_script("return document.getElementById('minutes-models').value") == "openai/gpt-4o-mini",
               browser.execute_script("return document.getElementById('minutes-models').value"))
-        choose(browser, "minutes-models", "anthropic/claude-sonnet-4-5")
-        press(browser, "minutes-online-save")
-        saved = wait_for(browser, lambda b: 'minutes_model = "anthropic/claude-sonnet-4-5"' in window.file.read_text(), 5)
+        service_checked(browser, "minutes")
+        saved = wait_for(browser, lambda b: 'minutes_model = "openai/gpt-4o-mini"' in window.file.read_text(), 5)
         text = window.file.read_text()
         check("saved: the service's address and the model chosen, never the key", saved and f'minutes_provider = "{stand}"' in text and "sk-stand-in" not in text, text)
         logged = [str(f) for f in (WORK / "state").rglob("*") if f.is_file() and "sk-stand-in" in f.read_text(errors="ignore")]
@@ -629,20 +628,20 @@ def models_guided(now: dt.datetime) -> None:
         check("drawn again: a service chosen, OpenRouter, no address shown", again and browser.execute_script(addresses) == [], browser.execute_script(addresses))
         # The user's own address, under « Avancé » alone (E5).
         press(browser, "minutes-advanced")
-        unfolded = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-address").is_displayed(), 3)
+        unfolded = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-provider").is_displayed(), 3)
         check("« Avancé » unfolded: an address of one's own, and a model named by hand", unfolded and browser.find_element(By.ID, "minutes-model").is_displayed())
-        # One « Enregistrer » at a time, as the transcription's (#860): unfolded, its own alone (#968).
-        saves = "return ['minutes-online-save', 'minutes-own-save'].map(id => { const s = document.getElementById(id); return !!s && s.getClientRects().length > 0; })"
-        check("« Avancé » unfolded: its own « Enregistrer » alone, the service's no longer offered (#968)",
-              browser.execute_script(saves) == [False, True], browser.execute_script(saves))
+        # One button saves, as the transcription's (#860), « Avancé » unfolded or not (#968).
+        saves = "return [...document.querySelectorAll('#minutes-away .actions button')].filter((b) => b.getClientRects().length > 0).map((b) => b.id)"
+        check("« Avancé » unfolded: one button saves, beside « Annuler » (#968)",
+              browser.execute_script(saves) == ["minutes-cancel", "minutes-check"], browser.execute_script(saves))
         shot_themed(browser, "d95-models-service-light", "light")
         shot_themed(browser, "d95-models-service-dark", "dark")
         # A model the service does not list — a new release, an id of its own —: typed by hand under
         # « Avancé », the address left empty, saved with the service chosen above, and read again.
         check("« Avancé », its address left empty: the service chosen above shown standing in",
-              browser.find_element(By.ID, "minutes-address").get_attribute("placeholder") == stand, browser.find_element(By.ID, "minutes-address").get_attribute("placeholder"))
+              browser.find_element(By.ID, "minutes-provider").get_attribute("placeholder") == stand, browser.find_element(By.ID, "minutes-provider").get_attribute("placeholder"))
         browser.find_element(By.ID, "minutes-model").send_keys("vendor/new-model")
-        press(browser, "minutes-own-save")
+        service_checked(browser, "minutes")
         typed = wait_for(browser, lambda b: 'minutes_model = "vendor/new-model"' in window.file.read_text(), 5)
         text = window.file.read_text()
         check("a model typed by hand for the service chosen: saved with its address", typed and f'minutes_provider = "{stand}"' in text, text)
@@ -651,9 +650,9 @@ def models_guided(now: dt.datetime) -> None:
         browser.execute_script("location.hash = '#/settings/listening'")
         reread = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-online").is_selected()
                           and b.find_element(By.ID, "minutes-service").get_attribute("value") == "0"
-                          and b.execute_script(options, "minutes-models") == ["New Model"], 5)
+                          and b.execute_script("return document.getElementById('minutes-models').selectedOptions[0]?.textContent") == "New Model", 5)
         check("read again: that service, the model typed said as people say it", reread, browser.execute_script(options, "minutes-models"))
-        check("« Avancé » folded: the service's « Enregistrer » alone (#968)", browser.execute_script(saves) == [True, False], browser.execute_script(saves))
+        check("« Avancé » folded: the same button alone (#968)", browser.execute_script(saves) == ["minutes-cancel", "minutes-check"], browser.execute_script(saves))
     for server in servers:
         server.shutdown()
 
@@ -707,7 +706,7 @@ def transcription_guided(now: dt.datetime) -> None:
     window = Window(guided, "fr_FR.UTF-8")
     mistral = stand.replace("/api/v1", "/mistral/v1")
     window.env.update(KITOKEY_HEARING=stand, KITOKEY_HEARING_MISTRAL=mistral)
-    said = "return document.getElementById('transcription-key-said')?.textContent || ''"
+    said = "return document.getElementById('transcription-service-said')?.textContent || ''"
     options = "return [...document.querySelectorAll(`#${arguments[0]} option`)].filter(o => !o.disabled).map(o => o.textContent)"
     addresses = "return [...document.querySelectorAll('#settings input[type=url]')].filter(i => i.getClientRects().length > 0).map(i => i.id)"
     try:
@@ -732,15 +731,15 @@ def transcription_guided(now: dt.datetime) -> None:
             # A false key: refused at once, its cause said in a sentence, nothing of the service's own words (E4).
             choose(browser, "transcription-service", "0")
             browser.find_element(By.ID, "transcription-key").send_keys(false)
-            press(browser, "transcription-key-test")
+            press(browser, "transcription-check")
             refused = wait_for(browser, lambda b: b.execute_script(said) == TEST_CAUSES[0][1], 10)
             told = browser.execute_script(said)
             check("a false key: refused at once, said with its cause — no HTTP, no raw word of the service's (E4)",
                   refused and "401" not in told and "HTTP" not in told and "Invalid" not in told and not browser.find_element(By.ID, "transcription-models").is_displayed(), told)
             check("the false key asked of OpenRouter's key route, its models not asked",
                   ["/api/v1/key", false] in asked and not any("models" in path for path, _ in asked), asked)
-            drawn_again = "window.__old = document.getElementById('transcription-key-said'); refresh()"
-            anew = "return !window.__old.isConnected && document.getElementById('transcription-key-said') !== null"
+            drawn_again = "window.__old = document.getElementById('transcription-service-said'); refresh()"
+            anew = "return !window.__old.isConnected && document.getElementById('transcription-service-said') !== null"
             browser.execute_script(drawn_again)
             wait_for(browser, lambda b: b.execute_script(anew), 5)
             check("drawn again by itself: the refusal still said, until the key is tried again", browser.execute_script(said) == TEST_CAUSES[0][1], browser.execute_script(said))
@@ -748,7 +747,7 @@ def transcription_guided(now: dt.datetime) -> None:
             key = browser.find_element(By.ID, "transcription-key")
             key.clear()
             key.send_keys(good)
-            press(browser, "transcription-key-test")
+            service_checked(browser, "transcription")
             listed = wait_for(browser, lambda b: b.find_element(By.ID, "transcription-models").is_displayed(), 10)
             offered = browser.execute_script(options, "transcription-models")
             check("the good key: its transcription models listed, each as people say it (E4)",
@@ -768,7 +767,7 @@ def transcription_guided(now: dt.datetime) -> None:
             agreement_shown = browser.execute_script("const a = document.getElementById('transcription-agreed'); return !!a && a.getClientRects().length > 0")
             check("the service on this computer: no agreement to send the sound asked (#859)", not agreement_shown, agreement_shown)
             browser.execute_script(TOAST_WATCH)
-            press(browser, "transcription-save")
+            service_checked(browser, "transcription")
             saved = wait_for(browser, lambda b: 'transcription_model = "openai/whisper-large-v3-turbo"' in window.file.read_text(), 5)
             text = window.file.read_text()
             check("saved: who hears is the service, its address, the model chosen; its host this computer's, no agreement recorded; never the key",
@@ -776,7 +775,7 @@ def transcription_guided(now: dt.datetime) -> None:
                   and "sk-stand-in" not in text, text)
             host = stand.split("/")[2]
             time.sleep(1)
-            told = browser.execute_script("return document.getElementById('transcription-said')?.textContent || ''")
+            told = browser.execute_script("return document.getElementById('transcription-service-said')?.textContent || ''")
             check("saved on this computer: nothing said in place nor by the toast, never an address and a port (#1487, #775)",
                   told == "" and toast_said(browser) == [] and host not in told, [told, toast_said(browser)])
             logged = [str(f) for f in (WORK / "state").rglob("*") if f.is_file() and "sk-stand-in" in f.read_text(errors="ignore")]
@@ -793,7 +792,7 @@ def transcription_guided(now: dt.datetime) -> None:
             unfolded = wait_for(browser, lambda b: b.find_element(By.ID, "transcription-provider").is_displayed(), 3)
             check("« Avancé » unfolded: an address of one's own, and a model named by hand", unfolded and browser.find_element(By.ID, "transcription-model").is_displayed())
             # One's own address: an agreement asked for a host elsewhere, none for this computer (#859).
-            own_agreement = "const a = document.getElementById('transcription-own-agreed'); return !!a && a.getClientRects().length > 0"
+            own_agreement = "const a = document.getElementById('transcription-agreed'); return !!a && a.getClientRects().length > 0"
             own = browser.find_element(By.ID, "transcription-provider")
             own.clear()
             own.send_keys("http://localhost:8000/v1")
@@ -802,8 +801,8 @@ def transcription_guided(now: dt.datetime) -> None:
             own.send_keys("https://hears.example/v1")
             away_asked = wait_for(browser, lambda b: b.execute_script(own_agreement), 3)
             check("one's own address: no agreement for this computer, one for a host elsewhere (#859)", here_none and away_asked, [here_none, away_asked])
-            both = browser.execute_script("return ['transcription-agreed', 'transcription-own-agreed'].filter((id) => { const e = document.getElementById(id); return !!e && e.getClientRects().length > 0; })")
-            check("a host elsewhere typed under « Avancé »: one agreement shown, its own (#860)", both == ["transcription-own-agreed"], both)
+            both = browser.execute_script("return [...document.querySelectorAll('#transcription-away input[type=checkbox]')].filter((e) => e.getClientRects().length > 0).map((e) => e.id)")
+            check("a host elsewhere typed under « Avancé »: one agreement shown (#860)", both == ["transcription-agreed"], both)
             own.clear()
             browser.execute_script("document.getElementById('engine-cards-transcribe').scrollIntoView({block: 'start'})")
             shot_themed(browser, "d95-transcription-service-light", "light")
@@ -814,18 +813,16 @@ def transcription_guided(now: dt.datetime) -> None:
             before = window.file.read_text()
             key = browser.find_element(By.ID, "transcription-key")
             key.send_keys(false)
-            press(browser, "transcription-key-test")
+            press(browser, "transcription-check")
             refused = wait_for(browser, lambda b: b.execute_script(said) == TEST_CAUSES[0][1], 10)
             check("Mistral, a false key: refused with its cause, no model offered, nothing saved",
                   refused and ["/mistral/v1/models", false] in asked and not browser.find_element(By.ID, "transcription-models").is_displayed()
                   and window.file.read_text() == before, [browser.execute_script(said), asked[-1:]])
             key.clear()
             key.send_keys(good)
-            press(browser, "transcription-key-test")
-            wait_for(browser, lambda b: b.find_element(By.ID, "transcription-models").is_displayed(), 10)
+            service_checked(browser, "transcription")
             offered = browser.execute_script(options, "transcription-models")
             check("Mistral, the good key: its two models that give times, as people say them", offered == ["Voxtral Mini Transcribe 3", "Voxtral Small Transcribe 3"], offered)
-            press(browser, "transcription-save")
             saved = wait_for(browser, lambda b: f'transcription_provider = "{mistral}"' in window.file.read_text(), 5)
             check("Mistral saved: its address and its model, the key in no file of Settings",
                   saved and 'transcription_model = "voxtral-mini-transcribe-3"' in window.file.read_text() and "sk-stand-in" not in window.file.read_text(), window.file.read_text())
@@ -846,7 +843,7 @@ def transcription_guided(now: dt.datetime) -> None:
                 found = axe_themed(browser, theme)
                 check(f"{theme}: Settings with a model no longer offered, axe's WCAG 2.2 A and AA rules: no violation", found == [], found)
             choose(browser, "transcription-service", "0")  # the form still shows Mistral, the last one picked in it
-            press(browser, "transcription-key-test")
+            service_checked(browser, "transcription")
             wait_for(browser, lambda b: len(b.execute_script(options, "transcription-models")) == 2, 10)
             shown = browser.execute_script("const p = document.getElementById('transcription-models'), o = p.selectedOptions[0]; return [p.value, o?.disabled, p.options.length]")
             check("the service's list read: the model saved still the one shown, not to be chosen again, never another in its place", shown == ["openai/whisper-1", True, 3], shown)
