@@ -110,6 +110,10 @@ pub struct Window {
     /// Shows: the sidebar, as a status. When: search finds no meeting. At most: no limit.
     /// Placeholders: none.
     pub none_found: &'static str,
+    /// How many meetings the search found (#1946, WCAG 2.2 SC 4.1.3): one, then several. Shows: the sidebar, to a screen
+    /// reader alone, as a status. When: a search that found some is complete. At most: about 24 characters.
+    /// Placeholders: {} the number of meetings.
+    pub found_counted: [&'static str; 2],
     /// One meeting's page.
     /// Shows: any page of the window, as a link. When: back link to the meeting list. At most:
     /// about 16 characters. Placeholders: none.
@@ -427,6 +431,7 @@ pub fn window(language: Language) -> Window {
             fold: "Hide sidebar",
             unfold: "Show sidebar",
             none_found: "No meetings found.",
+            found_counted: ["{} meeting found.", "{} meetings found."],
             back: "Meetings",
             open_folder: "Open folder",
             trash_meeting: "Move to trash",
@@ -574,6 +579,7 @@ pub fn window(language: Language) -> Window {
             fold: "Masquer la barre latérale",
             unfold: "Afficher la barre latérale",
             none_found: "Aucune réunion trouvée.",
+            found_counted: ["{} réunion trouvée.", "{} réunions trouvées."],
             back: "Réunions",
             open_folder: "Ouvrir le dossier",
             trash_meeting: "Mettre à la corbeille",

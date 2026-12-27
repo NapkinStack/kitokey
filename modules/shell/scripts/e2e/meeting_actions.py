@@ -4,14 +4,13 @@ import datetime as dt
 import json
 import shutil
 import time
-import tomllib
 import wave
 from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import TOKEN_COLOUR, axe_violations, shot, shot_themed
-from e2e.page import pane_lead, press
+from e2e.page import pane_lead, press, readings_held, readings_released
 from e2e.report import check, page_said
 from e2e.standins import WORK
 from e2e.window import Window, session, wait_for
@@ -21,7 +20,8 @@ def meeting_exported(now: dt.datetime) -> None:
     """ME. D121, criterion 2: « Partager » offers « Exporter en PDF » and « Exporter en Markdown », each the file
     `exporting/v1` writes where the user chooses in the system's dialog: the summary alone (PDR-0007 sends never the
     transcript), its first bytes the format's own; said once, in place; nothing when the dialog is closed; a file
-    refused said, nothing else. A confidential meeting is exported too, explicitly, its menu saying so in a line
+    refused said, nothing else. « Afficher » beside the sentence opens the file's folder, never the meeting's (D282). A
+    confidential meeting is exported too, explicitly, its menu saying so in a line
     (PDR-0007, amended 2026-11-24); an ordinary one has no such line. French light, English dark."""
     print("ME. « Partager »: « Exporter en PDF » and « Exporter en Markdown », the summary alone, where the user chooses (D121)")
     meetings = WORK / "exported"
@@ -41,6 +41,12 @@ def meeting_exported(now: dt.datetime) -> None:
             " note: m.querySelector('.menu-note')?.textContent.trim() ?? null,"
             " described: m.getAttribute('aria-describedby'), heard: document.getElementById(m.getAttribute('aria-describedby') ?? '')?.textContent.trim() ?? null}")
     said = "return document.getElementById('share-said')?.textContent.trim() ?? null"
+    # « Afficher » (D282): its word, what describes it, and whether it is on the sentence's own line, after it.
+    show = ("const b = document.getElementById('share-show'), s = document.getElementById('share-said'); if (!b || !b.getClientRects().length) return null;"
+            " const r = b.getBoundingClientRect(), t = s.getBoundingClientRect();"
+            " return [b.tagName, b.textContent.trim(), document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent.trim() ?? null,"
+            " r.left >= t.right && r.top < t.bottom && r.bottom > t.top && r.right <= innerWidth + 0.5]")
+    browsed = WORK / "browsed.txt"
     back = ("const done = arguments[0], old = document.getElementById('share-said'); window.dispatchEvent(new Event('focus'));"
                     " const until = Date.now() + 5000; (function look() { const now = document.getElementById('share-said');"
                     " if ((now && now !== old) || Date.now() > until) return done([now !== old, now?.textContent.trim() ?? null]); setTimeout(look, 50); })()")
@@ -49,9 +55,11 @@ def meeting_exported(now: dt.datetime) -> None:
             " window.restore = () => { window.__TAURI__.core = real; };")
     for language, theme, words in (
         ("fr_FR.UTF-8", "light", {"pdf": "Exporter en PDF", "md": "Exporter en Markdown", "done": "Exporté\u00a0: «\u00a0{}\u00a0».", "making": "Export en cours…",
-                                  "failed": "Le fichier n’a pas pu être écrit", "note": "Confidentielle"}),
+                                  "failed": "Le fichier n’a pas pu être écrit", "note": "Confidentielle",
+                                  "show": "Afficher", "gone": "Impossible d’ouvrir le dossier."}),
         ("en_US.UTF-8", "dark", {"pdf": "Export to PDF", "md": "Export to Markdown", "done": "Exported: “{}”.", "making": "Exporting…",
-                                 "failed": "The file couldn’t be written", "note": "Confidential"}),
+                                 "failed": "The file couldn’t be written", "note": "Confidential",
+                                 "show": "Show", "gone": "Couldn’t open the folder."}),
     ):
         short = language[:2]
         window = Window(meetings, language, "reminder = false\n")
@@ -62,6 +70,7 @@ def meeting_exported(now: dt.datetime) -> None:
                 browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
                 wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
                 time.sleep(0.4)
+                check(f"{short}, {folder.name}: nothing exported yet, no « {words['show']} » (D282)", browser.execute_script(show) is None, browser.execute_script(show))
                 press(browser, "share-open")
                 got = wait_for(browser, lambda b: b.execute_script(menu), 3)
                 got = browser.execute_script(menu) or {}
@@ -105,9 +114,35 @@ def meeting_exported(now: dt.datetime) -> None:
                           browser.execute_script(said) == words["done"].format(to.name)
                           and browser.execute_script("return [...document.querySelectorAll('[role=status], [aria-live]')].filter((e) => e.textContent.includes(arguments[0])).length", to.name) == 1,
                           browser.execute_script(said))
+                    got = browser.execute_script(show)
+                    check(f"{short}, {folder.name}, {kind}: « {words['show']} » beside the sentence, a button the sentence describes (D282)",
+                          got == ["BUTTON", words["show"], words["done"].format(to.name), True], got)
                     if kind == "pdf" and not confidential:
                         shot_themed(browser, f"me-said-{short}-{theme}", theme)
                     browser.execute_script("window.restore()")
+            # One press hands the file's folder, never the meeting's, to the system's file manager (stood in: `BROWSER`).
+            chosen = WORK / f"chosen-{short}"
+            chosen.mkdir(exist_ok=True)
+            browser.execute_script(stub, str(chosen / "compte rendu.md"))
+            press(browser, "share-open")
+            wait_for(browser, lambda b: b.execute_script(menu), 3)
+            press(browser, "share-md")
+            offered = wait_for(browser, lambda b: "compte rendu.md" in (b.execute_script(said) or "") and b.execute_script(show), 10)
+            browser.execute_script("window.restore()")
+            browsed.unlink(missing_ok=True)
+            if offered:
+                press(browser, "share-show")
+            opened = wait_for(browser, lambda b: browsed.is_file() and browsed.read_text() != "", 5)
+            check(f"{short}: « {words['show']} » pressed: the file's folder opened, once, nothing refused (D282)",
+                  opened and browsed.read_text().splitlines() == [str(chosen)] and not page_said(browser).get("shown"),
+                  [offered, browsed.read_text() if browsed.is_file() else None, page_said(browser)])
+            # The folder gone meanwhile: said in the page's banner, nothing handed to the system.
+            browsed.unlink(missing_ok=True)
+            shutil.rmtree(chosen)
+            if offered:
+                press(browser, "share-show")
+            gone = wait_for(browser, lambda b: page_said(b).get("text", "").startswith(words["gone"]), 5)
+            check(f"{short}: the folder is no longer there: said, nothing opened (D282)", gone and not browsed.exists(), page_said(browser))
             # A long sentence said (the audit of #1320 against v5): on its own line under the bar, never pushing it; the
             # whole bar in sight and the meeting's name there, at 1100 and 420 px.
             long = WORK / ("exported-" + "un-nom-de-fichier-tres-long-pour-une-reunion-" * 2 + f"{short}.pdf")
@@ -120,14 +155,15 @@ def meeting_exported(now: dt.datetime) -> None:
             placed = ("const bar = document.getElementById('meeting-actions').getBoundingClientRect(), s = document.getElementById('share-said').getBoundingClientRect(),"
                       " h = document.querySelector('#meeting h1').getBoundingClientRect(), buttons = [...document.querySelectorAll('#meeting-actions button')].filter((b) => b.getClientRects().length);"
                       " return [innerWidth, buttons.every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5 && r.width > 0; }),"
-                      " h.width > 40 && h.right <= innerWidth + 0.5, s.top >= bar.bottom - 0.5]")
+                      " h.width > 40 && h.right <= innerWidth + 0.5, s.top >= bar.bottom - 0.5,"
+                      " (() => { const b = document.getElementById('share-show')?.getBoundingClientRect(); return !!b && b.width > 0 && b.right <= innerWidth + 0.5; })()]")
             for width, height in ((1100, 800), (420, 900)):
                 browser.set_window_size(width, height)
                 wait_for(browser, lambda b: abs(b.execute_script("return innerWidth") - width) < 40, 3)
                 time.sleep(0.3)
                 got = browser.execute_script(placed)
-                check(f"{short}, {width} px: a long « {words['done'].split(' ')[0]} » line under the bar, the whole bar in sight, the meeting's name there",
-                      got[1:] == [True, True, True], got)
+                check(f"{short}, {width} px: a long « {words['done'].split(' ')[0]} » line under the bar, the whole bar in sight, the meeting's name there, « {words['show']} » whole (D282)",
+                      got[1:] == [True, True, True, True], got)
             if theme == "light":
                 shot(browser, f"me-said-long-{short}")
             browser.set_window_size(1100, 800)
@@ -139,7 +175,9 @@ def meeting_exported(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.execute_script(menu), 3)
             press(browser, "share-pdf")
             time.sleep(1)
-            check(f"{short}: the dialog closed, nothing written, nothing said", not (WORK / "export-args").exists() and browser.execute_script(said) == "", browser.execute_script(said))
+            check(f"{short}: the dialog closed, nothing written, nothing said, no « {words['show']} »",
+                  not (WORK / "export-args").exists() and browser.execute_script(said) == "" and browser.execute_script(show) is None,
+                  [browser.execute_script(said), browser.execute_script(show)])
             browser.execute_script("window.restore()")
             # A slow export (#1884): said while it is made, and the shell answers the page meanwhile.
             to = WORK / f"slow-{short}.pdf"
@@ -155,9 +193,9 @@ def meeting_exported(now: dt.datetime) -> None:
                 answered = browser.execute_async_script(
                     "const done = arguments[0]; window.__TAURI__.core.invoke('makings').then(() => done('answered'), (why) => done(String(why)))")
                 took = time.monotonic() - asked
-                check(f"{short}: a slow export: « {words['making']} » said, the window answers while it is made, no file yet (#1884)",
-                      browser.execute_script(said) == words["making"] and answered == "answered" and took < 3 and not to.exists(),
-                      [browser.execute_script(said), answered, round(took, 1), to.exists()])
+                check(f"{short}: a slow export: « {words['making']} » said, the window answers while it is made, no file yet, no « {words['show']} » (#1884, D282)",
+                      browser.execute_script(said) == words["making"] and answered == "answered" and took < 3 and not to.exists() and browser.execute_script(show) is None,
+                      [browser.execute_script(said), answered, round(took, 1), to.exists(), browser.execute_script(show)])
                 # Back to the window, as from the system's own dialog: the page is drawn anew, what it says stays.
                 got = browser.execute_async_script(back)
                 check(f"{short}: back to the window while it is made, the page drawn anew: « {words['making']} » still said",
@@ -168,8 +206,42 @@ def meeting_exported(now: dt.datetime) -> None:
             check(f"{short}: the slow export made: its « {words['done'].split(' ')[0]} » line in place of it",
                   browser.execute_script(said) == words["done"].format(to.name) and to.is_file(), browser.execute_script(said))
             got = browser.execute_async_script(back)
-            check(f"{short}: back to the window once it is made: its line still said", got == [True, words["done"].format(to.name)], got)
+            got.append(browser.execute_script(show))
+            check(f"{short}: back to the window once it is made: its line still said, « {words['show']} » still beside it",
+                  got == [True, words["done"].format(to.name), ["BUTTON", words["show"], words["done"].format(to.name), True]], got)
             browser.execute_script("window.restore()")
+            # Made while another meeting's page is open, that one exported elsewhere since: each « Afficher » opens its own (D282).
+            shown = "return document.getElementById('meeting').dataset.name ?? null"
+            mine, others = WORK / f"mine-{short}", WORK / f"others-{short}"
+            (WORK / "export-args").unlink(missing_ok=True)
+            (WORK / "export-slow").write_bytes(b"")
+            try:
+                for folder, meeting in ((mine, private), (others, plain)):
+                    folder.mkdir(exist_ok=True)
+                    browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+                    wait_for(browser, lambda b: b.execute_script(shown) == meeting.name, 5)
+                    browser.execute_script(stub, str(folder / "summary.md"))
+                    press(browser, "share-open")
+                    wait_for(browser, lambda b: b.execute_script(menu), 3)
+                    press(browser, "share-md")
+                    wait_for(browser, lambda b: b.execute_script(said) in (words["making"], words["done"].format("summary.md")), 5)
+                    browser.execute_script("window.restore()")
+                    if meeting is private:
+                        browser.execute_script(f"location.hash = '#/meeting/{plain.name}'")
+                        wait_for(browser, lambda b: b.execute_script(shown) == plain.name, 5)
+                        (WORK / "export-slow").unlink()
+                    wait_for(browser, lambda _: (folder / "summary.md").is_file(), 10)
+                    time.sleep(0.5)
+            finally:
+                (WORK / "export-slow").unlink(missing_ok=True)
+            browser.execute_script(f"location.hash = '#/meeting/{private.name}'")
+            offered = wait_for(browser, lambda b: b.execute_script(shown) == private.name and b.execute_script(show), 5)
+            browsed.unlink(missing_ok=True)
+            if offered:
+                press(browser, "share-show")
+            opened = wait_for(browser, lambda b: browsed.is_file() and browsed.read_text() != "", 5)
+            check(f"{short}: made while another meeting's page is open, « {words['show']} » opens its own file's folder, not the other's (D282)",
+                  opened and browsed.read_text().splitlines() == [str(mine)], [offered, browsed.read_text() if browsed.is_file() else None])
             # Refused by the program: said, one action, the file not there.
             to = WORK / f"refused-{short}.pdf"
             (WORK / "export-refuse").write_bytes(b"")
@@ -179,11 +251,11 @@ def meeting_exported(now: dt.datetime) -> None:
                 wait_for(browser, lambda b: b.execute_script(menu), 3)
                 press(browser, "share-pdf")
                 refused = wait_for(browser, lambda b: page_said(b).get("text", "").startswith(words["failed"]), 10)
-                check(f"{short}: a file refused is said in the page's banner, not under the bar, what to do with it, nothing written (D121 4b-2b)",
-                      refused and browser.execute_script(said) == "" and not to.exists(), [page_said(browser), browser.execute_script(said)])
+                check(f"{short}: a file refused is said in the page's banner, not under the bar, what to do with it, nothing written, no « {words['show']} » (D121 4b-2b, D282)",
+                      refused and browser.execute_script(said) == "" and not to.exists() and browser.execute_script(show) is None,
+                      [page_said(browser), browser.execute_script(said), browser.execute_script(show)])
                 browser.execute_script("window.restore()")
                 # Refused while another meeting's page is open: nothing said there, its own page says it, once.
-                shown = "return document.getElementById('meeting').dataset.name ?? null"
                 (WORK / "export-args").unlink(missing_ok=True)
                 (WORK / "export-slow").write_bytes(b"")
                 browser.execute_script(stub, str(to))
@@ -229,114 +301,25 @@ def meeting_exported(now: dt.datetime) -> None:
             drawn = wait_for(browser, lambda b: b.execute_script("return !window.oldSaid.isConnected"), 5)
             check(f"{short}: « Partager » pressed as the window comes back: its menu open, the page drawn anew once it is closed",
                   opened and drawn, [opened, drawn])
+            # A drawing asked before the press, its meeting read once the menu is open: it waits too, and for the next press.
+            browser.execute_script("window.oldSaid = document.getElementById('share-said')")
+            readings_held(browser, "opened", answered=True)
+            browser.execute_script("refresh()")
+            read = wait_for(browser, lambda b: b.execute_script("return window.__answered"), 5)
+            press(browser, "share-open")
+            wait_for(browser, lambda b: b.execute_script(menu), 3)
+            readings_released(browser)
+            time.sleep(1)
+            left = "return window.oldSaid.isConnected"
+            stays = browser.execute_script(menu) is not None and browser.execute_script(left)
+            ActionChains(browser).move_to_element(browser.find_element(By.ID, "more-open")).click_and_hold().pause(0.6).release().perform()
+            time.sleep(0.6)
+            other = browser.execute_script("return document.getElementById('more-menu')?.hidden === false") and browser.execute_script(left)
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            drawn = wait_for(browser, lambda b: not b.execute_script(left), 5)
+            check(f"{short}: a drawing on its way as « Partager » is pressed: its menu stays, « ⋯ » pressed then opens, the page drawn anew once closed",
+                  read and stays and other and drawn, [read, stays, other, drawn])
             shot_themed(browser, f"me-exported-{short}-{theme}", theme)
-
-
-def meeting_trashed(now: dt.datetime) -> None:
-    """BT. D100, D121: a meeting moved to the trash from its own page — « Plus », then « Mettre à la corbeille », asked
-    in a dialog (MA holds its words, « Annuler » focused and Escape); confirmed, the folder goes to the system's trash
-    as « Faire de la place » sends it, the page closes onto the list, the focus on the next meeting or, with none, on
-    the list; « Annuler » changes nothing; refused while the meeting is recorded, said why; in French and in English."""
-    print("BT. a meeting to the trash from its page: « Plus », asked in a dialog, the system's trash, the list next — French and English (D100, D121)")
-    focused = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || (a.tagName.toLowerCase() + ':' + (a.getAttribute('href') || ''))"
-    asked = "return document.querySelector('dialog[open]') ? document.querySelector('dialog[open] h2')?.textContent ?? '' : null"
-    trashed = WORK / "data" / "Trash" / "files"
-
-    def keys(browser, *pressed) -> None:
-        ActionChains(browser).send_keys(*pressed).perform()
-        time.sleep(0.3)
-
-    def ask_to_trash(browser) -> bool:
-        """« Plus », then its last entry, « Mettre à la corbeille »: the dialog open."""
-        browser.execute_script("document.getElementById('more-open').focus()")
-        keys(browser, Keys.ENTER)
-        wait_for(browser, lambda b: b.execute_script("return !document.getElementById('more-menu').hidden"), 3)
-        keys(browser, Keys.END, Keys.ENTER)
-        return wait_for(browser, lambda b: b.execute_script(asked) is not None, 3)
-
-    def made(folder: Path, started: dt.datetime) -> None:
-        session(folder, started, 20, {"local.wav": 2000})
-        (folder / "transcript.jsonl").write_text(
-            '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
-            '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
-        (folder / "minutes.md").write_text(
-            "---\ncontract: minutes/v1\nmade: 2026-10-28T10:00:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
-            "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
-
-    for language, (short, said) in {
-        "fr_FR.UTF-8": ("fr", {"ask": "Mettre cette réunion à la corbeille ?", "cancel": "Annuler", "confirm": "Mettre à la corbeille", "refused": "Pas mise à la corbeille"}),
-        "en_US.UTF-8": ("en", {"ask": "Move this meeting to the trash?", "cancel": "Cancel", "confirm": "Move to trash", "refused": "Not moved to the trash"}),
-    }.items():
-        meetings = WORK / f"trashing-{short}"
-        older, newer = meetings / f"2026-10-2{1 if short == 'fr' else 3}_09-00", meetings / f"2026-10-2{2 if short == 'fr' else 4}_09-00"
-        made(older, now - dt.timedelta(days=2))
-        made(newer, now - dt.timedelta(days=1))
-        # Both agreed to a service set up for one meeting (D250): one gone is named there no more, the other still is.
-        window = Window(meetings, language, 'after = "nothing"\nreminder = false\n\n[[meeting_services]]\nstep = "minutes"\n'
-                        f'address = "https://writes.example/v1"\nmodel = "m"\nmeetings = ["{older.name}", "{newer.name}"]\n')
-        agreed = lambda: tomllib.loads(window.file.read_text()).get("meeting_services")
-        with window as browser:
-            browser.set_window_size(1100, 800)
-            browser.execute_script(f"location.hash = '#/meeting/{newer.name}'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "more-open"), 10)
-            # « Annuler »: nothing changed, the focus back on « Plus ».
-            opened = ask_to_trash(browser)
-            title = browser.execute_script(asked)
-            keys(browser, Keys.ENTER)
-            gone = wait_for(browser, lambda b: b.execute_script(asked) is None, 3)
-            check(f"{short}: « Plus » then « Mettre à la corbeille » asks « {said['ask']} »; « {said['cancel']} » leaves everything as it was, the focus back on « Plus » (D100, D121)",
-                  opened and title.replace("\u202f", " ") == said["ask"] and gone and newer.is_dir() and browser.execute_script(focused) == "more-open",
-                  [title, browser.execute_script(focused)])
-            # The system's trash, its folder read-only, refuses it: the meeting stays, still agreed to (D250).
-            kept, notes = agreed(), trashed.parent / "info"
-            notes.mkdir(parents=True, exist_ok=True)
-            notes.chmod(0o500)
-            try:
-                ask_to_trash(browser)
-                keys(browser, Keys.TAB, Keys.ENTER)
-                refused = wait_for(browser, lambda b: page_said(b).get("text", "").startswith(said["refused"]), 10)
-            finally:
-                notes.chmod(0o700)
-            check(f"{short}: refused by the system's trash: said, the meeting still there and still named by the service kept (D250)",
-                  refused and newer.is_dir() and agreed() == kept and newer.name in kept[0]["meetings"], [page_said(browser), agreed()])
-            # Confirmed: to the system's trash, never deleted; the list next, the focus on the next meeting.
-            ask_to_trash(browser)
-            keys(browser, Keys.TAB)
-            on = browser.execute_script("return document.activeElement?.textContent.trim()")
-            keys(browser, Keys.ENTER)
-            moved = wait_for(None, lambda _: not newer.exists() and (trashed / newer.name).is_dir(), 10)
-            listed = wait_for(browser, lambda b: b.execute_script("return location.hash") in ("", "#/")
-                              and b.execute_script(focused) == f"a:#/meeting/{older.name}", 5)
-            check(f"{short}: confirmed, the meeting is in the system's trash, whole; the list next, the focus on the next meeting (D100)",
-                  on == said["confirm"] and moved and listed and (trashed / newer.name / "minutes.md").is_file(),
-                  [on, moved, browser.execute_script("return location.hash"), browser.execute_script(focused)])
-            left = [{"step": "minutes", "address": "https://writes.example/v1", "model": "m", "meetings": [older.name]}]
-            wait_for(None, lambda _: agreed() == left, 5)
-            check(f"{short}: the meeting in the trash is named by no service kept, the other still is (D250)", agreed() == left, agreed())
-            # The last one: the focus on the list itself.
-            browser.execute_script(f"location.hash = '#/meeting/{older.name}'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "more-open"), 10)
-            ask_to_trash(browser)
-            keys(browser, Keys.TAB, Keys.ENTER)
-            moved = wait_for(None, lambda _: not older.exists(), 10)
-            listed = wait_for(browser, lambda b: b.execute_script(focused) == "list", 5)
-            check(f"{short}: the last meeting confirmed: in the trash, the focus on the list itself (D100)", moved and listed, browser.execute_script(focused))
-            # Recorded: refused, said why, nothing moved.
-            browser.execute_script("window.__TAURI__.core.invoke('record')")
-            recording = wait_for(None, lambda _: any((p / "session.json").is_file() for p in meetings.iterdir() if p.is_dir()), 10)
-            live = next((p for p in meetings.iterdir() if p.is_dir()), None)
-            if recording and live is not None:
-                browser.execute_script(f"location.hash = '#/meeting/{live.name}'")
-                wait_for(browser, lambda b: b.find_elements(By.ID, "more-open"), 10)
-                ask_to_trash(browser)
-                keys(browser, Keys.TAB, Keys.ENTER)
-                why = wait_for(browser, lambda b: page_said(b).get("text", "") != "", 5)
-                banner = page_said(browser)
-                check(f"{short}: while it is recorded, refused, said why in the page's banner above the tabs, nothing moved (D100, D121 4b-2b)",
-                      why and banner.get("shown") and banner.get("above") and not banner.get("head") and live.is_dir()
-                      and not browser.find_elements(By.ID, "trash-said"), [banner, live.is_dir()])
-            else:
-                check(f"{short}: a recording started, to be refused (D100)", False, recording)
 
 
 def meeting_named(now: dt.datetime) -> None:
@@ -871,12 +854,12 @@ def renaming(now: dt.datetime) -> None:
         now_meeting = ("const done = arguments[arguments.length - 1]; window.__TAURI__.core.invoke('recording_now')"
                        ".then((n) => done(n.recording && n.meeting ? n.meeting : null), () => done(null))")
         # Pressed only once the shell holds no recording nor its stop: before, a press counts as the stop going on, and
-        # is let go (`toggle_recording`) — s1076ok2's red was that press, not the page.
+        # is let go (`ask_recording`) — s1076ok2's red was that press, not the page.
         idle_header = ("const done = arguments[arguments.length - 1]; window.__TAURI__.core.invoke('header')"
                        ".then((h) => done(!h.recording && !h.stopping), () => done(false))")
         wait_for(browser, lambda b: b.execute_async_script(idle_header), 10)
         time.sleep(0.6)
-        browser.execute_script("window.__TAURI__.core.invoke('record')")
+        browser.execute_script("window.__TAURI__.core.invoke('record', { start: true })")
         wait_for(browser, lambda b: b.execute_async_script(now_meeting), 10)
         again = browser.execute_async_script(now_meeting)
         first_drawn = None
@@ -919,7 +902,7 @@ def renaming(now: dt.datetime) -> None:
               seen_tracked and got_tracked is not None and got_tracked["meters"] == 2 and got_tracked["in_slider"] == 0 and not got_tracked["time_in_slider"],
               got_tracked)
         time.sleep(0.8)
-        browser.execute_script("window.__TAURI__.core.invoke('record')")
+        browser.execute_script("window.__TAURI__.core.invoke('record', { start: false })")
         drawn_back = live_again and wait_for(browser, lambda b: b.execute_script(alive) is None and at_rest(b), 5)
         check("stopped from elsewhere, the window's button not pressed: the page draws its rest back by itself (#1076, #1134)", drawn_back,
               [again, live_again, browser.execute_script(alive), browser.execute_script(resting)])

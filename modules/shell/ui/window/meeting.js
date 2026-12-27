@@ -8,7 +8,7 @@ let meetingBar = null;
 // Tabs —, « Compte rendu » first, the summary being what a meeting is opened for; from 1400 px side by side, the tabs
 // gone and their panels plain boxes, nothing left for a screen reader to call a tab. The tab the user chose stays
 // the meeting's while it is shown, through each redraw and each resize; a meeting without a summary yet opens on
-// its transcript; one whose summary cannot be read opens on it, where that is said (D67).
+// its transcript; one whose summary cannot be read, or did not start by itself, opens on it, where that is said (D67, D279).
 const WIDE = matchMedia("(min-width: 1400px)");
 // The meeting's tab holding an element chosen when that tab is hidden, before the element is focused: a focus given
 // inside a hidden panel is lost on the page's body (D121 4b, D101).
@@ -21,6 +21,8 @@ let meetingLaidOut = null;
 WIDE.addEventListener("change", () => meetingLaidOut?.());
 function meetingTabs(columns, name, words, summary, transcript, summarised) {
   const first = meetingTab?.name === name ? meetingTab.key : summarised ? "minutes" : "transcript";
+  // Opened on its summary, it stays there through a choice made in it (D279).
+  if (first === "minutes") meetingTab = { name, key: first };
   let chosenByUser = false;
   const made = tabsOf("meeting-tabs", words.meeting_tabs, [["minutes", words.minutes_title, summary], ["transcript", words.transcript_title, transcript]],
     first, (key) => { if (chosenByUser) meetingTab = { name, key }; });
@@ -363,20 +365,21 @@ function voicesFetch(shown, coming, name) {
 // draws its page anew, and another meeting's page may be open when it ends. Said on its own page alone, and forgotten
 // once read there and left.
 const shareSaid = new Map();
-function sayShared(name, text, { refused = "", making = false } = {}) {
-  shareSaid.set(name, { text, refused, making, read: false });
+function sayShared(name, text, { refused = "", making = false, done = false } = {}) {
+  shareSaid.set(name, { text, refused, making, done, read: false });
   if (document.getElementById("meeting").dataset.name === name) sharePainted(name);
 }
 function sharePainted(name) {
   const kept = shareSaid.get(name);
   if (!kept) return;
   document.getElementById("share-said").textContent = kept.text;
+  document.getElementById("share-show").hidden = !kept.done;
   // The banner keeps what it says through a redraw: said once.
   if (kept.refused && !kept.read) pageRefused(kept.refused);
   kept.read = !kept.making;
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_blocked, voices_given, voices_told_other, voices_stage, voices_told_at, names, minutes_ran_on, after_offered, title_offered, title_kept, speed, speeds, problem_told }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_blocked, voices_given, voices_told_other, voices_stage, voices_told_at, names, minutes_ran_on, after_offered, minutes_held_back, title_offered, title_kept, speed, speeds, problem_told }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -390,6 +393,18 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const shared = element("p", "note");
   shared.id = "share-said";
   shared.setAttribute("role", "status");
+  // Its folder opened in the system's file manager, as a browser offers it for a download (D282).
+  const show = element("button", "button ghost", words.export_show);
+  show.type = "button";
+  show.id = "share-show";
+  show.hidden = true;
+  show.setAttribute("aria-describedby", shared.id);
+  show.addEventListener("click", () => {
+    pageRefused("");
+    window.__TAURI__.core.invoke("open_exported", { name }).catch((why) => pageRefused(why));
+  });
+  const sharing = element("div", "sharing");
+  sharing.append(shared, show);
   // « Partager »'s exports (D121): the summary alone, as a PDF or Markdown, where the user chooses in the system's
   // dialog, written by `kitokey-export` (exporting/v1). Nothing when the dialog is closed.
   const exportTo = (format) => async () => {
@@ -400,7 +415,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     sayShared(name, words.export_making, { making: true });
     try {
       await window.__TAURI__.core.invoke("meeting_export", { name, format, to });
-      sayShared(name, fill(words.export_done, to.split(/[\\/]/).pop()));
+      sayShared(name, fill(words.export_done, to.split(/[\\/]/).pop()), { done: true });
     } catch (why) {
       sayShared(name, "", { refused: sentenceOf(String(why)) });
     }
@@ -509,7 +524,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   title.append(named, lasts, held);
   // What an export became, on its own line under the bar (the audit of #1320 against v5): never beside it, where a long
   // file name would push the bar out of sight.
-  head.append(title, top, shared);
+  head.append(title, top, sharing);
   const said = transcript.state === "present" ? transcript.segments : [];
   const total = session.seconds || said.reduce((end, s) => Math.max(end, s.end), 0) || 1;
   const drawn = element("section", "card drawn");
@@ -575,7 +590,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const columns = element("div", "columns");
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
-  const written = minutesCard({ ...minutes, ran_on: minutes_ran_on }, words, session, transcript, onPage, previous_minutes);
+  const written = minutesCard({ ...minutes, ran_on: minutes_ran_on }, words, session, transcript, onPage, previous_minutes, speakers?.me);
   // Under the first summary alone (D227, PDR-0013 decision 2): Settings' tab of that name (D246).
   if (after_offered) {
     const offer = element("a", "button ghost", words.after_offer);
@@ -588,7 +603,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     cardTools(written, "minutes",
       () => redoDialog(session, words, "minutes")),
     cardTools(transcriptCard(transcript, words, session, previous_transcript, speakers, voices, voices_lost), "transcript",
-      () => redoDialog(session, words, "transcription", transcript.segments.some((segment) => segment.edited))), minutes.state !== "absent");
+      () => redoDialog(session, words, "transcription", transcript.segments.some((segment) => segment.edited))), minutes.state !== "absent" || minutes_held_back);
   // Shown again when the window comes forward: a search in progress in this meeting is kept.
   const searching = page.dataset.name === nameOf(session) ? (document.getElementById("search")?.value ?? "") : "";
   // A name being typed is kept the same way, with its refusal and where the caret was (D70).

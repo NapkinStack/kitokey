@@ -75,6 +75,13 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                       wait_for(b, lambda c: c.find_element(By.ID, "find").is_displayed(), 10))
 
     seeking_word = {"fr": "Recherche…", "en": "Searching…"}
+    # What a screen reader is told of the results (#1946, WCAG 2.2 SC 4.1.3): a status in the page before it speaks, seen
+    # by nobody, how many meetings were found; each sentence it was given is kept, in order.
+    found_word = {"fr": ["1 réunion trouvée.", "3 réunions trouvées."], "en": ["1 meeting found.", "3 meetings found."]}
+    counted = ("const s = document.getElementById('found-said'); if (!s) return null; const r = s.getBoundingClientRect();"
+               " return [s.textContent, s.getAttribute('role'), !s.closest('[hidden]') && getComputedStyle(s).display !== 'none', r.width <= 1 && r.height <= 1]")
+    listen_ = ("const s = document.getElementById('found-said'); window.__told = []; if (s) new MutationObserver(() =>"
+               " s.textContent && window.__told.push(s.textContent)).observe(s, { childList: true, characterData: true, subtree: true })")
     more_word = {"fr": "Afficher 10 de plus", "en": "Show 10 more"}
     for language, heads, theme in (("fr_FR.UTF-8", ["Titres", "Comptes rendus", "Transcriptions"], "light"),
                                    ("en_US.UTF-8", ["Titles", "Summaries", "Transcripts"], "dark")):
@@ -83,8 +90,15 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             browser.set_window_size(1100, 800)
             wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, "#groups .session")) == 4, 10)
 
+            browser.execute_script(listen_)
+            check(f"{short}, nothing typed: the results' status there, saying nothing (#1946)", browser.execute_script(counted) == ["", "status", True, True],
+                  browser.execute_script(counted))
             typed(browser, "budget")
             drawn = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
+            wait_for(browser, lambda b: (b.execute_script(counted) or [""])[0] != "", 3)
+            got = [browser.execute_script(counted), browser.execute_script("return window.__told")]
+            check(f"{short}, results come: « {found_word[short][1]} » said once, to a screen reader alone (#1946)",
+                  got == [[found_word[short][1], "status", True, True], [found_word[short][1]]], got)
             got = browser.execute_script(results)
             # D127 c2: the list hidden whole, in one write, its rows untouched — none hidden one by one, none marked —:
             # on 500 meetings, hiding rows one at a time took WebKitGTK 1.9 s at the first word typed.
@@ -97,7 +111,7 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             check(f"{short}, each group its meeting, its passage, the word marked; the transcript's with its time",
                   drawn and [[r[0] for r in g[2]] for g in got] == [[titled.name], [summarised.name], [heard.name]]
                   and got[0][2][0][1] == "Budget 2027" and got[1][2][0][1] == "Le budget est revu en janvier."
-                  and got[2][2][0][1] == "Le Budget, on en parle jeudi." and got[2][2][0][3] == "01:15"
+                  and got[2][2][0][1] == "Le Budget, on en parle jeudi." and got[2][2][0][3] == "1:15"
                   and [r[2] for g in got for r in g[2]] == [["Budget"], ["budget"], ["Budget"]]
                   and got[0][2][0][3] is None and got[1][2][0][3] is None, got)
             # Beneath a result, what the passage does not already say: a title's result its meeting's date, as its row
@@ -290,8 +304,8 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             check(f"{short}, the search not complete: what came is drawn, « {seeking_word[short]} » said in a status",
                   first and [[g[0], g[2][0][0]] for g in browser.execute_script(results)] == [[heads[0], titled.name], [heads[1], summarised.name]]
                   and said == [True, seeking_word[short], "status"]
-                  and not browser.find_element(By.ID, "none-found").is_displayed(),
-                  [browser.execute_script(results), said, browser.find_element(By.ID, "none-found").is_displayed()])
+                  and not browser.find_element(By.ID, "none-found").is_displayed() and (browser.execute_script(counted) or [None])[0] == "",
+                  [browser.execute_script(results), said, browser.find_element(By.ID, "none-found").is_displayed(), browser.execute_script(counted)])
             shot_themed(browser, f"dg-seeking-{short}-{theme}", theme)
             # The focus on the result drawn, marked; then the held answer let go.
             browser.find_element(By.ID, "find").click()
@@ -347,6 +361,8 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             typed(browser, "budget")
             by_title = wait_for(browser, lambda b: b.execute_script(shown_rows) == [titled.name] and not b.execute_script(results), 10)
             check(f"{short}, the shell failing: the rows filtered by what their row says", by_title, [browser.execute_script(shown_rows), browser.execute_script(results)])
+            check(f"{short}, the shell failing: « {found_word[short][0]} » said all the same (#1946)",
+                  (browser.execute_script(counted) or [None])[0] == found_word[short][0], browser.execute_script(counted))
             # D147: the row left is the list's one stop, Tab from the search reaches it; never a list Tab skips whole
             # (WCAG 2.2 SC 2.1.1; WAI-ARIA APG, roving tabindex: the stop is always a row that can be reached).
             stops = ("return [...document.querySelectorAll('#groups .session')].filter(r => r.tabIndex === 0)"
@@ -365,11 +381,13 @@ def found_by_what_was_said(now: dt.datetime) -> None:
 
             typed(browser, "zzzyx")
             none = wait_for(browser, lambda b: b.find_element(By.ID, "none-found").is_displayed() and not b.execute_script(results), 10)
-            check(f"{short}, nothing found is said", none, [browser.find_element(By.ID, "none-found").text, browser.execute_script(results)])
+            check(f"{short}, nothing found is said, and no count", none and (browser.execute_script(counted) or [None])[0] == "",
+                  [browser.find_element(By.ID, "none-found").text, browser.execute_script(results), browser.execute_script(counted)])
             typed(browser, "")
             restored = wait_for(browser, lambda b: b.execute_script(results) is None
                                 and len([r for r in b.find_elements(By.CSS_SELECTOR, "#groups .session") if r.is_displayed()]) == 4, 10)
-            check(f"{short}, the search emptied, the list as it was", restored, browser.execute_script(results))
+            check(f"{short}, the search emptied, the list as it was, no count left", restored and (browser.execute_script(counted) or [None])[0] == "",
+                  [browser.execute_script(results), browser.execute_script(counted)])
 
 
 def titled_from_highlight(now: dt.datetime) -> None:
@@ -445,14 +463,16 @@ def actions_rows(now: dt.datetime) -> None:
     print("AK. the minutes' actions as rows — who in its colour, by when in the text face with tabular figures, an item that does not split shown as written (D46)")
     meetings = WORK / "acting"
     folder = meetings / "2026-10-28_14-00"
-    session(folder, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
+    session(folder, now - dt.timedelta(days=1), 10, {"local.wav": 1000}, form="v3")
+    # The one who records named themself Marc (#1205): Marc's actions are theirs, as « Vous » and « You » are (D289).
+    (folder / "speakers.json").write_text(json.dumps({"me": "Marc"}))
     (folder / "transcript.jsonl").write_text(
         '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
         '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
     (folder / "minutes.md").write_text(
         "---\ncontract: minutes/v1\nmade: 2026-10-28T15:00:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
         "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Envoyer le devis — Inès — vendredi\n- Réserver la salle — non précisé — non précisé\n"
-        "- Relancer le fournisseur — Paul\n- Rappeler **Jiří** — Marc — 2026-11-04\n"
+        "- Relancer le fournisseur — Paul\n- Relire le contrat — Vous — lundi\n- Read the offer — You — Monday\n- Rappeler **Jiří** — Marc — 2026-11-04\n"
         "- Valider le budget — Alexandre, Inès, Paul et le comité scientifique — avant la réunion du comité de pilotage de novembre\n\n## 3.\n\n- Le devis du traiteur est attendu\n")
     rows = ("return [...document.querySelectorAll('#meeting .minutes table.actions tbody tr')].map(r =>"
             " [...r.cells].map(c => [c.className, c.textContent]))")
@@ -465,7 +485,9 @@ def actions_rows(now: dt.datetime) -> None:
               got == [[["who", "Inès"], ["what", "Envoyer le devis"], ["when", "vendredi"]],
                       [["who unsettled", "non précisé"], ["what", "Réserver la salle"], ["when unsettled", "non précisé"]],
                       [["written", "Relancer le fournisseur — Paul"]],
-                      [["who", "Marc"], ["what", "Rappeler Jiří"], ["when", "2026-11-04"]],
+                      [["who local", "Vous"], ["what", "Relire le contrat"], ["when", "lundi"]],
+                      [["who local", "You"], ["what", "Read the offer"], ["when", "Monday"]],
+                      [["who local", "Marc"], ["what", "Rappeler Jiří"], ["when", "2026-11-04"]],
                       [["who long", "Alexandre, Inès, Paul et le comité scientifique"], ["what", "Valider le budget"],
                        ["when long", "avant la réunion du comité de pilotage de novembre"]]], got)
         heads = browser.execute_script(
@@ -478,10 +500,10 @@ def actions_rows(now: dt.datetime) -> None:
         check("a summary whose sections all hold items says « Rien de noté » nowhere (#1234)", empties == 0, empties)
         looks = browser.execute_script(
             TOKEN_COLOUR + "const of = (v) => token(v, document.querySelector('#meeting'));"
-            "const s = (q) => getComputedStyle(document.querySelector(q));"
-            "return [s('#meeting table.actions td.who:not(.unsettled)').color === of('--accent'), [s('#meeting table.actions td.when').fontFamily, s('#meeting table.actions td.when').fontVariantNumeric],"
+            "const s = (q) => { const e = document.querySelector(q); return e && getComputedStyle(e); };"
+            "return [s('#meeting table.actions td.who:not(.unsettled)').color === of('--color-voice-others') && s('#meeting table.actions td.who.local')?.color === of('--color-voice-you'), [s('#meeting table.actions td.when').fontFamily, s('#meeting table.actions td.when').fontVariantNumeric],"
             " s('#meeting table.actions td.who.unsettled').color === of('--soft')]")
-        check("who in its colour, by when in the text face with tabular figures, « non précisé » in the soft colour (D152)",
+        check("who in its voice's colour, « Vous » in blue and the others never (D289), by when in the text face with tabular figures, « non précisé » in the soft colour (D152)",
               looks[0] and "monospace" not in looks[1][0] and "tabular-nums" in looks[1][1] and looks[2], looks)
         # Long names and dates come back to the line: nothing overflows the card, at 1100 nor at 640 px.
         wide = "const b = document.querySelector('#meeting .minutes .body'); return [b.scrollWidth, b.clientWidth]"

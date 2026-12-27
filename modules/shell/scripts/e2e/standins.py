@@ -162,6 +162,8 @@ if [ "$1" = --test ]; then
   [ -e "$(dirname "$0")/test-code" ] && { echo '{"event": "started"}'; echo '{"event": "failed", "code": "'"$(cat "$(dirname "$0")/test-code")"'"}'; echo; echo "an earlier line" >&2; echo "kitokey-transcription: raw words of the service" >&2; exit 1; }
   exit 0
 fi
+# A service that fails a meeting names its cause (D273): the code the file holds, none when it is empty.
+[ -s "$(dirname "$0")/fail-hearing" ] && echo '{"event": "failed", "code": "'"$(cat "$(dirname "$0")/fail-hearing")"'"}'
 [ -e "$(dirname "$0")/fail-hearing" ] && { echo "kitokey-transcription: the engine stopped" >&2; exit 1; }
 engine=whisper.cpp
 model=$(basename "$3" .bin)
@@ -210,6 +212,24 @@ if [ "$1" = microphones ]; then
   [ -e "$here/microphones-slow" ] && sleep 1
   if [ -e "$here/microphones-unread" ]; then echo "the system's microphones could not be read" >&2; exit 1; fi
   [ -e "$here/microphones" ] && cat "$here/microphones"
+  exit 0
+fi
+# Tracks left as WAV kept as FLAC (D278), as recording/v1's *Keeping later* says it: for each FLAC the scenario gives in
+# `keeps`, put in place whole, its WAV gone after it; with `keep-slow` there, it waits for that file to go. A line or its
+# input closed stops it before the next track. Each run and each stop noted. Nothing given, nothing kept.
+if [ "$1" = keep ]; then
+  echo "$2" >> "$here/keep-runs"
+  [ -d "$here/keeps" ] || exit 0
+  for flac in "$here"/keeps/*/*.flac; do
+    track=$(basename "$flac" .flac); folder="$2/$(basename "$(dirname "$flac")")"
+    [ -e "$folder/$track.wav" ] || continue
+    while :; do
+      read -t 0.1 line; got=$?
+      [ "$got" -gt 128 ] || { echo "${line:-closed}" >> "$here/keep-told"; exit 0; }
+      [ -e "$here/keep-slow" ] || break
+    done
+    cp "$flac" "$folder/$track.flac.part" && mv "$folder/$track.flac.part" "$folder/$track.flac" && rm -f "$folder/$track.wav"
+  done
   exit 0
 fi
 # Listening for « Vérifier le son » (D88): a real stream on the run's microphone, held as capture holds
@@ -324,6 +344,12 @@ TEST_CAUSES = [
     ("provider.too_many", "Le service limite le nombre de demandes, ou votre quota est atteint. Patientez, ou vérifiez votre abonnement."),
     ("provider.down", "Le service rencontre un problème. Réessayez plus tard. Si le modèle tourne sur cet ordinateur, il est peut-être trop gros pour sa mémoire\u00a0: choisissez-en un plus petit."),
     ("provider.unreachable", "Impossible de joindre le service. Vérifiez votre connexion, ou qu’il est bien lancé s’il tourne sur cet ordinateur, puis réessayez."),
+]
+
+# What a transcription service says besides, or otherwise than the minutes' and the voices' (D283).
+HEARING_CAUSES = [
+    ("provider.refused_request", "Le service a refusé la demande. Choisissez un autre moteur dans les Réglages ou transcrivez sur cet ordinateur."),
+    ("provider.failed", "Le service n’a pas pu répondre. Réessayez plus tard."),
 ]
 
 

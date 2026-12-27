@@ -259,20 +259,22 @@ addEventListener("pointerdown", (event) => {
     for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, ended, { capture: true, signal: over.signal });
   });
 }, true);
-// What a drawing waits for: the press under way, then the menu of the page it opened — drawn anew, the page would close it.
+// What a drawing waits for: the press under way, then a menu of the page left open, whenever it was — drawn anew, the
+// page would close it —, then the press that closed it.
 async function pressed() {
-  if (!pressing) return;
-  await pressing;
-  const menu = document.querySelector("#meeting .menu:not([hidden])");
-  if (!menu) return;
-  await new Promise((done) => {
-    const watch = new MutationObserver(() => {
-      if (menu.isConnected && !menu.hidden) return;
-      watch.disconnect();
-      done();
+  while (true) {
+    if (pressing) await pressing;
+    const menu = document.querySelector("#meeting .menu:not([hidden])");
+    if (!menu) return;
+    await new Promise((done) => {
+      const watch = new MutationObserver(() => {
+        if (menu.isConnected && !menu.hidden) return;
+        watch.disconnect();
+        done();
+      });
+      watch.observe(document.getElementById("meeting"), { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] });
     });
-    watch.observe(document.getElementById("meeting"), { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] });
-  });
+  }
 }
 
 // When the reading of the meeting to draw was asked: what is typed later is newer than what it says (#1842).
@@ -325,7 +327,9 @@ async function draw(mine, again) {
   }
   const settings = /^#\/settings(\/[a-z]+)?$/.test(location.hash);
   // The first run's assistant, alone in the window: no header, no other page (D58).
-  const welcoming = /^#\/welcome(\/again)?$/.test(location.hash);
+  // Before it, once, what the Mac's trial is and what Kitokey costs (D139): whatever the address, which it leaves as it is.
+  const offering = listing.offered;
+  const welcoming = offering || /^#\/welcome(\/again)?$/.test(location.hash);
   const gallery = document.getElementById("gallery");
   gallery.hidden = location.hash !== "#/gallery";
   if (!gallery.hidden) {
@@ -344,13 +348,17 @@ async function draw(mine, again) {
     for (const other of ["meeting", "settings", "agree", "free"]) document.getElementById(other).hidden = true;
     // Drawn once while it is shown: the page read again meanwhile — a model come, a fetch ended —
     // never takes the answers from under the user.
-    if (welcome.dataset.shown === location.hash) return;
-    welcome.dataset.shown = location.hash;
+    const shown = offering ? "offer" : location.hash;
+    if (welcome.dataset.shown === shown) return;
+    welcome.dataset.shown = shown;
+    offerDrawn = offering;
+    if (offering) return showOffer(words);
     // The first start's screens, and Settings' « Run setup again » (D227, ui/first-run.js).
     return showFirstRun(words);
   }
   welcome.replaceChildren();
   delete welcome.dataset.shown;
+  offerDrawn = false;
   const freeing = location.hash === "#/free";
   document.getElementById("free").hidden = !freeing;
   if (freeing) {

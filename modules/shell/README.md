@@ -138,7 +138,9 @@ at rest the microphone and « Vérifier le son »; recording, the context, the m
 the one recorded, a change being for the next recording — and what follows the stop. No engine and no
 language (D125). Escape closes the options. One window at a time: going from one
 to the other replaces it, and the one left — `window` in the settings, `small` or `full` — is the
-one reopened. A settings file that cannot be read opens the full window, where it is said.
+one reopened. A settings file that cannot be read opens the full window, where it is said. The one hidden may be late
+on what runs (#1955): shown again, the full window is told so by the shell and reads the recording and the list anew, focused or not; and a
+window's button asks to start or to stop, as it says, never the opposite — only the tray's entry and the shortcut start or stop by what runs.
 
 On Linux, its name of the microphone opens *Auto* and what capture lists (D74, `recording/v1`), by keyboard
 alone, inside the window: the choice is kept (`microphone` in the settings) and applies to the next
@@ -264,7 +266,9 @@ says when it is there, and a click on it opens the session's folder under a Linu
 A meeting's page plays it (D26) as one sound: its tracks placed where the session's clock puts
 them, gaps included (D71), and mixed by the shell as they are read, never written (ADR-0009). A track kept as FLAC once
 stopped (`session-audio/v3`, D87) is read with Symphonia (ADR-0016) and plays byte for byte as its WAV did, even when
-the WAV goes while the meeting is open; a FLAC damaged on the disk is said, never played shorter. The line being said is
+the WAV goes while the meeting is open; a FLAC damaged on the disk is said, never played shorter. A track left as WAV is kept as FLAC later, unasked and unseen
+(D278): `kitokey-capture keep` runs at the start and after each recording, once no recording, transcript or summary is
+under way, and is stopped by what starts or deletes audio. The line being said is
 marked, the page left where the user put it; the drawing of who spoke — a slider — and each line are the controls,
 by mouse or keyboard, and the space bar plays and pauses. The sound comes from a server on the
 loopback interface that answers the run's token and the opened meeting alone (ADR-0008), nothing

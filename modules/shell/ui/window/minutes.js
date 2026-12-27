@@ -1,4 +1,10 @@
 "use strict";
+// The summary's own HTML as it is copied: its times, which the shell marks as the file writes them (`minutes::Minutes`), as
+// the page writes them (#1578).
+function minutesCopied(body) {
+  return body.replace(/(<time data-second="(\d+)">)[^<]*/g, (_, mark, second) => mark + clock(Number(second)));
+}
+
 // A section made with nothing under it says so (#1234): a title alone reads as a summary cut short. One whose only
 // words say there is nothing — « Rien », « Aucun », « None », « Nothing » — is said the same way (D151, m2).
 function sectionsSaid(body, words) {
@@ -19,7 +25,7 @@ function minutesStale(read, transcript, otherVersion) {
   return corrected > (Date.parse(read.made ?? "") || 0) ? "corrected" : null;
 }
 
-function minutesCard(read, words, session, transcript, onPage, previous) {
+function minutesCard(read, words, session, transcript, onPage, previous, me) {
   const card = element("article", "card minutes");
   // Its title, and Refaire… beside it: the state below them never sits under a button.
   const top = element("div", "top");
@@ -49,8 +55,8 @@ function minutesCard(read, words, session, transcript, onPage, previous) {
     if (read.state === "absent" && transcript.state === "present" && transcript.complete) {
       const ask = offer(card, words.make_minutes, "make-minutes", "minutes_asked", session, words);
       // The model it will be made by, a choice beside it, which the button names (D93).
-      const [pick, said] = modelOnPage(onPage, words, "minutes", null, ask, words.make_minutes_with, words.make_minutes);
-      ask.before(lineWith(IN_LINE, pick, "make-with"), said);
+      const [pick, said, fit] = modelOnPage(onPage, words, "minutes", null, ask, words.make_minutes_with, words.make_minutes);
+      ask.before(lineWith(IN_LINE, pick, "make-with"), said, fit);
     }
     return card;
   }
@@ -68,7 +74,7 @@ function minutesCard(read, words, session, transcript, onPage, previous) {
     try {
       if (typeof ClipboardItem === "function" && navigator.clipboard.write) {
         await navigator.clipboard.write([new ClipboardItem({
-          "text/html": new Blob([read.body], { type: "text/html" }),
+          "text/html": new Blob([minutesCopied(read.body)], { type: "text/html" }),
           "text/plain": new Blob([read.markdown], { type: "text/plain" }),
         })]);
       } else {
@@ -111,7 +117,7 @@ function minutesCard(read, words, session, transcript, onPage, previous) {
   const body = element("div", "body");
   body.innerHTML = read.body;
   sectionsSaid(body, words);
-  const rows = actionRows(body, words, read.actions);
+  const rows = actionRows(body, words, read.actions, me);
   const mentioned = [...rows, ...otherLines(body, read.actions)];
   lineTimes(body, session, transcript, words);
   card.append(body);

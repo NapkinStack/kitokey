@@ -141,7 +141,7 @@ def lines_play_from_their_time(now: dt.datetime) -> None:
         check("each line's time a button named « Écouter à partir de » that time, the first alone in Tab's order with its pencil;"
               " the line itself no button, out of Tab's order",
               got == [[None, None, "BUTTON", f"Écouter à partir de {time_}", "0" if i == 0 else "-1", "0" if i == 0 else "-1"]
-                      for i, time_ in enumerate(("00:00", "00:01", "00:03", "00:05"))], got)
+                      for i, time_ in enumerate(("0:00", "0:01", "0:03", "0:05"))], got)
         violations = axe_violations(browser)
         check("axe: a meeting that plays, its lines and their pencils, WCAG 2.2 A and AA, no violation", violations == [], violations)
         # Before and after (#1409): the line in Tab's order focused as the keyboard reaches it, at 1100 and 420 px.
@@ -284,11 +284,18 @@ def marks_coloured(now: dt.datetime) -> None:
         # Held on the row's state for longer than the makings take to be read again (1.5 s): WebKit gives no click when the
         # words under the finger are written again meanwhile, were they the same.
         chip = f'.sidebar a.session[href="#/meeting/{failed}"] .chip.making.failed'
+        # Each list drawn anew, read before the window can show it: an observer is told before the next frame (#1996).
+        browser.execute_script(
+            "const [state] = arguments; window.drawnStates = []; new MutationObserver(() => window.drawnStates.push("
+            "document.querySelectorAll(state + ':not([hidden]) > svg').length)).observe(document.getElementById('groups'), {childList: true})", chip)
         ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, chip)).click_and_hold().pause(1.7).release().perform()
         opened = wait_for(browser, lambda b: b.execute_script("return location.hash") == f"#/meeting/{failed}", 3)
         glyphs = browser.execute_script("return document.querySelectorAll(arguments[0] + ' > svg').length", chip)
         check("a meeting pressed on its row's state while the makings are read again: opened, the state's triangle still one",
               [opened, glyphs] == [True, 1], [browser.execute_script("return location.hash"), glyphs])
+        drawn_states = browser.execute_script("return window.drawnStates")
+        check("the list drawn anew as the meeting opens: its row says its state at once, never without it until the shell answers (#1996)",
+              bool(drawn_states) and set(drawn_states) == {1}, drawn_states)
         # The page's header (D121 4b: its holdings compact): while it records, the recording's dot as drawn on the row, and
         # no word chip of « Compte rendu », « Transcription » or the audio's size — those are the row's marks, icons.
         browser.execute_script(f"location.hash = '#/meeting/{recorded}'")
@@ -399,7 +406,7 @@ def transcript_corrected(now: dt.datetime) -> None:
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit"), 10)
         check("complete, each line has its pencil, named by the line's time", browser.execute_script(pencils) == 2
-              and browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1].get_attribute("aria-label") == "Corriger la ligne à 00:01")
+              and browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1].get_attribute("aria-label") == "Corriger la ligne à 0:01")
         check("before any correction, the minutes say nothing of one", browser.execute_script(ROW_SAYS) is None)
         # By the keyboard alone: Tab from the first line's time — the line's own stop, #1409 — reaches its pencil;
         # Enter opens the field. Its tab first, under 1400 px (D121 4b).
