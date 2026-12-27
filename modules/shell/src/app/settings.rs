@@ -275,8 +275,6 @@ pub(crate) struct SettingsShown {
     reports_sending: Option<ReportsSending>,
     /// What is left of the trial, said on a trial licence alone, read anew (D83).
     trial: Option<String>,
-    /// This build sells Kitokey itself (D139): beside what is left, « Buy Kitokey » and « Restore Purchases ».
-    sells: bool,
 }
 
 /// The model `kitokey-llm` writes with on this computer: the one the person chose, else the recommended one (D224).
@@ -417,7 +415,6 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         report: errors::reports::last(),
         reports_sending,
         trial,
-        sells: purchases::sells(),
     })
 }
 

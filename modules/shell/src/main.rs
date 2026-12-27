@@ -42,7 +42,7 @@ use kitokey_shell::{
     confidential::{self, Left, What},
     context, correction, dates, desktop, engines,
     errors::{self, Watch},
-    example, exporting, fit, folders, formats, keys,
+    example, exporting, folders, formats, keys,
     licence::{self, Licence},
     llm, log,
     meeting::{self, Read, Transcript},
@@ -51,7 +51,6 @@ use kitokey_shell::{
     model::{self, Published},
     named, names, player,
     providers::{self, OnlineOffered},
-    purchases::{self, Answer, Product},
     recording::{self, Recording, Said, Source},
     registry, search, sending, services_kept,
     sessions::{self, Listed},
@@ -236,8 +235,6 @@ struct Shell {
     voices_failed: Mutex<Option<String>>,
     /// A recording was refused, the trial over: the window says why until one starts (D83).
     refused: Mutex<bool>,
-    /// Neither tried nor bought on the Mac App Store: the window shows what the trial is, until chosen or left (D139).
-    offered: Mutex<bool>,
     /// A licence that could not be read was said in the log: once (D83).
     licence_unread: Mutex<bool>,
     /// « Vérifier le son » (D88): capture listening while the panel shows (`sound_check::Slot`).
@@ -309,9 +306,7 @@ impl Shell {
     /// during a recording (D83) —, kept for the window to say.
     fn refuses(&self, licence: &Result<Licence, String>, sessions: &Path) -> bool {
         let refused = licence::refused(licence, sessions, seconds_now());
-        let offered = *licence == Ok(Licence::NotBought);
-        *self.refused.lock().unwrap() = refused && !offered;
-        *self.offered.lock().unwrap() = offered;
+        *self.refused.lock().unwrap() = refused;
         refused
     }
 
@@ -461,9 +456,6 @@ fn main() {
             app::minutes::makings,
             app::recording::record,
             app::listing::buy,
-            app::selling::store_price,
-            app::selling::store_asked,
-            app::selling::offer_later,
             app::recording::recording_now,
             app::windows::small_window,
             app::windows::bar_fit,
@@ -734,13 +726,26 @@ fn main() {
                 llm_failed: Mutex::new(None),
                 voices_failed: Mutex::new(None),
                 refused: Mutex::new(false),
-                offered: Mutex::new(false),
                 licence_unread: Mutex::new(false),
                 sound_check: Mutex::default(),
                 holders: Mutex::default(),
             });
-            licence_at_start(app.handle());
-            store_changes(app.handle());
+            // The trial's first day, kept at the first start on a trial licence (PDR-0005).
+            let shell = app.state::<Shell>();
+            let licence = shell.licence(owner(app.handle()));
+            let sessions = shell.settings().sessions;
+            if licence == Ok(Licence::Trial)
+                && let Err(error) = trial::begin(&sessions, seconds_now())
+            {
+                tracing::warn!(kind = ?error.kind(), "shell.trial_not_begun");
+            }
+            // What the licence read at the start is, and whether a recording would be refused: what
+            // the Store answered, said once, for whoever reads after it (D83).
+            let answer = licence
+                .as_ref()
+                .map_or_else(|_| "unread".to_string(), |licence| format!("{licence:?}"));
+            let refused = licence::refused(&licence, &sessions, seconds_now());
+            tracing::info!(licence = %answer, refused, "shell.licence_read");
             if let Err(why) = read {
                 // The sentence of `settings.rs` to the log, by the file's name; the user is told which
                 // setting and what to do (#783).

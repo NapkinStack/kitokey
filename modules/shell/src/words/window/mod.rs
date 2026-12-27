@@ -10,7 +10,6 @@ mod minutes;
 mod models;
 mod reports;
 mod settings;
-mod store;
 mod transcript;
 
 /// The window's words. A `{}` is where the window puts a number, a size or a month: it formats
@@ -40,9 +39,6 @@ pub struct Window {
     /// The words of `models.rs`.
     #[serde(flatten)]
     pub models: models::Window,
-    /// The words of `store.rs`.
-    #[serde(flatten)]
-    pub store: store::Window,
     /// The words of `first_run.rs`.
     #[serde(flatten)]
     pub first_run: first_run::Window,
@@ -65,7 +61,6 @@ pub fn window(language: Language) -> Window {
             minutes: minutes::window(language),
             settings: settings::window(language),
             models: models::window(language),
-            store: store::window(language),
             first_run: first_run::window(language),
             bar: bar::window(language),
             reports: reports::window(language),
@@ -79,7 +74,6 @@ pub fn window(language: Language) -> Window {
             minutes: minutes::window(language),
             settings: settings::window(language),
             models: models::window(language),
-            store: store::window(language),
             first_run: first_run::window(language),
             bar: bar::window(language),
             reports: reports::window(language),
