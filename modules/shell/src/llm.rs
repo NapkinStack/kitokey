@@ -24,6 +24,7 @@ use std::{
     process::{Child, ChildStderr, Stdio},
     sync::{
         Arc, Mutex, MutexGuard,
+        atomic::{AtomicU32, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
     },
     thread,
@@ -266,6 +267,17 @@ impl std::fmt::Debug for Held {
 impl Drop for Held {
     fn drop(&mut self) {
         let _ = self.asks.send(Ask::Release(std::mem::take(&mut self.key)));
+    }
+}
+
+/// The last engine started, whoever asks (`computed`); zero before the first.
+static LAST: AtomicU32 = AtomicU32::new(0);
+
+/// What the engine computed, nothing before the first: minutes are written there, and `kitokey-summary` only waits.
+pub fn computed() -> u64 {
+    match LAST.load(Ordering::Relaxed) {
+        0 => 0,
+        pid => crate::errors::working::computed(pid),
     }
 }
 
@@ -608,6 +620,7 @@ fn start(
         .inspect_err(|error| watch.not_started(error))
         .map_err(|error| format!("kitokey-llm could not be started ({error})"))?;
     *last_pid = Some(child.id());
+    LAST.store(child.id(), Ordering::Relaxed);
     *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((child.id(), since));
     let (said, place) = listening(child.stderr.take());
     #[cfg(windows)]

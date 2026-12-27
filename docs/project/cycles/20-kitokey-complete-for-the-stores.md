@@ -1,10 +1,12 @@
 ---
 goal: "Everything the stores' listing shows is finished, and Kitokey is there: a meeting's page helps to read it again (its voices, their names, its title, its dates), an online service can be chosen for one meeting alone, the screenshots are made once, a technical error can be told to us through an address of our own, and testers on the Mac install from TestFlight"
-status: accepted          # accepted by the decider on 2026-12-24; started by cycle 19's early closure, 2026-12-24 (C5)
+status: closed            # accepted by the decider on 2026-12-24; started by cycle 19's early closure, 2026-12-24 (C5); closed early on 2026-12-27
 appetite_weeks: 4         # two weeks at first, then three; four at most, with every deliverable, decided by the decider, 2026-12-24
 start: 2026-12-24         # cycle 19's early closure
 end: 2027-01-21           # start + appetite: the circuit breaker
 accepted_on: 2026-12-24   # the decider accepted the proposal, its appetite, its lots and the framer's three recommendations, in their conversation with the coordinator
+outcome: shipped          # closed early, 25 days before its end: what is delivered ships; D258 back in cycle 21, D140 and D266 deferred
+ended_on: 2026-12-27
 lots:  # the order planned; no person, state or size (docs/project/tools/lots.py checks it)
   - {id: '0', deliverables: [D247], after: []}
   - {id: A, deliverables: [D248], after: []}
@@ -21,7 +23,7 @@ deliverables:
   - id: D242
     title: "The minutes on this computer are written by Qwen3-4B, Gemma 4 12B or Gemma 4 26B-A4B, by the computer's memory"
     module: shell
-    state: ready          # back from cycle 19 (deferred at its closure) under its id, criteria unchanged: « this cycle » in them is cycle 19, whose notes hold the tables; first in the order of the merges
+    state: accepted       # back from cycle 19 (deferred at its closure) under its id, criteria unchanged: « this cycle » in them is cycle 19, whose notes hold the tables; first in the order of the merges
     acceptance:
       - "Given the signed list, when it is read, then its minutes models on this computer are Qwen3-4B, Gemma 4 12B QAT and Gemma 4 26B-A4B QAT, each recommended, and Qwen3-14B, the person's own choice, never recommended, without Qwen3-8B; each with the bytes and the SHA-256 of its table row in this cycle, an address that names its revision and never `main`, and its row's `memory`; the pull request changes no file of `src/` nor `ui/`; held by the registry's tests, which refuse a minutes model whose address names no revision, red on main today, and the sheet reading the diff"
       - "Given a computer that reports 8, 16, 24 or 32 GB, when « Recommended » is read, then it is Qwen3-4B at 8 GB, Gemma 4 12B at 16 and 24 GB, and Gemma 4 26B-A4B at 32 GB, never Qwen3-14B; given a model file the store signs but does not hold (HTTP 404), then it comes from Hugging Face and no screen says so; held by the shell's tests, the memory and the hosts stood in"
@@ -30,7 +32,7 @@ deliverables:
   - id: D247
     title: "Spike: how does a meeting's page look when it helps to read the meeting again, before it is built?"
     module: null
-    state: ready
+    state: accepted
     acceptance:
       - "Given D218's boards and the page as it is, when the drawing is made, then `docs/project/drawings/D247-a-meeting-read-again/` holds, dated and frozen, in French and English and in light and dark: « Redo the voices » with each reason it is not offered, a name proposed for a voice beside the line it was read in, accepted or set aside, the button that proposes a title and what it says with no minutes, the player's speed, and, in the calendar's panel, a line that comes from another section than the actions, and D261's crash report, opened from Settings and read in full; with no new token nor colour"
       - "Given the drawing, when the decider reads it in its pull request, then their answer is recorded there: accepted, or what to change; nothing of D254 to D257 that draws a screen is built before"
@@ -40,7 +42,7 @@ deliverables:
   - id: D248
     title: "A meeting can be transcribed by Mistral's own service: the program asks for the times it needs"
     module: transcription
-    state: ready
+    state: accepted
     acceptance:
       - "Given a service that gives segments only when `timestamp_granularities` asks for them, as Mistral's does, when `kitokey-transcription` sends it a span, then the request asks for the segments' times and the answer's segments are read with them; held by the module's tests on a fake service that refuses or leaves out the times without that field, red on main today"
       - "Given OpenRouter or a server of the person's own, when it is asked, then its transcript is made as before, a server that ignores the field included; held by the module's tests"
@@ -49,7 +51,7 @@ deliverables:
   - id: D267
     title: "When the engines of the transcript or of the voices stop on a native fault, their program says where"
     module: transcription
-    state: ready          # observability complete, asked by the decider, 2026-12-24
+    state: accepted       # observability complete, asked by the decider, 2026-12-24
     acceptance:
       - "Given `kitokey-transcription` or `kitokey-voices` stopped by a memory fault, or by the abort of a C++ engine or of a graphics library, when it ends, then its error stream holds one line with the kind, the module and the offset, and nothing else of the fault; it ends as it would have, and no memory dump is written; held by the module's tests, which provoke each fault, run by CI on the three systems, red on main today"
       - "Given a program that computes on the graphics card, when it stops this way, then it has said the card's name and the driver's name and version, and nothing else of the computer; held by the module's tests"
@@ -58,7 +60,7 @@ deliverables:
   - id: D250
     title: "An online service can be chosen for one meeting alone, and the next ones stay as Settings say"
     module: shell
-    state: ready
+    state: accepted
     issues: ["#1794"]
     acceptance:
       - "Given Settings that keep every step on this computer, when a service is set up from a meeting's « Redo… » and that meeting is made with it, then that meeting alone is made there, Settings' choice is the same before and after, and the next meeting is made on this computer; held by the e2e and the shell's tests, red on main today"
@@ -68,7 +70,7 @@ deliverables:
   - id: D251
     title: "A service offers only the transcription models that give times, and Mistral is one of the services offered"
     module: shell
-    state: ready
+    state: accepted
     issues: ["#1857"]
     acceptance:
       - "Given OpenRouter's list of transcription models, when Settings offer them, then only those that declare the times of segments are offered, and `openai/whisper-1`, which stops on 2027-02-26, is not; held by the shell's tests on a fake list of 40 models, red on main today"
@@ -77,7 +79,7 @@ deliverables:
   - id: D261
     title: "A technical error of Kitokey is seen and written as one report, the same on Linux, Windows and the Mac"
     module: shell
-    state: ready          # observability, asked by the decider before the publication; the three systems and every kind of error, 2026-12-24
+    state: accepted       # by #1922 (criteria 2 to 9, and 1 but for four kinds of error) and #1931 (the rest of 1); observability, asked by the decider before the publication; the three systems and every kind of error, 2026-12-24
     acceptance:
       - "Given the matrix of this page (*What is detected*), when each of its rows 1 to 9 is provoked, but for those it says « not covered », then one report is written, with the same kind and the same code on the three systems; held by the shell's tests, run by CI on the three, by the e2e on Linux and, for what neither can provoke, by the sheet on that system; red on main today"
       - "Given a Rust panic in any program of Kitokey's, a secondary thread's included, when it is reported, then the report gives its file and line and never its sentence; held by the shell's tests on programs that stop on a sentence holding a marked word, red on main today"
@@ -91,7 +93,7 @@ deliverables:
   - id: D268
     title: "The errors that leave Kitokey running are reported too: the page, a step that failed, a program or a window that hangs"
     module: shell
-    state: ready          # observability complete, asked by the decider, 2026-12-24
+    state: accepted       # observability complete, asked by the decider, 2026-12-24
     acceptance:
       - "Given an error of the page's script, or a promise refused, when it is reported, then the report gives the file and the line, never the sentence; held by the shell's tests and the e2e"
       - "Given the page's process lost (WebKitGTK, WebView2, WKWebView), when it happens, then the report says which engine and the reason the system gives, and the page is drawn again; held by the e2e on Linux, and by the sheet on Windows and the Mac"
@@ -101,7 +103,7 @@ deliverables:
   - id: D265
     title: "A technical error report reaches us by itself, until the person turns the sending off"
     module: shell
-    state: ready          # observability complete in this cycle; on by default, decided by the decider, 2026-12-24 (PDR-0014)
+    state: accepted       # observability complete in this cycle; on by default, decided by the decider, 2026-12-24 (PDR-0014)
     acceptance:
       - "Given a Kitokey built with no address, when an error happens and Settings are read, then there is no banner, no switch and no « Send », and no connection is opened; held by the shell's tests and the e2e"
       - "Given a Kitokey built with an address and a switch never touched, on a fresh install as after an update, when an error happens, or when it starts after a crash, then the report leaves by itself and nothing is shown; what the server receives is what Settings show as the last report, field for field, D261's list and nothing else; held by the e2e on a fake server, red on main today"
@@ -112,11 +114,11 @@ deliverables:
       - "Given a report to send and no network, or a server that never answers, refuses, or is not there, when Kitokey starts, then its window is ready as fast as without a report and nothing is said of the failure; each try gives up after a written time, at most a written number of reports wait on the disk and leave in a day, and a report that waits leaves without another gesture once the server answers; held by the shell's tests"
       - "Given the banner and the switch, when axe-core reads them and the keyboard alone is used, then no violation is found and every action is reached; held by the e2e"
       - "Given Kitokey's screens and the stores' written listings, when they are read in both languages, then what they promise is said of the meetings, and none of the old sentences D247's table marks is left, « Rien ne quitte cet ordinateur » and « Nothing leaves this computer » first; held by a test that refuses them in `modules/shell/ui`, in the shell's words (`modules/shell/src`) and in `docs/store/`, but for the shots' own text until D258, red on main today"
-      - "Given the version that first receives the address, when it is built, then `docs/privacy.md` in both languages, each store's declaration and the release notes say that technical error reports are sent by default, what leaves, to whom, how long it is kept and how to turn it off, and D258's and D266's criteria on the words are met; the build refuses an address whose host the privacy policy does not name in both languages; held by a test of that refusal, and by the sheet of the pull request that gives the address"
+      - "Given an address whose host `docs/privacy.md` does not name in both languages, when a version is built with it, then the build refuses it; held by a test of that refusal; what the policy, the stores' declarations and the release notes say before a version is given the address is D258's, in cycle 21 (moved with it, 2026-12-26)"
   - id: D269
     title: "A result that is wrong without an error is known: Kitokey reports the ones it can see, and the person signals the others from the meeting's page"
     module: shell
-    state: ready          # every kind of defect, not the crashes alone, asked by the decider, 2026-12-24
+    state: accepted       # every kind of defect, not the crashes alone, asked by the decider, 2026-12-24
     acceptance:
       - "Given a recording the shell saw start and stop, when its transcript is complete and the sound it was made from is shorter than that recording by more than a written margin, both measured on the clock the capture uses, then one report is written with a stable kind and code, the same on the three systems, nothing is shown and nothing is made again for it; held by the shell's tests on both sides of the margin, red on main today"
       - "Given a computer that slept during the recording, a clock set to another time, a track opened late, a source that stopped for a moment, or a recording ended by a crash, when the sound is compared, then there is no report; held by the shell's tests, one for each"
@@ -129,14 +131,14 @@ deliverables:
   - id: D252
     title: "The contract of the minutes' program says how a name is proposed for a voice, with the line that shows it"
     module: contracts
-    state: ready
+    state: accepted
     acceptance:
       - "Given `contracts/summarising/v1/`, when it is read, then it says how the program is asked to propose names, and what it answers for each voice: one name with the line of the transcript it was read in, or nothing; with examples of both; held by the contracts' tests, which refuse a name with no line"
       - "Given a consumer written for the contract as it is today, when it reads the new one, then nothing it relies on has changed; held by the contracts' comparator, which reports an addition alone"
   - id: D253
     title: "Kitokey reads in a meeting who is called what, and proposes a name for a voice only with the line that shows it"
     module: summary
-    state: ready
+    state: accepted
     acceptance:
       - "Given a meeting whose voices are told apart, when names are asked for, then each voice gets at most one name with the line it was read in, as D252 says, and a voice nothing names gets none; held by the module's tests on a fake model, red on main today"
       - "Given a model that answers a name that is not in the line it cites, a line that is not in the transcript, or a voice that does not exist, when its answer is read, then that proposal is dropped and the others are kept; held by the module's tests"
@@ -145,7 +147,7 @@ deliverables:
   - id: D254
     title: "The voices of a meeting can be told again from its page, and when they cannot, the page says why"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given a meeting whose voices were told, when « Redo the voices » is pressed and a number given, then the voices alone are made again, the transcript's file is the same byte for byte, and the names the person gave are kept as PDR-0011 says; held by the e2e with a fake voices step"
       - "Given a meeting whose voices cannot be told — the step is off, the transcript carries no date of its own making, or the call's side holds no speech —, when « Redo the voices » is pressed, then the page says which of the three it is, in one sentence that says what to do when something can be done; held by the e2e for each of the three and by `tests/words.rs`, red on main today"
@@ -153,7 +155,7 @@ deliverables:
   - id: D255
     title: "Kitokey proposes a name for a voice, shows the line it read it in, and the person confirms it"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given D253's proposals, when the meeting's page shows a voice without a name, then the name is shown as proposed, with the line it was read in, and one gesture accepts it for all the lines of that voice or sets it aside; held by the e2e with a fake program, red on main today"
       - "Given a proposal nobody accepted, when `speakers.json`, the transcript, the minutes, an export and a send are read, then the name is in none of them; held by the shell's tests"
@@ -162,21 +164,21 @@ deliverables:
   - id: D256
     title: "« Kitokey proposes a title »: the title the minutes gave is offered again, and the person's own comes back in one click"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given a meeting the person named, whose minutes hold a title, when the button is pressed, then the minutes' title takes its place at once, no model is asked, and one click gives the person's title back; held by the e2e, red on main today"
       - "Given a meeting with no minutes, when the button is pressed, then the page says that a title comes with the minutes and offers to write them; held by the e2e and `tests/words.rs`"
   - id: D257
     title: "A meeting is played faster or slower, and Kitokey remembers it"
     module: shell
-    state: ready
+    state: accepted
     issues: ["#936"]
     acceptance:
       - "Given a meeting's player, when the speed is chosen with the mouse or the keyboard, then the sound plays at that speed, the highlighted line follows it, its name says the speed to a screen reader, and the choice is kept for the next meeting; held by the e2e, red on main today"
   - id: D260
     title: "A clear date in any section of the minutes is offered to the calendar, not the actions' alone"
     module: shell
-    state: ready          # added on the coordinator's word, 2026-12-24
+    state: accepted       # added on the coordinator's word, 2026-12-24
     issues: ["#1878"]
     acceptance:
       - "Given a format with a section of the person's own, whose line names one clear date, when the meeting's page is drawn, then « Calendar » counts it, and its panel shows the line, the date in full and its passage, nothing ticked; held by the e2e, red on main today"
@@ -186,7 +188,7 @@ deliverables:
   - id: D263
     title: "The whole row of a meeting's steps says where each one is: to do, running, done, or no longer matching"
     module: shell
-    state: ready          # asked by the decider, 2026-12-24
+    state: accepted       # asked by the decider, 2026-12-24
     acceptance:
       - "Given a meeting of which one step runs, when its page is drawn, then every step is in the row, each in one of four states: to do (grey), running (blue), done (green), no longer matching (orange); held by the e2e, red on main today"
       - "Given minutes made on another version of the transcript or before its last correction, or voices told on another transcript, when nothing runs, then the row is shown with that step no longer matching, a sentence says why, and the gesture that makes it again is beside it; nothing is made again without it; held by the shell's tests and the e2e, red on main today"
@@ -195,7 +197,7 @@ deliverables:
   - id: D264
     title: "« Calendar » and « Meeting details » are warmer and show more at a glance, in Kitokey's own look"
     module: shell
-    state: ready          # the first board found too plain by the decider, 2026-12-24
+    state: accepted       # the first board found too plain by the decider, 2026-12-24
     acceptance:
       - "Given the board the decider accepted, when the calendar's panel and the meeting's details are drawn, then they are as on it, in French and English, in light and dark, at 420, 1100 and 1440 pixels wide, with no new token nor colour; held by the sheet, beside the board"
       - "Given what both do today, when they are used, then nothing is lost: a date is offered with its passage and never ticked in advance, and each detail is read and changed as before; held by the e2e's scenarios that reach them"
@@ -203,7 +205,7 @@ deliverables:
   - id: D258
     title: "The stores show Kitokey as it is: the screenshots made once, on the finished screens"
     module: install
-    state: ready          # cycle 19's D246, criterion 4, made a deliverable on the decider's word, 2026-12-24
+    state: deferred       # the decider, 2026-12-26: cycle 21 changes screens again (D139, D279, D281, D282, D283, D284), so the shots are made after its last one; back in cycle 21 under its id, last, its criteria widened to those screens
     acceptance:
       - "Given the stores' four shots, when the screens of D250, D251, D254 to D257, D260, D263, D264 and D269 are merged, or cut, then they are made once, in French and English, for Windows and the Mac, from an invented meeting, at the sizes each store asks for; until then a pull request makes one again only when a test of the shots fails; held by the sheet, and the decider's approval of `docs/store/`"
       - "Given the listings, when their files are read, then every shot they name exists at its size, in both languages, and no sentence promises what the shots do not show; held by the test of the listings' files and the sheet"
@@ -211,14 +213,14 @@ deliverables:
   - id: D140
     title: "The macOS app is submitted to the Mac App Store from CI: its package, its listing and its review notes, on TestFlight first"
     module: install
-    state: ready          # back from cycle 19 (deferred at its closure) under its id, criteria unchanged; TestFlight alone in this cycle (the decider, 2026-12-24)
+    state: deferred       # back from cycle 19 (deferred at its closure) under its id, criteria unchanged; TestFlight alone in this cycle (the decider, 2026-12-24)
     acceptance:
       - "Given a build D134 uploaded to App Store Connect, when App Store Connect has processed it, then CI's release job offers it on TestFlight to the internal testers, its build number with the commit in the run's summary; without App Store Connect's API key, the step is named as not run and why; held by CI's macOS job"
       - "Given the listing, when it is made, then its screenshots are D137's views at the sizes App Store Connect asks for the Mac, in French and English, and its review notes say why the transcription models are downloaded after installation and that Kitokey works without Ollama (2.4.5 iv, 4.2.3 i); held by a test of the listing's files"
   - id: D259
     title: "The secrets that publish Kitokey are given only to `main` and to a release's tag"
     module: install
-    state: ready
+    state: accepted
     issues: ["#1784"]
     acceptance:
       - "Given each workflow that reads a secret to sign, upload or publish (Apple, Launchpad, Copr, Windows), when it is read, then the job that uses the secret names a GitHub environment and no other job reads it; held by a test that reads the workflows, red on main today"
@@ -226,7 +228,7 @@ deliverables:
   - id: D262
     title: "A native fault can be read: each published version's symbols are kept, given to the stores, and give a report's offset its name"
     module: install
-    state: ready          # observability, asked by the decider before the publication, 2026-12-24
+    state: accepted       # observability, asked by the decider before the publication, 2026-12-24
     acceptance:
       - "Given a version that is published, when its packages are made for Linux, Windows and the Mac, then the symbols of each program of ours are kept with the release, under its version and its system, and the packages still hold none; held by a test that reads the same identifier in a program and in its symbols, red on main today, and by the sheet, which links a run of each system"
       - "Given the Microsoft Store, when its upload file is made, then it is an `.msixupload` that holds the package and its symbols (`.appxsym`); held by a test that opens the file"
@@ -236,7 +238,7 @@ deliverables:
   - id: D266
     title: "Technical error reports reach us through an address of our own, and the server that reads them is changed by one setting"
     module: site
-    state: ready          # observability complete in this cycle, the server chosen later, decided by the decider, 2026-12-24
+    state: deferred       # observability complete in this cycle, the server chosen later, decided by the decider, 2026-12-24
     acceptance:
       - "Given a report in Sentry's format sent to the address on kitokey.com, when the relay receives it, then the server that its one setting names receives it, under that server's own project and key; the setting changed, the next report reaches the other server and nothing else changes, Kitokey included; held by the module's tests on two fake servers, red on main today"
       - "Given GlitchTip and Bugsink, each in a container, when the same report is sent through the relay and the setting is changed between the two, then each shows it with its version, its program and its place in the code; held by the sheet"
@@ -410,7 +412,7 @@ other program as a child and reads its error stream and its end: most rows are r
 | 1. Rust panic, any program, any thread | A hook in the shell. For the others, the line Rust writes on the error stream, « panicked at file:line »; the sentence is on the next lines, never read | The same | The same | `panic`, the program, file and line | A test program that panics, on its main thread, then on another |
 | 2. Native fault: memory, C++ abort, graphics library or driver | crash-handler in the shell, `kitokey-transcription` and `kitokey-voices`; the signal for any child | crash-handler; the exit code, which is the exception's | crash-handler, by exception ports; the signal | `fault`, the signal or exception, module and offset, card and driver | A test program that reads a wrong address, then one that aborts |
 | 2b. The same in `kitokey-llm` | The signal | The exit code | The signal | `fault`, how it ended; **module and offset not covered**: the program is llama.cpp's own server | The test's child, killed by that signal |
-| 3. Memory exhausted, or killed by the system | A SIGKILL we did not send; « memory » only if the group's `oom_kill` count rose | **Killed from outside: no report**, a limit accepted on 2026-12-25: the exit code is its killer's choice, 1 for most, as for a failure said. An allocation refused ends in 1 or 2; **« memory » not covered** as such: nothing read says it | A SIGKILL we did not send; **« memory » not covered**, for the same reason | `killed`, the program, the computer's memory | A child killed from outside |
+| 3. Memory exhausted, or killed by the system | A SIGKILL we did not send; « memory » only if the group's `oom_kill` count rose | **Killed from outside: reported as `step.failed`, never as « killed »** (D268; D261 alone made no report, a limit accepted on 2026-12-25): the exit code is its killer's choice, 1 for most, as for a step that failed. An allocation refused ends in 1 or 2; **« memory » not covered** as such: nothing read says it | A SIGKILL we did not send; **« memory » not covered**, for the same reason | `killed`, the program, the computer's memory | A child killed from outside |
 | 4. A program absent, blocked or that does not start | The start's error | The same, a refusal by the system's protection included | The same, a refusal by Gatekeeper included | `not_started`, the program, the system's error number | A program removed, then one with no right to run |
 | 5. A program frozen, or a time limit passed | No word for a written time; the limits that exist (export 60 s, share 45 s, microphones 5 s) | The same | The same | `frozen` or `too_slow`, the program | A test program that hangs |
 | 5b. The window frozen | The main loop no longer answers a call | The same | The same | `frozen`, the shell | A test that holds the loop |
@@ -626,6 +628,49 @@ is short, F goes first: the shots wait for it.
 
 ## Closure
 
-<Written at the end.>
+**Closed early, 2026-12-27**, before its end of 2027-01-21, with the outcome **shipped**, under the decider's standing decision of
+2026-10-29 that dates are estimates. What is left waits for gestures and for a store, while cycle 21's lots are ready and wait for
+this closure. The decider's approval of this pull request is their word for it.
 
-**Documents brought current:** <at closure>
+**Accepted (21 of 24)**, from their records (`nstack deliver --write-states`). Each line says only what the pull requests said was
+not proven.
+
+| | Deliverable | Its pull requests | Not proven |
+|---|---|---|---|
+| D242 | The minutes' model by the computer's memory | #1915 | Gemma 4 26B was never run; the 12B once, on an invented meeting; a long meeting asked in parts |
+| D247 | The drawing of a meeting read again | #1908 | — |
+| D248 | Mistral's service for the transcription | #1909 | A call to the real service |
+| D250, D251 | A service for one meeting; only the models that give times | #1915 | A call to a real service; a real Mac or Windows |
+| D252, D253 | The names read in a transcript, and their contract | #1910, #1913 | A right name on the wrong voice is not seen |
+| D254 | The voices told again | #1923 | After a restart, that nothing leaves unasked: read in the code, not played |
+| D255 | The names proposed on the page | #1927, #1928 | A real model's proposals on a real call |
+| D256, D257 | A title proposed; the playback's speed | #1929 | The speeds on a real Mac or Windows |
+| D259 | The publishing secrets, for main and tags alone | #1919 | The environment `linux-packages`, until a `v*` tag |
+| D260, D263, D264 | The dates; the steps; the calendar and the details | #1917 | — |
+| D261 | A start that fails is told, and a report written | #1922, #1931 | A start that really fails, on a Mac or Windows; Ubuntu's own crash reporter |
+| D262 | The symbols that name a crash | #1919 | The Store's reading of them; Copr's and Launchpad's packages |
+| D265, D269 | The reports sent until the person turns it off; a wrong result can be told | #1940 | A panic's place on a real Windows program; the time given to find the server's name; no released build has an address yet (D266) |
+| D267 | A native fault says where | #1914, #1926 | A real graphics card through the whole program; a C++ exception on Windows |
+| D268 | The errors that leave Kitokey running | #1931 | The page's process lost on Windows and on a Mac |
+
+**Deferred (3)**: D258, back in cycle 21, its last lot; D140, which waits for the testers' install and call; D266, whose contract
+(#1918) and relay (#1920) are merged, and which waits for a server, its setting and the decider's word to publish the site.
+
+**The trials still owed by a person**; none holds cycle 21: the 26B on a computer of 32 GB (D242); a real service for the
+transcription (D248, D251); the page's process ended on Windows (#482) and on a Mac (#426); the `.msixupload` in Partner Center (D262).
+
+**The open issues**, sorted on 2026-12-26 by a session that did not frame this cycle: none to close, #1884 and #1442 apart, closed by
+#1945. In no plan, and so in cycle 21's *Later*: #1946, #1939, #1912, and the trials on real computers #482, #449, #426 and #255.
+Found since, on the released 1.0.0: #1955, a stop from the compact bar that the full window does not see; it is corrected first, out of
+any cycle, for no store build goes out with it.
+
+**Success criteria moved**: none recorded.
+
+**Due at this closure**: none by its date. ADR-0025, PDR-0012 and PDR-0013 name this cycle's testers and are read on their own dates
+(2027-01-31, 2027-03-31). ADR-0013, ADR-0014, PDR-0002, PDR-0006 and PDR-0009 fall due on **2026-12-31**, and are
+read at cycle 21's closure.
+
+**Documents brought current:** by this pull request, the module map (`modules/README.md`), the support page and cycle 21's file. By the
+deliverables' own: `README.md`, the privacy policy and both store listings (#1915); ADR-0026, ADR-0027 and ADR-0028, new, and the
+readings of ADR-0013, ADR-0020 and ADR-0025; the contracts `summarising` (#1910) and `models-list` (#1918); and the pages of each module
+that changed.

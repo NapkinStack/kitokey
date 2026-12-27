@@ -398,3 +398,21 @@ fn forgotten_its_key_goes_unless_settings_or_another_still_use_it() {
     assert!(services_kept::forget(&mut settings, Step::Minutes, WRITES).is_err());
     assert_eq!(settings.meeting_services.len(), 2);
 }
+
+#[test]
+fn a_meeting_deleted_is_named_by_no_service_kept_and_the_others_stay_agreed() {
+    let mut settings = kept();
+    for (step, address) in [(Step::Minutes, WRITES), (Step::Transcription, HEARS)] {
+        for meeting in ["2026-10-18_12-00", "2026-10-18_13-00"] {
+            services_kept::agree(&mut settings.meeting_services, step, address, meeting);
+        }
+    }
+    let gone = ["2026-10-18_12-00".to_string()];
+    assert!(services_kept::meetings_gone(&mut settings.meeting_services, &gone));
+    let named: Vec<_> = settings.meeting_services.iter().map(|one| one.meetings.clone()).collect();
+    assert_eq!(named, [["2026-10-18_13-00"], ["2026-10-18_13-00"]]);
+    assert!(
+        !services_kept::meetings_gone(&mut settings.meeting_services, &gone),
+        "nothing left to write"
+    );
+}
