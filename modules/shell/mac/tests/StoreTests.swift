@@ -49,6 +49,16 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(read, .trial(since))
     }
 
+    /// PDR-0010: a trial had back never starts its fourteen days anew. StoreKit's test session refuses a purchase dated in
+    /// the past (« unknown », GitHub's Mac, 2026-12-27): the two dates are given here.
+    func testATrialRestoredLaterCountsFromItsFirstPurchase() {
+        struct Restored: Dated {
+            let purchaseDate = Date(timeIntervalSince1970: 864_000)
+            let originalPurchaseDate = Date(timeIntervalSince1970: 0)
+        }
+        XCTAssertEqual(Store.first(of: Restored()), Date(timeIntervalSince1970: 0))
+    }
+
     func testTheUnlockIsBoughtOverTheTrialRestoredThenRefunded() async throws {
         _ = try await Store.buy(Store.trial)
         let bought = try await Store.buy(Store.unlock)

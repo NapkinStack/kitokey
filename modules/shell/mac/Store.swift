@@ -6,7 +6,7 @@ import StoreKit
 /// What the account owns of Kitokey.
 enum Owned: Equatable, Sendable {
     case unlock
-    /// The trial, since the date Apple gives its purchase.
+    /// The trial, since the date Apple gives its first purchase.
     case trial(Date)
     case nothing
 }
@@ -28,6 +28,14 @@ enum StoreFailure: Error, Equatable {
     /// The store lists no such product.
     case noProduct
 }
+
+/// A purchase's two dates, as Apple gives them.
+protocol Dated {
+    var purchaseDate: Date { get }
+    var originalPurchaseDate: Date { get }
+}
+
+extension Transaction: Dated {}
 
 enum Store {
     static let trial = "com.napkinstack.kitokey.trial14"
@@ -95,10 +103,14 @@ enum Store {
         return .bought(try await owned())
     }
 
+    /// The trial's first day: a restored purchase has a `purchaseDate` of its own, and the fourteen days never start anew
+    /// (PDR-0010).
+    static func first(of one: some Dated) -> Date { one.originalPurchaseDate }
+
     private static func given(by one: Transaction) -> Owned {
         switch one.productID {
         case unlock: return .unlock
-        case trial: return .trial(one.purchaseDate)
+        case trial: return .trial(first(of: one))
         default: return .nothing
         }
     }
