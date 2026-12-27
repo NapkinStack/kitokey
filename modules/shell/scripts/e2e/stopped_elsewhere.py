@@ -132,9 +132,6 @@ def stopped_elsewhere(now: dt.datetime) -> None:
         wait_for(browser, at_rest, 5)
         check("started and stopped from the tray, the window shown and never focused: the meeting listed with no gesture",
               started and stopped and at_rest(browser), [started, stopped, browser.execute_script(SAID)])
-    meetings = WORK / "elsewhere-unseen"
-    old = meetings / "2026-10-28_14-00"
-    session(old, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
     listed = lambda count: lambda b: b.execute_script(SAID) == {"live": False, "said": "Enregistrer", "meetings": count}
     typed = "return document.activeElement?.id === 'naming' && document.activeElement.value.includes('Tape')"
 
@@ -145,26 +142,34 @@ def stopped_elsewhere(now: dt.datetime) -> None:
         time.sleep(1.5)
         return started and tray_click("Arrêter") and wait_for(browser, lambda b: not runs(b), 8)
 
-    with Window(meetings, "fr_FR.UTF-8", SETTINGS) as browser:
-        browser.execute_script(UNFOCUSED + " window.away = false; Object.defineProperty(document, 'hidden', { get: () => window.away });"
-                               " location.hash = arguments[0]", f"#/meeting/{old.name}")
-        wait_for(browser, lambda b: b.find_elements(By.ID, "rename"), 10)
-        press(browser, "rename")
-        wait_for(browser, lambda b: b.execute_script("return document.activeElement?.id") == "naming", 5)
-        ActionChains(browser).send_keys("Tape").perform()
-        done = recorded_from_the_tray(browser)
-        # Two of the header's readings and more: the list is left as it is under the name being typed.
-        time.sleep(4)
-        under = [browser.execute_script(typed), browser.execute_script(SAID)["meetings"]]
-        check("started and stopped from the tray while a name is typed: the field and what it holds stay, the list not read under it",
-              done and under == [True, 1], [done, under])
-        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
-        wait_for(browser, listed(2), 5)
-        check("the typing left after the stop: the meeting listed with no other gesture", listed(2)(browser), browser.execute_script(SAID))
-        browser.execute_script("window.away = true")
-        done = recorded_from_the_tray(browser)
-        hidden = browser.execute_script(SAID)["meetings"]
-        browser.execute_script("window.away = false")
-        wait_for(browser, listed(3), 5)
-        check("started and stopped while the page is hidden, then shown and never focused: the meeting listed with no gesture",
-              done and hidden == 2 and listed(3)(browser), [done, hidden, browser.execute_script(SAID)])
+    # A folder each: the capture's stand-in names every recording the same, and one more adds a meeting only once.
+    for unseen in ("typed", "hidden"):
+        meetings = WORK / f"elsewhere-unseen-{unseen}"
+        old = meetings / "2026-10-28_14-00"
+        session(old, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
+        with Window(meetings, "fr_FR.UTF-8", SETTINGS) as browser:
+            browser.execute_script(UNFOCUSED)
+            wait_for(browser, listed(1), 8)
+            if unseen == "typed":
+                browser.execute_script("location.hash = arguments[0]", f"#/meeting/{old.name}")
+                wait_for(browser, lambda b: b.find_elements(By.ID, "rename"), 10)
+                press(browser, "rename")
+                wait_for(browser, lambda b: b.execute_script("return document.activeElement?.id") == "naming", 5)
+                ActionChains(browser).send_keys("Tape").perform()
+                done = recorded_from_the_tray(browser)
+                # Two of the header's readings and more: the list is left as it is under the name being typed.
+                time.sleep(4)
+                under = [browser.execute_script(typed), browser.execute_script(SAID)["meetings"]]
+                check("started and stopped from the tray while a name is typed: the field and what it holds stay, the list not read under it",
+                      done and under == [True, 1], [done, under])
+                ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+                what = "the typing left after the stop: the meeting listed with no other gesture"
+            else:
+                browser.execute_script("window.away = true; Object.defineProperty(document, 'hidden', { get: () => window.away })")
+                done = recorded_from_the_tray(browser)
+                time.sleep(2)
+                done = done and browser.execute_script(SAID)["meetings"] == 1
+                browser.execute_script("window.away = false")
+                what = "started and stopped while the page is hidden, then shown and never focused: the meeting listed with no gesture"
+            wait_for(browser, listed(2), 5)
+            check(what, done and listed(2)(browser), [done, browser.execute_script(SAID)])
