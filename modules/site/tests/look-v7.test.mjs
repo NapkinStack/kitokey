@@ -307,3 +307,39 @@ test("the Linux strip's three distributions stand on one line, each mark centred
   });
   assert.deepEqual(found, []);
 });
+
+// The coordinator's reading of 49fcd53e (2026-12-27): the way to install sat 4 px under its name's line, each row's
+// words at the top of its row, and Ubuntu's disc 3 px left of the other marks. Baselines, from the font's ascent.
+test("each row of the Linux strip: its two texts on one baseline, centred in the row; the marks and the names each on one edge", async () => {
+  const found = [];
+  await look(async (browser, origin) => {
+    for (const lang of ["fr", "en"]) for (const scheme of ["light", "dark"]) {
+      const page = await open(browser, origin, lang, scheme);
+      const rows = await page.evaluate(() => [...document.querySelectorAll(".pcard.linux .strip > span")].map((row) => {
+        const pen = document.createElement("canvas").getContext("2d");
+        const read = (el) => {
+          const node = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const cs = getComputedStyle(el), box = range.getBoundingClientRect();
+          pen.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+          return { left: box.left, base: box.top + pen.measureText("x").fontBoundingBoxAscent };
+        };
+        const b = row.querySelector("b"), img = b.querySelector("img"), r = row.getBoundingClientRect(), n = b.getBoundingClientRect(), m = img.getBoundingClientRect();
+        // A disc drawn past its box by a shadow counts as the mark: its computed shadow ends by its spread.
+        const spread = parseFloat(getComputedStyle(img).boxShadow.match(/(-?[\d.]+)px$/)?.[1] ?? 0);
+        const name = read(b), way = read(row);
+        // The row's own line above it is not its room.
+        const line = parseFloat(getComputedStyle(row).borderTopWidth);
+        return { name: b.textContent.trim(), base: way.base - name.base, centre: (n.top + n.bottom) / 2 - (r.top + line + r.bottom) / 2, mark: m.left - spread, text: name.left };
+      }));
+      if (rows.length !== 3) found.push([lang, scheme, `${rows.length} rows`]);
+      for (const row of rows) {
+        const off = { base: row.base, centre: row.centre, mark: row.mark - rows[0].mark, text: row.text - rows[0].text };
+        for (const [what, by] of Object.entries(off)) if (!(Math.abs(by) <= 1)) found.push([lang, scheme, row.name, `${what} off by ${by.toFixed(1)} px`]);
+      }
+      await page.close();
+    }
+  });
+  assert.deepEqual(found, []);
+});

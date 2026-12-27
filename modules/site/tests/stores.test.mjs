@@ -122,6 +122,29 @@ test("the script puts the visitor's system first in each group, and takes none o
   }
 });
 
+// The price is the paid systems': read above their offer, never above Linux's, « Linux, free » first or not.
+test("the hero's price stands by the offers it is the price of: above them, and under the group once Linux comes first", async () => {
+  const script = await readFile(join(dist, "system.js"), "utf8");
+  for (const name of Object.keys(FIRST)) for (const lang of ["fr", "en"]) {
+    const html = await page(name, lang);
+    // Without JavaScript: the price, then at once the group, whose first offer is a paid system's.
+    assert.match(html, /<p class="buy-line" data-price>[^<]*<\/p>\s*(?:<!--[\s\S]*?-->\s*)?<div class="cta" data-offers="hero">/, `${name}, ${lang}`);
+    const order = offers(html, "hero").map((o) => o.os);
+    assert.notEqual(order[0], "linux", `${name}, ${lang}`);
+    // The last call says for whom the price is: its sentence stands above every offer, whichever is first.
+    assert.match(plain(html), lang === "fr" ? /Sous Windows et sur Mac : essai gratuit, puis 69 € une fois\. Gratuit sous Linux\./ : /On Windows and the Mac: free trial, then \$69 once\. Free on Linux\./);
+    for (const [who, [userAgent, maxTouchPoints]] of Object.entries(VISITORS)) {
+      const around = ["price", "group"];
+      const children = order.map((os) => ({ dataset: { os } }));
+      const price = { matches: (selector) => selector === "[data-price]" };
+      const group = { previousElementSibling: price, get children() { return children; }, prepend(el) { children.splice(children.indexOf(el), 1); children.unshift(el); },
+        after(el) { assert.equal(el, price); around.reverse(); } };
+      vm.runInNewContext(script, { navigator: { userAgent, maxTouchPoints }, document: { querySelectorAll: () => [group] } });
+      assert.deepEqual(around, who === "linux" ? ["group", "price"] : ["price", "group"], `${name}, ${who}`);
+    }
+  }
+});
+
 test("in a browser: the first button is the visitor's system's, the others reached by Tab; without JavaScript all are shown", async () => {
   const { server, origin } = await serve(built.both);
   let browser;
@@ -139,6 +162,9 @@ test("in a browser: the first button is the visitor's system's, the others reach
       }
       assert.deepEqual([...order].sort(), ["linux", "mac", "windows"]);
       assert.equal(order[0], javaScriptEnabled ? who : "windows");
+      const [price, linux] = await Promise.all([".hero .buy-line", '.hero [data-os="linux"]'].map((s) => tab.locator(s).boundingBox()));
+      if (order[0] === "linux") assert.ok(price.y >= linux.y + linux.height, `${who}: the price read above « Linux »`);
+      else assert.ok(price.y + price.height <= (await links.first().boundingBox()).y, `${who}: the price not above its offer`);
       if (javaScriptEnabled) {
         await links.first().focus();
         for (const os of order.slice(1)) {
