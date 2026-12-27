@@ -255,7 +255,7 @@ fn a_replay_counts_an_answer_cut_by_the_length() {
     };
     assert!(said.contains("run 1: rc=0") && !said.contains("asked_again=True"), "{said}");
     assert!(said.contains("answer.not_minutes: 0 of "), "{said}");
-    assert!(said.contains("answer.cut_retried: 1\n"), "{said}");
+    assert!(said.lines().any(|line| line == "answer.cut_retried: 1"), "{said}");
 }
 
 /// Since #1864 a long meeting is several requests: only one asked again was refused.
