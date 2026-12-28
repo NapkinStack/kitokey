@@ -48,9 +48,9 @@ fn a_transcript_opens_on_what_made_it_and_holds_what_was_heard_with_its_times_an
     transcript
         .heard(Speaker::Me, &[said(3.4, 5.1, "Première semaine de juin.")], 30.0)
         .unwrap();
-    let before = chrono::Local::now().timestamp();
+    let before = jiff::Timestamp::now().as_second();
     transcript.complete(302.337).unwrap();
-    let after = chrono::Local::now().timestamp();
+    let after = jiff::Timestamp::now().as_second();
 
     let written = lines(folder.path());
     assert_eq!(
@@ -71,10 +71,10 @@ fn a_transcript_opens_on_what_made_it_and_holds_what_was_heard_with_its_times_an
     // The last line says when the transcript was made whole: this computer's time, its offset
     // said, to the second — as `edited` and the minutes' `made` are written (transcript/v1, D93).
     let made = written[5]["made"].as_str().expect("the complete line says when it was made");
-    let at = chrono::DateTime::parse_from_rfc3339(made).expect("RFC 3339");
-    assert!((before..=after).contains(&at.timestamp()), "{made} is not now");
-    let local = at.with_timezone(&chrono::Local);
-    assert_eq!(made, local.to_rfc3339_opts(chrono::SecondsFormat::Secs, false));
+    let at: jiff::Timestamp = made.parse().expect("RFC 3339");
+    assert!((before..=after).contains(&at.as_second()), "{made} is not now");
+    let local = at.to_zoned_datetime(jiff::tz::TimeZone::system());
+    assert_eq!(made, local.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string());
     assert_eq!(
         written[5],
         serde_json::json!({ "type": "complete", "duration": 302.34, "made": made })
@@ -163,8 +163,8 @@ fn the_end_is_the_last_line_and_a_transcript_that_is_there_is_not_started_again(
 }
 
 /// `made` is this computer's own time, not UTC: written by a child of this test under a zone
-/// with no summer time, it says that zone's offset. Unix only: chrono reads `TZ` there.
-#[cfg(unix)]
+/// with no summer time, it says that zone's offset. On Windows too, where the zone is read in the table the program
+/// carries (ADR-0029): without it, UTC would be written.
 #[test]
 fn the_complete_line_says_when_in_the_computers_own_time_zone() {
     const NAME: &str = "the_complete_line_says_when_in_the_computers_own_time_zone";
@@ -183,6 +183,57 @@ fn the_complete_line_says_when_in_the_computers_own_time_zone() {
     assert!(status.success());
     let made = lines(folder.path()).last().unwrap()["made"].as_str().unwrap().to_string();
     assert!(made.ends_with("+05:30"), "{made} is not Kolkata's time");
+}
+
+/// What a command of the system answers, on one line.
+fn answer(program: &str, arguments: &[&str]) -> String {
+    let output = std::process::Command::new(program)
+        .args(arguments)
+        .env_remove("TZ")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{program} {arguments:?}: {output:?}");
+    String::from_utf8(output.stdout).unwrap().trim().to_string()
+}
+
+/// The offset written is the one the system itself says, no `TZ` set (ADR-0029). A zone jiff does not find is
+/// written as UTC, which a computer in UTC would not tell from its own: GitHub's Windows machine, which is, is given
+/// Nepal's zone for the time of the test. A developer's computer is left as it is.
+#[test]
+fn the_offset_written_is_the_systems_own() {
+    const NAME: &str = "the_offset_written_is_the_systems_own";
+    if let Some(folder) = std::env::var_os("KITOKEY_TEST_WRITE_IN") {
+        let mut transcript = Transcript::start(Path::new(&folder), &making()).unwrap();
+        transcript.complete(1.0).unwrap();
+        return;
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let own_zone = (cfg!(windows) && std::env::var_os("GITHUB_ACTIONS").is_some()).then(|| answer("tzutil", &["/g"]));
+    if own_zone.is_some() {
+        answer("tzutil", &["/s", "Nepal Standard Time"]);
+    }
+    let system = match cfg!(windows) {
+        true => answer("powershell", &["-NoProfile", "-Command", "[DateTimeOffset]::Now.ToString('zzz')"]),
+        false => answer("date", &["+%z"]),
+    };
+    // Written by a child of this test, which reads the zone anew.
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", NAME, "--test-threads=1"])
+        .env_remove("TZ")
+        .env("KITOKEY_TEST_WRITE_IN", folder.path())
+        .status()
+        .unwrap();
+    let made = lines(folder.path()).last().unwrap()["made"].as_str().unwrap().to_string();
+    if let Some(zone) = &own_zone {
+        answer("tzutil", &["/s", zone]);
+        assert_eq!(system, "+05:45", "the zone given to this machine was not taken");
+    }
+    assert!(status.success());
+    assert_eq!(
+        made[19..].replace(':', ""),
+        system.replace(':', ""),
+        "{made}, where the system says {system}"
+    );
 }
 
 #[test]
