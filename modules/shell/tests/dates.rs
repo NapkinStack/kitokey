@@ -211,6 +211,56 @@ fn now_is_written_with_this_computers_offset() {
     assert_eq!(said, written(&read.with_time_zone(jiff::tz::TimeZone::system())));
 }
 
+/// What a command of the system answers, on one line.
+fn answer(program: &str, arguments: &[&str]) -> String {
+    let output = std::process::Command::new(program)
+        .args(arguments)
+        .env_remove("TZ")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{program} {arguments:?}: {output:?}");
+    String::from_utf8(output.stdout).unwrap().trim().to_string()
+}
+
+/// The offset written is the one the system itself says, no `TZ` set (ADR-0029). A zone jiff does not find is
+/// written as UTC, which a computer in UTC would not tell from its own: GitHub's Windows machine, which is, is given
+/// Nepal's zone for the time of the test. A developer's computer is left as it is.
+#[test]
+fn the_offset_written_is_the_systems_own() {
+    const NAME: &str = "the_offset_written_is_the_systems_own";
+    if let Some(folder) = std::env::var_os("KITOKEY_TEST_NOW_IN") {
+        std::fs::write(std::path::Path::new(&folder).join("now"), now()).unwrap();
+        return;
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let own_zone = (cfg!(windows) && std::env::var_os("GITHUB_ACTIONS").is_some()).then(|| answer("tzutil", &["/g"]));
+    if own_zone.is_some() {
+        answer("tzutil", &["/s", "Nepal Standard Time"]);
+    }
+    let system = match cfg!(windows) {
+        true => answer("powershell", &["-NoProfile", "-Command", "[DateTimeOffset]::Now.ToString('zzz')"]),
+        false => answer("date", &["+%z"]),
+    };
+    // Written by a child of this test, which reads the zone anew.
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", NAME, "--test-threads=1"])
+        .env_remove("TZ")
+        .env("KITOKEY_TEST_NOW_IN", folder.path())
+        .status()
+        .unwrap();
+    let made = std::fs::read_to_string(folder.path().join("now")).unwrap();
+    if let Some(zone) = &own_zone {
+        answer("tzutil", &["/s", zone]);
+        assert_eq!(system, "+05:45", "the zone given to this machine was not taken");
+    }
+    assert!(status.success());
+    assert_eq!(
+        made[19..].replace(':', ""),
+        system.replace(':', ""),
+        "{made}, where the system says {system}"
+    );
+}
+
 #[test]
 fn a_past_a_negation_a_range_or_a_rule_is_not_said() {
     for when in [
