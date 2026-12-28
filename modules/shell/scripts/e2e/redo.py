@@ -745,12 +745,17 @@ def redo_adds_a_service(now: dt.datetime) -> None:
             choose(browser, "minutes-service", "0")
             if not typed(browser, "minutes-key", ServiceAnswer.accepted):
                 return
+            # The first press shows the service's models, never seen yet, and keeps nothing (D295): the next one saves.
+            listed = service_checked(browser, "minutes")
+            said = browser.execute_script(form)
+            check("the key accepted: the service's models shown first, nothing kept, Settings stay",
+                  listed.startswith("Choisissez dans la liste") and said["models"] and stays(browser) and "[[meeting_services]]" not in settings(), [listed, said, settings()])
             why = save_refused(browser, "minutes")
             check("the service's save refused: Settings stay, saying why, no dialog comes back",
                   why.startswith("Non enregistré") and stays(browser) and "[[meeting_services]]" not in settings(), [why, browser.execute_script(at), settings()])
             choose(browser, "minutes-models", "openai/gpt-4o-mini")
             said = browser.execute_script(form)
-            check("the service's models listed by that press, another chosen: what it is for is still said above it", said["models"] and said["one"] == one, said)
+            check("the service's models still listed, another chosen: what it is for is still said above it", said["models"] and said["one"] == one, said)
             overtaken(browser)
             press(browser, "minutes-check")
             back = wait_for(browser, came_back, 10)
