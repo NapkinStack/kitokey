@@ -154,7 +154,7 @@ pub fn keep(folder: &Path, tracks: &[&str], mut go_on: impl FnMut(&str, Step) ->
     let _alone = match Alone::on(folder) {
         Ok(Some(alone)) => alone,
         Ok(None) => return all(&|_| Kept::Left),
-        Err(error) => return all(&|track| not_made(folder, track, format!("not held alone: {}", error.kind()))),
+        Err(error) => return all(&|track| not_made(folder, track, format!("not held alone: {}", said(&error)))),
     };
     for track in left {
         let wav = folder.join(format!("{track}.wav"));
@@ -178,7 +178,7 @@ pub fn keep(folder: &Path, tracks: &[&str], mut go_on: impl FnMut(&str, Step) ->
         } else {
             let refused = |why| not_made(folder, track, why);
             match written(&wav, &part, &mut go_on).and_then(|go| Ok(go && checked(&wav, &part, &mut go_on)?)) {
-                Ok(true) => fs::rename(&part, &flac).map_err(|error| refused(format!("not renamed: {}", error.kind()))),
+                Ok(true) => fs::rename(&part, &flac).map_err(|error| refused(format!("not renamed: {}", said(&error)))),
                 Ok(false) => Err(Kept::Stopped),
                 Err(error) => Err(refused(error.to_string())),
             }
@@ -199,7 +199,7 @@ pub fn keep(folder: &Path, tracks: &[&str], mut go_on: impl FnMut(&str, Step) ->
         }
         // On Windows, a WAV another program holds open may be refused: both stay, either is the track.
         if let Err(error) = fs::remove_file(&wav) {
-            kept.push((track.to_string(), Kept::Both(format!("its WAV not removed: {}", error.kind()))));
+            kept.push((track.to_string(), Kept::Both(format!("its WAV not removed: {}", said(&error)))));
             continue;
         }
         synced(folder);
@@ -216,6 +216,14 @@ fn not_made(folder: &Path, track: &str, why: String) -> Kept {
     match folder.join(format!("{track}.flac")).exists() {
         true => Kept::Both(why),
         false => Kept::Wav(why),
+    }
+}
+
+/// What the system answered, its own code beside the kind: several share the kind « uncategorized » (#2038).
+fn said(error: &io::Error) -> String {
+    match error.raw_os_error() {
+        Some(code) => format!("{} (os error {code})", error.kind()),
+        None => error.kind().to_string(),
     }
 }
 
