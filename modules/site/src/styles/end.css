@@ -30,7 +30,6 @@
 .end .on-dark, html[data-site="dark"] .end .on-light { display: none; }
 html[data-site="dark"] .end .on-dark { display: block; }
 .end .chip { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--fs-small); background: var(--bg-sunken); color: var(--text-secondary); }
-.end .chip-warning { background: var(--warning-bg); color: var(--warning); font-weight: 600; }
 .end .pblock { display: grid; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle); }
 .end .amount { display: flex; align-items: baseline; gap: 10px; }
 /* B6: the systems' marks at the right of the price, on its line. */
@@ -49,26 +48,23 @@ html[data-site="dark"] .end .on-dark { display: block; }
 .end .linux .strip span + span { border-left-color: var(--border-subtle); }
 .end .strip b { font-family: var(--display); font-size: 17px; font-weight: 700; color: var(--text-primary); letter-spacing: -.01em; }
 /* The distributions' marks before their names, at the install tabs' height; Ubuntu's white on its orange disc, Debian's on a plate in the dark. */
-.end .strip b { display: inline-flex; align-items: center; gap: 8px; }
-.end .strip b img { height: 18px; width: auto; flex: none; }
-.end .strip .mark-ubuntu { background: #E95420; border-radius: 50%; box-shadow: 0 0 0 3px #E95420; }
-html[data-site="dark"] .end .strip .mark-debian { background: #FFFFFF; border-radius: 50%; width: 18px; height: 18px; padding: 3px; object-fit: contain; }
+.end .strip b { display: inline-flex; align-items: baseline; gap: 8px; }
+/* One box for the three marks, so that they and the names stand each on one edge; centred on the name, out of its
+   baseline, which would be the picture's foot. */
+.end .strip b img { width: 20px; height: 20px; flex: none; align-self: center; object-fit: contain; }
+.end .strip .mark-ubuntu { background: #E95420; border-radius: 50%; padding: 3px; }
+html[data-site="dark"] .end .strip .mark-debian { background: #FFFFFF; border-radius: 50%; padding: 3px; }
 /* B6: Linux's distributions one under the other, each its way beside its name, the card's height filled. */
 /* The distributions take the card's spare height, so its blocks keep their gap whatever the font (GitHub's runner sets
    system-ui wider: 33 px between them, CI run 46254532862); the gaps 6 px, 16 px saved on the price's screen at 1280 × 720. */
 .end .linux .strip { grid-template-columns: 1fr; flex: 1; }
-.end .linux .strip span { display: flex; align-items: baseline; gap: 10px; padding: 12px; }
+.end .linux .strip span { display: grid; grid-template-columns: max-content 1fr; align-items: baseline; align-content: center; gap: 10px; padding: 12px; }
 .end .linux .strip span + span { border-left: 0; border-top: 1px solid var(--border-subtle); }
 .end .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .end .checks li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; color: var(--text-secondary); font-size: 15px; }
 .end .checks .ico { color: var(--accent); margin-top: 4px; width: 16px; height: 16px; }
 .end .mac { color: var(--text-secondary); font-size: 14px; padding: 8px 12px; background: var(--bg-sunken); border-radius: var(--r-md); }
 .end .row-b { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
-/* Until the Store's listing exists, the words where its badge will be: a line of text, the Windows mark before it, never
-   a grey pill that reads as a disabled button (the coordinator, 2026-11-28). */
-.end .soon-line { margin: 0; color: var(--text-secondary); font-size: 15px; font-weight: 600; }
-.end .soon-line .mark { display: inline-block; width: 1cap; height: 1cap; margin-right: 8px; background: currentColor;
-  -webkit-mask: url(/img/brands/windows-logo-2021.svg) center / contain no-repeat; mask: url(/img/brands/windows-logo-2021.svg) center / contain no-repeat; }
 /* « Me prévenir de la sortie » (ADR-0021): one field and its button on one line, the sentence under them. The trap
    is out of sight and out of reach for everyone (aria-hidden, tabindex -1), not display: none, which robots skip. */
 .end .notify { display: grid; gap: 6px; scroll-margin-top: var(--sp-8); }
@@ -103,6 +99,8 @@ html[data-site="dark"] .end .strip .mark-debian { background: #FFFFFF; border-ra
 .end .need-body h3 { font-size: 17px; margin-bottom: 4px; }
 .end .need-body p { color: var(--text-secondary); font-size: 15px; margin-bottom: 10px; }
 .end .need-body ul { margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 15px; display: grid; gap: 4px; }
+.end .need-body .need-os { grid-column: 1 / -1; padding: 0; list-style: none; }
+.end .need-os b { color: var(--text-primary); }
 
 /* The questions. */
 .end .faq-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.6fr); gap: 56px; align-items: start; }

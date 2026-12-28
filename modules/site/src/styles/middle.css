@@ -78,7 +78,6 @@ html[data-site="dark"] .mid .pshot-f .on-dark { display: block; }
 .mid .ft .v, .mid .case .v { display: block; width: 100%; height: auto; aspect-ratio: 240 / 112; margin-bottom: 10px; background: var(--bg-sunken); border-radius: var(--r-md); }
 .mid .v .doc { fill: var(--bg-surface); stroke: var(--border-subtle); stroke-width: 1.5; filter: drop-shadow(0 6px 14px rgb(30 50 100/.14)); }
 html[data-site="dark"] .mid .v .doc { stroke: var(--border-control); filter: none; }
-.mid .v .faded { opacity: .7; }
 .mid .v .ln { stroke: var(--text-tertiary); stroke-width: 4; stroke-linecap: round; opacity: .55; fill: none; }
 .mid .v .me { stroke: var(--track-me); stroke-width: 4; stroke-linecap: round; fill: none; }
 .mid .v .dots { stroke: var(--border-control); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0 8; fill: none; }
@@ -102,8 +101,6 @@ html[data-site="dark"] .mid .v .doc { stroke: var(--border-control); filter: non
 .mid .v .w-mid { stroke: var(--border-control); stroke-width: 1; opacity: .6; }
 .mid .v text { font: 700 11px system-ui, sans-serif; fill: var(--accent); }
 .mid .v text.onacc { fill: var(--on-accent); }
-/* « Bientôt » as planche v4 draws it (.soon): right after the title, on its line, the accent on its tint. */
-.mid .ft h3 .chip { display: inline-flex; margin-left: 6px; height: 20px; padding: 0 8px; vertical-align: 2px; border-radius: var(--r-pill); background: var(--bg-tint); color: var(--accent); font-size: 12px; font-weight: 700; font-family: system-ui, -apple-system, "Segoe UI", Cantarell, sans-serif; letter-spacing: 0; }
 .mid .ft p { color: var(--text-secondary); font-size: 15px; line-height: 1.5; }
 /* Who it is for. */
 .mid .cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }

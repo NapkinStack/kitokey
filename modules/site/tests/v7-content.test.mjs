@@ -44,7 +44,7 @@ test("the hero's note begins with v7's sparkles", async () => {
 
 // B7.1b (the decider's option 2, 2026-11-29): the capture moved to Privacy; tests/b7-capture.test.mjs holds it.
 
-// B7.3 (#1362, the decider, 2026-11-29): Fedora's note alone, in its panel's foot; Debian's link was « appreciated », not owed.
+// B7.3 (#1362, the decider, 2026-11-29): Fedora's note in its panel's foot; Debian's link was « appreciated », not owed.
 test("Fedora, Ubuntu and Debian: their logo in their tab, decorative; Fedora's project linked in its panel", async () => {
   for (const lang of ["fr", "en"]) {
     const html = await page(lang);

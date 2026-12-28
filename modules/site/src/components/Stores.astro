@@ -1,0 +1,10 @@
+---
+// D292: the two stores, always there. Until a store's address is set (site.config.mjs, `pages`), its button says « soon »
+// and leads to the field of the release's form (`field`), which the browser focuses by itself, no script needed.
+import { landing } from "../lib/landing.mjs";
+import { stores } from "../../site.config.mjs";
+
+const { lang, field } = Astro.props;
+const { soon, ...names } = landing.stores[lang];
+---
+<div class="stores">{Object.entries(stores).map(([os, to]) => <a class="store" href={to || `#${field}`}>{os === "windows" ? <span class="mark win" aria-hidden="true"></span> : <><img class="mark on-light" src="/img/brands/apple-logo-black.svg" alt="" width="14" height="17" /><img class="mark on-dark" src="/img/brands/apple-logo-white.svg" alt="" width="14" height="17" /></>}{names[os]}{!to && <Fragment> <small>{soon}</small></Fragment>}</a>)}</div>

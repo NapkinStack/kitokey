@@ -80,20 +80,20 @@ test("« Toujours sur votre ordinateur » follows the lock, in its tile", async 
   }
 });
 
-test("the Store's line bears the Windows mark (the coordinator, 2026-11-28: the Store's bag comes with its badge), the Mac's the Apple's", async () => {
+test("each store's button bears its system's mark (the coordinator, 2026-11-28); the form's button, for both systems, none (D292)", async () => {
   for (const lang of ["fr", "en"]) {
     const html = await page(lang);
-    const store = html.match(/<a class="store-soon"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
-    assert.match(store, /<span class="mark" aria-hidden="true"><\/span>/, `/${lang}/: the Windows mark`);
-    assert.doesNotMatch(store, /<img/, `/${lang}/: the mark in its own colours`);
-    const mac = html.match(/<p class="cta-note">[\s\S]*?<\/p>/)?.[0] ?? "";
+    const [windows, mac] = [...html.matchAll(/<a class="store"[^>]*>[\s\S]*?<\/a>/g)].map(([button]) => button);
+    assert.match(windows, /<span class="mark win" aria-hidden="true"><\/span>/, `/${lang}/: the Windows mark`);
+    assert.doesNotMatch(windows, /<img/, `/${lang}/: the mark in its own colours`);
     assert.match(mac, /<img[^>]*src="\/img\/brands\/apple-logo-(black|white)\.svg"[^>]*alt=""/, `/${lang}/: the Mac's mark`);
+    for (const [button] of html.matchAll(/<button type="submit"[\s\S]*?<\/button>/g)) assert.doesNotMatch(button, /class="mark/, `/${lang}/: ${button}`);
   }
 });
 
 test("the Windows mark is the button's one colour, its owner's file as a mask, no plate, as tall as the capitals", async () => {
   const css = await readFile(join(root, "src", "styles", "hero.css"), "utf8");
-  const rule = css.match(/\.store-soon \.mark \{[^}]*\}/)?.[0] ?? "";
+  const rule = css.match(/\.store \.mark\.win \{[^}]*\}/)?.[0] ?? "";
   assert.match(rule, /background: currentColor/);
   assert.match(rule, /(?<!-webkit-)mask: url\(\/img\/brands\/windows-logo-2021\.svg\)/);
   assert.match(rule, /-webkit-mask: url\(\/img\/brands\/windows-logo-2021\.svg\)/);

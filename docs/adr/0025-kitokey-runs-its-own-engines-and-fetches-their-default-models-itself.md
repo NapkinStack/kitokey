@@ -152,6 +152,12 @@ and not answered; on Windows none was. No file under `modules/shell/src` or `mod
 The release build fetching from R2 (D192's proof) was not read again: it needs no tester, and is read at cycle 21's closure. The
 testers' part moves to the cycle that carries their trials. Due, unchanged: **2027-01-31**.
 
+Read at 21-kitokey-on-sale-on-the-mac's closure, 2026-12-27: missed so far for the release build fetching from R2, the one point read
+here. No run shows it: D192 (#1672) was held against a local stand-in and never asked the real worker nor bucket. The source asks the
+signing worker first, then R2, with Hugging Face behind (`modules/shell/src/store.rs`), and main's three builds of 4f0ba61f4 were given
+the worker's address and its secret (runs 52167508140, 52167508171 and 52167508311). The one test that reaches the internet downloads
+from Hugging Face (run 52161264600). Still needed: a build of main seen receiving a model from R2. Due, unchanged: **2027-01-31**.
+
 If it is not met: a click comes back for the minutes' model (decision 2 for Whisper alone), by a new ADR.
 
 ## Consequences
