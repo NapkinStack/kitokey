@@ -1,10 +1,12 @@
 ---
 goal: "Kitokey can be bought: the two stores have all they ask for, the site and every page say only what is true and lead to the store, and a person who chose a service of their own is shown that one"
-status: accepted          # accepted on the day below; started by cycle 21's early closure (C5)
+status: closed            # accepted on the day below; started by cycle 21's early closure (C5); closed early on the day of `ended_on`
 appetite_weeks: 2
 start: 2026-12-27         # cycle 21's early closure
 end: 2027-01-10           # start + appetite: the circuit breaker
 accepted_on: 2026-12-27   # its content and its lots
+outcome: completed        # closed early: every deliverable is delivered
+ended_on: 2026-12-28
 lots:  # the order planned; one module each (C13, docs/project/tools/lots.py)
   - {id: A, deliverables: [D290, D291, D292]}
   - {id: B, deliverables: [D258, D293, D299]}
@@ -257,6 +259,42 @@ A new transcription or voices engine; a feature a store does not ask for; anythi
 
 ## Closure
 
-<Written at the end.>
+**Closed early, 2026-12-28**, before its end of 2027-01-10, with the outcome **completed**: the nine deliverables are delivered.
+The decider's approval of this pull request is their word for it.
 
-**Documents brought current:** <at closure>
+Version 1.2.0 is out for Linux. It is not the one the stores receive: on 2026-12-28 the decider chose that 1.3.0 is, with
+everything left in it. Cycle 23 makes it, and takes over the rows of *What needs a person* that are still owed.
+
+**Accepted (9 of 9)**, from their records (`nstack deliver --write-states`). Each line says only what the pull requests said was not
+proven.
+
+| | Deliverable | Its pull requests | Not proven |
+|---|---|---|---|
+| D290, D291, D292 | The site, true and ready to sell | #2029 | The page on a real telephone; the installation on a fresh Debian 13 |
+| D258, D293, D299 | What the stores show and ask, the testers' pages | #2031 | The fields owed by the decider: named, not filled; a purchase and a real call on Windows and on a Mac |
+| D294, D295 | The service a person chose | #2030 | Windows and the Mac by hand; a real screen reader |
+| D298 | Version 1.2.0 | #2045, #2051 | The app's Mac job at the tag's own commit: GitHub gave it no Mac. It was green one commit before, the number alone having changed since |
+
+**Held otherwise than written**:
+
+- **D258**, last criterion: Bugsink was chosen on 2026-12-28, after the version was made. 1.2.0 is given no address and sends
+  nothing; the policy and the stores' declarations change with 1.3.0 (D301, D303).
+- **D298**: 1.2.0 goes to Linux alone; nothing of it is submitted to a store.
+
+**Deferred**: none.
+
+**Outside the cycle**: the voices asked in number on a short call (#2047), and `chrono` replaced in transcription and summary
+(#2047, #2048).
+
+**A trial held by a person**: a real call recorded on Fedora, done by the decider on 2026-12-28 (#449, closed), which D41 waited for.
+
+**The open issues**, sorted on 2026-12-28 by a session that did not frame this cycle: none done, duplicate or obsolete; all are
+kept. #1939, #2043 and #2046 enter cycle 23, and #2040 is corrected by #2049, outside any cycle. #426, #482, #2006 and #255 wait for
+a person's trial, #1454 for its report to WebKit, and #1912 for its trial's end, 2027-01-31. #129 is the project's log.
+
+**Success criteria moved**: none recorded.
+
+**Due at this closure**: none. The six records of 2026-12-31, and ADR-0028 of 2027-01-15, are read in cycle 23 from their day on.
+
+**Documents brought current:** by this pull request, this file and cycle 23's. By the deliverables' own: the site and the README
+(#2029), the privacy policy, `docs/store/` and the testers' pages (#2031). The module map did not change.
