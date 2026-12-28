@@ -602,9 +602,31 @@ for name, (section, required) in ASKED.items():
     missing = unanswered({"listing.md": microsoft, "mac-listing.md": listing}[name], section, required)
     check(f"docs/store/{name}: each field its store asks before a first sale has a value, or who owes it and where it is typed (D293 c1)",
           not missing, missing)
-# D258 c4: no server is chosen for the error reports, so what each store is told says that this version sends none.
-silent = [name for name, text in {"listing.md": microsoft, "mac-listing.md": listing}.items() if "this version sends no error report" not in text.lower()]
-check("each listing says that this version sends no error report (D258 c4)", not silent, silent)
+# PDR-0014, decision 6: what each store is told says that the error reports leave by default, from the version that sends them.
+with open(os.path.join(os.path.dirname(mac), "windows", "certification.md"), encoding="utf-8") as words:
+    certified = words.read()
+SENT = "from 1.3.0, kitokey sends a short technical report by default when something goes wrong"
+silent = [name for name, text in {"listing.md": microsoft, "mac-listing.md": listing, "certification.md": certified}.items()
+          if SENT not in " ".join(text.replace("\n> ", " ").lower().split()) or "sends no error report" in text.lower()]
+check("each store is told that Kitokey sends technical error reports by default from 1.3.0, and none that it sends none (PDR-0014)", not silent, silent)
+answers = next((line for line in listing.splitlines() if line.startswith("| Privacy answers |")), "")
+wanted = ("Crash Data", "Other Diagnostic Data", "App Functionality", "Not linked to the user", "Not used for tracking")
+check("the Mac's privacy answers declare the diagnostics, not linked to the person and without tracking (PDR-0014)",
+      all(word in answers for word in wanted) and "not collected" not in answers, answers[:300])
+# The same said in the app, where Apple reads it: only these keys and values, for it refuses a manifest that holds another.
+try:
+    with open(os.path.join(mac, "PrivacyInfo.xcprivacy"), "rb") as manifest:
+        declared = plistlib.load(manifest)
+except (OSError, ValueError) as error:
+    declared = error
+check("the Mac's privacy manifest declares those two diagnostics and nothing else (PDR-0014)",
+      declared == {"NSPrivacyTracking": False, "NSPrivacyCollectedDataTypes": [
+          {"NSPrivacyCollectedDataType": f"NSPrivacyCollectedDataType{kind}", "NSPrivacyCollectedDataTypeLinked": False,
+           "NSPrivacyCollectedDataTypeTracking": False,
+           "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]}
+          for kind in ("CrashData", "OtherDiagnosticData")]}, declared)
+laid = 'install -m644 "$here/PrivacyInfo.xcprivacy" "$app/Contents/Resources/PrivacyInfo.xcprivacy"'
+check("mac/build.sh lays it in the app's resources, before the seal", 0 <= macbuild.find(laid) < macbuild.index(bundle), macbuild[-900:])
 told = re.findall(r"^\| `(com\.napkinstack\.kitokey\.\w+)` \| (English|Français) \| ([^|]+) \| ([^|]+) \|$", listing, re.M)
 check("the Mac's two purchases are named and described in both languages, within App Store Connect's limits (D293 c1)",
       [row[:2] for row in told] == [(f"com.napkinstack.kitokey.{one}", language) for one in ("trial14", "unlock") for language in ("English", "Français")]
