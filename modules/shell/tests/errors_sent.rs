@@ -222,41 +222,34 @@ fn an_address_given_as_kitokey_starts_is_this_computer_alone() {
     assert_eq!(Address::tried("https://reports.example/errors"), None);
 }
 
-/// What `build.rs` asks of the address it is given.
+/// What `build.rs` asks of the address it is given, and of the policy: the service that handles the reports, by its name.
 #[test]
-fn an_address_the_policy_does_not_name_in_both_languages_is_refused() {
-    let url = "https://reports.example/errors/";
-    let policy = |english: &str, french: &str| format!("# Policy\n\n## English\n\nTo {english}.\n\n## Français\n\nVers {french}.\n");
-    let whole = "`https://reports.example/errors`";
-    assert_eq!(named(url, &policy(whole, whole)), Ok(()));
-    assert_eq!(named(url, &policy("reports.example/errors", "reports.example/errors/")), Ok(()));
+fn a_policy_that_does_not_name_the_service_in_both_languages_is_refused() {
+    let url = "https://reports.example/errors";
+    let policy = |english: &str, french: &str| format!("# Policy\n\n## English\n\nBy {english}.\n\n## Français\n\nPar {french}.\n");
+    assert_eq!(named(url, &policy("Bugsink, in Europe", "Bugsink, en Europe")), Ok(()));
     for (english, french, missing) in [
-        (whole, "nous", "French"),
-        ("us", whole, "English"),
-        // Another host that holds its name.
-        (whole, "`eu.reports.example/errors`", "French"),
-        ("`reports.example.org/errors`", whole, "English"),
-        // The host named for another thing: its site, an address to write to, another of its pages.
-        ("reports.example", whole, "English"),
-        (whole, "aide@reports.example", "French"),
-        (whole, "reports.example/errors/other", "French"),
+        ("Bugsink", "nous", "French"),
+        ("us", "Bugsink", "English"),
+        // Another name that holds it.
+        ("Bugsinks", "Bugsink", "English"),
+        ("Bugsink", "NotBugsink", "French"),
     ] {
         let why = named(url, &policy(english, french)).unwrap_err();
-        assert!(why.contains("reports.example") && why.contains(missing), "{why}");
+        assert!(why.contains("Bugsink") && why.contains(missing), "{why}");
     }
-    assert!(named(url, "reports.example/errors").is_err(), "no part in either language");
-    let on_windows = policy(whole, whole).replace('\n', "\r\n");
+    assert!(named(url, "Bugsink").is_err(), "no part in either language");
+    let on_windows = policy("Bugsink", "Bugsink").replace('\n', "\r\n");
     assert_eq!(named(url, &on_windows), Ok(()), "as Git writes the file there");
-    assert!(
-        named("http://reports.example/errors/", &policy(whole, whole)).is_err(),
-        "never sent to in clear"
-    );
-    // The policy itself is read as it is written: an address it names in both languages, and two it does not, one on the
-    // site it names.
+    for refused in ["http://reports.example/errors", "reports.example/errors"] {
+        assert!(
+            named(refused, &policy("Bugsink", "Bugsink")).is_err(),
+            "{refused}: never sent to in clear, nor to no host"
+        );
+    }
+    // The policy itself, read as it is written.
     let written = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/privacy.md")).unwrap();
-    assert_eq!(named("https://huggingface.co/", &written), Ok(()));
-    assert!(named("https://unnamed.example/", &written).is_err());
-    assert!(named("https://kitokey.com/unnamed", &written).is_err());
+    assert_eq!(named(url, &written), Ok(()));
 }
 
 #[test]
@@ -649,8 +642,9 @@ fn a_report_refused_for_good_is_put_aside_and_the_next_ones_leave() {
         for place in ["src/a.rs:1", "src/b.rs:1"] {
             reports.add("kitokey", seen(place), None).unwrap();
         }
-        // No next try comes by itself: the second leaves in the same turn as the first.
+        // No next try comes by itself: the second leaves in the same turn as the first, on a busy machine too (#2046).
         const NEVER_AGAIN: Limits = Limits {
+            a_try: Duration::from_secs(4),
             again: &[Duration::from_secs(3600)],
             ..QUICK
         };

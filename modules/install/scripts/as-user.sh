@@ -10,9 +10,9 @@ eval "$tools" >/tmp/tools.log 2>&1 || { tail -5 /tmp/tools.log; echo "  FAIL  wh
 id meet >/dev/null 2>&1 || useradd -m meet
 home=$(getent passwd meet | cut -d: -f6)
 # As the applications' menu starts it, on a display and a session bus of its own. Automation is
-# what tauri-driver turns on; WebKit's own sandbox needs namespaces a container does not give.
+# what tauri-driver turns on; WebKit's own sandbox needs namespaces a container does not give. No trial sends a report (D265).
 start() { # start [<the script that starts it: start-as-user.py, unless told>]
-  runuser -u meet -- env HOME="$home" PYTHONUNBUFFERED=1 TAURI_WEBVIEW_AUTOMATION=true WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 \
+  runuser -u meet -- env HOME="$home" KITOKEY_REPORTS=none PYTHONUNBUFFERED=1 TAURI_WEBVIEW_AUTOMATION=true WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 \
     xvfb-run -a dbus-run-session -- timeout 180 python3 "${1:-/start-as-user.py}" "$driver" >/tmp/start.out 2>/tmp/start.log
   grep '^{' /tmp/start.out | tail -1
 }

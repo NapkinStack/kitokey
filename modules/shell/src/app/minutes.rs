@@ -427,7 +427,6 @@ pub(crate) fn freed(shell: State<'_, Shell>, names: Vec<String>, whole: bool) ->
             named::leaving(&meetings::titles_file(), folder);
         }
     }
-    // Its reason alone: the system's own wording names a file.
     let trashed = folders::to_trash(&gone);
     if whole {
         // Those it took before it refused one, too.
@@ -439,7 +438,7 @@ pub(crate) fn freed(shell: State<'_, Shell>, names: Vec<String>, whole: bool) ->
             .collect();
         agreements_forgotten(&shell, &taken);
     }
-    trashed.map_err(|error| shell.told(Failure::Trash(refusal(&error)), "the system's trash refused"))
+    trashed.map_err(|why| shell.told(Failure::Trash(why), "the system's trash refused"))
 }
 
 /// The meetings gone, named no more by the services kept: settings hold no trace of them. Settings that cannot be read or

@@ -505,6 +505,12 @@ fn another_number_of_voices_found_is_said_whoever_told_them_on_this_transcript_a
         assert_eq!(other(engine, made, &["1", "2", "1"]), Some(2), "{engine}");
         assert_eq!(other(engine, made, &["1", "2", "3", "4"]), Some(4), "{engine}");
         assert_eq!(other(engine, made, &["1", "2", "3", "1"]), None, "{engine}: everyone was found");
+        // The third told where no line of the call starts: the lines show two, but everyone was found.
+        assert_eq!(
+            other(engine, made, &["1", "2", "1", "2", "3"]),
+            None,
+            "{engine}: the third is on no line"
+        );
         assert_eq!(other(engine, made, &[]), None, "{engine}: no line to count");
         assert_eq!(other(engine, "2026-12-14T10:42:07+01:00", &["1", "2"]), None, "{engine}");
     }

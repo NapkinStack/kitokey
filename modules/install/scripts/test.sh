@@ -602,9 +602,39 @@ for name, (section, required) in ASKED.items():
     missing = unanswered({"listing.md": microsoft, "mac-listing.md": listing}[name], section, required)
     check(f"docs/store/{name}: each field its store asks before a first sale has a value, or who owes it and where it is typed (D293 c1)",
           not missing, missing)
-# D258 c4: no server is chosen for the error reports, so what each store is told says that this version sends none.
-silent = [name for name, text in {"listing.md": microsoft, "mac-listing.md": listing}.items() if "this version sends no error report" not in text.lower()]
-check("each listing says that this version sends no error report (D258 c4)", not silent, silent)
+# PDR-0014, decision 6: what each store receives says that the error reports leave by default, from the version that sends them,
+# who handles them and for how long: in the notes themselves, not in the table above them.
+with open(os.path.join(os.path.dirname(mac), "windows", "certification.md"), encoding="utf-8") as words:
+    certified = words.read()
+received = {"listing.md": "\n".join(line[1:] for line in microsoft.splitlines() if line.startswith(">")),
+            "mac-listing.md": listing.partition("\n## Notes for App Review\n")[2], "certification.md": certified}
+SENT = ("from 1.3.0, kitokey sends a short technical report by default when something goes wrong",
+        "it goes through our server to bugsink, in europe, which deletes it after 60 days", "it is turned off in settings, « privacy »")
+unsaid = {name: [one for one in SENT if one not in " ".join(text.lower().split())] for name, text in received.items()}
+check("each store is told that Kitokey sends technical error reports by default from 1.3.0, who handles them, for how long, and how to turn them off (PDR-0014)",
+      not any(unsaid.values()), unsaid)
+KIND = r"(?:(?:any|an|us|technical|error) )*reports?\b"
+denied = {name: re.findall(rf"(?:never sends?|sends? no|(?:does|do|will) not send|sends? us no) {KIND}", " ".join(text.lower().split()))
+          for name, text in {"listing.md": microsoft, "mac-listing.md": listing, "certification.md": certified}.items()}
+check("no page of the stores says that Kitokey sends no error report (PDR-0014)", not any(denied.values()), denied)
+answers = next((line for line in listing.splitlines() if line.startswith("| Privacy answers |")), "")
+wanted = ("Crash Data", "Other Diagnostic Data", "App Functionality", "Not linked to the user", "Not used for tracking")
+check("the Mac's privacy answers declare the diagnostics, not linked to the person and without tracking (PDR-0014)",
+      all(word in answers for word in wanted) and "not collected" not in answers, answers[:300])
+# The same said in the app, where Apple reads it: only these keys and values, for it refuses a manifest that holds another.
+try:
+    with open(os.path.join(mac, "PrivacyInfo.xcprivacy"), "rb") as manifest:
+        declared = plistlib.load(manifest)
+except (OSError, ValueError) as error:
+    declared = error
+check("the Mac's privacy manifest declares those two diagnostics and nothing else (PDR-0014)",
+      declared == {"NSPrivacyTracking": False, "NSPrivacyCollectedDataTypes": [
+          {"NSPrivacyCollectedDataType": f"NSPrivacyCollectedDataType{kind}", "NSPrivacyCollectedDataTypeLinked": False,
+           "NSPrivacyCollectedDataTypeTracking": False,
+           "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]}
+          for kind in ("CrashData", "OtherDiagnosticData")]}, declared)
+laid = 'install -m644 "$here/PrivacyInfo.xcprivacy" "$app/Contents/Resources/PrivacyInfo.xcprivacy"'
+check("mac/build.sh lays it in the app's resources, before the seal", 0 <= macbuild.find(laid) < macbuild.index(bundle), macbuild[-900:])
 told = re.findall(r"^\| `(com\.napkinstack\.kitokey\.\w+)` \| (English|Français) \| ([^|]+) \| ([^|]+) \|$", listing, re.M)
 check("the Mac's two purchases are named and described in both languages, within App Store Connect's limits (D293 c1)",
       [row[:2] for row in told] == [(f"com.napkinstack.kitokey.{one}", language) for one in ("trial14", "unlock") for language in ("English", "Français")]
@@ -1040,6 +1070,30 @@ for recipe in ("ppa/source.sh", "copr/srpm.sh"):
     check(f"{recipe}: what each module fetches is inside, and the crates of every lock file, a module's second program among them (D245)",
           'for fetch in "$top"/modules/*/scripts/fetch.sh' in said and "find modules -name Cargo.lock" in said
           and "modules/install/scripts/programs.py" in said, said[-1500:])
+# The shell's build compares the address of the error reports with the privacy policy (D265): it is in both source packages.
+for recipe in ("ppa/source.sh", "copr/srpm.sh"):
+    said = text(os.path.join(os.path.dirname(sys.argv[1]), recipe))
+    tree_taken = re.search(r'^git .* archive --format=tar "\$ref" (.*?) \$\(', said, re.M)
+    check(f"{recipe}: the privacy policy is inside, where the shell's build reads it (D265)",
+          tree_taken and "docs/privacy.md" in tree_taken[1].split(), tree_taken and tree_taken[0])
+# No trial sends a report (D265): Kitokey is started with KITOKEY_REPORTS naming no address. « none », as Windows drops an empty variable.
+def code(*path):
+    """A file of this module or a workflow, its comments left out."""
+    return re.sub(r"^\s*#.*$", "", text(os.path.join(*path)), flags=re.M)
+install, workflows = os.path.dirname(sys.argv[1]), os.path.dirname(workflow_path)
+begun = re.search(r"^start\(\).*?^}", code(install, "scripts", "as-user.sh"), re.M | re.S)
+check("Linux: Kitokey started as its user sends no report", begun and re.search(r"runuser -u meet -- env (\S+ )*KITOKEY_REPORTS=none ", begun[0]), begun and begun[0])
+for script, starts in (("trial.ps1", "Start-Process "), ("certify.ps1", "& $kit test")):
+    said = code(install, "windows", script)
+    before_it = said.split(starts, 1)[0]
+    check(f"windows/{script}: nor does the one started here, by this script or by Windows for the package",
+          starts in said and "$env:KITOKEY_REPORTS = 'none'" in before_it
+          and "[Environment]::SetEnvironmentVariable('KITOKEY_REPORTS', 'none', 'User')" in before_it
+          and "[Environment]::SetEnvironmentVariable('KITOKEY_REPORTS', $null, 'User')" in said.split("finally", 1)[-1], before_it[-400:])
+step = code(workflows, "windows-app.yml").split("- name: The zip's Kitokey, started and still running", 1)[-1]
+check("windows-app.yml: nor does the zip's", "$env:KITOKEY_REPORTS = 'none'" in step.split("Start-Process ", 1)[0], step[:300])
+opened = re.findall(r"^\s*open .*Kitokey\.app.*$", code(workflows, "macos-app.yml"), re.M)
+check("macos-app.yml: nor does the Mac's, each time it is opened", opened and all("--env KITOKEY_REPORTS=none" in one for one in opened), opened)
 # A pull request changing a file the PPA's recipe uses builds the package on it (#1880): each file of the repository
 # source.sh takes, the modules' sources apart, and the version, are among the paths ppa.yml watches.
 with open(os.path.join(os.path.dirname(workflow_path), "ppa.yml"), encoding="utf-8") as file:
@@ -1070,6 +1124,43 @@ check("a request's tokens are counted at Qwen3's own count or up to 1.5 times it
 lasting = {name: len(lines) * fit["LASTS"] for name, lines in fit["MEETINGS"].items()}
 check("each meeting asked is under the 30 minutes from which its minutes are asked in two halves (#1805, #1437)",
       max(lasting.values()) < 30 * 60, lasting)
+# What the e2e judges installed (D80), played on a tree: Copr's package has one more link a program than the spec's files,
+# laid by rpm as its symbols are kept apart (D262), as 1.2.0's on Fedora 45 did. Only that package holds them, built whole
+# from the source, two hours on Copr: no pull request makes it, so its tree is played here.
+def judged(change=lambda at, links: None):
+    with tempfile.TemporaryDirectory() as made:
+        at = os.path.realpath(made)
+        programs = [f"{at}/usr/bin/{name}" for name in ("kitokey", "kitokey-llm")]
+        links = f"{at}/usr/lib/.build-id"
+        for path in (*programs, f"{at}/usr/bin/another"):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "w").close()
+        for number, path in enumerate(programs):
+            os.makedirs(f"{links}/1{number}")
+            os.symlink(f"../../../../usr/bin/{os.path.basename(path)}", f"{links}/1{number}/{'c' * 38}")
+        change(at, links)
+        listed = programs + [links] + sorted(os.path.join(folder, name) for folder, folders, names in os.walk(links) for name in folders + names)
+        done = subprocess.run(["bash", os.path.join(os.path.dirname(sys.argv[1]), "scripts", "judge-installed.sh"), f"printf '%s\\n' {shlex.join(listed)}", "true"],
+                              capture_output=True, text=True, env={**os.environ, "root": at, "expected": " ".join(programs), "optional": ""})
+        return done.returncode, done.stdout.replace(at, "")
+told = judged()
+check("installed from Copr, rpm's link to each program, by its build's number, is allowed", told == (0, ""), told)
+def linked(target):
+    return lambda at, links: (os.makedirs(f"{links}/ab"), os.symlink(target, f"{links}/ab/{'d' * 38}"))
+def plain(at, links):
+    os.makedirs(f"{links}/ab")
+    open(f"{links}/ab/{'d' * 38}", "w").close()
+def elsewhere(at, links):
+    os.symlink("../../../../usr/bin/kitokey", f"{links}/kitokey")
+for what, change, where in (
+        ("a second link to one program", linked("../../../../usr/bin/kitokey"), "/usr/lib/.build-id/ab/"),
+        ("a link to a program that is not ours", linked("../../../../usr/bin/another"), "/usr/lib/.build-id/ab/"),
+        ("a link to nothing", linked("../../../../usr/bin/absent"), "/usr/lib/.build-id/ab/"),
+        ("a file in a link's place", plain, "/usr/lib/.build-id/ab/"),
+        ("a link not named by a build's number", elsewhere, "/usr/lib/.build-id/kitokey"),
+        ("a folder with no link", lambda at, links: os.makedirs(f"{links}/ab"), "/usr/lib/.build-id/ab")):
+    told = judged(change)
+    check(f"{what} is still refused, and named", told[0] == 1 and where in told[1], told)
 print("test: passed" if not failed else "test: FAILED")
 sys.exit(failed)
 PY
