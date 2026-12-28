@@ -140,14 +140,14 @@ test("Debian's mark on a round plate, in the install's tabs and in the price's s
 // nora's mutant n2 at acd6796 survived: Fedora's note left shown under another system's tab, and no check went red.
 // The note belongs to its system's tab: shown with Fedora's, out of sight under Ubuntu's and Debian's (B7.3: in its
 // panel's foot, hidden with its panel).
-test("the install's note follows its system's tab: Fedora's shown with Fedora, hidden under Ubuntu and Debian", async () => {
+test("each install note follows its system's tab: Fedora's shown with Fedora, Debian's with Debian, none under Ubuntu", async () => {
   await look(async (browser, origin) => {
     for (const lang of ["fr", "en"]) {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
-      const notes = () => page.evaluate(() => [...document.querySelectorAll(".get .os-foot")].map((e) => [e.closest(".os-panel").dataset.os, !!e.closest("[hidden]"), e.getClientRects().length > 0]));
+      const notes = () => page.evaluate(() => [...document.querySelectorAll(".get .os-foot, .get .os-first")].map((e) => [e.closest(".os-panel").dataset.os, !!e.closest("[hidden]"), e.getClientRects().length > 0]));
       const chosen = (os) => notes().then((all) => all.map(([note, hidden, seen]) => [note, note === os ? [false, true] : [true, false], [hidden, seen]]));
-      assert.ok((await notes()).some(([os]) => os === "fedora"), `/${lang}/: no Fedora note`);
+      assert.deepEqual((await notes()).map(([os]) => os).sort(), ["debian", "fedora"], `/${lang}/`);
       for (const os of ["fedora", "ubuntu", "debian", "fedora"]) {
         await page.click(`#os-tab-${os}`);
         for (const [note, want, got] of await chosen(os)) assert.deepEqual(got, want, `/${lang}/, ${os}'s tab: ${note}'s note [hidden, seen]`);

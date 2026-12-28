@@ -1,6 +1,6 @@
 # Kitokey
 
-**Be in the meeting. The minutes write themselves — and never leave your machine.**
+**Be in the meeting. The minutes write themselves — and stay on your machine, unless you decide otherwise.**
 
 Kitokey records a conversation, transcribes it and writes its minutes on Linux, Windows and macOS — four steps, each usable alone and with the provider you choose, on your machine by default — for people who want to keep control of their data and of their costs.
 
@@ -44,8 +44,9 @@ sudo apt install kitokey
 ```
 
 **On Debian 13**, from the `.deb` made for Ubuntu 24.04, built from this repository; it does not install on
-Debian 12 ([`modules/install`](modules/install/#on-debian)). Building needs `git`,
-[`uv`](https://docs.astral.sh/uv/) and `podman`:
+Debian 12 ([`modules/install`](modules/install/#on-debian)). Building needs `git` and
+`podman` first (`sudo apt install git podman`), then [`uv`](https://docs.astral.sh/uv/getting-started/installation/),
+which Debian 13 does not have:
 
 ```bash
 git clone https://github.com/NapkinStack/kitokey && cd kitokey
