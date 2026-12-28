@@ -458,6 +458,32 @@ fn a_correction_alone_never_says_another_number_of_voices() {
     }
 }
 
+/// Nothing to say when the page opens, whatever the step told: naming the lines one by one never makes it speak (ines, #2049).
+#[test]
+fn a_page_that_said_no_other_number_says_none_once_its_lines_are_named() {
+    // No voice told; then three, the third where no line starts.
+    let nothing: &[(f64, &str)] = &[];
+    let one_on_no_line: &[(f64, &str)] = &[(0.0, "1"), (1.0, "2"), (2.0, "1"), (7.5, "3")];
+    for engine in [HOST, "sherpa-onnx"] {
+        for told in [nothing, one_on_no_line] {
+            let root = tempfile::tempdir().unwrap();
+            let folder = meeting(root.path());
+            heard(&folder, 4);
+            fs::write(folder.join("session.json"), r#"{"contract":"session-audio/v3"}"#).unwrap();
+            let entry = |(start, voice): &(f64, &str)| serde_json::json!({"track": "remote", "start": start, "voice": voice});
+            let kept = serde_json::json!({"contract": "voices/v1", "hint": 2, "engine": engine, "model": "m",
+                                          "aligned_on": "2026-12-15T10:42:07+01:00", "made": "2026-12-15T10:43:51+01:00",
+                                          "told": told.iter().map(entry).collect::<Vec<_>>()});
+            fs::write(folder.join(telling::FILE), kept.to_string()).unwrap();
+            assert_eq!(telling::told_other(&folder), None, "{engine}, {told:?}: as opened");
+            for (start, name) in [(0.0, "Ada"), (1.0, "Inès"), (2.0, "Maya"), (3.0, "Noé")] {
+                voices::line_named(&folder, "remote", start, name, "2026-12-15T11:00:00+01:00").unwrap();
+                assert_eq!(telling::told_other(&folder), None, "{engine}, {told:?}: {name} on a line");
+            }
+        }
+    }
+}
+
 #[test]
 fn another_number_of_voices_found_is_said_whoever_told_them_on_this_transcript_alone() {
     let root = tempfile::tempdir().unwrap();
