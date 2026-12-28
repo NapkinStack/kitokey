@@ -266,6 +266,8 @@ jobs:
           $unpacked = Join-Path $env:RUNNER_TEMP 'zip-started'
           Expand-Archive (Get-Item dist/install/Kitokey-*-windows-x64.zip).FullName $unpacked
           $env:KITOKEY_LOG_DIR = Join-Path $env:RUNNER_TEMP 'zip-started-logs'
+          # No trial sends a report (D265).
+          $env:KITOKEY_REPORTS = 'none'
           $engine = Join-Path $env:LOCALAPPDATA 'com.napkinstack.Kitokey'
           $made = @((Join-Path $env:LOCALAPPDATA 'Kitokey'), (Join-Path $env:APPDATA 'kitokey'), $engine |
             Where-Object { -not (Test-Path $_) })
