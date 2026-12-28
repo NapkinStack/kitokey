@@ -7,6 +7,7 @@ import shutil
 import time
 import wave
 from pathlib import Path
+from urllib.parse import unquote
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import GROUND, shot
@@ -130,11 +131,14 @@ def space_freed(now) -> None:
         browser.find_element(By.ID, "free-do").click()
         gone = wait_for(browser, lambda b: not (roomy / "old" / "local.wav").exists() and not (roomy / "light" / "local.wav").exists(), 10)
         trash = WORK / "data" / "Trash" / "files"
+        # Read by where each came from, never by the name the trash gives it: a second « local.wav » is renamed as the system likes.
+        notes = {n.stem: re.search(r"^Path=(.*)$", n.read_text(), re.M)[1] for n in (trash.parent / "info").glob("*.trashinfo")}
+        came = sorted(unquote(path) for name, path in notes.items() if (trash / name).is_file() and unquote(path).startswith(f"{roomy}/"))
         check(
             "their audio alone goes to the trash; transcript and minutes stay",
             gone and (roomy / "light" / "transcript.jsonl").exists() and (roomy / "old" / "minutes.md").exists()
-            and (roomy / "heavy" / "local.wav").exists() and len(list(trash.glob("local.wav*"))) >= 2,
-            sorted(p.name for p in trash.glob("*")),
+            and (roomy / "heavy" / "local.wav").exists() and came == [str(roomy / name / "local.wav") for name in ("light", "old")],
+            came,
         )
         # The whole meeting: its folder, to the trash.
         # The page is drawn again after each gesture: each is found afresh.
