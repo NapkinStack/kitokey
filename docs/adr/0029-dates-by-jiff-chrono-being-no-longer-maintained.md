@@ -116,24 +116,24 @@ Which library gives our programs dates and hours, now that chrono takes no more 
 | `…T07:00:00+01:00` | keeps +01:00 | `Timestamp` gives the instant and drops the offset | the day of a meeting is read with `Pieces`, which keeps it |
 | no seconds, `+0100`, `[Europe/Paris]` | refused | read by `Timestamp` and `Pieces` | the function refuses what is refused today, held by a test |
 
-**In what order.** No pull request for chrono alone: each module changes in its next lot, after 1.2.0.
+**In what order.** After 1.2.0, each module in its next lot; `summary`, which has none, alone. No code before this decision is accepted.
 
 | Order | Module | With |
 |---|---|---|
 | 1 | `capture` | #2038 |
 | 2 | `transcription` and `voices`, together: one depends on the other | #2039 |
-| 3 | `shell`, with `trash` 5.4.2 | #2040 |
-| 4 | `summary`, whose library gives a chrono type to its callers (`at`) | its next lot: no issue is open |
+| 3 | `shell` | #2040 |
+| 4 | `summary`, whose library gives a chrono type to its callers (`at`) | #1939, a pull request of its own |
 | 5 | `install`: the exception | once the four are merged |
 
 `export` changes nothing in what it ships. Its tests keep chrono as long as `icalendar`, which reads our calendar files there,
 depends on it (0.17.19, 2026-12-27, still does): the exception is then kept for it alone, and says so.
 
 **What this decision does not settle: `trash`.** Its version 5.4.2 leaves chrono for jiff, and is also its last: « the crate is
-unmaintained », says [its README](https://github.com/Byron/trash-rs) (2026-12-13). It is taken for what it corrects, one point of which touches our
+unmaintained », says [its README](https://github.com/Byron/trash-rs) (2026-12-13). It is taken before 1.2.0, in #2033, for what it corrects, one point of which touches our
 promise: on Windows, before 5.4.1, a file on a network share is « deleted permanently without asking » and the call
-answers success ([its changelog](https://github.com/Byron/trash-rs/blob/master/CHANGELOG.md)); we ship 5.2.9. Not tried here. What comes
-after `trash` is a decision of its own.
+answers success ([its changelog](https://github.com/Byron/trash-rs/blob/master/CHANGELOG.md)); we ship 5.2.9. Not tried here. It brings jiff into the shell on
+Linux, beside chrono until step 3. What comes after `trash` is a decision of its own.
 
 ---
 
