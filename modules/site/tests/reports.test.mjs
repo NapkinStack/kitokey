@@ -4,6 +4,7 @@
 import { test, before, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { bundled } from "./helpers.mjs";
 
 const MODEL = "ggml-large-v3-turbo-q8_0.bin";
 const ID = "0123456789abcdef0123456789abcdef";
@@ -35,8 +36,8 @@ const clocked = (t) => {
   return clock;
 };
 
-let one, two, logs, listed, list, realFetch, realLog, realError, onRequestPost;
-before(async () => { [one, two] = [await fake(), await fake()]; });
+let relay, one, two, logs, listed, list, realFetch, realLog, realError, onRequestPost;
+before(async () => { [relay, one, two] = [await bundled("reports.js"), await fake(), await fake()]; });
 after(() => { for (const { server } of [one, two]) { server.closeAllConnections(); server.close(); } });
 let fresh = 0;
 beforeEach(async () => {
@@ -53,7 +54,7 @@ beforeEach(async () => {
   };
   console.log = console.error = (...args) => logs.push(args.join(" "));
   // A module of its own for each test: the list it holds is no other test's.
-  ({ onRequestPost } = await import(`../functions/reports.js?${fresh++}`));
+  ({ onRequestPost } = await import(`${relay}#${fresh++}`));
 });
 afterEach(() => { [globalThis.fetch, console.log, console.error] = [realFetch, realLog, realError]; });
 

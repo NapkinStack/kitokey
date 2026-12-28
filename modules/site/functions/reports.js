@@ -8,7 +8,8 @@
 // (https://<key>@<host>/<project>). Without it, nobody is called.
 
 // Where the signed list of Kitokey's models is: the one path that leaves this module here (tests/space.test.mjs).
-import list from "../../../contracts/models-list/v1/address.json" with { type: "json" };
+// With no `with { type: "json" }`: Cloudflare Pages' bundler refuses it (#2034), so Node runs this file bundled alone.
+import list from "../../../contracts/models-list/v1/address.json";
 
 // Cloudflare gives the visitor's address to a server of the same zone (CF-Connecting-IP): none there is taken.
 const ZONE = "kitokey.com";
