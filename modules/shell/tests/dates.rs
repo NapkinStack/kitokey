@@ -222,17 +222,38 @@ fn answer(program: &str, arguments: &[&str]) -> String {
     String::from_utf8(output.stdout).unwrap().trim().to_string()
 }
 
+/// Now, as a child of this test writes it: `zone` in its `TZ`, or none, as on a person's computer.
+fn now_of_a_child(zone: Option<&str>) -> String {
+    let folder = tempfile::tempdir().unwrap();
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+    child
+        .args(["--exact", "the_offset_written_is_the_systems_own", "--test-threads=1"])
+        .env_remove("TZ")
+        .env("KITOKEY_TEST_NOW_IN", folder.path());
+    if let Some(zone) = zone {
+        child.env("TZ", zone);
+    }
+    assert!(child.status().unwrap().success());
+    std::fs::read_to_string(folder.path().join("now")).unwrap()
+}
+
+/// This computer's own time, not UTC, whatever the zone of the machine that runs the test: a zone with no summer time.
+/// On Windows too, where the zone is read in the table the program carries (ADR-0029).
+#[test]
+fn now_is_written_in_the_zone_named() {
+    let said = now_of_a_child(Some("Asia/Kolkata"));
+    assert!(said.ends_with("+05:30"), "{said} is not Kolkata's time");
+}
+
 /// The offset written is the one the system itself says, no `TZ` set (ADR-0029). A zone jiff does not find is
 /// written as UTC, which a computer in UTC would not tell from its own: GitHub's Windows machine, which is, is given
 /// Nepal's zone for the time of the test. A developer's computer is left as it is.
 #[test]
 fn the_offset_written_is_the_systems_own() {
-    const NAME: &str = "the_offset_written_is_the_systems_own";
     if let Some(folder) = std::env::var_os("KITOKEY_TEST_NOW_IN") {
         std::fs::write(std::path::Path::new(&folder).join("now"), now()).unwrap();
         return;
     }
-    let folder = tempfile::tempdir().unwrap();
     let own_zone = (cfg!(windows) && std::env::var_os("GITHUB_ACTIONS").is_some()).then(|| answer("tzutil", &["/g"]));
     if own_zone.is_some() {
         answer("tzutil", &["/s", "Nepal Standard Time"]);
@@ -241,19 +262,11 @@ fn the_offset_written_is_the_systems_own() {
         true => answer("powershell", &["-NoProfile", "-Command", "[DateTimeOffset]::Now.ToString('zzz')"]),
         false => answer("date", &["+%z"]),
     };
-    // Written by a child of this test, which reads the zone anew.
-    let status = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", NAME, "--test-threads=1"])
-        .env_remove("TZ")
-        .env("KITOKEY_TEST_NOW_IN", folder.path())
-        .status()
-        .unwrap();
-    let made = std::fs::read_to_string(folder.path().join("now")).unwrap();
+    let made = now_of_a_child(None);
     if let Some(zone) = &own_zone {
         answer("tzutil", &["/s", zone]);
         assert_eq!(system, "+05:45", "the zone given to this machine was not taken");
     }
-    assert!(status.success());
     assert_eq!(
         made[19..].replace(':', ""),
         system.replace(':', ""),
