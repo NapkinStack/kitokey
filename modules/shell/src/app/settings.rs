@@ -642,9 +642,7 @@ pub(crate) fn expire(app: &AppHandle, refused: &mut Option<Refusal>) {
         .iter()
         .filter_map(|path| path.strip_prefix(&settings.sessions).ok()?.components().next())
         .collect();
-    let outcome = folders::to_trash(&gone)
-        .map(|()| (meetings.len(), days))
-        .map_err(|error| refusal(&error));
+    let outcome = folders::to_trash(&gone).map(|()| (meetings.len(), days));
     let said_already = matches!((outcome, *refused), (Err(why), Some(said)) if why == said);
     *refused = outcome.err();
     if !said_already {

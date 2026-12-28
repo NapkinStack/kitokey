@@ -325,21 +325,3 @@ pub(crate) fn test_told(
         None => words::test_refused(shell.said(Failure::TestRefused, said), shell.language()),
     }
 }
-
-/// Why the trash refused, as the user is told it: the system's own wording names a file and
-/// changes with it.
-pub(crate) fn refusal(error: &trash::Error) -> Refusal {
-    #[cfg(target_os = "linux")]
-    use std::io::ErrorKind;
-    match error {
-        // The freedesktop trash's own error: the other systems' trash says no such thing.
-        #[cfg(target_os = "linux")]
-        trash::Error::FileSystem { source, .. } => match source.kind() {
-            ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem => Refusal::NotAllowed,
-            ErrorKind::StorageFull | ErrorKind::QuotaExceeded => Refusal::NoSpace,
-            _ => Refusal::Other,
-        },
-        trash::Error::CouldNotAccess { .. } => Refusal::NotAllowed,
-        _ => Refusal::Other,
-    }
-}

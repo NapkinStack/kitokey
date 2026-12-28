@@ -11,6 +11,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::{trash, words::Refusal};
+
 /// The meetings' folder's bookmark, beside `settings.toml`.
 pub const SESSIONS: &str = "sessions.bookmark";
 
@@ -64,17 +66,9 @@ fn persons(home: &Path) -> Option<&Path> {
     containers.ends_with("Library/Containers").then(|| containers.ancestors().nth(2))?
 }
 
-/// Sends files and folders to the system's trash, never deleted. On the Mac by `NSFileManager`: the crate's default asks
-/// the Finder, which the sandbox refuses (macOS 26.7.3, #2011).
-pub fn to_trash(gone: &[PathBuf]) -> Result<(), trash::Error> {
-    #[cfg_attr(not(target_os = "macos"), expect(unused_mut))]
-    let mut trash = trash::TrashContext::default();
-    #[cfg(target_os = "macos")]
-    {
-        use trash::macos::{DeleteMethod, TrashContextExtMacos};
-        trash.set_delete_method(DeleteMethod::NsFileManager);
-    }
-    trash.delete_all(gone)
+/// Sends files and folders to the system's trash, never deleted, in order, up to the first it refuses.
+pub fn to_trash(gone: &[PathBuf]) -> Result<(), Refusal> {
+    gone.iter().try_for_each(|path| trash::takes(path))
 }
 
 /// What the system's opener is handed to show an exported file where it was put (D282); nothing once that is gone. Its
