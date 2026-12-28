@@ -424,9 +424,11 @@ pub(crate) fn previous_forgotten(shell: State<'_, Shell>, name: String, step: St
         }
         versions::Step::Minutes => None,
     };
-    folders::to_trash(&[kept]).map_err(|error| shell.told(Failure::MeetingFile, error))?;
+    // Its reason alone, as `freed` says it: the trash's own wording names the file.
+    let refused = |error: &trash::Error| shell.told(Failure::MeetingFile, format!("the system's trash refused: {:?}", refusal(error)));
+    folders::to_trash(&[kept]).map_err(|error| refused(&error))?;
     if let Some(summary) = &paired {
-        folders::to_trash(std::slice::from_ref(summary)).map_err(|error| shell.told(Failure::MeetingFile, error))?;
+        folders::to_trash(std::slice::from_ref(summary)).map_err(|error| refused(&error))?;
     }
     tracing::info!(?step, paired = paired.is_some(), "shell.previous_forgotten");
     Ok(())
