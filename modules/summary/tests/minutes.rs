@@ -18,8 +18,8 @@ fn transcript(lines: &[&str]) -> String {
 
 const ANSWER: &str = "## Points forts\n\nLa date est fixée au 3 juin.\n\n## Actions\n\n- Réserver la salle — non précisé — non précisé\n\n## Points clés\n\n- Une réponse est attendue pour le 26 avril.\n";
 
-fn at(time: &str) -> chrono::DateTime<chrono::FixedOffset> {
-    chrono::DateTime::parse_from_rfc3339(time).unwrap()
+fn at(time: &str) -> jiff::ZonedDateTime {
+    jiff::ZonedDateTime::strptime("%Y-%m-%dT%H:%M:%S%.f%:z", time).unwrap()
 }
 
 fn made(context: Option<&'static str>) -> Made<'static> {
@@ -266,7 +266,7 @@ fn the_front_matter_reads_back_whatever_the_context_and_the_model_hold() {
     let written = minutes(
         ANSWER,
         &Made {
-            at: at("2026-10-13T15:12:40.987654321Z"),
+            at: at("2026-10-13T15:12:40.987654321+00:00"),
             provider: "local",
             model: "m:7b-\"q4\"\n# x: y",
             context: Some(hostile),
@@ -296,7 +296,7 @@ fn the_time_is_written_to_the_second_with_its_offset() {
     for (given, written) in [
         ("2026-10-13T15:12:40.123456789+02:00", "made: 2026-10-13T15:12:40+02:00"),
         ("2026-02-28T23:59:59-05:45", "made: 2026-02-28T23:59:59-05:45"),
-        ("2026-10-13T13:12:40Z", "made: 2026-10-13T13:12:40+00:00"),
+        ("2026-10-13T13:12:40+00:00", "made: 2026-10-13T13:12:40+00:00"),
     ] {
         let made = Made {
             at: at(given),

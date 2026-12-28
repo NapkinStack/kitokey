@@ -5,7 +5,8 @@ edition = "2024"
 publish = false
 
 [dependencies]
-chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+# tzdb-bundle-platform: Windows has no table of time zones, and would date the minutes in UTC (ADR-0029).
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 pulldown-cmark = { version = "0.13.4", default-features = false }
 # arbitrary_precision: a provider's number stays as it was written (minutes/v3's `cost`).
 serde_json = { version = "1.0.154", features = ["arbitrary_precision"] }

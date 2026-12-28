@@ -3,19 +3,19 @@
 //! (`None`) for anything else; no procedural rule; the reference day the meeting's local start, as its
 //! folder names it (session-audio/v3, *The folder*), never UTC.
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use kitokey_shell::{
-    dates::{Line, offered, reference_day, resolve},
+    dates::{Line, instant, now, offered, reference_day, resolve, written},
     example, sessions,
     words::Language,
 };
 
-fn day(y: i32, m: u32, d: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(y, m, d).unwrap()
+fn day(y: i16, m: i8, d: i8) -> Date {
+    jiff::civil::date(y, m, d)
 }
 
 /// Tuesday 24 November 2026.
-fn tuesday() -> NaiveDate {
+fn tuesday() -> Date {
     day(2026, 11, 24)
 }
 
@@ -151,6 +151,131 @@ fn a_count_out_of_reach_is_not_said_and_never_panics() {
     }
 }
 
+/// The first two traps of ADR-0029: an instant in « Z » is read, and an offset is kept, the day being its writer's.
+#[test]
+fn an_instant_is_read_with_its_own_offset_and_written_back_the_same() {
+    for (text, seconds, back) in [
+        ("2026-11-24T07:00:00Z", 1_795_503_600, "2026-11-24T07:00:00+00:00"),
+        ("2026-11-24T07:00:00+01:00", 1_795_500_000, "2026-11-24T07:00:00+01:00"),
+        // The 23rd in UTC, then the 25th: the day is the one said, wherever this test runs.
+        ("2026-11-24T00:30:00+13:00", 1_795_433_400, "2026-11-24T00:30:00+13:00"),
+        ("2026-11-24T23:30:00-03:30", 1_795_575_600, "2026-11-24T23:30:00-03:30"),
+        ("2026-11-24T07:00:00.123456789+01:00", 1_795_500_000, "2026-11-24T07:00:00+01:00"),
+        ("2026-11-24t07:00:00z", 1_795_503_600, "2026-11-24T07:00:00+00:00"),
+    ] {
+        let read = instant(text).unwrap_or_else(|| panic!("{text} is not read"));
+        assert_eq!(read.date(), tuesday(), "{text}");
+        assert_eq!(read.timestamp().as_second(), seconds, "{text}");
+        assert_eq!(written(&read), back, "{text}");
+    }
+}
+
+/// The third: what jiff reads beyond RFC 3339 is refused, as it was before it.
+#[test]
+fn an_instant_no_contract_allows_is_refused() {
+    for text in [
+        "2026-11-24T07:00+01:00",
+        "2026-11-24T07:00:00+0100",
+        "2026-11-24T07:00:00+01",
+        "2026-11-24T07:00:00+01:00[Europe/Paris]",
+        "2026-11-24T07:00:00Z[Europe/Paris]",
+        "2026-11-24T07:00:00[Europe/Paris]",
+        "2026-11-24T07:00:00+01:00:00",
+        "2026-11-24T07:00:00+24:00",
+        "2026-11-24T07:00:00+01:60",
+        "2026-11-24T07:00:00",
+        "2026-11-24T07:00:00.+01:00",
+        "2026-11-24T07:00:00,5+01:00",
+        "2026-11-24T07:00:00+01:00 ",
+        "20261124T070000+0100",
+        "20261124T070000.123+01:00",
+        "2026-11-24T070000.1+01:00",
+        "2026-02-30T07:00:00+01:00",
+        "2026-11-24T24:00:00+01:00",
+        "2026-11-24",
+        "é026-11-24T07:00:00Z",
+        "",
+    ] {
+        assert!(instant(text).is_none(), "{text:?} is read");
+    }
+}
+
+/// Now, as the files write it: this computer's time to the second, which reads back as it was written.
+#[test]
+fn now_is_written_with_this_computers_offset() {
+    let before = jiff::Timestamp::now().as_second();
+    let said = now();
+    let read = instant(&said).unwrap_or_else(|| panic!("{said} is not read"));
+    assert!(
+        (before..=jiff::Timestamp::now().as_second()).contains(&read.timestamp().as_second()),
+        "{said}"
+    );
+    assert_eq!(said, written(&read.with_time_zone(jiff::tz::TimeZone::system())));
+}
+
+/// What a command of the system answers, on one line.
+fn answer(program: &str, arguments: &[&str]) -> String {
+    let output = std::process::Command::new(program)
+        .args(arguments)
+        .env_remove("TZ")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{program} {arguments:?}: {output:?}");
+    String::from_utf8(output.stdout).unwrap().trim().to_string()
+}
+
+/// Now, as a child of this test writes it: `zone` in its `TZ`, or none, as on a person's computer.
+fn now_of_a_child(zone: Option<&str>) -> String {
+    let folder = tempfile::tempdir().unwrap();
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+    child
+        .args(["--exact", "the_offset_written_is_the_systems_own", "--test-threads=1"])
+        .env_remove("TZ")
+        .env("KITOKEY_TEST_NOW_IN", folder.path());
+    if let Some(zone) = zone {
+        child.env("TZ", zone);
+    }
+    assert!(child.status().unwrap().success());
+    std::fs::read_to_string(folder.path().join("now")).unwrap()
+}
+
+/// This computer's own time, not UTC, whatever the zone of the machine that runs the test: a zone with no summer time.
+/// On Windows too, where the zone is read in the table the program carries (ADR-0029).
+#[test]
+fn now_is_written_in_the_zone_named() {
+    let said = now_of_a_child(Some("Asia/Kolkata"));
+    assert!(said.ends_with("+05:30"), "{said} is not Kolkata's time");
+}
+
+/// The offset written is the one the system itself says, no `TZ` set (ADR-0029). A zone jiff does not find is
+/// written as UTC, which a computer in UTC would not tell from its own: GitHub's Windows machine, which is, is given
+/// Nepal's zone for the time of the test. A developer's computer is left as it is.
+#[test]
+fn the_offset_written_is_the_systems_own() {
+    if let Some(folder) = std::env::var_os("KITOKEY_TEST_NOW_IN") {
+        std::fs::write(std::path::Path::new(&folder).join("now"), now()).unwrap();
+        return;
+    }
+    let own_zone = (cfg!(windows) && std::env::var_os("GITHUB_ACTIONS").is_some()).then(|| answer("tzutil", &["/g"]));
+    if own_zone.is_some() {
+        answer("tzutil", &["/s", "Nepal Standard Time"]);
+    }
+    let system = match cfg!(windows) {
+        true => answer("powershell", &["-NoProfile", "-Command", "[DateTimeOffset]::Now.ToString('zzz')"]),
+        false => answer("date", &["+%z"]),
+    };
+    let made = now_of_a_child(None);
+    if let Some(zone) = &own_zone {
+        answer("tzutil", &["/s", zone]);
+        assert_eq!(system, "+05:45", "the zone given to this machine was not taken");
+    }
+    assert_eq!(
+        made[19..].replace(':', ""),
+        system.replace(':', ""),
+        "{made}, where the system says {system}"
+    );
+}
+
 #[test]
 fn a_past_a_negation_a_range_or_a_rule_is_not_said() {
     for when in [
@@ -271,7 +396,7 @@ fn a_folder_whose_hour_is_not_one_names_no_day() {
 
 use kitokey_shell::dates::{Event, google};
 
-fn event<'a>(date: NaiveDate, who: Option<&'a str>, passage: Option<&'a str>) -> Event<'a> {
+fn event<'a>(date: Date, who: Option<&'a str>, passage: Option<&'a str>) -> Event<'a> {
     Event {
         date,
         what: "Envoyer le devis & la grille #2",
@@ -334,7 +459,7 @@ fn line(place: usize, said: &str) -> Line {
     }
 }
 
-fn days(lines: &[Line]) -> Vec<Option<NaiveDate>> {
+fn days(lines: &[Line]) -> Vec<Option<Date>> {
     offered(lines, MADE, tuesday())
         .into_iter()
         .map(|offer| offer.map(|offer| offer.date))

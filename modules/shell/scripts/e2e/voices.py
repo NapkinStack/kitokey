@@ -626,7 +626,7 @@ def voices_on_the_lines(now: dt.datetime) -> None:
     turns = [{"track": "remote", "start": 0.0, "voice": "1"}, {"track": "remote", "start": 2.0, "voice": "2"},
              {"track": "remote", "start": 4.0, "voice": "1"}, {"track": "remote", "start": 6.0, "voice": "3"}]
     for meeting, aligned_on, hint, told_turns in ((told, made, 2, turns), (other, "2026-12-01T09:00:00+01:00", 2, turns), (one, made, 1, [])):
-        (meeting / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": hint, "aligned_on": aligned_on, "engine": "e",
+        (meeting / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": hint, "aligned_on": aligned_on, "engine": "sherpa-onnx",
                                                          "model": "m", "made": made, "told": told_turns}))
     whos = ("return [...document.querySelectorAll('#meeting .transcript .lines .who')].map((w) => [w.textContent.trim(),"
             " w.querySelector('.voice-mark')?.dataset.shape ?? null, w.querySelector('.voice-mark')?.getAttribute('aria-hidden') ?? null])")
@@ -649,6 +649,11 @@ def voices_on_the_lines(now: dt.datetime) -> None:
                   f" screen readers; the line no turn covers « {others} », « {you} » never split (PDR-0011 3)",
                   got == [[f"{voice} 1", "0", "true"], [f"{voice} 2", "1", "true"], [f"{voice} 1", "0", "true"], [f"{voice} 3", "2", "true"], [others, None, None],
                           [you, None, None]], got)
+            # Two given, three on the lines: said for the engine on this computer as for a service (#2040).
+            said = browser.execute_script("return document.getElementById('voices-said')?.textContent.trim() ?? null")
+            check(f"{language}: another number of voices on the lines than the one given is said, the engine being this computer's",
+                  said == ("Vous avez indiqué 2 personnes, et le nombre de voix trouvées est 3." if language.startswith("fr")
+                           else "You said 2 people were talking to you, and the number of voices found is 3."), said)
             looks = ("return [...document.querySelectorAll('#meeting .transcript .lines .who')].map((w) =>"
                      " [getComputedStyle(w).fontStyle, getComputedStyle(w).color])")
             got = browser.execute_script(looks)
@@ -697,6 +702,17 @@ def voices_on_the_lines(now: dt.datetime) -> None:
                 page(told)
                 got = [w[0] for w in browser.execute_script(whos)]
                 check("the name is the meeting's: the page opened again says it", got == ["Maya", "Voix 2", "Maya", "Voix 3", "Les autres", "Vous"], got)
+                # The third voice's line given to the first: two voices on the lines, as the person said (#2040).
+                third = browser.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .who")[3]
+                browser.execute_script("arguments[0].focus()", third)
+                ActionChains(browser).send_keys(Keys.ENTER).perform()
+                wait_for(browser, lambda b: b.find_elements(By.ID, "voice-name"), 5)
+                browser.find_element(By.ID, "voice-name").send_keys("Maya")
+                ActionChains(browser).send_keys(Keys.ENTER).perform()
+                wait_for(browser, lambda b: [w[0] for w in b.execute_script(whos)] == ["Maya", "Voix 2", "Maya", "Maya", "Les autres", "Vous"], 5)
+                saying = "return document.getElementById('voices-said')?.textContent.trim() ?? null"
+                follows = wait_for(browser, lambda b: b.execute_script(saying) == "2 personnes vous parlaient.", 5)
+                check("a line corrected, the number of voices found follows, the page not opened again", follows, browser.execute_script(saying))
             else:
                 violations = axe_violations(browser)
                 check("axe: the call's voices on the lines, English dark, WCAG 2.2 A and AA, no violation", violations == [], violations)
