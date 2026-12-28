@@ -83,6 +83,12 @@ jobs:
       - name: Installed with apt, started under a virtual display, removed and installed again
         run: bash modules/install/scripts/e2e.sh dist/install/kitokey_*_amd64.deb
 
+      # D298: before any tag, the version people have, installed from the PPA and used, then this one over it.
+      - name: Laid over the version the PPA holds, the meeting, the settings and the models kept
+        run: |
+          KITOKEY_VERSION=$(jq -r .version modules/shell/tauri.conf.json) \
+            bash modules/install/ppa/check.sh over napkinstack/kitokey dist/install/kitokey_*_amd64.deb
+
       - name: The .deb, kept for the colleagues
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

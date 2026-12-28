@@ -50,7 +50,8 @@
   result (`ppa.yml` on a pull request changing what the recipe uses, or the version); `upload.sh` signs it with
   `LAUNCHPAD_GPG_KEY`, a secret of the environment `linux-packages` (a key without passphrase), and sends it to
   `napkinstack/kitokey`, the PPA of the Launchpad team ~napkinstack, written in `ppa.yml`; `wait.sh` asks Launchpad's API until it is published;
-  `check.sh` holds the acceptance against the PPA (install, then upgrade with the settings kept).
+  `check.sh` holds the acceptance against the PPA (install, then upgrade with the settings kept), and before any
+  tag lays a .deb over the version the PPA holds (`over`, `ubuntu-app.yml`, D298).
   Rust is Ubuntu's own versioned `rustc-1.NN`, the same in `debian/control`, `debian/rules` and
   `source.sh` (`scripts/test.sh`): a crate needing a newer Rust than noble ships breaks the PPA.
 - A secret that signs, uploads or publishes is an environment's, never the repository's (D259, held by
@@ -58,7 +59,7 @@
   `v*` tags). A job has one environment: the Mac's reads the signing worker's two secrets from `app-store`, so they are
   in both. A new environment is made by the decider with its limit first: GitHub makes one it does not know, without any.
 - `scripts/as-user.sh`: a user's first start, chosen folder and meeting, and how a later start is
-  read, sourced in the container by `removal.sh` (D80), `minutes-fit.sh` (#1805) and `copr/upgrade-inside.sh` (D78).
+  read, sourced in the container by `removal.sh` (D80), `minutes-fit.sh` (#1805), `copr/upgrade-inside.sh` (D78) and `ppa/check-inside.sh` (D180).
 
 - `scripts/dependencies.py` holds the seven lock files of the Rust modules to one list, `dependencies/deny.toml` (D285), with
   the `cargo-deny` it pins: `audit` reads them, `test` shows that each kind of finding is refused. It needs the network
