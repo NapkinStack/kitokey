@@ -38,8 +38,9 @@ use cpal::{
 use kitokey_capture::{
     Event, Heard, RATE, SOURCES, Track, Watch, call,
     call::Me,
+    day_and_hour,
     keep::{self, Kept},
-    log, new_folder, v2, write_session,
+    log, new_folder, stamp, v2, write_session,
 };
 use serde_json::json;
 use tracing::{error, info, warn};
@@ -783,9 +784,9 @@ fn record(sessions: &Path) -> Result<(), String> {
     let (sound, heard) = mpsc::channel::<Sound>();
     let (moved, moves) = mpsc::channel::<Move>();
     let (moves, follower) = naming(moves);
-    let started = chrono::Local::now();
+    let started = jiff::ZonedDateTime::now();
     let zero = Instant::now();
-    let folder = new_folder(sessions, &started.format("%Y-%m-%d_%H-%M").to_string()).map_err(|e| e.to_string())?;
+    let folder = new_folder(sessions, &day_and_hour(&started)).map_err(|e| e.to_string())?;
 
     // "me" is the default microphone; "others" is what the default output plays. Each is
     // opened on its own: a source that cannot be opened is written as silence and said, the
@@ -839,8 +840,7 @@ fn record(sessions: &Path) -> Result<(), String> {
     if sources.iter().all(|source| source._stream.is_none()) {
         return Err("no source could be opened: nothing to record".into());
     }
-    let stamp = |time: chrono::DateTime<chrono::Local>| time.to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
-    write_session(&folder, &stamp(started), None, &names[0], &names[1]).map_err(|e| e.to_string())?;
+    write_session(&folder, &stamp(&started), None, &names[0], &names[1]).map_err(|e| e.to_string())?;
     say(Event::Started {
         folder: &folder,
         sources: [&names[0], &names[1]],
@@ -921,7 +921,14 @@ fn record(sessions: &Path) -> Result<(), String> {
         let mut track = source.track;
         track.pad_to(longest).and_then(|()| track.finish()).map_err(|e| e.to_string())?;
     }
-    write_session(&folder, &stamp(started), Some(&stamp(chrono::Local::now())), &names[0], &names[1]).map_err(|e| e.to_string())?;
+    write_session(
+        &folder,
+        &stamp(&started),
+        Some(&stamp(&jiff::ZonedDateTime::now())),
+        &names[0],
+        &names[1],
+    )
+    .map_err(|e| e.to_string())?;
     say(Event::Stopped {
         folder: &folder,
         seconds: longest as f64 / f64::from(RATE),
@@ -1021,9 +1028,9 @@ fn record_v2(sessions: &Path, microphone: Option<&str>, contract: &str) -> Resul
     let (sound, heard) = mpsc::channel::<Sound>();
     let (moved, moves) = mpsc::channel::<Move>();
     let (moves, follower) = naming(moves);
-    let started = chrono::Local::now();
+    let started = jiff::ZonedDateTime::now();
     let zero = Instant::now();
-    let folder = new_folder(sessions, &started.format("%Y-%m-%d_%H-%M").to_string()).map_err(|e| e.to_string())?;
+    let folder = new_folder(sessions, &day_and_hour(&started)).map_err(|e| e.to_string())?;
 
     // A source that cannot be opened is said and has no track; the other is still recorded. The
     // local side is what the graph says (ADR-0015): it may wait, and gets its track when it is taken.
@@ -1084,8 +1091,7 @@ fn record_v2(sessions: &Path, microphone: Option<&str>, contract: &str) -> Resul
         .filter(|&index| sources[index].is_some())
         .map(|index| v2::Held::new(TRACKS[index], &names[index]))
         .collect();
-    let stamp = |time: chrono::DateTime<chrono::Local>| time.to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
-    let session = |held: &[v2::Held]| v2::write_session(&folder, contract, &stamp(started), None, held).map_err(|e| e.to_string());
+    let session = |held: &[v2::Held]| v2::write_session(&folder, contract, &stamp(&started), None, held).map_err(|e| e.to_string());
     session(&held)?;
     say(Event::Started {
         folder: &folder,
@@ -1215,7 +1221,14 @@ fn record_v2(sessions: &Path, microphone: Option<&str>, contract: &str) -> Resul
         let rate = f64::from(source.track.rate());
         seconds = seconds.max(source.track.finish().map_err(|e| e.to_string())? as f64 / rate);
     }
-    v2::write_session(&folder, contract, &stamp(started), Some(&stamp(chrono::Local::now())), &held).map_err(|e| e.to_string())?;
+    v2::write_session(
+        &folder,
+        contract,
+        &stamp(&started),
+        Some(&stamp(&jiff::ZonedDateTime::now())),
+        &held,
+    )
+    .map_err(|e| e.to_string())?;
     say(Event::Stopped { folder: &folder, seconds });
     // Between `stopped` and its end, the tracks made final: a track not compressed is no failure.
     if contract == v2::V3 {

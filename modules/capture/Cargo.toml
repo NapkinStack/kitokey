@@ -5,7 +5,8 @@ edition = "2024"
 publish = false
 
 [dependencies]
-chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+# tzdb-bundle-platform: Windows has no table of time zones, and would name and date a session in UTC (ADR-0029).
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 cpal = "0.18.2"
 ctrlc = { version = "3.5.2", features = ["termination"] }
 # A stopped track kept as FLAC: written by libFLAC, read back by Symphonia (ADR-0016).
