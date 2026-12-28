@@ -2,7 +2,7 @@
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-- **Status**: Draft — a study for #2043, to be proposed after 1.2.0; no code of the product. Linux tried in part, Windows and macOS read, not played
+- **Status**: Proposed — option 3, and on Linux choice A, a refused file stays where it is (#2043); no code of the product yet. Linux tried in part, Windows and macOS read, not played
 - **Date**: 2026-12-28
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Scope**: module `shell` — one function, `to_trash` (`src/folders.rs`), and the reason it gives, `refusal` (`src/app/services.rs`)
@@ -171,11 +171,11 @@ What the systems' own pages say, and do not:
 - **macOS**: `trashItemAtURL`, as today.
 - **Linux**: `g_file_trash`, through `gio`.
 
-### To be settled by the decider: Linux, a meeting whose own disk has no trash
+### Proposed to the decider: on Linux, A for a meeting whose own disk has no trash
 
 The [specification](https://specifications.freedesktop.org/trash/1.0/) allows both, and asks that a refusal be said.
 
-- **A — refuse (recommended).** The meeting stays where it is and Kitokey says that the system's trash refused it: to be rid of it,
+- **A — refuse (proposed).** The meeting stays where it is and Kitokey says that the system's trash refused it: to be rid of it,
   the person deletes it in their file manager.
 - **B — copy.** The meeting leaves its disk and is found in the home's trash, after a wait that grows with its audio, and it takes
   its size on the home's disk until the trash is emptied; that copy would be code of ours, since GLib makes none.
