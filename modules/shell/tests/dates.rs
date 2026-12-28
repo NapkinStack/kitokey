@@ -3,19 +3,19 @@
 //! (`None`) for anything else; no procedural rule; the reference day the meeting's local start, as its
 //! folder names it (session-audio/v3, *The folder*), never UTC.
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use kitokey_shell::{
-    dates::{Line, offered, reference_day, resolve},
+    dates::{Line, instant, now, offered, reference_day, resolve, written},
     example, sessions,
     words::Language,
 };
 
-fn day(y: i32, m: u32, d: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(y, m, d).unwrap()
+fn day(y: i16, m: i8, d: i8) -> Date {
+    jiff::civil::date(y, m, d)
 }
 
 /// Tuesday 24 November 2026.
-fn tuesday() -> NaiveDate {
+fn tuesday() -> Date {
     day(2026, 11, 24)
 }
 
@@ -151,6 +151,66 @@ fn a_count_out_of_reach_is_not_said_and_never_panics() {
     }
 }
 
+/// The first two traps of ADR-0029: an instant in « Z » is read, and an offset is kept, the day being its writer's.
+#[test]
+fn an_instant_is_read_with_its_own_offset_and_written_back_the_same() {
+    for (text, seconds, back) in [
+        ("2026-11-24T07:00:00Z", 1_795_503_600, "2026-11-24T07:00:00+00:00"),
+        ("2026-11-24T07:00:00+01:00", 1_795_500_000, "2026-11-24T07:00:00+01:00"),
+        // The 23rd in UTC, then the 25th: the day is the one said, wherever this test runs.
+        ("2026-11-24T00:30:00+13:00", 1_795_433_400, "2026-11-24T00:30:00+13:00"),
+        ("2026-11-24T23:30:00-03:30", 1_795_575_600, "2026-11-24T23:30:00-03:30"),
+        ("2026-11-24T07:00:00.123456789+01:00", 1_795_500_000, "2026-11-24T07:00:00+01:00"),
+        ("2026-11-24t07:00:00z", 1_795_503_600, "2026-11-24T07:00:00+00:00"),
+    ] {
+        let read = instant(text).unwrap_or_else(|| panic!("{text} is not read"));
+        assert_eq!(read.date(), tuesday(), "{text}");
+        assert_eq!(read.timestamp().as_second(), seconds, "{text}");
+        assert_eq!(written(&read), back, "{text}");
+    }
+}
+
+/// The third: what jiff reads beyond RFC 3339 is refused, as it was before it.
+#[test]
+fn an_instant_no_contract_allows_is_refused() {
+    for text in [
+        "2026-11-24T07:00+01:00",
+        "2026-11-24T07:00:00+0100",
+        "2026-11-24T07:00:00+01",
+        "2026-11-24T07:00:00+01:00[Europe/Paris]",
+        "2026-11-24T07:00:00Z[Europe/Paris]",
+        "2026-11-24T07:00:00[Europe/Paris]",
+        "2026-11-24T07:00:00+01:00:00",
+        "2026-11-24T07:00:00+24:00",
+        "2026-11-24T07:00:00+01:60",
+        "2026-11-24T07:00:00",
+        "2026-11-24T07:00:00.+01:00",
+        "2026-11-24T07:00:00,5+01:00",
+        "2026-11-24T07:00:00+01:00 ",
+        "20261124T070000+0100",
+        "2026-02-30T07:00:00+01:00",
+        "2026-11-24T24:00:00+01:00",
+        "2026-11-24",
+        "é026-11-24T07:00:00Z",
+        "",
+    ] {
+        assert!(instant(text).is_none(), "{text:?} is read");
+    }
+}
+
+/// Now, as the files write it: this computer's time to the second, which reads back as it was written.
+#[test]
+fn now_is_written_with_this_computers_offset() {
+    let before = jiff::Timestamp::now().as_second();
+    let said = now();
+    let read = instant(&said).unwrap_or_else(|| panic!("{said} is not read"));
+    assert!(
+        (before..=jiff::Timestamp::now().as_second()).contains(&read.timestamp().as_second()),
+        "{said}"
+    );
+    assert_eq!(said, written(&read.with_time_zone(jiff::tz::TimeZone::system())));
+}
+
 #[test]
 fn a_past_a_negation_a_range_or_a_rule_is_not_said() {
     for when in [
@@ -271,7 +331,7 @@ fn a_folder_whose_hour_is_not_one_names_no_day() {
 
 use kitokey_shell::dates::{Event, google};
 
-fn event<'a>(date: NaiveDate, who: Option<&'a str>, passage: Option<&'a str>) -> Event<'a> {
+fn event<'a>(date: Date, who: Option<&'a str>, passage: Option<&'a str>) -> Event<'a> {
     Event {
         date,
         what: "Envoyer le devis & la grille #2",
@@ -334,7 +394,7 @@ fn line(place: usize, said: &str) -> Line {
     }
 }
 
-fn days(lines: &[Line]) -> Vec<Option<NaiveDate>> {
+fn days(lines: &[Line]) -> Vec<Option<Date>> {
     offered(lines, MADE, tuesday())
         .into_iter()
         .map(|offer| offer.map(|offer| offer.date))

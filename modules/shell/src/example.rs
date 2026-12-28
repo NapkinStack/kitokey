@@ -80,12 +80,13 @@ fn dated(bytes: &[u8], now: &str) -> io::Result<Vec<u8>> {
     let instant = |field: &str| {
         session[field]
             .as_str()
-            .and_then(|text| chrono::DateTime::parse_from_rfc3339(text).ok())
+            .and_then(crate::dates::instant)
             .ok_or_else(|| invalid(format!("the example's {field} is no instant")))
     };
-    let lasts = instant("stopped")? - instant("started")?;
-    let started = chrono::DateTime::parse_from_rfc3339(now).map_err(|error| invalid(error.to_string()))?;
-    session["started"] = started.to_rfc3339_opts(chrono::SecondsFormat::Secs, false).into();
-    session["stopped"] = (started + lasts).to_rfc3339_opts(chrono::SecondsFormat::Secs, false).into();
+    let lasts = instant("stopped")?.duration_since(&instant("started")?);
+    let started = crate::dates::instant(now).ok_or_else(|| invalid(format!("{now} is no instant")))?;
+    let stopped = started.checked_add(lasts).map_err(|error| invalid(error.to_string()))?;
+    session["started"] = crate::dates::written(&started).into();
+    session["stopped"] = crate::dates::written(&stopped).into();
     serde_json::to_vec_pretty(&session).map_err(|error| invalid(error.to_string()))
 }
