@@ -93,7 +93,7 @@ There is no analytics and no advertising.
 
 ### Error reports
 
-When something goes wrong, Kitokey sends a short technical report to help us correct it: the version used, the kind of computer and the error met. It never holds anything of your meetings.
+When something goes wrong, Kitokey sends a short technical report to help us correct it. Your meetings are not sent: only technical data about the error is.
 
 The reports are handled by Bugsink, in Europe, and deleted after 60 days. They go through our server, at kitokey.com, which neither keeps nor passes on your IP address. After that we keep only technical statistics. You can turn the sending off in Settings, « Privacy ».
 
@@ -224,7 +224,7 @@ Il n'y a ni mesure d'audience, ni publicité.
 
 ### Rapports d'erreur
 
-En cas de problème, Kitokey envoie un court rapport technique pour nous aider à le corriger : la version utilisée, le type d'ordinateur et l'erreur rencontrée. Il ne contient jamais rien de vos réunions.
+En cas de problème, Kitokey envoie un court rapport technique pour nous aider à le corriger. Vos réunions ne sont pas envoyées : seules le sont des données techniques liées à l'erreur.
 
 Les rapports sont traités par Bugsink, en Europe, et supprimés après 60 jours. Ils passent par notre serveur, sur kitokey.com, qui ne garde ni ne transmet votre adresse IP. Nous ne gardons ensuite que des statistiques techniques. Vous pouvez désactiver l'envoi dans les Réglages, « Confidentialité ».
 
