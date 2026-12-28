@@ -1,23 +1,6 @@
 "use strict";
 // A name refused while its field stays open, until the page is left.
 let nameRefused = null;
-// What the service's button last said, and whether it is still asking: Settings are drawn anew under
-// it by a model come or the window coming back, the answer still to arrive (D72).
-let serviceAnswer = null;
-// The service's save under way: the shell writes the service, then its key, and a keyring may be slow.
-let serviceSaving = null;
-async function serviceSaved(saving) {
-  serviceSaving = saving;
-  const said = await saving;
-  if (serviceSaving === saving) serviceSaving = null;
-  return said;
-}
-// « Tester » asks after it, its key there; what it refused stays said, nothing asked.
-async function serviceKept() {
-  const refused = await serviceSaving;
-  if (refused) throw refused;
-}
-
 // A sentence in the pane, until the next address.
 function paneSays(sentence) {
   const said = document.getElementById("pane-said");
@@ -144,7 +127,6 @@ function choice(name, value, [label, says], checked, disabled) {
 
 // Who writes the minutes: Kitokey's own engine on this computer (D219), an online service, or the user's
 // own address; a key goes to the system's keyring, and the page never receives one back.
-let testing = false;
 // Settings' « Avancé » unfolded: kept while Settings are drawn again, as a choice there redraws them.
 let generalAdvanced = false;
 // « Modèles à télécharger » unfolded by the user, kept over the page's drawings (#782).
@@ -154,13 +136,12 @@ let listRefused = false;
 // The form adding a destination unfolded (D110): folded at first, no address asked in the common
 // case (E5); kept while Settings are drawn again, as a destination added redraws them.
 let destinationOpen = false;
-// Each guided path's own (D95), the summary's and the transcription's: « Avancé » unfolded, kept
-// while Settings are drawn again; each service's last answer to « Vérifier la clé », by its place
-// in the list — what it refused, or the models it listed —, and where and which service chosen,
-// not yet saved: kept while Settings are drawn again by a model come or the window's width, until
-// the user acts (ux.md: an error stays until corrected). Another address forgets these two.
+// Each step's service form (D95, D294): « Avancé » unfolded, kept while Settings are drawn again; the models each named
+// service listed, by its place in the list; what was chosen or typed and not saved yet; and `tried`, what the check said
+// last and whether it still asks — an error stays until corrected (ux.md). Another address forgets them all.
 const guided = {};
-for (const path of ["minutes", "voices", "transcription"]) guided[path] = { advanced: null, answers: new Map(), chosen: {} };
+const guidedAnew = () => ({ advanced: null, answers: new Map(), chosen: {}, tried: { said: "", asking: false } });
+for (const path of ["minutes", "voices", "transcription"]) guided[path] = guidedAnew();
 
 // The guided path's pieces (D95), the same for the transcription and the summary.
 function guidedField(id, text, type, value, locked) {
@@ -276,37 +257,8 @@ function languageFolded(words, row, pick) {
   return [toggle, panel];
 }
 
-// « Vérifier la clé »: the service's models asked with the key typed — or the one kept —, its
-// answer kept as the path's own, said on the page as it is now: drawn again meanwhile, or another
-// service chosen, the page says its own.
-// `keyFor()`: what the key field is for now — the service chosen, or under « Avancé » an address on
-// another host (`keyFor`'s `host:…`). Returns the key typed for one of them, and what to call when the
-// address changes.
-function guidedKeyTested(path, words, locked, { servicePick, key, keyTest, keySaid, modelsPick }, ask, shownSaved, keyFor) {
-  const { shown, typed, forget } = keysTyped(path, key, keyFor);
-  servicePick.addEventListener("change", shown);
-  keyTest.addEventListener("click", async () => {
-    waiting(keyTest, true);
-    keySaid.textContent = words.testing;
-    const asked = servicePick.value;
-    let models = null;
-    let said = "";
-    try {
-      models = await ask(asked, typed(`service:${asked}`));
-    } catch (why) {
-      said = why;
-    }
-    guided[path].answers.set(asked, { said, models });
-    const now = document.getElementById(`${path}-service`);
-    if (now !== servicePick) return now?.dispatchEvent(new Event("change"));
-    waiting(keyTest, false);
-    if (servicePick.value !== asked) return;
-    shownSaved();
-    if (models !== null) modelsPick.focus();
-  });
-  return { shown, typed, forget };
-}
-// The key field alone, for a step whose service is tried as it is saved too (the voices, D239).
+// `keyFor()`: what the key field is for now — the service chosen, or an address of one's own on another host (`host:…`).
+// Returns the key typed for one of them.
 function keysTyped(path, key, keyFor) {
   // A key typed and not yet saved: kept across a drawing for what it was typed for, as the model chosen
   // with it — in the page's memory alone, never written nor logged, forgotten with the choices at
@@ -342,12 +294,14 @@ function keyHost(address) {
     return address;
   }
 }
-function keyFor(address, serviceAddress, index) {
-  const own = address.trim();
-  return own && keyHost(own) !== keyHost(serviceAddress) ? `host:${keyHost(own)}` : `service:${index}`;
+function keyFor(address, named, index) {
+  if (index !== "own") return `service:${index}`;
+  const same = named.findIndex((service) => keyHost(service.address) === keyHost(address));
+  return same < 0 ? `host:${keyHost(address)}` : `service:${same}`;
 }
 
-// « Avancé », folded unless the path keeps it unfolded or `own` is saved: what it holds hidden.
+// « Avancé », folded unless the user left it unfolded: what it holds hidden. At a server of one's own (`own()`) nothing is
+// folded, no button is there (D295); `shown` says it again as the service changes.
 function guidedAdvanced(path, words, own, contents) {
   const toggle = element("button", "disclose-advanced");
   toggle.type = "button";
@@ -357,34 +311,31 @@ function guidedAdvanced(path, words, own, contents) {
   const panel = element("div", "fields");
   panel.id = `${path}-advanced-panel`;
   panel.append(...contents);
-  const unfold = (now) => {
-    guided[path].advanced = now;
+  const shown = () => {
+    const now = !!guided[path].advanced;
     toggle.setAttribute("aria-expanded", String(now));
     toggle.firstChild.replaceWith(icon(now ? "chevron-down" : "chevron-right"));
-    panel.hidden = !now;
+    toggle.hidden = own();
+    panel.hidden = !now && !own();
   };
-  toggle.addEventListener("click", () => unfold(!guided[path].advanced));
-  // Folded or unfolded by the user, kept across a drawing; else unfolded when what is saved is of its own (#948).
-  unfold(guided[path].advanced ?? own);
-  return [toggle, panel];
+  // Folded or unfolded by the user, kept across a drawing (#948).
+  toggle.addEventListener("click", () => {
+    guided[path].advanced = !guided[path].advanced;
+    shown();
+  });
+  shown();
+  return [toggle, panel, shown];
 }
 
-// A model chosen in a list that waits for « Enregistrer », not yet saved: kept across a drawing, as the
-// way and the service above it are — Settings are drawn anew from what is saved whenever another
-// control is (#948). `key`: which list of the step, read as it changes; else the one saved.
-function chosenKept(path, list, key, saved) {
-  const values = [...list.options].map((option) => option.value);
-  const pending = guided[path].chosen.models?.[key];
-  const kept = values.includes(pending) ? pending : values.includes(saved) ? saved : null;
-  if (kept !== null) list.value = kept;
-}
+// A model chosen in a list, not saved yet: kept across a drawing, as the way and the service above it are — Settings are
+// drawn anew from what is saved whenever another control is (#948). `key`: which list of the step, read as it changes.
 function chosenKeeps(path, list, key) {
   list.addEventListener("change", () => {
     guided[path].chosen.models = { ...guided[path].chosen.models, [key()]: list.value };
   });
 }
 
-// A field of « Avancé » typed and not yet saved — an address, a model's name —: kept across a drawing as the key is,
+// A field typed and not yet saved — an address, a model's name —: kept across a drawing as the key is,
 // in the page's memory alone (#1843). Its `defaultValue` stays what is saved: `choosing` still tells the two apart.
 function typedKept(path, input) {
   input.value = guided[path].chosen.typed?.[input.id] ?? input.value;
@@ -404,12 +355,10 @@ function typedForgotten(path) {
   delete chosen.typed;
 }
 
-// The minutes' block (D223): its two cards, this computer's saved at once by `hereChosen`, the service's by its form's
-// « Enregistrer »; under them this computer's model to download, or that form.
+// The minutes' block (D223): its two cards, this computer's saved at once by `hereChosen`, the service's by its form;
+// under them this computer's model to download, or that form.
 function minutesRow(minutes, words, locked, hereChosen) {
-  const online = minutes.online.findIndex((service) => service.address === minutes.provider);
   const savedHere = !!minutes.provider && minutes.provider === minutes.llm_provider;
-  const own = !!minutes.provider && !savedHere && online < 0;
   // None named, or Kitokey's own engine by its marker (a version before D223): this computer.
   const savedWay = minutes.provider && !savedHere ? "online" : "here";
   const chosenWay = guided.minutes.chosen.way ?? savedWay;
@@ -431,7 +380,7 @@ function minutesRow(minutes, words, locked, hereChosen) {
     const chosen = await chooseModel(words, { cards, others, deletes: place === "here", used: place === "here" ? minutes.llm_model : minutes.model });
     if (chosen === null) return;
     if (place === "here" && cards.find((model) => model.id === chosen)?.recommended) return hereChosen();
-    save(place === "here" ? minutes.llm_provider : minutes.provider, chosen, null);
+    save(place === "here" ? minutes.llm_provider : minutes.provider, chosen);
   });
   // Why a service's models could not be asked, under the cards: its form is folded then.
   const changeSaid = element("p", "says");
@@ -447,106 +396,16 @@ function minutesRow(minutes, words, locked, hereChosen) {
       : { state: "setup", button: setup },
   });
   const fields = element("div", "fields");
-  const field = (id, text, type, value) => guidedField(id, text, type, value, locked);
-  const listed = (id, text) => guidedList(id, text, locked);
-  const option = guidedOption;
-  const button = (id, text) => guidedButton(id, text, locked);
-  // Come from one meeting's « Refaire… »: its form saved, the service is that meeting's alone (D250).
-  const awaiting = redoAwaits?.step === "minutes" ? redoAwaits : null;
-  // Saved or not, the page is drawn again from what the shell holds; a failure stays said.
-  const save = async (provider, model, key, keyId) => {
-    let failed = null;
-    const one = keyId ? awaiting : null;
+  // A model of « Changer de modèle », saved at once: the page is drawn again from what the shell holds; a failure stays said.
+  const save = async (provider, model) => {
+    notSaved = null;
     try {
-      const notKept = one ? await redoKeeps(words, one, provider, model, key)
-        : await settingsSaved(() => window.__TAURI__.core.invoke("minutes_saved", { provider, model, key }));
-      if (notKept === undefined) return;
-      if (notKept !== null) failed = fill(words.key_not_kept, notKept);
+      await settingsSaved(() => window.__TAURI__.core.invoke("minutes_saved", { provider, model, key: null }));
     } catch (why) {
-      failed = fill(words.not_saved, why);
+      notSaved = fill(words.not_saved, why);
     }
-    if (failed === null && keyId) {
-      keyed.forget(keyId);
-      delete guided.minutes.chosen.typed;
-    }
-    notSaved = failed;
     await refresh();
-    if (failed === null && one) redoBack("minutes");
   };
-  // A service: named, its key tested at once — its models asked with it —, then one of them (D95).
-  const [serviceWrap, servicePick] = listed("minutes-service", words.service_name);
-  minutes.online.forEach((service, index) => option(servicePick, String(index), service.name));
-  servicePick.value = guided.minutes.chosen.service ?? String(Math.max(online, 0));
-  serviceMarked(servicePick, () => minutes.online[Number(servicePick.value)]?.name);
-  const [keyWrap, key] = field("minutes-key", words.key, "password", "");
-  key.autocomplete = "off";
-  const keyTest = button("minutes-key-test", words.key_test);
-  const keySaid = element("p", "says");
-  keySaid.id = "minutes-key-said";
-  keySaid.setAttribute("role", "status");
-  const [modelsWrap, modelsPick] = listed("minutes-models", words.model_name);
-  const onlineSave = button("minutes-online-save", words.save);
-  const service = () => minutes.online[Number(servicePick.value)];
-  chosenKeeps("minutes", modelsPick, () => servicePick.value);
-  // One « Enregistrer » at a time, as the transcription's (#860): the service's, « Avancé » folded;
-  // unfolded, its own (#968).
-  let listedShown = false;
-  const paintSave = () => {
-    onlineSave.hidden = !listedShown || (guided.minutes.advanced ?? own);
-  };
-  // The models listed with its key, the one saved chosen.
-  const shownListed = (models) => {
-    modelsPick.replaceChildren();
-    for (const id of models) option(modelsPick, id, modelSaid(id));
-    chosenKept("minutes", modelsPick, servicePick.value, minutes.model);
-    modelsWrap.hidden = models.length === 0;
-    listedShown = models.length > 0;
-    paintSave();
-  };
-  // This service's last answer, said again; else the model saved with it — the others come with its key.
-  const shownSaved = () => {
-    const saved = online >= 0 && Number(servicePick.value) === online && minutes.model;
-    key.placeholder = saved && minutes.key_kept ? words.key_kept : "";
-    const answer = guided.minutes.answers.get(servicePick.value);
-    keySaid.textContent = answer?.said ?? "";
-    if (answer?.models) return shownListed(answer.models);
-    modelsPick.replaceChildren();
-    if (saved) option(modelsPick, minutes.model, modelSaid(minutes.model));
-    modelsWrap.hidden = !saved;
-    listedShown = !!saved;
-    paintSave();
-  };
-  shownSaved();
-  servicePick.addEventListener("change", () => {
-    guided.minutes.chosen.service = servicePick.value;
-    shownSaved();
-    address.placeholder = service().address;
-  });
-  // « Avancé »: an address of one's own, OpenAI's way of asking, its model named by hand.
-  const [addressWrap, address] = field("minutes-address", words.address, "url", own ? minutes.provider : "");
-  const [modelWrap, model] = field("minutes-model", words.model_name, "text", own ? minutes.model : "");
-  for (const input of [address, model]) typedKept("minutes", input);
-  const ownSave = button("minutes-own-save", words.save);
-  // Its address left empty: the service chosen above, with a model it does not list — a new release,
-  // an id of its own — named by hand.
-  address.placeholder = service().address;
-  // « Avancé » folded, its address is not what the key is typed for: the service's is (#963).
-  const keyNow = () => keyFor((guided.minutes.advanced ?? own) ? address.value : "", service().address, servicePick.value);
-  const keyed = guidedKeyTested("minutes", words, locked, { servicePick, key, keyTest, keySaid, modelsPick },
-    (index, typed) => window.__TAURI__.core.invoke("minutes_models", { provider: minutes.online[Number(index)].address, key: typed }), shownSaved, keyNow);
-  address.addEventListener("input", keyed.shown);
-  const serviceKeyId = () => `service:${servicePick.value}`;
-  onlineSave.addEventListener("click", () => save(service().address, modelsPick.value, keyed.typed(serviceKeyId()), serviceKeyId()));
-  ownSave.addEventListener("click", () => save(address.value.trim() || service().address, model.value, keyed.typed(keyNow()), keyNow()));
-  const [toggle, advanced] = guidedAdvanced("minutes", words, own, [addressWrap, modelWrap, ownSave]);
-  toggle.addEventListener("click", () => {
-    paintSave();
-    keyed.shown();
-  });
-  const away = element("div", "fields");
-  away.id = "minutes-away";
-  if (awaiting) away.append(redoForOne(words, "minutes", servicePick));
-  away.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, onlineSave, toggle, advanced);
   // The model Kitokey's own engine writes the minutes with (D143, D219): offered while it is not here; one that is here
   // is deleted from its card, in « Changer de modèle » (D222, D224). The one in use left the signed list: the newer one,
   // said and offered; then each that left it and is still here (D241).
@@ -572,71 +431,15 @@ function minutesRow(minutes, words, locked, hereChosen) {
     if (!change.hidden) way.querySelector(`[data-where=${hereRadio.checked ? "here" : "online"}] .model b`).after(change);
     row.hidden = !hereRadio.checked || (minutes.llm_here && !newer);
     here.hidden = row.hidden && !minutes.llm_left.length;
-    away.hidden = !awayRadio.checked;
-    setup.hidden = awayRadio.checked;
   };
-  setup.addEventListener("click", () => {
-    awayRadio.click();
-    servicePick.focus();
+  const away = serviceForm({
+    path: "minutes", words, locked, named: minutes.online, saved: savedWay === "online" ? { address: minutes.provider, model: minutes.model ?? "" } : null,
+    keyKept: minutes.key_kept, cards: way, hereRadio, awayRadio, setup, drawn: draw, here: hereChosen,
+    list: (index, key) => window.__TAURI__.core.invoke("minutes_models", { provider: minutes.online[index].address, key }),
+    first: (service) => minutes.cards[service?.name]?.find((model) => model.recommended)?.id,
   });
-  awayRadio.addEventListener("change", () => {
-    guided.minutes.chosen.way = "online";
-    draw();
-  });
-  const hereChanged = waySaved(way, hereRadio, guided.minutes.chosen, () => {
-    typedForgotten("minutes");
-    if (savedWay === "online") hereChosen();
-  });
-  hereRadio.addEventListener("change", () => {
-    draw();
-    hereChanged();
-  });
-  draw();
   fields.append(changeSaid, here, away);
-  const box = placeBlock("minutes", words.minutes_step, words.minutes_step_says, way, fields);
-  // Tester: the choice saved, asked whether it answers — one sentence of Kitokey's, said first.
-  // One test at a time, the page drawn again meanwhile or not. Kitokey's own engine is checked ready at
-  // each start: nothing to test (D143).
-  if (minutes.provider && minutes.model && !savedHere) {
-    const test = element("div", "row");
-    const button = element("button", "button secondary", words.test);
-    button.type = "button";
-    button.id = "minutes-test";
-    button.disabled = locked || testing;
-    const tested = element("p", "says");
-    tested.id = "minutes-tested";
-    tested.setAttribute("aria-live", "polite");
-    let host = minutes.provider;
-    try {
-      host = new URL(minutes.provider).host;
-    } catch {}
-    tested.textContent = testing ? words.testing : minutes.provider_local ? words.test_sends_here : fill(words.test_sends, host);
-    button.dataset.locked = String(locked);
-    button.addEventListener("click", async () => {
-      testing = true;
-      waiting(button, true);
-      tested.textContent = words.testing;
-      let said;
-      try {
-        await window.__TAURI__.core.invoke("minutes_tested");
-        said = words.test_answered;
-      } catch (why) {
-        said = why;
-      }
-      testing = false;
-      // Said on the page as it is now: it may have been drawn again meanwhile.
-      const now = document.getElementById("minutes-tested");
-      if (now) now.textContent = said;
-      const again = document.getElementById("minutes-test");
-      if (again) {
-        waiting(again, false);
-        again.disabled = again.dataset.locked === "true";
-      }
-    });
-    test.append(button, tested);
-    box.append(test);
-  }
-  return box;
+  return placeBlock("minutes", words.minutes_step, words.minutes_step_says, way, fields);
 }
 
 // A Whisper model's file named as people say it: `ggml-large-v3-turbo-q8_0.bin` is Whisper large

@@ -587,9 +587,9 @@ function hearingGone(shown, words, named, locked) {
       says.textContent = fill(words.not_saved, why);
       return;
     }
-    // What was chosen in the form or answered by « Tester » was of the model left.
+    // What was chosen in the form or said by its check was of the model left.
     delete guided.transcription.chosen.models;
-    serviceAnswer = null;
+    guided.transcription.tried = { said: "", asking: false };
     await refresh();
     document.getElementById("transcription-online")?.focus();
   });

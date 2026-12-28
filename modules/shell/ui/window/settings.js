@@ -169,13 +169,12 @@ function showSettings(shown, minutes, words, engines = null) {
   redoButton.addEventListener("click", () => (location.hash = "#/welcome/again"));
   redo.append(redoSaid, redoButton);
   // Who hears (D95): on this computer — a Whisper model, or Apple's SpeechAnalyzer — or a service
-  // named, its key tested at once, then one of its models; an address of one's own under « Avancé ».
+  // named, or an address of one's own, set up in its form.
   // The services that hear, offered by name as the minutes' are (D63); any other, an address of the user's.
   const presetOf = (text) => shown.hearing.findIndex((hearing) => hearing.address === text);
   const preset = shown.engine === "service" ? presetOf(shown.transcription_provider) : -1;
-  const own = shown.engine === "service" && preset < 0;
   const hostOf = (text) => { try { return new URL(text).host; } catch { return ""; } };
-  // Two cards (D223), this computer's saved at once, the service's by its form's « Enregistrer ».
+  // Two cards (D223), this computer's saved at once, the service's by its form.
   const savedWay = shown.engine === "service" ? "online" : "here";
   const apple = shown.engine === "speechanalyzer";
   const file = shown.model.split(/[\\/]/).pop();
@@ -257,8 +256,6 @@ function showSettings(shown, minutes, words, engines = null) {
     fetchApple.focus();
   };
   pick.addEventListener("change", chooseHere);
-  // A service (D43): nothing sent of a meeting before the user agreed to its host; a host on this computer needs no
-  // agreement. Come from one meeting's « Refaire… », that meeting's own warning asks it instead (D250).
   const awaiting = redoAwaits?.step === "transcription" ? redoAwaits : null;
   // Said above the cards until the person chooses: the service chosen transcribes no more, and what hears in its place
   // (#1802); or that service no longer offers the model chosen (D251).
@@ -268,202 +265,6 @@ function showSettings(shown, minutes, words, engines = null) {
       save({ here: "transcribe" });
     })
     : hearingGone(shown, words, preset >= 0 && !awaiting, locked);
-  const agreement = (id) => {
-    const wrap = element("label", "row");
-    const box = element("input");
-    box.type = "checkbox";
-    box.id = id;
-    // A box ticked is no text being typed: the page still comes back when the window does.
-    box.defaultValue = box.value;
-    box.disabled = locked;
-    const said = element("span", "says");
-    wrap.append(box, said);
-    // Shown where the form asks for it, and only for a host elsewhere: none is owed on this computer (#859).
-    let wanted = true;
-    let here = false;
-    const paint = () => { wrap.hidden = !wanted || here || awaiting !== null; };
-    // Ticked only for the host already agreed to.
-    const hostIs = (host) => {
-      said.textContent = fill(words.service_agree, host || "—");
-      box.checked = !!shown.transcription_agreed && shown.transcription_agreed === host;
-      here = isHere(host);
-      paint();
-    };
-    const shownIs = (now) => { wanted = now; paint(); };
-    return [wrap, box, hostIs, shownIs];
-  };
-  const [serviceWrap, servicePick] = guidedList("transcription-service", words.service_name, locked);
-  shown.hearing.forEach((hearing, index) => guidedOption(servicePick, String(index), hearing.name));
-  servicePick.value = guided.transcription.chosen.service ?? String(Math.max(preset, 0));
-  serviceMarked(servicePick, () => shown.hearing[Number(servicePick.value)]?.name);
-  const hearing = () => shown.hearing[Number(servicePick.value)];
-  const [keyWrap, serviceKey] = guidedField("transcription-key", words.service_key, "password", "", locked);
-  serviceKey.autocomplete = "off";
-  const keyTest = guidedButton("transcription-key-test", words.key_test, locked);
-  const keySaid = element("p", "says");
-  keySaid.id = "transcription-key-said";
-  keySaid.setAttribute("role", "status");
-  const [modelsWrap, serviceModels] = guidedList("transcription-models", words.service_model, locked);
-  chosenKeeps("transcription", serviceModels, () => servicePick.value);
-  const [agreeWrap, agreeBox, agreeHost, agreeShown] = agreement("transcription-agreed");
-  const saveService = guidedButton("transcription-save", words.service_save, locked);
-  // One « Enregistrer » and one agreement at a time (#860): the service's, « Avancé » folded; unfolded,
-  // its own, which saves what the page shows.
-  let listedShown = false;
-  const paintSaves = () => {
-    const open = guided.transcription.advanced;
-    saveService.hidden = !listedShown || open;
-    agreeShown(listedShown && !open);
-  };
-  // The model saved with the service the form shows.
-  const savedThere = () => (preset >= 0 && Number(servicePick.value) === preset ? shown.transcription_model : null);
-  // The models listed with its key, the one saved chosen.
-  const shownListed = (models) => {
-    serviceModels.replaceChildren();
-    // The one saved there, no longer in its list: shown still, not to be chosen again, never another in its place (D251).
-    const gone = savedThere() && !models.includes(savedThere()) ? [savedThere()] : [];
-    for (const id of [...gone, ...models]) guidedOption(serviceModels, id, modelSaid(id));
-    if (gone.length) serviceModels.options[0].disabled = true;
-    chosenKept("transcription", serviceModels, servicePick.value, shown.transcription_model);
-    modelsWrap.hidden = models.length === 0;
-    listedShown = models.length > 0;
-    paintSaves();
-  };
-  // This service's last answer, said again; else the model saved with it — the others come with its key.
-  const shownSaved = () => {
-    const saved = savedThere();
-    agreeHost(hostOf(hearing().address));
-    const answer = guided.transcription.answers.get(servicePick.value);
-    keySaid.textContent = answer?.said ?? "";
-    if (answer?.models) return shownListed(answer.models);
-    serviceModels.replaceChildren();
-    if (saved) guidedOption(serviceModels, shown.transcription_model, modelSaid(shown.transcription_model));
-    modelsWrap.hidden = !saved;
-    listedShown = !!saved;
-    paintSaves();
-  };
-  shownSaved();
-  // « Avancé »: an address of one's own, OpenAI's way of asking, its model named by hand.
-  const [addressWrap, address] = guidedField("transcription-provider", words.service_address, "url", own ? shown.transcription_provider : "", locked);
-  const [modelWrap, serviceModel] = guidedField("transcription-model", words.service_model, "text", own ? shown.transcription_model : "", locked);
-  for (const input of [address, serviceModel]) typedKept("transcription", input);
-  const [ownAgreeWrap, ownAgreeBox, ownAgreeHost] = agreement("transcription-own-agreed");
-  // Its address left empty: the service chosen above, with a model it does not list — a new release,
-  // an id of its own — named by hand; the field shows that address as it stands in.
-  const ownAddress = () => address.value.trim() || hearing().address;
-  const standsIn = () => {
-    address.placeholder = hearing().address;
-    ownAgreeHost(hostOf(ownAddress()));
-  };
-  standsIn();
-  // « Avancé » folded, its address is not what the key is typed for: the service's is (#963).
-  const keyNow = () => keyFor((guided.transcription.advanced ?? own) ? address.value : "", hearing().address, servicePick.value);
-  const keyed = guidedKeyTested("transcription", words, locked, { servicePick, key: serviceKey, keyTest, keySaid, modelsPick: serviceModels },
-    (index, typed) => window.__TAURI__.core.invoke("transcription_models", { index: Number(index), key: typed }), shownSaved, keyNow);
-  address.addEventListener("input", () => {
-    ownAgreeHost(hostOf(ownAddress()));
-    ownAgreeBox.checked = false;
-    keyed.shown();
-  });
-  const ownSave = guidedButton("transcription-own-save", words.service_save, locked);
-  const [hearToggle, hearAdvanced] = guidedAdvanced("transcription", words, own, [addressWrap, modelWrap, ownAgreeWrap, ownSave]);
-  hearToggle.addEventListener("click", () => {
-    paintSaves();
-    keyed.shown();
-  });
-  paintSaves();
-  // What « Avancé »'s « Enregistrer » saves: its model typed, or else — its address left empty, the
-  // service chosen above — the model chosen in that service's list (#860).
-  const ownModel = () => serviceModel.value.trim() || (address.value.trim() ? "" : serviceModels.value);
-  const serviceSaid = element("p", "says");
-  serviceSaid.id = "transcription-said";
-  serviceSaid.setAttribute("role", "status");
-  const saveHearing = async (provider, model, key, keyId, box, addressField, modelField) => {
-    const { invoke } = window.__TAURI__.core;
-    if (!/^https?:$/.test((() => { try { return new URL(provider.trim()).protocol; } catch { return ""; } })()) || !hostOf(provider.trim())) {
-      serviceSaid.textContent = words.service_address_bad;
-      return addressField?.focus();
-    }
-    if (!model.trim()) {
-      serviceSaid.textContent = words.service_model_named;
-      return modelField.focus();
-    }
-    if (!awaiting && !box.checked && !isHere(hostOf(provider))) {
-      serviceSaid.textContent = fill(words.service_agree_first, hostOf(provider) || "—");
-      return box.focus();
-    }
-    const saved = await serviceSaved((awaiting ? redoKeeps(words, awaiting, provider, model, key)
-      : invoke("transcription_saved", { provider, model, key: key || null, agreed: box.checked })).then((notKept) => {
-      if (notKept === undefined) return null;
-      // Another service hears, its key kept or not: the one withdrawn is said no more (#1802).
-      if (!awaiting) noLonger.hidden = true;
-      if (notKept !== null) return fill(words.key_not_kept, notKept);
-      // Saved: the key no longer kept in the page (#964). A setting: it applies at once and says nothing (#1487).
-      keyed.forget(keyId);
-      delete guided.transcription.chosen.typed;
-      return "";
-    }, (why) => fill(words.not_saved, why)));
-    // A Tester still asking stays: its answer comes after this, the button its own.
-    serviceAnswer ??= { said: "", asking: false };
-    serviceAnswer.said = serviceSaid.textContent = saved ?? "";
-    if (saved === "") redoBack("transcription");
-  };
-  const serviceKeyId = () => `service:${servicePick.value}`;
-  saveService.addEventListener("click", () => saveHearing(hearing().address, serviceModels.value, keyed.typed(serviceKeyId()), serviceKeyId(), agreeBox, null, serviceModels));
-  ownSave.addEventListener("click", () => saveHearing(ownAddress(), ownModel(), keyed.typed(keyNow()), keyNow(), ownAgreeBox, address, serviceModel));
-  const testService = element("button", "button secondary", words.service_test);
-  testService.type = "button";
-  testService.id = "transcription-test";
-  testService.disabled = locked;
-  // Drawn anew while it asks: waiting still, never `disabled` (#886).
-  waiting(testService, serviceAnswer?.asking === true);
-  serviceSaid.textContent = serviceAnswer?.said ?? "";
-  testService.addEventListener("click", async () => {
-    const mine = (serviceAnswer = { said: "", asking: true });
-    waiting(testService, true);
-    serviceSaid.textContent = "";
-    // The service asked, as saved: an answer for one no longer saved is no answer for what is.
-    const asking = async () => {
-      const { transcription_provider, transcription_model } = await window.__TAURI__.core.invoke("settings_shown");
-      return JSON.stringify([transcription_provider, transcription_model]);
-    };
-    try {
-      await serviceKept();
-      const asked = await asking();
-      let answer;
-      try {
-        await window.__TAURI__.core.invoke("transcription_tested");
-        answer = words.service_tested;
-      } catch (why) {
-        answer = why;
-      }
-      if ((await asking()) === asked) mine.said = answer;
-    } catch (why) {
-      mine.said = why;
-    }
-    mine.asking = false;
-    // Said on the page as it is now; another address or another service: nothing to say any more.
-    if (serviceAnswer !== mine) return;
-    const said = document.getElementById("transcription-said");
-    if (said) said.textContent = mine.said;
-    const button = document.getElementById("transcription-test");
-    if (button) {
-      waiting(button, false);
-      button.disabled = locked;
-    }
-  });
-  // Another service chosen: what was said of the last goes at once, its button given back.
-  servicePick.addEventListener("change", () => {
-    guided.transcription.chosen.service = servicePick.value;
-    serviceAnswer = null;
-    serviceSaid.textContent = "";
-    waiting(testService, false);
-    shownSaved();
-    standsIn();
-  });
-  const service = element("div", "fields");
-  service.id = "transcription-away";
-  service.append(...(awaiting ? [redoForOne(words, "transcription", servicePick)] : []), serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, agreeWrap, saveService, hearToggle, hearAdvanced, testService, serviceSaid);
   row.append(label, pick);
   // The language meetings are spoken in, unless one says its own (D65): detected by default.
   const spokenRow = element("div", "row");
@@ -508,31 +309,18 @@ function showSettings(shown, minutes, words, engines = null) {
     change.setAttribute("aria-expanded", String(open));
     change.hidden = !hereRadio.checked;
     hereBox.hidden = !hereRadio.checked || !open;
-    service.hidden = !awayRadio.checked;
-    setup.hidden = awayRadio.checked;
     state.hidden = awayRadio.checked || !state.dataset.missing;
   };
   change.addEventListener("click", () => {
     guided.transcription.chosen.open = guided.transcription.chosen.open !== true;
     drawWhere();
   });
-  setup.addEventListener("click", () => {
-    awayRadio.click();
-    servicePick.focus();
+  const service = serviceForm({
+    path: "transcription", words, locked, named: shown.hearing, saved: savedWay === "online" ? { address: shown.transcription_provider ?? "", model: shown.transcription_model ?? "" } : null,
+    cards: hearWay, hereRadio, awayRadio, setup, drawn: drawWhere, here: () => save({ here: "transcribe" }),
+    list: (index, key) => window.__TAURI__.core.invoke("transcription_models", { index, key }),
+    consent: hearingConsent(shown, words, locked),
   });
-  awayRadio.addEventListener("change", () => {
-    guided.transcription.chosen.way = "online";
-    drawWhere();
-  });
-  const hereChanged = waySaved(hearWay, hereRadio, guided.transcription.chosen, () => {
-    typedForgotten("transcription");
-    if (savedWay === "online") save({ here: "transcribe" });
-  });
-  hereRadio.addEventListener("change", () => {
-    drawWhere();
-    hereChanged();
-  });
-  drawWhere();
   // The short list of models to download, each said by what it is good for (D37).
   const offered = element("ul", "offered");
   offered.id = "offered";
