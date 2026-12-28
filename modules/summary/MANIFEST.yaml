@@ -97,10 +97,10 @@ dependencies:
     purpose: Reads a provider's answer as a CommonMark reader does, to tell minutes from what is not
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: One function, not_minutes in src/lib.rs; any CommonMark reader that gives events replaces it.
-  - name: chrono
+  - name: jiff
     purpose: The time the minutes are dated by, held as a time and not as a text
-    adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
-    exit_strategy: One field of Made and one formatting call in src/lib.rs.
+    adr: docs/adr/0029-dates-by-jiff-chrono-being-no-longer-maintained.md
+    exit_strategy: One field of Made and one formatting call in src/lib.rs, and the hour read in src/main.rs.
   - name: ureq
     purpose: >
       The one connection of the module, to the provider the user configured; its TLS rustls with

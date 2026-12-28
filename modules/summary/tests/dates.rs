@@ -69,7 +69,7 @@ fn the_minutes_are_dated_now_at_the_hour_of_the_computers_zone() {
         let made = minutes.lines().find_map(|line| line.strip_prefix("made: ")).unwrap();
         assert_eq!(made.len(), "2026-10-13T15:12:40+02:00".len(), "{zone}: {made}");
         assert!(made.ends_with(offset), "{zone}: {made}");
-        let instant = chrono::DateTime::parse_from_rfc3339(made).unwrap().timestamp();
+        let instant = made.parse::<jiff::Timestamp>().unwrap().as_second();
         assert!(
             (before..=after).contains(&instant),
             "{zone}: {made} is not between {before} and {after}"
