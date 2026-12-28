@@ -8,7 +8,7 @@ pub fn host(url: &str) -> Option<&str> {
     (url.starts_with("https://") || here).then_some(host)
 }
 
-/// The service that handles the reports, as the policy names it. Our relay's address is not there (the decider, 2026-12-28).
+/// The service that handles the reports, as the policy names it.
 const SERVICE: &str = "Bugsink";
 
 /// Whether reports may be sent to `url`, and `policy`, the text of `docs/privacy.md`, names the service that handles them in

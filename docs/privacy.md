@@ -9,7 +9,7 @@ flowchart LR
     W -. "only for the service you chose" .-> S["A service you named"]:::out
     W -. "only when you click" .-> D["Kitokey's store on Cloudflare,<br/>huggingface.co"]:::out
     W -. "when Settings open: the list of models" .-> L["raw.githubusercontent.com"]:::out
-    W -. "after a problem, unless you turned it off" .-> B["Error reports:<br/>Bugsink"]:::out
+    W -. "after a problem, unless you turned it off" .-> B["Error reports:<br/>kitokey.com, then Bugsink"]:::out
     W -. "only when you send it" .-> C["A channel you set up:<br/>Slack, Discord, a webhook"]:::out
     classDef here fill:#065f46,color:#fff
     classDef out fill:#7c2d12,color:#fff
@@ -47,8 +47,8 @@ reminder off.
 
 ### What leaves your computer, and to which host
 
-By default, nothing of a meeting. Kitokey hears and writes on your computer. Something leaves
-only when you do one of these:
+By default, nothing of a meeting. Kitokey hears and writes on your computer. Beside the
+[error reports](#error-reports), something leaves only when you do one of these:
 
 | Your choice | What is sent | To |
 |---|---|---|
@@ -95,7 +95,7 @@ There is no analytics and no advertising.
 
 When something goes wrong, Kitokey sends a short technical report to help us correct it: the version used, the kind of computer and the error met. It never holds anything of your meetings.
 
-The reports are handled by Bugsink, in Europe, and deleted after 60 days. After that we keep only technical statistics. You can turn the sending off in Settings, « Privacy ».
+The reports are handled by Bugsink, in Europe, and deleted after 60 days. They go through our server, at kitokey.com, which neither keeps nor passes on your IP address. After that we keep only technical statistics. You can turn the sending off in Settings, « Privacy ».
 
 ### How to remove it all
 
@@ -176,8 +176,8 @@ rappelle, et vous pouvez couper ce rappel.
 
 ### Ce qui quitte votre ordinateur, et vers quel hôte
 
-Par défaut, rien d'une réunion. Kitokey écoute et écrit sur votre ordinateur. Quelque chose ne
-part que si vous faites l'un de ces choix :
+Par défaut, rien d'une réunion. Kitokey écoute et écrit sur votre ordinateur. En dehors des
+[rapports d'erreur](#rapports-derreur), quelque chose ne part que si vous faites l'un de ces choix :
 
 | Votre choix | Ce qui est envoyé | Vers |
 |---|---|---|
@@ -226,7 +226,7 @@ Il n'y a ni mesure d'audience, ni publicité.
 
 En cas de problème, Kitokey envoie un court rapport technique pour nous aider à le corriger : la version utilisée, le type d'ordinateur et l'erreur rencontrée. Il ne contient jamais rien de vos réunions.
 
-Les rapports sont traités par Bugsink, en Europe, et supprimés après 60 jours. Nous ne gardons ensuite que des statistiques techniques. Vous pouvez désactiver l'envoi dans les Réglages, « Confidentialité ».
+Les rapports sont traités par Bugsink, en Europe, et supprimés après 60 jours. Ils passent par notre serveur, sur kitokey.com, qui ne garde ni ne transmet votre adresse IP. Nous ne gardons ensuite que des statistiques techniques. Vous pouvez désactiver l'envoi dans les Réglages, « Confidentialité ».
 
 ### Comment tout supprimer
 
