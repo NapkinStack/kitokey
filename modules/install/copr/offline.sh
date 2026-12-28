@@ -19,6 +19,6 @@ podman commit -q "$name" kitokey-copr-build-deps >/dev/null
 podman rm -f "$name" >/dev/null
 start=$SECONDS
 podman run --rm --network=none --security-opt label=disable -v "$srpm:/kitokey.src.rpm:ro" -v "$out:/out" kitokey-copr-build-deps \
-  bash -euo pipefail -c 'rpmbuild --rebuild /kitokey.src.rpm > /out/build.log 2>&1 || { tail -40 /out/build.log; exit 1; }
-cp ~/rpmbuild/RPMS/x86_64/*.rpm /out/'
+  bash -euo pipefail -c 'rpmbuild --rebuild --define "_rpmdir /built" /kitokey.src.rpm > /out/build.log 2>&1 || { tail -40 /out/build.log; exit 1; }
+cp /built/x86_64/*.rpm /out/'
 echo "copr: built offline in $((SECONDS - start)) s"
