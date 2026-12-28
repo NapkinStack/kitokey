@@ -350,9 +350,6 @@ pub struct Window {
     /// Shows: the empty window, under `ready_title`. When: as `ready_title`. At most: two lines.
     /// Placeholders: none.
     pub ready_says: &'static str,
-    /// Shows: Settings, « Modèles », the summary's step, folded « Avancé »: a field's label. When:
-    /// an address of one's own. At most: one line. Placeholders: none.
-    pub address: &'static str,
     /// The language a meeting is spoken in (D65).
     /// Shows: a meeting's page, as a label. When: row: spoken language. At most: about 20
     /// characters. Placeholders: none.
@@ -533,7 +530,6 @@ pub fn window(language: Language) -> Window {
             example_try: "Try it on an example",
             ready_title: "Ready. Record your first call.",
             ready_says: "Kitokey listens to your microphone and the call’s sound, then writes the summary.",
-            address: "Address (OpenAI-compatible)",
             language_label: "Spoken language",
             language_default: "{}, from Settings",
             language_detected: "Detect automatically",
@@ -693,7 +689,6 @@ pub fn window(language: Language) -> Window {
             example_try: "Essayer sur un exemple",
             ready_title: "Prêt. Enregistrez votre premier appel.",
             ready_says: "Kitokey écoute votre micro et le son de l’appel, puis écrit le compte rendu.",
-            address: "Adresse (compatible OpenAI)",
             language_label: "Langue parlée",
             language_default: "{}, selon les Réglages",
             language_detected: "Détection automatique",

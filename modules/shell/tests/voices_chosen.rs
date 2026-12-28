@@ -108,12 +108,12 @@ fn a_service_for_the_voices_needs_https_elsewhere_and_its_host_agreed_to() {
         Ok(("voices.example".into(), Some("voices.example".into())))
     );
     // In the clear, on this computer alone: agreed to or not, the sound never crosses a network unciphered.
-    assert_eq!(agreed("http://voices.example/v1"), Err(Refused::Address));
+    assert_eq!(agreed("http://voices.example/v1"), Err(Refused::InClear));
     assert_eq!(
         service_named("http://localhost:8000/v1", "m", false),
         Ok(("localhost:8000".into(), None))
     );
-    assert_eq!(agreed("voices.example/v1"), Err(Refused::Address));
+    assert_eq!(agreed("voices.example/v1"), Err(Refused::InClear));
     assert_eq!(service_named("https://voices.example/v1", " ", true), Err(Refused::Model));
 }
 

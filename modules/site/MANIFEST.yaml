@@ -87,6 +87,12 @@ dependencies:
       pinned by its SHA-256 in tests/axe.test.mjs
     adr: docs/adr/0019-kitokey-com-a-static-site-built-by-astro-served-by-cloudflare-pages.md
     exit_strategy: tests/axe.test.mjs; Lighthouse's accessibility audit or pa11y replaces it.
+  - name: esbuild-wrangler-3
+    purpose: >-
+      Bundles functions/ as Cloudflare Pages does, in the tests only (MIT): esbuild 0.17.19, the version
+      Wrangler 3.114.17 pins, under a name of its own beside the one Vite may ask for
+    adr: docs/adr/0019-kitokey-com-a-static-site-built-by-astro-served-by-cloudflare-pages.md
+    exit_strategy: bundled() in tests/helpers.mjs; the esbuild of the Wrangler that Pages builds with replaces it.
 #  - name:
 #    purpose:
 #    adr:

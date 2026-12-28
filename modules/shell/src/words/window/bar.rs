@@ -185,13 +185,6 @@ pub struct Window {
     /// Shows: Settings, « Général », a row: its name, then its line under it. When: always. At
     /// most: one line for the name, the line wraps. Placeholders: none.
     pub shortcut: [&'static str; 2],
-    /// *Tester*: the button, what it sends and to whom, and what it found.
-    /// Shows: Settings, « Modèles », the summary's step, a button: the model asked one sentence.
-    /// When: a model is saved. At most: one line. Placeholders: none.
-    pub test: &'static str,
-    /// Shows: Settings, « Modèles », the summary's step, a field's label. When: a service writes
-    /// it. At most: one line. Placeholders: none.
-    pub key: &'static str,
     /// Shows: a meeting's page, as a label. When: context field label. At most: no limit.
     /// Placeholders: none.
     pub context_label: &'static str,
@@ -272,8 +265,6 @@ pub fn window(language: Language) -> Window {
             record_start: "Record",
             record_stop: "Stop recording",
             shortcut: ["Keyboard shortcut", "Starts or stops a recording from anywhere."],
-            test: "Test",
-            key: "API key",
             context_label: "What’s the meeting about? Who’s attending?",
             appearance: [
                 "Appearance",
@@ -339,8 +330,6 @@ pub fn window(language: Language) -> Window {
             record_start: "Enregistrer",
             record_stop: "Arrêter l’enregistrement",
             shortcut: ["Raccourci clavier", "Démarre ou arrête un enregistrement, où que vous soyez."],
-            test: "Tester",
-            key: "Clé d’API",
             context_label: "De quoi parle la réunion\u{202f}? Qui y participe\u{202f}?",
             appearance: [
                 "Apparence",

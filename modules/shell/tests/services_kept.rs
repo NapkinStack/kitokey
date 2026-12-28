@@ -270,7 +270,7 @@ fn a_service_that_tells_the_voices_is_kept_beside_settings_own() {
     // As one named in Settings to tell them: in https, but on this computer.
     assert_eq!(
         services_kept::keep(services, Step::Voices, "http://tells.example/v1", "m", true),
-        Err(Refused::Address)
+        Err(Refused::InClear)
     );
     assert_eq!(*services, vec![]);
     services_kept::keep(services, Step::Voices, tells, "m", true).unwrap();

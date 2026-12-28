@@ -47,7 +47,7 @@ pub(crate) async fn services_offered(shell: State<'_, Shell>, name: String) -> R
 
 /// A service's models for the summary, asked with the key the user typed — or the one kept for its
 /// host —: the key tested at once (D95). Only the ids come back; nothing is kept, the key never
-/// logged. Refused, the cause in the Tester's own sentence; none to offer, said too, never an empty list (D224).
+/// logged. Refused, the cause in the trial's own sentence; none to offer, said too, never an empty list (D224).
 #[tauri::command]
 pub(crate) async fn minutes_models(shell: State<'_, Shell>, provider: String, key: Option<String>) -> Result<Vec<String>, Told> {
     let host = providers::host(provider.trim()).ok_or_else(|| shell.told(Failure::BadAddress, "no provider's address"))?;
@@ -150,10 +150,16 @@ pub(crate) async fn meeting_service_forgotten(app: AppHandle, step: meeting_mode
         .map_err(|error| app.state::<Shell>().told(Failure::Unexpected, error))?
 }
 
+/// Why a service typed is not even tried: nothing is saved, and the page says so with the cause.
+pub(crate) fn trial_refused(shell: &Shell, refused: transcription::Refused) -> Told {
+    words::not_saved(service_refused(shell, refused), shell.language())
+}
+
 /// Why a service named is not saved, as the page says it.
 pub(crate) fn service_refused(shell: &Shell, refused: transcription::Refused) -> Told {
     match refused {
         transcription::Refused::Address => shell.told(Failure::BadAddress, "no service's address"),
+        transcription::Refused::InClear => shell.told(Failure::InClear, "neither https nor this computer's address"),
         transcription::Refused::Model => shell.told(Failure::ModelUnnamed, "no model is named"),
         transcription::Refused::Withdrawn(name) => shell.told(Failure::HearingWithdrawn, format!("{name} transcribes no more")),
         // The page asks for the word first.
@@ -209,7 +215,7 @@ pub(crate) fn service_tried(
 
 /// A hearing service's models, asked with the key the user typed — or the one kept for its host
 /// under the transcription's account —: the key tested at once (D95), as the summary's is. Only the
-/// ids come back; nothing is kept, the key never logged. Refused, the cause in the Tester's sentence.
+/// ids come back; nothing is kept, the key never logged. Refused, the cause in the trial's sentence.
 #[tauri::command]
 pub(crate) async fn transcription_models(shell: State<'_, Shell>, index: usize, key: Option<String>) -> Result<Vec<String>, Told> {
     let service = providers::hearing()
@@ -255,32 +261,55 @@ pub(crate) async fn transcription_model_gone(shell: State<'_, Shell>, provider: 
     .map_err(|error| shell.told(Failure::Unexpected, error))
 }
 
-/// *Tester* for who hears: `kitokey-transcription --test` sends a sound of its own to the service
-/// saved, its key in the environment; refused, the program's own sentence.
-#[tauri::command]
-pub(crate) async fn transcription_tested(shell: State<'_, Shell>) -> Result<(), Told> {
+/// « Check and save », its first half, for each step alike (D294): the step's program sends a sample of its own to the
+/// service typed, with the key typed or the one kept for its host (`account`); nothing is saved, nothing of a meeting
+/// leaves. Refused, what its code names (`sentence`), or the program's own words.
+pub(crate) async fn trial(
+    shell: &Shell,
+    (name, variable): (&'static str, &str),
+    (provider, model): (&str, &str),
+    (key, account): (Option<String>, String),
+    sentence: fn(summarising::Cause, Language) -> &'static str,
+) -> Result<(), Told> {
     let failed = |told: Told| words::test_refused(told, shell.language());
-    let settings = shell.read_or_told().map_err(failed)?;
-    let (Some(provider), Some(model)) = (settings.transcription_provider, settings.transcription_model) else {
-        return Err(failed(shell.told(Failure::NoneChosen, "no service is chosen yet")));
-    };
-    let hearing = program("kitokey-transcription", "KITOKEY_TRANSCRIPTION");
+    let key = key_to_keep(shell, key).map_err(|told| words::not_saved(told, shell.language()))?;
+    let program = program(name, variable);
+    let (provider, model) = (provider.trim().to_string(), model.trim().to_string());
     let output = tauri::async_runtime::spawn_blocking(move || {
+        let key = key.or_else(|| keys::key(&account).ok().flatten());
+        let (trace, making) = log::making();
+        let _making = making.enter();
         let host = providers::host(&provider).unwrap_or_default();
-        let key = keys::key(&transcription::key_account(&host)).ok().flatten();
-        tracing::info!(host = %host, model = %model, key = key.is_some(), "shell.transcription_testing");
-        service_tried(("kitokey-transcription", &hearing), &provider, &model, key, None)
+        tracing::info!(program = name, host = %host, model = %model, key = key.is_some(), "shell.service_testing");
+        service_tried((name, &program), &provider, &model, key, Some(&trace))
     })
     .await
     .map_err(|error| failed(shell.told(Failure::Unexpected, error)))?
     .map_err(|error| failed(shell.told(Failure::ProgramNotStarted, error)))?;
     if output.status.success() {
-        tracing::info!("shell.transcription_tested");
+        tracing::info!(program = name, "shell.service_tested");
         return Ok(());
     }
-    let said = summarising::last_said(&String::from_utf8_lossy(&output.stderr), "kitokey-transcription", output.status);
-    tracing::warn!(detail = %said, "shell.transcription_test_failed");
-    Err(test_told(&shell, &output, &said, words::hearing_cause))
+    let said = summarising::last_said(&String::from_utf8_lossy(&output.stderr), name, output.status);
+    tracing::warn!(program = name, detail = %said, "shell.service_test_failed");
+    Err(test_told(shell, &output, &said, sentence))
+}
+
+/// The service typed for the transcription, tried before it is saved: with the key typed, or the one kept for its host.
+#[tauri::command]
+pub(crate) async fn transcription_tried(shell: State<'_, Shell>, provider: String, model: String, key: Option<String>) -> Result<(), Told> {
+    let (host, _) = transcription::service_named(&provider, &model, true).map_err(|refused| trial_refused(&shell, refused))?;
+    let step = ("kitokey-transcription", "KITOKEY_TRANSCRIPTION");
+    let key = (key, transcription::key_account(&host));
+    trial(&shell, step, (&provider, &model), key, words::hearing_cause).await
+}
+
+/// The service typed for the minutes, tried before it is saved, as the transcription's is.
+#[tauri::command]
+pub(crate) async fn minutes_tried(shell: State<'_, Shell>, provider: String, model: String, key: Option<String>) -> Result<(), Told> {
+    let (host, _) = transcription::named_service(&provider, &model, true).map_err(|refused| trial_refused(&shell, refused))?;
+    let step = ("kitokey-summary", "KITOKEY_SUMMARY");
+    trial(&shell, step, (&provider, &model), (key, host), words::cause).await
 }
 
 /// What a test that failed tells: the cause on its output's last line (D72), read by its code alone;
@@ -294,54 +323,6 @@ pub(crate) fn test_told(
     match summarising::test_cause(&String::from_utf8_lossy(&output.stdout)) {
         Some(cause) => words::test_said(sentence(cause, shell.language()), said, shell.settings().developer),
         None => words::test_refused(shell.said(Failure::TestRefused, said), shell.language()),
-    }
-}
-
-/// *Tester*: asks `kitokey-summary` whether the model saved answers — one sentence of its own,
-/// nothing of a meeting —, the key going from the keyring to its environment, never its
-/// arguments. Refused, what its code names, or the program's own sentence.
-#[tauri::command]
-pub(crate) async fn minutes_tested(shell: State<'_, Shell>) -> Result<(), Told> {
-    let failed = |told: Told| words::test_refused(told, shell.language());
-    let settings = shell.read_or_told().map_err(failed)?;
-    let (Some(provider), Some(model)) = (settings.minutes_provider, settings.minutes_model) else {
-        return Err(failed(shell.told(Failure::NoneChosen, "no model is chosen yet")));
-    };
-    let summary = program("kitokey-summary", "KITOKEY_SUMMARY");
-    let ran = tauri::async_runtime::spawn_blocking(move || {
-        let key = providers::host(&provider).and_then(|host| keys::key(&host).ok().flatten());
-        let (trace, making) = log::making();
-        let _making = making.enter();
-        tracing::info!(
-            host = providers::host(&provider).unwrap_or_default(),
-            model,
-            key = key.is_some(),
-            "shell.testing"
-        );
-        let output = service_tried(("kitokey-summary", &summary), &provider, &model, key, Some(&trace));
-        match &output {
-            Ok(output) if output.status.success() => tracing::info!("shell.tested"),
-            Ok(output) => {
-                tracing::error!(detail = %String::from_utf8_lossy(&output.stderr).trim(), status = ?output.status, "shell.test_failed")
-            }
-            Err(error) => tracing::error!(detail = %error, "shell.test_failed"),
-        }
-        output
-    })
-    .await
-    .map_err(|error| failed(shell.told(Failure::Unexpected, error)))?;
-    match ran {
-        Ok(output) if output.status.success() => Ok(()),
-        Ok(output) => Err(test_told(
-            &shell,
-            &output,
-            &summarising::last_said(&String::from_utf8_lossy(&output.stderr), "kitokey-summary", output.status),
-            words::cause,
-        )),
-        Err(error) => Err(failed(shell.said(
-            Failure::ProgramNotStarted,
-            &format!("kitokey-summary could not be started ({error})"),
-        ))),
     }
 }
 

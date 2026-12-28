@@ -107,6 +107,9 @@ html[data-site="dark"] .code { border-color: var(--border-control); }
 /* Fedora's note in its panel's foot, one line, as GitHub's and Stripe's code blocks end (B7.3, the decider: Fedora's alone). */
 .os-foot { margin: 0; padding: 10px 16px; background: var(--bg-sunken); border-top: 1px solid var(--border-subtle); color: var(--text-tertiary); font-size: 13px; }
 .os-foot a { color: var(--accent); }
+/* What a system's commands need first, read before them. */
+.os-first { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 15px; }
+.os-first a { color: var(--accent); }
 @media (max-width: 420px) { .code pre { font-size: .8rem; } }
 /* On a phone (B7.3): the tabs and « Copy » on one line, the tabs scrolled sideways when they do not fit, « Copy » its
    pictogram alone in 40 × 40 (WCAG 2.5.8), its word shown under it for its 2 s; the tabs' text 14 px at least (d30dbd1). */

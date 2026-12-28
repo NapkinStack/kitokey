@@ -16,8 +16,8 @@ deliverables:
     module: site
     state: ready
     acceptance:
-      - "Given the site and the README, when they are read in both languages, then what they promise is said of the meetings, and none says that nothing leaves the computer, that nothing ever leaves by itself or that Kitokey has no server; held by a test of the module that refuses the old sentences of D247's table, red on main today (D266's last criterion, taken here)"
-      - "Given PDR-0009, whose promise is one of these sentences, when the pull request is read, then a record proposes its new words and a new date for its criterion of 2026-12-31, which no store sells Kitokey in time to meet; held by the sheet, the decision being the decider's"
+      - "Given the site and the README, when they are read in both languages, then what they promise is said of the meetings, and none says that nothing leaves the computer, that nothing ever leaves by itself or that Kitokey has no server, but the title of the landing page and its share picture, which keep « Rien ne quitte votre ordinateur. » / « Nothing leaves your computer. » (decided by the decider, 2026-12-28); held by a test of the module that refuses the old sentences of D247's table, red on main today (D266's last criterion, taken here)"
+      - "Given PDR-0009, whose promise is one of these sentences, when the pull request is read, then it is as on main: its promise's words and its criterion's date stay (decided by the decider, 2026-12-28); held by the sheet"
   - id: D291
     title: "The site says of each system what Kitokey does there today: its trial, its price, how it is installed, what is ready"
     module: site
@@ -30,8 +30,8 @@ deliverables:
     module: site
     state: ready
     acceptance:
-      - "Given one setting for each store, its page's address, when it is empty, then the page offers to be told, as today; when it is filled, then the store's button takes that place for that system, and the other system's is unchanged; held by the module's tests in both languages, red on main today"
-      - "Given a person on Windows, on a Mac, on Linux or on a telephone, when the page opens, then the first button is their system's, and the others stay reachable by the keyboard; without JavaScript every system is offered; held by the module's tests"
+      - "Given one setting for each store, its page's address, when it is empty, then that store's button is there, says « bientôt » / « soon » and leads to the field of the release's form; when it is filled, then it leads to the store and « soon » is gone, and the other store's is unchanged (decided by the decider, 2026-12-28); held by the module's tests in both languages, red on main today"
+      - "Given a person on any system, when the page opens, then its layout is main's and both stores and Linux are offered, in the hero and in the price, each reached by the keyboard, and without JavaScript too (decided by the decider, 2026-12-28); held by the module's tests"
   - id: D258
     title: "The stores show Kitokey as it is: the screenshots made once, on the finished screens"
     module: install
@@ -218,7 +218,9 @@ In the order in which they are owed; each « unless it is done ».
 | No server chosen for the error reports | the decider | the address in a version; no deliverable | none |
 
 Decision records to read: from 2026-12-31 on, ADR-0013, ADR-0014, PDR-0002, PDR-0006, PDR-0009 and ADR-0020.
-ADR-0028, due 2027-01-15, is read at cycle 23's closure. Owed before 2027-01-31 (ADR-0025): a build of main seen receiving a model from R2.
+ADR-0028, due 2027-01-15, is read at cycle 23's closure. Owed before 2027-01-31 (ADR-0025): the testers'
+part, on Windows and on the Mac: a transcript, voices and minutes with nothing for the person to install. The build of main receiving a
+model from R2 was seen, read on 2026-12-28 in [ADR-0025](../../adr/0025-kitokey-runs-its-own-engines-and-fetches-their-default-models-itself.md).
 
 A sale is not a criterion of this cycle: two companies decide it.
 

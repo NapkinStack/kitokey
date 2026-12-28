@@ -158,6 +158,23 @@ signing worker first, then R2, with Hugging Face behind (`modules/shell/src/stor
 the worker's address and its secret (runs 52167508140, 52167508171 and 52167508311). The one test that reaches the internet downloads
 from Hugging Face (run 52161264600). Still needed: a build of main seen receiving a model from R2. Due, unchanged: **2027-01-31**.
 
+Read on 2026-12-28, for the release build fetching from R2 alone: **seen, for one model on Ubuntu's package**. The package is the one
+main built at cac88b557 (version 1.1.1, amd64, run 52182377081), not a published release. The decider ran it on Fedora, unpacked and not
+installed, in a profile of its own, its requests through a relay that kept the hosts' names. Two runs, side by side:
+
+| Run | The relay refuses | What was seen |
+|---|---|---|
+| Proof | Hugging Face | The signing worker asked, then `*.r2.cloudflarestorage.com`, and the file kept whole: 5,992,913 bytes, the SHA-256 of the signed list. Hugging Face never asked; no failure of the store in the app's log |
+| Counter-proof | Hugging Face and R2 | R2 asked and refused, its failure in the app's log; the app then turned to Hugging Face, refused too; no file came |
+
+The model is the smaller of the voices' two. No one clicked: its name was written beforehand in `asked`, the file where the app keeps the
+downloads to take up at its next start (`modules/shell/src/model.rs`).
+
+What this does not show: the package installed, the default models asked for by a first start itself, the other models of the list
+in the bucket, the Mac's and Windows' packages, nor a transcript, voices and minutes made with nothing for the person to install. No
+source under `modules/shell/src` or `modules/shell/ui` names Ollama; four e2e scripts still do. The criterion as a whole is not met
+yet: the testers' part is still owed. Due, unchanged: **2027-01-31**.
+
 If it is not met: a click comes back for the minutes' model (decision 2 for Whisper alone), by a new ADR.
 
 ## Consequences

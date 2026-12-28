@@ -1,6 +1,5 @@
 // Site v7, the middle (validated by the decider on 2026-11-26): « Vous restez souverain. », « Pour qui », « Après
-// l'appel, tout est prêt. ». Each claim as the app holds it: what stays, what leaves only on a choice, « Bientôt » on
-// what main does not hold yet, nothing about importing, no health or law promise; the capture's place kept.
+// l'appel, tout est prêt. ». Each claim as the app holds it: what stays, what leaves only on a choice, nothing about importing, no health or law promise; the capture's place kept.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -11,9 +10,6 @@ import { landing } from "../src/lib/landing.mjs";
 const page = (lang) => readFile(join(dist, lang, "index.html"), "utf8").then(unwrapped);
 const sections = async (lang) => [...(await page(lang)).matchAll(/<section class="mid[^"]*"[\s\S]*?<\/section>/g)].map((m) => m[0]);
 const text = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-
-// What main holds today, and what is still to come in cycle 12 (D121 PDF, D127 search, D129 and D130 formats).
-const SOON = { fr: ["Exporter en PDF", "Chercher dans ce qui a été dit", "Personnaliser le format de vos comptes rendus"], en: ["Export to PDF", "Search what was said", "Customize your minutes’ format"] };
 
 for (const lang of ["fr", "en"]) {
   test(`/${lang}/: three sections in their order, each a heading of its own`, async () => {
@@ -47,12 +43,11 @@ for (const lang of ["fr", "en"]) {
     assert.deepEqual(cases.map((m) => [m[1], m[2]]), landing.who[lang].cases.map(([, people, title]) => [people, title]));
   });
 
-  test(`/${lang}/: eight features, « ${lang === "fr" ? "Bientôt" : "Soon"} » on the PDF, the search and the formats alone, nothing about importing`, async () => {
+  test(`/${lang}/: eight features, nothing about importing (none « ${lang === "fr" ? "Bientôt" : "Soon"} »: tests/today.test.mjs)`, async () => {
     const [ready] = await sections(lang);
-    const feats = [...ready.matchAll(/<article class="ft">[\s\S]*?<h3>([^<]+)(<span class="chip">([^<]+)<\/span>)?<\/h3>/g)];
+    const feats = [...ready.matchAll(/<article class="ft">[\s\S]*?<h3>([^<]+)<\/h3>/g)];
     assert.equal(feats.length, 8);
-    assert.deepEqual(feats.filter((m) => m[3]).map((m) => m[1]), SOON[lang]);
-    for (const m of feats.filter((m) => m[3])) assert.equal(m[3], landing.ready[lang].soon);
+    assert.deepEqual(feats.map((m) => m[1]), landing.ready[lang].feats.map(([, title]) => title));
     assert.doesNotMatch(text(ready), /import/i, "a feature about importing");
   });
 

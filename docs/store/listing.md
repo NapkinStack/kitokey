@@ -28,13 +28,12 @@ runs back-to-back calls recognises at a glance. Their captions, the decider's «
 records, its time large and both sides' levels (#1076, #1112, #1126); its caption, the coordinator's acceptance
 (2026-11-22), for the decider.
 
-The shots to upload are those of 2026-12-14, in [`shots/en/`](shots/en/) and [`shots/fr/`](shots/fr/), made at
-the head of D176's pull request on main `909b6aec` (cycle 15's lots in). Shot 1's transcript names who spoke, as
-its owner named them (#1205, D131: no voice told by the app); shots 1 and 3 draw the meeting's waveform. Shot 2 is a minute into its recording, both
-meters drawn from a seed the run reports (`STORE_SEEDS`); shot 3 shows the search's results under their group
-headings (D127a); shot 4, made again on 2026-12-22 (D223), shows what stays
-on the transcription's card whole, 8 px at least above the bottom edge (D176). Each
-shot's words, as its page drew them, sit beside it as `<n>-<what>.txt`: `tests/words.rs` reads them (D145, D152,
+The shots to upload are those of 2026-12-28, in [`shots/en/`](shots/en/) and [`shots/fr/`](shots/fr/), made once on
+the finished screens, on `f6de23a1` of [#2030](https://github.com/NapkinStack/kitokey/pull/2030) (D258). Shot 1's
+transcript names who spoke, as its owner named them (#1205, D131); shots 1 and 3 draw the meeting's waveform. Shot 2
+is a minute into its recording, both meters drawn from a seed the run reports (`STORE_SEEDS`); shot 3 shows the
+search's results under their group headings (D127a); shot 4 shows what stays on the transcription's card whole (D176).
+Each shot's words, as its page drew them, sit beside it as `<n>-<what>.txt`: `tests/words.rs` reads them (D145, D152,
 D160, D137).
 
 | # | File | Caption (English) | Légende (français) |
@@ -57,7 +56,8 @@ default. No bot joins your meeting, and no account is asked for.
 
 Your meetings stay on your computer. Transcript and minutes are made there by default. If you
 prefer a service you trust, you choose it, with your own key, and you see where a meeting goes
-before anything is sent. A meeting you say confidential never leaves.
+before anything is sent. A meeting you say confidential is never given to an
+online service, and nothing you send from it leaves before you confirm once more.
 
 You tell the other participants that you are recording: Kitokey shows them nothing, and reminds
 you to.
@@ -68,10 +68,11 @@ you made stays yours: you can still read it, play it, correct it and copy its mi
 
 **What it downloads, before you buy.** To transcribe on your computer, Kitokey downloads its speech model,
 Whisper large-v3-turbo (874 MB), from Kitokey's own storage or huggingface.co, when you click to get it. To write minutes on your
-computer, it downloads its summary engine's model on your click too, and checks it before use. Kitokey
+computer, it downloads its summary engine's model on your click too, and checks it before use. To tell the voices
+apart, it downloads two small files (34 MB). Kitokey
 recommends one for your computer's memory: Qwen3 4B (2.5 GB) with 8 GB, Gemma 4 12B (7.0 GB) with 12, 16 or 24 GB,
 Gemma 4 26B-A4B (14.4 GB) with 32 GB or more. You may choose another, Qwen3 14B (9.0 GB) too.
-Choose a service instead, and neither download is needed.
+Choose a service instead, and neither the speech nor the summary model is needed.
 
 **Features.**
 - Records your microphone and your computer's sound, in any call application
@@ -80,7 +81,7 @@ Choose a service instead, and neither download is needed.
 - Actions listed by who, what and by when
 - Listen again from any line; correct a line of the transcript
 - Minutes copied in one click, to paste where you write
-- A confidential meeting stays on this computer
+- A confidential meeting is transcribed and written up on this computer alone
 
 ## Français
 
@@ -97,7 +98,8 @@ demandé.
 
 Vos réunions restent sur votre ordinateur. La transcription et le compte rendu s'y font par défaut.
 Si vous préférez un service en qui vous avez confiance, vous le choisissez, avec votre propre clé,
-et vous voyez où part une réunion avant tout envoi. Une réunion dite confidentielle ne part jamais.
+et vous voyez où part une réunion avant tout envoi. Une réunion dite confidentielle n'est jamais confiée
+à un service en ligne, et rien de ce que vous en envoyez ne part avant une confirmation de plus.
 
 C'est à vous de prévenir les autres participants que vous enregistrez : Kitokey ne leur montre
 rien, et vous le rappelle.
@@ -110,9 +112,9 @@ pouvez toujours les lire, les écouter, les corriger et copier leur compte rendu
 **Ce qu'il télécharge, avant l'achat.** Pour transcrire sur votre ordinateur, Kitokey télécharge son modèle de
 parole, Whisper large-v3-turbo (874 Mo), depuis le stockage de Kitokey ou huggingface.co, quand vous cliquez pour l'obtenir. Pour écrire le
 compte rendu sur votre ordinateur, il télécharge le modèle de son moteur de rédaction, sur votre clic aussi, et le
-vérifie avant utilisation. Kitokey en recommande un selon la mémoire de votre ordinateur : Qwen3 4B (2,5 Go) avec
-8 Go, Gemma 4 12B (7,0 Go) avec 12, 16 ou 24 Go, Gemma 4 26B-A4B (14,4 Go) avec 32 Go ou plus. Vous pouvez en choisir un autre, Qwen3 14B (9,0 Go) aussi. Choisissez plutôt un service, et aucun de ces téléchargements
-n'est nécessaire.
+vérifie avant utilisation. Pour distinguer les voix, il télécharge deux petits fichiers (34 Mo). Kitokey en recommande un selon la mémoire de votre ordinateur : Qwen3 4B (2,5 Go) avec
+8 Go, Gemma 4 12B (7,0 Go) avec 12, 16 ou 24 Go, Gemma 4 26B-A4B (14,4 Go) avec 32 Go ou plus. Vous pouvez en choisir un autre, Qwen3 14B (9,0 Go) aussi. Choisissez plutôt un service, et ni le modèle
+de parole ni celui de rédaction n'est nécessaire.
 
 **Fonctionnalités.**
 - Enregistre votre micro et le son de votre ordinateur, dans toute application d'appel
@@ -121,7 +123,7 @@ n'est nécessaire.
 - Actions rangées par qui, quoi et pour quand
 - Réécoutez depuis une ligne ; corrigez une ligne de la transcription
 - Compte rendu copié en un clic, à coller là où vous écrivez
-- Une réunion confidentielle reste sur cet ordinateur
+- Une réunion confidentielle est transcrite et rédigée sur cet ordinateur seulement
 
 ## Partner Center — the submission's other fields
 
@@ -132,10 +134,10 @@ pages read the same day (ines, D103). Each field is entered in Partner Center, n
 |---|---|---|
 | Listing languages | English (`en-us`), French (`fr-fr`) | The package's languages (`modules/install/windows/AppxManifest.xml.in`): one listing each |
 | Category | Productivity, no subcategory | [Categories](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/categories-and-subcategories): Productivity has none; « Specifying a category is required » |
-| Privacy policy | <https://kitokey.com/en/privacy/> (English), <https://kitokey.com/fr/privacy/> (French): the site's copy of docs/privacy.md (D114) | Required: a desktop app « inherently ha[s] access to Personal Information », and Kitokey records the microphone ([Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) 10.5.1) |
-| Website | <https://github.com/NapkinStack/kitokey> | Optional; « a page on your own website, not your app's web listing in the Store » ([support info](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/support-info)) |
+| Privacy policy | <https://kitokey.com/en/privacy/> (English), <https://kitokey.com/fr/privacy/> (French): the site's copy of docs/privacy.md (D114). This version sends no error report, and the policy says so (PDR-0014) | Required: a desktop app « inherently ha[s] access to Personal Information », and Kitokey records the microphone ([Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) 10.5.1) |
+| Website | <https://kitokey.com/en/> (English), <https://kitokey.com/fr/> (French) | Optional; « a page on your own website, not your app's web listing in the Store » ([support info](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/support-info)) |
 | Support contact | <https://github.com/NapkinStack/kitokey/blob/main/docs/support.md>, which gives `support@kitokey.com` | The decider: « Une page de support »; the address, « Ok on valide support@kitokey.com » (2026-11-21 ~12:05), the same for support and for data requests (`privacy.md`); the mailbox's reception confirmed before submission |
-| System requirements | None declared yet | Optional ([system requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/system-requirements)). Memory and disk come from D105's measure of the release build, once run; the package already asks Windows 10, version 2004 (10.0.19041) or later |
+| System requirements | Left empty: the package alone asks Windows 10, version 2004, or later | Optional ([system requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/system-requirements)). Memory and disk come from D105's measure of the release build, once run; the package already asks Windows 10, version 2004 (10.0.19041) or later |
 | « This product has been tested to meet accessibility guidelines » | Not checked | D106 is a first pass by the keyboard, not an audit; checked when a sheet holds it |
 | « This product incorporates generative AI features » | Checked | The coordinator, 2026-11-21: an LLM writes the minutes. [Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) 11.16, *Live Generative AI Content*: the use is disclosed in the description (above), and users can report a minutes' content to `support@kitokey.com` ([support](../support.md)) ([product declarations](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/product-declarations)) |
 | « … make purchases, but does not use the Microsoft Store commerce system » | Not checked | The Store sells the licence (`licence.rs`, `StoreContext`) |
@@ -143,12 +145,15 @@ pages read the same day (ines, D103). Each field is entered in Partner Center, n
 | Age rating (IARC) | An app, not a game. Users interact with each other: no. Location shared: no. Personal information shared with third parties: **yes** — only with a service the user chooses, with their own key. Unrestricted web access: no. Purchases in the app: none | Honesty first (the coordinator). The questionnaire's questions follow the category answered first ([age ratings](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/age-ratings)); Microsoft shares « your publisher display name and email address with IARC » |
 | Copyright | © 2026 c12c | The decider (company c12c, trade name NapkinStack); 200 characters at most |
 | Licence terms | Microsoft's standard application licence terms | The decider. The Store's binary is distributed by its copyright holder under them while the source stays GPL with a CLA ([PDR-0001](../pdr/0001-wholeheard-open-on-linux-paid-on-macos-and-windows.md)); marc checks no third-party dependency forbids it |
-| Version | 1.1.1 | The decider |
+| Version | 1.2.0, made by D298 | [Cycle 22](../project/cycles/22-kitokey-can-be-bought.md#d298) |
 | Free trial | Unlimited, in the Store | Kitokey's own trial counts days and meetings, which the Store's cannot (the decider, 2026-11-20, cycle 11) |
-| Price, markets, release date | Owed by the decider | [Price and availability](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability) |
-| Visibility | First a **private audience**: the decider and the three users; public only once [its test](private-audience-test.md) has heard both tracks of a real call on Windows (the coordinator, 2026-11-21) | A smoke test of install, licence and trial from the real Store. Each person given by the email of a *personal* Microsoft account ([visibility](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options)) — entered in Partner Center, never here |
-| Seller details (EU) | c12c's, in the account | A trader under the Digital Services Act verifies the company (a DUNS number or a business document) and gives customer contact details ([company verification](https://learn.microsoft.com/en-us/windows/apps/publish/store-business-verification-reqs)): the decider, in Partner Center |
-| Payout and tax profiles | Owed by the decider | Needed before a paid product is submitted |
+| Price | 69 € once in the euro markets, 69 $ once in the dollar markets | [PDR-0009](../pdr/0009-kitokey-sells-to-professionals-whose-client-calls-are-confidential.md). « You are required to select a base price for your app »; a market's own price replaces it there ([price and availability](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability), page of 2026-12-16, read 2026-12-27) |
+| Countries | Owed by the decider, typed in Partner Center › Pricing and availability › Markets | The same page: required, every market by default |
+| Release date | Owed by the decider, typed in Partner Center › Pricing and availability › Schedule | The same page: required, as soon as the certification passes by default |
+| Release notes | Left blank on the first submission; from the second on, the version's own, in both languages, 1500 characters at most | « leave this field blank » ([listing's fields](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/add-and-edit-store-listing-info), page of 2026-12-18, read 2026-12-27) |
+| Visibility | First a **private audience**: the decider and the three users; public only once [its test](private-audience-test.md) has heard both tracks of a real call on Windows (the coordinator, 2026-11-21). *Discoverability* stays at its default, « Make this product available and discoverable in the Store » | A smoke test of install, licence and trial from the real Store. Each person given by the email of a *personal* Microsoft account ([visibility](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options)) — entered in Partner Center, never here. With a private audience, *Discoverability* « only appl[ies] to people in your private audience »: they alone find Kitokey in the Store's search |
+| Seller details | The company's verification: done, said by the decider, 2026-12-28 | A trader under the Digital Services Act verifies the company (a DUNS number or a business document) and gives customer contact details ([company verification](https://learn.microsoft.com/en-us/windows/apps/publish/store-business-verification-reqs)) |
+| Payout and tax profiles | Both: done, said by the decider, 2026-12-28 | Needed before a paid product is submitted |
 
 **Search terms** — seven at most, no pricing term (Store Policies 10.1.3):
 
@@ -168,7 +173,8 @@ declarations](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/
 > Kitokey records a meeting from its window or its bar: « Record », then « Stop recording ». No account is needed.
 > The transcript needs a speech model, offered at first start and downloaded only on a click (874 MB,
 > Kitokey's own storage or huggingface.co). The minutes need a summary model, downloaded only on a click too (2.5 GB, 7.0 GB or
-> 14.4 GB, the one recommended for the computer's memory; 9.0 GB for one more the user may choose) and run on the computer by Kitokey's own engine. Until one of them is here, the transcript is made and the window says the
+> 14.4 GB, the one recommended for the computer's memory; 9.0 GB for one more the user may choose) and run on the computer by Kitokey's own engine. Telling the voices apart needs two
+> small files (34 MB), downloaded the same way. Until one of them is here, the transcript is made and the window says the
 > minutes wait. The trial is Kitokey's own — 14 days and 10
 > meetings, whichever comes last —, shown in Settings; the Store's trial is set to « Unlimited » and the Store
 > sells the licence. Kitokey starts with Windows only when the user turns it on in Settings.
@@ -185,7 +191,7 @@ by its letter and function), a module's tests, or a decision. A promise nothing 
 | No bot in the call, no account | Kitokey records the computer's own sound and joins nothing; it has no account, and no meeting goes through us ([PDR-0001](../pdr/0001-wholeheard-open-on-linux-paid-on-macos-and-windows.md), [privacy policy](../privacy.md)) |
 | Transcript and minutes on your computer by default | AH `context_gaps` (« in private mode the context goes to Whisper and Kitokey's own engine on this computer alone »); Y `first_run` (D58) |
 | A service only if you choose it, with your own key; where a meeting goes seen before it is sent | Z `service_named` (its host agreed to first); CB `key_kept_to_its_host` (#964); AG `corrections_gated` |
-| A confidential meeting never leaves | AA `confidential_kept`, AI `confidential_every_way` (D60) |
+| A confidential meeting never given to an online service; what is sent from it confirmed once more | AA `confidential_kept`, AI `confidential_every_way` (D60), `confidential_sent` (PDR-0007, amended) |
 | Kitokey reminds you to tell the others you record | AM `announced` (D50, D90) |
 | Actions listed by who, what and by when | AK `actions_rows` (D46) |
 | Listen again from any line; correct a line of the transcript | R, in `main()`'s sections (D26); AB `transcript_corrected` (D62) |

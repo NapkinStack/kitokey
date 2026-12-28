@@ -54,6 +54,8 @@ pub enum Hearer {
 pub enum Refused {
     /// No `http://` or `https://` address of a host.
     Address,
+    /// For the voices alone: neither https nor this computer's (`telling::service_named`).
+    InClear,
     /// No model named.
     Model,
     /// A host elsewhere than this computer, the user's agreement to it not given.
