@@ -63,7 +63,7 @@ pub fn code_of(failure: Failure) -> Option<&'static str> {
         Trash(Refusal::Other) => "audio.not_trashed",
         ProgramNotStarted | TestRefused | ExportNotWritten | ExportTooLong | DatesNotSaved => return None,
         NoMeeting | MeetingGone | Busy | NotComplete | Confidential | NoneChosen | NoneListed | NoTranscript | ProviderChanged
-        | ModelUnnamed | ModelAbsent | BadAddress | HearingWithdrawn | FolderUnnamed | FolderNotWhole | FolderUnmade
+        | ModelUnnamed | ModelAbsent | BadAddress | InClear | HearingWithdrawn | FolderUnnamed | FolderNotWhole | FolderUnmade
         | DestinationUnnamed | DestinationNamed | DestinationRefused | VoicesChanged => return None,
     })
 }

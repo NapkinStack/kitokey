@@ -103,10 +103,10 @@ pub struct Window {
     /// (D43). When: a service hears whose host is not this computer. At most: no limit.
     /// Placeholders: {} the host.
     pub service_agree: &'static str,
-    /// Shows: Settings, « Modèles », the transcription's step, under « Enregistrer ». When: the
+    /// Shows: Settings, « Modèles », the transcription's step, under « Vérifier et enregistrer ». When: the
     /// agreement is not ticked. At most: no limit. Placeholders: {} the host.
     pub service_agree_first: &'static str,
-    /// Shows: Settings, « Modèles », the transcription's step, under « Enregistrer ». When: no
+    /// Shows: Settings, « Modèles », the transcription's step, under « Vérifier et enregistrer ». When: no
     /// model is named. At most: no limit. Placeholders: none.
     pub service_model_named: &'static str,
     /// Shows: Settings, « Modèles », a service's form opened from a meeting's « Refaire… », over its button. When: its

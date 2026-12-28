@@ -50,6 +50,8 @@ pub enum Failure {
     ModelUnnamed,
     ModelAbsent,
     BadAddress,
+    /// The voices' alone: https, or this computer.
+    InClear,
     /// OpenAI's address typed for the transcription, which it makes no more (#1802).
     HearingWithdrawn,
     FolderUnnamed,
@@ -123,6 +125,8 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::ModelAbsent, French) => "ce modèle n’est pas installé. Téléchargez-le dans les Réglages.",
         (Failure::BadAddress, English) => "the address must start with https or http.",
         (Failure::BadAddress, French) => "l’adresse doit commencer par https ou http.",
+        (Failure::InClear, English) => "the address must start with https, except for a server on this computer.",
+        (Failure::InClear, French) => "l’adresse doit commencer par https, sauf pour un serveur sur cet ordinateur.",
         (Failure::HearingWithdrawn, English) => "OpenAI is no longer offered for transcription. Choose another service, or this computer.",
         (Failure::HearingWithdrawn, French) => {
             "OpenAI n’est plus proposé pour la transcription. Choisissez un autre service, ou cet ordinateur."

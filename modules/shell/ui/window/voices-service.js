@@ -1,6 +1,6 @@
 "use strict";
 // Who tells the voices, in Settings (D239, D218's boards 1 and 10): this computer, saved at once, or a service —
-// OpenRouter, Mistral, or an address of one's own under « Avancé » —, tried before it is saved, a warning read first.
+// OpenRouter, Mistral, or one's own server —, tried before it is saved, a warning read first.
 
 // The voices' two cards and the service's form. `here`: this computer's card, as `placeCards` takes it.
 function voicesPlaces(shown, words, locked, save, here) {

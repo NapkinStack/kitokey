@@ -9,7 +9,7 @@ import time
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.page import SERVICE_SAID, choose, own_server, press, redo_open
+from e2e.page import SERVICE_SAID, choose, own_server, press, redo_open, service_checked
 from e2e.report import check
 from e2e.standins import WORK, own_engine
 from e2e.window import Window, session, wait_for
@@ -146,6 +146,8 @@ ASKED = ("const p = arguments[0]; return ['provider', 'key', 'models', 'advanced
 OFFERED = "return [...document.getElementById(`${arguments[0]}-service`).options].map((o) => o.textContent)"
 OWN_SAID = {"fr": ("Votre serveur", "Le service a refusé la clé d’API. Saisissez-la à nouveau dans les Réglages."),
             "en": ("Your own server", "The service rejected the API key. Enter it again in Settings.")}
+IN_CLEAR = {"fr": "Non enregistré\u00a0: l’adresse doit commencer par https, sauf pour un serveur sur cet ordinateur.",
+            "en": "Not saved: the address must start with https, except for a server on this computer."}
 
 
 def own_server_offered(now: dt.datetime) -> None:
@@ -165,6 +167,22 @@ def own_server_offered(now: dt.datetime) -> None:
                 openrouter_saved(browser, known, "sk-kept-for-openrouter")
                 for step in STEPS:
                     own_offered(browser, window, f"{short}, {step}", step, (label, refusal), (known[step], own))
+                voices_in_clear(browser, window, short, own)
+
+
+def voices_in_clear(browser, window: Window, short: str, own: str) -> None:
+    """The voices take http from this computer alone: another's address is refused in the words of what they take."""
+    kept = lambda address: f'voices_provider = "{address}"' in window.file.read_text()
+    elsewhere = "http://192.168.1.5:8000/v1"
+    TRIALS.unlink(missing_ok=True)
+    own_server(browser, "voices", elsewhere, "own-model")
+    said = service_checked(browser, "voices")
+    check(f"{short}, voices: another computer's address in http: refused, saying https is needed but on this computer, nothing asked nor saved (D295)",
+          said == IN_CLEAR[short] and trials() == [] and kept(own) and not kept(elsewhere), [said, trials()])
+    own_server(browser, "voices", own, "own-model")
+    said = service_checked(browser, "voices")
+    check(f"{short}, voices: this computer's address in http: checked and kept (D295)",
+          said == "" and [address for address, _ in trials()] == [own] and kept(own), [said, trials()])
 
 
 def own_offered(browser, window: Window, name: str, step: str, said: tuple[str, str], addresses: tuple[str, str]) -> None:

@@ -87,7 +87,7 @@ pub fn service_named(provider: &str, model: &str, agreed: bool) -> Result<(Strin
     let provider = provider.trim();
     let https = provider.get(..8).is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"));
     if !https && !providers::local(provider) {
-        return Err(Refused::Address);
+        return Err(Refused::InClear);
     }
     transcription::service_named(provider, model, agreed)
 }
