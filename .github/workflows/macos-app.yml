@@ -222,7 +222,8 @@ jobs:
           }
           before=$(shown)
           since=$(date '+%Y-%m-%d %H:%M:%S')
-          open "$unpacked/Kitokey.app"
+          # No trial sends a report (D265): what `open` starts gets none of this shell's variables.
+          open --env KITOKEY_REPORTS=none "$unpacked/Kitokey.app"
           running_sandboxed "$since"
           for _ in $(seq 60); do [ "$(shown)" -gt "$before" ] && break; sleep 1; done
           if [ "$(shown)" -le "$before" ]; then
@@ -243,7 +244,7 @@ jobs:
           }
           unread_before=$(unread)
           since=$(date '+%Y-%m-%d %H:%M:%S')
-          open "$unpacked/Kitokey.app" --args --window
+          open --env KITOKEY_REPORTS=none "$unpacked/Kitokey.app" --args --window
           running_sandboxed "$since"
           # A helper the shell starts, signed to inherit alone, inherits its sandbox (Apple, « Enabling App Sandbox
           # Inheritance »). Assumed, not observed: it starts after the sandbox, applied as the shell starts.

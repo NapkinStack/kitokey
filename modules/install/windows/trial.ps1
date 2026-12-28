@@ -45,6 +45,9 @@ $public = Join-Path $Out 'Kitokey-this-run.cer'
 Export-Certificate -Cert $certificate -FilePath $public | Out-Null
 Import-Certificate -FilePath $public -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
 try {
+    # No trial sends a report (D265). The package's is started by Windows, with the user's variables and not this script's.
+    $env:KITOKEY_REPORTS = 'none'
+    [Environment]::SetEnvironmentVariable('KITOKEY_REPORTS', 'none', 'User')
     $signtool = (Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\signtool.exe' |
         Sort-Object FullName | Select-Object -Last 1).FullName
     foreach ($package in $first, $second) {
@@ -186,6 +189,7 @@ try {
     Check 'docs/privacy.md and docs/support.md name the same folders, in both languages' ($LASTEXITCODE -eq 0)
     Check "what stays is what they name: $($said -join ', ')" (-not (Compare-Object $stay $said))
 } finally {
+    [Environment]::SetEnvironmentVariable('KITOKEY_REPORTS', $null, 'User')
     Remove-Item "Cert:\LocalMachine\TrustedPeople\$($certificate.Thumbprint)" -ErrorAction SilentlyContinue
     Remove-Item "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -ErrorAction SilentlyContinue
 }

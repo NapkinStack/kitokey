@@ -86,6 +86,8 @@
   to every recipe (`kitokey.spec`, `deb/`, `ppa/debian/rules`, `mac/build.sh`, `windows/`), never to the script's lists.
 - A module that fetches more than crates → its `scripts/fetch.sh`, which the source packages run before they are
   packed: Copr and Launchpad build without the network.
+- A trial that starts the Kitokey built → `KITOKEY_REPORTS=none`, or a failure there may be reported to us as a person's
+  (D265); a package Windows starts reads the user's variables, never the script's.
 - A program run, not linked, by another (capture runs `pw-metadata`), or a library opened at run
   time (the shell's tray: appindicator) → name its package in the spec's `Requires` and in
   `deb/build.sh`'s `depends`: rpmbuild and dpkg-shlibdeps see linked libraries only.

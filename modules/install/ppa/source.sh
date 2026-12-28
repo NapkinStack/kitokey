@@ -21,7 +21,7 @@ work=$(mktemp -d)
 trap 'podman unshare rm -rf "$work"' EXIT
 top=$work/kitokey-$version
 mkdir -p "$top"
-git -C "$root" archive --format=tar "$ref" LICENSE modules/install/notices modules/install/llm modules/install/scripts/programs.py $(printf 'modules/%s ' $assembled) | tar -x -C "$top"
+git -C "$root" archive --format=tar "$ref" LICENSE docs/privacy.md modules/install/notices modules/install/llm modules/install/scripts/programs.py $(printf 'modules/%s ' $assembled) | tar -x -C "$top"
 {
   echo '# Each module this package assembles, released as its manifest says (ppa/source.sh).'
   echo 'set -euo pipefail'
