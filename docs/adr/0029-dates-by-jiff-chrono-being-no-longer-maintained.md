@@ -2,7 +2,7 @@
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-- **Status**: Proposed
+- **Status**: Accepted — on the decider's word of 2026-12-28, brought by the coordinator (#2044)
 - **Date**: 2026-12-28
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Scope**: project — `capture`, `transcription` and its `voices`, `shell`, `summary`
@@ -71,6 +71,17 @@ Which library gives our programs dates and hours, now that chrono takes no more 
 | [sad-chrono](https://crates.io/crates/sad-chrono) 0.5.2 | A fork of chrono, born on 2026-11-18. 44,357 downloads, 3 crates depend on it | No: five weeks old |
 | [ironchrono](https://crates.io/crates/ironchrono) 0.4.46 | Another, born on 2026-11-24, one version. 321 downloads | No: the same |
 | [chrono's own thread](https://github.com/chronotope/chrono/issues/1768) | Its maintainer would hand it over only to somebody of standing; nobody named by 2026-12-28 | No continuation to follow |
+
+**Where the field is going** *([crates.io](https://crates.io), downloads a day, millions, all versions, read on 2026-12-28)*:
+
+| | 1 to 21 October 2026 | 30 November to 20 December 2026 | Change |
+|---|---|---|---|
+| jiff | 1.42 | 3.24 | +128 % |
+| time | 2.89 | 4.35 | +51 % |
+| chrono | 2.83 | 4.21 | +49 % |
+
+jiff grows the fastest, and time is still the more used of the two. What rules time out is what it does not do, months added to a
+day and the zone read again on Linux, not its audience.
 
 ---
 
