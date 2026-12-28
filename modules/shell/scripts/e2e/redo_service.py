@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 from selenium.webdriver.common.by import By
 from e2e.look import axe_themed, shot_themed
-from e2e.page import PAGE_SETTLED, REDO_DIALOG, TOAST_WATCH, press, redo_choose, redo_closed, redo_open, redo_warned, toast_said, typed
+from e2e.page import PAGE_SETTLED, REDO_DIALOG, TOAST_WATCH, own_server, press, redo_choose, redo_closed, redo_open, redo_warned, toast_said, typed
 from e2e.report import check
 from e2e.standins import WORK, own_engine
 from e2e.window import Window, session, wait_for
@@ -78,9 +78,8 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
             return False
         press(browser, "redo-add-service")
         wait_for(browser, lambda b: b.execute_script("return document.activeElement?.id") == f"{step}-service", 10)
-        press(browser, f"{step}-advanced")
-        fields = ("minutes-address", "minutes-model") if step == "minutes" else ("transcription-provider", "transcription-model")
-        return all(typed(browser, field, text) for field, text in zip(fields, (address, named)))
+        own_server(browser, step, address, named)
+        return True
 
     back = lambda browser, meeting: bool(wait_for(
         browser, lambda b: b.execute_script("return location.hash") == f"#/meeting/{meeting.name}" and b.execute_script(REDO_DIALOG), 10))
@@ -91,7 +90,7 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
             shown(browser, first, "minutes")
             if not form(browser, "minutes", "https://writes.example/v1", "gpt-4.1-mini") or not typed(browser, "minutes-key", "sk-declined"):
                 return
-            press(browser, "minutes-own-save")
+            press(browser, "minutes-check")
             # Drawn whole, not as it fades in.
             wait_for(browser, lambda b: b.execute_script("const d = document.getElementById('ask-title')?.closest('dialog[open]'); return !!d && !d.getAnimations().length"), 5)
             for theme in ("light", "dark"):
@@ -104,7 +103,7 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
                   window.file.read_text().rstrip() == before and counted == {"write": 0, "hear": 0}
                   and browser.execute_script("return location.hash") == "#/settings/listening", [window.file.read_text(), counted])
             browser.execute_script("const k = document.getElementById('minutes-key'); k.value = ''; k.dispatchEvent(new Event('input'))")
-            press(browser, "minutes-own-save")
+            press(browser, "minutes-check")
             redo_warned(browser, accept=True)
             came = back(browser, first)
             got = browser.execute_script(REDO_DIALOG) or {}
@@ -140,7 +139,7 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
             shown(browser, first, "minutes")
             if not form(browser, "minutes", "https://writes.example/v1", "gpt-4.1-mini") or not typed(browser, "minutes-key", "sk-one-meeting"):
                 return
-            press(browser, "minutes-own-save")
+            press(browser, "minutes-check")
             redo_warned(browser, accept=True)
             back(browser, first)
             press(browser, "redo-dialog-do")
@@ -153,11 +152,11 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
             shown(browser, first, "transcription")
             if not form(browser, "transcription", "https://hears.example/v1", "whisper-1"):
                 return
-            press(browser, "transcription-own-save")
+            press(browser, "transcription-check")
             asked = redo_warned(browser, accept=False)
             check("the transcription's warning: the sound leaves; declined, nothing kept nor received",
                   asked and asked["says"][0] == "Le son et le contexte de la réunion partent." and "hears.example" not in window.file.read_text() and counted["hear"] == 0, [asked, counted])
-            press(browser, "transcription-own-save")
+            press(browser, "transcription-check")
             redo_warned(browser, accept=True)
             back(browser, first)
             press(browser, "redo-dialog-do")
@@ -253,7 +252,7 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
             shown(browser, first, "minutes")
             if not form(browser, "minutes", "https://writes.example/v1", "gpt-4.1-mini"):
                 return
-            press(browser, "minutes-own-save")
+            press(browser, "minutes-check")
             redo_warned(browser, accept=True)
             back(browser, first)
             press(browser, "redo-dialog-do")
@@ -266,7 +265,7 @@ def redo_one_meeting_online(now: dt.datetime) -> None:
                 got, chosen = shown(browser, first, step), own(first)
                 if not form(browser, step, asked_of, "second-model"):
                     return
-                press(browser, f"{step}-own-save")
+                press(browser, f"{step}-check")
                 redo_warned(browser, accept=True)
                 came = back(browser, first)
                 after = browser.execute_script(REDO_DIALOG) or {}

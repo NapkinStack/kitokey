@@ -424,7 +424,7 @@ evidence:
       level: error
       scenario: F
     # The window's Z tests a model that gives no segment times: refused, as the step says it (D43, D63).
-    - pattern: '"message":"shell\.transcription_test_failed"'
+    - pattern: '^(?=.*"message":"shell\.service_test_failed")(?=.*"program":"kitokey-transcription")'
       level: warning
       scenario: Z
     # What is fetched is not the published model, and is removed.
@@ -447,8 +447,8 @@ evidence:
       level: warning
       scenario: BJ
     # Tester, a service that refuses the key.
-    - pattern: '"message":"shell\.test_failed"'
-      level: error
+    - pattern: '^(?=.*"message":"shell\.service_test_failed")(?=.*"program":"kitokey-summary")'
+      level: warning
       scenario: K
     # The played summary answers no minutes; the window's AA ends one a service writes, the meeting
     # said confidential (D60).
@@ -597,7 +597,7 @@ evidence:
       level: error
       scenario: EE
     # The window's EI: a service tried for the voices whose model tells none; the form says so, nothing is kept (D239).
-    - pattern: '"message":"shell\.voices_test_failed"'
+    - pattern: '^(?=.*"message":"shell\.service_test_failed")(?=.*"program":"kitokey-voices")'
       level: warning
       scenario: EI
     # The window's EO: a model whose answer is not names, asked for a meeting's voices; the page says it (D255).

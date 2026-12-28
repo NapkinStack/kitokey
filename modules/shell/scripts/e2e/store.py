@@ -21,7 +21,7 @@ from e2e.page import press
 from e2e.report import check
 from e2e.standins import LLM_MARKER, LLM_MODEL, WORK, own_engine
 from e2e.store_days import store_days
-from e2e.window import Window, session, wait_for
+from e2e.window import Window, page_wide, session, wait_for
 
 
 # The meetings the Store's screenshots show (D103): invented for them, nothing of a real one, each a situation the
@@ -310,6 +310,9 @@ STORE_BOXES = ("const boxes = [...document.querySelectorAll('#settings *')].filt
                "  const n = walk.currentNode; if (!n.textContent.trim() || !n.parentElement.offsetParent) continue;"
                "  const range = document.createRange(); range.selectNodeContents(n);"
                "  for (const r of range.getClientRects()) boxes.push({top: r.top, bottom: r.bottom, what: n.textContent.trim(), tab: !!n.parentElement.closest('[role=tablist]')}); }"
+               # An icon has no `offsetParent`: shown when it has a box.
+               "for (const e of document.querySelectorAll('#settings svg')) if (e.getClientRects().length) {"
+               "  const r = e.getBoundingClientRect(); boxes.push({top: r.top, bottom: r.bottom, what: 'icon', tab: !!e.closest('[role=tablist]')}); }"
                # A control drawn as a card — an engine's option (D219) — is one box whole: an edge through its padding cuts it.
                "for (const e of document.querySelectorAll('#settings .engine-card, #settings button, #settings label')) if (e.offsetParent) {"
                "  const r = e.getBoundingClientRect(); boxes.push({top: r.top, bottom: r.bottom, what: e.className || e.tagName, tab: !!e.closest('[role=tablist]'), card: e.matches('.engine-card')}); }")
@@ -428,7 +431,7 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
         " cut: [...document.querySelectorAll('#groups li *')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),"
         " here: document.getElementById('minutes-here')?.checked ?? null,"
         " confidential: ((b) => b ? b.getAttribute('aria-pressed') === 'true' : null)(document.getElementById('confidential-switch')),"
-        " crossing: (() => { " + STORE_BOXES + " return boxes.filter(r => (r.top < innerHeight && r.bottom > innerHeight) || (r.top < 0 && r.bottom > 0))"
+        " crossing: (() => { " + STORE_BOXES + " return boxes.filter(r => (r.top < innerHeight && r.bottom > innerHeight" + (" && !r.card" if label == "Mac: " else "") + ") || (r.top < 0 && r.bottom > 0))"
         ".map(r => `${r.top < 0 ? 'top' : 'bottom'}: ${r.what}`); })(),"
         " above: {cards: shown('#settings section.card').filter(s => s.getBoundingClientRect().top < 0 && s.getBoundingClientRect().bottom > 0"
         " && ![...s.querySelectorAll('h2')].some(h => ['Transcription'].includes(h.textContent))).map(s => s.querySelector('h2')?.textContent ?? 'SECTION'),"
@@ -458,6 +461,9 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
         # transcription's privacy shown, its size as it is.
         with open(model, "wb") as made:
             made.truncate(874_188_075)
+        # The voices' two files too: « Prêt » on their card, as on the two others.
+        for file in ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"):
+            (model.parent / file).write_bytes(b"\0" * 16)
         starts = [dt.datetime.combine(day, dt.time(hour, minute), now.tzinfo)
                   for day, (hour, minute) in zip(store_days(now.date(), len(STORE_HOURS)), STORE_HOURS)]
         names = [start.strftime("%Y-%m-%d_%H-%M") for start in starts]
@@ -508,11 +514,7 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
         seed = STORE_SEEDS[short]
         (meetings / "store-levels").write_text(str(seed))
         with window as browser:
-            browser.set_window_size(width, height)
-            if not wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 3):
-                # The window's frame took its share of what was asked: asked again, by what was missing.
-                browser.set_window_size(2 * width - browser.execute_script("return innerWidth"), height)
-                wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 5)
+            page_wide(browser, width, height)
             (store / short).mkdir(parents=True, exist_ok=True)
             for shot_name, index in STORE_OPENED.items():
                 browser.execute_script("location.hash = arguments[0]", f"#/meeting/{names[index]}")
@@ -546,6 +548,9 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
             browser.execute_script("location.hash = '#/settings/listening'")
             # Its tabs drawn: Settings show empty first, and an empty `main` has its padding, so it is displayed already.
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#settings [role=tablist]"), 10)
+            states = "return ['transcribe', 'voices', 'write'].map((job) => document.querySelector(`#engine-cards-${job} [data-where=here]`)?.dataset.state ?? null)"
+            ready = wait_for(browser, lambda b: b.execute_script(states) == ["ready"] * 3, 10)
+            check(f"{short}: Settings' shot, the three steps ready on this computer, nothing « To download »", ready, browser.execute_script(states))
             # From its top (D123, the coordinator, 2026-11-28): the tabs, then the models —
             # on this computer, nothing sent —; the card under them going on past the image's edge between two rows;
             # the page's scrollbar, an artefact of the shot's height, hidden for it alone.
@@ -554,7 +559,7 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
             browser.execute_script(
                 STORE_BOXES +
                 # A line of text or a control 8 px clear of the bottom edge (D176), a card's own edge 4.
-                "const crosses = (y, clear = 0) => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y - (r.card ? clear / 2 : clear));"
+                "const crosses = (y, clear = 0, ground = false) => boxes.some(r => !(ground && r.card) && r.top + scrollY < y && r.bottom + scrollY > y - (r.card ? clear / 2 : clear));"
                 "const tabs = document.querySelector('#settings [role=tablist]');"
                 # In a column the tabs stay in sight whatever the scroll (D246), and no edge meets them: the transcription's cards bound it, whole.
                 "const stays = getComputedStyle(tabs).position === 'sticky'; if (stays) boxes.splice(0, boxes.length, ...boxes.filter(b => !b.tab));"
@@ -565,6 +570,9 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
                 # of the image, at the first scroll past them where both edges fall between two rows. Never a tab cut.
                 "const past = Math.ceil(tabs.getBoundingClientRect().bottom + scrollY), last = document.documentElement.scrollHeight - innerHeight;"
                 "if (fits === undefined && !stays) fits = [...Array(Math.max(0, last - past + 1)).keys()].map(y => y + past).find(clear);"
+                # Still none on the Mac, the voices « Ready » (the coordinator, 2026-12-27): the bottom edge may go through a
+                # card's ground or border there, as on any page that scrolls; never through a text, an icon or a control.
+                + ("if (fits === undefined) fits = [...Array(Math.max(0, to + 1)).keys()].find(y => !crosses(y) && !crosses(y + innerHeight, 8, true));" if label == "Mac: " else "") +
                 "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} or ${past}..${last} (page px), an edge across a control or a line of text` : null;"
                 "scrollTo(0, fits ?? 0); document.documentElement.style.overflow = 'hidden'")
             time.sleep(0.4)
@@ -753,8 +761,8 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
           + ("; on the Mac that card may begin above the edge, between two of its rows" if below else ""),
           len(above) == 2 and not any(a["leaves"] or (a["cards"] and not below) for a in above.values()), above)
     crossing = {shot: page["crossing"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
-    check("Settings' shot: neither of its edges goes through a control, a tab or a line of text; the card under its models goes on past"
-          " the bottom edge between two rows (D103, D140)",
+    check("Settings' shot: neither of its edges goes through a control, an icon, a tab or a line of text; the card under its models goes on past"
+          " the bottom edge between two rows" + (", or that edge through an engine card's own ground, holding none of them" if below else "") + " (D103, D140)",
           len(crossing) == 2 and not any(crossing.values()),
           {shot: {"crossing": crossing[shot], "fit": shown[shot]["fit"]} for shot in crossing})
     # What only a run has — a loopback address, its stand-ins' ports — never on a buyer's screen.

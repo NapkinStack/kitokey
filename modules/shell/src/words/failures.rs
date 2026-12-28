@@ -50,6 +50,8 @@ pub enum Failure {
     ModelUnnamed,
     ModelAbsent,
     BadAddress,
+    /// The voices' alone: https, or this computer.
+    InClear,
     /// OpenAI's address typed for the transcription, which it makes no more (#1802).
     HearingWithdrawn,
     FolderUnnamed,
@@ -121,8 +123,10 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::ModelUnnamed, French) => "indiquez un modèle, puis réessayez.",
         (Failure::ModelAbsent, English) => "this model isn’t installed. Download it in Settings.",
         (Failure::ModelAbsent, French) => "ce modèle n’est pas installé. Téléchargez-le dans les Réglages.",
-        (Failure::BadAddress, English) => "invalid address. Enter the full address, starting with https://.",
-        (Failure::BadAddress, French) => "adresse invalide. Saisissez l’adresse complète, commençant par https://.",
+        (Failure::BadAddress, English) => "the address must start with https or http.",
+        (Failure::BadAddress, French) => "l’adresse doit commencer par https ou http.",
+        (Failure::InClear, English) => "the address must start with https, except for a server on this computer.",
+        (Failure::InClear, French) => "l’adresse doit commencer par https, sauf pour un serveur sur cet ordinateur.",
         (Failure::HearingWithdrawn, English) => "OpenAI is no longer offered for transcription. Choose another service, or this computer.",
         (Failure::HearingWithdrawn, French) => {
             "OpenAI n’est plus proposé pour la transcription. Choisissez un autre service, ou cet ordinateur."
@@ -239,12 +243,17 @@ pub fn told(which: Failure, detail: &str, language: Language, developer: bool) -
     })
 }
 
-/// *Tester* failed with no cause named: the sentence that says the model does not answer, whatever came.
+/// « Check and save » failed with no cause named: the sentence that says the model does not answer, whatever came.
 pub fn test_refused(told: Told, language: Language) -> Told {
     Told(window(language).models.test_failed.replacen("{}", &told.0, 1))
 }
 
-/// *Tester* failed for a cause its program named: that sentence alone, the raw text only in developer mode.
+/// What kept a service from being tried, said as what it is for the person: nothing was saved.
+pub fn not_saved(told: Told, language: Language) -> Told {
+    Told(window(language).meeting.not_saved.replacen("{}", &told.0, 1))
+}
+
+/// « Check and save » failed for a cause its program named: that sentence alone, the raw text only in developer mode.
 pub fn test_caused(which: Cause, detail: &str, language: Language, developer: bool) -> Told {
     test_said(cause(which, language), detail, developer)
 }
