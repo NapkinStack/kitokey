@@ -314,7 +314,9 @@ def voices_names_proposed(now: dt.datetime) -> None:
         wait_for(browser, lambda b: [row["state"] for row in b.execute_script(rows)] == ["open"], 10)
         press(browser, "name-is-2")
         wait_for(browser, lambda b: [row["state"] for row in b.execute_script(rows)] == ["named"], 10)
-        check("accepted, the name is on its line", browser.execute_script(whos) == ["You", "Hugues", "You", "Camille", "Hugues"], browser.execute_script(whos))
+        # The row and the lines are drawn apart: the lines may say the name one drawing after the row.
+        named = wait_for(browser, lambda b: b.execute_script(whos) == ["You", "Hugues", "You", "Camille", "Hugues"], 10)
+        check("accepted, the name is on its line", named, browser.execute_script(whos))
         seen(browser, "one name accepted, English dark", "d255-named-en-dark", "dark")
         page(browser, nobody)
         told(browser, nobody)

@@ -4,6 +4,7 @@
 #![cfg(unix)]
 
 use std::{
+    collections::HashSet,
     fs,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
@@ -416,6 +417,43 @@ fn the_number_of_voices_found_is_the_one_the_lines_show_once_corrected() {
             telling::told_other(&folder),
             None,
             "{engine}: the lines show two voices, as the person said"
+        );
+    }
+}
+
+/// As many voices told as the person said: a correction of theirs alone never makes the page say another number (#2040).
+#[test]
+fn a_correction_alone_never_says_another_number_of_voices() {
+    for engine in [HOST, "sherpa-onnx"] {
+        let root = tempfile::tempdir().unwrap();
+        let folder = meeting(root.path());
+        heard(&folder, 4);
+        fs::write(folder.join("session.json"), r#"{"contract":"session-audio/v3"}"#).unwrap();
+        let told: Vec<_> = (0..)
+            .zip(["1", "2", "1", "2"])
+            .map(|(start, voice)| serde_json::json!({"track": "remote", "start": start, "voice": voice}))
+            .collect();
+        let kept = serde_json::json!({"contract": "voices/v1", "hint": 2, "engine": engine, "model": "m",
+                                      "aligned_on": "2026-12-15T10:42:07+01:00", "made": "2026-12-15T10:43:51+01:00", "told": told});
+        fs::write(folder.join(telling::FILE), kept.to_string()).unwrap();
+        let shown = || {
+            let kitokey_shell::meeting::Read::Present(shown) = telling::shown(&folder) else {
+                panic!("{engine}: no transcript")
+            };
+            let call = shown.segments.into_iter().filter(|line| line.track == "remote");
+            call.filter_map(|line| line.voice).collect::<HashSet<_>>().len()
+        };
+        let when = "2026-12-15T11:00:00+01:00";
+        assert_eq!((shown(), telling::told_other(&folder)), (2, None), "{engine}");
+        voices::line_named(&folder, "remote", 3.0, "Ada", when).unwrap();
+        assert_eq!((shown(), telling::told_other(&folder)), (3, None), "{engine}: a new name on a line");
+        for start in [0.0, 1.0, 2.0] {
+            voices::line_named(&folder, "remote", start, "Ada", when).unwrap();
+        }
+        assert_eq!(
+            (shown(), telling::told_other(&folder)),
+            (1, None),
+            "{engine}: every line given to one"
         );
     }
 }
