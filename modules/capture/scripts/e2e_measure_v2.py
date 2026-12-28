@@ -2,6 +2,7 @@
 kept as FLAC once stopped —, never listened to, and the sound is a note made for the run."""
 import datetime
 import json
+import math
 import os
 import signal
 import struct
@@ -91,6 +92,80 @@ def breaks(one, hertz, told):
     if last is not None and one["frames"] - last > 2 * period and not whole(last, one["frames"]) and not any(b >= one["frames"] for _, b in told):
         found.append((last, one["frames"]))
     return found
+
+
+def frames_of(one, since, until):
+    """The bytes a track holds from one frame to another, every channel."""
+    size = 3 * one["channels"]
+    return one["body"][max(since, 0) * size:until * size]
+
+
+def carried(one, holes, hertz, witness):
+    """For each hole of a track no line of the clock tells of, the witness's own at the same place, or None (#2020).
+    The same is one as long, with the same bytes in it and a period around, where the two recordings allow it: the witness
+    starts before the track and ends after it. One of the witness's answers for one of the track's, in their order: of two
+    holes for one of the witness's, one is left without, and which is not always told — the note repeats itself."""
+    around, longer = round(one["rate"] / hertz) + 1, witness["frames"] - one["frames"]
+    theirs, found = breaks(witness, hertz, []), []
+    for since, until in holes:
+        same = next((hole for hole in theirs if 0 <= hole[0] - since <= longer and hole[1] - hole[0] == until - since
+                     and frames_of(witness, hole[0] - around, hole[1] + around) == frames_of(one, since - around, until + around)), None)
+        if same:
+            theirs = [hole for hole in theirs if hole[0] > same[0]]
+        found.append(same)
+    return found
+
+
+def named(one, hole, hertz, same):
+    """What a hole no line of the clock tells of is, and whose (#2020): what its frames hold, how long it is in periods
+    of the note, and whether the witness, the same source recorded by another program, holds the `same`."""
+    since, until = hole
+    held, value, start = 0, None, since + 1
+    for at in range(since + 1, until + 1):
+        if at == until or one["first"][at] != one["first"][start]:
+            if at - start > held:
+                held, value = at - start, one["first"][start]
+            start = at
+    what = ("no sample held" if held < 5 else f"{held} frames of zeros" if value == 0
+            else f"{held} frames of the file's rest" if abs(value - one["rests"][0]) < 0.02 * one["rests"][0] else f"{held} frames held at {value}")
+    return (f"{one['name']}: from frame {since} to {until}, {(until - since) * hertz / one['rate']:.1f} periods, {what}: "
+            + ("the witness holds the same, it came from the player or the graph" if same
+               else "the witness does not hold it there, kitokey-capture is not cleared of it"))
+
+
+def made_up(*holes, lost=0, lead=0, frames=4 * 48000):
+    """A track made here of the run's 440 Hz, from `lead` frames before the others': each hole is a frame, a length and
+    the value held there, the note going on underneath; `lost` frames are taken out at the third second."""
+    first = [int(FULL * (REST + LEVELS[0] * math.sin(2 * math.pi * 440 * n / 48000))) for n in range(-lead, frames)]
+    for at, long, value in holes:
+        first[lead + at:lead + at + long] = [value] * long
+    del first[96_000:96_000 + lost]
+    return {"name": "local", "rate": 48000, "channels": 1, "frames": len(first), "first": first, "rests": [REST * FULL],
+            "body": b"".join(value.to_bytes(3, "little", signed=True) for value in first)}
+
+
+def tells():
+    """Whose a hole is, tried on tracks made here before a run needs it (#2020)."""
+    rest, zeros = int(REST * FULL), (96_000, 2048, 0)
+    beside = {"lead": 9600, "frames": 5 * 48000}   # a witness: from before the track to after it
+    for what, one, witness, wanted in [
+        ("the same hole in the witness", made_up(zeros), made_up(zeros, **beside), [True]),
+        ("the file's rest in both", made_up((96_000, 2048, rest)), made_up((96_000, 2048, rest), **beside), [True]),
+        ("a whole witness", made_up(zeros), made_up(**beside), [False]),
+        ("frames taken out, a whole witness", made_up(lost=1000), made_up(**beside), [False]),
+        ("a shorter hole in the witness", made_up(zeros), made_up((96_000, 900, 0), **beside), [False]),
+        ("a hole as long before the track's", made_up(zeros), made_up((60_000, 2048, 0), **beside), [False]),
+        ("a hole as long after the track's end", made_up(zeros), made_up((200_400, 2048, 0), **beside), [False]),
+        ("a hole as long, the note elsewhere", made_up(zeros), made_up((96_050, 2048, 0), **beside), [False]),
+        ("other sound in the hole", made_up(zeros), made_up((96_000, 2048, rest), **beside), [False]),
+        ("two holes, the witness's one", made_up(zeros, (120_000, 2048, 0)), made_up((120_000, 2048, 0), **beside), [True, False]),
+    ]:
+        broken = breaks(one, 440, [])
+        assert len(broken) == len(wanted), f"{what}: {broken}"
+        same = [bool(hole) for hole in carried(one, broken, 440, witness)]
+        assert sorted(same) == sorted(wanted), f"{what}: {same}, where {wanted} was owed"
+    assert not breaks(made_up(), 440, []), "a whole note is said broken"
+    print("    a hole that came with the sound is told from one of kitokey-capture's")
 
 
 def pitch(one):
@@ -367,7 +442,7 @@ def ended(pid):
         return True
 
 
-def main(what, folder, *args):
+def main(what, folder=None, *args):
     if what == "pause":
         # Not a measure: stops the recorder's own stream for a track, then starts it again.
         node, seconds = stream(int(folder), args[0]), float(args[1])
@@ -423,6 +498,8 @@ def main(what, folder, *args):
         return moves_said(folder, *args)
     if what == "passive":
         return passive(folder)
+    if what == "tells":
+        return tells()
     if what == "local-pitch":
         return local_pitch(folder, args[0])
     if what == "not-running":
@@ -482,6 +559,15 @@ def main(what, folder, *args):
     for name, hertz in {"stopped": [("local", 440)], "killed": [("local", 440)], "stopped-source": [("local", 440), ("remote", 880)]}.get(what, []):
         points, silences, off = clocks[name]
         broken = breaks(tracks[name], hertz, [*silences, *((b[0] - 1, b[0]) for _, b in off)])
+        if what == "stopped-source":
+            # The witness: the same source, recorded by pw-record from before the recording to after it (#2020).
+            witness = track(args[0], name)
+            assert witness["frames"] >= tracks[name]["frames"] and abs(pitch(witness) - hertz) < 20, (
+                f"{name}'s witness holds {witness['frames']} frames at {pitch(witness):.0f} Hz, for {tracks[name]['frames']} of the track's: it tells nothing")
+            same = carried(tracks[name], broken, hertz, witness)
+            for hole, theirs in zip(broken, same):
+                print(f"    {named(tracks[name], hole, hertz, theirs)}")
+            broken = [hole for hole, theirs in zip(broken, same) if not theirs]
         assert not broken, (f"{name}: its note breaks between the frames {broken[0][0]} and {broken[0][1]} — {len(broken)} place(s) — "
                             "and no line of the clock tells of it")
     if what == "stopped":

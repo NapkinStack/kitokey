@@ -6,6 +6,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Child, Command, Output, Stdio},
+    sync::{Mutex, MutexGuard},
 };
 
 use kitokey_capture::{
@@ -43,7 +44,20 @@ fn names(folder: &Path) -> Vec<String> {
     held(folder).into_keys().collect()
 }
 
+/// Held while a track is kept in this process, and while a child of it starts: on Windows a child started in between
+/// is handed the `.flac.part`, open, by another test's thread, and the file is refused its name until it ends (#2038).
+static OPEN: Mutex<()> = Mutex::new(());
+
+fn nothing_open() -> MutexGuard<'static, ()> {
+    OPEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 fn started(sessions: &Path, logs: &Path) -> Child {
+    let _nothing_open = nothing_open();
+    spawned(sessions, logs)
+}
+
+fn spawned(sessions: &Path, logs: &Path) -> Child {
     Command::new(env!("CARGO_BIN_EXE_kitokey-capture"))
         .arg("keep")
         .arg(sessions)
@@ -58,7 +72,10 @@ fn started(sessions: &Path, logs: &Path) -> Child {
 /// The program run to its own end, its input left open.
 fn run(sessions: &Path) -> Output {
     let logs = tempfile::tempdir().unwrap();
-    let mut run = started(sessions, logs.path());
+    ended(started(sessions, logs.path()))
+}
+
+fn ended(mut run: Child) -> Output {
     let input = run.stdin.take();
     let output = run.wait_with_output().unwrap();
     drop(input);
@@ -91,7 +108,9 @@ fn what_recordings_left_as_wav_is_kept_as_flac_and_said_a_line_a_track() {
     let half = session(sessions.path(), "2026-12-26_15-05", v2::V3, STOPPED, 1);
     fs::write(half.join("local.flac.part"), b"fLaC, half written").unwrap();
     let both = session(sessions.path(), "2026-12-26_16-05", v2::V3, STOPPED, 1);
+    let open = nothing_open();
     keep::keep(&both, &["local"], |_, step| step != keep::Step::Renamed);
+    drop(open);
     assert_eq!(names(&both), ["local.flac", "local.wav", "remote.wav", "session.json"]);
     let output = run(sessions.path());
     assert_eq!(
@@ -138,11 +157,15 @@ fn a_session_another_program_compresses_is_left_to_it_and_the_next_is_kept() {
     let sessions = tempfile::tempdir().unwrap();
     let busy = session(sessions.path(), "1-busy", v2::V3, STOPPED, 1);
     session(sessions.path(), "2-free", v2::V3, STOPPED, 1);
+    let logs = tempfile::tempdir().unwrap();
     let mut others = None;
+    let open = nothing_open();
+    // Its own child is handed the first track's file too, and has ended before that file is renamed.
     let kept = keep::keep(&busy, &["local", "remote"], |_, _| {
-        others.get_or_insert_with(|| run(sessions.path()));
+        others.get_or_insert_with(|| ended(spawned(sessions.path(), logs.path())));
         true
     });
+    drop(open);
     assert_eq!(
         said(&others.unwrap()),
         [line("2-free", "me", "flac"), line("2-free", "others", "flac")]
@@ -207,10 +230,12 @@ fn a_recording_starts_stops_and_is_kept_while_another_session_is_compressed() {
         assert!(ended && output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         folder.expect("no `started`")
     };
+    let open = nothing_open();
     keep::keep(&busy, &["local", "remote"], |_, _| {
         recorded.get_or_insert_with(record);
         true
     });
+    drop(open);
     let recorded = names(&recorded.unwrap());
     assert!(recorded.iter().any(|name| name.ends_with(".flac")), "{recorded:?}");
     assert!(!recorded.iter().any(|name| name.ends_with(".wav")), "{recorded:?}");
