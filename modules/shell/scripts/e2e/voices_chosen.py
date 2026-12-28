@@ -117,7 +117,7 @@ def voices_service_chosen(now: dt.datetime) -> None:
                    browser.execute_script(seen), asked[:]]
             check("« Configurer… »: the form in place, the focus on its first field; OpenRouter's models that tell voices alone, asked"
                   " once with no key; no address nor name to type outside « Avancé »",
-                  listed and got[0] == "voices-service" and got[1] == ["OpenRouter", "Mistral"] and got[2] == ["Scribe V3", "Nova 3"]
+                  listed and got[0] == "voices-service" and got[1] == ["OpenRouter", "Mistral", "Votre serveur"] and got[2] == ["Scribe V3", "Nova 3"]
                   and got[3] == ["voices-service", "voices-key", "voices-models", "voices-cancel", "voices-check"]
                   and got[4] == [["/api/v1/audio/transcriptions/models", None]], got)
             violations = axe_violations(browser)
@@ -141,7 +141,7 @@ def voices_service_chosen(now: dt.datetime) -> None:
                   len(got[0]) == 2 and all("Voxtral" in name for name in got[0]) and got[1:] == ["", ""], got)
 
             # An address of one's own, in the clear elsewhere: refused before anything is sent to it.
-            press(browser, "voices-advanced")
+            choose(browser, "voices-service", "own")
             before = len(tried())
             typed(browser, "voices-provider", f"http://{HOST}/v1")
             typed(browser, "voices-model", "m-diarize")

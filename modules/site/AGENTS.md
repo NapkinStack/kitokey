@@ -40,6 +40,9 @@ Astro's telemetry is off in every script.
   behind Access); `site-production`, kitokey.com, moves only by a fast-forward on the decider's « publie »
   (`kitokey-team/promote-site.sh`). A site pull request merges after the decider's local look at it
   (`kitokey-team/site-preview.sh`). The root is a 301 to `/en/` (`public/_redirects`), no page.
+- **A store opens in one line** (D292): its page's address in `site.config.mjs`, `pages`. Empty, that store's button says
+  « soon » and leads to the release's form; set, it leads to the store. `STORES_TEST=windows,mac` shows made-up ones,
+  never on Cloudflare Pages.
 - **Open since 2026-11-28** (the decider): `open` in `site.config.mjs`, never a build's variable; `robots.txt`
   lets every robot in and names the sitemap; no page but the 404 is `noindex` (`indexed={false}`); `tests/open.test.mjs`.
 
@@ -60,6 +63,9 @@ Astro's telemetry is off in every script.
 
 ## Known traps
 
+- Cloudflare Pages bundles `functions/` with an older esbuild than Node's own syntax: an import attribute
+  (`with { type: "json" }`) stopped every publication from 2026-12-25 to 2026-12-28 (#2034). The tests run
+  each function bundled as Pages does (`bundled()` in `tests/helpers.mjs`, `tests/functions.test.mjs`).
 - The tests that open a page need a Chromium the machine has (`CHROME_PATH`, else the usual paths); in a
   sandbox that refuses `socket()`, Chromium aborts: run them where the attest runs.
 - A path in `site.config.mjs` resolves from the module's folder, where npm runs every script: run them from there.

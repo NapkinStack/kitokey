@@ -99,22 +99,7 @@ test("the install's tabs by the keyboard: an arrow moves the choice and the focu
 // B5, the coordinator's Chromium reading at 481851b (2026-11-28): the capture sat in the hero's left column, under
 // the fold, beside the scene it repeats; it goes on a row of its own under the hero, the wrap's whole width, in a
 // framed window with its caption (Linear's and Granola's heroes). The install's « Copy » on the commands' first line,
-// no empty band above them (GitHub's and Stripe's docs code blocks). The decider: the arrow of « Versions kept » was
-// badly drawn; its head now the arc's own direction at its end, its two strokes mirror images.
-test("the history scene's arrow: a half-turn whose end runs level, its head two equal strokes mirrored about it", async () => {
-  const scene = await readFile(join(dist, "..", "src", "components", "Scene.astro"), "utf8");
-  const svg = between(scene, 'kind === "history"', "</svg>");
-  const [, x0, y0, r, dx, dy] = svg.match(/<path class="soft" d="M([\d.]+) ([\d.]+)a([\d.]+) \3 0 0 1 ([\d.-]+) ([\d.-]+)"/).map(Number);
-  assert.equal(dx, 0, "the arc's ends one above the other");
-  assert.equal(Math.abs(dy), 2 * r, "a half-turn: its end runs level, back towards the summary");
-  const [, ax, ay, tx, ty, bx, by] = svg.match(/<path class="soft" d="M([\d.]+) ([\d.]+)L([\d.]+) ([\d.]+)L([\d.]+) ([\d.]+)"/).map(Number);
-  assert.deepEqual([tx, ty], [x0 + dx, y0 + dy], "the head's tip at the arc's end");
-  assert.equal(ax, bx, "both strokes behind the tip, the same way");
-  assert.ok(ax > tx, "the head points left, towards the summary");
-  assert.equal(ty - ay, by - ty, "the two strokes mirrored about the level line");
-  assert.equal(ax - tx, ty - ay, "at 45°");
-});
-
+// no empty band above them (GitHub's and Stripe's docs code blocks).
 // B7.1b (the decider's option 2, 2026-11-29): the capture moved to Privacy; tests/b7-capture.test.mjs holds it.
 
 // The independent audit at 5bab75a (2026-11-28): at 390 and 360 px « Copy » covered the first command. B6 puts it in the

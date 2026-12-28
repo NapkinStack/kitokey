@@ -233,7 +233,7 @@ pub struct Window {
     /// Shows: « Versions »'s dialog, the button at the foot of the kept version unfolded by « Voir », making it current
     /// (D121 4b-2c, as Google Docs' « Restaurer cette version »). When: it is unfolded. At most: four words. Placeholders: none.
     pub version_seen_made_current: &'static str,
-    /// Shows: Settings, « Modèles », the summary's step, beside « Tester », said by the shell.
+    /// Shows: Settings, « Modèles », a service's form, said by the shell.
     /// When: the model did not answer. At most: no limit. Placeholders: {} the failure's sentence.
     pub test_failed: &'static str,
     /// Shows: the clipboard, each line of a transcript copied (D109). When: the transcript's copy

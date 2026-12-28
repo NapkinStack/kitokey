@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join, extname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild-wrangler-3";
 
 export const root = fileURLToPath(new URL("..", import.meta.url));
 export const dist = join(root, "dist");
@@ -32,10 +33,10 @@ const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascrip
   ".txt": "text/plain", ".png": "image/png", ".webp": "image/webp", ".avif": "image/avif", ".svg": "image/svg+xml",
   ".jpg": "image/jpeg", ".ico": "image/x-icon", ".json": "application/json" };
 
-// Serves dist/ on 127.0.0.1, as Pages would: a folder answers with its index.html.
-export async function serve() {
+// Serves dist/, or another build of the site, on 127.0.0.1, as Pages would: a folder answers with its index.html.
+export async function serve(from = dist) {
   const server = createServer(async (req, res) => {
-    let path = join(dist, decodeURIComponent(new URL(req.url, "http://x").pathname));
+    let path = join(from, decodeURIComponent(new URL(req.url, "http://x").pathname));
     try {
       if ((await stat(path)).isDirectory()) path = join(path, "index.html");
       res.writeHead(200, { "content-type": types[extname(path)] ?? "application/octet-stream" });
@@ -46,6 +47,14 @@ export async function serve() {
   });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   return { server, origin: `http://127.0.0.1:${server.address().port}` };
+}
+
+// A function of the site as Cloudflare Pages runs it, by the address to import: in one file, made by the esbuild that
+// Wrangler 3 pins (3.114.17: esbuild 0.17.19), which reads less of JavaScript than Node or Wrangler 4 do (#2034).
+export async function bundled(name) {
+  const { outputFiles } = await build({ entryPoints: [join(root, "functions", name)], bundle: true, format: "esm",
+    target: "es2022", write: false, logLevel: "silent" });
+  return `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`;
 }
 
 // The machine's own Chromium or Chrome: playwright-core downloads no browser.

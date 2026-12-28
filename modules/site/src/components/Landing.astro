@@ -5,9 +5,11 @@
 import Page from "../layouts/Page.astro";
 import Icons from "./Icons.astro";
 import Scene from "./Scene.astro";
+import Stores from "./Stores.astro";
 import { channels, landing as w } from "../lib/landing.mjs";
 import { ico } from "../lib/icons.mjs";
 import { say } from "../lib/words.mjs";
+import { stores } from "../../site.config.mjs";
 import "../styles/walk.css";
 import "../styles/middle.css";
 import "../styles/end.css";
@@ -25,7 +27,10 @@ const wh = t("who");
 const rd = t("ready");
 const wTitles = wk.tabs.map(([title]) => title);
 const [h1a, h1b, lead] = t("hero");
-const [buyLine, storeSoon, linuxFree, macSoon] = t("buy");
+const [buyLine, tellMe, linuxFree] = t("buy");
+// D292: the release's form goes once every store sells Kitokey; the last call shows the stores once one does.
+const waits = Object.values(stores).some((to) => !to);
+const sells = Object.values(stores).some(Boolean);
 const [sceneAlt, callTitle, you, when, confidential, mTitle, mMeta, mProv, mHigh, mText, mActs, acts] = t("scene");
 const [gEyebrow, gH, gLead, copy, osLabel, copied, failed, copyName] = t("install");
 const pr = t("price");
@@ -43,7 +48,7 @@ const marks = { fedora: ["/img/brands/fedora-icon-2021.svg", 18, 18], ubuntu: ["
 const mark = (os) => marks[os] && `<img class="mark-${os}" src="${marks[os][0]}" alt="" width="${marks[os][1]}" height="${marks[os][2]}" />`;
 const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ </span>${c.replace(/&/g, "&amp;").replace(/</g, "&lt;")}`).join("\n");
 ---
-<Page lang={lang} title={t("title")} description={t("description")} path="" nav={t("nav")} notify={mailGo}>
+<Page lang={lang} title={t("title")} description={t("description")} path="" nav={t("nav")} notify={waits ? mailGo : undefined}>
   <script slot="head" src="/site.js" defer is:inline></script>
   <script slot="head" src="/hero.js" defer is:inline></script>
   <script slot="head" src="/walk.js" defer is:inline></script>
@@ -59,16 +64,16 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
           <div class="cta">
             {/* B7 (the audit, bonus 1): the release's form in the hero, one field and its button on one line, as
                 Superhuman's and Linear's waiting lists were; posted to /notify, no script needed; the price card keeps its own. */}
-            <form class="notify hero-notify" method="post" action="/notify">
-              <div class="notify-row"><input id="hero-email" type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" placeholder={mailLabel} aria-label={mailLabel} aria-describedby="hero-said" /><button type="submit"><span class="mark" aria-hidden="true"></span>{storeSoon}</button></div>
+            {waits && <form class="notify hero-notify" method="post" action="/notify">
+              <div class="notify-row"><input id="hero-email" type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" placeholder={mailLabel} aria-label={mailLabel} aria-describedby="hero-said" /><button type="submit">{tellMe}</button></div>
               <input type="hidden" name="lang" value={lang} />
               <div class="trap" aria-hidden="true"><input name="hp_field" type="text" tabindex="-1" autocomplete="off" /></div>
               <p class="notify-said" id="hero-said">{mailSaid} <a href={`/${lang}/privacy/`}>{mailWhat}</a></p>
-            </form>
+            </form>}
             <a class="quiet" href={`#${installId}`}><img class="tux" src="/img/brands/tux.svg" alt="" width="22" height="26" />{linuxFree}</a>
           </div>
         </div>
-        <p class="cta-note"><img class="mark on-light" src="/img/brands/apple-logo-black.svg" alt="" width="14" height="17" /><img class="mark on-dark" src="/img/brands/apple-logo-white.svg" alt="" width="14" height="17" />{macSoon}</p>
+        <Stores lang={lang} field="hero-email" />
         <p class="assure">{t("assure").map((said) => <span><Fragment set:html={ico("check")} />{said}</span>)}</p>
       </div>
       <div class="scene" role="img" aria-label={sceneAlt}>
@@ -189,7 +194,7 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
   <section class="mid" id={readyId} aria-labelledby={`${readyId}-h`}>
     <div class="wrap">
       <div class="sh rise"><p class="kicker">{rd.kicker}</p><h2 id={`${readyId}-h`}>{rd.h}</h2><p>{rd.lead}</p></div>
-      <div class="feats rise">{rd.feats.map(([icon, title, said, soon]) => <article class="ft"><Scene kind={icon} /><h3>{title}{soon && <span class="chip">{rd.soon}</span>}</h3><p>{said}</p></article>)}</div>
+      <div class="feats rise">{rd.feats.map(([icon, title, said]) => <article class="ft"><Scene kind={icon} /><h3>{title}</h3><p>{said}</p></article>)}</div>
     </div>
   </section>
 
@@ -247,19 +252,19 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
         <article class="pcard main">
           <h3 class="sr-only">{pr.main[0]}</h3>
           {/* B6: the systems' marks on the price's line, one row less (the decider: the price in one screen). */}
-          <div class="pblock"><div class="amount"><b class="num">{pr.main[1]}</b><span>{pr.main[2]}</span><span class="oslogos"><span class="lg win"><img src="/img/brands/windows-logo-2021.svg" alt="Windows" width="30" height="30" /></span><span class="lg apl"><img class="on-light" src="/img/brands/apple-logo-black.svg" alt="macOS" width="26" height="32" /><img class="on-dark" src="/img/brands/apple-logo-white.svg" alt="macOS" width="26" height="32" /><span class="chip chip-warning">{pr.soon}</span></span></span></div><p class="pnote">{pr.main[3]}</p></div>
+          <div class="pblock"><div class="amount"><b class="num">{pr.main[1]}</b><span>{pr.main[2]}</span><span class="oslogos"><span class="lg win"><img src="/img/brands/windows-logo-2021.svg" alt="Windows" width="30" height="30" /></span><span class="lg apl"><img class="on-light" src="/img/brands/apple-logo-black.svg" alt="macOS" width="26" height="32" /><img class="on-dark" src="/img/brands/apple-logo-white.svg" alt="macOS" width="26" height="32" /></span></span></div><p class="pnote">{pr.main[3]}</p></div>
           <div class="strip" role="group" aria-label={pr.main[4]}>{pr.main[5].map(([big, small]) => <span><b class="num">{big}</b>{small}</span>)}</div>
           <p class="mac">{pr.main[6]}</p>
-          <div class="row-b"><p class="soon-line"><span class="mark" aria-hidden="true"></span>{pr.main[7]}</p></div>
+          <Stores lang={lang} field="notify-email" />
           {/* « Me prévenir de la sortie » (ADR-0021): posted to the site's own /notify, no script needed. The trap is a
               field no person sees nor reaches; a robot that fills it is told it worked. */}
-          <form class="notify" id="notify" method="post" action="/notify">
+          {waits && <form class="notify" id="notify" method="post" action="/notify">
             <label for="notify-email">{mailLabel}</label>
             <div class="notify-row"><input id="notify-email" type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" aria-describedby="notify-said" /><button type="submit">{mailGo}</button></div>
             <input type="hidden" name="lang" value={lang} />
             <div class="trap" aria-hidden="true"><input name="hp_field" type="text" tabindex="-1" autocomplete="off" /></div>
             <p class="notify-said" id="notify-said">{mailSaid} <a href={`/${lang}/privacy/`}>{mailWhat}</a></p>
-          </form>
+          </form>}
         </article>
         <article class="pcard linux">
           <h3 class="sr-only">{pr.linux[0]}</h3>
@@ -273,7 +278,8 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
           « System requirements » by the buy button; its anchor kept (#besoins, #needs). */}
       <details class="need req" id={needId}>
         <summary><Fragment set:html={ico("chip")} /><span class="req-s">{t("need")[0]} <span class="more">{t("need")[1]}</span></span><Fragment set:html={ico("chev", "ico chev")} /></summary>
-        <div class="need-body">{t("hardware").map(([, h, sub, lines]) => <div><h3>{h}</h3><p>{sub}</p><ul>{lines.map((x) => <li>{x}</li>)}</ul></div>)}</div>
+        <div class="need-body">{t("hardware").map(([, h, sub, lines]) => <div><h3>{h}</h3><p>{sub}</p><ul>{lines.map((x) => <li>{x}</li>)}</ul></div>)}
+          <ul class="need-os">{t("systems").map(([os, said]) => <li><b>{os}</b> {said}</li>)}</ul></div>
       </details>
     </div>
   </section>
@@ -282,8 +288,8 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
     <div class="wrap get">
       <div class="sh"><p class="kicker">{gEyebrow}</p><h2 id="get-h">{gH}</h2><p class="sub">{gLead}</p></div>
       {/* B6: the install a card of the site, its systems' tabs (WAI-ARIA APG, an arrow moving the choice) and « Copy » in
-          its header, the commands under them. B7.3 (the audit, point 8, and the decider): Fedora's note alone, in its panel's
-          foot, as GitHub's and Stripe's code blocks; « Copy » a pictogram and its word. Without the script, every system's
+          its header, the commands under them. B7.3 (the audit, point 8, and the decider): Fedora's note in its panel's
+          foot, as GitHub's and Stripe's code blocks, and what Debian's commands need first above them (the decider, 2026-12-28); « Copy » a pictogram and its word. Without the script, every system's
           commands show, each panel labelled by its tab. */}
       <div class="code" data-copied={copied} data-failed={failed}>
         <div class="code-h">
@@ -293,8 +299,9 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
           <button class="copy" type="button" aria-label={copyName} aria-describedby="copy-status" hidden><Fragment set:html={ico("copy")} /><span class="copy-l">{copy}</span></button>
         </div>
         {channels.map(([os, , commands]) => <div class="os-panel" id={`os-panel-${os}`} role="tabpanel" aria-labelledby={`os-tab-${os}`} data-os={os}>
+          {os === "debian" && <p class="os-first" set:html={notes.debian} />}
           <pre class="os-code" data-os={os}><code set:html={prompt(commands)} /></pre>
-          {notes[os] && <p class="os-foot" set:html={notes[os]} />}
+          {os === "fedora" && <p class="os-foot" set:html={notes.fedora} />}
         </div>)}
         <p class="sr-only" id="copy-status" aria-live="polite"></p>
       </div>
@@ -324,7 +331,7 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
       </svg>
       <h2 id="final-h">{finalH}</h2>
       <p>{finalP}</p>
-      <div class="cta"><a class="store-soon" href="#notify"><span><span class="mark" aria-hidden="true"></span>{storeSoon}</span></a><a class="quiet" href={`#${installId}`}><img class="tux" src="/img/brands/tux.svg" alt="" width="22" height="26" />{linuxFree}</a></div>
+      <div class="cta">{sells ? <Stores lang={lang} field="notify-email" /> : <a class="store-soon" href="#notify">{tellMe}</a>}<a class="quiet" href={`#${installId}`}><img class="tux" src="/img/brands/tux.svg" alt="" width="22" height="26" />{linuxFree}</a></div>
     </div>
   </section>
 </Page>

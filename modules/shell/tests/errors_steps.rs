@@ -93,6 +93,7 @@ fn what_the_person_ends_or_a_program_reports_makes_none() {
         Failure::SettingsUnread(Refused::SessionsNotWhole { line: 3 }),
         Failure::ModelAbsent,
         Failure::BadAddress,
+        Failure::InClear,
         Failure::Confidential,
         Failure::FolderUnmade,
         Failure::ProgramNotStarted,

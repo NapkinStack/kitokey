@@ -55,7 +55,7 @@ pub fn online() -> Vec<OnlineOffered> {
         .collect()
 }
 
-/// A route of a service asked with the key, its body read — refused, the cause as the Tester
+/// A route of a service asked with the key, its body read — refused, the cause as the trial
 /// names it: 401/403 the refused key (D95).
 fn keyed(address: &str, route: &str, key: Option<&str>) -> Result<String, Cause> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -85,7 +85,7 @@ fn keyed(address: &str, route: &str, key: Option<&str>) -> Result<String, Cause>
 /// A service's models, asked with the key — the key tested at once (D95): OpenAI's and Mistral's
 /// `GET /models` ask for it; OpenRouter lists to anyone, so its key is asked first at `GET /key`.
 /// Only the ids are read, in OpenAI's form (`data[].id`) or a bare list, as Mistral's example has
-/// it. Refused, the cause as the Tester names it: 401/403 the refused key.
+/// it. Refused, the cause as the trial names it: 401/403 the refused key.
 pub fn service_models(address: &str, key_checked: bool, key: Option<&str>) -> Result<Vec<String>, Cause> {
     let ask = |route: &str| keyed(address, route, key);
     if key_checked {
@@ -231,7 +231,7 @@ pub fn hearing_listed(address: &str) -> Result<Vec<String>, Cause> {
 
 /// A hearing service's key tested at once (D95), as the summary's services' are: at `GET /key` where the models are
 /// listed to anyone, else at its models. Taken, its transcription models — those it lists by what they do, else those
-/// it publishes. Refused, the cause as the Tester names it.
+/// it publishes. Refused, the cause as the trial names it.
 pub fn hearing_models(service: &Hearing, key: Option<&str>) -> Result<Vec<String>, Cause> {
     keyed(&service.address, if service.listed { "key" } else { "models" }, key)?;
     let listed = if service.listed {
