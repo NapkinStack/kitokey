@@ -14,7 +14,7 @@ pub mod sherpa;
 use std::{collections::HashSet, fs, io, path::Path, time::Instant};
 
 use kitokey_transcription::{
-    Speaker,
+    Speaker, now,
     step::{RATE, read},
 };
 use serde_json::{Value, json};
@@ -169,7 +169,6 @@ fn kept(path: &Path, key: &Value) -> Option<(Told, f64)> {
 pub fn tell(folder: &Path, engine: &mut dyn Diarizer) -> io::Result<Outcome> {
     let hint = hint(folder)?;
     let (aligned_on, remote) = transcript(folder)?;
-    let now = || chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
     if hint == 1 {
         // One voice: nothing to tell apart, no engine asked.
         let file = json!({ "contract": CONTRACT, "hint": 1, "aligned_on": aligned_on, "made": now(), "told": [] });

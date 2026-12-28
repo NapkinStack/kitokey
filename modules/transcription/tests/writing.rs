@@ -48,9 +48,9 @@ fn a_transcript_opens_on_what_made_it_and_holds_what_was_heard_with_its_times_an
     transcript
         .heard(Speaker::Me, &[said(3.4, 5.1, "Première semaine de juin.")], 30.0)
         .unwrap();
-    let before = chrono::Local::now().timestamp();
+    let before = jiff::Timestamp::now().as_second();
     transcript.complete(302.337).unwrap();
-    let after = chrono::Local::now().timestamp();
+    let after = jiff::Timestamp::now().as_second();
 
     let written = lines(folder.path());
     assert_eq!(
@@ -71,10 +71,10 @@ fn a_transcript_opens_on_what_made_it_and_holds_what_was_heard_with_its_times_an
     // The last line says when the transcript was made whole: this computer's time, its offset
     // said, to the second — as `edited` and the minutes' `made` are written (transcript/v1, D93).
     let made = written[5]["made"].as_str().expect("the complete line says when it was made");
-    let at = chrono::DateTime::parse_from_rfc3339(made).expect("RFC 3339");
-    assert!((before..=after).contains(&at.timestamp()), "{made} is not now");
-    let local = at.with_timezone(&chrono::Local);
-    assert_eq!(made, local.to_rfc3339_opts(chrono::SecondsFormat::Secs, false));
+    let at: jiff::Timestamp = made.parse().expect("RFC 3339");
+    assert!((before..=after).contains(&at.as_second()), "{made} is not now");
+    let local = at.to_zoned_datetime(jiff::tz::TimeZone::system());
+    assert_eq!(made, local.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string());
     assert_eq!(
         written[5],
         serde_json::json!({ "type": "complete", "duration": 302.34, "made": made })
@@ -163,8 +163,8 @@ fn the_end_is_the_last_line_and_a_transcript_that_is_there_is_not_started_again(
 }
 
 /// `made` is this computer's own time, not UTC: written by a child of this test under a zone
-/// with no summer time, it says that zone's offset. Unix only: chrono reads `TZ` there.
-#[cfg(unix)]
+/// with no summer time, it says that zone's offset. On Windows too, where the zone is read in the table the program
+/// carries (ADR-0029): without it, UTC would be written.
 #[test]
 fn the_complete_line_says_when_in_the_computers_own_time_zone() {
     const NAME: &str = "the_complete_line_says_when_in_the_computers_own_time_zone";
