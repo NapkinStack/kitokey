@@ -47,7 +47,7 @@ fn an_instant_is_written_to_the_second_with_its_offset_and_a_folder_named_to_the
         ("2026-01-02T03:04:05-03:30", "2026-01-02T03:04:05-03:30", "2026-01-02_03-04"),
         ("2026-12-31T23:59:00+00:00", "2026-12-31T23:59:00+00:00", "2026-12-31_23-59"),
     ] {
-        let at = chrono::DateTime::parse_from_rfc3339(given).unwrap();
+        let at = jiff::ZonedDateTime::strptime("%Y-%m-%dT%H:%M:%S%.f%:z", given).unwrap();
         assert_eq!((stamp(&at).as_str(), day_and_hour(&at).as_str()), (stamped, named), "{given}");
     }
 }
@@ -90,7 +90,7 @@ fn now_is_written_in_the_zone_named() {
 #[test]
 fn the_offset_written_is_the_systems_own() {
     if let Some(folder) = std::env::var_os("KITOKEY_TEST_NOW_IN") {
-        let now = chrono::Local::now().fixed_offset();
+        let now = jiff::ZonedDateTime::now();
         std::fs::write(std::path::Path::new(&folder).join("now"), stamp(&now)).unwrap();
         return;
     }

@@ -371,13 +371,13 @@ impl Watch {
 }
 
 /// The day and hour a session's folder is named by, where `at` is: `2026-10-13_14-05`.
-pub fn day_and_hour(at: &chrono::DateTime<chrono::FixedOffset>) -> String {
-    at.format("%Y-%m-%d_%H-%M").to_string()
+pub fn day_and_hour(at: &jiff::ZonedDateTime) -> String {
+    at.strftime("%Y-%m-%d_%H-%M").to_string()
 }
 
 /// An instant as `session.json` says it, `started` and `stopped`: to the second, with the offset where `at` is.
-pub fn stamp(at: &chrono::DateTime<chrono::FixedOffset>) -> String {
-    at.to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
+pub fn stamp(at: &jiff::ZonedDateTime) -> String {
+    at.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
 }
 
 /// Creates the session's folder, named by the local day and hour — `2026-10-13_14-05`; a

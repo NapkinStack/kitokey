@@ -784,7 +784,7 @@ fn record(sessions: &Path) -> Result<(), String> {
     let (sound, heard) = mpsc::channel::<Sound>();
     let (moved, moves) = mpsc::channel::<Move>();
     let (moves, follower) = naming(moves);
-    let started = chrono::Local::now().fixed_offset();
+    let started = jiff::ZonedDateTime::now();
     let zero = Instant::now();
     let folder = new_folder(sessions, &day_and_hour(&started)).map_err(|e| e.to_string())?;
 
@@ -924,7 +924,7 @@ fn record(sessions: &Path) -> Result<(), String> {
     write_session(
         &folder,
         &stamp(&started),
-        Some(&stamp(&chrono::Local::now().fixed_offset())),
+        Some(&stamp(&jiff::ZonedDateTime::now())),
         &names[0],
         &names[1],
     )
@@ -1028,7 +1028,7 @@ fn record_v2(sessions: &Path, microphone: Option<&str>, contract: &str) -> Resul
     let (sound, heard) = mpsc::channel::<Sound>();
     let (moved, moves) = mpsc::channel::<Move>();
     let (moves, follower) = naming(moves);
-    let started = chrono::Local::now().fixed_offset();
+    let started = jiff::ZonedDateTime::now();
     let zero = Instant::now();
     let folder = new_folder(sessions, &day_and_hour(&started)).map_err(|e| e.to_string())?;
 
@@ -1225,7 +1225,7 @@ fn record_v2(sessions: &Path, microphone: Option<&str>, contract: &str) -> Resul
         &folder,
         contract,
         &stamp(&started),
-        Some(&stamp(&chrono::Local::now().fixed_offset())),
+        Some(&stamp(&jiff::ZonedDateTime::now())),
         &held,
     )
     .map_err(|e| e.to_string())?;
