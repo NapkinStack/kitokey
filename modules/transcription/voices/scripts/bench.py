@@ -14,6 +14,10 @@ turns and the same `voices.json` but for `made`, every segment of `remote` is to
 match the truth's — one label to one voice, for at least 80 % of the segments (D191's verdict). The
 median time of a run, the program started to its end, is reported with its share of the call's
 length, and never fails a run. Prints a table for the pull request.
+
+Then a short call, #2039: the first two remote turns alone, two people in some ten seconds, with twenty
+voices given, more than so short a sound holds. sherpa-onnx 2.0.4 answers one voice for everyone; fails
+unless the step tells two.
 """
 
 import argparse
@@ -66,6 +70,24 @@ def meeting(draw: pathlib.Path, into: pathlib.Path) -> tuple[list[dict], int]:
     return remote, voices
 
 
+def short(draw: pathlib.Path, into: pathlib.Path) -> None:
+    """The draw cut to its first two remote turns, one of each voice: the same two people, some ten seconds."""
+    into.mkdir()
+    truth = json.loads((draw / "truth.json").read_text())
+    pair = sorted((turn for turn in truth["turns"] if turn["side"] == "remote"), key=lambda turn: turn["start"])[:2]
+    if pair[0]["voice"] == pair[1]["voice"]:
+        sys.exit("the bench's first two remote turns are one voice's: no short call of two people")
+    start, end = pair[0]["start"], pair[1]["end"]
+    for name in ("me.wav", "others.wav"):
+        with wave.open(str(draw / name)) as whole, wave.open(str(into / name), "wb") as cut:
+            cut.setparams(whole.getparams())
+            whole.setpos(int(start * whole.getframerate()))
+            cut.writeframes(whole.readframes(int((end - start) * whole.getframerate())))
+    shutil.copy(draw / "session.json", into)
+    turns = [{**turn, "start": turn["start"] - start, "end": turn["end"] - start} for turn in pair]
+    (into / "truth.json").write_text(json.dumps({**truth, "turns": turns}))
+
+
 def agreement(remote: list[dict], told: list[dict]) -> float:
     """The share of the remote segments whose label is their voice's, each voice taking the label
     most of its segments got and no label taken twice."""
@@ -112,6 +134,15 @@ def main() -> int:
             written.pop("made")
             written.pop("made_in")
             files.append(written)
+        cut, folder = pathlib.Path(work, "cut"), pathlib.Path(work, "short")
+        short(args.draw, cut)
+        meeting(cut, folder)
+        (folder / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": 20}))
+        done = subprocess.run([args.program, str(folder), *command[2:]], env=dict(os.environ, KITOKEY_LOG_DIR=str(logs)),
+                              capture_output=True, text=True)
+        if done.returncode != 0:
+            sys.exit(f"the short call failed: {done.stderr.strip()}")
+        few = [entry["voice"] for entry in json.loads((folder / "voices.json").read_text())["told"]]
     told = files[0]["told"]
     labels = {entry["voice"] for entry in told}
     share = agreement(remote, told)
@@ -122,6 +153,7 @@ def main() -> int:
     print(f"| ran on | {', '.join(sorted(map(str, ran_on)))} |")
     print(f"| told | {len(told)} of {len(remote)} segments, {len(labels)} voices; {share:.0%} match the truth's voices |")
     print(f"| the same each run | turns {'yes' if all(t == turns[0] for t in turns) else 'NO'}, voices.json {'yes' if all(f == files[0] for f in files) else 'NO'} |")
+    print(f"| a short call, two people, 20 voices given | {len(set(few))} voices told |")
     failures = []
     if any(t != turns[0] for t in turns) or any(f != files[0] for f in files):
         failures.append("the runs did not all write the same turns and voices")
@@ -131,6 +163,8 @@ def main() -> int:
         failures.append(f"{len(labels)} voices told, {voices} given")
     if share < 0.8:
         failures.append(f"{share:.0%} of the segments match the truth's voices, under 80 %")
+    if len(few) != 2 or len(set(few)) != 2:
+        failures.append(f"a short call of two people, 20 voices given: told {few}, not two voices")
     for failure in failures:
         print(f"FAIL: {failure}", file=sys.stderr)
     return 1 if failures else 0
