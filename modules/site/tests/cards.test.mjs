@@ -10,7 +10,7 @@ import { dist } from "./helpers.mjs";
 import { landing } from "../src/lib/landing.mjs";
 
 const page = (lang) => readFile(join(dist, lang, "index.html"), "utf8");
-const KINDS = ["share", "calendar", "headphones", "folder", "history", "file", "search", "format"];
+const KINDS = ["share", "calendar", "headphones", "folder", "voices", "file", "search", "format"];
 
 for (const lang of ["fr", "en"]) {
   test(`/${lang}/: each of the eight cards draws its own scene, hidden from a screen reader`, async () => {

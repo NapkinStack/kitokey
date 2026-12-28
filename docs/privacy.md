@@ -18,8 +18,8 @@ flowchart LR
 
 ## English
 
-**In one sentence.** Kitokey keeps your meetings on your computer; it has no account and no
-server of ours, and it sends nothing anywhere unless you chose to.
+**In one sentence.** Kitokey keeps your meetings on your computer; it has no account, and
+nothing of a meeting leaves unless you chose to.
 
 ### What it records and where it keeps it
 
@@ -141,8 +141,8 @@ Changes to this policy are in this file's history.
 
 ## Français
 
-**En une phrase.** Kitokey garde vos réunions sur votre ordinateur ; il n'a ni compte ni serveur
-à nous, et il n'envoie rien nulle part sauf si vous l'avez choisi.
+**En une phrase.** Kitokey garde vos réunions sur votre ordinateur ; il n'a pas de compte, et
+rien d'une réunion ne part sauf si vous l'avez choisi.
 
 ### Ce qu'il enregistre et où il le garde
 

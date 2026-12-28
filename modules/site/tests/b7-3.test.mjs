@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { chromium as executablePath, dist, serve, widened } from "./helpers.mjs";
 import { chromium } from "playwright-core";
 import { say as word } from "../src/lib/words.mjs";
+import { installSource } from "../site.config.mjs";
 
 const html = (lang) => readFile(join(dist, lang, "index.html"), "utf8");
 const text = (s) => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").replace(/[  ]/g, " ").trim();
@@ -77,7 +78,7 @@ for (const lang of ["fr", "en"]) {
     assert.match(last, new RegExp(`<a href="#${id.needs}"`));
   });
 
-  test(`/${lang}/: one install note, Fedora's, in its panel's foot, Fedora® and its project's link; none for Ubuntu and Debian`, async () => {
+  test(`/${lang}/: Fedora's note in its panel's foot, Fedora® and its project's link; what Debian's commands need first above them; none for Ubuntu`, async () => {
     const page = await html(lang);
     const install = section(page, id.install);
     assert.doesNotMatch(page, /class="os-note/);
@@ -86,6 +87,14 @@ for (const lang of ["fr", "en"]) {
     assert.ok(foot.indexOf("</pre>") < 0 && panel("fedora").indexOf(foot) > panel("fedora").indexOf("</pre>"), "under the commands");
     assert.match(foot, /<a href="https:\/\/fedoraproject\.org\/">/);
     assert.ok(text(foot).includes("Fedora®"), text(foot));
+    // The decider, 2026-12-28: git, uv and podman are installed first; README.md says the same.
+    const first = panel("debian").match(/<p class="os-first"[\s\S]*?<\/p>/)?.[0] ?? "";
+    assert.ok(first && panel("debian").indexOf(first) < panel("debian").indexOf("<pre"), "above the commands");
+    assert.match(first, /<code>sudo apt install git podman<\/code>/);
+    assert.match(first, /<a href="https:\/\/docs\.astral\.sh\/uv\/getting-started\/installation\/">uv/);
+    const readme = await readFile(installSource, "utf8");
+    for (const same of ["`sudo apt install git podman`", "(https://docs.astral.sh/uv/getting-started/installation/)"]) assert.ok(readme.includes(same), `README.md: ${same}`);
+    for (const os of ["fedora", "ubuntu"]) assert.doesNotMatch(panel(os), /os-first/, os);
     for (const os of ["ubuntu", "debian"]) assert.doesNotMatch(panel(os), /os-foot/, os);
   });
 
