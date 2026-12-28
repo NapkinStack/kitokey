@@ -23,6 +23,7 @@ on:
       - "modules/install/notices/**"
       - "modules/install/scripts/programs.py"
       - "LICENSE"
+      - "docs/privacy.md"
       # How each module inside is built, and the version: a release's pull request is built here, before its tag.
       - "modules/*/MANIFEST.yaml"
       - "modules/*/scripts/release.sh"
