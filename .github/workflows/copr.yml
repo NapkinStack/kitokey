@@ -6,10 +6,21 @@ name: Copr
 # the version Copr held before comes up to it with `dnf upgrade`. The project belongs to a Fedora
 # group, so that installing names no person; the token is COPR_CONFIG (cycle 07, *What needs a person*), a secret of
 # the environment linux-packages, which a tag v* alone may ask for (#1784).
+# Before any tag, the same source package is built as Copr would, without network nor token, then installed in a clean
+# container (#2064): on a pull request changing install or the version, at night and at the label « packages »
+# (packages.yml), and by hand.
 
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths:
+      - "modules/install/**"
+      # The version: its pull request builds every system's package, before the tag.
+      - "modules/shell/tauri.conf.json"
+      - ".github/workflows/copr.yml"
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,12 +29,48 @@ env:
   COPR_PROJECT: "@napkinstack/kitokey"
 
 concurrency:
-  group: copr
-  cancel-in-progress: false
+  # The caller's name with it (packages.yml): neither run cancels the other.
+  # A tag waits for the tag before it: one project at Copr.
+  group: ${{ github.event_name == 'push' && 'copr' || format('copr-{0}-{1}', github.workflow, github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  built:
+    name: Built as Copr builds it, offline, and installed
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The version
+        run: echo "KITOKEY_VERSION=$(jq -r .version modules/shell/tauri.conf.json)" >> "$GITHUB_ENV"
+      - name: The source package
+        run: bash modules/install/copr/srpm.sh HEAD "$KITOKEY_VERSION" dist/copr
+      - name: Built offline
+        run: bash modules/install/copr/offline.sh dist/copr/kitokey-*.src.rpm dist/copr-built
+      - name: Installed in a clean container, started as its user, removed (D80)
+        run: >-
+          KITOKEY_TARGET=fedora-44 bash modules/install/scripts/e2e.sh
+          dist/copr-built/kitokey-"$KITOKEY_VERSION"-*.rpm
+      - name: The symbols it made, kept
+        run: |
+          release=44
+          bash modules/install/scripts/symbols-published.sh "fedora-$release" "$KITOKEY_VERSION" dist/copr-built \
+            dist/symbols
+      - name: The build's log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: copr-build-log
+          path: dist/copr-built/build.log
+          if-no-files-found: ignore
+          retention-days: 14
+
   copr:
     name: Copr — built, installed, upgraded
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: linux-packages
     timeout-minutes: 300

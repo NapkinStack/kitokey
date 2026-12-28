@@ -39,8 +39,9 @@ def said(expression, event):
     """What GitHub makes of a condition, for the few words these workflows use; a name the event lacks is empty."""
     expression = re.sub(r"^\$\{\{(.*)\}\}$", r"\1", " ".join(str(expression).split()))
     code = expression.replace("&&", " and ").replace("||", " or ")
-    code = re.sub(r"\b(?:github|inputs|needs)(?:\.[\w-]+)+", lambda name: repr(event.get(name[0], "")), code)
-    return eval(code.strip(), {"__builtins__": {}})
+    code = re.sub(r"!(?!=)", " not ", code)
+    code = re.sub(r"\b(?:github|inputs|needs)(?:\.[\w*-]+)+", lambda name: repr(event.get(name[0], "")), code)
+    return eval(code.strip(), {"__builtins__": {}, "contains": lambda all, one: one in all, "cancelled": lambda: False})
 
 
 def starts(workflow, event, files):
@@ -130,9 +131,11 @@ check("a tag publishes from Copr and the PPA, with their secrets",
 for event, what in ((pull(), "a pull request"), (pull("labeled", "packages"), "the label"), (NIGHT, "the night")):
     got = {f"{name}: {job}": given for name, jobs_run in ran(event, [VERSION]).items() for job, given in jobs_run.items() if given}
     check(f"{what} reads no environment's secret", not got, got)
-told = [job for job in caller["jobs"].values() if job.get("uses", "").endswith("/red-on-main.yml")]
-check("the night's red is told in an issue, whichever job it came from",
-      len(told) == 1 and set(told[0]["needs"]) == {name for name, job in caller["jobs"].items() if job is not told[0]}
-      and "github.event_name == 'schedule'" in told[0]["if"], told)
+told = caller["jobs"].get("tell", {})
+check("the night's red is read in every other job", set(told.get("needs", [])) == set(caller["jobs"]) - {"tell"}, told)
+for event, results, wanted in ((NIGHT, ["success", "failure"], True), (NIGHT, ["success", "cancelled"], True),
+                               (NIGHT, ["success", "skipped"], False), (pull("labeled", "packages"), ["failure"], False)):
+    got = "tell" in jobs(caller, {**event, "needs.*.result": results})
+    check(f"{event['github.event_name']}, {' and '.join(results)}: {'an issue says it' if wanted else 'no issue'}", got == wanted, got)
 check("ten jobs at once at most", len(caller["jobs"]) <= 10, len(caller["jobs"]))
 sys.exit(failed)

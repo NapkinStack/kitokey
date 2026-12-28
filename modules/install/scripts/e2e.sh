@@ -18,7 +18,7 @@ case ${1:-} in
 esac
 # Given a package, Kitokey itself is started in the container, as its user (D80): stand-ins cannot be.
 real=${package:+1}${copr:+1}
-# Copr's: each program says the release tag's version, which KITOKEY_VERSION names (D78).
+# Each program of a real package says the version KITOKEY_VERSION names, if it does; Copr's, the release tag's (D78).
 version=${KITOKEY_VERSION:-}
 [ -z "$copr" ] || [ -n "$version" ] || { echo "e2e: given Copr, KITOKEY_VERSION names the version it built" >&2; exit 2; }
 if [ -z "$package$copr" ]; then
@@ -117,7 +117,7 @@ for program in kitokey kitokey-capture kitokey-transcription kitokey-voices kito
   check "$program on the path, every library found" "command -v $program >/dev/null && ! ldd \$(command -v $program) 2>/dev/null | grep \"not found\" >/dev/null"
   # A program says its usage; the shell, a window with no display here, goes as far as GTK.
   check "$program answers as itself" "{ timeout 10 $program 2>&1 || true; } | grep -qE \"^$program: usage|initialize GTK\""
-  [ -z "$copr" ] || check "$program says the tag'"'"'s version, $version" "test \"\$($program --version)\" = \"$program $version\""
+  [ -z "$real" ] || [ -z "$version" ] || check "$program says the version, $version" "test \"\$($program --version)\" = \"$program $version\""
 done
 # Its own answer: sherpa-onnx refuses models that do not exist, so it is inside and runs (D245).
 [ -z "$real" ] || check "kitokey-voices answers with sherpa-onnx'"'"'s own refusal" "bash /voices-tried.sh /usr/bin/kitokey-voices"

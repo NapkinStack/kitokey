@@ -40,20 +40,24 @@
   vendor`), since Copr's builds have no network, and `assemble.sh`, which runs each one's `release`
   command from its manifest: install knows no module's insides —; `project.sh` gives the project each `fedora-<n>-x86_64`
   Copr lists, without network, before anything asks it; `build.sh` has Copr build it and fails
-  naming a release that failed; `upgrade.sh` and `upgrade-inside.sh` install the version Copr
+  naming a release that failed; `offline.sh` builds the same source package without network nor token, before any tag
+  (`copr.yml`); `upgrade.sh` and `upgrade-inside.sh` install the version Copr
   holds before the build and upgrade it after. `kitokey.spec` is one header for both ways: given
   `artefacts`, it packs them; not, it builds from source (`from_source`) and ships `LICENSE`.
 - `ppa/`: what Launchpad builds Ubuntu's package from (D180, PDR-0001), as `copr/` for Fedora.
   `source.sh` makes the Debian source package of a git ref — the same tree as `srpm.sh`, crates
   vendored, llama.cpp's tarball in it, `ppa/debian` as its recipe, the version `<v>-1~noble1` —;
   `build.sh` builds it offline from Ubuntu's archive alone, as Launchpad does, and installs the
-  result (`ppa.yml` on a pull request changing what the recipe uses, or the version); `upload.sh` signs it with
+  result (`ppa.yml`, before any tag); `upload.sh` signs it with
   `LAUNCHPAD_GPG_KEY`, a secret of the environment `linux-packages` (a key without passphrase), and sends it to
   `napkinstack/kitokey`, the PPA of the Launchpad team ~napkinstack, written in `ppa.yml`; `wait.sh` asks Launchpad's API until it is published;
   `check.sh` holds the acceptance against the PPA (install, then upgrade with the settings kept), and before any
   tag lays a .deb over the version the PPA holds (`over`, `ubuntu-app.yml`, D298).
   Rust is Ubuntu's own versioned `rustc-1.NN`, the same in `debian/control`, `debian/rules` and
   `source.sh` (`scripts/test.sh`): a crate needing a newer Rust than noble ships breaks the PPA.
+- When each package is built is one rule for the four systems (README, *When a package is built*), held by
+  `scripts/packages-started.py`. A night on `main` has `main`'s ref and no secret: a condition that gives one says
+  `github.event_name != 'schedule'` too.
 - A secret that signs, uploads or publishes is an environment's, never the repository's (D259, held by
   `scripts/secrets-by-environment.py`): `app-store` (`main`), `linux-packages` (`v*` tags), `signing-worker` (`main` and
   `v*` tags). A job has one environment: the Mac's reads the signing worker's two secrets from `app-store`, so they are
@@ -110,4 +114,4 @@
   from `docs/privacy.md`'s Linux paths: a folder Kitokey starts writing is named there first.
 - Given a package, it then holds that the context the window starts `kitokey-llm` for fits what `kitokey-summary` sends
   (#1805, `scripts/minutes-fit.sh`): both real, the engine alone stood in, no model. Red, it is the allowance in the shell's
-  `src/llm.rs` or the request in `summary` that moved, never this module; `ubuntu-app.yml` runs it on main for those two.
+  `src/llm.rs` or the request in `summary` that moved, never this module; `ubuntu-app.yml` runs it every night.

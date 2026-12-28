@@ -495,7 +495,7 @@ held = app.split("        id: store\n", 1)[-1].split("\n      - name: ")[0]
 signed = next((step for step in app.split("\n      - name: ") if "bash modules/install/mac/signs.sh" in step), "")
 check("both identities sign before anything is built, their secrets read on main alone (D140)",
       signed and app.index(signed) < app.index(" nstack release\n")
-      and all(f"{name}: ${{{{ github.ref == 'refs/heads/main' && secrets." in signed for name in
+      and all(re.search(rf"{name}: >-\n +\${{{{ github.ref == 'refs/heads/main' && github.event_name != 'schedule'\n +&& secrets\.", signed) for name in
               ("APP_CERT", "APP_CERT_PASSWORD", "APP_IDENTITY", "PKG_CERT", "PKG_CERT_PASSWORD", "PKG_IDENTITY")), signed)
 check("the Store's step takes its keychain as that check does, through mac/keychain.sh (D140)",
       'bash modules/install/mac/keychain.sh "$keychain" "$profile"' in held and "security " not in held, held)
