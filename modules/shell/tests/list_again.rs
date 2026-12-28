@@ -30,7 +30,7 @@ const window = {
   } } },
 };
 new Function("document", "window", "location", "refresh", "setInterval", "leavePage", "notShown", "paneSays", "history",
-  `let listRefused = false, words = { offered_refresh_failed: "refused" }, inMenu = false, drawnAddress = null, serviceAnswer = null, nameRefused = null; const guided = {};
+  `let listRefused = false, words = { offered_refresh_failed: "refused" }, inMenu = false, drawnAddress = null, nameRefused = null; const guided = {};
   const redoOnTheWay = () => {}, redoArrived = () => {};
   ${cut("function choosing()")} ${cut("async function listReadAgain()")} ${fs.readFileSync(`${ui}/window/start.js`, "utf8")}`,
 )(document, window, location, async () => (drawn += 1), () => {}, () => {}, () => {}, () => {}, {});
