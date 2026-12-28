@@ -9,12 +9,13 @@ flowchart LR
     W -. "only for the service you chose" .-> S["A service you named"]:::out
     W -. "only when you click" .-> D["Kitokey's store on Cloudflare,<br/>huggingface.co"]:::out
     W -. "when Settings open: the list of models" .-> L["raw.githubusercontent.com"]:::out
+    W -. "after a problem, unless you turned it off" .-> B["Error reports:<br/>Bugsink"]:::out
     W -. "only when you send it" .-> C["A channel you set up:<br/>Slack, Discord, a webhook"]:::out
     classDef here fill:#065f46,color:#fff
     classDef out fill:#7c2d12,color:#fff
 ```
 
-**Legend.** Green: your computer · red: outside it, reached only on your choice, but for the lists of models, read when Settings open, which carry nothing of a meeting.
+**Legend.** Green: your computer · red: outside it, reached only on your choice, but for the lists of models, read when Settings open, and the error reports: neither carries anything of a meeting.
 
 ## English
 
@@ -88,9 +89,13 @@ goes only after you confirm it once more, every time: Kitokey asks before each o
 never remembers your answer. Kitokey sends no mail. Copying its minutes or its transcript puts them on your clipboard,
 and they go where you paste them.
 
-There is no telemetry, no analytics, no advertising, and we receive no data about you. Before a version
-sends technical error reports, this page will say so: what leaves, to whom, how long it is kept, and how to
-turn it off.
+There is no analytics and no advertising.
+
+### Error reports
+
+When something goes wrong, Kitokey sends a short technical report to help us correct it: the version used, the kind of computer and the error met. It never holds anything of your meetings.
+
+The reports are handled by Bugsink, in Europe, and deleted after 60 days. After that we keep only technical statistics. You can turn the sending off in Settings, « Privacy ».
 
 ### How to remove it all
 
@@ -215,9 +220,13 @@ réunion confidentielle ne part qu'après une confirmation de plus, à chaque fo
 avant chacun de ses envois, et ne retient jamais votre réponse. Kitokey n'envoie aucun courriel. Copier son compte rendu ou sa
 transcription les met dans votre presse-papiers, et ils vont là où vous les collez.
 
-Il n'y a ni télémétrie, ni mesure d'audience, ni publicité, et nous ne recevons aucune donnée sur
-vous. Avant qu'une version envoie des rapports d'erreur techniques, cette page le dira : ce qui part, à qui,
-combien de temps c'est gardé, et comment le désactiver.
+Il n'y a ni mesure d'audience, ni publicité.
+
+### Rapports d'erreur
+
+En cas de problème, Kitokey envoie un court rapport technique pour nous aider à le corriger : la version utilisée, le type d'ordinateur et l'erreur rencontrée. Il ne contient jamais rien de vos réunions.
+
+Les rapports sont traités par Bugsink, en Europe, et supprimés après 60 jours. Nous ne gardons ensuite que des statistiques techniques. Vous pouvez désactiver l'envoi dans les Réglages, « Confidentialité ».
 
 ### Comment tout supprimer
 
