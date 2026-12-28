@@ -2,15 +2,16 @@ Stop recording
 
 This week
 Weekly team check-in
-Sun, Dec 27 · 2:38 PM
+Mon, Dec 28 · 2:46 PM
 Recording
+Last week
 Weekly product review
 Thu, Dec 24 · 2:30 PM 
 21 min
 Steering committee Q4
 Tue, Dec 22 · 11:00 AM 
 45 min
-Last week
+Earlier in December
 Lumen Studio, quote call
 Fri, Dec 18 · 4:30 PM 
 29 min
@@ -20,7 +21,6 @@ Wed, Dec 16 · 10:15 AM
 1:1 with Hugo
 Mon, Dec 14 · 2:00 PM 
 30 min
-Earlier in December
 Weekly team check-in
 Fri, Dec 11 · 9:30 AM 
 25 min
@@ -28,7 +28,7 @@ Fri, Dec 11 · 9:30 AM
 ·
 7 meetings
 Settings
-Sun, Dec 27 · 2:38 PM
+Mon, Dec 28 · 2:46 PM
 Weekly team check-in
 Recording
 
@@ -36,11 +36,11 @@ Share
 Confidential
 This meeting stays on this computer
 Meeting details
-Sun
-27
+Mon
+28
 Dec
-Sunday, December 27, 2026
-Since 2:38 PM, recording now
+Monday, December 28, 2026
+Since 2:46 PM, recording now
 
 The people who spoke will show here after the transcript.
 
