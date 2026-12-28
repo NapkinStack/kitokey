@@ -814,7 +814,7 @@ fn both(one: &str, two: &str) -> String {
 /// What made the minutes, as their front matter says it.
 pub struct Made<'a> {
     /// When: written to the second, with its offset.
-    pub at: chrono::DateTime<chrono::FixedOffset>,
+    pub at: jiff::ZonedDateTime,
     /// The host that answered, or `local` — never a key, never a path.
     pub provider: &'a str,
     pub model: &'a str,
@@ -1361,7 +1361,7 @@ pub fn minutes_in(answer: &str, made: &Made, structure: Option<&Structure>) -> R
     Ok(Minutes(
         format!(
             "---\ncontract: {contract}\nmade: {}\nprovider: {}\nmodel: {}\ncontext: {context}\n{named}{priced}{took}{structured}---\n\n{body}\n",
-            made.at.to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+            made.at.strftime("%Y-%m-%dT%H:%M:%S%:z"),
             quoted(made.provider),
             quoted(made.model),
         ),
