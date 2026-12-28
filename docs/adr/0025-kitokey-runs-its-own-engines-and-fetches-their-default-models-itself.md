@@ -170,10 +170,10 @@ installed, in a profile of its own, its requests through a relay that kept the h
 The model is the smaller of the voices' two. No one clicked: its name was written beforehand in `asked`, the file where the app keeps the
 downloads to take up at its next start (`modules/shell/src/model.rs`).
 
-What this does not show: the package installed, the default models asked for by a first start itself, the other models of the list in the bucket, the Mac's and
-Windows' packages, nor a transcript, voices and minutes made with nothing for the person to install. No source under `modules/shell/src`
-or `modules/shell/ui` names Ollama; four e2e scripts still do. The criterion as a whole is not met yet: the testers' part is still owed.
-Due, unchanged: **2027-01-31**.
+What this does not show: the package installed, the default models asked for by a first start itself, the other models of the list
+in the bucket, the Mac's and Windows' packages, nor a transcript, voices and minutes made with nothing for the person to install. No
+source under `modules/shell/src` or `modules/shell/ui` names Ollama; four e2e scripts still do. The criterion as a whole is not met
+yet: the testers' part is still owed. Due, unchanged: **2027-01-31**.
 
 If it is not met: a click comes back for the minutes' model (decision 2 for Whisper alone), by a new ADR.
 

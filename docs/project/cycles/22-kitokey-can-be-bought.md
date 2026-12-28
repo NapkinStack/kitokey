@@ -218,7 +218,9 @@ In the order in which they are owed; each « unless it is done ».
 | No server chosen for the error reports | the decider | the address in a version; no deliverable | none |
 
 Decision records to read: from 2026-12-31 on, ADR-0013, ADR-0014, PDR-0002, PDR-0006, PDR-0009 and ADR-0020.
-ADR-0028, due 2027-01-15, is read at cycle 23's closure. Owed before 2027-01-31 (ADR-0025): a build of main seen receiving a model from R2.
+ADR-0028, due 2027-01-15, is read at cycle 23's closure. Owed before 2027-01-31 (ADR-0025): the testers'
+part, on Windows and on the Mac: a transcript, voices and minutes with nothing for the person to install. The build of main receiving a
+model from R2 was seen, read on 2026-12-28 in [ADR-0025](../../adr/0025-kitokey-runs-its-own-engines-and-fetches-their-default-models-itself.md).
 
 A sale is not a criterion of this cycle: two companies decide it.
 
