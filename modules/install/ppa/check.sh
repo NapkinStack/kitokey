@@ -5,11 +5,13 @@
 #   before   the version the PPA holds now, installed in a container that stays and used as a
 #            user does (scripts/as-user.sh); the PPA holding none yet, said, and not run;
 #   after    once the PPA published KITOKEY_VERSION, `apt upgrade`: that version installed, the
-#            user's meetings and settings as they were, Kitokey reading them again.
-# Usage: ppa/check.sh install|before|after <owner/ppa>
+#            user's meetings and settings as they were, Kitokey reading them again;
+#   over     before any tag, on a pull request (.github/workflows/ubuntu-app.yml, D298): `before`, then
+#            the .deb given laid over it, held as `after` holds it.
+# Usage: ppa/check.sh install|before|after <owner/ppa>, or over <owner/ppa> <the .deb>
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
-usage='usage: ppa/check.sh install|before|after <owner/ppa>'
+usage='usage: ppa/check.sh install|before|after <owner/ppa>, or over <owner/ppa> <the .deb>'
 phase=${1:?$usage}
 ppa=${2:?$usage}
 version=${KITOKEY_VERSION:?KITOKEY_VERSION names the version the PPA builds}
@@ -35,6 +37,12 @@ case $phase in
     inside bash /check-inside.sh install || status=$?
     podman rm -f "$name" >/dev/null
     exit $status ;;
+  over)
+    deb=$(realpath "${3:?$usage}")
+    bash "$0" before "$ppa"
+    # A PPA that holds none is said by `before`, which leaves no container: nothing was held then, so it fails here.
+    podman cp "$deb" kitokey-ppa-before:/tmp/kitokey.deb
+    exec bash "$0" after "$ppa" ;;
   before)
     added || { echo "  FAIL  the PPA added"; exit 1; }
     if [ -z "$(held)" ]; then
