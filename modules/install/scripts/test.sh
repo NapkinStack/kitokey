@@ -1116,6 +1116,43 @@ check("a request's tokens are counted at Qwen3's own count or up to 1.5 times it
 lasting = {name: len(lines) * fit["LASTS"] for name, lines in fit["MEETINGS"].items()}
 check("each meeting asked is under the 30 minutes from which its minutes are asked in two halves (#1805, #1437)",
       max(lasting.values()) < 30 * 60, lasting)
+# What the e2e judges installed (D80), played on a tree: Copr's package has one more link a program than the spec's files,
+# laid by rpm as its symbols are kept apart (D262), as 1.2.0's on Fedora 45 did. Only that package holds them, built whole
+# from the source, two hours on Copr: no pull request makes it, so its tree is played here.
+def judged(change=lambda at, links: None):
+    with tempfile.TemporaryDirectory() as made:
+        at = os.path.realpath(made)
+        programs = [f"{at}/usr/bin/{name}" for name in ("kitokey", "kitokey-llm")]
+        links = f"{at}/usr/lib/.build-id"
+        for path in (*programs, f"{at}/usr/bin/another"):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "w").close()
+        for number, path in enumerate(programs):
+            os.makedirs(f"{links}/1{number}")
+            os.symlink(f"../../../../usr/bin/{os.path.basename(path)}", f"{links}/1{number}/{'c' * 38}")
+        change(at, links)
+        listed = programs + [links] + sorted(os.path.join(folder, name) for folder, folders, names in os.walk(links) for name in folders + names)
+        done = subprocess.run(["bash", os.path.join(os.path.dirname(sys.argv[1]), "scripts", "judge-installed.sh"), f"printf '%s\\n' {shlex.join(listed)}", "true"],
+                              capture_output=True, text=True, env={**os.environ, "root": at, "expected": " ".join(programs), "optional": ""})
+        return done.returncode, done.stdout.replace(at, "")
+told = judged()
+check("installed from Copr, rpm's link to each program, by its build's number, is allowed", told == (0, ""), told)
+def linked(target):
+    return lambda at, links: (os.makedirs(f"{links}/ab"), os.symlink(target, f"{links}/ab/{'d' * 38}"))
+def plain(at, links):
+    os.makedirs(f"{links}/ab")
+    open(f"{links}/ab/{'d' * 38}", "w").close()
+def elsewhere(at, links):
+    os.symlink("../../../../usr/bin/kitokey", f"{links}/kitokey")
+for what, change, where in (
+        ("a second link to one program", linked("../../../../usr/bin/kitokey"), "/usr/lib/.build-id/ab/"),
+        ("a link to a program that is not ours", linked("../../../../usr/bin/another"), "/usr/lib/.build-id/ab/"),
+        ("a link to nothing", linked("../../../../usr/bin/absent"), "/usr/lib/.build-id/ab/"),
+        ("a file in a link's place", plain, "/usr/lib/.build-id/ab/"),
+        ("a link not named by a build's number", elsewhere, "/usr/lib/.build-id/kitokey"),
+        ("a folder with no link", lambda at, links: os.makedirs(f"{links}/ab"), "/usr/lib/.build-id/ab")):
+    told = judged(change)
+    check(f"{what} is still refused, and named", told[0] == 1 and where in told[1], told)
 print("test: passed" if not failed else "test: FAILED")
 sys.exit(failed)
 PY
