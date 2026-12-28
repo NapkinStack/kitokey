@@ -46,6 +46,10 @@ install -m644 "$artefacts/summary/THIRD-PARTY-NOTICES.html" "$app/Contents/Resou
 install -m644 "$artefacts/export/THIRD-PARTY-NOTICES.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-export.html"
 install -m644 "$artefacts/send/THIRD-PARTY-NOTICES.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-send.html"
 install -m644 "$artefacts/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-llm.txt"
+# What the App Store's privacy answers say (docs/store/mac-listing.md), where Apple reads it in a Mac's app. Apple asks the
+# reasons for its « required reasons APIs » on its other systems, not on macOS: none is given.
+# https://developer.apple.com/documentation/bundleresources/privacy-manifest-files (read 2026-12-28)
+install -m644 "$here/PrivacyInfo.xcprivacy" "$app/Contents/Resources/PrivacyInfo.xcprivacy"
 # Each program, then the bundle: its seal covers the Info.plist and the resources added above. Sandboxed for the
 # Mac App Store (D134): the helpers inherit the shell's sandbox, the shell holds the app's entitlements.
 for program in "$app"/Contents/MacOS/kitokey-*; do

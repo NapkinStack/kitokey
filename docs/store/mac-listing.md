@@ -122,7 +122,7 @@ Typed in App Store Connect, not in the package. Apple's pages were read on 2026-
 | Listing languages | English, French | The app's two languages |
 | Category | Productivity | The app's own `LSApplicationCategoryType` (`modules/install/mac/info.py`) |
 | Privacy policy | <https://kitokey.com/en/privacy/> (English), <https://kitokey.com/fr/privacy/> (French) | Required for a Mac app; the site's copy of `docs/privacy.md` (D114) |
-| Privacy answers | Data not collected. This version sends no error report | Apple's « collect » is sending data off the device so that « you and/or your third-party partners » can keep it; a partner is one « whose code you've added to your app » ([privacy details](https://developer.apple.com/app-store/app-privacy-details/)). We receive nothing, and a service the person chooses, with their own key, is no partner of ours: Apple's page does not name that case, this is our reading. To answer again before a version sends error reports (PDR-0014) |
+| Privacy answers | From 1.3.0, Kitokey sends a short technical report by default when something goes wrong. « Yes, we collect data from this app », then *Diagnostics*: Crash Data and Other Diagnostic Data. For both: App Functionality; Not linked to the user; Not used for tracking. Nothing else is ticked. A problem the person signals (« Report a problem ») leaves by the same way, even with the sending turned off, once they were shown what leaves: Other Diagnostic Data covers it | [Privacy details](https://developer.apple.com/app-store/app-privacy-details/), read 2026-12-28. Data kept after the request is « collected »; a report sent by default is not one the person « affirmatively chooses to provide […] each time », so it is declared. « Minimize app crashes » is App Functionality. Not linked: no account, no identifier of the person or the computer, no IP address kept ([PDR-0014](../pdr/0014-technical-error-reports-are-sent-by-default-until-the-person-turns-them-off.md)). A service the person chooses, with their own key, is no partner of ours: Apple's page does not name that case, this is our reading |
 | Support address | <https://github.com/NapkinStack/kitokey/blob/main/docs/support.md> | Required. The page gives `support@kitokey.com` |
 | Marketing address | <https://kitokey.com/en/> (English), <https://kitokey.com/fr/> (French) | Optional |
 | Age rating | « No » or « None » to every question | Required ([its topics](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions)): no web browsing, nothing published to other users, no messaging between them, no advertising, no gambling, no medical advice, no violent or sexual content. Apple works out the age |
@@ -190,3 +190,7 @@ Kitokey works on its own (4.2.3 (i)): its engines are inside the app. It never n
 Until a model is on the Mac, a meeting is still recorded, and the window says what waits.
 
 The microphone and the Mac's sound are recorded only during a recording the user starts; macOS asks for both.
+
+From 1.3.0, Kitokey sends a short technical report by default when something goes wrong: the version used, the kind of
+computer and the error met, never anything of a meeting. It goes through our server to Bugsink, in Europe, which
+deletes it after 60 days. It is turned off in Settings, « Privacy ».

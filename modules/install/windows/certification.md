@@ -13,6 +13,10 @@ first submission (D54; [PDR-0004](../../../docs/pdr/0004-windows-through-the-mic
 A recording starts only on the user's gesture, and by default Kitokey reminds them to tell the participants.
 Audio stays on the machine unless the user names a provider of their own.
 
+From 1.3.0, Kitokey sends a short technical report by default when something goes wrong: the version used, the kind of
+computer and the error met, never anything of a meeting. It goes through our server to Bugsink, in Europe, which
+deletes it after 60 days. It is turned off in Settings, « Privacy ».
+
 ## What removing it keeps
 
 ```mermaid
