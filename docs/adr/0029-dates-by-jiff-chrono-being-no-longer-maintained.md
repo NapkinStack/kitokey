@@ -165,17 +165,38 @@ What we do if it is not: read the exception again on that date, with the module 
 
 - About 0.3 MB for each of the five programs, 0.6 MB on Windows, before compression.
 - A country that changes its hour is followed on Windows by our next version, not by the system's update.
-- A wrong `TZ`, such as `Nowhere/Bad`, now gives UTC where chrono gave the system's zone. A person does not set it.
+- Where jiff does not find the zone, it writes UTC and gives no error: the instant stays right; the local hour, its offset and
+  « today » do not. The cases known are below.
 - A sixtieth second (`:60`) is read as `:59`.
 - Tried on Linux alone: Windows and macOS are read in jiff's documentation until CI plays them.
+
+**Where the local hour is lost or wrong** *(read or played on 2026-12-28 with jiff 1.1.1 and chrono 0.4.46)*:
+
+| System | Case | jiff | chrono | Known how |
+|---|---|---|---|---|
+| Windows | the zone is « Kamchatka Standard Time » or « Mid-Atlantic Standard Time » | UTC: its fixed table of names (`tz/system/windows/windows_zones.rs`) holds neither | the hour Windows gives | read, not played |
+| Windows | the person turned off the automatic change of hour (`DynamicDaylightTimeDisabled`) | summer time in summer, probably: only the zone's name is used (`tz/system/windows/mod.rs`) | asks Windows for its rules | read, not played |
+| Linux | `TZ=localtime`, `TZ=:localtime` | UTC | the system's hour | played |
+| Linux | `TZ=CET-1CEST`, a summer time without its rule | UTC; with its rule, right | the system's hour | played |
+| Linux | `TZ=posix/Asia/Kolkata` | UTC; `Asia/Kolkata` is right | +05:30 | played |
+| Linux | a wrong name, `TZ=Nowhere/Bad` | UTC | the system's hour | played |
+
+No report of the two Windows cases was found in jiff's issues on 2026-12-28. For `TZ`, one is open on what it accepts
+([#419](https://github.com/BurntSushi/jiff/issues/419)), and refusing a summer time without its rule is intended
+([#689](https://github.com/BurntSushi/jiff/issues/689)). `TZ=/etc/localtime` is read rightly. *(Assumption:
+few people set `TZ` for a desktop program.)*
 
 **Impacts on other modules or contracts:** none. `made`, `started` and `stopped` keep their form.
 
 **Context files this changes:** none.
 
-**Rule to automate:** cargo-deny's `bans` refuses chrono in every lock file, except under `icalendar`; set with the exception's
-change, in `install`. In each module, a test under `TZ=Asia/Kolkata` holds the offset, as `transcription` has today; it is
-Unix only, so Windows needs one that compares the offset with the system's.
+**Rule to automate:** cargo-deny's `bans` refuses chrono in every program, except under `icalendar` and `lopdf`, which `export`'s
+tests use; set with the exception's change, in `install`. Tried on 2026-12-28 with the version pinned there (0.22.3): with
+`icalendar` alone it refuses `export`; with both it passes. chrono 0.4.45 will stay written in the shell's lock file after step 3,
+under `serde_with`, which does not compile it: on a copy of the shell without its own chrono, the rule passes.
+
+In each module, a test under `TZ=Asia/Kolkata` holds the offset, as `transcription` has today; it is
+Unix only, so Windows needs one that compares the offset with the system's; neither sees the cases of the table above.
 
 ---
 
