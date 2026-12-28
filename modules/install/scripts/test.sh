@@ -1040,6 +1040,30 @@ for recipe in ("ppa/source.sh", "copr/srpm.sh"):
     check(f"{recipe}: what each module fetches is inside, and the crates of every lock file, a module's second program among them (D245)",
           'for fetch in "$top"/modules/*/scripts/fetch.sh' in said and "find modules -name Cargo.lock" in said
           and "modules/install/scripts/programs.py" in said, said[-1500:])
+# The shell's build compares the address of the error reports with the privacy policy (D265): it is in both source packages.
+for recipe in ("ppa/source.sh", "copr/srpm.sh"):
+    said = text(os.path.join(os.path.dirname(sys.argv[1]), recipe))
+    tree_taken = re.search(r'^git .* archive --format=tar "\$ref" (.*?) \$\(', said, re.M)
+    check(f"{recipe}: the privacy policy is inside, where the shell's build reads it (D265)",
+          tree_taken and "docs/privacy.md" in tree_taken[1].split(), tree_taken and tree_taken[0])
+# No trial sends a report (D265): Kitokey is started with KITOKEY_REPORTS naming no address. « none », as Windows drops an empty variable.
+def code(*path):
+    """A file of this module or a workflow, its comments left out."""
+    return re.sub(r"^\s*#.*$", "", text(os.path.join(*path)), flags=re.M)
+install, workflows = os.path.dirname(sys.argv[1]), os.path.dirname(workflow_path)
+begun = re.search(r"^start\(\).*?^}", code(install, "scripts", "as-user.sh"), re.M | re.S)
+check("Linux: Kitokey started as its user sends no report", begun and re.search(r"runuser -u meet -- env (\S+ )*KITOKEY_REPORTS=none ", begun[0]), begun and begun[0])
+for script, starts in (("trial.ps1", "Start-Process "), ("certify.ps1", "& $kit test")):
+    said = code(install, "windows", script)
+    before_it = said.split(starts, 1)[0]
+    check(f"windows/{script}: nor does the one started here, by this script or by Windows for the package",
+          starts in said and "$env:KITOKEY_REPORTS = 'none'" in before_it
+          and "[Environment]::SetEnvironmentVariable('KITOKEY_REPORTS', 'none', 'User')" in before_it
+          and "[Environment]::SetEnvironmentVariable('KITOKEY_REPORTS', $null, 'User')" in said.split("finally", 1)[-1], before_it[-400:])
+step = code(workflows, "windows-app.yml").split("- name: The zip's Kitokey, started and still running", 1)[-1]
+check("windows-app.yml: nor does the zip's", "$env:KITOKEY_REPORTS = 'none'" in step.split("Start-Process ", 1)[0], step[:300])
+opened = re.findall(r"^\s*open .*Kitokey\.app.*$", code(workflows, "macos-app.yml"), re.M)
+check("macos-app.yml: nor does the Mac's, each time it is opened", opened and all("--env KITOKEY_REPORTS=none" in one for one in opened), opened)
 # A pull request changing a file the PPA's recipe uses builds the package on it (#1880): each file of the repository
 # source.sh takes, the modules' sources apart, and the version, are among the paths ppa.yml watches.
 with open(os.path.join(os.path.dirname(workflow_path), "ppa.yml"), encoding="utf-8") as file:

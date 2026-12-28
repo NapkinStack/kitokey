@@ -21,10 +21,14 @@ $meaning = @{ -1 = 'invalid command line'; -2 = 'infrastructure error'; -3 = 'us
 $certificate = Import-Certificate -FilePath (Join-Path $Out 'Kitokey-this-run.cer') `
     -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople'
 try {
+    # The kit has Windows start the package: no trial sends a report (D265), as in trial.ps1.
+    $env:KITOKEY_REPORTS = 'none'
+    [Environment]::SetEnvironmentVariable('KITOKEY_REPORTS', 'none', 'User')
     & $kit reset | Out-Host
     & $kit test -appxpackagepath $package -reportoutputpath $report | Out-Host
     $code = $LASTEXITCODE
 } finally {
+    [Environment]::SetEnvironmentVariable('KITOKEY_REPORTS', $null, 'User')
     Remove-Item "Cert:\LocalMachine\TrustedPeople\$($certificate.Thumbprint)" -ErrorAction SilentlyContinue
 }
 if ($code -notin 0, 1 -and -not (Test-Path $report)) {
