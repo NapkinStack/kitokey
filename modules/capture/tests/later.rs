@@ -230,10 +230,12 @@ fn a_recording_starts_stops_and_is_kept_while_another_session_is_compressed() {
         assert!(ended && output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         folder.expect("no `started`")
     };
+    let open = nothing_open();
     keep::keep(&busy, &["local", "remote"], |_, _| {
         recorded.get_or_insert_with(record);
         true
     });
+    drop(open);
     let recorded = names(&recorded.unwrap());
     assert!(recorded.iter().any(|name| name.ends_with(".flac")), "{recorded:?}");
     assert!(!recorded.iter().any(|name| name.ends_with(".wav")), "{recorded:?}");
