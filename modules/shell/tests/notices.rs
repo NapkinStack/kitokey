@@ -187,3 +187,112 @@ fn the_notices_name_the_authors_and_no_blank_form() {
         "the notices hold a licence's blank form: a clarify in about.toml, then make the page again: {blank:?}"
     );
 }
+
+/// Each file the app offers to download, by its address in `registry/models.json`: what hears, what writes the
+/// minutes, what tells the voices apart. The online services are no file.
+fn downloaded() -> BTreeSet<String> {
+    fn addresses(value: &serde_json::Value, found: &mut BTreeSet<String>) {
+        match value {
+            serde_json::Value::Object(fields) => {
+                for (key, value) in fields {
+                    match value.as_str() {
+                        Some(address) if key == "address" => {
+                            found.insert(address.to_string());
+                        }
+                        _ => addresses(value, found),
+                    }
+                }
+            }
+            serde_json::Value::Array(values) => values.iter().for_each(|value| addresses(value, found)),
+            _ => {}
+        }
+    }
+    let registry: serde_json::Value = serde_json::from_str(include_str!("../registry/models.json")).unwrap();
+    let mut found = BTreeSet::new();
+    for list in ["whisper", "llm", "voices"] {
+        let before = found.len();
+        addresses(&registry[list], &mut found);
+        assert!(found.len() > before, "no file read in the list « {list} » of registry/models.json");
+    }
+    found
+}
+
+/// Our storage hands these files on (#2032): the page names each, at the address the registry holds, and no other.
+#[test]
+fn the_notices_name_every_model_the_app_downloads() {
+    let named: BTreeSet<String> = include_str!("../THIRD-PARTY-NOTICES.html")
+        .split("data-model=\"")
+        .skip(1)
+        .map(|rest| rest.split('"').next().unwrap().to_string())
+        .collect();
+    let downloaded = downloaded();
+    let missing: Vec<_> = downloaded.difference(&named).collect();
+    let stale: Vec<_> = named.difference(&downloaded).collect();
+    assert!(
+        missing.is_empty() && stale.is_empty(),
+        "the models of registry/models.json and the notices differ: read the file's licence at its source, write it \
+         into about.hbs, then make the page again. Not on the page: {missing:?}. No longer in the registry: {stale:?}"
+    );
+}
+
+/// Each model's entry says it in words: its name, who made it, and a link to its source.
+#[test]
+fn each_model_named_has_its_author_and_its_source() {
+    for entry in include_str!("../THIRD-PARTY-NOTICES.html").split("<li data-model=\"").skip(1) {
+        let (address, rest) = entry.split_once("\">").unwrap();
+        let words = rest.split("</li>").next().unwrap();
+        let (name, made) = words.split_once(", by ").unwrap_or_default();
+        let author = made.split(" — <a href=\"https://").next().unwrap();
+        assert!(
+            !name.trim().is_empty() && !author.trim().is_empty() && author.len() < made.len(),
+            "the notices' entry without its name, its author or its source: {address}: « {words} »"
+        );
+    }
+}
+
+/// The copyright lines a file under MIT owes, by the repository it is fetched from, as its authors' LICENSE gives them.
+const OWED: [(&str, &[&str]); 2] = [
+    (
+        "https://huggingface.co/ggerganov/whisper.cpp/",
+        &["Copyright (c) 2022 OpenAI", "Copyright (c) 2023-2026 The ggml authors"],
+    ),
+    (
+        "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/",
+        &["Copyright (c) 2022 CNRS"],
+    ),
+];
+
+/// The MIT licence asks that its copyright lines and its text go with the copies: each list of models under it is
+/// followed by them, before the next list. The others are under the Apache licence, whose text the page holds.
+#[test]
+fn each_model_under_mit_has_its_copyright_lines_and_its_text() {
+    let notices = include_str!("../THIRD-PARTY-NOTICES.html");
+    let models = notices.split("<h2>Not in the package").nth(1).unwrap();
+    let mut under_mit = 0;
+    for list in models.split("<h3>").skip(1).filter(|list| list.contains("data-model=")) {
+        let title = list.split("</h3>").next().unwrap();
+        if title.contains("Apache License 2.0") {
+            continue;
+        }
+        assert!(title.contains("MIT License"), "a list of models under neither licence: {title}");
+        under_mit += 1;
+        let text = list.split("<pre class=\"licence-text\">").nth(1).unwrap_or_default();
+        assert!(
+            text.contains("Permission is hereby granted"),
+            "« {title} » without the licence's text"
+        );
+        for address in list.split("data-model=\"").skip(1).map(|rest| rest.split('"').next().unwrap()) {
+            let (_, lines) = OWED
+                .iter()
+                .find(|(repository, _)| address.starts_with(repository))
+                .unwrap_or_else(|| panic!("{address}: read its LICENSE, and write the copyright lines it owes in OWED"));
+            for owed in *lines {
+                assert!(
+                    text.lines().any(|line| line == *owed),
+                    "« {title} » without « {owed} », owed for {address}"
+                );
+            }
+        }
+    }
+    assert!(under_mit > 0, "no list of models under MIT on the page");
+}

@@ -44,7 +44,8 @@ default. No bot joins your meeting, and no account is asked for.
 
 Your meetings stay on your Mac. Transcript and minutes are made there by default. If you prefer a
 service you trust, you choose it, with your own key, and you see where a meeting goes before anything
-is sent. A meeting you say confidential never leaves.
+is sent. A meeting you say confidential is never given to an
+online service, and nothing you send from it leaves before you confirm once more.
 
 You tell the other participants that you are recording: Kitokey shows them nothing, and reminds you to.
 
@@ -63,7 +64,7 @@ Features:
 - Actions listed by who, what and by when
 - Listen again from any line; correct a line of the transcript
 - Minutes copied in one click, to paste where you write
-- A confidential meeting stays on this Mac
+- A confidential meeting is transcribed and written up on this Mac alone
 
 **Keywords.** meeting minutes,meeting notes,transcription,call recorder,offline,summary,action items
 
@@ -83,7 +84,8 @@ n'est demandé.
 
 Vos réunions restent sur votre Mac. La transcription et le compte rendu s'y font par défaut. Si vous
 préférez un service en qui vous avez confiance, vous le choisissez, avec votre propre clé, et vous voyez
-où part une réunion avant tout envoi. Une réunion dite confidentielle ne part jamais.
+où part une réunion avant tout envoi. Une réunion dite confidentielle n'est jamais confiée
+à un service en ligne, et rien de ce que vous en envoyez ne part avant une confirmation de plus.
 
 C'est à vous de prévenir les autres participants que vous enregistrez : Kitokey ne leur montre rien, et
 vous le rappelle.
@@ -105,9 +107,62 @@ Fonctionnalités :
 - Actions rangées par qui, quoi et pour quand
 - Réécoutez depuis une ligne ; corrigez une ligne de la transcription
 - Compte rendu copié en un clic, à coller là où vous écrivez
-- Une réunion confidentielle reste sur ce Mac
+- Une réunion confidentielle est transcrite et rédigée sur ce Mac seulement
 
 **Keywords.** compte rendu,notes de réunion,transcription,enregistreur,hors ligne,résumé,actions
+
+## App Store Connect — the submission's other fields
+
+Typed in App Store Connect, not in the package. Apple's pages were read on 2026-12-27:
+[the app](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information), [the version](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information),
+[a purchase](https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/in-app-purchase-information).
+
+| Field | Value | Why, and its source |
+|---|---|---|
+| Listing languages | English, French | The app's two languages |
+| Category | Productivity | The app's own `LSApplicationCategoryType` (`modules/install/mac/info.py`) |
+| Privacy policy | <https://kitokey.com/en/privacy/> (English), <https://kitokey.com/fr/privacy/> (French) | Required for a Mac app; the site's copy of `docs/privacy.md` (D114) |
+| Privacy answers | Data not collected. This version sends no error report | Apple's « collect » is sending data off the device so that « you and/or your third-party partners » can keep it; a partner is one « whose code you've added to your app » ([privacy details](https://developer.apple.com/app-store/app-privacy-details/)). We receive nothing, and a service the person chooses, with their own key, is no partner of ours: Apple's page does not name that case, this is our reading. To answer again before a version sends error reports (PDR-0014) |
+| Support address | <https://github.com/NapkinStack/kitokey/blob/main/docs/support.md> | Required. The page gives `support@kitokey.com` |
+| Marketing address | <https://kitokey.com/en/> (English), <https://kitokey.com/fr/> (French) | Optional |
+| Age rating | « No » or « None » to every question | Required ([its topics](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions)): no web browsing, nothing published to other users, no messaging between them, no advertising, no gambling, no medical advice, no violent or sexual content. Apple works out the age |
+| Copyright | 2026 c12c | Required: the year and the owner; the same owner as in the [Microsoft Store](listing.md) |
+| Licence terms | Apple's standard licence agreement | As the Microsoft Store's standard terms, the decider's choice there |
+| Content rights | Owed by the decider, typed in App Store Connect › App Information | Proposed: yes, third-party content, with the rights to it; [each model and its licence](#the-models-and-their-licences). The answer is the seller's to give |
+| Purchase: the trial | `com.napkinstack.kitokey.trial14`, non-consumable, free | [PDR-0010](../pdr/0010-on-macos-a-14-day-trial-through-the-mac-app-store.md); the identifier is the app's (`modules/shell/mac/Store.swift`) and can never be changed |
+| Purchase: the unlock | `com.napkinstack.kitokey.unlock`, non-consumable, at the price below | The same. The first purchase goes in the same submission as a version ([Apple](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase)) |
+| Purchases' review picture | [`purchase-review-en.png`](purchase-review-en.png), 1440 × 900, uploaded for each of the two in App Store Connect › In-App Purchases | One picture of the page that offers the trial and the unlock, for both: « used for review only », at any size of the app's own screenshots ([a purchase's fields](https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/in-app-purchase-information), read 2026-12-28). Made on 2026-12-28 by the shell's e2e, scenario `store_sold`, its window put at this size for the run; its price is the test store's |
+| Price | 69 € once in the euro markets, 69 $ once in the dollar markets; the app itself is free | [PDR-0009](../pdr/0009-kitokey-sells-to-professionals-whose-client-calls-are-confidential.md); the unlock carries it |
+| Countries | Owed by the decider, typed in App Store Connect › Pricing and Availability | For the app and for each purchase |
+| Release date | Owed by the decider, typed in App Store Connect › the version's page | By hand, as soon as approved, or on a date |
+| Release notes | Not asked for a first version; from the second on, the version's own, in both languages | « Required for updates, not for the first version » |
+| App Review contact | Owed by the decider, typed in App Store Connect › the version's page | A name, an e-mail address and a telephone number: never written here |
+| Seller details | The trader status: done, said by the decider, 2026-12-28 | The trader's address, telephone and e-mail the Digital Services Act has Apple show in the EU |
+| Agreement, tax and bank | The Paid Apps Agreement: done, said by the decider, 2026-12-28 | Its status in App Store Connect was not read, nor the tax forms and the bank said apart. Without the Paid Apps Agreement the app can only be free, and no purchase loads, in TestFlight either |
+
+The purchases' words (a name of 2 to 30 characters, a description of 45 at most):
+
+| Purchase | Language | Name | Description |
+|---|---|---|---|
+| `com.napkinstack.kitokey.trial14` | English | 14-day Trial | Record all your meetings, free for 14 days. |
+| `com.napkinstack.kitokey.trial14` | Français | Essai de 14 jours | Enregistrez tout, gratuitement, 14 jours. |
+| `com.napkinstack.kitokey.unlock` | English | Kitokey, unlocked | Keep recording after the trial. Paid once. |
+| `com.napkinstack.kitokey.unlock` | Français | Kitokey débloqué | Enregistrez après l'essai. Un seul achat. |
+
+## The models and their licences
+
+What the app downloads after its installation, from Kitokey's own storage or huggingface.co. Each licence was read on 2026-12-28 in the
+repository the file comes from, but the last one's.
+
+| Model | Publisher | Licence | Read in |
+|---|---|---|---|
+| Whisper large-v3-turbo, Whisper small | OpenAI, converted by whisper.cpp | MIT | [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) |
+| Gemma 4 12B | Google | Apache-2.0 | [its card](https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf) |
+| Gemma 4 26B-A4B | Google | Apache-2.0 | [its card](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf) |
+| Qwen3 4B | Alibaba Cloud (Qwen) | Apache-2.0 | [its card](https://huggingface.co/Qwen/Qwen3-4B-GGUF) |
+| Qwen3 14B | Alibaba Cloud (Qwen) | Apache-2.0 | [its card](https://huggingface.co/Qwen/Qwen3-14B-GGUF) |
+| The voices: pyannote segmentation 3.0 | CNRS, converted by sherpa-onnx | MIT | [its licence file](https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/blob/main/LICENSE) |
+| The voices: 3D-Speaker CAM++ | Alibaba (3D-Speaker) | Apache-2.0 | The file's repository names none: [3D-Speaker's own](https://github.com/modelscope/3D-Speaker/blob/main/LICENSE), and [ADR-0023](../adr/0023-the-voices-told-apart-behind-one-interface-beside-transcription-s.md) |
 
 ## Notes for App Review
 
@@ -123,8 +178,9 @@ was started, no new recording starts and both are shown in the window; every mee
 Models downloaded after installation (2.4.5 (iv), 4.2.3 (ii)). Kitokey transcribes and writes minutes with
 machine-learning models run on the Mac. They are data files read by the code you review — the speech model
 (Whisper large-v3-turbo, 874 MB), the summary model (by the Mac's memory: Qwen3 4B, 2.5 GB; Gemma 4 12B, 7.0 GB; Gemma 4 26B-A4B, 14.4 GB; or, chosen by the user, Qwen3 14B, 9.0 GB) and the voices' model (34 MB) —, never
-code: nothing downloaded adds a feature or changes the app. At first start, the first screen says their total
-size and downloads them only when the user clicks « Download ». Skipped, nothing is downloaded: each model is
+code: nothing downloaded adds a feature or changes the app. At first start, once
+the trial's page is closed, the first setup screen says their total size and downloads them only when the user
+clicks « Download ». Skipped, nothing is downloaded: each model is
 then offered where it is needed, by a button with its size. They come from Kitokey's own storage, or from
 huggingface.co when it does not answer, and each file is checked against its signed SHA-256 before use. The
 user may instead choose an online service with their own key, and then the model it replaces — speech,
