@@ -13,8 +13,6 @@ kitokey-transcription = { path = "..", default-features = false }
 # SHERPA_ONNX_ARCHIVE_DIR (.cargo/config.toml), which build.rs checks against sherpa-onnx.sha256:
 # the exact version, since the sums are of its archives.
 sherpa-onnx = "=2.0.4"
-# As the transcription program writes its own: `made` (RFC 3339), the files, the log.
-chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 # The call's track sent to a service as FLAC, written by libFLAC as capture keeps it (ADR-0016); no Ogg.
 libflac-sys = { version = "0.3.4", default-features = false, features = ["build-flac"] }
 serde_json = "1.0.154"
