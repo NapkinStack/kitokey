@@ -48,6 +48,8 @@ fn made_now(zone: Option<&str>) -> String {
         "\n",
         r#"{"type": "segment", "speaker": "me", "start": 0.0, "end": 2.0, "text": "Le 3 juin."}"#,
         "\n",
+        r#"{"type": "complete", "duration": 2.0}"#,
+        "\n",
     );
     fs::write(folder.path().join("transcript.jsonl"), transcript).unwrap();
     let (address, _received) = provider("200 OK", answering(MINUTES, "stop"));
