@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sourced in the e2e's container, as root, Kitokey installed: what a user of it does — its first
 # start, a folder of their own for the meetings, one meeting there — and how a later start is read.
-# Used by removal.sh (D80), minutes-fit.sh (#1805) and copr/upgrade-inside.sh (D78). Needs:
+# Used by removal.sh (D80), minutes-fit.sh (#1805), copr/upgrade-inside.sh (D78) and ppa/check-inside.sh (D180). Needs:
 #   $tools  what drives the window, installed here     $driver  WebKitWebDriver's path
 failed=0
 check() { if eval "$2"; then echo "  ok    $1"; else echo "  FAIL  $1"; failed=1; fi; }
@@ -40,6 +40,26 @@ first_use() {
   runuser -u meet -- mkdir -p "$meeting"
   runuser -u meet -- sh -c "printf '%s\n' '{\"contract\": \"session-audio/v2\", \"started\": \"2026-11-04T10:00:00+01:00\", \"stopped\": \"2026-11-04T10:30:00+01:00\", \"tracks\": {\"local\": {\"device\": \"Mic\"}}}' > '$meeting/session.json'
   printf '# A meeting\n' > '$meeting/minutes.md'"
+}
+# What an upgrade must leave besides: a sound in that meeting, five seconds of a note as a microphone gives it
+# (session-audio/v2), and models downloaded before, 1.1.1's own for a computer of 16 GB among them: Qwen3-8B has
+# left the list since. Stand-ins: Kitokey knows a model by its file, and none is run here.
+keeps_more() {
+  runuser -u meet -- python3 - "$meeting/local.wav" "$home/.local/share/kitokey/models" <<'PY'
+import math, pathlib, sys, wave
+with wave.open(sys.argv[1], "wb") as sound:
+    sound.setnchannels(1); sound.setsampwidth(3); sound.setframerate(48000)
+    sound.writeframes(b"".join(int(2_000_000 * math.sin(at * math.tau * 440 / 48000)).to_bytes(3, "little", signed=True) for at in range(5 * 48000)))
+folder = pathlib.Path(sys.argv[2])
+folder.mkdir(parents=True, exist_ok=True)
+for name in ("ggml-large-v3-turbo-q8_0.bin", "Qwen3-8B-Q4_K_M.gguf", "model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"):
+    (folder / name).write_text("stand-in\n")
+PY
+}
+# The last start, read: that meeting played in its page, and no model left to download.
+plays_with_what_is_there() {
+  check "the meeting it left there plays, in its page" "python3 -c 'import json, sys; sys.exit(sys.argv[2] not in json.loads(sys.argv[1])[\"played\"])' \"\$again\" \"\$meeting\" || { tail -3 /tmp/start.log; false; }"
+  check "the models already there serve: nothing to download" "python3 -c 'import json, sys; left = json.loads(sys.argv[1])[\"to_download\"]; print(\"        to download:\", left, \"bytes\") if left else None; sys.exit(left != 0)' \"\$again\""
 }
 # Started again: the settings, the meeting and the welcome as the user left them.
 reads_again() {
