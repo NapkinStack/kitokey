@@ -12,6 +12,8 @@ bash "$here/scripts/store-says-test.sh"
 python3 "$here/scripts/symbols-test.py"
 # D259: every secret that signs, uploads or publishes is an environment's, read in the workflows.
 uv run --quiet --no-project --with pyyaml==6.0.3 python "$here/scripts/secrets-by-environment.py" "$here/../../.github/workflows"
+# #2064: when each system's package is built, one rule for the four.
+uv run --quiet --no-project --with pyyaml==6.0.3 python "$here/scripts/packages-started.py" "$here/../../.github/workflows"
 python3 - "$here/kitokey.spec" "$here/deb/build.sh" "$here/deb/control.in" "$here/mac" <<'PY'
 import gzip, json, os, plistlib, re, runpy, shlex, struct, subprocess, sys, tempfile, zipfile
 spec = open(sys.argv[1], encoding="utf-8").read()
@@ -1094,20 +1096,6 @@ step = code(workflows, "windows-app.yml").split("- name: The zip's Kitokey, star
 check("windows-app.yml: nor does the zip's", "$env:KITOKEY_REPORTS = 'none'" in step.split("Start-Process ", 1)[0], step[:300])
 opened = re.findall(r"^\s*open .*Kitokey\.app.*$", code(workflows, "macos-app.yml"), re.M)
 check("macos-app.yml: nor does the Mac's, each time it is opened", opened and all("--env KITOKEY_REPORTS=none" in one for one in opened), opened)
-# A pull request changing a file the PPA's recipe uses builds the package on it (#1880): each file of the repository
-# source.sh takes, the modules' sources apart, and the version, are among the paths ppa.yml watches.
-with open(os.path.join(os.path.dirname(workflow_path), "ppa.yml"), encoding="utf-8") as file:
-    ppa_yml = file.read()
-watched = re.findall(r'^      - "(.+)"$', ppa_yml.split("  pull_request:\n", 1)[1].split("\npermissions:", 1)[0], re.M)
-taken = [path for line in re.findall(r'^git .* archive --format=tar "\$ref" (.*?)(?: \$\(| \|)', text(os.path.join(ppa, "source.sh")), re.M) for path in line.split()]
-versions = re.findall(r"jq -r \.version (\S+\.json)", ppa_yml)
-unwatched = [path for path in taken + ["modules/install/MANIFEST.yaml"] + versions
-             if path not in watched and f"{path}/**" not in watched and not any(w.endswith("/**") and path.startswith(w[:-2]) for w in watched)]
-check("a pull request changing a file the PPA's recipe uses, or the version, builds the package (#1880)",
-      len(taken) >= 7 and versions and not unwatched, (taken, versions, unwatched))
-built = ["modules/*/MANIFEST.yaml", "modules/*/scripts/release.sh", "modules/**/scripts/fetch*.sh", "modules/**/Cargo.lock",
-         "modules/**/Cargo.toml", "modules/**/build.rs", ".github/workflows/ppa.yml"]
-check("so does one changing how a module inside is built, or this workflow (#1880)", set(built) <= set(watched), set(built) - set(watched))
 ppa_build = text(os.path.join(ppa, "build.sh"))
 drawn = re.search(r"^drawn=(\S+)$", ppa_build, re.M)
 check("the pull request's build is in a folder named as Launchpad draws it (#1880)",
