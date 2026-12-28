@@ -60,7 +60,8 @@ is played into each, and the program records them in both forms — stopped as a
 read while it writes, left silent, killed, and with the same sound in both sources to see that
 the tracks keep one clock. The second form's notes rest away from zero and carry two unequal
 channels in 24 bits, so that a track centred, mixed or cut shows; and one source stops and
-comes back. It runs nothing where PipeWire or `bwrap` is missing or where the system refuses
+comes back. There `pw-record` records both sources beside the program: a hole both hold at the same
+place came with the sound, from the player or PipeWire, and is said; one the track alone holds fails (#2020). It runs nothing where PipeWire or `bwrap` is missing or where the system refuses
 it a namespace, and stops at once, NOT RUN, if a device not its own shows in its graph, a sound
 card is held, or the graph does not answer; what it saw is in `.evidence/e2e.txt`, its logs in `$NSTACK_EVIDENCE/logs`
 (`.evidence/e2e/logs` when run alone), where nstack reads them after the run: a warning or an
