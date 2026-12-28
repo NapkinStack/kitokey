@@ -293,6 +293,8 @@ def marks_coloured(now: dt.datetime) -> None:
         glyphs = browser.execute_script("return document.querySelectorAll(arguments[0] + ' > svg').length", chip)
         check("a meeting pressed on its row's state while the makings are read again: opened, the state's triangle still one",
               [opened, glyphs] == [True, 1], [browser.execute_script("return location.hash"), glyphs])
+        # The address changes before the list is drawn: the shell is asked for the meetings in between.
+        wait_for(browser, lambda b: b.execute_script("return window.drawnStates.length > 0"))
         drawn_states = browser.execute_script("return window.drawnStates")
         check("the list drawn anew as the meeting opens: its row says its state at once, never without it until the shell answers (#1996)",
               bool(drawn_states) and set(drawn_states) == {1}, drawn_states)
