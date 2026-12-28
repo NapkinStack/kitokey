@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The Rust dependencies of every program, held to dependencies/deny.toml by cargo-deny (D285).
 
-  dependencies.py audit   every Cargo.lock under modules/: a known vulnerability, a version withdrawn or a licence
-                          not accepted is refused
+  dependencies.py audit   every Cargo.lock under modules/: a known vulnerability, a version withdrawn, a licence
+                          not accepted or a crate Kitokey left is refused
   dependencies.py test    the check itself: a case of each kind is refused, and for its own reason
 
 CARGO_DENY names a cargo-deny already there; else the pinned one is fetched, its sum checked. `--offline` reads the
@@ -48,7 +48,7 @@ def refused(program, manifest, offline, config=CONFIG):
     """What cargo-deny refuses in the lock file beside this manifest: (kind, crate, version, what it says)."""
     ran = subprocess.run(
         [program, "--format", "json", "--manifest-path", str(manifest), "--locked", *(["--offline"] if offline else []),
-         "--config", str(config), "check", "advisories", "licenses"], capture_output=True, text=True, timeout=600)
+         "--config", str(config), "check", "advisories", "bans", "licenses"], capture_output=True, text=True, timeout=600)
     found, ended = set(), False
     for line in ran.stderr.splitlines():
         try:
@@ -150,6 +150,8 @@ def test(program, offline):
         check("a version withdrawn is refused", got == {("yanked", "pin-project-lite")}, got)
         got = kinds("copyleft", "1.0.0", "GPL-3.0-only")
         check("a crate under a licence not accepted is refused", got == {("rejected", "copyleft")}, got)
+        got = kinds("trash", "5.4.2", "MIT")
+        check("a crate Kitokey left, its author having closed it, is refused", got == {("banned", "trash")}, got)
         unread = case(folder, "unread", "1.0.0", "MIT")
         unread.with_name("Cargo.lock").write_text("not a lock file")
         try:
