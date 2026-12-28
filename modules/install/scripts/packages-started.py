@@ -2,12 +2,15 @@
 changes, the workflows that start, the jobs that run in them and the environments whose secrets they may read."""
 import pathlib
 import re
+import subprocess
 import sys
 
 import yaml
 
 FLOWS = pathlib.Path(sys.argv[1])
-VERSION = "modules/shell/tauri.conf.json"
+# The file each recipe reads the version in.
+VERSION, = {file for name in ("copr.yml", "ppa.yml", "ubuntu-app.yml", "windows-app.yml")
+            for file in re.findall(r"jq -r \.version (\S+\.json)", (FLOWS / name).read_text(encoding="utf-8"))}
 # Each system's workflow, and the job that builds its package.
 PACKAGES = {"copr.yml": "built", "macos-app.yml": "app", "ppa.yml": "built", "ubuntu-app.yml": "app", "windows-app.yml": "app"}
 CALLER = "packages.yml"
@@ -93,8 +96,12 @@ every = set(PACKAGES)
 
 check("« * » stops at a slash, « ** » does not, « ! » refuses", [
     matches(["a/*"], "a/b/c"), matches(["a/**"], "a/b/c"), matches(["a/**", "!a/b/**"], "a/b/c")] == [False, True, False])
-ORDINARY = ["modules/shell/src/main.rs", "modules/summary/Cargo.lock", "modules/summary/MANIFEST.yaml",
-            "modules/capture/src/main.rs", "modules/transcription/scripts/release.sh", "docs/privacy.md"]
+# All the repository holds but install, the package workflows and the version: whatever an ordinary change touches.
+ORDINARY = [file for file in subprocess.run(["git", "ls-files"], cwd=FLOWS.resolve().parent.parent, capture_output=True,
+                                            text=True, check=True).stdout.splitlines()
+            if not file.startswith("modules/install/") and file != VERSION
+            and file not in [f".github/workflows/{name}" for name in PACKAGES]]
+check("the repository's files are read", len(ORDINARY) > 100, len(ORDINARY))
 got = ran(pull(), ORDINARY)
 check("an ordinary pull request builds no package", not got, got)
 for file in (VERSION, "modules/install/kitokey.spec", "modules/install/ppa/debian/rules"):
