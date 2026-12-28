@@ -235,10 +235,37 @@ fn the_notices_name_every_model_the_app_downloads() {
     );
 }
 
-/// The MIT licence asks that its copyright line and its text go with the copies: each list of models under it is
-/// followed by both, before the next list. The others are under the Apache licence, whose text the page holds.
+/// Each model's entry says it in words: its name, who made it, and a link to its source.
 #[test]
-fn each_model_under_mit_has_its_copyright_line_and_its_text() {
+fn each_model_named_has_its_author_and_its_source() {
+    for entry in include_str!("../THIRD-PARTY-NOTICES.html").split("<li data-model=\"").skip(1) {
+        let (address, rest) = entry.split_once("\">").unwrap();
+        let words = rest.split("</li>").next().unwrap();
+        let (name, made) = words.split_once(", by ").unwrap_or_default();
+        let author = made.split(" — <a href=\"https://").next().unwrap();
+        assert!(
+            !name.trim().is_empty() && !author.trim().is_empty() && author.len() < made.len(),
+            "the notices' entry without its name, its author or its source: {address}: « {words} »"
+        );
+    }
+}
+
+/// The copyright lines a file under MIT owes, by the repository it is fetched from, as its authors' LICENSE gives them.
+const OWED: [(&str, &[&str]); 2] = [
+    (
+        "https://huggingface.co/ggerganov/whisper.cpp/",
+        &["Copyright (c) 2022 OpenAI", "Copyright (c) 2023-2026 The ggml authors"],
+    ),
+    (
+        "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/",
+        &["Copyright (c) 2022 CNRS"],
+    ),
+];
+
+/// The MIT licence asks that its copyright lines and its text go with the copies: each list of models under it is
+/// followed by them, before the next list. The others are under the Apache licence, whose text the page holds.
+#[test]
+fn each_model_under_mit_has_its_copyright_lines_and_its_text() {
     let notices = include_str!("../THIRD-PARTY-NOTICES.html");
     let models = notices.split("<h2>Not in the package").nth(1).unwrap();
     let mut under_mit = 0;
@@ -251,9 +278,21 @@ fn each_model_under_mit_has_its_copyright_line_and_its_text() {
         under_mit += 1;
         let text = list.split("<pre class=\"licence-text\">").nth(1).unwrap_or_default();
         assert!(
-            text.lines().any(|line| line.starts_with("Copyright (c) 20")) && text.contains("Permission is hereby granted"),
-            "« {title} » without its copyright line or its text"
+            text.contains("Permission is hereby granted"),
+            "« {title} » without the licence's text"
         );
+        for address in list.split("data-model=\"").skip(1).map(|rest| rest.split('"').next().unwrap()) {
+            let (_, lines) = OWED
+                .iter()
+                .find(|(repository, _)| address.starts_with(repository))
+                .unwrap_or_else(|| panic!("{address}: read its LICENSE, and write the copyright lines it owes in OWED"));
+            for owed in *lines {
+                assert!(
+                    text.lines().any(|line| line == *owed),
+                    "« {title} » without « {owed} », owed for {address}"
+                );
+            }
+        }
     }
     assert!(under_mit > 0, "no list of models under MIT on the page");
 }
