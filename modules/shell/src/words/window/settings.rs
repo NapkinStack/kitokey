@@ -103,24 +103,15 @@ pub struct Window {
     /// (D43). When: a service hears whose host is not this computer. At most: no limit.
     /// Placeholders: {} the host.
     pub service_agree: &'static str,
-    /// Shows: Settings, « Modèles », the transcription's step, the button that saves the service.
-    /// When: a service hears. At most: one line. Placeholders: none.
-    pub service_save: &'static str,
-    /// Shows: Settings, « Modèles », the transcription's step, a button. When: a service is saved.
-    /// At most: one line. Placeholders: none.
-    pub service_test: &'static str,
-    /// Shows: Settings, « Modèles », the transcription's step, under « Tester ». When: the service
-    /// transcribed Kitokey's own sound. At most: no limit. Placeholders: none.
-    pub service_tested: &'static str,
-    /// Shows: Settings, « Modèles », the transcription's step, under « Enregistrer ». When: the
+    /// Shows: Settings, « Modèles », the transcription's step, under « Vérifier et enregistrer ». When: the
     /// agreement is not ticked. At most: no limit. Placeholders: {} the host.
     pub service_agree_first: &'static str,
-    /// Shows: Settings, « Modèles », the transcription's step, under « Enregistrer ». When: the
-    /// address typed is not an http(s) address. At most: no limit. Placeholders: none.
-    pub service_address_bad: &'static str,
-    /// Shows: Settings, « Modèles », the transcription's step, under « Enregistrer ». When: no
+    /// Shows: Settings, « Modèles », the transcription's step, under « Vérifier et enregistrer ». When: no
     /// model is named. At most: no limit. Placeholders: none.
     pub service_model_named: &'static str,
+    /// Shows: Settings, « Modèles », a service's form opened from a meeting's « Refaire… », over its button. When: its
+    /// models came with the key, one chosen that was not shown before. At most: no limit. Placeholders: none.
+    pub service_model_choose: &'static str,
     /// The model's name as people say it, and its size once installed.
     /// Shows: Settings, « Modèles », the transcription's step, a Whisper model of the list, after
     /// its name. When: the model is on this computer. At most: one line. Placeholders: {} its size.
@@ -405,18 +396,15 @@ pub struct Window {
     /// Shows: Settings, « Général », a button: the desktop's keyboard settings. When: the desktop
     /// has them. At most: one line. Placeholders: none.
     pub shortcut_open: &'static str,
-    /// Shows: Settings, « Modèles », the summary's step, beside « Tester » while it asks. When: the
-    /// model is a service's. At most: no limit. Placeholders: {} the host.
+    /// Shows: Settings, « Modèles », a service's form, over its button. When: the address
+    /// checked is elsewhere. At most: no limit. Placeholders: {} the host.
     pub test_sends: &'static str,
-    /// Shows: Settings, « Modèles », the summary's step, beside « Tester » while it asks. When: the
-    /// model is a server of this computer's (#1080): no address said. At most: no limit. Placeholders: none.
+    /// Shows: Settings, « Modèles », a service's form, over its button. When: the address
+    /// checked is this computer's (#1080): no address said. At most: no limit. Placeholders: none.
     pub test_sends_here: &'static str,
-    /// Shows: Settings, « Modèles », beside « Tester » or a key's test. When: while it asks. At
+    /// Shows: Settings, « Modèles », in a service's form. When: while it asks. At
     /// most: one line. Placeholders: none.
     pub testing: &'static str,
-    /// Shows: Settings, « Modèles », the summary's step, beside « Tester ». When: the model
-    /// answered. At most: one line. Placeholders: none.
-    pub test_answered: &'static str,
     /// Shows: Settings, « Après un enregistrement », that list's first choice. When: always. At
     /// most: one line. Placeholders: none.
     pub keep_always: &'static str,
@@ -425,7 +413,7 @@ pub struct Window {
     /// one line. Placeholders: {} a number of days.
     pub keep_days: &'static str,
     /// Who writes the minutes was saved, but the keyring did not keep the key: why.
-    /// Shows: Settings, « Modèles », under « Enregistrer ». When: the choice was saved, the keyring
+    /// Shows: Settings, « Modèles », in a service's form. When: the choice was saved, the keyring
     /// did not keep the key. At most: no limit. Placeholders: {} why.
     pub key_not_kept: &'static str,
     /// Shows: Settings, « Modèles », the summary's step, its label. When: always. At most: one
@@ -442,14 +430,8 @@ pub struct Window {
     /// transcription's and the summary's steps (D95). When: a service is chosen. At most: one line.
     /// Placeholders: none.
     pub service_name: &'static str,
-    /// The button that asks the service its models with the key typed: the key tested at once (D95).
-    /// Shows: Settings, « Modèles », the button beside a service's key: it asks the service its
-    /// models with that key (D95). When: a service is chosen. At most: one line. Placeholders:
-    /// none.
-    pub key_test: &'static str,
-    /// Shows: Settings, « Modèles », the button that saves a step's choice. When: always. At most:
-    /// one line. Placeholders: none.
-    pub save: &'static str,
+    /// The last choice of « Service »: a server of the person's own (D295).
+    pub service_own: &'static str,
     /// Shows: Settings, « Général », the row that opens the first run's assistant (D58) again: its
     /// name, then its line under it. When: always. At most: one line for the name, the line wraps.
     /// Placeholders: none.
@@ -526,12 +508,9 @@ pub fn window(language: Language) -> Window {
             service_model: "Model",
             service_key: "API key (if required)",
             service_agree: "I agree to send my meetings’ audio to {}",
-            service_save: "Save",
-            service_test: "Test",
-            service_tested: "It works: a test clip was transcribed with timestamps.",
             service_agree_first: "Not saved: first agree to send the audio to {}.",
-            service_address_bad: "Not saved: the address must start with https or http.",
             service_model_named: "Not saved: enter the name the service gives its engine.",
+            service_model_choose: "Choose from the list, then check again.",
             installed: "installed, {}",
             keep_other: "Other duration…",
             keep_not_days: "“{}” isn’t a valid number of days (1 to 36,500)",
@@ -648,10 +627,9 @@ pub fn window(language: Language) -> Window {
             shortcut_none: "No shortcut set",
             shortcut_where: "You can change it in your system’s keyboard settings.",
             shortcut_open: "Keyboard settings",
-            test_sends: "The test sends a short sentence to {}, nothing from your meetings.",
-            test_sends_here: "The test sends a short sentence to the engine on this computer, nothing from your meetings.",
+            test_sends: "The test sends a short sample to {}, nothing from your meetings.",
+            test_sends_here: "The test sends a short sample to the engine on this computer, nothing from your meetings.",
             testing: "Testing…",
-            test_answered: "It works: the model responds.",
             keep_audio: [
                 "Keep audio",
                 "After this, the audio goes to the trash; the transcript and summary stay.",
@@ -667,8 +645,7 @@ pub fn window(language: Language) -> Window {
             model_name: "Model",
             key_kept: "Key saved. Enter a new one to replace it",
             service_name: "Service",
-            key_test: "Check the key",
-            save: "Save",
+            service_own: "Your own server",
             welcome_again: [
                 "Run setup again",
                 "Goes back through the first-launch questions with your current choices. Nothing changes until the last step.",
@@ -729,12 +706,9 @@ pub fn window(language: Language) -> Window {
             service_model: "Modèle",
             service_key: "Clé d’API (si demandée)",
             service_agree: "J’accepte que le son de mes réunions soit envoyé à {}",
-            service_save: "Enregistrer",
-            service_test: "Tester",
-            service_tested: "Ça fonctionne\u{a0}: un extrait audio de test a été transcrit avec ses horodatages.",
             service_agree_first: "Non enregistré\u{a0}: cochez d’abord l’accord d’envoi du son à {}.",
-            service_address_bad: "Non enregistré\u{a0}: l’adresse doit commencer par https ou http.",
             service_model_named: "Non enregistré\u{a0}: indiquez le nom que le service donne à son moteur.",
+            service_model_choose: "Choisissez dans la liste, puis vérifiez à nouveau.",
             installed: "installé, {}",
             keep_other: "Autre durée…",
             keep_not_days: "«\u{a0}{}\u{a0}» n’est pas un nombre de jours valide (de 1 à 36 500)",
@@ -857,10 +831,9 @@ pub fn window(language: Language) -> Window {
             shortcut_none: "Aucun raccourci défini",
             shortcut_where: "Vous pouvez le modifier dans les réglages clavier du système.",
             shortcut_open: "Réglages du clavier",
-            test_sends: "Le test envoie une courte phrase à {}, rien de vos réunions.",
-            test_sends_here: "Le test envoie une courte phrase au moteur de cet ordinateur, rien de vos réunions.",
+            test_sends: "Le test envoie un court exemple à {}, rien de vos réunions.",
+            test_sends_here: "Le test envoie un court exemple au moteur de cet ordinateur, rien de vos réunions.",
             testing: "Test en cours…",
-            test_answered: "Ça fonctionne\u{a0}: le modèle répond.",
             keep_audio: [
                 "Conserver l’audio",
                 "Passé ce délai, l’audio va à la corbeille\u{202f}; la transcription et le compte rendu restent.",
@@ -876,8 +849,7 @@ pub fn window(language: Language) -> Window {
             model_name: "Modèle",
             key_kept: "Clé enregistrée. Saisissez-en une nouvelle pour la remplacer",
             service_name: "Service",
-            key_test: "Vérifier la clé",
-            save: "Enregistrer",
+            service_own: "Votre serveur",
             welcome_again: [
                 "Refaire la configuration",
                 "Reprend les questions du premier lancement, avec vos choix actuels. Rien ne change avant la dernière étape.",

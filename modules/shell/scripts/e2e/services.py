@@ -10,10 +10,9 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.expected_conditions import staleness_of
-from selenium.webdriver.support.select import Select
 from selenium.webdriver.support.wait import WebDriverWait
 from e2e.look import shot, shot_themed
-from e2e.page import TOAST_WATCH, advanced_unfolded, choose, free, press, tester_click, toast_said
+from e2e.page import TOAST_WATCH, advanced_unfolded, service_checked, choose, free, own_server, press, redrawn, tester_click, toast_said
 from e2e.report import check, lines_seen
 from e2e.standins import HEARING_CAUSES, TEST_CAUSES, WORK, transcribing
 from e2e.window import Window, session, wait_for
@@ -50,7 +49,7 @@ def service_named(now: dt.datetime) -> None:
     stand = f"http://127.0.0.1:{server.server_address[1]}/api/v1"
     window = Window(meetings, "fr_FR.UTF-8")
     window.env.update(KITOKEY_HEARING=stand)
-    said = "return document.getElementById('transcription-said')?.innerText || ''"
+    said = "return document.getElementById('transcription-service-said')?.innerText || ''"
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
         wait_for(browser, lambda b: b.find_elements(By.ID, "model"))
@@ -65,126 +64,127 @@ def service_named(now: dt.datetime) -> None:
         check("chosen, a service named and its key are asked", shown and browser.find_element(By.ID, "transcription-key").is_displayed())
         # An address of one's own, under « Avancé » (D95): one that is none, or a name that only
         # starts as this computer's: said, nothing saved.
-        press(browser, "transcription-advanced")
-        wait_for(browser, lambda b: b.find_element(By.ID, "transcription-provider").is_displayed(), 3)
-        browser.find_element(By.ID, "transcription-provider").send_keys("hears.example/v1")
-        browser.find_element(By.ID, "transcription-own-save").click()
-        bad = wait_for(browser, lambda b: "l’adresse doit commencer par https ou http" in b.execute_script(said), 5)
-        browser.find_element(By.ID, "transcription-provider").clear()
-        browser.find_element(By.ID, "transcription-provider").send_keys("https://localhost.hears.example/v1")
-        browser.find_element(By.ID, "transcription-model").send_keys("whisper-1")
-        browser.find_element(By.ID, "transcription-own-save").click()
-        elsewhere = wait_for(browser, lambda b: "cochez d’abord" in b.execute_script(said), 5)
+        own_server(browser, "transcription", "hears.example/v1", "whisper-1")
+        bad = "l’adresse doit commencer par https ou http" in service_checked(browser, "transcription")
+        own_server(browser, "transcription", "https://localhost.hears.example/v1", "whisper-1")
+        elsewhere = "cochez d’abord" in service_checked(browser, "transcription")
         check("an address that is none, or a host that only starts as this computer's, is said and not saved",
               bad and elsewhere and "transcription_provider" not in window.file.read_text(), browser.execute_script(said))
-        browser.find_element(By.ID, "transcription-provider").clear()
-        browser.find_element(By.ID, "transcription-model").clear()
-        # A host elsewhere, not agreed to: nothing saved, the agreement asked.
-        browser.find_element(By.ID, "transcription-provider").send_keys("https://hears.example/v1")
-        browser.find_element(By.ID, "transcription-model").send_keys("whisper-1")
-        agreement = browser.find_element(By.ID, "transcription-own-agreed").find_element(By.XPATH, "..").text
-        browser.find_element(By.ID, "transcription-own-save").click()
-        refused = wait_for(browser, lambda b: "cochez d’abord" in b.execute_script(said), 5)
-        check("a host elsewhere is not saved before the user agreed, the host named in the agreement",
-              refused and "hears.example" in agreement and "transcription_provider" not in window.file.read_text(), (agreement, browser.execute_script(said)))
-        # Agreed: saved, and who hears is that service.
-        browser.find_element(By.ID, "transcription-own-agreed").click()
+        # A host elsewhere, not agreed to: nothing sent nor saved, the agreement asked.
+        tried = lambda: (WORK / "hearing-args").read_text().strip() if (WORK / "hearing-args").exists() else ""
+        (WORK / "hearing-args").unlink(missing_ok=True)
+        own_server(browser, "transcription", "https://hears.example/v1", "whisper-1")
+        agreement = browser.find_element(By.ID, "transcription-agreed").find_element(By.XPATH, "..").text
+        refused = "cochez d’abord" in service_checked(browser, "transcription")
+        check("a host elsewhere is neither tried nor saved before the user agreed, the host named in the agreement",
+              refused and "hears.example" in agreement and tried() == "" and "transcription_provider" not in window.file.read_text(),
+              (agreement, browser.execute_script(said), tried()))
+        # Agreed: tried, saved, and who hears is that service.
+        browser.find_element(By.ID, "transcription-agreed").click()
         browser.execute_script(TOAST_WATCH)
-        browser.find_element(By.ID, "transcription-own-save").click()
+        answer = service_checked(browser, "transcription")
         saved = wait_for(browser, lambda b: 'engine = "service"' in window.file.read_text(), 5)
         check("agreed, the service is saved as who hears, its host kept as agreed",
               saved and 'transcription_agreed = "hears.example"' in window.file.read_text() and "whisper-1" in window.file.read_text(), window.file.read_text())
-        # A setting: it applies at once and says nothing — neither beside its « Enregistrer », where the refusal before
+        # A setting: it applies at once and says nothing — neither in its form, where the refusal before
         # it is gone, nor by the toast (#1487, #1472's rule).
         time.sleep(1)
         check("the service saved: nothing said in place, the refusal before it gone, nothing said by the toast (#1487)",
-              saved and browser.execute_script(said) == "" and toast_said(browser) == [], [browser.execute_script(said), toast_said(browser)])
-        browser.execute_script("document.getElementById('transcription-own-save').scrollIntoView({block: 'center'})")
+              saved and answer == browser.execute_script(said) == "" and toast_said(browser) == [], [answer, browser.execute_script(said), toast_said(browser)])
+        browser.execute_script("document.getElementById('transcription-check').scrollIntoView({block: 'center'})")
         shot(browser, "i1487-service-saved-light")
-        # Saved, the model no longer needed: Settings are drawn anew at the next reading of the makings,
-        # perhaps between finding the button and clicking it. Clicked in the page, as it is now.
-        browser.execute_script("document.getElementById('transcription-test').click()")
-        tested = wait_for(browser, lambda b: b.execute_script(said).startswith("Ça fonctionne\u00a0: un extrait audio de test a été transcrit"), 10)
-        check("Tester says in one sentence what the service answered: it hears, with each segment's times", tested, browser.execute_script(said))
+        check("« Vérifier et enregistrer » tried the service before it saved it: that address, that model",
+              tried() == "--test --provider https://hears.example/v1 --model whisper-1", tried())
         # The page drawn anew under a slow answer, as a model come or the window back do: nothing lost, no second ask.
-        browser.execute_script("const real = window.__TAURI__.core; window.answer = null; window.asked = 0; window.answered = 0; window.held = window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => { if (asked !== 'transcription_tested') return real.invoke(asked, ...rest); window.asked += 1; return new Promise((resolve) => { window.answer = () => real.invoke(asked, ...rest).then((told) => { resolve(told); setTimeout(() => { window.answered += 1; }); }); }); } }; window.restore = () => { window.__TAURI__.core = real; };")
-        browser.execute_script("window.__old = document.getElementById('transcription-said'); document.getElementById('transcription-test').click()")
-        wait_for(browser, lambda b: b.execute_script("return window.answer !== null"), 5)
-        browser.execute_script("refresh()")
-        drawn = wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && document.getElementById('transcription-said') !== null"), 5)
-        check("drawn anew while it asks: Tester stays disabled", drawn and browser.execute_script("const t = document.getElementById('transcription-test'); return t.disabled || t.getAttribute('aria-disabled') === 'true'"))
-        # Waiting, said by aria-disabled: the pointer over it « not-allowed », as over a disabled button (D170, criterion 2; the audit's V5).
-        cursor = browser.execute_script("const t = document.getElementById('transcription-test'); return [t.getAttribute('aria-disabled'), getComputedStyle(t).cursor]")
-        check("drawn anew while it asks: Tester, aria-disabled, shows the cursor not-allowed (D170, criterion 2)", cursor == ["true", "not-allowed"], cursor)
+        # The form takes the shell's `invoke` as it is drawn: drawn anew once it is replaced, and once it is given back.
+        held = ("const real = window.__TAURI__.core; window.answer = null; window.asked = 0; window.saves = 0;"
+                " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => {"
+                " if (asked === 'transcription_saved') window.saves += 1;"
+                " if (asked !== 'transcription_tried') return real.invoke(asked, ...rest);"
+                " window.asked += 1; return new Promise((resolve, reject) => { window.answer = () => real.invoke(asked, ...rest).then(resolve, reject); }); } };"
+                " window.restore = () => { window.__TAURI__.core = real; }")
+        asking = "return document.getElementById('transcription-check').getAttribute('aria-disabled') === 'true'"
+        press_now = "window.answer = null; document.getElementById('transcription-check').click()"
+        waits = lambda: wait_for(browser, lambda b: b.execute_script("return window.answer !== null"), 5)
+        browser.execute_script(held)
+        redrawn(browser, "transcription-check")
+        code = WORK / "test-code"
+        cause, sentence = HEARING_CAUSES[0]
+        code.write_text(cause)
+        try:
+            browser.execute_script(press_now)
+            waits()
+            drawn = redrawn(browser, "transcription-service-said")
+            check("drawn anew while it asks: « Vérifier et enregistrer » still waits", drawn and browser.execute_script(asking))
+            # Waiting, said by aria-disabled: the pointer over it « not-allowed », as over a disabled button (D170, criterion 2; the audit's V5).
+            cursor = browser.execute_script("const t = document.getElementById('transcription-check'); return [t.getAttribute('aria-disabled'), getComputedStyle(t).cursor]")
+            check("drawn anew while it asks: the button, aria-disabled, shows the cursor not-allowed (D170, criterion 2)", cursor == ["true", "not-allowed"], cursor)
+            browser.execute_script("document.getElementById('transcription-check').click()")
+            time.sleep(0.5)
+            check("pressed again while it asks: asked once, nothing saved, still waiting",
+                  browser.execute_script("return [window.asked, window.saves]") == [1, 0] and browser.execute_script(asking), browser.execute_script("return [window.asked, window.saves]"))
+            browser.execute_script("window.answer()")
+            kept = wait_for(browser, lambda b: b.execute_script(said) == sentence and not b.execute_script(asking), 10)
+            check("drawn anew while it asks: the answer is said on the page as it is", kept and browser.execute_script("return [window.asked, window.saves]") == [1, 0], browser.execute_script(said))
+            redrawn(browser, "transcription-service-said")
+            check("drawn anew after it answered: the answer stays", browser.execute_script(said) == sentence, browser.execute_script(said))
+            check("drawn anew after it answered: it can be asked again", not browser.execute_script(asking))
+        finally:
+            code.unlink(missing_ok=True)
+        # The refusal before it gone, and not said back when drawn anew (#1487).
+        browser.execute_script(press_now)
+        waits()
         browser.execute_script("window.answer()")
-        kept = wait_for(browser, lambda b: b.execute_script(said).startswith("Ça fonctionne\u00a0: un extrait audio de test a été transcrit"), 10)
-        check("drawn anew while it asks: the answer is said on the page as it is", kept and not browser.execute_script("const t = document.getElementById('transcription-test'); return t.disabled || t.getAttribute('aria-disabled') === 'true'") and browser.execute_script("return window.asked") == 1, browser.execute_script(said))
-        browser.execute_script("window.restore(); window.__old = document.getElementById('transcription-said'); refresh()")
-        wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && document.getElementById('transcription-said') !== null"), 5)
-        hears = "Ça fonctionne\u00a0: un extrait audio de test a été transcrit"
-        # Waiting, said by aria-disabled — never `disabled`, which lets the focus go (#886).
-        testing = "const t = document.getElementById('transcription-test'); return t.disabled || t.getAttribute('aria-disabled') === 'true'"
-        check("drawn anew after it answered: the answer stays", browser.execute_script(said).startswith(hears), browser.execute_script(said))
-        check("drawn anew after it answered: Tester can be asked again", not browser.execute_script(testing))
-        # Enregistrer while Tester asks: saved, nothing said (#1487), then the answer; the button given back. Each save
-        # counted as it reaches the shell: a save says nothing, so nothing else tells it done.
-        counted = ("const held = window.held; window.saves = 0; window.__TAURI__.core = { ...held, invoke: (asked, ...rest) =>"
-                   " { if (asked === 'transcription_saved') window.saves += 1; return held.invoke(asked, ...rest); } }")
-        browser.execute_script("window.answer = null; " + counted + "; document.getElementById('transcription-test').click()")
-        wait_for(browser, lambda b: b.execute_script("return window.answer !== null"), 5)
-        browser.execute_script("document.getElementById('transcription-own-save').click()")
-        saved_said = wait_for(browser, lambda b: b.execute_script("return window.saves") == 1, 5)
-        time.sleep(0.5)
-        check("Enregistrer while Tester asks: saved, nothing said (#1487), Tester still disabled",
-              saved_said and browser.execute_script(said) == "" and browser.execute_script(testing), browser.execute_script(said))
-        browser.execute_script("window.answer()")
-        check("then Tester's answer is said, and it can be asked again", wait_for(browser, lambda b: b.execute_script(said).startswith(hears) and not b.execute_script(testing), 10), browser.execute_script(said))
-        browser.execute_script("window.restore()")
-        # Saved again, Tester's answer before it no longer said — not of a save it did not test —, nor said back when
-        # drawn anew (#1487).
-        browser.execute_script("window.saves = 0; const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
-                               " { if (asked === 'transcription_saved') window.saves += 1; return real.invoke(asked, ...rest); } }; window.restore = () => { window.__TAURI__.core = real; };"
-                               " document.getElementById('transcription-own-save').click()")
-        wait_for(browser, lambda b: b.execute_script("return window.saves") == 1, 5)
-        time.sleep(0.5)
-        browser.execute_script("window.restore(); window.__old = document.getElementById('transcription-said'); refresh()")
-        wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && document.getElementById('transcription-said') !== null"), 5)
-        check("saved again: nothing said, nor when drawn anew (#1487)", browser.execute_script(said) == "", browser.execute_script(said))
-        # Another address saved while Tester asks about the first: its answer is not said of the second.
-        address_to = "const a = document.getElementById('transcription-provider'); a.value = arguments[0]; a.dispatchEvent(new Event('input')); document.getElementById('transcription-own-agreed').click(); document.getElementById('transcription-own-save').click()"
-        browser.execute_script("window.answer = null; window.__TAURI__.core = window.held; document.getElementById('transcription-test').click()")
-        wait_for(browser, lambda b: b.execute_script("return window.answer !== null"), 5)
-        browser.execute_script(address_to, "https://other.example/v1")
-        moved = wait_for(browser, lambda b: 'transcription_agreed = "other.example"' in window.file.read_text(), 5)
-        browser.execute_script("window.answer()")
-        back = wait_for(browser, lambda b: not b.execute_script(testing), 10)
-        check("another service saved while Tester asks: the answer is not said, the button given back",
-              moved and back and browser.execute_script(said) == "", browser.execute_script(said))
-        browser.execute_script("window.restore()")
-        browser.execute_script(address_to, "https://hears.example/v1")
-        wait_for(browser, lambda b: 'transcription_agreed = "hears.example"' in window.file.read_text(), 5)
-        # Another model saved while Tester asks about the first: the same.
-        model_to = "const m = document.getElementById('transcription-model'); m.value = arguments[0]; m.dispatchEvent(new Event('input')); document.getElementById('transcription-own-save').click()"
-        browser.execute_script("window.answer = null; window.__TAURI__.core = window.held; document.getElementById('transcription-test').click()")
-        wait_for(browser, lambda b: b.execute_script("return window.answer !== null"), 5)
-        browser.execute_script(model_to, "whisper-2")
-        moved = wait_for(browser, lambda b: 'transcription_model = "whisper-2"' in window.file.read_text(), 5)
-        browser.execute_script("window.answer()")
-        back = wait_for(browser, lambda b: not b.execute_script(testing), 10)
-        check("another model saved while Tester asks: the answer is not said, the button given back",
-              moved and back and not browser.execute_script(said).startswith(hears), browser.execute_script(said))
-        browser.execute_script("window.restore()")
-        # Its end awaited in the page, not its file's writing: ended later, it would clear what Tester said meanwhile (#1487).
-        browser.execute_script("const real = window.__TAURI__.core; window.saves = 0; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
-                               " asked === 'transcription_saved' ? real.invoke(asked, ...rest).finally(() => { window.saves += 1; }) : real.invoke(asked, ...rest) };"
-                               " window.restore = () => { window.__TAURI__.core = real; }; " + model_to, "whisper-1")
         saved = wait_for(browser, lambda b: b.execute_script("return window.saves") == 1, 5)
+        time.sleep(0.5)
+        redrawn(browser, "transcription-service-said")
+        check("tried again and saved: nothing said, nor when drawn anew (#1487)", saved and browser.execute_script(said) == "", browser.execute_script(said))
+        # Another address typed while the first is asked: its answer is neither said nor saved, whatever it is.
+        address_to = "const a = document.getElementById('transcription-provider'); a.value = arguments[0]; a.dispatchEvent(new Event('input', {bubbles: true}))"
+        before = window.file.read_text()
+        browser.execute_script(press_now)
+        waits()
+        browser.execute_script(address_to, "https://other.example/v1")
+        back = wait_for(browser, lambda b: not b.execute_script(asking), 5)
+        browser.execute_script("window.answer()")
+        time.sleep(1)
+        check("another address typed while the first is asked: the answer is neither said nor saved, the button given back",
+              back and browser.execute_script(said) == "" and browser.execute_script("return window.saves") == 1 and window.file.read_text() == before,
+              [browser.execute_script(said), window.file.read_text()])
+        # That address checked in its turn: its own agreement asked, then kept as the one agreed to; and back.
         browser.execute_script("window.restore()")
-        # What was saved cannot be read to bind the answer: said, the button given back.
-        browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'settings_shown' ? Promise.reject('REFUS') : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; }; document.getElementById('transcription-test').click()")
-        told = wait_for(browser, lambda b: b.execute_script(said) == "REFUS" and not b.execute_script(testing), 5)
+        redrawn(browser, "transcription-check")
+        moved = []
+        for host in ("other.example", "hears.example"):
+            own_server(browser, "transcription", f"https://{host}/v1", "whisper-1")
+            asked = "cochez d’abord" in service_checked(browser, "transcription")
+            browser.find_element(By.ID, "transcription-agreed").click()
+            service_checked(browser, "transcription")
+            moved.append([asked, wait_for(browser, lambda b, host=host: f'transcription_agreed = "{host}"' in window.file.read_text(), 5)])
+        check("another host, and the first one back: each asks its own agreement, kept once given", moved == [[True, True], [True, True]], moved)
+        # Another model typed while the first is asked: the same.
+        browser.execute_script(held)
+        redrawn(browser, "transcription-check")
+        before = window.file.read_text()
+        browser.execute_script(press_now)
+        waits()
+        browser.execute_script(address_to.replace("transcription-provider", "transcription-model"), "whisper-2")
+        back = wait_for(browser, lambda b: not b.execute_script(asking), 5)
+        browser.execute_script("window.answer()")
+        time.sleep(1)
+        check("another model typed while the first is asked: the answer is neither said nor saved, the button given back",
+              back and browser.execute_script(said) == "" and browser.execute_script("return window.saves") == 0 and window.file.read_text() == before,
+              [browser.execute_script(said), window.file.read_text()])
         browser.execute_script("window.restore()")
-        check("what was saved not read: said, the button given back", saved and told, browser.execute_script(said))
+        # Tried, then not written: said, the button given back.
+        browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'transcription_saved' ? Promise.reject('REFUS') : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; }")
+        redrawn(browser, "transcription-check")
+        told = service_checked(browser, "transcription")
+        browser.execute_script("window.restore()")
+        check("tried, then not saved: said, the button given back, the file as it was",
+              told == "Non enregistré\u00a0: REFUS" and not browser.execute_script(asking) and window.file.read_text() == before, told)
+        own_server(browser, "transcription", "https://hears.example/v1", "whisper-1")
+        redrawn(browser, "transcription-check")
         # Who heard a meeting, said where it is read: the service's host, never « sur cet ordinateur ».
         browser.execute_script("location.hash = '#/meeting/heard'")
         makers = lambda b: lines_seen(b, "#meeting .maker")
@@ -196,66 +196,72 @@ def service_named(now: dt.datetime) -> None:
         told = wait_for(browser, lambda b: b.execute_script(leaves) == "Le son et le contexte de la réunion partent.", 5)
         check("Settings say on its card that a transcription service receives the meeting's sound and context", told, browser.execute_script(leaves))
         check("another address and back: the last answer is gone", browser.execute_script(said) == "", browser.execute_script(said))
-        # Offered by name, as the minutes' services are (D63).
+        # Offered by name, as the minutes' services are (D63), the address of one's own in use beside them.
         offered = lambda b, id_: b.execute_script("return [...document.querySelectorAll(arguments[0])].map(o => [o.value, o.textContent])", f"#{id_} option")
-        names = [said_ for _, said_ in offered(browser, "transcription-service")]
+        names = [said_ for value, said_ in offered(browser, "transcription-service") if value != "own"]
         check("the service that hears is offered by name, as the minutes' are: OpenRouter and Mistral, never OpenAI (#1802, D251)", names == ["OpenRouter", "Mistral"], names)
         # The service chosen shows its mark beside the list (#1238): OpenRouter's glyph as given — Ink on light.
+        choose(browser, "transcription-service", "0")
         mark = browser.execute_script("return document.getElementById('transcription-service')?.parentElement.querySelector('.service-mark img')?.getAttribute('src') ?? null")
         check("the service chosen shows its mark beside its list: OpenRouter's glyph (#1238)", mark == "brands/openrouter-glyph-ink.svg", mark)
-        listed.clear()
-        press(browser, "transcription-advanced")
         wait_for(browser, lambda b: not b.find_element(By.ID, "transcription-provider").is_displayed(), 3)
+        # « Avancé » unfolded, then folded by the user.
+        press(browser, "transcription-advanced")
+        press(browser, "transcription-advanced")
         browser.find_element(By.ID, "transcription-key").send_keys("sk-stand-in-not-a-key")
-        press(browser, "transcription-key-test")
+        # Drawn anew before it is checked — another control saved, say —: the key typed is still there (#948).
+        redrawn(browser, "transcription-key")
+        typed = browser.execute_script("return document.getElementById('transcription-key').value")
+        check("drawn anew before « Vérifier et enregistrer »: the key typed still in its field", typed == "sk-stand-in-not-a-key", len(typed))
+        listed.clear()
+        (WORK / "hearing-key").unlink(missing_ok=True)
+        answer = service_checked(browser, "transcription")
         models = wait_for(browser, lambda b: [s for _, s in offered(b, "transcription-models")] == ["Whisper Large V3 Turbo", "Scribe"], 5)
         check("OpenRouter chosen, its key taken: its transcription models listed from it, by name, its address filled and not asked",
-              models and listed == ["/api/v1/key", "/api/v1/audio/transcriptions/models"] and not browser.find_element(By.ID, "transcription-provider").is_displayed(),
+              # Saved, its public list is read once more: is the model kept still offered (D251)?
+              models and listed[:2] == ["/api/v1/key", "/api/v1/audio/transcriptions/models"] and set(listed[2:]) <= {"/api/v1/audio/transcriptions/models"} and not browser.find_element(By.ID, "transcription-provider").is_displayed(),
               (offered(browser, "transcription-models"), listed))
-        Select(browser.find_element(By.ID, "transcription-models")).select_by_value("vendor/scribe")
-        # Drawn anew before « Enregistrer » — another control saved, say —: the model chosen stays chosen (#948).
-        browser.execute_script("window.__old = document.getElementById('transcription-models'); refresh()")
-        wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById('transcription-models')"), 5)
-        check("drawn anew before « Enregistrer »: the transcription model chosen in the service's list still chosen (#948)",
+        text = window.file.read_text()
+        check("its key typed and checked, no model chosen: the first of its list tried with that key, then saved",
+              answer == "" and f'transcription_provider = "{stand}"' in text and 'transcription_model = "openai/whisper-large-v3-turbo"' in text
+              and (WORK / "hearing-key").exists() and (WORK / "hearing-key").read_text() == "sk-stand-in-not-a-key", [answer, text])
+        choose(browser, "transcription-models", "vendor/scribe")
+        # Drawn anew before « Vérifier et enregistrer »: the model chosen stays chosen (#948).
+        redrawn(browser, "transcription-models")
+        check("drawn anew before « Vérifier et enregistrer »: the transcription model chosen in the service's list still chosen (#948)",
               browser.execute_script("return document.getElementById('transcription-models').value") == "vendor/scribe",
               browser.execute_script("return document.getElementById('transcription-models').value"))
-        # « Avancé », folded by the user above, stays folded: the service's « Enregistrer » still there to save it (#948).
-        folded = browser.execute_script("const t = document.getElementById('transcription-advanced'), s = document.getElementById('transcription-save');"
+        # « Avancé », folded by the user above, stays folded: the button still there to save the service (#948).
+        folded = browser.execute_script("const t = document.getElementById('transcription-advanced'), s = document.getElementById('transcription-check');"
                                         " return [t.getAttribute('aria-expanded'), !!s && s.getClientRects().length > 0]")
-        check("drawn anew before « Enregistrer »: « Avancé » left folded as the user folded it, the service's « Enregistrer » offered (#948)",
+        check("drawn anew before « Vérifier et enregistrer »: « Avancé » left folded as the user folded it, the button offered (#948)",
               folded == ["false", True], folded)
-        # The key typed, not yet saved, still there to be saved with it (#948).
-        typed = browser.execute_script("return document.getElementById('transcription-key').value")
-        check("drawn anew before « Enregistrer »: the key typed still in its field", typed == "sk-stand-in-not-a-key", len(typed))
         # The stand-in is on this computer: no agreement asked, and it saves without one (#859); a host
-        # elsewhere is agreed to above, under « Avancé ».
+        # elsewhere is agreed to above, at one's own server.
         asked = browser.execute_script("const a = document.getElementById('transcription-agreed'); return !!a && a.getClientRects().length > 0")
         check("OpenRouter's stand-in on this computer: no agreement asked to send the sound (#859)", not asked, asked)
-        press(browser, "transcription-save")
+        (WORK / "hearing-key").unlink(missing_ok=True)
+        answer = service_checked(browser, "transcription")
         # A forge's machine held every program for seconds here, the save written 6.5 s after the press (#1931).
-        saved = wait_for(browser, lambda b: f'transcription_provider = "{stand}"' in window.file.read_text(), 20)
+        saved = wait_for(browser, lambda b: 'transcription_model = "vendor/scribe"' in window.file.read_text(), 20)
         text = window.file.read_text()
         check("saved: OpenRouter's address, the model chosen in its list, the key never in the settings",
-              saved and 'transcription_model = "vendor/scribe"' in text and "sk-stand-in" not in text, text)
-        (WORK / "hearing-key").unlink(missing_ok=True)
-        press(browser, "transcription-test")
-        tested = wait_for(browser, lambda b: b.execute_script(said).startswith("Ça fonctionne\u00a0: un extrait audio de test a été transcrit"), 10)
-        check("Tester, on the service chosen from the list, says it hears with each segment's times — the key the keyring kept given to it",
-              tested and (WORK / "hearing-key").exists() and (WORK / "hearing-key").read_text() == "sk-stand-in-not-a-key", browser.execute_script(said))
+              saved and f'transcription_provider = "{stand}"' in text and "sk-stand-in" not in text, text)
+        check("no key typed, the service chosen from the list tried again: the key the keyring kept given to it",
+              answer == "" and (WORK / "hearing-key").exists() and (WORK / "hearing-key").read_text() == "sk-stand-in-not-a-key", answer)
         # Each cause its own sentence (D72); the raw text never, outside developer mode.
-        code = WORK / "test-code"
         try:
             for cause, sentence in TEST_CAUSES + HEARING_CAUSES:
-                free(browser, "transcription-test", f"a service, {cause}")
+                free(browser, "transcription-check", f"a service, {cause}")
                 code.write_text(cause)
-                tester_click(browser, "transcription-test", f"a service, {cause}")
+                tester_click(browser, "transcription-check", f"a service, {cause}")
                 held = wait_for(browser, lambda b: b.execute_script(said) == sentence, 10)
                 check(f"Tester of a service, {cause}: its own sentence, what to do, no raw text", held, browser.execute_script(said))
                 # A second test in flight once the sentence is read: the next case waits for it (#799).
-                tester_click(browser, "transcription-test", f"a service, {cause} again")
-            free(browser, "transcription-test", "a service, a code unknown")
+                tester_click(browser, "transcription-check", f"a service, {cause} again")
+            free(browser, "transcription-check", "a service, a code unknown")
             code.write_text("provider.of_a_later_version")
-            tester_click(browser, "transcription-test", "a service, a code unknown")
+            tester_click(browser, "transcription-check", "a service, a code unknown")
             unknown = wait_for(browser, lambda b: b.execute_script(said).startswith("Le modèle ne répond pas"), 10)
             check("a code unknown is read as no code: today's sentence", unknown and "vérifiez l’adresse, le nom du modèle et la clé" in browser.execute_script(said), browser.execute_script(said))
         finally:
@@ -285,28 +291,27 @@ def service_named(now: dt.datetime) -> None:
                         and b.find_element(By.ID, "transcription-models").get_attribute("value") == "vendor/scribe", 5)
         check("drawn again: OpenRouter chosen, its model in its list", kept)
         # A model the service does not list — a new release, an id of its own —: typed by hand under
-        # « Avancé », the address left empty, saved with the service chosen above, and read again.
+        # « Avancé », saved with the service chosen above, and read again.
         press(browser, "transcription-advanced")
         wait_for(browser, lambda b: b.find_element(By.ID, "transcription-model").is_displayed(), 3)
-        # One save per setting (#860), as macOS's and GNOME's settings have it: « Avancé » unfolded shows one
-        # « Enregistrer » and one agreement at most, and that one saves what the page shows — the address
-        # left empty, the model typed or else the one chosen in the list.
-        shown_of = ("return arguments[0].filter((id) => { const e = document.getElementById(id); return !!e && e.getClientRects().length > 0; })")
-        saves, agreements = ["transcription-save", "transcription-own-save"], ["transcription-agreed", "transcription-own-agreed"]
-        one = browser.execute_script(shown_of, saves)
-        check("« Avancé » unfolded: one « Enregistrer » shown, one agreement at most (#860)",
-              len(one) == 1 and len(browser.execute_script(shown_of, agreements)) <= 1, [one, browser.execute_script(shown_of, agreements)])
-        if one:
-            press(browser, one[0])
-        kept = wait_for(browser, lambda b: 'transcription_model = "vendor/scribe"' in window.file.read_text(), 5)
-        check("nothing typed under « Avancé »: that « Enregistrer » saves the service chosen above, the model chosen in its list (#860)",
-              kept and 'transcription_model = "vendor/scribe"' in window.file.read_text() and f'transcription_provider = "{stand}"' in window.file.read_text(),
-              (browser.execute_script(said), window.file.read_text()))
-        check("« Avancé », its address left empty: the service chosen above shown standing in",
-              browser.find_element(By.ID, "transcription-provider").get_attribute("placeholder") == stand,
-              browser.find_element(By.ID, "transcription-provider").get_attribute("placeholder"))
+        # One button (#860), as macOS's and GNOME's settings have it: « Avancé » unfolded shows one « Vérifier et
+        # enregistrer » and one agreement at most, and it saves what the page shows — the service chosen, the model
+        # typed or else the one chosen in the list.
+        shown_of = "return [...document.querySelectorAll(arguments[0])].filter((e) => e.getClientRects().length > 0).map((e) => e.id)"
+        one = browser.execute_script(shown_of, "#transcription-away .actions button")
+        agreements = browser.execute_script(shown_of, "#transcription-away input[type=checkbox]")
+        check("« Avancé » unfolded: one button saves, beside « Annuler », one agreement at most (#860)",
+              one == ["transcription-cancel", "transcription-check"] and len(agreements) <= 1, [one, agreements])
+        (WORK / "hearing-args").unlink(missing_ok=True)
+        answer = service_checked(browser, "transcription")
+        check("nothing typed under « Avancé »: the service chosen above tried and saved, the model chosen in its list (#860)",
+              answer == "" and tried() == f"--test --provider {stand} --model vendor/scribe"
+              and 'transcription_model = "vendor/scribe"' in window.file.read_text() and f'transcription_provider = "{stand}"' in window.file.read_text(),
+              (answer, tried(), window.file.read_text()))
+        asked = [browser.find_element(By.ID, f"transcription-{field}").is_displayed() for field in ("provider", "model")]
+        check("« Avancé » unfolded: a model named by hand, no address asked (D295)", asked == [False, True], asked)
         browser.find_element(By.ID, "transcription-model").send_keys("vendor/new-scribe")
-        press(browser, "transcription-own-save")
+        service_checked(browser, "transcription")
         typed = wait_for(browser, lambda b: 'transcription_model = "vendor/new-scribe"' in window.file.read_text(), 5)
         text = window.file.read_text()
         check("a model typed by hand for the service chosen: saved with its address", typed and f'transcription_provider = "{stand}"' in text, text)
@@ -315,17 +320,17 @@ def service_named(now: dt.datetime) -> None:
         browser.execute_script("location.hash = '#/settings/listening'")
         reread = wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-online") and b.find_element(By.ID, "transcription-online").is_selected()
                           and b.find_element(By.ID, "transcription-service").get_attribute("value") == "0"
-                          and [s for _, s in offered(b, "transcription-models")] == ["New Scribe"], 5)
+                          and b.execute_script("return document.getElementById('transcription-models').selectedOptions[0]?.textContent") == "New Scribe", 5)
         check("read again: that service, the model typed said as people say it", reread, offered(browser, "transcription-models"))
         # In developer mode, the sentence and the program's last line, its name off.
         code.write_text(TEST_CAUSES[-1][0])
         try:
-            before = browser.find_element(By.ID, "transcription-said")
+            before = browser.find_element(By.ID, "transcription-service-said")
             advanced_unfolded(browser)
             press(browser, "developer")
             WebDriverWait(browser, 5).until(staleness_of(before))
-            free(browser, "transcription-test", "a service in developer mode")
-            tester_click(browser, "transcription-test", "a service in developer mode")
+            free(browser, "transcription-check", "a service in developer mode")
+            tester_click(browser, "transcription-check", "a service in developer mode")
             raw = wait_for(browser, lambda b: "raw words of the service" in b.execute_script(said), 10)
             told = browser.execute_script(said)
             check("Tester of a service in developer mode: the cause, then the raw line alone",
@@ -777,19 +782,35 @@ def key_kept_to_its_host(now: dt.datetime) -> None:
     meetings.mkdir(exist_ok=True)
     window = Window(meetings, "fr_FR.UTF-8")
     window.env.update(KITOKEY_ONLINE=a, KITOKEY_HEARING=a)
-    # Each key the page hands the shell, by the command that takes it: compared in the page, never printed.
+    # Each key the page hands the shell, by the command that takes it and the address it is for: compared in the page, never printed.
     spied = ("const real = window.__TAURI__.core; window.keysSent = [];"
              " window.__TAURI__.core = { ...real, invoke: (cmd, args, ...rest) => {"
-             " if (['minutes_models', 'minutes_saved', 'transcription_models', 'transcription_saved'].includes(cmd)) window.keysSent.push([cmd, args?.key ?? null]);"
+             " if (/^(minutes|transcription)_(models|tried|saved)$/.test(cmd)) window.keysSent.push([cmd, args?.key ?? null, args?.provider ?? null]);"
              " return real.invoke(cmd, args, ...rest); } }")
     sent = "return window.keysSent.filter(([cmd, key]) => cmd === arguments[0]).map(([cmd, key]) => key === arguments[1])"
+    towards = "return window.keysSent.filter(([cmd]) => cmd === arguments[0]).map(([cmd, key, provider]) => provider)"
     value = "return document.getElementById(arguments[0]).value === arguments[1]"
-    address_to = "const a = document.getElementById(arguments[0]); a.value = arguments[1]; a.dispatchEvent(new Event('input'))"
+    address_to = "const a = document.getElementById(arguments[0]); a.value = arguments[1]; a.dispatchEvent(new Event('input', {bubbles: true}))"
+    # A trial the step's program refuses: what was asked is read, nothing is saved.
+    refusing = WORK / "test-code"
+
+    def tried_only(browser, step: str) -> bool:
+        """« Vérifier et enregistrer » pressed in `step`'s form, the trial refused; whether it was refused."""
+        browser.execute_script("window.keysSent = []")
+        del asked[:]
+        refusing.write_text(TEST_CAUSES[0][0])
+        try:
+            return service_checked(browser, step) == TEST_CAUSES[0][1]
+        finally:
+            refusing.unlink(missing_ok=True)
+
     try:
         with window as browser:
             browser.find_element(By.ID, "settings-link").click()
             wait_for(browser, lambda b_: b_.find_elements(By.ID, "engine-cards-write") and b_.find_elements(By.ID, "transcription-online"), 10)
+            # The form takes the shell's `invoke` as it is drawn: drawn anew, it takes the one spied.
             browser.execute_script(spied)
+            redrawn(browser, "minutes-key")
             # (1) The summary: typed for service 0, service 1 chosen.
             press(browser, "minutes-online")
             wait_for(browser, lambda b_: b_.find_element(By.ID, "minutes-key").is_displayed(), 5)
@@ -797,68 +818,60 @@ def key_kept_to_its_host(now: dt.datetime) -> None:
             browser.find_element(By.ID, "minutes-key").send_keys(zero)
             choose(browser, "minutes-service", "1")
             empty = browser.execute_script(value, "minutes-key", "")
-            del asked[:]
-            press(browser, "minutes-key-test")
-            heard = wait_for(browser, lambda b_: len(asked) > 0, 10)
-            check("the summary: a key typed for one service, another chosen: its field empty, « Vérifier la clé » sends it nothing typed for the first (#964)",
-                  empty and heard and not any(key == zero for _, key in asked) and browser.execute_script(sent, "minutes_models", zero) == [False],
-                  [empty, heard, [key == zero for _, key in asked]])
+            refused = tried_only(browser, "minutes")
+            told = [browser.execute_script(sent, f"minutes_{asks}", zero) for asks in ("models", "tried")]
+            check("the summary: a key typed for one service, another chosen: its field empty, « Vérifier et enregistrer » sends it nothing typed for the first (#964)",
+                  empty and refused and asked != [] and not any(key == zero for _, key in asked) and told == [[False], [False]],
+                  [empty, refused, [key == zero for _, key in asked], told])
             choose(browser, "minutes-service", "0")
             check("the summary: back to the first service, the key typed for it is back (#964)", browser.execute_script(value, "minutes-key", zero))
-            # (3) « Avancé »: an address of one's own on another host. Each sequence reads its own gestures alone.
-            browser.execute_script("window.keysSent = []")
-            press(browser, "minutes-advanced")
-            wait_for(browser, lambda b_: b_.find_element(By.ID, "minutes-address").is_displayed(), 3)
-            browser.execute_script(address_to, "minutes-address", b)
+            # (3) One's own server, on another host. Each sequence reads its own gestures alone.
+            own_server(browser, "minutes", b, "vendor/model")
             other = browser.execute_script(value, "minutes-key", "")
-            # A key typed for B, « Avancé » unfolded: « Vérifier la clé » asks the service, with the service's key alone (#964).
+            # A key typed for B: B alone is tried, with it; the service hears nothing (#964, D294).
             browser.find_element(By.ID, "minutes-key").send_keys(own)
-            del asked[:]
-            press(browser, "minutes-key-test")
-            heard = wait_for(browser, lambda b_: len(asked) > 0, 10)
-            check("the summary's « Avancé » on another host, a key typed for it: « Vérifier la clé » sends the service nothing typed for that host (#964)",
-                  heard and not any(key == own for _, key in asked) and browser.execute_script(sent, "minutes_models", own) == [False],
-                  [heard, [key == own for _, key in asked]])
-            browser.execute_script(address_to, "minutes-address", "")
-            back = browser.execute_script(value, "minutes-key", zero)
-            browser.execute_script(address_to, "minutes-address", a.replace("/api/v1", "/v1"))
-            same = browser.execute_script(value, "minutes-key", zero)
-            check("the summary's « Avancé »: an address on another host, its key field empty; empty again, or on the service's host, the key typed for it back (#964)",
-                  other and back and same, [other, back, same])
-            browser.execute_script(address_to, "minutes-address", b)
-            browser.find_element(By.ID, "minutes-model").send_keys("vendor/model")
-            browser.execute_script("window.__old = document.getElementById('minutes-key'); document.getElementById('minutes-own-save').click()")
-            saved = wait_for(browser, lambda b_: f'minutes_provider = "{b}"' in window.file.read_text(), 5)
-            check("the summary's « Avancé », saved for another host: no key typed for the service handed with it (#964)",
-                  saved and browser.execute_script(sent, "minutes_saved", zero) == [False] and zero not in window.file.read_text(),
-                  [saved, browser.execute_script(sent, "minutes_saved", zero)])
-            # « Avancé » folded over the address saved on B: the field is the service's, its key back (#963).
-            wait_for(browser, lambda b_: b_.execute_script("return !window.__old.isConnected && !!document.getElementById('minutes-key')"), 5)
+            refused = tried_only(browser, "minutes")
+            told = [browser.execute_script(sent, f"minutes_{asks}", own) for asks in ("models", "tried")]
+            to = browser.execute_script(towards, "minutes_tried")
+            check("the summary's own server on another host, a key typed for it: « Vérifier et enregistrer » sends that key to that host alone, the service asked nothing (#964, D294)",
+                  refused and asked == [] and told == [[], [True]] and to == [b], [refused, [name for name, _ in asked], told, to])
             choose(browser, "minutes-service", "0")
-            press(browser, "minutes-advanced")
-            wait_for(browser, lambda b_: not b_.find_element(By.ID, "minutes-address").is_displayed(), 3)
-            folded = browser.execute_script("return [document.getElementById('minutes-address').value === arguments[0], document.getElementById('minutes-key').value === arguments[1]]", b, zero)
-            check("the summary's « Avancé » folded over an address saved on another host: the key field is the service's, its key typed back (#963)",
+            back = browser.execute_script(value, "minutes-key", zero)
+            choose(browser, "minutes-service", "own")
+            browser.execute_script(address_to, "minutes-provider", a.replace("/api/v1", "/v1"))
+            same = browser.execute_script(value, "minutes-key", zero)
+            check("the summary's own server on another host: its key field empty; the service chosen again, or an address on the service's host, the key typed for it back (#964)",
+                  other and back and same, [other, back, same])
+            browser.execute_script(address_to, "minutes-provider", b)
+            answer = service_checked(browser, "minutes")
+            saved = wait_for(browser, lambda b_: f'minutes_provider = "{b}"' in window.file.read_text(), 5)
+            handed = [browser.execute_script(sent, "minutes_saved", key) for key in (zero, own)]
+            check("the summary's own server, saved for another host: its own key handed, none typed for the service (#964)",
+                  answer == "" and saved and handed == [[False], [True]] and zero not in window.file.read_text() and own not in window.file.read_text(),
+                  [answer, saved, handed])
+            # A service named chosen over an address on B: the field is the service's, its key back (#963).
+            choose(browser, "minutes-service", "0")
+            wait_for(browser, lambda b_: not b_.find_element(By.ID, "minutes-provider").is_displayed(), 3)
+            folded = browser.execute_script("return [document.getElementById('minutes-provider').value === arguments[0], document.getElementById('minutes-key').value === arguments[1]]", b, zero)
+            check("the summary's service chosen over an address on another host: the key field is the service's, its key typed back (#963)",
                   folded == [True, True], folded)
-            # Saved for the service: no longer kept in the page; the field says a key is kept (#963).
-            press(browser, "minutes-key-test")
-            listed = wait_for(browser, lambda b_: b_.find_element(By.ID, "minutes-models").is_displayed(), 10)
-            # Unfolded again on B, a key typed for B: the service's « Enregistrer » is not offered there (#968);
-            # folded, it saves the service's key alone (#964).
-            press(browser, "minutes-advanced")
-            wait_for(browser, lambda b_: b_.find_element(By.ID, "minutes-address").is_displayed(), 3)
+            # One's own server chosen again, on B, a key typed for B: B is the one tried, never the service (#968);
+            # the service chosen back, it is, and saved with its own key (#964).
+            choose(browser, "minutes-service", "own")
+            wait_for(browser, lambda b_: b_.find_element(By.ID, "minutes-provider").is_displayed(), 3)
             browser.find_element(By.ID, "minutes-key").send_keys(own)
-            offered = browser.execute_script("const s = document.getElementById('minutes-online-save'); return s.getClientRects().length > 0")
-            check("the summary's « Avancé » unfolded on another host: the service's « Enregistrer » not offered (#968)", not offered)
-            press(browser, "minutes-advanced")
-            wait_for(browser, lambda b_: not b_.find_element(By.ID, "minutes-address").is_displayed(), 3)
-            browser.execute_script("window.__old = document.getElementById('minutes-key')")
-            press(browser, "minutes-online-save")
+            refused = tried_only(browser, "minutes")
+            to = browser.execute_script(towards, "minutes_tried")
+            check("the summary's own server chosen again: that host tried, the service neither asked nor saved (#968)",
+                  refused and to == [b] and asked == [] and f'minutes_provider = "{b}"' in window.file.read_text(), [refused, to, [name for name, _ in asked]])
+            choose(browser, "minutes-service", "0")
+            wait_for(browser, lambda b_: not b_.find_element(By.ID, "minutes-provider").is_displayed(), 3)
+            answer = service_checked(browser, "minutes")
             wait_for(browser, lambda b_: f'minutes_provider = "{a}"' in window.file.read_text(), 5)
             handed = browser.execute_script(sent, "minutes_saved", zero)[-1:] == [True] and browser.execute_script(sent, "minutes_saved", own)[-1:] == [False]
-            check("the summary's service saved, « Avancé » unfolded on another host with a key typed for it: the service's key handed, nothing typed for that host (#964)",
-                  handed and own not in window.file.read_text(), handed)
-            wait_for(browser, lambda b_: b_.execute_script("return !window.__old.isConnected && !!document.getElementById('minutes-key')"), 5)
+            check("the summary's service saved, over another host with a key typed for it: the service's key handed, nothing typed for that host (#964)",
+                  answer == "" and handed and own not in window.file.read_text(), [answer, handed])
+            listed = wait_for(browser, lambda b_: b_.find_element(By.ID, "minutes-models").is_displayed(), 10)
             forgotten = browser.execute_script(value, "minutes-key", "")
             check("the summary, saved with its key: drawn anew, the key no longer in its field (#963)",
                   listed and forgotten and browser.execute_script(sent, "minutes_saved", zero)[-1:] == [True], [listed, forgotten])
@@ -867,37 +880,29 @@ def key_kept_to_its_host(now: dt.datetime) -> None:
             wait_for(browser, lambda b_: b_.find_element(By.ID, "transcription-key").is_displayed(), 5)
             browser.find_element(By.ID, "transcription-key").send_keys(hears)
             # Saved for the service with its key, then drawn anew: no longer kept in the page (#963, ines' S7).
-            press(browser, "transcription-key-test")
-            wait_for(browser, lambda b_: b_.find_element(By.ID, "transcription-models").is_displayed(), 10)
-            press(browser, "transcription-save")
+            service_checked(browser, "transcription")
             saved = wait_for(browser, lambda b_: f'transcription_provider = "{a}"' in window.file.read_text(), 5)
-            browser.execute_script("window.__old = document.getElementById('transcription-key'); refresh()")
-            wait_for(browser, lambda b_: b_.execute_script("return !window.__old.isConnected && !!document.getElementById('transcription-key')"), 5)
+            redrawn(browser, "transcription-key")
             forgotten = browser.execute_script(value, "transcription-key", "")
             check("the transcription, saved with its key: drawn anew, the key no longer in its field (#963)",
                   saved and forgotten and browser.execute_script(sent, "transcription_saved", hears) == [True] and hears not in window.file.read_text(),
                   [saved, forgotten])
-            # Its « Avancé »: an address of one's own on another host, saved there: nothing typed for the service handed with it.
+            # One's own server, on another host, saved there: nothing typed for the service handed with it.
             # A key typed for the service again, not saved: the one that could leave for the other host (ines' S5).
-            browser.execute_script("window.keysSent = []")
             browser.find_element(By.ID, "transcription-key").send_keys(hears)
-            press(browser, "transcription-advanced")
-            wait_for(browser, lambda b_: b_.find_element(By.ID, "transcription-provider").is_displayed(), 3)
-            browser.execute_script(address_to, "transcription-provider", b)
+            own_server(browser, "transcription", b, "whisper-1")
             other = browser.execute_script(value, "transcription-key", "")
             browser.find_element(By.ID, "transcription-key").send_keys(own)
-            del asked[:]
-            press(browser, "transcription-key-test")
-            heard = wait_for(browser, lambda b_: len(asked) > 0, 10)
-            check("the transcription's « Avancé » on another host, a key typed for it: « Vérifier la clé » sends the service nothing typed for that host (#964)",
-                  heard and not any(key == own for _, key in asked) and browser.execute_script(sent, "transcription_models", own) == [False],
-                  [heard, [key == own for _, key in asked]])
-            browser.find_element(By.ID, "transcription-model").send_keys("whisper-1")
-            browser.execute_script("document.getElementById('transcription-own-save').click()")
+            refused = tried_only(browser, "transcription")
+            told = [browser.execute_script(sent, f"transcription_{asks}", own) for asks in ("models", "tried")]
+            to = browser.execute_script(towards, "transcription_tried")
+            check("the transcription's own server on another host, a key typed for it: « Vérifier et enregistrer » sends that key to that host alone, the service asked nothing (#964, D294)",
+                  refused and asked == [] and told == [[], [True]] and to == [b], [refused, [name for name, _ in asked], told, to])
+            answer = service_checked(browser, "transcription")
             saved = wait_for(browser, lambda b_: f'transcription_provider = "{b}"' in window.file.read_text(), 5)
             check("the transcription's « Avancé », an address on another host: its key field empty, saved with no key typed for the service (#964)",
-                  other and saved and browser.execute_script(sent, "transcription_saved", hears) == [False] and hears not in window.file.read_text(),
-                  [other, saved, browser.execute_script(sent, "transcription_saved", hears)])
+                  answer == "" and other and saved and browser.execute_script(sent, "transcription_saved", hears) == [False] and hears not in window.file.read_text(),
+                  [answer, other, saved, browser.execute_script(sent, "transcription_saved", hears)])
     finally:
         for server in servers:
             server.shutdown()

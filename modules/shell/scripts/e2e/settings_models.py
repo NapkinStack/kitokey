@@ -10,7 +10,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, shot, shot_themed
-from e2e.page import choose, model_said, press, readings_held, readings_released, typed
+from e2e.page import service_checked, choose, model_said, press, readings_held, readings_released, typed
 from e2e.report import check
 from e2e.standins import LLM_MODEL, MINUTES_MODELS, OTHER_MODEL, REGISTRY, SMALLER_MODEL, WORK, own_engine
 from e2e.window import Window, wait_for
@@ -207,10 +207,9 @@ def minutes_model_cards(now: dt.datetime) -> None:
             choose(browser, "minutes-service", "0")
             if not typed(browser, "minutes-key", good):
                 return
-            press(browser, "minutes-key-test")
-            wait_for(browser, lambda b: b.find_element(By.ID, "minutes-models").is_displayed(), 10)
+            service_checked(browser, "minutes")
             choose(browser, "minutes-models", curated[1])
-            press(browser, "minutes-online-save")
+            service_checked(browser, "minutes")
             # The file is written before the page is drawn again: until then the button of before is there, on the other card.
             at = "return document.getElementById('minutes-change')?.closest('[data-where]')?.dataset.where"
             kept = wait_for(browser, lambda b: f'minutes_model = "{curated[1]}"' in written() and b.execute_script(at) == "online", 5)
@@ -286,9 +285,8 @@ def minutes_model_cards(now: dt.datetime) -> None:
                 if dialog(browser):
                     press(browser, "model-choice-cancel")
                     closed(browser)
-            press(browser, "minutes-key-test")
-            key_said = lambda b: b.find_element(By.ID, "minutes-key-said").text
-            check("the same list, « Vérifier la clé »: said under the key, never a silence", wait_for(browser, lambda b: none in key_said(b), 10), key_said(browser))
+            answer = service_checked(browser, "minutes")
+            check("the same list, « Vérifier et enregistrer »: said in the form, never a silence", none in answer, answer)
             lists.clear()
             # An arrow checks this computer and saves nothing yet (#1592): the button follows, and a press on it, heard
             # before that choice is saved, opens this computer's models.
