@@ -283,8 +283,8 @@ proven.
 
 **Deferred**: none.
 
-**Outside the cycle**: the voices asked in number on a short call (#2047), and `chrono` replaced in transcription and summary
-(#2047, #2048).
+**Outside the cycle**: the voices asked in number on a short call (#2047), another number of voices said whoever told them (#2049),
+and `chrono` replaced in transcription, summary, shell and capture (#2047, #2048, #2049, #2050), its dates played on the Mac (#2054).
 
 **A trial held by a person**: a real call recorded on Fedora, done by the decider on 2026-12-28 (#449, closed), which D41 waited for.
 
