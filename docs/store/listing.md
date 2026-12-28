@@ -180,7 +180,8 @@ declarations](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/
 > meetings, whichever comes last —, shown in Settings; the Store's trial is set to « Unlimited » and the Store
 > sells the licence. Kitokey starts with Windows only when the user turns it on in Settings.
 > From 1.3.0, Kitokey sends a short technical report by default when something goes wrong: the version used, the kind of
-> computer and the error met, never anything of a meeting. It is turned off in Settings, « Privacy ».
+> computer and the error met, never anything of a meeting. It goes through our server to Bugsink, in Europe, which
+> deletes it after 60 days. It is turned off in Settings, « Privacy ».
 
 ## What holds each promise
 

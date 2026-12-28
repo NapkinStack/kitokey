@@ -602,13 +602,21 @@ for name, (section, required) in ASKED.items():
     missing = unanswered({"listing.md": microsoft, "mac-listing.md": listing}[name], section, required)
     check(f"docs/store/{name}: each field its store asks before a first sale has a value, or who owes it and where it is typed (D293 c1)",
           not missing, missing)
-# PDR-0014, decision 6: what each store is told says that the error reports leave by default, from the version that sends them.
+# PDR-0014, decision 6: what each store receives says that the error reports leave by default, from the version that sends them,
+# who handles them and for how long: in the notes themselves, not in the table above them.
 with open(os.path.join(os.path.dirname(mac), "windows", "certification.md"), encoding="utf-8") as words:
     certified = words.read()
-SENT = "from 1.3.0, kitokey sends a short technical report by default when something goes wrong"
-silent = [name for name, text in {"listing.md": microsoft, "mac-listing.md": listing, "certification.md": certified}.items()
-          if SENT not in " ".join(text.replace("\n> ", " ").lower().split()) or "sends no error report" in text.lower()]
-check("each store is told that Kitokey sends technical error reports by default from 1.3.0, and none that it sends none (PDR-0014)", not silent, silent)
+received = {"listing.md": "\n".join(line[1:] for line in microsoft.splitlines() if line.startswith(">")),
+            "mac-listing.md": listing.partition("\n## Notes for App Review\n")[2], "certification.md": certified}
+SENT = ("from 1.3.0, kitokey sends a short technical report by default when something goes wrong",
+        "it goes through our server to bugsink, in europe, which deletes it after 60 days", "it is turned off in settings, « privacy »")
+unsaid = {name: [one for one in SENT if one not in " ".join(text.lower().split())] for name, text in received.items()}
+check("each store is told that Kitokey sends technical error reports by default from 1.3.0, who handles them, for how long, and how to turn them off (PDR-0014)",
+      not any(unsaid.values()), unsaid)
+KIND = r"(?:(?:any|an|us|technical|error) )*reports?\b"
+denied = {name: re.findall(rf"(?:never sends?|sends? no|(?:does|do|will) not send|sends? us no) {KIND}", " ".join(text.lower().split()))
+          for name, text in {"listing.md": microsoft, "mac-listing.md": listing, "certification.md": certified}.items()}
+check("no page of the stores says that Kitokey sends no error report (PDR-0014)", not any(denied.values()), denied)
 answers = next((line for line in listing.splitlines() if line.startswith("| Privacy answers |")), "")
 wanted = ("Crash Data", "Other Diagnostic Data", "App Functionality", "Not linked to the user", "Not used for tracking")
 check("the Mac's privacy answers declare the diagnostics, not linked to the person and without tracking (PDR-0014)",
