@@ -950,7 +950,7 @@ pub fn keep_ran(file: &Path, meeting: &str, made: &str, ran_on: &str) -> std::io
 pub fn last_ran_on(file: &Path) -> Option<String> {
     let all = crate::beside::read::<Ran>(file);
     all.into_values()
-        .max_by_key(|ran| chrono::DateTime::parse_from_rfc3339(&ran.made).ok())
+        .max_by_key(|ran| crate::dates::instant(&ran.made).map(|made| made.timestamp()))
         .map(|last| last.ran_on)
 }
 

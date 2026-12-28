@@ -125,12 +125,12 @@ dependencies:
     exit_strategy: >
       One function, `flac` in voices/src/flac.rs, held by voices/tests/online.rs, which reads it back with
       Symphonia; removed, the sound goes as WAV, and a service with a size limit takes a shorter call.
-  - name: chrono
+  - name: jiff
     purpose: When the transcript was made whole, its `complete` line's `made`, in this computer's time
-    adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
+    adr: docs/adr/0029-dates-by-jiff-chrono-being-no-longer-maintained.md
     exit_strategy: >
-      One call in `complete`, src/lib.rs, held by tests/writing.rs; the same crate and call as
-      capture's, summary's and the shell's.
+      One function, `now` in src/lib.rs, which the voices program calls too, held by tests/writing.rs; any
+      clock that writes RFC 3339 with its offset replaces it.
   - name: tracing
     purpose: The steps and failures the program logs, as events of a run (ADR-0007)
     adr: docs/adr/0007-each-program-logs-what-it-does-never-what-was-said.md

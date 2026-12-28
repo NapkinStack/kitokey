@@ -80,6 +80,11 @@ fn refused<T>(kind: io::ErrorKind, why: &str) -> io::Result<T> {
     Err(io::Error::new(kind, why.to_string()))
 }
 
+/// This computer's time now, its offset said, to the second (RFC 3339): `made`, as transcript/v1 and voices/v1 write it.
+pub fn now() -> String {
+    jiff::ZonedDateTime::now().strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
+}
+
 /// Seconds as the file holds them, in hundredths — or a refusal: a time is a number, not negative.
 fn hundredths(seconds: f64) -> io::Result<i64> {
     let rounded = (seconds * 100.0).round();
@@ -329,7 +334,7 @@ impl Transcript {
     pub fn complete(&mut self, duration: f64) -> io::Result<()> {
         let duration = hundredths(duration)?;
         if !self.complete {
-            let made = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+            let made = now();
             let mut line = json!({ "type": "complete", "duration": duration as f64 / 100.0, "made": made });
             if let (true, Some(began)) = (self.fresh, self.began) {
                 line["made_in"] = json!((began.elapsed().as_secs_f64() * 100.0).round() / 100.0);

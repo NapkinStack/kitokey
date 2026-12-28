@@ -230,7 +230,7 @@ struct Given {
     end: f64,
     voice: Value,
     given: String,
-    instant: Option<chrono::DateTime<chrono::FixedOffset>>,
+    instant: Option<jiff::Timestamp>,
 }
 
 fn given_in(lines: &Lines) -> Vec<Given> {
@@ -244,7 +244,7 @@ fn given_in(lines: &Lines) -> Vec<Given> {
                 end: segment["end"].as_f64()?,
                 voice: segment.get("voice").cloned().unwrap_or(Value::Null),
                 given: given.to_string(),
-                instant: chrono::DateTime::parse_from_rfc3339(given).ok(),
+                instant: crate::dates::instant(given).map(|given| given.timestamp()),
             })
         })
         .collect()

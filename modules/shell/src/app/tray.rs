@@ -148,8 +148,8 @@ pub(crate) fn of_meeting(app: &AppHandle, notice: &Notice, folder: &Path) -> Not
 pub(crate) fn meeting_said(folder: &Path, language: Language) -> String {
     let name = folder.file_name().unwrap_or_default().to_string_lossy();
     let (title, _) = sessions::title_of(folder);
-    let started = chrono::NaiveDateTime::parse_from_str(&name, "%Y-%m-%d_%H-%M").ok();
-    words::meeting(title.as_deref(), started, chrono::Local::now().date_naive(), language)
+    let started = jiff::civil::DateTime::strptime("%Y-%m-%d_%H-%M", &*name).ok();
+    words::meeting(title.as_deref(), started, jiff::ZonedDateTime::now().date(), language)
 }
 
 /// The notification that ends a meeting's making — its last step written or failed, or the next

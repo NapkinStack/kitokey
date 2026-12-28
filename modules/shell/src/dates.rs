@@ -9,7 +9,7 @@
 
 use std::collections::BTreeSet;
 
-use chrono::{Datelike, Days, Months, NaiveDate};
+use jiff::{Span, ZonedDateTime, civil::Date, fmt::temporal::Pieces, tz::TimeZone};
 
 const MONTHS: [(&str, u32); 24] = [
     ("janvier", 1),
@@ -126,9 +126,43 @@ const GUESSES: [&str; 28] = [
     "every",
 ];
 
+/// How an instant is written in the files, to the second: RFC 3339, its offset said.
+const WRITTEN: &str = "%Y-%m-%dT%H:%M:%S%:z";
+
+/// An instant as the files hold it (RFC 3339), its own offset kept: its day is the one its writer lived. The one
+/// reader of them all. jiff reads more than RFC 3339 — no seconds, « +0100 », a zone's name —, which no contract
+/// allows: refused here (ADR-0029).
+pub fn instant(text: &str) -> Option<ZonedDateTime> {
+    let (clock, rest) = text.split_at_checked(19)?;
+    let clocked = clock.bytes().zip(*b"0000-00-00T00:00:00").all(|(is, like)| match like {
+        b'0' => is.is_ascii_digit(),
+        b'T' => matches!(is, b'T' | b't' | b' '),
+        _ => is == like,
+    });
+    let offset = rest.trim_start_matches(|c: char| c == '.' || c.is_ascii_digit());
+    let known = match offset.as_bytes() {
+        [b'Z' | b'z'] => true,
+        [b'+' | b'-', tens, units, b':', _, _] => [*tens, *units] < *b"24",
+        _ => false,
+    };
+    let read = Pieces::parse(text).ok().filter(|_| clocked && known)?;
+    let zone = TimeZone::fixed(read.to_numeric_offset()?);
+    read.date().to_datetime(read.time()?).to_zoned_datetime(zone).ok()
+}
+
+/// An instant as the files write it, to the second.
+pub fn written(at: &ZonedDateTime) -> String {
+    at.strftime(WRITTEN).to_string()
+}
+
+/// This computer's time now, its offset said, as the files write it.
+pub fn now() -> String {
+    written(&ZonedDateTime::now())
+}
+
 /// The meeting's day, as its folder names it (session-audio/v3, *The folder*: `2026-10-14_14-05`, then
 /// `-2` for a second session in the same minute): the local day the recording started.
-pub fn reference_day(folder: &str) -> Option<NaiveDate> {
+pub fn reference_day(folder: &str) -> Option<Date> {
     let (date, time) = folder.split_once('_')?;
     let mut parts = time.split('-');
     let hour = parts.next().filter(|h| h.len() == 2)?.parse::<u32>().ok().filter(|h| *h < 24);
@@ -137,13 +171,13 @@ pub fn reference_day(folder: &str) -> Option<NaiveDate> {
     if hour.is_none() || minute.is_none() || !rest || parts.next().is_some() {
         return None;
     }
-    NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()
+    Date::strptime("%Y-%m-%d", date).ok()
 }
 
 /// The date an action's *by when* names against `day`, or `None` when it names none without a guess: exactly
 /// one date said — an explicit one, a weekday, « mardi prochain », « demain », a count of days or weeks —, or an
 /// explicit date and the weekday it falls on; never a word of `GUESSES`.
-pub fn resolve(when: &str, day: NaiveDate) -> Option<NaiveDate> {
+pub fn resolve(when: &str, day: Date) -> Option<Date> {
     let text = plain(when);
     let words = split(&text);
     let (nexts, words) = said_next(&words, day);
@@ -155,10 +189,10 @@ pub fn resolve(when: &str, day: NaiveDate) -> Option<NaiveDate> {
     let mut explicit = iso(&words);
     explicit.extend(named_month(&words, day));
     explicit.extend(numeric(&words, day));
-    let mut relative: Vec<Option<NaiveDate>> = words
+    let mut relative: Vec<Option<Date>> = words
         .iter()
         .filter(|w| matches!(**w, "demain" | "tomorrow"))
-        .map(|_| day.succ_opt())
+        .map(|_| day.tomorrow().ok())
         .collect();
     relative.extend(within(&words, day));
     relative.extend(nexts);
@@ -167,9 +201,9 @@ pub fn resolve(when: &str, day: NaiveDate) -> Option<NaiveDate> {
     match (explicit.as_slice(), relative.as_slice(), weekdays.as_slice()) {
         ([date], [], []) | ([], [date], []) => *date,
         // A date and its weekday: said twice, the same day; two days that differ, which one is not said.
-        ([Some(date)], [], [weekday]) => (date.weekday().num_days_from_monday() == *weekday).then_some(*date),
+        ([Some(date)], [], [weekday]) => (weekday_of(*date) == *weekday).then_some(*date),
         // Said on that very weekday: this one or the next, not said.
-        ([], [], [weekday]) if day.weekday().num_days_from_monday() != *weekday => next_weekday(*weekday, day),
+        ([], [], [weekday]) if weekday_of(day) != *weekday => next_weekday(*weekday, day),
         _ => None,
     }
 }
@@ -177,7 +211,7 @@ pub fn resolve(when: &str, day: NaiveDate) -> Option<NaiveDate> {
 /// The date a line outside the actions tells, or `None`: a sentence, not a by when, so nothing for a day gone, for a day
 /// and month whose year is not said more than six months ahead (« signé le 12 novembre », told in November), for
 /// « du 12 au 15 décembre », nor for a « 7/7 » or a « 24/7 » nothing says is a day.
-fn told(line: &str, day: NaiveDate) -> Option<NaiveDate> {
+fn told(line: &str, day: Date) -> Option<Date> {
     let text = plain(line);
     let words = split(&text);
     let slashed = |at: usize| words[at].contains('/');
@@ -197,7 +231,7 @@ fn told(line: &str, day: NaiveDate) -> Option<NaiveDate> {
     }
     let yearless =
         months.iter().any(|said| year(words.get(said.year)).is_none()) || (0..words.len()).any(|at| words[at].matches('/').count() == 1);
-    let reach = day.checked_add_months(Months::new(6))?;
+    let reach = day.checked_add(Span::new().months(6)).ok()?;
     resolve(line, day).filter(|date| *date >= day && (!yearless || *date <= reach))
 }
 
@@ -266,18 +300,29 @@ fn year(word: Option<&&str>) -> Option<i32> {
 
 /// A day and month with a year is that day; without, the next one that exists on or after `day` (a 29
 /// February within the next eight years). `None`: it names a date that does not exist.
-fn dated(d: u32, m: u32, y: Option<i32>, day: NaiveDate) -> Option<NaiveDate> {
+fn dated(d: u32, m: u32, y: Option<i32>, day: Date) -> Option<Date> {
     if let Some(y) = y {
-        return NaiveDate::from_ymd_opt(y, m, d);
+        return calendar(y, m, d);
     }
-    (day.year()..=day.year() + 8).find_map(|y| NaiveDate::from_ymd_opt(y, m, d).filter(|found| *found >= day))
+    let year = i32::from(day.year());
+    (year..=year + 8).find_map(|y| calendar(y, m, d).filter(|found| *found >= day))
 }
 
-fn iso(words: &[&str]) -> Vec<Option<NaiveDate>> {
+/// That day, when the calendar has it.
+fn calendar(y: i32, m: u32, d: u32) -> Option<Date> {
+    Date::new(y.try_into().ok()?, m.try_into().ok()?, d.try_into().ok()?).ok()
+}
+
+/// A day of the week counted from Monday, as `DAYS` counts them.
+fn weekday_of(day: Date) -> u32 {
+    day.weekday().to_monday_zero_offset() as u32
+}
+
+fn iso(words: &[&str]) -> Vec<Option<Date>> {
     words
         .iter()
         .filter(|w| w.len() == 10 && w.as_bytes()[4] == b'-' && w.as_bytes()[7] == b'-')
-        .map(|w| NaiveDate::parse_from_str(w, "%Y-%m-%d").ok())
+        .map(|w| Date::strptime("%Y-%m-%d", w).ok())
         .collect()
 }
 
@@ -312,7 +357,7 @@ fn named_days(words: &[&str]) -> Vec<NamedDay> {
     found
 }
 
-fn named_month(words: &[&str], day: NaiveDate) -> Vec<Option<NaiveDate>> {
+fn named_month(words: &[&str], day: Date) -> Vec<Option<Date>> {
     named_days(words)
         .iter()
         .map(|said| {
@@ -327,7 +372,7 @@ fn named_month(words: &[&str], day: NaiveDate) -> Vec<Option<NaiveDate>> {
 }
 
 /// « 12/12 », « 15/01[/2027] »: day then month, read only when it cannot be month then day.
-fn numeric(words: &[&str], day: NaiveDate) -> Vec<Option<NaiveDate>> {
+fn numeric(words: &[&str], day: Date) -> Vec<Option<Date>> {
     let mut found = Vec::new();
     for word in words.iter().filter(|w| w.contains('/')) {
         let parts: Vec<&str> = word.split('/').collect();
@@ -351,7 +396,7 @@ fn numeric(words: &[&str], day: NaiveDate) -> Vec<Option<NaiveDate>> {
 /// « dans N jours|semaines », « in N days|weeks », N one or more, its date within the calendar's reach; French counts « huit jours »
 /// a week and « quinze jours » two when said in words, as written when in digits. A count of days or weeks with
 /// no « dans » or « in » before it (« et 2 jours », « dans les 2 jours ») is not read: `None`.
-fn within(words: &[&str], day: NaiveDate) -> Vec<Option<NaiveDate>> {
+fn within(words: &[&str], day: Date) -> Vec<Option<Date>> {
     let mut found = Vec::new();
     for (at, unit) in words.iter().enumerate() {
         let week = match *unit {
@@ -383,20 +428,24 @@ fn within(words: &[&str], day: NaiveDate) -> Vec<Option<NaiveDate>> {
             (false, Some(8 | 15)) => Some(n - 1),
             (false, _) => Some(n),
         });
-        found.push(days.filter(|d| *d >= 1).and_then(|d| day.checked_add_days(Days::new(d as u64))));
+        found.push(days.filter(|d| *d >= 1).and_then(|d| ahead(day, d)));
     }
     found
 }
 
 /// The first such weekday strictly after `day`: a week later when `day` is one.
-fn next_weekday(target: u32, day: NaiveDate) -> Option<NaiveDate> {
-    let ahead = 7 - (7 + day.weekday().num_days_from_monday() - target) % 7;
-    day.checked_add_days(Days::new(u64::from(ahead)))
+fn next_weekday(target: u32, day: Date) -> Option<Date> {
+    ahead(day, i64::from(7 - (7 + weekday_of(day) - target) % 7))
+}
+
+/// So many days after `day`, within the calendar's reach: a count past it (« in 99999999999 days ») is none.
+fn ahead(day: Date, days: i64) -> Option<Date> {
+    day.checked_add(Span::new().try_days(days).ok()?).ok()
 }
 
 /// « mardi prochain », « next Tuesday » (#1860): each one's date, and the words left once they are read. « prochain »
 /// or « next » beside any other word is left, for `GUESSES`.
-fn said_next<'a>(words: &[&'a str], day: NaiveDate) -> (Vec<Option<NaiveDate>>, Vec<&'a str>) {
+fn said_next<'a>(words: &[&'a str], day: Date) -> (Vec<Option<Date>>, Vec<&'a str>) {
     let (mut found, mut left) = (Vec::new(), Vec::new());
     let mut at = 0;
     while at < words.len() {
@@ -430,24 +479,22 @@ pub struct Line {
 #[derive(Debug, PartialEq)]
 pub struct Offer {
     pub id: String,
-    pub date: NaiveDate,
+    pub date: Date,
 }
 
 /// What each line offers: the date read in it, once per event — a line of another section that names the
 /// event of an action, or of a line before it, offers nothing; two actions are always two. The identity holds the
 /// line's place and when the minutes were made (#1860), so that no line's event replaces another's.
-pub fn offered(lines: &[Line], made: Option<&str>, day: NaiveDate) -> Vec<Option<Offer>> {
-    let making = made
-        .and_then(|made| chrono::DateTime::parse_from_rfc3339(made).ok())
-        .map_or(0, |made| made.timestamp_millis());
+pub fn offered(lines: &[Line], made: Option<&str>, day: Date) -> Vec<Option<Offer>> {
+    let making = made.and_then(instant).map_or(0, |made| made.timestamp().as_millisecond());
     let mut offers: Vec<Option<Offer>> = lines.iter().map(|_| None).collect();
-    let mut events: Vec<(NaiveDate, bool, BTreeSet<String>)> = Vec::new();
+    let mut events: Vec<(Date, bool, BTreeSet<String>)> = Vec::new();
     for action in [true, false] {
         for (line, offer) in lines.iter().zip(&mut offers).filter(|(line, _)| line.action == action) {
             let read = if action { resolve(&line.when, day) } else { told(&line.when, day) };
             let Some(date) = read else { continue };
             let words = telling(line);
-            let named = |(on, by_action, known): &(NaiveDate, bool, BTreeSet<String>)| *on == date && same_event(known, *by_action, &words);
+            let named = |(on, by_action, known): &(Date, bool, BTreeSet<String>)| *on == date && same_event(known, *by_action, &words);
             if !action && events.iter().any(named) {
                 continue;
             }
@@ -535,7 +582,7 @@ fn same_event(known: &BTreeSet<String>, by_action: bool, words: &BTreeSet<String
 /// when someone is named; its notes the passage, a blank line, then the meeting's name — as `exporting/v1`'s
 /// `.ics` writes SUMMARY and DESCRIPTION, so a link and the file say the same.
 pub struct Event<'a> {
-    pub date: NaiveDate,
+    pub date: Date,
     pub what: &'a str,
     pub who: Option<&'a str>,
     pub passage: Option<&'a str>,
@@ -558,8 +605,8 @@ impl Event<'_> {
     }
 
     /// The day after, an all-day event's end as Google's link and RFC 5545 count it.
-    fn end(&self) -> NaiveDate {
-        self.date.succ_opt().unwrap_or(self.date)
+    fn end(&self) -> Date {
+        self.date.tomorrow().unwrap_or(self.date)
     }
 }
 
@@ -571,8 +618,8 @@ pub fn google(event: &Event) -> String {
     format!(
         "https://calendar.google.com/calendar/render?action=TEMPLATE&text={}&dates={}/{}&details={}",
         encoded(&event.title()),
-        event.date.format("%Y%m%d"),
-        event.end().format("%Y%m%d"),
+        event.date.strftime("%Y%m%d"),
+        event.end().strftime("%Y%m%d"),
         encoded(&event.notes()),
     )
 }

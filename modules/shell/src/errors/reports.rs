@@ -66,7 +66,7 @@ impl Report {
     /// This computer, now, with a Kitokey of `version`: what every report says first.
     pub(super) fn now(version: &str) -> Self {
         Self {
-            time: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            time: jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string(),
             version: version.into(),
             system: std::env::consts::OS.into(),
             system_version: system_version(),
@@ -388,7 +388,7 @@ impl Reports {
     }
 
     fn tries(&self) -> Tries {
-        let day = chrono::Utc::now().format("%F").to_string();
+        let day = jiff::Timestamp::now().strftime("%F").to_string();
         let text = fs::read_to_string(self.tries_file()).unwrap_or_default();
         serde_json::from_str(&text)
             .ok()

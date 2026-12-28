@@ -9,6 +9,9 @@ case ${1:?before or after} in
   before)
     check "kitokey $(rpm -q --qf '%{VERSION}' kitokey) installed from Copr" "rpm -q kitokey >/dev/null"
     first_use
+    keeps_more
+    reads_again
+    plays_with_what_is_there
     snapshot > /tmp/kept-before
     check "Kitokey is not running before the upgrade" "! pgrep -x kitokey >/dev/null" ;;
   after)
@@ -18,6 +21,7 @@ case ${1:?before or after} in
       check "$program says $version" "test \"\$($program --version)\" = \"$program $version\""
     done
     check "the meetings and the settings stay as they were" "test \"\$(snapshot)\" = \"\$(cat /tmp/kept-before)\""
-    reads_again ;;
+    reads_again
+    plays_with_what_is_there ;;
 esac
 exit $failed

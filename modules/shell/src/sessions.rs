@@ -102,10 +102,10 @@ pub fn length(folder: &Path) -> Option<f64> {
 
 /// The day a meeting's words are read against (D115): the one its folder names, else — the example's names none (#1877) — the
 /// one it started on, by its own clock; none when neither says it.
-pub fn day(sessions: &Path, name: &str) -> Option<chrono::NaiveDate> {
+pub fn day(sessions: &Path, name: &str) -> Option<jiff::civil::Date> {
     crate::dates::reference_day(name).or_else(|| {
         let started = read(&folder(sessions, name)?, None)?.started;
-        Some(chrono::DateTime::parse_from_rfc3339(&started).ok()?.date_naive())
+        Some(crate::dates::instant(&started)?.date())
     })
 }
 

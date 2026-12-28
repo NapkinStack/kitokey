@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::*;
 
-pub(crate) type MadeAt = Option<chrono::DateTime<chrono::FixedOffset>>;
+pub(crate) type MadeAt = Option<jiff::Timestamp>;
 
 /// When each version of a meeting's transcript and summary was made (D113, D189, #1070): the one shown first,
 /// then each kept (`versions`) — none where the file is absent or says no time.
@@ -64,7 +64,7 @@ mod tests {
 
     #[test]
     fn a_kept_transcript_comes_back_with_the_summary_made_on_it_among_three() {
-        let at = |hour: u32| Some(chrono::DateTime::parse_from_rfc3339(&format!("2026-12-14T{hour:02}:00:00+01:00")).unwrap());
+        let at = |hour: u32| Some(format!("2026-12-14T{hour:02}:00:00+01:00").parse().unwrap());
         let file = |name: &str| PathBuf::from(name);
         // Three transcripts made at 9, 11 and 13 h, the one shown the newest; a summary made after each.
         let all = Versions {

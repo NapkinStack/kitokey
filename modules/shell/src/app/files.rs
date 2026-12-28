@@ -60,10 +60,10 @@ pub(crate) fn dates_resolved(
     day: Option<String>,
 ) -> Option<Resolved> {
     let day = match day {
-        Some(day) => chrono::NaiveDate::parse_from_str(&day, "%Y-%m-%d").ok()?,
+        Some(day) => jiff::civil::Date::strptime("%Y-%m-%d", &day).ok()?,
         None => sessions::day(&shell.settings().sessions, &name)?,
     };
-    let said = |date: chrono::NaiveDate| date.format("%Y-%m-%d").to_string();
+    let said = |date: jiff::civil::Date| date.strftime("%Y-%m-%d").to_string();
     let offered = dates::offered(&lines, made.as_deref(), day).into_iter();
     Some(Resolved {
         day: said(day),
@@ -94,7 +94,7 @@ pub(crate) fn date_google(shell: State<'_, Shell>, name: String, item: Ticked, c
             "a confidential meeting's dates leave only once confirmed again",
         ));
     }
-    let date = chrono::NaiveDate::parse_from_str(&item.date, "%Y-%m-%d").map_err(|error| shell.told(Failure::LinkNotOpened, error))?;
+    let date = jiff::civil::Date::strptime("%Y-%m-%d", &item.date).map_err(|error| shell.told(Failure::LinkNotOpened, error))?;
     let event = dates::Event {
         date,
         what: &item.what,

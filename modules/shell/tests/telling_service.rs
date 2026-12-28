@@ -4,6 +4,7 @@
 #![cfg(unix)]
 
 use std::{
+    collections::HashSet,
     fs,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
@@ -19,6 +20,7 @@ use kitokey_shell::{
     settings::{self, Settings},
     summarising::Cause,
     telling::{self, Model, Own, Service, Steps, Teller, Told},
+    voices,
 };
 
 const ADDRESS: &str = "https://voices.example/v1";
@@ -367,10 +369,126 @@ fn a_gesture_after_a_failure_says_it_no_more_and_a_failure_here_draws_no_page_ag
     assert_eq!(steps.made().get(&folder), Some(&1));
 }
 
+/// The transcript with `lines` lines of the call, one a second, and one of the person's own.
+fn heard(folder: &Path, lines: usize) {
+    let line = |speaker: &str, track: &str, start: usize| {
+        serde_json::json!({"type": "segment", "speaker": speaker, "track": track, "voice": null,
+                           "start": start, "end": start + 1, "text": "a"})
+    };
+    let mut written = vec![serde_json::json!({"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp"})];
+    written.extend((0..lines).map(|start| line("others", "remote", start)));
+    written.push(line("me", "local", lines));
+    written.push(serde_json::json!({"type": "complete", "duration": 9.0, "made": "2026-12-15T10:42:07+01:00"}));
+    let written: String = written.iter().map(|line| format!("{line}\n")).collect();
+    fs::write(folder.join("transcript.jsonl"), written).unwrap();
+}
+
+/// The number said is the one the page's lines show, the person's corrections in it (#2040).
 #[test]
-fn another_number_told_by_a_service_is_said_on_this_transcript_alone() {
+fn the_number_of_voices_found_is_the_one_the_lines_show_once_corrected() {
+    for engine in [HOST, "sherpa-onnx"] {
+        let root = tempfile::tempdir().unwrap();
+        let folder = meeting(root.path());
+        heard(&folder, 4);
+        fs::write(folder.join("session.json"), r#"{"contract":"session-audio/v3"}"#).unwrap();
+        let told: Vec<_> = (0..)
+            .zip(["1", "2", "3", "3"])
+            .map(|(start, voice)| serde_json::json!({"track": "remote", "start": start, "voice": voice}))
+            // A voice told where no line starts is on no line.
+            .chain([serde_json::json!({"track": "remote", "start": 7.5, "voice": "4"})])
+            .collect();
+        let kept = serde_json::json!({"contract": "voices/v1", "hint": 2, "engine": engine, "model": "m",
+                                      "aligned_on": "2026-12-15T10:42:07+01:00", "made": "2026-12-15T10:43:51+01:00", "told": told});
+        fs::write(folder.join(telling::FILE), kept.to_string()).unwrap();
+        assert_eq!(telling::told_other(&folder), Some(3), "{engine}");
+        let when = "2026-12-15T11:00:00+01:00";
+        voices::line_named(&folder, "local", 4.0, "Inès", when).unwrap();
+        assert_eq!(
+            telling::told_other(&folder),
+            Some(3),
+            "{engine}: the person's own line is no voice of the call"
+        );
+        voices::voice_named(&folder, "remote", 0.0, "Ada", when).unwrap();
+        assert_eq!(telling::told_other(&folder), Some(3), "{engine}: a name adds no voice");
+        voices::line_named(&folder, "remote", 2.0, "Ada", when).unwrap();
+        assert_eq!(telling::told_other(&folder), Some(3), "{engine}: the third keeps a line");
+        voices::line_named(&folder, "remote", 3.0, "Ada", when).unwrap();
+        assert_eq!(
+            telling::told_other(&folder),
+            None,
+            "{engine}: the lines show two voices, as the person said"
+        );
+    }
+}
+
+/// As many voices told as the person said: a correction of theirs alone never makes the page say another number (#2040).
+#[test]
+fn a_correction_alone_never_says_another_number_of_voices() {
+    for engine in [HOST, "sherpa-onnx"] {
+        let root = tempfile::tempdir().unwrap();
+        let folder = meeting(root.path());
+        heard(&folder, 4);
+        fs::write(folder.join("session.json"), r#"{"contract":"session-audio/v3"}"#).unwrap();
+        let told: Vec<_> = (0..)
+            .zip(["1", "2", "1", "2"])
+            .map(|(start, voice)| serde_json::json!({"track": "remote", "start": start, "voice": voice}))
+            .collect();
+        let kept = serde_json::json!({"contract": "voices/v1", "hint": 2, "engine": engine, "model": "m",
+                                      "aligned_on": "2026-12-15T10:42:07+01:00", "made": "2026-12-15T10:43:51+01:00", "told": told});
+        fs::write(folder.join(telling::FILE), kept.to_string()).unwrap();
+        let shown = || {
+            let kitokey_shell::meeting::Read::Present(shown) = telling::shown(&folder) else {
+                panic!("{engine}: no transcript")
+            };
+            let call = shown.segments.into_iter().filter(|line| line.track == "remote");
+            call.filter_map(|line| line.voice).collect::<HashSet<_>>().len()
+        };
+        let when = "2026-12-15T11:00:00+01:00";
+        assert_eq!((shown(), telling::told_other(&folder)), (2, None), "{engine}");
+        voices::line_named(&folder, "remote", 3.0, "Ada", when).unwrap();
+        assert_eq!((shown(), telling::told_other(&folder)), (3, None), "{engine}: a new name on a line");
+        for start in [0.0, 1.0, 2.0] {
+            voices::line_named(&folder, "remote", start, "Ada", when).unwrap();
+        }
+        assert_eq!(
+            (shown(), telling::told_other(&folder)),
+            (1, None),
+            "{engine}: every line given to one"
+        );
+    }
+}
+
+/// Nothing to say when the page opens, whatever the step told: naming the lines one by one never makes it speak (ines, #2049).
+#[test]
+fn a_page_that_said_no_other_number_says_none_once_its_lines_are_named() {
+    // No voice told; then three, the third where no line starts.
+    let nothing: &[(f64, &str)] = &[];
+    let one_on_no_line: &[(f64, &str)] = &[(0.0, "1"), (1.0, "2"), (2.0, "1"), (7.5, "3")];
+    for engine in [HOST, "sherpa-onnx"] {
+        for told in [nothing, one_on_no_line] {
+            let root = tempfile::tempdir().unwrap();
+            let folder = meeting(root.path());
+            heard(&folder, 4);
+            fs::write(folder.join("session.json"), r#"{"contract":"session-audio/v3"}"#).unwrap();
+            let entry = |(start, voice): &(f64, &str)| serde_json::json!({"track": "remote", "start": start, "voice": voice});
+            let kept = serde_json::json!({"contract": "voices/v1", "hint": 2, "engine": engine, "model": "m",
+                                          "aligned_on": "2026-12-15T10:42:07+01:00", "made": "2026-12-15T10:43:51+01:00",
+                                          "told": told.iter().map(entry).collect::<Vec<_>>()});
+            fs::write(folder.join(telling::FILE), kept.to_string()).unwrap();
+            assert_eq!(telling::told_other(&folder), None, "{engine}, {told:?}: as opened");
+            for (start, name) in [(0.0, "Ada"), (1.0, "Inès"), (2.0, "Maya"), (3.0, "Noé")] {
+                voices::line_named(&folder, "remote", start, name, "2026-12-15T11:00:00+01:00").unwrap();
+                assert_eq!(telling::told_other(&folder), None, "{engine}, {told:?}: {name} on a line");
+            }
+        }
+    }
+}
+
+#[test]
+fn another_number_of_voices_found_is_said_whoever_told_them_on_this_transcript_alone() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path());
+    heard(&folder, 4);
     let other = |engine: &str, aligned_on: &str, voices: &[&str]| {
         let told: Vec<_> = (0..)
             .zip(voices)
@@ -382,10 +500,14 @@ fn another_number_told_by_a_service_is_said_on_this_transcript_alone() {
         telling::told_other(&folder)
     };
     let made = "2026-12-15T10:42:07+01:00";
-    assert_eq!(other(HOST, made, &["1", "2", "1"]), Some(2));
-    assert_eq!(other(HOST, made, &["1", "2", "3", "1"]), None);
-    assert_eq!(other(HOST, "2026-12-14T10:42:07+01:00", &["1", "2"]), None);
-    assert_eq!(other("sherpa-onnx", made, &["1", "2"]), None);
+    // A service, and the engine on this computer (#2040).
+    for engine in [HOST, "sherpa-onnx"] {
+        assert_eq!(other(engine, made, &["1", "2", "1"]), Some(2), "{engine}");
+        assert_eq!(other(engine, made, &["1", "2", "3", "4"]), Some(4), "{engine}");
+        assert_eq!(other(engine, made, &["1", "2", "3", "1"]), None, "{engine}: everyone was found");
+        assert_eq!(other(engine, made, &[]), None, "{engine}: no line to count");
+        assert_eq!(other(engine, "2026-12-14T10:42:07+01:00", &["1", "2"]), None, "{engine}");
+    }
     telling::keep(&folder, 3).unwrap();
     assert_eq!(telling::told_other(&folder), None);
 }
