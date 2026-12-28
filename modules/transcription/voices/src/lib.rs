@@ -43,6 +43,10 @@ pub trait Diarizer {
     fn name(&self) -> (String, String);
     /// The turns of one track, the number of voices given or not (`exact(n) · none`).
     fn voices(&mut self, track: &[f32], hint: Option<u32>) -> io::Result<Told>;
+    /// Whether turns this engine and model gave before, for the same number, stand for an answer.
+    fn reads_back(&self, _kept: &[Turn], _hint: u32) -> bool {
+        true
+    }
 }
 
 /// What a run did, for the program to say.
@@ -187,7 +191,7 @@ pub fn tell(folder: &Path, engine: &mut dyn Diarizer) -> io::Result<Outcome> {
     let key = json!({ "engine": name, "model": model, "hint": hint, "length": length });
     let derived = folder.join("derived");
     let path = derived.join("turns.json");
-    let (told, made_in) = match kept(&path, &key) {
+    let (told, made_in) = match kept(&path, &key).filter(|(told, _)| engine.reads_back(&told.turns, hint)) {
         Some(kept) => kept,
         None => {
             let began = Instant::now();
