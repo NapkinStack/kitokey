@@ -22,6 +22,18 @@ fn stem(path: &str) -> String {
         .map_or_else(|| path.to_string(), |stem| stem.to_string_lossy().into_owned())
 }
 
+/// Asked for more voices than it holds embeddings, which a short sound gives few of, sherpa-onnx puts everyone in one
+/// voice (k2-fsa/sherpa-onnx#4625, read at 2.0.4): one voice where several were asked is not taken for an answer (#2039).
+fn one_for_all(turns: &[Turn], hint: Option<u32>) -> bool {
+    hint.is_some_and(|n| n > 1) && !turns.is_empty() && turns.iter().all(|turn| turn.label == turns[0].label)
+}
+
+/// The turns the engine tells for the number given; everyone in one voice, it is asked again without it.
+pub fn asked(hint: Option<u32>, mut engine: impl FnMut(Option<u32>) -> io::Result<Vec<Turn>>) -> io::Result<Vec<Turn>> {
+    let turns = engine(hint)?;
+    if one_for_all(&turns, hint) { engine(None) } else { Ok(turns) }
+}
+
 impl Diarizer for Sherpa {
     fn name(&self) -> (String, String) {
         (
@@ -30,13 +42,16 @@ impl Diarizer for Sherpa {
         )
     }
 
+    /// A version before #2039 kept such turns; one person alone heard is told again too, to the same end.
+    fn reads_back(&self, kept: &[Turn], hint: u32) -> bool {
+        !one_for_all(kept, Some(hint))
+    }
+
     fn voices(&mut self, track: &[f32], hint: Option<u32>) -> io::Result<Told> {
         let mut config = OfflineSpeakerDiarizationConfig::default();
         config.segmentation.pyannote.model = Some(self.segmentation.clone());
         config.embedding.model = Some(self.embedding.clone());
         config.clustering.threshold = self.threshold;
-        // The number given is the clusters' number; none, the threshold decides.
-        config.clustering.num_clusters = hint.map_or(-1, |n| n as i32);
         let engine = OfflineSpeakerDiarization::create(&config)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the models were refused"))?;
         if engine.sample_rate() != kitokey_transcription::step::RATE as i32 {
@@ -45,16 +60,18 @@ impl Diarizer for Sherpa {
                 "the segmentation model does not hear at 16000 Hz",
             ));
         }
-        let result = engine.process(track).ok_or_else(|| io::Error::other("the engine told no turns"))?;
-        let turns = result
-            .sort_by_start_time()
-            .into_iter()
-            .map(|turn| Turn {
+        let turns = asked(hint, |number| {
+            // The number given is the clusters' number; none, the threshold decides.
+            config.clustering.num_clusters = number.map_or(-1, |n| n as i32);
+            engine.set_config(&config);
+            let result = engine.process(track).ok_or_else(|| io::Error::other("the engine told no turns"))?;
+            let turns = result.sort_by_start_time().into_iter().map(|turn| Turn {
                 start: f64::from(turn.start),
                 end: f64::from(turn.end),
                 label: turn.speaker.max(0) as u32,
-            })
-            .collect();
+            });
+            Ok(turns.collect())
+        })?;
         Ok(Told {
             turns,
             ran_on: Some("processor".into()),
