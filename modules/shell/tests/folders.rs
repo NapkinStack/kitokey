@@ -79,13 +79,34 @@ fn everything_goes_to_the_trash_by_the_one_way_the_macs_sandbox_lets_through() {
 }
 
 /// The trash's own error names the whole path of the file it refused, on Windows too since trash 5.4: what a command
-/// tells of it goes to the log, which holds no path (`Shell::told`).
+/// tells of it goes to the log, which holds no path (`Shell::told`). Read from the source: in each function that sends
+/// to the trash, the error is handed to `refusal` alone, which gives its reason.
 #[test]
 fn what_the_trash_refused_is_told_without_its_own_words() {
     let source: String = shell_sources::shell();
-    let told = |call: &str| call.split(';').next().unwrap().contains(", error)");
-    let named = source.split("folders::to_trash(").skip(1).filter(|call| told(call)).count();
-    assert_eq!(named, 0, "the trash's error handed to `told`");
+    let senders: Vec<&str> = source
+        .split("\n}\n")
+        .filter(|function| function.contains("folders::to_trash("))
+        .collect();
+    assert_eq!(senders.len(), 3);
+    for sender in senders {
+        let name = sender.split("fn ").nth(1).unwrap().split('(').next().unwrap();
+        let mut left: String = sender.split_whitespace().collect();
+        assert!(left.contains("refusal("), "{name}: no reason told");
+        for allowed in [
+            "map_err(|error|",
+            "|error:&trash::Error|",
+            "refusal(&error)",
+            "refusal(error)",
+            "refused(&error)",
+            "errors::",
+        ] {
+            left = left.replace(allowed, "");
+        }
+        for kept in ["error", "map_err(", "trash::Error"] {
+            assert!(!left.contains(kept), "{name}: the trash's error used beside its reason, in {left}");
+        }
+    }
 }
 
 #[test]
