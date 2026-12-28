@@ -441,9 +441,10 @@ with its size at 03:09:43: « Download the summary engine (5 GB) », « From hug
 crate the program links under its licence's text, then what the window draws that is no crate —
 Lucide's icons (`ui/LUCIDE-LICENSE`) and Montserrat's outlines in its name (`ui/MONTSERRAT-OFL.txt`).
 It is made with cargo-about from `about.toml`, whose `accepted` list refuses any other licence, GPL
-among them, and `about.hbs`, which holds the two files' texts; it is committed, and
-`tests/notices.rs` is red once it no longer names the crates the program links, or no longer holds
-either file as written. `about.toml`'s header gives the two commands that make it again.
+among them, and `about.hbs`, which holds the two files' texts and the models' section; it is committed, and
+`tests/notices.rs` is red once it no longer names the crates the program links or each file of
+`registry/models.json`, or no longer holds either file as written. `about.toml`'s header gives the two
+commands that make it again.
 
 ## Contracts
 
