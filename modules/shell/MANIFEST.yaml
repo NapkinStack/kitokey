@@ -128,12 +128,10 @@ dependencies:
     exit_strategy: >
       Three functions and the store's opening in src/keys.rs; secret-tool, the Keychain and the
       Credential Manager's own interfaces replace it.
-  - name: trash
-    purpose: Moves the audio kept longer than the settings say to the system's trash, never deleting it
-    adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
-    exit_strategy: >
-      One function, to_trash, in src/folders.rs; gio trash and the systems' own trash
-      interfaces replace it.
+  - name: gio
+    purpose: On Linux, sends meetings, audio and kept versions to the desktop's trash, never deleting them (#2043)
+    adr: docs/adr/0030-the-trash-by-each-system-s-own-call.md
+    exit_strategy: One call in src/trash.rs; the binding of GTK 4 replaces it when Tauri leaves GTK 3.
   - name: http
     purpose: Reads a provider's address as kitokey-summary does, to tell one of this machine
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
@@ -300,17 +298,21 @@ dependencies:
   - name: windows
     purpose: >
       On Windows only, the Store's licence and its purchase (D83): StoreContext, the package's
-      identity, and IInitializeWithWindow giving the Store Kitokey's window; 0.62, MIT or
+      identity, and IInitializeWithWindow giving the Store Kitokey's window; the Recycle Bin (#2043); 0.62, MIT or
       Apache-2.0, Microsoft's own projection, already among Tauri's dependencies at this version
     adr: docs/pdr/0005-on-windows-the-trial-ends-without-locking-the-meetings.md
     exit_strategy: >
-      The module store of src/licence.rs alone; windows-rs's smaller crates, or the same calls
+      The module store of src/licence.rs and src/trash.rs; windows-rs's smaller crates, or the same calls
       through any WinRT projection, replace it. Removing it, Windows reads no licence: nothing
       is limited, as on the zip.
   - name: objc2-foundation
-    purpose: On macOS, keeps a folder the user chose open to the sandboxed app's next starts, by its bookmark (#1758)
+    purpose: >-
+      On macOS, a folder the user chose kept open to the next starts
+      (#1758), and the trash, by NSFileManager (#2043)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
-    exit_strategy: Two calls in src/folders.rs; Apple's NSURL through objc2's msg_send replaces the crate.
+    exit_strategy: >-
+      Three calls in src/folders.rs and src/trash.rs; Apple's classes through
+      objc2's msg_send replace the crate.
   - name: objc2-service-management
     purpose: On macOS, reads and changes the app's login item, Settings' start-with-the-session switch (#642)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md

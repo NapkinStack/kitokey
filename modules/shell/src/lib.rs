@@ -68,6 +68,7 @@ pub mod summarising;
 pub mod telling;
 pub mod tls;
 pub mod transcription;
+mod trash;
 pub mod trial;
 pub mod versions;
 pub mod voices;

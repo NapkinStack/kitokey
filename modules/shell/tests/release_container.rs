@@ -1,5 +1,6 @@
 //! What `scripts/release.sh` hands the container it builds in: the signing worker's address and its secret (D192),
-//! by their names alone, so that no value is in a command another program of the machine can read, nor in a log.
+//! by their names alone, so that no value is in a command another program of the machine can read, nor in a log; and
+//! where the error reports go, with the privacy policy its build reads (D265).
 //! A stand-in for podman notes each command it is given, and what the container would be given of the environment.
 #![cfg(target_os = "linux")]
 
@@ -63,6 +64,7 @@ fn released(signer: &[(&str, &str)]) -> (String, Vec<String>, String) {
         .env("KITOKEY_TARGET", "ubuntu-24.04")
         .env_remove("KITOKEY_SIGNER_URL")
         .env_remove("KITOKEY_SIGNER_SECRET")
+        .env_remove("KITOKEY_REPORTS_URL")
         .envs(signer.iter().copied())
         .output()
         .unwrap();
@@ -96,4 +98,23 @@ fn without_them_the_container_is_given_neither() {
     let (_, given, _) = released(&[]);
     assert!(given.contains(&"CARGO_TARGET_DIR=/target".to_owned()), "{given:?}");
     assert!(!given.iter().any(|one| one.starts_with("KITOKEY_SIGNER")), "{given:?}");
+}
+
+/// Every release has our relay's address (ADR-0027), unless whoever builds it names another, or none.
+#[test]
+fn the_container_is_given_where_the_reports_go_and_the_policy_its_build_reads() {
+    let reports = |given: &[String]| {
+        let named = given.iter().find_map(|one| one.strip_prefix("KITOKEY_REPORTS_URL="));
+        named.map(String::from)
+    };
+    let (commands, given, _) = released(&[]);
+    assert_eq!(reports(&given).as_deref(), Some("https://kitokey.com/reports"));
+    // Beside `/src` as `docs/` is beside the module: `build.rs` reads `../../docs/privacy.md`.
+    let mounted = commands.lines().find_map(|word| word.strip_suffix(":/docs/privacy.md:ro"));
+    let policy = mounted.unwrap_or_else(|| panic!("the policy is not mounted: {commands}"));
+    assert!(fs::read_to_string(policy).unwrap().contains("privacy policy"), "{policy}");
+    let (_, given, _) = released(&[("KITOKEY_REPORTS_URL", "https://reports.example/errors")]);
+    assert_eq!(reports(&given).as_deref(), Some("https://reports.example/errors"));
+    let (_, given, _) = released(&[("KITOKEY_REPORTS_URL", "")]);
+    assert_eq!(reports(&given).as_deref(), Some(""), "none asked for");
 }

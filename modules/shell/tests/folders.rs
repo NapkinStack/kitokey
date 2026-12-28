@@ -65,48 +65,12 @@ fn a_folder_is_said_from_the_persons_home_the_sandboxs_own_told_apart() {
     assert_eq!(folders::said(Path::new("/srv/meetings"), None), "/srv/meetings");
 }
 
-/// Read from the source: the Mac's sandbox refuses the Finder's way, the crate's default, and no test runs in it
-/// (measured on macOS 26.7.3, #2011).
+/// Read from the source: the Mac's sandbox refuses the Finder's way, and no test runs in it (measured on macOS 26.7.3,
+/// #2011).
 #[test]
 fn everything_goes_to_the_trash_by_the_one_way_the_macs_sandbox_lets_through() {
-    let source: String = shell_sources::shell();
-    for direct in ["trash::delete", "TrashContext"] {
-        assert!(!source.contains(direct), "{direct}: not through folders::to_trash");
-    }
-    assert_eq!(source.matches("folders::to_trash(").count(), 4);
-    let one = include_str!("../src/folders.rs");
-    assert!(one.contains("set_delete_method(DeleteMethod::NsFileManager)"));
-}
-
-/// The trash's own error names the whole path of the file it refused, on Windows too since trash 5.4: what a command
-/// tells of it goes to the log, which holds no path (`Shell::told`). Read from the source: in each function that sends
-/// to the trash, the error is handed to `refusal` alone, which gives its reason.
-#[test]
-fn what_the_trash_refused_is_told_without_its_own_words() {
-    let source: String = shell_sources::shell();
-    let senders: Vec<&str> = source
-        .split("\n}\n")
-        .filter(|function| function.contains("folders::to_trash("))
-        .collect();
-    assert_eq!(senders.len(), 3);
-    for sender in senders {
-        let name = sender.split("fn ").nth(1).unwrap().split('(').next().unwrap();
-        let mut left: String = sender.split_whitespace().collect();
-        assert!(left.contains("refusal("), "{name}: no reason told");
-        for allowed in [
-            "map_err(|error|",
-            "|error:&trash::Error|",
-            "refusal(&error)",
-            "refusal(error)",
-            "refused(&error)",
-            "errors::",
-        ] {
-            left = left.replace(allowed, "");
-        }
-        for kept in ["error", "map_err(", "trash::Error"] {
-            assert!(!left.contains(kept), "{name}: the trash's error used beside its reason, in {left}");
-        }
-    }
+    assert_eq!(shell_sources::shell().matches("folders::to_trash(").count(), 4);
+    assert!(include_str!("../src/trash.rs").contains(".trashItemAtURL_"));
 }
 
 #[test]

@@ -361,7 +361,7 @@ sleep 3
 check test -e "$old/local.wav" -a -e "$old/derived/local.wav"
 check is "$(titles 'Audio pas entièrement mis à la corbeille')" 1
 check grep -q "rien n.a .t. supprim" "$work/notified"
-check test -z "$(grep -E 'trash. operation|FileSystem|Os \{' "$work/notified")"
+check test -z "$(grep -F "$work/data/Trash" "$work/notified")"   # the trash's own words name its folder
 click 6
 rm "$work/data/Trash"
 start fr_FR.UTF-8 "keep_audio = 1" "$work/kitokey-capture"
