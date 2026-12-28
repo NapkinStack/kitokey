@@ -103,7 +103,9 @@ dependencies:
   - name: jiff
     purpose: The local day, hour and offset a session is named and dated by
     adr: docs/adr/0029-dates-by-jiff-chrono-being-no-longer-maintained.md
-    exit_strategy: Two formatting calls in src/lib.rs, and the hour read in src/main.rs; any library that gives the local offset replaces it.
+    exit_strategy: >
+      Two formatting calls in src/lib.rs, and the hour read in src/main.rs; any library that gives the
+      local offset replaces it.
   - name: ctrlc
     purpose: Stops a recording cleanly on an interrupt or a termination signal
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
