@@ -25,9 +25,9 @@ ignore = [
     # given to it (pdf.rs, `Paper::file`), and what a person wrote enters as an escaped string.
     { id = "RUSTSEC-2026-0194", reason = "quick-xml, by typst: no text of a person reaches it — read again on 2027-03-31" },
     { id = "RUSTSEC-2026-0195", reason = "quick-xml, by typst: no text of a person reaches it — read again on 2027-03-31" },
-    # zbus 5.19.0, which tauri-plugin-single-instance brings by asking for ^5.9: a program already running in the
-    # person's own session can make Kitokey deaf to D-Bus, on Linux; a recording, made by capture without zbus, goes on.
-    { id = "RUSTSEC-2026-0724", reason = "zbus 5.19.1 has the fix, the advisory does not name it yet, #2004 — read again on 2027-01-18" },
+    # zbus, brought by tauri-plugin-single-instance: a program already running in the person's own session could make
+    # Kitokey deaf to D-Bus, on Linux. Kitokey ships 5.19.1, which has the fix: the exception waits for the advisory alone.
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5.19.1, shipped, has the fix; the advisory does not name it yet, #2004 — read again on 2027-01-18" },
     # No known vulnerability: nobody maintains it.
     { id = "RUSTSEC-2026-0543", reason = "chrono: to be replaced, #1939 — read again on 2027-03-31" },
 ]
