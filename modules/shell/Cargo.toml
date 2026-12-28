@@ -1,6 +1,6 @@
 [package]
 name = "kitokey-shell"
-version = "1.1.1"
+version = "1.2.0"
 edition = "2024"
 publish = false
 
@@ -14,7 +14,8 @@ name = "errors_main_thread"
 harness = false
 
 [dependencies]
-chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+# Windows has no table of time zones: without `tzdb-bundle-platform`, its hours would be written in UTC (ADR-0029).
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 dirs = "6"
 keyring-core = "1.0.1"
 pulldown-cmark = { version = "0.13.4", default-features = false, features = ["html"] }

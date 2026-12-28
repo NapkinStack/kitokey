@@ -2363,8 +2363,8 @@ fn a_notice_of_minutes_failed_by_the_meetings_own_model_says_what_its_page_says(
 }
 
 /// A meeting's day and hour, as the window's `Intl` says them (CLDR's abbreviated months).
-fn at(day: &str, time: &str) -> chrono::NaiveDateTime {
-    chrono::NaiveDateTime::parse_from_str(&format!("{day} {time}"), "%Y-%m-%d %H:%M").unwrap()
+fn at(day: &str, time: &str) -> jiff::civil::DateTime {
+    jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M", format!("{day} {time}")).unwrap()
 }
 
 #[test]
@@ -2374,11 +2374,11 @@ fn a_day_and_an_hour_are_said_as_the_window_says_them() {
     ];
     let english = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     for (month, (fr, en)) in french.iter().zip(english).enumerate() {
-        let day = chrono::NaiveDate::from_ymd_opt(2026, month as u32 + 1, 18).unwrap();
+        let day = jiff::civil::date(2026, month as i8 + 1, 18);
         assert_eq!(words::day(day, Language::French), format!("18 {fr}"));
         assert_eq!(words::day(day, Language::English), format!("{en} 18"));
     }
-    let first = chrono::NaiveDate::from_ymd_opt(2026, 11, 1).unwrap();
+    let first = jiff::civil::date(2026, 11, 1);
     assert_eq!(
         (words::day(first, Language::French), words::day(first, Language::English)),
         ("1 nov.".into(), "Nov 1".into())

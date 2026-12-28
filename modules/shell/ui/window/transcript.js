@@ -340,6 +340,7 @@ function whoPanel(card, read, segment, who, words, session, names) {
         if (shown) sayWho(shown, one, words, names);
       });
       peoplePainted(read, words, names);
+      voicesServed?.(nameOf(session), { other: now.voices_told_other });
       close();
     } catch (why) {
       said.textContent = fill(words.who_failed, why);

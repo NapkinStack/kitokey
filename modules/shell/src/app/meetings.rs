@@ -79,7 +79,7 @@ pub(crate) struct Opened {
 }
 
 pub(crate) fn versions(folder: &Path, sections: [&str; 3]) -> Versions {
-    let at = |made: Option<String>| made.and_then(|made| chrono::DateTime::parse_from_rfc3339(&made).ok());
+    let at = |made: Option<String>| made.and_then(|made| Some(dates::instant(&made)?.timestamp()));
     let of_transcript = |file: PathBuf| match meeting::kept(&file) {
         Read::Present(made) => (file, at(made.made)),
         _ => (file, None),
@@ -97,11 +97,7 @@ pub(crate) fn versions(folder: &Path, sections: [&str; 3]) -> Versions {
 
 /// Whether a summary made at `summary` was made on the transcript made at `transcript`, the next version of it
 /// made at `other` (#1070): after it, and before the next when there is one.
-pub(crate) fn made_on(
-    summary: chrono::DateTime<chrono::FixedOffset>,
-    transcript: chrono::DateTime<chrono::FixedOffset>,
-    other: MadeAt,
-) -> bool {
+pub(crate) fn made_on(summary: jiff::Timestamp, transcript: jiff::Timestamp, other: MadeAt) -> bool {
     summary >= transcript && !other.is_some_and(|other| other > transcript && summary >= other)
 }
 
@@ -129,10 +125,10 @@ pub(crate) fn newest_first(folder: &Path, mut kept: Vec<Previous>) -> Vec<Previo
     let at = |kept: &Previous| {
         kept.made
             .as_deref()
-            .and_then(|made| chrono::DateTime::parse_from_rfc3339(made).ok())
+            .and_then(|made| Some(dates::instant(made)?.timestamp()))
             .or_else(|| {
                 let written = folder.join(&kept.id).metadata().and_then(|file| file.modified()).ok()?;
-                Some(chrono::DateTime::<chrono::Local>::from(written).fixed_offset())
+                jiff::Timestamp::try_from(written).ok()
             })
     };
     kept.sort_by_cached_key(|kept| std::cmp::Reverse(at(kept)));
@@ -330,7 +326,7 @@ pub(crate) fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, wh
 
 /// When a voice is given, as the transcript keeps it.
 pub(crate) fn given_now() -> String {
-    chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
+    dates::now()
 }
 
 #[tauri::command]

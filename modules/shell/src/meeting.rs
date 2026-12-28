@@ -125,7 +125,7 @@ fn read_from(file: &Path) -> Read<Transcript> {
             Some("complete") => {
                 read.complete = true;
                 // An instant the window can place in its day, or none: never a time made up.
-                read.made = text_of(&value, "made").filter(|made| chrono::DateTime::parse_from_rfc3339(made).is_ok());
+                read.made = text_of(&value, "made").filter(|made| crate::dates::instant(made).is_some());
                 let at_least_zero = |name: &str| {
                     value
                         .get(name)
