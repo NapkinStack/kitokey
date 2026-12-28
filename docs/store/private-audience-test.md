@@ -28,7 +28,8 @@ Windows are in **bold**. The answers go to [#482](https://github.com/NapkinStack
 
 ## From the private audience to the public
 
-1. A **first submission**, its audience private: the named testers alone find Kitokey, by its link.
+1. A **first submission**, its audience private: the named testers alone find Kitokey, by the link Partner
+   Center gives for them or by a search in the Microsoft Store app; no search on the web shows it.
 2. **Their call**, the test below. It decides.
 3. A **second submission**, its audience public. It cannot be undone: once public, « you can't choose **Private audience** in
    a later submission » ([Microsoft's page](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options),
@@ -51,8 +52,9 @@ trial is theirs too. Step 1 asks them to take the trial, and to stop if the Stor
 Comptez trente minutes, plus l'appel et le téléchargement des moteurs. Pour chaque étape, notez **oui** ou **non**, et ce
 qui vous a surpris.
 
-1. **Installer depuis le Store.** Ouvrez le lien qu'on vous a envoyé, connecté avec ce compte personnel : Kitokey
-   n'apparaît pas dans une recherche. Prenez l'essai gratuit. Si le Store ne propose que l'achat, n'achetez pas et
+1. **Installer depuis le Store.** Ouvrez le lien qu'on vous a envoyé, connecté avec ce compte personnel. Avec ce
+   compte, une recherche dans l'application Microsoft Store trouve aussi Kitokey ; une recherche sur le web, non. Prenez
+   l'essai gratuit. Si le Store ne propose que l'achat, n'achetez pas et
    écrivez-le. Attendu : aucun avertissement de Windows.
 2. **Le premier démarrage.** Lancez Kitokey depuis le menu Démarrer. Attendu : « Vos réunions restent sur cet
    ordinateur. », et rien n'est téléchargé avant votre clic sur le bouton qui commence par **Télécharger** et dit une

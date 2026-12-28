@@ -602,6 +602,9 @@ for name, (section, required) in ASKED.items():
     missing = unanswered({"listing.md": microsoft, "mac-listing.md": listing}[name], section, required)
     check(f"docs/store/{name}: each field its store asks before a first sale has a value, or who owes it and where it is typed (D293 c1)",
           not missing, missing)
+# D258 c4: no server is chosen for the error reports, so what each store is told says that this version sends none.
+silent = [name for name, text in {"listing.md": microsoft, "mac-listing.md": listing}.items() if "this version sends no error report" not in text.lower()]
+check("each listing says that this version sends no error report (D258 c4)", not silent, silent)
 told = re.findall(r"^\| `(com\.napkinstack\.kitokey\.\w+)` \| (English|Français) \| ([^|]+) \| ([^|]+) \|$", listing, re.M)
 check("the Mac's two purchases are named and described in both languages, within App Store Connect's limits (D293 c1)",
       [row[:2] for row in told] == [(f"com.napkinstack.kitokey.{one}", language) for one in ("trial14", "unlock") for language in ("English", "Français")]
