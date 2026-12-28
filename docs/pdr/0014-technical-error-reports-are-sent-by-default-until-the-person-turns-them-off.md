@@ -109,6 +109,8 @@ closed list of technical fields, tests on the bytes received, and one switch.
 6. **People are told before a version is given the address**: the privacy policy, each store's declaration and the version's
    release notes say that technical error reports are sent by default, what leaves, to whom, for how long it is kept, and how to turn it
    off.
+   One exception, decided by the decider on 2026-12-28: the privacy policy says what leaves in general words, technical data about
+   the error and never the meetings, rather than by a list. The whole list is decision 4's.
 7. **Kitokey no longer says that nothing leaves the computer.** On its screens, in the stores, on its site, in its README and in
    the system's requests for the microphone and the sound, what it promises is said of the meetings.
    One exception, decided by the decider on 2026-12-28: the title of the site's landing page, and the share picture that shows it, keep
