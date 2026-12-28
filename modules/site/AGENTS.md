@@ -63,6 +63,9 @@ Astro's telemetry is off in every script.
 
 ## Known traps
 
+- Cloudflare Pages bundles `functions/` with an older esbuild than Node's own syntax: an import attribute
+  (`with { type: "json" }`) stopped every publication from 2026-12-25 to 2026-12-28 (#2034). The tests run
+  each function bundled as Pages does (`bundled()` in `tests/helpers.mjs`, `tests/functions.test.mjs`).
 - The tests that open a page need a Chromium the machine has (`CHROME_PATH`, else the usual paths); in a
   sandbox that refuses `socket()`, Chromium aborts: run them where the attest runs.
 - A path in `site.config.mjs` resolves from the module's folder, where npm runs every script: run them from there.
