@@ -528,6 +528,129 @@ check("its screenshots: D137's four views in each language, in their order, 2880
       named == [(language, view) for language in ("en", "fr") for view in VIEWS]
       and all(os.path.exists(path) and size(path) == (2880, 1800) for path in shots.values()),
       {key: size(path) if os.path.exists(path) else "missing" for key, path in shots.items()} or named)
+# D258 c2: every shot the listings name is there at its store's size, in both languages, its words beside it, and none
+# the listings do not name is left there.
+try:
+    microsoft = open(os.path.join(docs, "listing.md"), encoding="utf-8").read()
+except OSError:
+    microsoft = ""
+told = re.findall(r"^\| \d \| `([\w-]+\.png)` \|", microsoft, re.M)
+SIZES = {"": (1920, 1080), "mac": (2880, 1800)}
+wanted = {os.path.join(store, language, name): most for store, most in SIZES.items() for language in ("en", "fr") for name in VIEWS}
+def laid(path):
+    whole = os.path.join(docs, "shots", path)
+    return size(whole) if os.path.exists(whole) else "missing"
+found = {path: laid(path) for path in wanted}
+check("the Microsoft Store's listing names D137's four views in their order, and each listing's shots are at its store's size, in both languages (D258 c2)",
+      told == VIEWS and found == wanted, [told, {path: got for path, got in found.items() if got != wanted[path]}])
+folder = os.path.join(docs, "shots")
+held = {os.path.relpath(os.path.join(at, name), folder) for at, _, names in os.walk(folder) for name in names}
+expected = set(wanted) | {path[:-4] + ".txt" for path in wanted}
+check("each shot has its words beside it, and docs/store/shots holds nothing else (D258 c2)", held == expected, sorted(held ^ expected))
+# D258 c3: the old sentences of D247's table (docs/project/drawings/D247-a-meeting-read-again/sentences.md), as the shots
+# and the Mac's requests would say them: false once a technical report is sent. Read whatever the case, the spaces and the apostrophe.
+OLD = ["rien ne quitte cet ordinateur", "rien ne quitte votre", "nothing leaves this computer", "nothing leaves your", "it stays on your mac",
+       "tout reste sur cet ordinateur", "everything stays on this computer", "rien n'est envoyé", "nothing is sent",
+       "sur cet ordinateur, rien ne part", "on this computer, nothing leaves", "rien ne part jamais tout seul", "nothing ever leaves on its own"]
+def old(text):
+    flat = " ".join(text.replace("\u2019", "'").lower().split())
+    return [sentence for sentence in OLD if sentence in flat]
+said = {}
+for path in sorted(held):
+    if path.endswith(".txt"):
+        with open(os.path.join(folder, path), encoding="utf-8") as words:
+            said[path] = old(words.read())
+check("the shots, read in both languages, say none of the old sentences of D247's table (D258 c3)",
+      len(said) == len(wanted) and not any(said.values()), {path: sentences for path, sentences in said.items() if sentences})
+with open(os.path.join(mac, "words.json"), encoding="utf-8") as words:
+    asked = json.load(words)
+STAYS = {"en": "The sound stays on your Mac unless you choose an online service.",
+         "fr": "Le son reste sur votre Mac, sauf si vous choisissez un service en ligne."}
+check("the Mac's requests for the microphone and the sound end on D247's new sentence, in both languages, and say none of the old ones (D258 c3)",
+      set(asked) == set(STAYS) and all(len(requests) == 2 and all(one.endswith(" " + STAYS[language]) and not old(one) for one in requests.values())
+                                       for language, requests in asked.items()), asked)
+# D293 c2: a confidential meeting's summary and dates do leave, once confirmed again (PDR-0007, amended): no page says never.
+NEVER = ["confidential never leaves", "confidential meeting stays on", "never for a confidential meeting",
+         "confidentielle ne part jamais", "confidentielle reste sur", "jamais pour une réunion confidentielle"]
+promised = {}
+for page_told in ("listing.md", "mac-listing.md", "../privacy.md"):
+    with open(os.path.join(docs, page_told), encoding="utf-8") as words:
+        page_flat = " ".join(words.read().lower().split())
+    promised[page_told] = [sentence for sentence in NEVER if sentence in page_flat]
+check("neither the listings nor privacy.md say that a confidential meeting never leaves: it does, once confirmed again (D293 c2)",
+      not any(promised.values()), promised)
+# D293 c1: every field a store asks before a first sale has its value in docs/store/, or who owes it and where it is typed.
+ASKED = {
+    "listing.md": ("Partner Center — the submission's other fields", {
+        "Listing languages", "Category", "Privacy policy", "Website", "Support contact", "System requirements", "Copyright",
+        "Licence terms", "Age rating (IARC)", "Free trial", "Price", "Countries", "Release date", "Visibility", "Release notes",
+        "Seller details", "Payout and tax profiles"}),
+    "mac-listing.md": ("App Store Connect — the submission's other fields", {
+        "Listing languages", "Category", "Privacy policy", "Privacy answers", "Support address", "Marketing address", "Age rating",
+        "Copyright", "Licence terms", "Content rights", "Purchase: the trial", "Purchase: the unlock", "Purchases' review picture",
+        "Price", "Countries", "Release date", "Release notes", "App Review contact", "Seller details", "Agreement, tax and bank"}),
+}
+DEBT = re.compile(r"Owed by [^,|]+, typed in [^,|]+")
+def unanswered(text, section, asked):
+    part = text.split(f"\n## {section}\n", 1)[-1].split("\n## ", 1)[0] if f"\n## {section}\n" in text else ""
+    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in part.splitlines() if line.startswith("|")]
+    values = {row[0]: row[1] for row in rows if len(row) == 3 and row[0] != "Field" and not re.fullmatch(r":?-+:?", row[0])}
+    return sorted({f"no row: {name}" for name in asked - set(values)}
+                  | {f"neither a value nor who owes it and where it is typed: {name}" for name, value in values.items()
+                     if not value or re.match(r"(owed|none|tbd|to do|to be|unknown|\?|-|—)", value, re.I) and not DEBT.match(value)})
+for name, (section, required) in ASKED.items():
+    missing = unanswered({"listing.md": microsoft, "mac-listing.md": listing}[name], section, required)
+    check(f"docs/store/{name}: each field its store asks before a first sale has a value, or who owes it and where it is typed (D293 c1)",
+          not missing, missing)
+# D258 c4: no server is chosen for the error reports, so what each store is told says that this version sends none.
+silent = [name for name, text in {"listing.md": microsoft, "mac-listing.md": listing}.items() if "this version sends no error report" not in text.lower()]
+check("each listing says that this version sends no error report (D258 c4)", not silent, silent)
+told = re.findall(r"^\| `(com\.napkinstack\.kitokey\.\w+)` \| (English|Français) \| ([^|]+) \| ([^|]+) \|$", listing, re.M)
+check("the Mac's two purchases are named and described in both languages, within App Store Connect's limits (D293 c1)",
+      [row[:2] for row in told] == [(f"com.napkinstack.kitokey.{one}", language) for one in ("trial14", "unlock") for language in ("English", "Français")]
+      and all(2 <= len(name) <= 30 and 0 < len(words) <= 45 for *_, name, words in told), told)
+sample = "\n## S\n\n| Field | Value | Why |\n|---|---|---|\n| A | {} | w |\n"
+check("that reading refuses an empty value, « Owed by the decider » alone and a row that is not there, and takes a value or a whole debt (D293 c1)",
+      all(unanswered(sample.format(value), "S", {"A"}) for value in ("", "Owed by the decider", "None declared yet"))
+      and unanswered(sample.format("x"), "S", {"A", "B"}) == ["no row: B"]
+      and not any(unanswered(sample.format(value), "S", {"A"}) for value in ("x", "Owed by the decider, typed in Partner Center")))
+# D299 c1: the two testers' pages, in French between « Le test » and the next heading: what they quote in « » is the app's own,
+# their answer goes to one place, their issue, and no path in them is dead.
+spoken = os.path.join(os.path.dirname(os.path.dirname(mac)), "shell", "src", "words")
+def flat(text):
+    return " ".join(re.sub(r"\\u\{(?:a0|202f)\}", " ", text).replace("\u00a0", " ").replace("\u202f", " ").replace("\u2019", "'").split())
+app_says = set()
+for at, _, names in os.walk(spoken):
+    for name in names:
+        with open(os.path.join(at, name), encoding="utf-8") as one:
+            app_says |= {flat(text) for text in re.findall(r'"((?:[^"\\]|\\.)*)"', "\n".join(line for line in one if not line.lstrip().startswith("//")))}
+def unread(page):
+    quoted = [flat(text) for text in re.findall(r"«([^»]+)»", page.split("\n## Le test", 1)[-1].split("\n## ", 1)[0])]
+    return ["nothing quoted"] if not quoted else sorted({text for text in quoted if text not in app_says})
+TESTED = {"private-audience-test.md": "482", "testflight-test.md": "426"}
+for name, issue in TESTED.items():
+    whole = os.path.join(docs, name)
+    page = open(whole, encoding="utf-8").read() if os.path.exists(whole) else ""
+    check(f"docs/store/{name}: every word it quotes as Kitokey's is the app's own (D299 c1)", page and not unread(page), unread(page))
+    places = set(re.findall(r"github\.com/NapkinStack/\w+/issues/(\d+)", page)) | set(re.findall(r"[\w.]+@[\w.]+", page))
+    check(f"docs/store/{name}: its answer goes to #{issue} and nowhere else (D299 c1)", places == {issue}, sorted(places))
+    paths = [path for path in re.findall(r"\]\(([^)#:]+)(?:#[^)]*)?\)", page) if not os.path.exists(os.path.join(docs, path))]
+    check(f"docs/store/{name}: no path in it is dead (D299 c1)", page and not paths, paths)
+# D299 c1: the screens the app opens on, in its own order (ui/window/draw.js, ui/first-run.js): the Mac's trial, then the first
+# start's two. Each page quotes its screens' titles in that order; Windows' trial is the Store's, with no screen.
+OPENS = ["Essayez Kitokey gratuitement pendant 14 jours.", "Vos réunions restent sur cet ordinateur.", "Vérifions le son."]
+for name, titles in {"testflight-test.md": OPENS, "private-audience-test.md": OPENS[1:]}.items():
+    whole = os.path.join(docs, name)
+    page = open(whole, encoding="utf-8").read() if os.path.exists(whole) else ""
+    quoted = [text for text in map(flat, re.findall(r"«([^»]+)»", page.split("\n## Le test", 1)[-1])) if text in OPENS]
+    check(f"docs/store/{name}: the screens at the first opening are in the app's order (D299 c1)", quoted == titles, quoted)
+window = os.path.join(os.path.dirname(os.path.dirname(mac)), "shell", "ui")
+drawn = [open(os.path.join(window, *path), encoding="utf-8").read() for path in (("window", "draw.js"), ("first-run.js",))]
+turns = [drawn[0].find("return showOffer(words)"), drawn[0].find("return showFirstRun(words)")]
+check("the app still opens on the trial, then the first start, whose first screen leads to the sound's (D299 c1)",
+      -1 < turns[0] < turns[1] and "showFirstSound(words" in drawn[1].split("function showFirstRun", 1)[-1].split("\n}\n", 1)[0], turns)
+check("that reading refuses a word the app does not say, and takes one it says (D299 c1)",
+      unread("\n## Le test\n« Tout reste sur cet ordinateur. »") and not unread("\n## Le test\n« Plus d'actions »"))
 done, seen, _ = testflight(["VALID"], encryption=None)
 check("a build whose export compliance is not answered is offered to no one, and the run says why",
       done.returncode == 0 and not seen["posted"]
