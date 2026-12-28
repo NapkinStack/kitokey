@@ -1,4 +1,6 @@
-Start recording
+Record
+
+2 meetings found.
 
 Summaries
 Lumen Studio approves the scope: the online shop before the holidays, instalment payments in the second phase. The revised quote comes to $21,400, in two…
@@ -6,16 +8,17 @@ Lumen Studio, quote call
 Lumen Studio wants an online shop before the holidays: 400 products, a budget around $20,000.
 Lumen Studio, project kickoff
 Transcripts
-01:09
+1:09
 The shop team will need some training too.
 Lumen Studio, quote call
-00:10
+0:10
 We sell online through Instagram, we want a real shop.
 Lumen Studio, project kickoff
 143 MB
 ·
 6 meetings
-Sun, Dec 13 · 10:15 AM Title suggested by Kitokey
+Settings
+Wed, Dec 16 · 10:15 AM Title suggested by Kitokey
 Lumen Studio, project kickoff
 24 min
 
@@ -23,17 +26,31 @@ Share
 Calendar
 2
 Confidential
-Nothing leaves this computer
+This meeting stays on this computer
 Meeting details
+Wed
+16
+Dec
+Wednesday, December 16, 2026
+10:15 AM to 10:39 AM · 24 min
+Y
+You
+Others
+Add context
+Spoken language:
+Open folder
 You (your microphone)
 Others (the call’s audio)
-00:00 – 24:06
+0:00 – 24:06
 0:00 / 24:06
 
+1×
+1.5×
+2×
 SUMMARY
 
-Qwen3 8B
-Dec 13 at 10:43 AM
+Gemma 4 12B
+Dec 16 at 10:43 AM
 
 Written by AI: read it before you share it.
 
@@ -46,304 +63,304 @@ WhoWhatWhen
 You	Send a costed proposal 23:46	Friday
 You	Price instalment payments separately 23:59	Friday
 Key points
-The holidays make 40% of the year’s sales. 00:21
-400 products, each in several colours. 00:27
+The holidays make 40% of the year’s sales. 0:21
+400 products, each in several colours. 0:27
 TRANSCRIPT
 
 Whisper large v3 turbo
 
-00:03
+0:03
 You
 Thanks for coming in. Tell us what brings you here.
-00:10
+0:10
 Others
 We sell online through Instagram, we want a real shop.
-00:18
+0:18
 You
 By when?
-00:21
+0:21
 Others
 Before the holidays, that’s 40% of our year.
-00:27
+0:27
 Others
 And we have 400 products, each in several colours.
-00:33
+0:33
 You
 Do you have a budget in mind?
-00:38
+0:38
 Others
 Around $20,000, a bit more if it’s worth it.
-00:45
+0:45
 Others
 Great, that will save us time.
-00:52
+0:52
 Others
 Who signs off the mock-ups on your side?
-01:00
+1:00
 Others
 I do, with Léa for the copy.
-01:05
+1:05
 Others
 We suggest a check-in every two weeks.
-01:13
+1:13
 Others
 That works for us.
-01:17
+1:17
 Others
 How do you handle orders today?
-01:24
+1:24
 Others
 In a spreadsheet, with payments by bank transfer.
-01:33
+1:33
 You
 And the stock, where is it kept up to date?
-01:40
+1:40
 You
 In the same spreadsheet, updated every evening.
-01:47
+1:47
 You
 We can connect it to the shop.
-01:53
+1:53
 You
 Do you already have product photos?
-02:00
+2:00
 You
 Yes, most of them, on a white background.
-02:08
+2:08
 You
 Great, that will save us time.
-02:15
+2:15
 You
 Who signs off the mock-ups on your side?
-02:21
+2:21
 You
 I do, with Léa for the copy.
-02:26
+2:26
 You
 We suggest a check-in every two weeks.
-02:30
+2:30
 You
 That works for us.
-02:34
+2:34
 You
 How do you handle orders today?
-02:41
+2:41
 You
 In a spreadsheet, with payments by bank transfer.
-02:49
+2:49
 Others
 And the stock, where is it kept up to date?
-02:56
+2:56
 Others
 In the same spreadsheet, updated every evening.
-03:02
+3:02
 Others
 We can connect it to the shop.
-03:08
+3:08
 Others
 Do you already have product photos?
-03:15
+3:15
 Others
 Yes, most of them, on a white background.
-03:21
+3:21
 Others
 Great, that will save us time.
-03:28
+3:28
 You
 Who signs off the mock-ups on your side?
-03:34
+3:34
 You
 I do, with Léa for the copy.
-03:39
+3:39
 You
 We suggest a check-in every two weeks.
-03:46
+3:46
 You
 That works for us.
-03:50
+3:50
 You
 How do you handle orders today?
-03:56
+3:56
 You
 In a spreadsheet, with payments by bank transfer.
-04:02
+4:02
 You
 And the stock, where is it kept up to date?
-04:08
+4:08
 Others
 In the same spreadsheet, updated every evening.
-04:16
+4:16
 Others
 We can connect it to the shop.
-04:21
+4:21
 Others
 Do you already have product photos?
-04:28
+4:28
 Others
 Yes, most of them, on a white background.
-04:35
+4:35
 Others
 Great, that will save us time.
-04:41
+4:41
 Others
 Who signs off the mock-ups on your side?
-04:45
+4:45
 You
 I do, with Léa for the copy.
-04:51
+4:51
 You
 We suggest a check-in every two weeks.
-04:57
+4:57
 You
 That works for us.
-05:04
+5:04
 You
 How do you handle orders today?
-05:10
+5:10
 You
 In a spreadsheet, with payments by bank transfer.
-05:16
+5:16
 You
 And the stock, where is it kept up to date?
-05:23
+5:23
 You
 In the same spreadsheet, updated every evening.
-05:30
+5:30
 You
 We can connect it to the shop.
-05:34
+5:34
 You
 Do you already have product photos?
-05:39
+5:39
 You
 Yes, most of them, on a white background.
-05:46
+5:46
 You
 Great, that will save us time.
-05:52
+5:52
 You
 Who signs off the mock-ups on your side?
-05:59
+5:59
 You
 I do, with Léa for the copy.
-06:05
+6:05
 You
 We suggest a check-in every two weeks.
-06:11
+6:11
 You
 That works for us.
-06:16
+6:16
 You
 How do you handle orders today?
-06:22
+6:22
 You
 In a spreadsheet, with payments by bank transfer.
-06:27
+6:27
 You
 And the stock, where is it kept up to date?
-06:34
+6:34
 Others
 In the same spreadsheet, updated every evening.
-06:40
+6:40
 Others
 We can connect it to the shop.
-06:44
+6:44
 Others
 Do you already have product photos?
-06:50
+6:50
 Others
 Yes, most of them, on a white background.
-06:57
+6:57
 Others
 Great, that will save us time.
-07:02
+7:02
 Others
 Who signs off the mock-ups on your side?
-07:09
+7:09
 Others
 I do, with Léa for the copy.
-07:14
+7:14
 Others
 We suggest a check-in every two weeks.
-07:21
+7:21
 Others
 That works for us.
-07:26
+7:26
 Others
 How do you handle orders today?
-07:32
+7:32
 Others
 In a spreadsheet, with payments by bank transfer.
-07:39
+7:39
 Others
 And the stock, where is it kept up to date?
-07:46
+7:46
 Others
 In the same spreadsheet, updated every evening.
-07:53
+7:53
 Others
 We can connect it to the shop.
-07:58
+7:58
 Others
 Do you already have product photos?
-08:05
+8:05
 Others
 Yes, most of them, on a white background.
-08:12
+8:12
 Others
 Great, that will save us time.
-08:18
+8:18
 Others
 Who signs off the mock-ups on your side?
-08:24
+8:24
 You
 I do, with Léa for the copy.
-08:29
+8:29
 You
 We suggest a check-in every two weeks.
-08:36
+8:36
 You
 That works for us.
-08:41
+8:41
 You
 How do you handle orders today?
-08:46
+8:46
 You
 In a spreadsheet, with payments by bank transfer.
-08:53
+8:53
 You
 And the stock, where is it kept up to date?
-08:59
+8:59
 You
 In the same spreadsheet, updated every evening.
-09:07
+9:07
 You
 We can connect it to the shop.
-09:12
+9:12
 You
 Do you already have product photos?
-09:17
+9:17
 You
 Yes, most of them, on a white background.
-09:23
+9:23
 You
 Great, that will save us time.
-09:28
+9:28
 You
 Who signs off the mock-ups on your side?
-09:35
+9:35
 You
 I do, with Léa for the copy.
-09:40
+9:40
 Others
 We suggest a check-in every two weeks.
-09:46
+9:46
 Others
 That works for us.
-09:51
+9:51
 Others
 How do you handle orders today?
-09:55
+9:55
 Others
 In a spreadsheet, with payments by bank transfer.
 10:02

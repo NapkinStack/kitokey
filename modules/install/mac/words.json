@@ -1,10 +1,10 @@
 {
   "en": {
-    "NSMicrophoneUsageDescription": "Kitokey records your side of the call with your microphone. It stays on your Mac.",
-    "NSAudioCaptureUsageDescription": "Kitokey records what your Mac plays — the other side of the call — beside your microphone. It stays on your Mac."
+    "NSMicrophoneUsageDescription": "Kitokey records your side of the call with your microphone. The sound stays on your Mac unless you choose an online service.",
+    "NSAudioCaptureUsageDescription": "Kitokey records what your Mac plays — the other side of the call — beside your microphone. The sound stays on your Mac unless you choose an online service."
   },
   "fr": {
-    "NSMicrophoneUsageDescription": "Kitokey enregistre votre côté de l’appel avec votre micro. Rien ne quitte votre Mac.",
-    "NSAudioCaptureUsageDescription": "Kitokey enregistre ce que joue votre Mac — l’autre côté de l’appel — en plus de votre micro. Rien ne quitte votre Mac."
+    "NSMicrophoneUsageDescription": "Kitokey enregistre votre côté de l’appel avec votre micro. Le son reste sur votre Mac, sauf si vous choisissez un service en ligne.",
+    "NSAudioCaptureUsageDescription": "Kitokey enregistre ce que joue votre Mac — l’autre côté de l’appel — en plus de votre micro. Le son reste sur votre Mac, sauf si vous choisissez un service en ligne."
   }
 }
