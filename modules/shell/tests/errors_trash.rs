@@ -38,11 +38,17 @@ fn a_file_goes_to_the_trash_and_one_it_refuses_stays() {
     fs::write(&kept, "kept").unwrap();
     fs::set_permissions(&shut, fs::Permissions::from_mode(0o500)).unwrap();
     let refused = folders::to_trash(std::slice::from_ref(&kept));
-    fs::set_permissions(&shut, fs::Permissions::from_mode(0o700)).unwrap();
     assert_eq!(refused, Err(Refusal::NotAllowed));
     assert_eq!(fs::read(&kept).unwrap(), b"kept");
     assert_eq!(names("files"), ["taken.wav"], "nothing of it left in the trash");
     assert_eq!(names("info"), ["taken.wav.trashinfo"]);
+
+    let next = home.path().join("next.wav");
+    fs::write(&next, "next").unwrap();
+    let refused = folders::to_trash(&[kept, next.clone()]);
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(refused, Err(Refusal::NotAllowed));
+    assert!(!next.exists(), "one refused kept the next from the trash");
 }
 
 /// The disk's own administrative share stands for a network's: it has no Recycle Bin, where a deletion is for good.
@@ -70,8 +76,11 @@ fn a_file_goes_to_the_trash_and_one_it_refuses_stays() {
     fs::write(&kept, "kept").unwrap();
     let shared = std::path::PathBuf::from(format!(r"\\localhost\{}", kept.display().to_string().replacen(':', "$", 1)));
     assert!(shared.is_file(), "the share is not readable: run as an administrator");
-    assert_eq!(folders::to_trash(&[shared]), Err(Refusal::Other));
+    let next = place.path().join(format!("kitokey-next-{}", std::process::id()));
+    fs::write(&next, "next").unwrap();
+    assert_eq!(folders::to_trash(&[shared, next.clone()]), Err(Refusal::Other));
     assert_eq!(fs::read(&kept).unwrap(), b"kept");
+    assert!(!next.exists(), "one refused kept the next from the trash");
 }
 
 #[cfg(target_os = "macos")]
@@ -95,8 +104,13 @@ fn a_file_goes_to_the_trash_and_one_it_refuses_stays() {
     let kept = shut.join("kept.wav");
     fs::write(&kept, "kept").unwrap();
     fs::set_permissions(&shut, fs::Permissions::from_mode(0o500)).unwrap();
-    let refused = folders::to_trash(std::slice::from_ref(&kept));
+    let after = format!("kitokey-next-{}.wav", std::process::id());
+    let next = place.path().join(&after);
+    fs::write(&next, "next").unwrap();
+    let refused = folders::to_trash(&[kept.clone(), next.clone()]);
     fs::set_permissions(&shut, fs::Permissions::from_mode(0o700)).unwrap();
     assert_eq!(refused, Err(Refusal::Other));
     assert_eq!(fs::read(&kept).unwrap(), b"kept");
+    assert!(!next.exists(), "one refused kept the next from the trash");
+    fs::remove_file(home.join(".Trash").join(&after)).unwrap();
 }

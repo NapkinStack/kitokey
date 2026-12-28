@@ -171,6 +171,8 @@ What the systems' own pages say, and do not:
   there; `trash` 5.2.9, on the same share, said it succeeded and the file was lost.
 - **macOS**: `trashItemAtURL`, as today.
 - **Linux**: `g_file_trash`, through `gio`.
+- **Several files**: one refused does not keep the others from the trash, on the three systems; `trash` 5.4.2 did so on Windows
+  alone. The person is told the first refusal.
 
 ### Proposed to the decider: on Linux, A for a meeting whose own disk has no trash
 

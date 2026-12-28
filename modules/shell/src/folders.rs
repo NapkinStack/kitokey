@@ -66,9 +66,14 @@ fn persons(home: &Path) -> Option<&Path> {
     containers.ends_with("Library/Containers").then(|| containers.ancestors().nth(2))?
 }
 
-/// Sends files and folders to the system's trash, never deleted, in order, up to the first it refuses.
+/// Sends files and folders to the system's trash, never deleted. One it refuses keeps none of the others here; the first
+/// refusal is the one told.
 pub fn to_trash(gone: &[PathBuf]) -> Result<(), Refusal> {
-    gone.iter().try_for_each(|path| trash::takes(path))
+    let mut told = Ok(());
+    for path in gone {
+        told = told.and(trash::takes(path));
+    }
+    told
 }
 
 /// What the system's opener is handed to show an exported file where it was put (D282); nothing once that is gone. Its

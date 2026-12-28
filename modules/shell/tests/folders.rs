@@ -70,7 +70,7 @@ fn a_folder_is_said_from_the_persons_home_the_sandboxs_own_told_apart() {
 #[test]
 fn everything_goes_to_the_trash_by_the_one_way_the_macs_sandbox_lets_through() {
     assert_eq!(shell_sources::shell().matches("folders::to_trash(").count(), 4);
-    assert!(include_str!("../src/trash.rs").contains("NSFileManager::defaultManager()\n        .trashItemAtURL"));
+    assert!(include_str!("../src/trash.rs").contains(".trashItemAtURL_"));
 }
 
 #[test]
