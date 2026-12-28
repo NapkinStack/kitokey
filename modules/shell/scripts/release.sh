@@ -9,6 +9,8 @@ dist=${NSTACK_DIST:?run through nstack release, which names this module\'s artef
 target=${KITOKEY_TARGET:-}
 # Windows names a program with its .exe (D53).
 exe=; [ "${OS:-}" = Windows_NT ] && exe=.exe
+# Where the error reports go: our relay (ADR-0027), in every release; given empty, none is ever sent.
+export KITOKEY_REPORTS_URL=${KITOKEY_REPORTS_URL-https://kitokey.com/reports}
 # What the program owes its crates' authors goes beside it, for the package to ship (D102).
 cp "$here/THIRD-PARTY-NOTICES.html" "$dist/"
 if [ -z "$target" ]; then
@@ -29,7 +31,9 @@ else
   # (gen/), and none of it reaches the tree.
   # The signing worker's address and its secret (D192) by their names alone: podman reads them here, and
   # neither value is in the command nor said. Unset, the build downloads from Hugging Face alone.
+  # The privacy policy where build.rs looks for it from /src: it must name who handles the reports (D265).
   podman run --rm --security-opt label=disable -v "$here:/src:O" -v "$kept:/target" \
+    -v "$(cd "$here/../.." && pwd)/docs/privacy.md:/docs/privacy.md:ro" -e KITOKEY_REPORTS_URL \
     -v "$cache/registry:/opt/cargo/registry" -e CARGO_TARGET_DIR=/target \
     -e KITOKEY_SIGNER_URL -e KITOKEY_SIGNER_SECRET -w /src "$image" \
     cargo build --locked --release -q

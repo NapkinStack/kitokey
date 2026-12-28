@@ -11,7 +11,7 @@ fn main() {
         store();
     }
     println!("cargo:rerun-if-env-changed=KITOKEY_REPORTS_URL");
-    // Given, it is where every report goes: the person must be able to read it in the policy (D265).
+    // Given, every report goes there: the person must be able to read in the policy who handles them (D265).
     if let Some(url) = env::var("KITOKEY_REPORTS_URL").ok().filter(|url| !url.is_empty()) {
         println!("cargo:rerun-if-changed={POLICY}");
         let policy = std::fs::read_to_string(POLICY).unwrap_or_default();
