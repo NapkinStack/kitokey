@@ -16,28 +16,28 @@ deliverables:
   - id: D290
     title: "No page of ours promises what Kitokey no longer does: what is said of the computer is said of the meetings"
     module: site
-    state: ready
+    state: accepted
     acceptance:
       - "Given the site and the README, when they are read in both languages, then what they promise is said of the meetings, and none says that nothing leaves the computer, that nothing ever leaves by itself or that Kitokey has no server, but the title of the landing page and its share picture, which keep « Rien ne quitte votre ordinateur. » / « Nothing leaves your computer. » (decided by the decider, 2026-12-28); held by a test of the module that refuses the old sentences of D247's table, red on main today (D266's last criterion, taken here)"
       - "Given PDR-0009, whose promise is one of these sentences, when the pull request is read, then it is as on main: its promise's words and its criterion's date stay (decided by the decider, 2026-12-28); held by the sheet"
   - id: D291
     title: "The site says of each system what Kitokey does there today: its trial, its price, how it is installed, what is ready"
     module: site
-    state: ready
+    state: accepted
     acceptance:
       - "Given the trial, when the page says it, then Windows' is 14 days and 10 meetings, whichever comes last, and the Mac's 14 days, in French and in English; held by a test of the module, red on main today"
       - "Given what `main` does (the voices told apart, the search, the formats, the PDF, Ubuntu's PPA), when the page names it, then nothing done is « Soon » or missing, and nothing said is not done; an agent that wrote none of it reads every claim against the app, and its table is in the pull request"
   - id: D292
     title: "The site leads each person to their system's store the day Kitokey is there, and says so until then"
     module: site
-    state: ready
+    state: accepted
     acceptance:
       - "Given one setting for each store, its page's address, when it is empty, then that store's button is there, says « bientôt » / « soon » and leads to the field of the release's form; when it is filled, then it leads to the store and « soon » is gone, and the other store's is unchanged (decided by the decider, 2026-12-28); held by the module's tests in both languages, red on main today"
       - "Given a person on any system, when the page opens, then its layout is main's and both stores and Linux are offered, in the hero and in the price, each reached by the keyboard, and without JavaScript too (decided by the decider, 2026-12-28); held by the module's tests"
   - id: D258
     title: "The stores show Kitokey as it is: the screenshots made once, on the finished screens"
     module: install
-    state: ready          # cycle 21's, not built there: the decider moved it to this lot (2026-12-27)
+    state: accepted          # cycle 21's, not built there: the decider moved it to this lot (2026-12-27)
     acceptance:
       - "Given the stores' four shots, when the screens of D250, D251, D254 to D257, D260, D263, D264 and D269, and of cycle 21's D139, D279 and D281 to D284, are merged, or cut, then they are made once, in French and English, for Windows and the Mac, from an invented meeting, at the sizes each store asks for; until then a pull request makes one again only when a test of the shots fails; held by the sheet, and the decider's approval of `docs/store/`"
       - "Given the listings, when their files are read, then every shot they name exists at its size, in both languages, and no sentence promises what the shots do not show; held by the test of the listings' files and the sheet"
@@ -46,28 +46,28 @@ deliverables:
   - id: D293
     title: "Everything a store asks before a first sale is written once, up to date, in both languages"
     module: install
-    state: ready
+    state: accepted
     acceptance:
       - "Given the fields each store asks for a first paid version, as its own pages list them (source and date), when `docs/store/` is read, then each has its value, or the name of who owes it and where it is typed: for the Mac, the privacy answers, the age rating, the support and marketing addresses, the copyright and the two purchases with their review picture; for both, the price, the countries, the seller's details and the release notes; held by a test that refuses a field with neither, red on main today"
       - "Given those values, when they are read beside the app, `docs/privacy.md` and PDR-0014, then none contradicts them: the voices' model is named, no address is a former one, and no page promises that telemetry « will be off until you turn it on » when a later version sends error reports by default; what the version submitted does is said as it does it; held by the sheet"
   - id: D299
     title: "A tester on Windows or on a Mac has one page: what to install, what to try, where to answer"
     module: install
-    state: ready
+    state: accepted
     acceptance:
       - "Given the private audience's test and TestFlight's, when each page is read, then its steps are those of the app on `main`, in its own words, in the order of a real call; it names one place for the answer, the acceptance issue (#482, #426); no link in it is dead; held by a test that reads the quoted words in the app's own, red on main today, and by the sheet"
       - "Given Microsoft's private audience, when the page is read, then it says the order: a first submission for the named testers, their call, then a second submission, public, which cannot be made private again; held by the sheet, with Microsoft's page and its date"
   - id: D294
     title: "« Check the key » asks the service the person sees, never another"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given a service at an address of one's own and a key kept for OpenRouter, when the key is checked, for the transcript, the voices and the minutes, then the address written is the one asked and no other service hears of it; held by the window's e2e with a stand-in for each service, red on main today for the transcript and the minutes"
       - "Given an address of one's own saved, when Settings open again, then no form shows OpenRouter as the service in use; held by the same e2e, red on main today"
   - id: D295
     title: "A person's own server is a choice of « Service », beside the services Kitokey names"
     module: shell
-    state: ready
+    state: accepted
     after: [D294]
     acceptance:
       - "Given the transcript, the voices and the minutes, when « Service » is opened, then the own server is the last choice, after the services offered for that step; chosen, its address is asked beside its key, and it no longer needs « Advanced »; held by the window's e2e in both languages, red on main today"
@@ -76,7 +76,7 @@ deliverables:
   - id: D298
     title: "The version to submit exists: its number, its notes in both languages, its packages for the three systems"
     module: install
-    state: ready
+    state: accepted
     after: [D258, D293, D294]
     acceptance:
       - "Given `main` with cycle 21's work in, when the version is made, then its packages come from CI for Windows, the Mac, Fedora, Debian and Ubuntu, each says the same number, and the release notes say in French and in English what changed since 1.1.1; held by the release's own checks"
@@ -273,13 +273,17 @@ proven.
 | D290, D291, D292 | The site, true and ready to sell | #2029 | The page on a real telephone; the installation on a fresh Debian 13 |
 | D258, D293, D299 | What the stores show and ask, the testers' pages | #2031 | The fields owed by the decider: named, not filled; a purchase and a real call on Windows and on a Mac |
 | D294, D295 | The service a person chose | #2030 | Windows and the Mac by hand; a real screen reader |
-| D298 | Version 1.2.0 | #2045, #2051 | The app's Mac job at the tag's own commit: GitHub gave it no Mac. It was green one commit before, the number alone having changed since |
+| D298 | Version 1.2.0 | #2045, #2051 | The Mac's app at the version's own commit: GitHub gave it no Mac. It was green one commit before (99e146e0), the number alone having changed since |
 
 **Held otherwise than written**:
 
 - **D258**, last criterion: Bugsink was chosen on 2026-12-28, after the version was made. 1.2.0 is given no address and sends
   nothing; the policy and the stores' declarations change with 1.3.0 (D301, D303).
-- **D298**: 1.2.0 goes to Linux alone; nothing of it is submitted to a store.
+- **D298**, first criterion: 1.2.0 goes to Linux alone; nothing of it is submitted to a store. The decider accepted on 2026-12-28 that
+  its Mac package was not seen, for want of a Mac. Copr's own run (52318557230) stayed red, a check of ours refusing the links rpm
+  makes: the packages it published were tried again on Fedora 43, 44 and 45 with the check corrected (#2053), all green.
+- **From here to 1.3.0**, a merge does not wait for a Mac that GitHub does not give; 1.3.0 is not given out before every check of the
+  Mac is green, the trash included (the decider, 2026-12-28).
 
 **Deferred**: none.
 
