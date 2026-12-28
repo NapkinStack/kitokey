@@ -430,8 +430,9 @@ check measure2 same-instant "$(ls -d "$work"/v2-clock/*/ | head -1)" 0.005
 
 say "H. each source as delivered: a source that stops, and comes back — twice"
 check measure2 tells
-# The source that never stops is recorded by pw-record too: a hole in its track is then the source's or ours (#2020).
-# Red, the tracks and the witness are kept in the run's evidence: a note made for the run, nobody's voice.
+# Both sources are recorded by pw-record too, from before the recording to after it (#2020): a hole its witness holds as
+# well came from the player or the graph, and is said; one the track alone holds is red. Red, the tracks and their
+# witnesses are kept in the run's evidence: a note made for the run, nobody's voice.
 rm -rf "$evidence/stopped-source"
 stopped_source() {
   measure2 stopped-source "$@" && return 0
@@ -444,7 +445,11 @@ tone 880 30 "$work/others-long.wav"
 pw-play --target kitokey_e2e_mic "$work/me.wav" & mic_player=$!
 pw-play "$work/others-long.wav" & others_player=$!
 sleep 0.5
-pw-record --target kitokey_e2e_mic -P '{ stream.capture.sink=true }' --format s24 --rate 48000 --channels 2 "$work/witness/witness.wav" & witness=$!
+witnesses=()
+for heard in local:kitokey_e2e_mic remote:kitokey_e2e_out; do
+  pw-record --target "${heard#*:}" -P '{ stream.capture.sink=true }' --format s24 --rate 48000 --channels 2 "$work/witness/${heard%%:*}.wav" &
+  witnesses+=($!)
+done
 sleep 0.5
 KITOKEY_TRACE=e2e-h "$bin" record "$work/v2-stops" --as v2 > /dev/null 2>&1 &
 recorder=$!
@@ -453,7 +458,7 @@ sleep 4; python3 scripts/e2e_measure_v2.py pause "$recorder" remote 6   # six se
 sleep 3; python3 scripts/e2e_measure_v2.py pause "$recorder" remote 4
 sleep 3
 kill -INT "$recorder"; wait "$recorder" || true
-sleep 0.5; kill -INT "$witness" 2>/dev/null || true; wait "$witness" 2>/dev/null || true
+sleep 0.5; kill -INT "${witnesses[@]}" 2>/dev/null || true; wait "${witnesses[@]}" 2>/dev/null || true
 kill "$mic_player" "$others_player" 2>/dev/null || true
 check stopped_source "$(ls -d "$work"/v2-stops/*/ | head -1)" "$work/witness"
 check logged e2e-h capture.started capture.zeros capture.stopped
