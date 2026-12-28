@@ -333,7 +333,7 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     let finished = |answer: &str, usage: &serde_json::Value| {
         let cost = reported(&provider.host(), usage);
         let made = Made {
-            at: chrono::Local::now().fixed_offset(),
+            at: jiff::ZonedDateTime::now(),
             provider: &provider.host(),
             model,
             context: context.as_deref(),

@@ -104,10 +104,12 @@ data:
 # Significant external dependencies.
 # Each one declares its exit strategy (.nstack/handbook/06-decisions.md §3).
 dependencies:
-  - name: chrono
-    purpose: When a person corrected a transcript's line, written with its offset as the minutes' made is (D62)
-    adr: docs/adr/0014-a-transcript-line-corrected-in-place-once-complete.md
-    exit_strategy: One call in transcript_corrected, src/main.rs; any clock that formats RFC 3339 replaces it.
+  - name: jiff
+    purpose: The instants the meetings' files hold, read and written with their offset, and the days a summary mentions
+    adr: docs/adr/0029-dates-by-jiff-chrono-being-no-longer-maintained.md
+    exit_strategy: >
+      Instants are read by one function, `instant` in src/dates.rs, and the days counted beside it, held by
+      tests/dates.rs; elsewhere, a few calls that say now or a day. Any calendar library passes in its place.
   - name: serde_json
     purpose: Reads the lines a step's program prints, and the logs' lines a meeting's diagnostic gathers
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md

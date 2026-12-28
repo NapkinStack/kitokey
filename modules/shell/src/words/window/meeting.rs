@@ -110,8 +110,8 @@ pub struct Window {
     pub voices_service_do: &'static str,
     /// Shows: after the question's hint. When: a service tells the voices. At most: one line. Placeholders: {} its host.
     pub voices_service_number: &'static str,
-    /// Shows: in the place of `voices_given`. When: the service told another number. At most: two lines.
-    /// Placeholders: {} the number given, {} the service's.
+    /// Shows: in the place of `voices_given`. When: the lines hold another number of voices, whoever told
+    /// them. At most: two lines. Placeholders: {} the number given, {} the number found.
     pub voices_told_other: &'static str,
     /// Shows: the name of that download's progress, for a screen reader. When: it is on its way. At most: one line.
     /// Placeholders: none.

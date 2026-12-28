@@ -4,12 +4,11 @@ use super::*;
 
 /// A day as the window's `Intl` says it, with CLDR's abbreviated months: « 18 oct. », "Oct 18".
 /// One formatter for every day Kitokey says beside a meeting (D92, D93).
-pub fn day(day: chrono::NaiveDate, language: Language) -> String {
+pub fn day(day: jiff::civil::Date, language: Language) -> String {
     // Shows: in a notification's body, the day a meeting was recorded. When: a meeting is named by
     // its day and hour, not recorded today. At most: no limit. Placeholders: none.
-    use chrono::Datelike;
     // CLDR's abbreviated months, as `Intl.DateTimeFormat` gives them with `month: "short"`.
-    let month = day.month0() as usize;
+    let month = day.month() as usize - 1;
     match language {
         Language::English => {
             let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -25,20 +24,20 @@ pub fn day(day: chrono::NaiveDate, language: Language) -> String {
 }
 
 /// An hour as the window's `Intl` says it: « 09:42 », "9:42 AM".
-pub fn hour(time: chrono::NaiveTime, language: Language) -> String {
+pub fn hour(time: jiff::civil::Time, language: Language) -> String {
     // Shows: in a notification's body, the hour a meeting was recorded. When: a meeting is named by
     // its hour. At most: no limit. Placeholders: none.
     match language {
-        Language::English => time.format("%-I:%M %p").to_string(),
+        Language::English => time.strftime("%-I:%M %p").to_string(),
         // `%R`: the hour and minutes on 24 hours, as `%H:%M`.
-        Language::French => time.format("%R").to_string(),
+        Language::French => time.strftime("%R").to_string(),
     }
 }
 
 /// A meeting named in a sentence (D92): the title it was given, else when it was recorded — its
 /// hour on the day it is said, its day and hour after. Used where a sentence names the meeting it
 /// is about; the window names it in its list and page itself.
-pub fn meeting(title: Option<&str>, started: Option<chrono::NaiveDateTime>, today: chrono::NaiveDate, language: Language) -> String {
+pub fn meeting(title: Option<&str>, started: Option<jiff::civil::DateTime>, today: jiff::civil::Date, language: Language) -> String {
     // Shows: in a notification's body, the meeting it is about. When: a meeting is named, without a
     // title of its own. At most: no limit. Placeholders: {} its hour, or its day then its hour.
     use Language::{English, French};

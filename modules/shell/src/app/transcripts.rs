@@ -19,7 +19,7 @@ pub(crate) fn transcript_corrected(shell: State<'_, Shell>, name: String, track:
     if shell.writing_minutes.lock().unwrap().as_deref() == Some(folder.as_path()) {
         return Err(shell.told(Failure::Busy, format!("the minutes of {name} are being written")));
     }
-    let when = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    let when = dates::now();
     correction::correct(&folder.join("transcript.jsonl"), &track, start, &text, &when).map_err(|refused| match refused {
         correction::Refused::NotComplete => shell.told(Failure::NotComplete, format!("the transcript of {name} is not complete")),
         correction::Refused::NoSuchLine => shell.told(Failure::Unexpected, "no line of the transcript starts there"),
@@ -80,7 +80,7 @@ pub(crate) fn transcript_asked(app: AppHandle, shell: State<'_, Shell>, name: St
 /// recording, by whoever writes them; sent nowhere. Its name, for the window to open its page.
 #[tauri::command]
 pub(crate) fn example_tried(app: AppHandle, shell: State<'_, Shell>) -> Result<Tried, Told> {
-    let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    let now = dates::now();
     let folder = example::place(&shell.settings().sessions, shell.language(), &now)
         .map_err(|why| shell.told(Failure::MeetingFile, format!("the example could not be placed: {why}")))?;
     let name = folder
