@@ -14,7 +14,7 @@ pub mod sherpa;
 use std::{collections::HashSet, fs, io, path::Path, time::Instant};
 
 use kitokey_transcription::{
-    Speaker,
+    Speaker, now,
     step::{RATE, read},
 };
 use serde_json::{Value, json};
@@ -43,6 +43,10 @@ pub trait Diarizer {
     fn name(&self) -> (String, String);
     /// The turns of one track, the number of voices given or not (`exact(n) · none`).
     fn voices(&mut self, track: &[f32], hint: Option<u32>) -> io::Result<Told>;
+    /// Whether turns this engine and model gave before, for the same number, stand for an answer.
+    fn reads_back(&self, _kept: &[Turn], _hint: u32) -> bool {
+        true
+    }
 }
 
 /// What a run did, for the program to say.
@@ -165,7 +169,6 @@ fn kept(path: &Path, key: &Value) -> Option<(Told, f64)> {
 pub fn tell(folder: &Path, engine: &mut dyn Diarizer) -> io::Result<Outcome> {
     let hint = hint(folder)?;
     let (aligned_on, remote) = transcript(folder)?;
-    let now = || chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
     if hint == 1 {
         // One voice: nothing to tell apart, no engine asked.
         let file = json!({ "contract": CONTRACT, "hint": 1, "aligned_on": aligned_on, "made": now(), "told": [] });
@@ -187,7 +190,7 @@ pub fn tell(folder: &Path, engine: &mut dyn Diarizer) -> io::Result<Outcome> {
     let key = json!({ "engine": name, "model": model, "hint": hint, "length": length });
     let derived = folder.join("derived");
     let path = derived.join("turns.json");
-    let (told, made_in) = match kept(&path, &key) {
+    let (told, made_in) = match kept(&path, &key).filter(|(told, _)| engine.reads_back(&told.turns, hint)) {
         Some(kept) => kept,
         None => {
             let began = Instant::now();
