@@ -350,9 +350,10 @@ pub fn stage(folder: &Path, on: bool) -> Stage {
     }
 }
 
-/// The number of voices a service told on this transcript, when it is not the number given (D239).
+/// The number of voices found on this transcript's lines, whoever told them, when it is not the number given (D239,
+/// ADR-0023). Someone who hardly spoke may have no line, and is then not counted (#2040).
 pub fn told_other(folder: &Path) -> Option<usize> {
-    let kept = kept_file(folder).filter(|kept| kept["engine"].as_str().is_some_and(|engine| engine != HERE))?;
+    let kept = kept_file(folder)?;
     let voices: HashSet<&str> = kept["told"]
         .as_array()?
         .iter()

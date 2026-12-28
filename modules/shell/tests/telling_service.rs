@@ -368,7 +368,7 @@ fn a_gesture_after_a_failure_says_it_no_more_and_a_failure_here_draws_no_page_ag
 }
 
 #[test]
-fn another_number_told_by_a_service_is_said_on_this_transcript_alone() {
+fn another_number_of_voices_found_is_said_whoever_told_them_on_this_transcript_alone() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path());
     let other = |engine: &str, aligned_on: &str, voices: &[&str]| {
@@ -382,10 +382,14 @@ fn another_number_told_by_a_service_is_said_on_this_transcript_alone() {
         telling::told_other(&folder)
     };
     let made = "2026-12-15T10:42:07+01:00";
-    assert_eq!(other(HOST, made, &["1", "2", "1"]), Some(2));
-    assert_eq!(other(HOST, made, &["1", "2", "3", "1"]), None);
-    assert_eq!(other(HOST, "2026-12-14T10:42:07+01:00", &["1", "2"]), None);
-    assert_eq!(other("sherpa-onnx", made, &["1", "2"]), None);
+    // A service, and the engine on this computer (#2040).
+    for engine in [HOST, "sherpa-onnx"] {
+        assert_eq!(other(engine, made, &["1", "2", "1"]), Some(2), "{engine}");
+        assert_eq!(other(engine, made, &["1", "2", "3", "4"]), Some(4), "{engine}");
+        assert_eq!(other(engine, made, &["1", "2", "3", "1"]), None, "{engine}: everyone was found");
+        assert_eq!(other(engine, made, &[]), None, "{engine}: no line to count");
+        assert_eq!(other(engine, "2026-12-14T10:42:07+01:00", &["1", "2"]), None, "{engine}");
+    }
     telling::keep(&folder, 3).unwrap();
     assert_eq!(telling::told_other(&folder), None);
 }
