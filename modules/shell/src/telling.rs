@@ -350,16 +350,16 @@ pub fn stage(folder: &Path, on: bool) -> Stage {
     }
 }
 
-/// The number of voices found on this transcript's lines, whoever told them, when it is not the number given (D239,
-/// ADR-0023). Someone who hardly spoke may have no line, and is then not counted (#2040).
+/// The number of voices the call's lines show, whoever told them and a person's corrections in it, when it is not the
+/// number given (D239, ADR-0023). Someone who hardly spoke may have no line, and is then not counted (#2040).
 pub fn told_other(folder: &Path) -> Option<usize> {
-    let kept = kept_file(folder)?;
-    let voices: HashSet<&str> = kept["told"]
-        .as_array()?
-        .iter()
-        .filter_map(|entry| entry["voice"].as_str())
-        .collect();
-    (told(folder) && !voices.is_empty() && kept["hint"].as_u64() != Some(voices.len() as u64)).then_some(voices.len())
+    let given = hint(folder).filter(|_| told(folder))?;
+    let crate::meeting::Read::Present(shown) = shown(folder) else {
+        return None;
+    };
+    let call = shown.segments.iter().filter(|segment| segment.track == "remote");
+    let voices: HashSet<&str> = call.filter_map(|segment| segment.voice.as_deref()).collect();
+    (!voices.is_empty() && voices.len() != given as usize).then_some(voices.len())
 }
 
 /// Keeps the number of voices given, alone: the voices made before, on another number, are no

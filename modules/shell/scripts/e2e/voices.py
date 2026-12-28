@@ -702,6 +702,17 @@ def voices_on_the_lines(now: dt.datetime) -> None:
                 page(told)
                 got = [w[0] for w in browser.execute_script(whos)]
                 check("the name is the meeting's: the page opened again says it", got == ["Maya", "Voix 2", "Maya", "Voix 3", "Les autres", "Vous"], got)
+                # The third voice's line given to the first: two voices on the lines, as the person said (#2040).
+                third = browser.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .who")[3]
+                browser.execute_script("arguments[0].focus()", third)
+                ActionChains(browser).send_keys(Keys.ENTER).perform()
+                wait_for(browser, lambda b: b.find_elements(By.ID, "voice-name"), 5)
+                browser.find_element(By.ID, "voice-name").send_keys("Maya")
+                ActionChains(browser).send_keys(Keys.ENTER).perform()
+                wait_for(browser, lambda b: [w[0] for w in b.execute_script(whos)] == ["Maya", "Voix 2", "Maya", "Maya", "Les autres", "Vous"], 5)
+                saying = "return document.getElementById('voices-said')?.textContent.trim() ?? null"
+                follows = wait_for(browser, lambda b: b.execute_script(saying) == "2 personnes vous parlaient.", 5)
+                check("a line corrected, the number of voices found follows, the page not opened again", follows, browser.execute_script(saying))
             else:
                 violations = axe_violations(browser)
                 check("axe: the call's voices on the lines, English dark, WCAG 2.2 A and AA, no violation", violations == [], violations)

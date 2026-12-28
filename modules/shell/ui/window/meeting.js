@@ -113,14 +113,15 @@ function trashedFocused() {
 // it into « 3 personnes vous parlaient. Modifier »; « 5+ » asks the exact number in the same place, 5 to 20. Through a
 // redraw of the same meeting, the same node, and what the person opened kept (`voicesOpen`).
 let voicesOpen = null;
-// The region drawn again for another service, or none: its meeting said confidential, or no longer (D239).
+// The region drawn again for another service, or none — its meeting said confidential, or no longer (D239) —, or for
+// another number of voices on the lines, one of them corrected (#2040).
 let voicesServed = null;
 // D239: `by`, the service that tells them and where it stands, and the number it told when it is not the one given. Not
 // told yet, or failed, the live line says so and two buttons follow: ask the service, or tell them on this computer.
 function voicesQuestion(session, given, words, same, by = { service: null, other: null }) {
   const name = nameOf(session);
-  voicesServed = (of, service) => of === name && document.getElementById("voices-asked")
-    && voicesQuestion(session, given, words, true, { ...by, service });
+  voicesServed = (of, changed) => of === name && document.getElementById("voices-asked")
+    && voicesQuestion(session, given, words, true, { ...by, ...changed });
   const open = voicesOpen?.name === name ? voicesOpen.mode : given === null ? "ask" : "said";
   const key = JSON.stringify([given, open, by]);
   const kept = same && document.querySelector("#voices-asked:not(.names-card)");
