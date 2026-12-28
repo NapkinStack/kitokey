@@ -1,6 +1,6 @@
 # Kitokey: privacy policy / politique de confidentialité
 
-Last changed / dernière modification: 2026-12-27. Publisher / éditeur: c12c (NapkinStack).
+Last changed / dernière modification: 2026-12-28. Publisher / éditeur: c12c (NapkinStack).
 [English](#english) · [Français](#français)
 
 ```mermaid
@@ -56,8 +56,9 @@ only when you do one of these:
 | A service to tell the voices apart | The call's sound, never your microphone's, once you said how many people were talking to you; that number too, when the service takes it (Together's address) | The service you chose: `openrouter.ai`, which passes it on to the company that runs the model, `api.mistral.ai`, or the address you typed |
 | Open that service's form in Settings, OpenRouter chosen | A request for its list of models, without your key | `openrouter.ai` |
 | OpenRouter chosen to transcribe: Settings opened, or a transcript made again with it checked (whether the model you chose is still offered, with no click) | A request for its list of transcription models, without your key, nothing from your meetings | `openrouter.ai` |
-| Check the service chosen for the voices (« Check and save », a click) | A few seconds of made-up speech, nothing from your meetings | That service |
-| Check the service chosen for the minutes (« Check and save », a click) | A short sentence, nothing from your meetings | That service |
+| Check the service chosen to transcribe (« Check and save », a click) | Your key, if you gave one, with a request for its list of models (not at an address you typed), then with one second of a made-up sound; nothing from your meetings | That service |
+| Check the service chosen for the voices (« Check and save », a click) | Your key, if you gave one, with a few seconds of made-up speech; nothing from your meetings | That service |
+| Check the service chosen for the minutes (« Check and save », a click) | Your key, if you gave one, with a request for its list of models (not at an address you typed), then with a short sample; nothing from your meetings | That service |
 | At the first start, « Download (x GB) » on the first screen, its total size said first (a click) | A request for each default model's file: the transcription's, the summary engine's and the voices' two files; one that was cut (Kitokey quit, the network lost, an error from the server or the disk) is resumed at the next start, one you cancelled is not | The same hosts as a speech model's, below, in the same order |
 | Download a speech model (a click) | A request for that file; one that was cut (Kitokey quit, the network lost, an error from the server or the disk) is resumed at the next start | Kitokey's signing service on Cloudflare Workers (the host the button names), then Kitokey's store, `*.r2.cloudflarestorage.com` (Cloudflare R2); when they refuse, `huggingface.co`, then its file host after the redirect, `*.hf.co` |
 | Download the summary engine's model (a click) | A request for that file, resumed the same way | The same hosts, in the same order |
@@ -180,8 +181,9 @@ part que si vous faites l'un de ces choix :
 | Un service pour distinguer les voix | Le son de l'appel, jamais celui de votre micro, une fois dit combien de personnes vous parlaient ; ce nombre aussi, quand le service le prend (l'adresse de Together) | Le service choisi : `openrouter.ai`, qui le transmet à l'entreprise qui fait fonctionner le modèle, `api.mistral.ai`, ou l'adresse saisie |
 | Ouvrir le formulaire de ce service dans les Réglages, OpenRouter choisi | La demande de sa liste de modèles, sans votre clé | `openrouter.ai` |
 | OpenRouter choisi pour transcrire : les Réglages ouverts, ou « Refaire la transcription », ce service coché (savoir si le modèle choisi est toujours proposé, sans clic) | La demande de sa liste de modèles de transcription, sans votre clé, rien de vos réunions | `openrouter.ai` |
-| Vérifier le service choisi pour les voix (« Vérifier et enregistrer », un clic) | Quelques secondes de parole fabriquée, rien de vos réunions | Ce service |
-| Vérifier le service choisi pour le compte rendu (« Vérifier et enregistrer », un clic) | Une courte phrase, rien de vos réunions | Ce service |
+| Vérifier le service choisi pour transcrire (« Vérifier et enregistrer », un clic) | Votre clé, si vous en avez donné une, avec la demande de sa liste de modèles (pas à une adresse saisie), puis avec une seconde de son fabriqué ; rien de vos réunions | Ce service |
+| Vérifier le service choisi pour les voix (« Vérifier et enregistrer », un clic) | Votre clé, si vous en avez donné une, avec quelques secondes de parole fabriquée ; rien de vos réunions | Ce service |
+| Vérifier le service choisi pour le compte rendu (« Vérifier et enregistrer », un clic) | Votre clé, si vous en avez donné une, avec la demande de sa liste de modèles (pas à une adresse saisie), puis avec un court exemple ; rien de vos réunions | Ce service |
 | Au premier démarrage, « Télécharger (x Go) » sur le premier écran, sa taille totale dite d'abord (un clic) | La demande du fichier de chaque modèle par défaut : celui de la transcription, celui du moteur de rédaction et les deux fichiers des voix ; un téléchargement interrompu (Kitokey quitté, réseau perdu, erreur du serveur ou du disque) reprend au démarrage suivant, un téléchargement annulé, non | Les mêmes hôtes que pour un modèle de parole, ci-dessous, dans le même ordre |
 | Télécharger un modèle de parole (un clic) | La demande de ce fichier ; un téléchargement interrompu (Kitokey quitté, réseau perdu, erreur du serveur ou du disque) reprend au démarrage suivant | Le service de signature de Kitokey sur Cloudflare Workers (l'hôte que nomme le bouton), puis le stockage de Kitokey, `*.r2.cloudflarestorage.com` (Cloudflare R2) ; s'ils refusent, `huggingface.co`, puis son hôte de fichiers après la redirection, `*.hf.co` |
 | Télécharger le modèle du moteur de rédaction (un clic) | La demande de ce fichier, reprise de la même façon | Les mêmes hôtes, dans le même ordre |
