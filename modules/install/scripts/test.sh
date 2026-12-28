@@ -636,6 +636,19 @@ for name, issue in TESTED.items():
     check(f"docs/store/{name}: its answer goes to #{issue} and nowhere else (D299 c1)", places == {issue}, sorted(places))
     paths = [path for path in re.findall(r"\]\(([^)#:]+)(?:#[^)]*)?\)", page) if not os.path.exists(os.path.join(docs, path))]
     check(f"docs/store/{name}: no path in it is dead (D299 c1)", page and not paths, paths)
+# D299 c1: the screens the app opens on, in its own order (ui/window/draw.js, ui/first-run.js): the Mac's trial, then the first
+# start's two. Each page quotes its screens' titles in that order; Windows' trial is the Store's, with no screen.
+OPENS = ["Essayez Kitokey gratuitement pendant 14 jours.", "Vos réunions restent sur cet ordinateur.", "Vérifions le son."]
+for name, titles in {"testflight-test.md": OPENS, "private-audience-test.md": OPENS[1:]}.items():
+    whole = os.path.join(docs, name)
+    page = open(whole, encoding="utf-8").read() if os.path.exists(whole) else ""
+    quoted = [text for text in map(flat, re.findall(r"«([^»]+)»", page.split("\n## Le test", 1)[-1])) if text in OPENS]
+    check(f"docs/store/{name}: the screens at the first opening are in the app's order (D299 c1)", quoted == titles, quoted)
+window = os.path.join(os.path.dirname(os.path.dirname(mac)), "shell", "ui")
+drawn = [open(os.path.join(window, *path), encoding="utf-8").read() for path in (("window", "draw.js"), ("first-run.js",))]
+turns = [drawn[0].find("return showOffer(words)"), drawn[0].find("return showFirstRun(words)")]
+check("the app still opens on the trial, then the first start, whose first screen leads to the sound's (D299 c1)",
+      -1 < turns[0] < turns[1] and "showFirstSound(words" in drawn[1].split("function showFirstRun", 1)[-1].split("\n}\n", 1)[0], turns)
 check("that reading refuses a word the app does not say, and takes one it says (D299 c1)",
       unread("\n## Le test\n« Tout reste sur cet ordinateur. »") and not unread("\n## Le test\n« Plus d'actions »"))
 done, seen, _ = testflight(["VALID"], encryption=None)

@@ -5,7 +5,7 @@ heard. Its answers go to [#426](https://github.com/NapkinStack/kitokey/issues/42
 
 ```mermaid
 flowchart LR
-    I["Installed<br/>from TestFlight"]:::step --> F["First start:<br/>engines, sound, trial"]:::step
+    I["Installed<br/>from TestFlight"]:::step --> F["First opening:<br/>trial, engines, sound"]:::step
     F --> C["A real call,<br/>5 min or more"]:::step --> T{"Both sides<br/>heard?"}:::ask
     T -->|yes| N["Transcript, minutes,<br/>online services"]:::step --> R["Answer in #426"]:::ok
     T -->|no| S["Stop, and say it<br/>in #426"]:::stop
@@ -32,15 +32,14 @@ ce qui vous a surpris.
 
 1. **Installer.** Installez l'app **TestFlight** depuis le Mac App Store, connectez-vous avec le compte invité, acceptez
    l'invitation, puis installez Kitokey. Attendu : macOS l'ouvre sans avertissement.
-2. **Le premier démarrage.** Attendu : « Vos réunions restent sur cet ordinateur. », et rien n'est téléchargé avant votre
+2. **L'essai.** Kitokey s'ouvre sur « Essayez Kitokey gratuitement pendant 14 jours. ». Notez le prix affiché, puis cliquez
+   sur « Commencer l'essai ». Un achat fait dans TestFlight n'est pas débité. Attendu : l'écran suivant s'affiche.
+3. **Le premier démarrage.** Attendu : « Vos réunions restent sur cet ordinateur. », et rien n'est téléchargé avant votre
    clic sur le bouton qui commence par **Télécharger** et dit une taille. Cliquez dessus, puis continuez.
-3. **Le son.** À « Vérifions le son. », dites quelques mots, puis jouez le son de test. Notez le texte de chaque
+4. **Le son.** À « Vérifions le son. », dites quelques mots, puis jouez le son de test. Notez le texte de chaque
    autorisation que macOS demande. Attendu : « Entendu » sur les deux lignes.
-4. **L'essai.** À « Essayez Kitokey gratuitement pendant 14 jours. », notez le prix affiché, puis cliquez sur
-   « Commencer l'essai ». Un achat fait dans TestFlight n'est pas débité. Attendu : « Réglages » dit ce qu'il reste sous
-   « Essai gratuit ».
-5. **Le mode développeur.** Dans « Réglages », onglet « Général », ouvrez « Avancé » et activez « Mode développeur » :
-   l'étape 11 en a besoin.
+5. **Les réglages.** Ouvrez « Réglages ». Attendu : « Essai gratuit » dit ce qu'il reste. Puis, dans l'onglet
+   « Général », ouvrez « Avancé » et activez « Mode développeur » : l'étape 11 en a besoin.
 6. **Le vrai appel.** Prévenez les autres, puis cliquez sur « Enregistrer ». Parlez, laissez parler les autres, et cliquez
    sur « Arrêter l'enregistrement » à la fin.
 7. **Les deux côtés, l'étape qui décide.** Ouvrez la réunion, onglet « Transcription ». Écoutez une ligne « Vous » au
@@ -67,7 +66,7 @@ et le diagnostic.
 
 - An internal tester must first be a user of App Store Connect, with a role; anyone else is an external tester, whose
   first build Apple reviews ([testers](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers)).
-- Step 4 shows a price only once the Paid Apps Agreement is active and the two purchases exist
+- Step 2 shows a price only once the Paid Apps Agreement is active and the two purchases exist
   ([mac-listing.md](mac-listing.md#app-store-connect--the-submissions-other-fields)). Until then, the page says that the
   App Store did not give the price: tell the tester to click « Plus tard ».
 - One silent side in step 7 stops the Mac's submission: an issue in `capture`, with the Mac, its system and the diagnostic.

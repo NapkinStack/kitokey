@@ -178,8 +178,9 @@ was started, no new recording starts and both are shown in the window; every mee
 Models downloaded after installation (2.4.5 (iv), 4.2.3 (ii)). Kitokey transcribes and writes minutes with
 machine-learning models run on the Mac. They are data files read by the code you review — the speech model
 (Whisper large-v3-turbo, 874 MB), the summary model (by the Mac's memory: Qwen3 4B, 2.5 GB; Gemma 4 12B, 7.0 GB; Gemma 4 26B-A4B, 14.4 GB; or, chosen by the user, Qwen3 14B, 9.0 GB) and the voices' model (34 MB) —, never
-code: nothing downloaded adds a feature or changes the app. At first start, the first screen says their total
-size and downloads them only when the user clicks « Download ». Skipped, nothing is downloaded: each model is
+code: nothing downloaded adds a feature or changes the app. At first start, once
+the trial's page is closed, the first setup screen says their total size and downloads them only when the user
+clicks « Download ». Skipped, nothing is downloaded: each model is
 then offered where it is needed, by a button with its size. They come from Kitokey's own storage, or from
 huggingface.co when it does not answer, and each file is checked against its signed SHA-256 before use. The
 user may instead choose an online service with their own key, and then the model it replaces — speech,
