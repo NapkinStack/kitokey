@@ -78,6 +78,16 @@ fn everything_goes_to_the_trash_by_the_one_way_the_macs_sandbox_lets_through() {
     assert!(one.contains("set_delete_method(DeleteMethod::NsFileManager)"));
 }
 
+/// The trash's own error names the whole path of the file it refused, on Windows too since trash 5.4: what a command
+/// tells of it goes to the log, which holds no path (`Shell::told`).
+#[test]
+fn what_the_trash_refused_is_told_without_its_own_words() {
+    let source: String = shell_sources::shell();
+    let told = |call: &str| call.split(';').next().unwrap().contains(", error)");
+    let named = source.split("folders::to_trash(").skip(1).filter(|call| told(call)).count();
+    assert_eq!(named, 0, "the trash's error handed to `told`");
+}
+
 #[test]
 fn with_no_folder_or_one_that_cannot_be_kept_the_one_before_is_forgotten() {
     let place = tempfile::tempdir().unwrap();
