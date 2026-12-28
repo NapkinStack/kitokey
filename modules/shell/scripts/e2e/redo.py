@@ -9,7 +9,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_themed, shot_themed
-from e2e.page import PAGE_SETTLED, REDO_DIALOG, choose, chosen, face_plain, model_said, model_used, press, redo_choose, redo_closed, redo_open, redo_warned, typed
+from e2e.page import PAGE_SETTLED, REDO_DIALOG, SERVICE_SAID, service_checked, choose, chosen, face_plain, model_said, model_used, press, redo_choose, redo_closed, redo_open, redo_warned, typed
 from e2e.report import check, page_said
 from e2e.standins import LLM_MARKER, LLM_MODEL, MINUTES_MODELS, OTHER_MODEL, SMALLER_MODEL, WORK, own_engine, transcribing
 from e2e.window import Window, session, wait_for
@@ -480,13 +480,12 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
             choose(browser, "minutes-service", "0")
             if not typed(browser, "minutes-key", good):
                 return
-            press(browser, "minutes-key-test")
-            wait_for(browser, lambda b: b.find_element(By.ID, "minutes-models").is_displayed(), 10)
+            service_checked(browser, "minutes")
             choose(browser, "minutes-models", "anthropic/claude-sonnet-4-5")
             # The radio as drawn before the save, marked: a node drawn anew carries no mark. (A WebElement of the old
             # node passed back to the page would be stale once it is replaced, and never compare.)
             browser.execute_script("document.getElementById('transcription-online').dataset.beforeSave = 'yes'")
-            press(browser, "minutes-online-save")
+            service_checked(browser, "minutes")
             saved = wait_for(browser, lambda b: 'minutes_model = "anthropic/claude-sonnet-4-5"' in window.file.read_text(), 5)
             check("a service set up in Settings, its key kept, a model saved", saved, window.file.read_text())
             # Settings drawn anew by the save before the next click (#930): the file is written 13 to 18 ms
@@ -506,10 +505,9 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
             choose(browser, "transcription-service", "0")
             if not typed(browser, "transcription-key", heard):
                 return
-            press(browser, "transcription-key-test")
-            wait_for(browser, lambda b: b.find_element(By.ID, "transcription-models").is_displayed(), 10)
+            service_checked(browser, "transcription")
             choose(browser, "transcription-models", "openai/whisper-large-v3-turbo")
-            press(browser, "transcription-save")
+            service_checked(browser, "transcription")
             heard = wait_for(browser, lambda b: 'transcription_model = "openai/whisper-large-v3-turbo"' in window.file.read_text(), 5)
             check("a service that transcribes set up, its key kept, a model saved", heard, window.file.read_text())
             # The meeting's own service, Settings now naming another, agreed to as its save writes it: gone, though its key is
@@ -646,11 +644,11 @@ def redo_adds_a_service(now: dt.datetime) -> None:
     window.env.update(KITOKEY_ONLINE=f"http://127.0.0.1:{server.server_address[1]}/api/v1")
     settings = lambda: window.file.read_text() if window.file.exists() else ""
     at = "return location.hash"
-    # The form as shown: what it says of its reach, what its card says leaves, whether « Enregistrer » shows yet.
+    # The form as shown: what it says of its reach, what its card says leaves, whether a model is offered yet.
     form = ("const shown = (id) => !!document.getElementById(id)?.checkVisibility(), said = document.getElementById('minutes-for-one');"
             " return { hash: location.hash, open: shown('minutes-service'), focus: document.activeElement?.id, one: said?.checkVisibility() ? said.textContent : null,"
             " described: document.getElementById('minutes-service')?.getAttribute('aria-describedby') ?? null,"
-            " leaves: document.querySelector('#engine-cards-write [data-where=online] .where')?.textContent, save: shown('minutes-online-save') }")
+            " leaves: document.querySelector('#engine-cards-write [data-where=online] .where')?.textContent, models: shown('minutes-models') }")
     one = "Ce service sert à cette réunion seulement. Les autres suivent les Réglages."
     came_back = lambda b: b.execute_script(at) == f"#/meeting/{name}" and b.execute_script(REDO_DIALOG)
 
@@ -663,15 +661,17 @@ def redo_adds_a_service(now: dt.datetime) -> None:
         time.sleep(0.5)
         return browser.execute_script(at) == "#/settings/listening" and browser.execute_script(REDO_DIALOG) is None
 
-    def save_refused(browser, save: str, said: str, warned: bool = False) -> str:
-        """`save` pressed, the settings' folder read-only, its warning accepted when it is `warned`: what `said` then says."""
+    def save_refused(browser, step: str, warned: bool = False) -> str:
+        """« Vérifier et enregistrer » pressed in `step`'s form, the settings' folder read-only, its warning accepted when it is
+        `warned`: what the form then says."""
         window.file.parent.chmod(0o555)
         try:
-            press(browser, save)
-            if warned:
-                redo_warned(browser, accept=True)
-            wait_for(browser, lambda b: b.execute_script("return document.getElementById(arguments[0])?.textContent", said), 5)
-            return browser.execute_script("return document.getElementById(arguments[0])?.textContent ?? ''", said)
+            if not warned:
+                return service_checked(browser, step)
+            press(browser, f"{step}-check")
+            redo_warned(browser, accept=True)
+            wait_for(browser, lambda b: b.execute_script(SERVICE_SAID, step), 5)
+            return browser.execute_script(SERVICE_SAID, step)
         finally:
             window.file.parent.chmod(0o755)
 
@@ -711,7 +711,7 @@ def redo_adds_a_service(now: dt.datetime) -> None:
                 return
             said = browser.execute_script(form)
             check("before anything is saved, Settings say the service is for this meeting only, and what leaves",
-                  said["one"] == one and said["described"] == "minutes-for-one" and not said["save"]
+                  said["one"] == one and said["described"] == "minutes-for-one" and not said["models"]
                   and said["leaves"] == "Le texte et le contexte partent.", said)
             face_plain(browser, "#minutes-away", "Settings' form come from Refaire")
             for theme in ("light", "dark"):
@@ -745,16 +745,19 @@ def redo_adds_a_service(now: dt.datetime) -> None:
             choose(browser, "minutes-service", "0")
             if not typed(browser, "minutes-key", ServiceAnswer.accepted):
                 return
-            press(browser, "minutes-key-test")
-            wait_for(browser, lambda b: b.find_element(By.ID, "minutes-models").is_displayed(), 10)
+            # The first press shows the service's models, never seen yet, and keeps nothing (D295): the next one saves.
+            listed = service_checked(browser, "minutes")
+            said = browser.execute_script(form)
+            check("the key accepted: the service's models shown first, nothing kept, Settings stay",
+                  listed.startswith("Choisissez dans la liste") and said["models"] and stays(browser) and "[[meeting_services]]" not in settings(), [listed, said, settings()])
+            why = save_refused(browser, "minutes")
+            check("the service's save refused: Settings stay, saying why, no dialog comes back",
+                  why.startswith("Non enregistré") and stays(browser) and "[[meeting_services]]" not in settings(), [why, browser.execute_script(at), settings()])
             choose(browser, "minutes-models", "openai/gpt-4o-mini")
             said = browser.execute_script(form)
-            check("« Enregistrer » offered: what it is for is still said above it", said["save"] and said["one"] == one, said)
-            why = save_refused(browser, "minutes-online-save", "not-saved")
-            check("the service's save refused: Settings stay, saying why, no dialog comes back",
-                  why.startswith("Non enregistré") and stays(browser) and "gpt-4o-mini" not in settings(), [why, browser.execute_script(at), settings()])
+            check("the service's models still listed, another chosen: what it is for is still said above it", said["models"] and said["one"] == one, said)
             overtaken(browser)
-            press(browser, "minutes-online-save")
+            press(browser, "minutes-check")
             back = wait_for(browser, came_back, 10)
             got = browser.execute_script(REDO_DIALOG) or {}
             check("saved, the meeting's drawing overtaken by another: back at the meeting, its dialog open, the service checked, « Par défaut » still on this computer, no field in it",
@@ -776,21 +779,19 @@ def redo_adds_a_service(now: dt.datetime) -> None:
             kept = wait_for(browser, lambda b: f'minutes_model = "{other}"' not in settings(), 5)
             check("come for the transcription's service, the minutes' saved: Settings stay, no dialog comes back",
                   kept and stays(browser), [browser.execute_script(at), settings()])
-            press(browser, "transcription-advanced")
+            choose(browser, "transcription-service", "own")
             if not typed(browser, "transcription-provider", "https://hears.example/v1") or not typed(browser, "transcription-model", "whisper-1"):
                 return
-            box = browser.find_element(By.ID, "transcription-own-agreed").is_displayed()
-            press(browser, "transcription-own-save")
+            box = browser.find_element(By.ID, "transcription-agreed").is_displayed()
+            press(browser, "transcription-check")
             asked = redo_warned(browser, accept=False)
             check("the transcription's: no box for every meeting, this one's warning names the host; declined, nothing saved, Settings stay",
                   not box and asked and asked["title"] == "Envoyer cette réunion à hears.example\u202f?" and stays(browser)
                   and "hears.example" not in settings(), [box, asked, settings()])
-            # Emptied first: what it says next is this save's answer, not the one before.
-            browser.execute_script("document.getElementById('transcription-said').textContent = ''")
-            why = save_refused(browser, "transcription-own-save", "transcription-said", warned=True)
+            why = save_refused(browser, "transcription", warned=True)
             check("accepted, its save refused: Settings stay, saying why, no dialog comes back",
                   why.startswith("Non enregistré") and stays(browser) and "hears.example" not in settings(), [why, browser.execute_script(at), settings()])
-            press(browser, "transcription-own-save")
+            press(browser, "transcription-check")
             redo_warned(browser, accept=True)
             back = wait_for(browser, came_back, 10)
             got = browser.execute_script(REDO_DIALOG) or {}

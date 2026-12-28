@@ -9,7 +9,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, rings_in, shot, shot_themed, tokens
-from e2e.page import choose, model_said, press, technical
+from e2e.page import choose, model_said, own_server, press, service_checked, technical
 from e2e.report import check
 from e2e.standins import LLM_MARKER, LLM_MODEL, WORK, own_engine
 from e2e.window import Window, session, stop_from_small, wait_for
@@ -289,8 +289,8 @@ def settings_engine_cards(now: dt.datetime) -> None:
         check("« Recommandé » the list's first line, another chosen and one named before it on the disk", led and listed(browser)[0].startswith("Recommandé"), listed(browser))
 
         # « Configurer… »: the card chosen, its form in place, the focus on its first field; no address but under « Avancé ».
-        for job, path, own_fields in (("transcribe", "transcription", ["transcription-provider", "transcription-model", "transcription-own-agreed", "transcription-own-save"]),
-                                      ("write", "minutes", ["minutes-address", "minutes-model", "minutes-own-save"])):
+        for job, path, own_fields in (("transcribe", "transcription", ["transcription-provider", "transcription-model"]),
+                                      ("write", "minutes", ["minutes-provider", "minutes-model"])):
             before = written()
             browser.execute_script(pressed, f"{path}-setup")
             form = wait_for(browser, lambda b: shown(b, f"{path}-away") and b.execute_script("return document.activeElement?.id") == f"{path}-service", 3)
@@ -300,7 +300,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
             fields = page(browser).get("fields")
             check(f"{path}: the form asks no address and no model's id outside « Avancé »", form and not set(own_fields) & set(fields or []), fields)
             held = browser.execute_script("return [...(document.getElementById(arguments[0])?.querySelectorAll('input, select, button') ?? [])].map((c) => c.id)", f"{path}-advanced-panel")
-            check(f"{path}: « Avancé » holds only the own server, its « Enregistrer » last", held == own_fields, held)
+            check(f"{path}: « Avancé » holds only a model named by hand", held == own_fields[1:], held)
             # The choice the user leaves stays over a drawing: the service chosen, not saved, Settings drawn again.
             browser.execute_script(marked, f"engine-cards-{job}")
             browser.execute_script("refresh()")
@@ -435,16 +435,12 @@ def settings_engine_cards(now: dt.datetime) -> None:
             shot(browser, f"i1802-withdrawn-{lang[:2]}-{'dark' if dark else 'light'}")
             # Typed by hand: refused with why, nothing saved.
             press(browser, "transcription-setup")
-            press(browser, "transcription-advanced")
-            wait_for(browser, lambda b: shown(b, "transcription-provider"), 3)
-            browser.find_element(By.ID, "transcription-provider").send_keys(openai)
-            browser.find_element(By.ID, "transcription-model").send_keys("whisper-1")
-            press(browser, "transcription-own-agreed")
-            press(browser, "transcription-own-save")
-            answer = "return document.getElementById('transcription-said')?.textContent ?? ''"
-            refused = wait_for(browser, lambda b: ("OpenAI n’est plus proposé" if lang.startswith("fr") else "OpenAI is no longer offered") in b.execute_script(answer), 5)
+            # Its host was agreed to with the settings kept: the word is ticked already.
+            own_server(browser, "transcription", openai, "whisper-1")
+            answer = service_checked(browser, "transcription")
+            refused = ("OpenAI n’est plus proposé" if lang.startswith("fr") else "OpenAI is no longer offered") in answer
             check(f"{lang}: OpenAI's address typed by hand to transcribe is refused with why, nothing saved", refused and heard in window.file.read_text(),
-                  [browser.execute_script(answer), window.file.read_text()])
+                  [answer, window.file.read_text()])
             press(browser, "transcription-withdrawn-seen")
             gone = wait_for(browser, lambda b: b.execute_script(told) is None and "whisper-1" not in window.file.read_text(), 5)
             focus = browser.execute_script("return document.activeElement?.id")
@@ -460,11 +456,8 @@ def settings_engine_cards(now: dt.datetime) -> None:
             before = wait_for(browser, lambda b: page(b).get("transcribe") and b.execute_script(told) is not None, 10)
             if way == "a service":
                 press(browser, "transcription-setup")
-                press(browser, "transcription-advanced")
-                wait_for(browser, lambda b: shown(b, "transcription-provider"), 3)
-                browser.find_element(By.ID, "transcription-provider").send_keys("http://127.0.0.1:9/v1")
-                browser.find_element(By.ID, "transcription-model").send_keys("whisper-own")
-                press(browser, "transcription-own-save")
+                own_server(browser, "transcription", "http://127.0.0.1:9/v1", "whisper-own")
+                service_checked(browser, "transcription")
                 kept = ['engine = "service"', 'transcription_provider = "http://127.0.0.1:9/v1"', 'transcription_model = "whisper-own"']
             else:
                 press(browser, "transcription-change")

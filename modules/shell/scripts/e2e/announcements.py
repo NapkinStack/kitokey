@@ -10,7 +10,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, contrast, drawn_ring, shot, shot_themed, tokens
-from e2e.page import TOAST_WATCH, press, said_in_place, toast_now, toast_said, version_back
+from e2e.page import TOAST_WATCH, own_server, press, said_in_place, toast_now, toast_said, version_back
 from e2e.report import check, page_said
 from e2e.standins import ELSEWHERE, HEARING, LLM_MARKER, LLM_MODEL, WORK
 from e2e.window import REVEAL, Window, session, wait_for
@@ -117,17 +117,14 @@ def toasts_said(now: dt.datetime) -> None:
               written and toast_said(browser) == [] and browser.execute_script("return Math.round(scrollY)") == at,
               (window.file.read_text(), toast_said(browser), at, browser.execute_script("return Math.round(scrollY)")))
         browser.execute_script(REVEAL, "minutes-online")
-        browser.execute_script("const p = document.getElementById('minutes-online'); p.scrollIntoView({block: 'center'}); p.click();"
-                               " const a = document.getElementById('minutes-advanced'); if (a.getAttribute('aria-expanded') !== 'true') a.click()")
-        wait_for(browser, lambda b: b.find_element(By.ID, "minutes-address").is_displayed(), 5)
-        browser.find_element(By.ID, "minutes-address").send_keys("http://127.0.0.1:9/v1")
-        browser.find_element(By.ID, "minutes-model").send_keys("mistral")
+        browser.execute_script("const p = document.getElementById('minutes-online'); p.scrollIntoView({block: 'center'}); p.click()")
+        own_server(browser, "minutes", "http://127.0.0.1:9/v1", "mistral")
         browser.execute_script(TOAST_WATCH)
-        browser.execute_script("const b = document.getElementById('minutes-own-save'); b.scrollIntoView({block: 'center'}); b.click()")
+        browser.execute_script("const b = document.getElementById('minutes-check'); b.scrollIntoView({block: 'center'}); b.click()")
         at = browser.execute_script("return Math.round(scrollY)")
         written = wait_for(browser, lambda b: 'minutes_model = "mistral"' in window.file.read_text(), 5)
         time.sleep(1)
-        check("the minutes' Enregistrer: written, nothing said by the toast, the page not moved (#1472)",
+        check("the minutes' « Vérifier et enregistrer »: written, nothing said by the toast, the page not moved (#1472)",
               written and toast_said(browser) == [] and browser.execute_script("return Math.round(scrollY)") == at,
               (window.file.read_text(), toast_said(browser), at, browser.execute_script("return Math.round(scrollY)")))
         # Where the toast stands, and that it is never over a control nor the focus: DT (D161), one place, no other.

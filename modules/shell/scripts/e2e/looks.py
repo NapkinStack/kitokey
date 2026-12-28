@@ -12,7 +12,7 @@ from e2e.look import LESS_MOTION, MOVING, PRIMARIES, TOKEN_COLOUR, VIEW_PRIMARIE
 from e2e.page import pane_lead, press, real_keys
 from e2e.report import check
 from e2e.standins import WORK
-from e2e.window import Window, asking_less_motion, session, wait_for
+from e2e.window import Window, asking_less_motion, page_wide, session, wait_for
 
 
 def sidebar_lead(browser) -> list[str]:
@@ -527,16 +527,10 @@ def meeting_head_v5(browser, theme: str) -> None:
             "(document.querySelector('#meeting .meeting-head .meeting-title'))}")
     got = {}
     for width in (1920, 1100, 840, 640, 420):
-        browser.set_window_size(width, 1080)
-        if not wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 3):
-            browser.set_window_size(2 * width - browser.execute_script("return innerWidth"), 1080)
-            wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 5)
+        page_wide(browser, width, 1080)
         time.sleep(0.3)
         got[browser.execute_script("return innerWidth")] = browser.execute_script(read)
-    browser.set_window_size(1920, 1080)
-    if not wait_for(browser, lambda b: b.execute_script("return innerWidth") == 1920, 3):
-        browser.set_window_size(2 * 1920 - browser.execute_script("return innerWidth"), 1080)
-        wait_for(browser, lambda b: b.execute_script("return innerWidth") == 1920, 5)
+    page_wide(browser, 1920, 1080)
     check(f"{theme}: the meeting's title in Bricolage Grotesque at 24 px, its date and « Titre proposé par Kitokey » on one line at 1920, 1100 and 840 px (D152, the UX audit's M3)",
           all(got.get(w) and got[w]["face"] == "Bricolage Grotesque" and got[w]["size"] == "24px" and got[w]["guessed"] and got[w]["lines"] == 1
               for w in (1920, 1100, 840)), got)
@@ -577,11 +571,7 @@ def pages_seen(now: dt.datetime) -> None:
             dark = browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
             check(f"{theme}: the page's theme is the one the system asks", dark == (theme == "dark"), dark)
             for width, height in ((1920, 1080), (420, 900)):
-                browser.set_window_size(width, height)
-                if not wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 3):
-                    # The window's frame took its share of what was asked: asked again, by what was missing.
-                    browser.set_window_size(2 * width - browser.execute_script("return innerWidth"), height)
-                    wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 5)
+                page_wide(browser, width, height)
                 got = browser.execute_script("return innerWidth")
                 check(f"{theme}: the page {width} CSS px wide", got == width, got)
                 # Settings at « Confidentialité », the tab holding the meetings' folder (D123).

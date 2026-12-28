@@ -2,7 +2,7 @@
 
 use crate::*;
 
-/// The models of a service proposed that tell voices. Refused, the cause in the Tester's own sentence; none, said too.
+/// The models of a service proposed that tell voices. Refused, the cause in the trial's own sentence; none, said too.
 #[tauri::command]
 pub(crate) async fn voices_models(shell: State<'_, Shell>, index: usize) -> Result<Vec<String>, Told> {
     let service = providers::telling()
@@ -27,23 +27,10 @@ pub(crate) async fn voices_models(shell: State<'_, Shell>, index: usize) -> Resu
 /// still to be agreed to — never this computer's, nor the one already agreed to.
 #[tauri::command]
 pub(crate) async fn voices_tried(shell: State<'_, Shell>, provider: String, model: String, key: Option<String>) -> Result<bool, Told> {
-    let (host, elsewhere) = telling::service_named(&provider, &model, true).map_err(|refused| service_refused(&shell, refused))?;
-    let key = key_to_keep(&shell, key)?;
-    let program = program(telling::PROGRAM, "KITOKEY_VOICES");
-    let output = tauri::async_runtime::spawn_blocking(move || {
-        let key = key.or_else(|| keys::key(&telling::key_account(&host)).ok().flatten());
-        tracing::info!(host = %host, model = %model.trim(), key = key.is_some(), "shell.voices_testing");
-        service_tried((telling::PROGRAM, &program), provider.trim(), model.trim(), key, None)
-    })
-    .await
-    .map_err(|error| shell.told(Failure::Unexpected, error))?
-    .map_err(|error| shell.told(Failure::ProgramNotStarted, error))?;
-    if !output.status.success() {
-        let said = summarising::last_said(&String::from_utf8_lossy(&output.stderr), telling::PROGRAM, output.status);
-        tracing::warn!(detail = %said, "shell.voices_test_failed");
-        return Err(test_told(&shell, &output, &said, words::cause));
-    }
-    tracing::info!("shell.voices_tested");
+    let (host, elsewhere) = telling::service_named(&provider, &model, true).map_err(|refused| trial_refused(&shell, refused))?;
+    let step = (telling::PROGRAM, "KITOKEY_VOICES");
+    let key = (key, telling::key_account(&host));
+    trial(&shell, step, (&provider, &model), key, words::cause).await?;
     Ok(elsewhere.is_some() && elsewhere != shell.settings().voices_agreed)
 }
 

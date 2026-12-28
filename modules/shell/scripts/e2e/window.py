@@ -81,6 +81,20 @@ def wait_for(browser, holds, seconds: float = 10) -> bool:
     return False
 
 
+def page_wide(browser, width: int, height: int) -> bool:
+    """The window sized until its page is `width` CSS px wide: its frame takes a share of what is asked, so what is
+    missing is asked for in turn. Read again after each asking: a window still at its screen's width when it is read
+    (960 points at scale 2) had 1920 asked for 1440, and kept it."""
+    inner = lambda b: b.execute_script("return innerWidth")
+    asked = width
+    for _ in range(4):
+        browser.set_window_size(asked, height)
+        if wait_for(browser, lambda b: inner(b) == width, 3):
+            return True
+        asked += width - inner(browser)
+    return False
+
+
 def free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
