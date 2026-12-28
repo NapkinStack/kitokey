@@ -2,7 +2,7 @@
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-- **Status**: Proposed — option 3, and on Linux choice A, a refused file stays where it is (#2043). Linux tried in part, Windows tried on a share, macOS read
+- **Status**: Accepted — option 3, and on Linux choice A, a refused file stays where it is (#2043): the choice of the coordinator, to whom the decider left it on 2026-12-28. Linux tried in part, Windows tried on a share, macOS read
 - **Date**: 2026-12-28
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Scope**: module `shell` — one function, `to_trash` (`src/folders.rs`), and the calls it makes (`src/trash.rs`)
@@ -116,7 +116,7 @@ What the systems' own pages say, and do not:
   ([page](https://developer.apple.com/documentation/foundation/filemanager/trashitem(at:resultingitemurl:)), since 10.8). It does not
   speak of a volume with no trash.
 
-**The tries that would prove them, on the forge** *(proposed; none is written)*:
+**The tries that would prove them, on the forge** *(as proposed; `modules/shell/tests/errors_trash.rs` is what was written)*:
 
 | System | Try | Green when |
 |---|---|---|
@@ -174,11 +174,11 @@ What the systems' own pages say, and do not:
 - **Several files**: one refused does not keep the others from the trash, on the three systems; `trash` 5.4.2 did so on Windows
   alone. The person is told the first refusal.
 
-### Proposed to the decider: on Linux, A for a meeting whose own disk has no trash
+### On Linux, A for a meeting whose own disk has no trash
 
 The [specification](https://specifications.freedesktop.org/trash/1.0/) allows both, and asks that a refusal be said.
 
-- **A — refuse (proposed).** The meeting stays where it is and Kitokey says that the system's trash refused it: to be rid of it,
+- **A — refuse (chosen).** The meeting stays where it is and Kitokey says that the system's trash refused it: to be rid of it,
   the person deletes it in their file manager.
 - **B — copy.** The meeting leaves its disk and is found in the home's trash, after a wait that grows with its audio, and it takes
   its size on the home's disk until the trash is emptied; that copy would be code of ours, since GLib makes none.
@@ -200,7 +200,7 @@ What we do if it is not: `trash2` is read again on that date, by its age, its us
 
 **Positive:** the promise « never deleted » rests on the systems, and is tested on the three.
 
-**Negative and accepted debt:** unsafe code of ours on Windows, about forty lines; the Linux change above, if accepted.
+**Negative and accepted debt:** unsafe code of ours on Windows, about forty lines; the Linux change above.
 
 **Impacts on other modules or contracts:** none.
 
