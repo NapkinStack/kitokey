@@ -306,9 +306,13 @@ dependencies:
       through any WinRT projection, replace it. Removing it, Windows reads no licence: nothing
       is limited, as on the zip.
   - name: objc2-foundation
-    purpose: On macOS, a folder the user chose kept open to the next starts (#1758), and the trash, by NSFileManager (#2043)
+    purpose: >-
+      On macOS, a folder the user chose kept open to the next starts
+      (#1758), and the trash, by NSFileManager (#2043)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
-    exit_strategy: Three calls in src/folders.rs and src/trash.rs; Apple's classes through objc2's msg_send replace the crate.
+    exit_strategy: >-
+      Three calls in src/folders.rs and src/trash.rs; Apple's classes through
+      objc2's msg_send replace the crate.
   - name: objc2-service-management
     purpose: On macOS, reads and changes the app's login item, Settings' start-with-the-session switch (#642)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
