@@ -38,7 +38,7 @@ pub(crate) async fn destination_added(
         name: name.clone(),
         kind,
         shown: destinations::shown(&address),
-        set_up: chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, false),
+        set_up: jiff::ZonedDateTime::now().strftime("%Y-%m-%dT%H:%M:%S%.3f%:z").to_string(),
     };
     // Under the settings' lock, the name looked at again before the keyring is written: two adds
     // of one name never write over each other's address (#1129).
@@ -184,7 +184,7 @@ pub(crate) async fn summary_sent(
     // again, so that nobody sends twice. A record that cannot be written never hides what came of the send:
     // a summary that left, said « not sent », would be sent twice. Logged, the outcome said all the same.
     let meeting = folder.file_name().and_then(|name| name.to_str()).unwrap_or_default().to_string();
-    let at = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    let at = dates::now();
     if let Err(error) = sending::keep(
         &sends_file(),
         &meeting,

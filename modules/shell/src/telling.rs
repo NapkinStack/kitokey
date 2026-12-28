@@ -350,15 +350,25 @@ pub fn stage(folder: &Path, on: bool) -> Stage {
     }
 }
 
-/// The number of voices a service told on this transcript, when it is not the number given (D239).
+/// The number of voices the call's lines show, when the step told another number than the one given, on the lines too, and
+/// the lines, a person's corrections in them, still show another (D239, ADR-0023): a correction alone never says it
+/// (#2040). Someone who hardly spoke may have no line, and is then not counted.
 pub fn told_other(folder: &Path) -> Option<usize> {
-    let kept = kept_file(folder).filter(|kept| kept["engine"].as_str().is_some_and(|engine| engine != HERE))?;
-    let voices: HashSet<&str> = kept["told"]
-        .as_array()?
-        .iter()
-        .filter_map(|entry| entry["voice"].as_str())
-        .collect();
-    (told(folder) && !voices.is_empty() && kept["hint"].as_u64() != Some(voices.len() as u64)).then_some(voices.len())
+    let given = hint(folder).filter(|_| told(folder))? as usize;
+    let kept = kept_file(folder)?;
+    let voices = kept["told"].as_array()?.iter().filter_map(|entry| entry["voice"].as_str());
+    if voices.collect::<HashSet<_>>().len() == given {
+        return None;
+    }
+    let crate::meeting::Read::Present(shown) = shown(folder) else {
+        return None;
+    };
+    let read = Read::of(folder);
+    let call = || shown.segments.iter().filter(|segment| segment.track == "remote");
+    let told: HashSet<&str> = call().filter_map(|segment| read.told(&segment.track, segment.start)).collect();
+    let voices: HashSet<&str> = call().filter_map(|segment| segment.voice.as_deref()).collect();
+    let another = |voices: &HashSet<&str>| !voices.is_empty() && voices.len() != given;
+    (another(&told) && another(&voices)).then_some(voices.len())
 }
 
 /// Keeps the number of voices given, alone: the voices made before, on another number, are no
