@@ -32,6 +32,13 @@ ignore = [
     { id = "RUSTSEC-2026-0543", reason = "chrono: to be replaced, #1939 — read again on 2027-03-31" },
 ]
 
+[bans]
+# What Kitokey left, and does not take back, by itself or by another crate.
+multiple-versions = "allow"
+deny = [
+    { crate = "trash", reason = "no longer maintained: the trash is each system's own call (ADR-0030)" },
+]
+
 [licenses]
 # The licences accepted, for the check and for the notices: the lists of the about.toml files, together, are this
 # one (scripts/dependencies.py). What only builds a program is not shipped with it, and owes no notice.
