@@ -2,17 +2,17 @@
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-- **Status**: Proposed — option 3, and on Linux choice A, a refused file stays where it is (#2043); no code of the product yet. Linux tried in part, Windows and macOS read, not played
+- **Status**: Proposed — option 3, and on Linux choice A, a refused file stays where it is (#2043). Linux tried in part, Windows tried on a share, macOS read
 - **Date**: 2026-12-28
 - **Decision makers**: the decider, `@napkinstack-admin`
-- **Scope**: module `shell` — one function, `to_trash` (`src/folders.rs`), and the reason it gives, `refusal` (`src/app/services.rs`)
+- **Scope**: module `shell` — one function, `to_trash` (`src/folders.rs`), and the calls it makes (`src/trash.rs`)
 - **Reversibility**: easy — one function called from four places, and no file of a meeting changes
 
 ---
 
 ```mermaid
 flowchart LR
-    S["shell<br/>to_trash"]:::now --> W["Windows<br/>IFileOperation"]:::new
+    S["shell<br/>to_trash"]:::now --> W["Windows<br/>ITransferSource"]:::new
     S --> M["macOS<br/>NSFileManager"]:::new
     S --> L["Linux<br/>GLib, g_file_trash"]:::new
     S -.-> T["trash 5.4.2"]:::old
@@ -93,7 +93,7 @@ container. Read in the sources: with a writable root, both make `.Trash-<uid>` t
 trash and GLib refuses. A subvolume stands for it in part only: `trash` looks for mount points, GLib for a change of device
 that is also a mount point.
 
-### Windows and macOS, read, not played
+### Windows and macOS, as read
 
 | | Windows: a network share, a file too large | macOS: a volume with no trash |
 |---|---|---|
@@ -164,10 +164,11 @@ What the systems' own pages say, and do not:
 
 **Option 3**, after 1.2.0, `trash` 5.4.2 holding until then.
 
-- **Windows**: `IFileOperation` with `FOFX_RECYCLEONDELETE`, and a `PreDeleteItem` that refuses an item without
-  `TSF_DELETE_RECYCLE_IF_POSSIBLE`, as Electron and Qt. `trash` 5.4.2 calls `ITransferSource::RecycleItem` instead, which is
-  shorter; [Microsoft's page](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-itransfersource-recycleitem)
-  does not say what it does with an item it cannot recycle. To be tried first, on a real share.
+- **Windows**: `ITransferSource::RecycleItem`, as `trash` 5.4.2, which only recycles; not `IFileOperation`, which needs a guard.
+  [Microsoft's page](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-itransfersource-recycleitem)
+  does not say what it does with an item it cannot recycle. Tried on 2026-12-28 on GitHub's Windows machine
+  ([run](https://github.com/NapkinStack/kitokey/actions/runs/52330409547)), a file on `\\localhost\C$`: an error, the file still
+  there; `trash` 5.2.9, on the same share, said it succeeded and the file was lost.
 - **macOS**: `trashItemAtURL`, as today.
 - **Linux**: `g_file_trash`, through `gio`.
 
@@ -195,9 +196,9 @@ What we do if it is not: `trash2` is read again on that date, by its age, its us
 
 ## Consequences
 
-**Positive:** the promise « never deleted » rests on the systems and on a guard we test.
+**Positive:** the promise « never deleted » rests on the systems, and is tested on the three.
 
-**Negative and accepted debt:** unsafe code of ours on Windows; the Linux change above, if accepted.
+**Negative and accepted debt:** unsafe code of ours on Windows, about forty lines; the Linux change above, if accepted.
 
 **Impacts on other modules or contracts:** none.
 
@@ -205,7 +206,7 @@ What we do if it is not: `trash2` is read again on that date, by its age, its us
 
 **Rule to automate:** cargo-deny's `bans` refuses `trash` once it is gone; the tests of `to_trash` on the three systems.
 
-**Not known yet:** Linux with a disk mounted on its own, and all of Windows and macOS: read, not played. How many people keep their
+**Not known yet:** Linux with a disk mounted on its own, a file too large for the Recycle Bin, and macOS: read, not played. How many people keep their
 meetings on a disk GLib refuses: nothing measures it.
 
 ---

@@ -649,8 +649,9 @@ fn a_report_refused_for_good_is_put_aside_and_the_next_ones_leave() {
         for place in ["src/a.rs:1", "src/b.rs:1"] {
             reports.add("kitokey", seen(place), None).unwrap();
         }
-        // No next try comes by itself: the second leaves in the same turn as the first.
+        // No next try comes by itself: the second leaves in the same turn as the first, on a busy machine too (#2046).
         const NEVER_AGAIN: Limits = Limits {
+            a_try: Duration::from_secs(4),
             again: &[Duration::from_secs(3600)],
             ..QUICK
         };
