@@ -49,6 +49,19 @@ fn a_file_goes_to_the_trash_and_one_it_refuses_stays() {
     fs::set_permissions(&shut, fs::Permissions::from_mode(0o700)).unwrap();
     assert_eq!(refused, Err(Refusal::NotAllowed));
     assert!(!next.exists(), "one refused kept the next from the trash");
+
+    // Refused by the trash itself, its own folder open: the file could be deleted, and is not.
+    let shown = home.path().join("shown.wav");
+    fs::write(&shown, "shown").unwrap();
+    for part in ["files", "info"] {
+        fs::set_permissions(trash.join(part), fs::Permissions::from_mode(0o500)).unwrap();
+    }
+    let refused = folders::to_trash(std::slice::from_ref(&shown));
+    for part in ["files", "info"] {
+        fs::set_permissions(trash.join(part), fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    assert!(refused.is_err());
+    assert_eq!(fs::read(&shown).unwrap(), b"shown", "deleted instead");
 }
 
 /// The disk's own administrative share stands for a network's: it has no Recycle Bin, where a deletion is for good.
