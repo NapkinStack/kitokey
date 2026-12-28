@@ -40,8 +40,6 @@ case ${1:?install, before or after} in
     check "upgraded with apt, kitokey $previous to $version" "apt-get update -qq && $upgrade >/tmp/upgrade.log 2>&1 && test \"\$(installed)\" = \"\$version\" || { tail -5 /tmp/upgrade.log; false; }"
     says
     check "the meetings and the settings stay as they were" "test \"\$(snapshot)\" = \"\$(cat /tmp/kept-before)\""
-    # MUTANT, never merged (D298): a model and the sound are lost by the upgrade.
-    rm "$home/.local/share/kitokey/models/Qwen3-8B-Q4_K_M.gguf" "$meeting/local.wav"
     reads_again
     plays_with_what_is_there ;;
 esac
