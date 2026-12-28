@@ -131,7 +131,7 @@ day and the zone read again on Linux, not its audience.
 
 | Order | Module | With |
 |---|---|---|
-| 1 | `capture` | #2038 |
+| 1 | `capture` | #1939, a pull request of its own: #2038 was closed by #2036 without it |
 | 2 | `transcription` and `voices`, together: one depends on the other | #2039 |
 | 3 | `shell` | #2040 |
 | 4 | `summary`, whose library gives a chrono type to its callers (`at`) | #1939, a pull request of its own |
