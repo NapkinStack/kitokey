@@ -32,8 +32,9 @@ html[data-site="dark"] .end .on-dark { display: block; }
 .end .chip { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--fs-small); background: var(--bg-sunken); color: var(--text-secondary); }
 .end .pblock { display: grid; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle); }
 .end .amount { display: flex; align-items: baseline; gap: 10px; }
-/* B6: the systems' marks at the right of the price, on its line. */
-.end .amount .oslogos { margin-left: auto; align-self: center; }
+/* B6: the systems' marks at the right of the price, on its line; side by side whatever the font: a price with cents
+   left them one under the other in a wider one (#2071). */
+.end .amount .oslogos { margin-left: auto; align-self: center; flex-wrap: nowrap; column-gap: 14px; }
 .end .amount b { font-family: var(--display); font-weight: 700; font-size: 52px; line-height: 1; letter-spacing: -.03em; white-space: nowrap; }
 .end .amount span { color: var(--text-secondary); font-size: 18px; font-weight: 600; }
 /* « once, no subscription » on one line, in a wider system font too (B6's DejaVu Sans test at 1280 × 720). */
