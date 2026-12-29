@@ -190,7 +190,7 @@ const raw = {
       // B7.3 (the audit, point 6): « no subscription » on the price's line, the band of what both include gone.
       main: ["Windows et macOS", price.amount.fr, "une fois, sans abonnement", "Les mises à jour de la version 1 comprises.", "L’essai gratuit", [["14 jours", "d’essai"], ["et 10 réunions", "sous Windows"], ["Sans compte", "rien à créer"]],
         "Après l’essai, vos réunions restent lisibles."],
-      launch: price.next && `Prix de lancement jusqu’au ${price.until.fr}, puis ${price.next.fr}.`,
+      launch: price.next && `Ce prix vaut jusqu’au ${price.until.fr} inclus. Ensuite\u00a0:\u00a0${price.next.fr}.`,
       country: "Prix en France. Le store affiche celui de votre pays.",
       linux: ["Linux", "Gratuit", "Le même Kitokey, sans essai ni paiement.", "Les distributions", [["Fedora", "depuis un dépôt"], ["Ubuntu", "depuis un dépôt"], ["Debian", "depuis le code source"]],
         "Son code source est public, sous GPL v3.", "Installer sur Linux"],
@@ -199,7 +199,7 @@ const raw = {
       kicker: "Pricing", h: "Try before you pay.",
       main: ["Windows and macOS", price.amount.en, "once, no subscription", "Updates of version 1 included.", "The free trial", [["14 days", "of trial"], ["and 10 meetings", "on Windows"], ["No account", "nothing to create"]],
         "After the trial, your meetings stay readable."],
-      launch: price.next && `Launch price until ${price.until.en}, then ${price.next.en}.`,
+      launch: price.next && `This price applies up to and including ${price.until.en}. After that:\u00a0${price.next.en}.`,
       country: "Price in the United States. The store shows your country’s.",
       linux: ["Linux", "Free", "The same Kitokey, with no trial and no payment.", "The distributions", [["Fedora", "from a repository"], ["Ubuntu", "from a repository"], ["Debian", "from the source code"]],
         "Its source code is public, under GPL v3.", "Install on Linux"],

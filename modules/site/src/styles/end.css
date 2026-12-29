@@ -136,8 +136,13 @@ html[data-site="dark"] .end .illus .doc { stroke: var(--border-control); filter:
 /* The price in one screen (B5, B6) on a short screen: its heading at the phone's 32 px, the system's other gap, rather
    than 48 (the final audit's B1 at 578ae5c: 1280 × 720 8 px over; the coordinator's choice, 2026-11-29). */
 @media (max-height: 760px) { .end .sh:has(+ .price) { margin-bottom: 32px; } }
-/* The launch's last day is one line more: on a short screen the card gives it its own margins' room (#2071). */
-@media (max-height: 760px) and (min-width: 641px) { .end .pcard.main:has(.launch) { padding-block: 8px; } }
+/* The launch's last day is one line more, two in French in a wide font: on a short screen the heading's gap and the
+   card's own margins give it their room (#2071). */
+@media (max-height: 760px) and (min-width: 641px) {
+  .end .sh:has(+ .price .launch) { margin-bottom: 12px; }
+  .end .pcard.main:has(.launch) { padding-block: 8px; }
+  .end .pblock:has(.launch) { padding-bottom: 8px; }
+}
 @media (max-width: 640px) {
   .end { padding: 72px 0; }
   .end .sh { margin-bottom: 32px; }

@@ -12,8 +12,11 @@ import { offer } from "../src/lib/price.mjs";
 // PDR-0009, decision 3, amended on 2026-12-29; written here a second time on purpose, to hold price.mjs to it.
 const NOW = { fr: "49,99 €", en: "$49.99" };
 const NEXT = { fr: "69,99 €", en: "$69.99" };
-const DAY = "2099-04-01";
-const SAID = { fr: "Prix de lancement jusqu’au 1er avril 2099, puis 69,99 €.", en: "Launch price until 1 April 2099, then $69.99." };
+// A long date on purpose: in French it takes the card's line to two in a wide font (the one-screen test below).
+const DAY = "2099-09-30";
+const SAID = { fr: "Ce prix vaut jusqu’au 30 septembre 2099 inclus. Ensuite : 69,99 €.", en: "This price applies up to and including 30 September 2099. After that: $69.99." };
+// A « launch price » beside a higher one to come can be read as a price cut: no page says it, with a last day or without.
+const OFFER = /prix de lancement|offre de lancement|durée limitée|launch price|launch offer|limited time/i;
 const COUNTRY = { fr: "Prix en France. Le store affiche celui de votre pays.", en: "Price in the United States. The store shows your country’s." };
 
 let folder, dated;
@@ -70,7 +73,8 @@ for (const lang of ["fr", "en"]) {
     assert.equal(count(said, NOW[lang]), 3, "the hero, the card and the last call");
     assert.ok(said.includes(COUNTRY[lang]));
     assert.ok(!said.includes(NEXT[lang]), "the next price, with no day");
-    assert.doesNotMatch(said, /prix de lancement|offre de lancement|durée limitée|launch price|launch offer|limited time/i);
+    assert.doesNotMatch(said, OFFER);
+    assert.doesNotMatch(said, /ce prix vaut|this price applies/i);
   });
 
   test(`/${lang}/, an end date: the same price, the launch's last day and the price that follows, once, in the card`, async () => {
@@ -78,6 +82,7 @@ for (const lang of ["fr", "en"]) {
     assert.equal(count(said, NOW[lang]), 3);
     assert.equal(count(said, SAID[lang]), 1);
     assert.equal(count(said, NEXT[lang]), 1);
+    assert.doesNotMatch(said, OFFER);
     assert.ok(said.includes(COUNTRY[lang]));
   });
 }
@@ -95,6 +100,7 @@ test("the offer by its last day: the launch's price until then, that day include
   assert.deepEqual(at("", "2027-01-15"), [NOW, undefined, undefined]);
   assert.deepEqual(at("2027-05-31", "2027-05-31"), [NOW, NEXT, { fr: "31 mai 2027", en: "31 May 2027" }]);
   assert.deepEqual(at("2027-05-31", "2027-06-01"), [NEXT, undefined, undefined]);
+  assert.equal(at("2027-04-01", "2027-01-15")[2].fr, "1er avril 2027");
   for (const wrong of ["31/05/2027", "2027-02-30", "2027-5-1", "soon"]) assert.throws(() => offer(wrong, "2027-01-15"), /price/, wrong);
 });
 
