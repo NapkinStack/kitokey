@@ -2,6 +2,8 @@
 // each with what keeps its promise, as words.mjs asks. A list's entries are tuples in the order the page
 // reads them. French takes its narrow no-break spaces here, once (typo below).
 
+import { price } from "./price.mjs";
+
 const raw = {
   title: {
     en: "Kitokey, meeting minutes written on your own computer",
@@ -32,9 +34,9 @@ const raw = {
     keeps: "LICENSE (GPL-3.0); PDR-0001 and PDR-0003, no account; the app's « Langue parlée », eight spoken languages offered for a meeting (Windows and Linux; on a Mac, SpeechAnalyzer's French and English); modules/capture, the computer's sound, any calling app (D103)",
   },
   buy: {
-    fr: ["Essai gratuit, puis 69\u202f€ une fois.", "Me prévenir de la sortie", "Linux, gratuit"],
-    en: ["Free trial, then $69 once.", "Tell me when it’s out", "Linux, free"],
-    keeps: "PDR-0009, 69 € once on macOS and Windows after a free trial, 69 $ where the price is said in English (amended in #1311), « Me prévenir de la sortie » until a store sells it, leading to the release's form (ADR-0021); PDR-0001, free on Linux",
+    fr: [`Essai gratuit, puis ${price.amount.fr} une fois.`, "Me prévenir de la sortie", "Linux, gratuit"],
+    en: [`Free trial, then ${price.amount.en} once.`, "Tell me when it’s out", "Linux, free"],
+    keeps: "PDR-0009, decision 3, the price once on macOS and Windows after a free trial, in dollars where it is said in English (price.mjs), « Me prévenir de la sortie » until a store sells it, leading to the release's form (ADR-0021); PDR-0001, free on Linux",
   },
   // D292: the two stores' buttons, each « soon » until its address is set (site.config.mjs, `pages`).
   stores: {
@@ -186,19 +188,23 @@ const raw = {
     fr: {
       kicker: "Tarifs", h: "Essayez avant de payer.",
       // B7.3 (the audit, point 6): « no subscription » on the price's line, the band of what both include gone.
-      main: ["Windows et macOS", "69\u202f€", "une fois, sans abonnement", "Les mises à jour de la version 1 comprises.", "L’essai gratuit", [["14 jours", "d’essai"], ["et 10 réunions", "sous Windows"], ["Sans compte", "rien à créer"]],
+      main: ["Windows et macOS", price.amount.fr, "une fois, sans abonnement", "Les mises à jour de la version 1 comprises.", "L’essai gratuit", [["14 jours", "d’essai"], ["et 10 réunions", "sous Windows"], ["Sans compte", "rien à créer"]],
         "Après l’essai, vos réunions restent lisibles."],
+      launch: price.next && `Prix de lancement jusqu’au ${price.until.fr}, puis ${price.next.fr}.`,
+      country: "Prix en France. Le store affiche celui de votre pays.",
       linux: ["Linux", "Gratuit", "Le même Kitokey, sans essai ni paiement.", "Les distributions", [["Fedora", "depuis un dépôt"], ["Ubuntu", "depuis un dépôt"], ["Debian", "depuis le code source"]],
         "Son code source est public, sous GPL v3.", "Installer sur Linux"],
     },
     en: {
       kicker: "Pricing", h: "Try before you pay.",
-      main: ["Windows and macOS", "$69", "once, no subscription", "Updates of version 1 included.", "The free trial", [["14 days", "of trial"], ["and 10 meetings", "on Windows"], ["No account", "nothing to create"]],
+      main: ["Windows and macOS", price.amount.en, "once, no subscription", "Updates of version 1 included.", "The free trial", [["14 days", "of trial"], ["and 10 meetings", "on Windows"], ["No account", "nothing to create"]],
         "After the trial, your meetings stay readable."],
+      launch: price.next && `Launch price until ${price.until.en}, then ${price.next.en}.`,
+      country: "Price in the United States. The store shows your country’s.",
       linux: ["Linux", "Free", "The same Kitokey, with no trial and no payment.", "The distributions", [["Fedora", "from a repository"], ["Ubuntu", "from a repository"], ["Debian", "from the source code"]],
         "Its source code is public, under GPL v3.", "Install on Linux"],
     },
-    keeps: "PDR-0009, 69 € once on Windows and macOS after a free trial, 69 $ where the price is said in English (amended in #1311), the same price on the Mac; PDR-0005, the trial on Windows, 14 days and 10 meetings, whichever comes last (modules/shell, trial.rs); PDR-0010, on a Mac 14 days (licence.rs); no account, minor versions included, the meetings readable after it; PDR-0001, free on Linux; README.md, Fedora from Copr, Ubuntu 24.04 from its PPA, Debian 13 built from the source; LICENSE, GPL v3",
+    keeps: "PDR-0009, decision 3, the price once on Windows and macOS after a free trial, France's in euros and the United States' in dollars, each other country's in its store, the launch's last day once it is set (price.mjs); PDR-0005, the trial on Windows, 14 days and 10 meetings, whichever comes last (modules/shell, trial.rs); PDR-0010, on a Mac 14 days (licence.rs); no account, minor versions included, the meetings readable after it; PDR-0001, free on Linux; README.md, Fedora from Copr, Ubuntu 24.04 from its PPA, Debian 13 built from the source; LICENSE, GPL v3",
   },
   need: {
     fr: ["Configuration requise : un ordinateur récent avec 8 Go de mémoire.", "Voir le détail"],
@@ -231,8 +237,8 @@ const raw = {
     keeps: "capture: the computer's sound, two sides, no bot (D103); the reminder, on by default, which Settings can turn off (settings.rs, reminder); PDR-0001 and PDR-0003, no account and no meeting through us; D60 and D118, a confidential meeting never online; the trash (D113); the voices told apart after the number of people is given, a name proposed with its sentence (D200, D255); minutes/v5's AI line; the previous minutes kept (D113); the transcript corrected (ADR-0014) and a line played (D26); the minutes started once the recording is stopped (#1276), held back when the meeting is too large for the memory (llm.rs, held_back); PDR-0005 and PDR-0010, each system's trial, and the meetings kept readable; spoken.rs, the eight languages offered; README.md, « What a computer needs », for the last",
   },
   final: {
-    fr: ["Essayez-le sur votre prochain rendez-vous client.", "Installez-le avant l’appel, cliquez sur Enregistrer, arrêtez quand vous raccrochez : Kitokey écrit le compte rendu. Sous Windows et sur Mac : essai gratuit, puis 69\u00a0€ une fois. Gratuit sous Linux."],
-    en: ["Try it on your next client call.", "Install it before the call, click Record, stop when you hang up: Kitokey writes the minutes. On Windows and the Mac: free trial, then $69 once. Free on Linux."],
+    fr: ["Essayez-le sur votre prochain rendez-vous client.", `Installez-le avant l’appel, cliquez sur Enregistrer, arrêtez quand vous raccrochez : Kitokey écrit le compte rendu. Sous Windows et sur Mac : essai gratuit, puis ${price.amount.fr} une fois. Gratuit sous Linux.`],
+    en: ["Try it on your next client call.", `Install it before the call, click Record, stop when you hang up: Kitokey writes the minutes. On Windows and the Mac: free trial, then ${price.amount.en} once. Free on Linux.`],
     keeps: "the app's record button; PDR-0009, the price after a free trial, said of the systems it is asked on; PDR-0001, free on Linux",
   },
   install: {

@@ -3,7 +3,7 @@
 // (6) no « Included everywhere » band, « no subscription » on the price's line (Things 3's and Sublime Text's
 // « one-time purchase »); (7) the requirements a line under the cards, folded, as Raycast, Apple and 1Password put
 // « System requirements » by the buy button; (8) Fedora's note alone, in the install card's foot (GitHub's and
-// Stripe's code blocks), its « Copy » an icon and a word with its two states; the phone: « 69 € » on one line, no
+// Stripe's code blocks), its « Copy » an icon and a word with its two states; the phone: the price on one line, no
 // sideways scroll; the Windows mark beside the price drawn whole (the decider saw a disc at 51aac9e, 1280 × 720).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -53,7 +53,7 @@ for (const lang of ["fr", "en"]) {
     assert.doesNotMatch(page, /class="nosub/);
     const amount = price.match(/<div class="amount">[\s\S]*?<\/div>/)?.[0] ?? "";
     assert.ok(text(amount).includes(say.once), text(amount));
-    assert.ok(text(price.match(/<p class="pnote">[\s\S]*?<\/p>/)?.[0] ?? "") === say.updates, "the main card's note");
+    assert.ok(text(price.match(/<p class="pnote">[\s\S]*?<\/p>/)?.[0] ?? "").endsWith(say.updates), "the main card's note, after the price's country (#2071)");
   });
 
   test(`/${lang}/: the requirements a folded line under the cards, #${id.needs} in the price's section, no section of their own`, async () => {
@@ -189,7 +189,7 @@ test("« Copy » copies the shown commands without « $ », says « Copied »; r
   });
 });
 
-test("at 390 × 844: no sideways scroll, « 69 € » on one line, « Copy » 40 × 40 on the tabs' line", async () => {
+test("at 390 × 844: no sideways scroll, the price on one line, « Copy » 40 × 40 on the tabs' line", async () => {
   await look(async (browser, origin) => {
     for (const lang of ["fr", "en"]) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -202,7 +202,7 @@ test("at 390 × 844: no sideways scroll, « 69 € » on one line, « Copy » 40
           pre: getComputedStyle(document.querySelector(".os-code")).overflowX };
       });
       assert.equal(got.scroll, 390, `/${lang}/: ${JSON.stringify(got)}`);
-      assert.ok(got.amount[0] <= got.amount[1] * 1.5, `/${lang}/: « 69 € » on one line, ${JSON.stringify(got)}`);
+      assert.ok(got.amount[0] <= got.amount[1] * 1.5, `/${lang}/: the price on one line, ${JSON.stringify(got)}`);
       assert.deepEqual(got.copy, [40, 40], `/${lang}/: ${JSON.stringify(got)}`);
       assert.ok(got.sameLine, `/${lang}/: ${JSON.stringify(got)}`);
       assert.equal(got.pre, "auto", `/${lang}/`);

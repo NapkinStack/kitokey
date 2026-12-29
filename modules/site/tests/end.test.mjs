@@ -8,19 +8,20 @@ import { join } from "node:path";
 import { dist, unwrapped } from "./helpers.mjs";
 import { landing } from "../src/lib/landing.mjs";
 import { words } from "../src/lib/words.mjs";
+import { price } from "../src/lib/price.mjs";
 
 const page = (lang) => readFile(join(dist, lang, "index.html"), "utf8").then(unwrapped);
 const section = async (lang, id) => (await page(lang)).match(new RegExp(`<section class="end[^"]*"[^>]* id="${id}"[\\s\\S]*?</section>`))?.[0] ?? "";
 const text = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+const once = { fr: `${price.amount.fr.replace(/\s/g, " ")} une fois`, en: `${price.amount.en} once` };
 // B7.3 (#1362): the needs a folded line in the price's section, their anchor kept.
 const ids = { fr: ["prix", "besoins", "faq"], en: ["price", "needs", "faq"] };
 
 for (const lang of ["fr", "en"]) {
-  test(`/${lang}/: the price is 69 € once, 69 $ in English (PDR-0009, #1311), no account, no subscription; each system's trial, tests/today.test.mjs`, async () => {
+  test(`/${lang}/: the price is price.mjs's, once, no account, no subscription; each system's trial, tests/today.test.mjs`, async () => {
     const html = await section(lang, ids[lang][0]);
     const said = text(html);
-    assert.match(said, lang === "fr" ? /69 € une fois/ : /\$69 once/);
-    assert.match(said, lang === "fr" ? /69 € une fois, sans abonnement/ : /\$69 once, no subscription/);
+    assert.ok(said.includes(once[lang] + (lang === "fr" ? ", sans abonnement" : ", no subscription")));
     assert.match(said, lang === "fr" ? /Sans compte rien à créer/ : /No account nothing to create/);
     assert.doesNotMatch(said, /exportable|export/i, "the meetings said exportable after the trial");
   });
@@ -59,7 +60,7 @@ for (const lang of ["fr", "en"]) {
   test(`/${lang}/: the last call, its price PDR-0009's, its words for the Store, Linux free`, async () => {
     const html = (await page(lang)).match(/<section class="end end-band final"[\s\S]*?<\/section>/)?.[0] ?? "";
     assert.ok(html.includes(`<h2 id="final-h">${landing.final[lang][0]}</h2>`));
-    assert.match(text(html), lang === "fr" ? /69 € une fois/ : /\$69 once/);
+    assert.ok(text(html).includes(once[lang]));
     assert.doesNotMatch(html, /ms-store|get\.microsoft\.com/);
     assert.match(html, /<svg class="illus" viewBox="0 0 320 128" aria-hidden="true">/);
   });

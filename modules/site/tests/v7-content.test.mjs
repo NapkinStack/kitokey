@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import { join } from "node:path";
 import { dist, root, pages, route } from "./helpers.mjs";
+import { price } from "../src/lib/price.mjs";
 
 const page = (lang) => readFile(join(dist, lang, "index.html"), "utf8");
 const text = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/&nbsp;| | /g, " ").replace(/\s+/g, " ");
@@ -17,12 +18,10 @@ const section = (html, id) => html.match(new RegExp(`<section[^>]*id="${id}"[\\s
 test("the price is said in dollars in English, in euros in French, wherever it is said", async () => {
   const en = text(await page("en"));
   const fr = text(await page("fr"));
-  assert.match(en, /Free trial, then \$69 once\./);
-  assert.equal((en.match(/\$69/g) ?? []).length, 3, "the hero, the card and the last call");
-  // The price alone: the made-up meetings quote their own sums (« €18,400 »), never Kitokey's price.
-  assert.doesNotMatch(en, /€ ?69|69 ?€/);
-  assert.equal((fr.match(/69 €/g) ?? []).length, 3);
-  assert.doesNotMatch(fr, /\$ ?69|69 ?\$/);
+  // How often, tests/price.test.mjs. The made-up meetings quote their own sums (« €18,400 »), never Kitokey's price.
+  const euros = price.amount.fr.replace(/\s/g, " ");
+  assert.ok(en.includes(price.amount.en) && !en.includes(euros));
+  assert.ok(fr.includes(euros) && !fr.includes(price.amount.en));
 });
 
 test("the privacy section links no policy: the footer does", async () => {
