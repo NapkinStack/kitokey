@@ -20,7 +20,7 @@
 
 ```mermaid
 flowchart LR
-    I["Installed from the<br/>Mac App Store, free"]:::store --> S["Said first: 14 days,<br/>what stops, 69 €"]:::rule
+    I["Installed from the<br/>Mac App Store, free"]:::store --> S["Said first: 14 days,<br/>what stops, the price"]:::rule
     S -->|"starts the trial"| T{"Trial bought at 0 €<br/>14 days passed?"}:::rule
     S -->|"buys"| F["Records"]:::ok
     T -->|"no"| F
@@ -74,20 +74,21 @@ length, then a button to unlock.
 | Option | What the user experiences | Cost | Chosen? |
 |---|---|---|---|
 | Do nothing: PDR-0001's « 14 days or 10 meetings » | Refused by App Review: not a time-based trial | 0 | |
-| Paid upfront, no trial | Pays 69 € before trying on their own calls | 0 | |
-| **A « 14-day Trial » at Tier 0, then a full unlock at 69 €** | Tries freely for 14 days; after, no new recording, every meeting kept, « Acheter » | Two in-app purchases, the trial's sentence, the rule | ✓ |
+| Paid upfront, no trial | Pays before trying on their own calls | 0 | |
+| **A « 14-day Trial » at Tier 0, then a full unlock at PDR-0009's price** | Tries freely for 14 days; after, no new recording, every meeting kept, « Acheter » | Two in-app purchases, the trial's sentence, the rule | ✓ |
 | A 30-day trial | The same, longer: PDR-0001 and PDR-0005 say 14 | 0 | |
 
 ## Decision
 
 On macOS, Kitokey is a free download from the Mac App Store with two non-consumable in-app purchases: **« 14-day
-Trial »** at Tier 0 and the **full unlock** at the price PDR-0009 sets (69 € in the euro markets, 69 $ in the dollar
-markets). Before the trial starts, the window says its length, that new recordings stop when it ends while every
-meeting stays readable and exportable, and the unlock's price. The trial runs 14 days from its purchase; the
-purchase is Apple's record, so reinstalling or another Mac with the same Apple Account does not start a new trial.
-After it, the user cannot start a new recording; the window says so in one sentence with « Acheter ». Everything
-already made can still be read, played, corrected and exported. A purchase or a restore takes effect without
-restarting. Nothing is sent by Kitokey: the purchases are read from StoreKit on the Mac.
+Trial »** at Tier 0 and the **full unlock** at the price
+[PDR-0009](./0009-kitokey-sells-to-professionals-whose-client-calls-are-confidential.md), decision 3, sets. Before
+the trial starts, the window says its length, that new recordings stop when it ends while every meeting stays
+readable and exportable, and the unlock's price. The trial runs 14 days from its purchase; the purchase is Apple's
+record, so reinstalling or another Mac with the same Apple Account does not start a new trial. After it, the user
+cannot start a new recording; the window says so in one sentence with « Acheter ». Everything already made can
+still be read, played, corrected and exported. A purchase or a restore takes effect without restarting. Nothing is
+sent by Kitokey: the purchases are read from StoreKit on the Mac.
 
 ---
 
