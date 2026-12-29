@@ -79,6 +79,10 @@ Choose a service instead, and neither the speech nor the summary model is needed
 - No bot in the call, no account
 - Transcript and minutes on your computer by default
 - Actions listed by who, what and by when
+- Dates said in the meeting go to your calendar: Google Calendar or a calendar file (.ics)
+- Send the minutes to your team on Slack or Discord, or export them to PDF, only when you decide
+- Tells the other participants' voices apart, so you know who said what
+- Transcribes English, French, German, Spanish, Italian, Portuguese, Dutch and Arabic
 - Listen again from any line; correct a line of the transcript
 - Minutes copied in one click, to paste where you write
 - A confidential meeting is transcribed and written up on this computer alone
@@ -122,6 +126,10 @@ de parole ni celui de rédaction n'est nécessaire.
 - Pas de robot dans l'appel, pas de compte
 - Transcription et compte rendu sur votre ordinateur par défaut
 - Actions rangées par qui, quoi et pour quand
+- Les dates dites en réunion vont dans votre agenda : Google Agenda ou un fichier d'agenda (.ics)
+- Envoyez le compte rendu à votre équipe sur Slack ou Discord, ou exportez-le en PDF, seulement quand vous le décidez
+- Distingue les voix des autres participants, pour savoir qui a dit quoi
+- Transcrit le français, l'anglais, l'allemand, l'espagnol, l'italien, le portugais, le néerlandais et l'arabe
 - Réécoutez depuis une ligne ; corrigez une ligne de la transcription
 - Compte rendu copié en un clic, à coller là où vous écrivez
 - Une réunion confidentielle est transcrite et rédigée sur cet ordinateur seulement
@@ -133,6 +141,7 @@ pages read the same day (ines, D103). Each field is entered in Partner Center, n
 
 | Field | Value | Why, and its source |
 |---|---|---|
+| State of the submission | Its six sections are « Complete », 2026-12-29; nothing is sent to certification | Seen in Partner Center by the coordinator, 2026-12-29 |
 | Listing languages | English (`en-us`), French (`fr-fr`) | The package's languages (`modules/install/windows/AppxManifest.xml.in`): one listing each |
 | Category | Productivity, no subcategory | [Categories](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/categories-and-subcategories): Productivity has none; « Specifying a category is required » |
 | Privacy policy | <https://kitokey.com/en/privacy/> (English), <https://kitokey.com/fr/privacy/> (French): the site's copy of docs/privacy.md (D114). To the question on personal information, the answer is **Yes** | Required: a desktop app « inherently ha[s] access to Personal Information », and Kitokey records the microphone ([Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) 10.5.1). « If you answer **Yes**, a privacy policy is required » ([support info](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/support-info), read 2026-12-28) |
@@ -157,11 +166,12 @@ pages read the same day (ines, D103). Each field is entered in Partner Center, n
 | Seller details | The company's verification: done, said by the decider, 2026-12-28 | A trader under the Digital Services Act verifies the company (a DUNS number or a business document) and gives customer contact details ([company verification](https://learn.microsoft.com/en-us/windows/apps/publish/store-business-verification-reqs)) |
 | Payout and tax profiles | Seen in Partner Center by the coordinator, 2026-12-29: tax profile « Complete » (treaty: « True »), bank profile « Complete », their assignment sent; « Verification status » still « Not started ». The rate withheld on royalties is shown nowhere | Needed before a paid product is submitted. Owed: the verification's end, read again there before the submission |
 
-**Search terms** — seven at most, no pricing term (Store Policies 10.1.3):
+**Search terms** — no pricing term (Store Policies 10.1.3); at most seven, of 40 characters each, 21 words in all
+(read on Partner Center's page by the coordinator, 2026-12-29):
 
 | English | Français |
 |---|---|
-| meeting minutes · meeting notes · transcription · call recorder · offline transcription · meeting summary · action items | compte rendu · notes de réunion · transcription · enregistreur d'appel · transcription hors ligne · résumé de réunion · actions de réunion |
+| AI meeting notes · AI note taker · meeting transcription · meeting recorder · meeting minutes · speech to text · offline transcription | compte rendu de réunion · prise de notes IA · transcription réunion · enregistreur de réunion · transcription audio · transcription hors ligne · notes de réunion |
 
 **Restricted capability** — Partner Center asks how each one is used ([capability
 declarations](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations)):
@@ -199,6 +209,10 @@ by its letter and function), a module's tests, or a decision. A promise nothing 
 | A confidential meeting never given to an online service; what is sent from it confirmed once more | AA `confidential_kept`, AI `confidential_every_way` (D60), `confidential_sent` (PDR-0007, amended) |
 | Kitokey reminds you to tell the others you record | AM `announced` (D50, D90) |
 | Actions listed by who, what and by when | AK `actions_rows` (D46) |
+| Dates said in the meeting go to your calendar: Google Calendar or a calendar file (.ics) | EQ `calendar_and_details` (D264): the dates ticked, then the browser or the file asked for; both are stand-ins there. The file itself: `export`'s `tests/ics.rs`, read back by a parser. Google's link: `shell`'s `tests/dates.rs`, its address alone. **Not automated**: Google's page taking the link — the [private audience's test](private-audience-test.md), step 8 |
+| Send the minutes to your team on Slack or Discord, or export them to PDF, only when you decide | CL `summary_sent` (D110: on the user's gesture, what leaves said before a first send), its sender played; `send`'s `tests/bodies.rs`, what each service is given. ME `meeting_exported` (D121), its file played; `export`'s `tests/pdf.rs`, the real PDF. « Exporter chaque compte rendu » is off until a folder is chosen, writes Markdown on this computer and sends nothing (CF `summaries_to_a_folder`). **Not automated**: a message received by Slack or Discord — the same test, step 9 |
+| Tells the other participants' voices apart, so you know who said what | DX `voices_on_the_lines` (D202: each line its voice, a name given once), its voices written by the test. The engine: `voices-bench.yml`, on a call of synthetic voices, on Linux, run when the step changes. **Not automated**: real voices of a real call |
+| Transcribes English, French, German, Spanish, Italian, Portuguese, Dutch and Arabic | `spoken::OFFERED`, the eight languages Settings offer; AC `meeting_language` (D65: the language chosen is told to the engine, English and German tried, the engine played). Real speech is transcribed by a run in French alone (`macos-app.yml`). **Not automated**: real speech in the seven others; they rest on Whisper's own list of languages |
 | Listen again from any line; correct a line of the transcript | R, in `main()`'s sections (D26); AB `transcript_corrected` (D62) |
 | Minutes copied in one click, to paste where you write | AJ `minutes_copied` (D45, D109) |
 | A free trial of 14 days and 10 meetings, what is left shown in Settings | AW `trial_left` (D83, [PDR-0005](../pdr/0005-on-windows-the-trial-ends-without-locking-the-meetings.md)); `tests/trial.rs`; the real Store's licence by `modules/install/windows/trial.ps1` alone, on a person's Windows, and the private audience's first install |
