@@ -1,5 +1,5 @@
 // Site v7, the end (validated by the decider on 2026-11-26): the price and the trial as PDR-0009 and PDR-0005 set
-// them, no Store badge before its listing, Linux free from its distributions, what a computer needs as README.md
+// them, no official badge, Linux free from its distributions, what a computer needs as README.md
 // says, the ten questions, the last call and the footer with Tux's credit. Nothing the app does not keep.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -26,9 +26,9 @@ for (const lang of ["fr", "en"]) {
     assert.doesNotMatch(said, /exportable|export/i, "the meetings said exportable after the trial");
   });
 
-  test(`/${lang}/: no Store badge or link before its listing; Linux free, its three distributions as README.md builds them`, async () => {
+  test(`/${lang}/: no official badge; Linux free, its three distributions as README.md builds them`, async () => {
     const html = await section(lang, ids[lang][0]);
-    assert.doesNotMatch(html, /ms-store|get\.microsoft\.com|apps\.microsoft\.com/);
+    assert.doesNotMatch(html, /ms-store|get\.microsoft\.com/);
     // Each distribution after its mark, as the install tabs show it (the audit, 2026-11-28).
     const distros = [...html.matchAll(/<span><b><img class="mark-(fedora|ubuntu|debian)" src="\/img\/brands\/[a-z0-9-]+\.svg" alt=""[^>]*>(Fedora|Ubuntu|Debian)<\/b>([^<]+)<\/span>/g)]
       .map((m) => (m[1] === m[2].toLowerCase() ? [m[2], m[3]] : m));

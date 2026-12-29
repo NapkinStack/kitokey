@@ -70,10 +70,11 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
               <div class="trap" aria-hidden="true"><input name="hp_field" type="text" tabindex="-1" autocomplete="off" /></div>
               <p class="notify-said" id="hero-said">{mailSaid} <a href={`/${lang}/privacy/`}>{mailWhat}</a></p>
             </form>}
+            {!waits && <Stores lang={lang} />}
             <a class="quiet" href={`#${installId}`}><img class="tux" src="/img/brands/tux.svg" alt="" width="22" height="26" />{linuxFree}</a>
           </div>
         </div>
-        <Stores lang={lang} field="hero-email" />
+        {waits && <Stores lang={lang} field="hero-email" />}
         <p class="assure">{t("assure").map((said) => <span><Fragment set:html={ico("check")} />{said}</span>)}</p>
       </div>
       <div class="scene" role="img" aria-label={sceneAlt}>

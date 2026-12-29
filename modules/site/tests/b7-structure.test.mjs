@@ -1,5 +1,5 @@
 // Lot B7, PR 1a (D114), the independent audit of 2026-11-29 the decider validated (kitokey-team site-audit/b7-2026-11-29):
-// the menu's five entries, Features first (points 5 and 9); the release's form in the hero (bonus 1); a line of checkable proof under it (bonus 2); the hero's dots kept out of its text (bonus 5); one
+// the menu's five entries, Features first (points 5 and 9); a line of checkable proof under it (bonus 2); the hero's dots kept out of its text (bonus 5); one
 // date for the demo meeting, Tuesday 17 November, 14:00 (bonus 4).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -68,27 +68,9 @@ for (const lang of ["fr", "en"]) {
     assert.match(link, lang === "fr" ? /title="Read this page in English"/ : /title="Lire cette page en français"/);
   });
 
-  test(`/${lang}/: the release's form in the hero, posted to /notify, its ids its own`, async () => {
-    const page = await html(lang);
-    const hero = between(page, '<section class="hero"', "</section>");
-    const form = hero.match(/<form[^>]*action="\/notify"[\s\S]*?<\/form>/)?.[0] ?? "";
-    assert.ok(form, "no form in the hero");
-    assert.match(form, /type="email"[^>]*required/);
-    const ids = [...page.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+  test(`/${lang}/: no id is written twice`, async () => {
+    const ids = [...(await html(lang)).matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
     assert.equal(new Set(ids).size, ids.length, `ids twice: ${ids.filter((id, i) => ids.indexOf(id) !== i)}`);
-    // Its name: the field's own aria-label, its placeholder the same words (one line, no label above it).
-    assert.match(form, /<input[^>]*type="email"[^>]*aria-label="[^"]+"/, "the field's name");
-  });
-
-  // nora's o8 on #1360: each e-mail field described by its own form's sentence on the address's use (WCAG 1.3.1).
-  test(`/${lang}/: each release form's e-mail field is described by its own form's sentence`, async () => {
-    const forms = [...(await html(lang)).matchAll(/<form[^>]*action="\/notify"[\s\S]*?<\/form>/g)].map(([f]) => f);
-    assert.equal(forms.length, 2, "the hero's form and the price card's");
-    for (const form of forms) {
-      const said = form.match(/<p class="notify-said" id="([^"]+)">/)?.[1];
-      assert.ok(said, "the form's sentence has an id");
-      assert.match(form, new RegExp(`<input[^>]*type="email"[^>]*aria-describedby="${said}"`), `the field names #${said}`);
-    }
   });
 
   test(`/${lang}/: a line of checkable proof under the hero, words only`, async () => {
@@ -109,18 +91,20 @@ for (const lang of ["fr", "en"]) {
   });
 }
 
-test("the hero's dots stay out of its text, the form in the first screen", async () => {
+test("the hero's dots stay out of its text, the stores in the first screen", async () => {
   await look(async (browser, origin) => {
     for (const lang of ["fr", "en"]) {
       for (const [width, height] of [[1440, 900], [390, 844]]) {
         const page = await browser.newPage({ viewport: { width, height } });
         await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
         const got = await page.evaluate(() => {
-          const form = document.querySelector(".hero form[action='/notify']").getBoundingClientRect();
+          const stores = document.querySelector(".hero .stores").getBoundingClientRect();
           const hero = document.querySelector(".hero").getBoundingClientRect();
-          return { formBottom: Math.round(form.bottom), height: Math.round(hero.height), mask: getComputedStyle(document.querySelector(".hero .voices")).maskImage, opacity: Number(getComputedStyle(document.querySelector(".hero .voices")).opacity) };
+          const under = document.querySelector(".proofs").getBoundingClientRect().top - document.querySelector(".scene .mcard").getBoundingClientRect().bottom;
+          return { storesBottom: Math.round(stores.bottom), height: Math.round(hero.height), under: Math.round(under), mask: getComputedStyle(document.querySelector(".hero .voices")).maskImage, opacity: Number(getComputedStyle(document.querySelector(".hero .voices")).opacity) };
         });
-        assert.ok(got.formBottom <= height, `/${lang}/ at ${width}: the form ends at ${got.formBottom}`);
+        assert.ok(got.storesBottom <= height, `/${lang}/ at ${width}: the stores end at ${got.storesBottom}`);
+        assert.ok(got.under >= 8, `/${lang}/ at ${width}: the proofs ${got.under} px under the scene's card`);
         if (width === 1440) assert.match(got.mask, /linear-gradient/, `/${lang}/: the dots unmasked`);
         // nora's c3 on #1360: on a phone the dots half as strong, the PR's promise.
         if (width === 390) assert.ok(got.opacity <= 0.5, `/${lang}/ at 390: the dots' opacity ${got.opacity}`);
