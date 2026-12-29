@@ -2,10 +2,10 @@ name: Windows app
 
 # The zip a Windows colleague unpacks (D53), made by `nstack release` as on the Mac, judged, and kept
 # 7 days on the run — a build for the project's colleagues, never a published one (cycle 04, the
-# decider's answer of 2026-10-26). Built on main, on a pull request that changes install, which
-# makes it, or a program that links C or C++ under +crt-static, and on demand; never on every
-# pull request — the Windows minutes spent where they say something, as the Mac's. What compiles
-# is windows.yml's, on every change. Beside the zip, the
+# decider's answer of 2026-10-26). Built on a pull request that changes install, which makes it, or
+# the version; at night and at the label « packages » (packages.yml): C and C++ linked under
+# +crt-static, which windows.yml does not build with (#794), are seen there; and by hand. What
+# compiles is windows.yml's, on every change. Beside the zip, the
 # package the Store takes (D54), signed for the run, tried, read by the certification kit (D77) and
 # kept the same 7 days with the kit's report.
 # D229: a release — published on GitHub, or named by `workflow_dispatch`'s `tag` — builds from its tag,
@@ -16,22 +16,10 @@ on:
   pull_request:
     paths:
       - "modules/install/**"
-      # C and C++ linked into the programs under +crt-static, which windows.yml does not build
-      # with: libFLAC in capture, whisper.cpp in transcription (#794's LNK2019, seen by hand).
-      - "modules/capture/**"
-      - "modules/transcription/**"
+      # The version: its pull request builds every system's package, before the tag.
+      - "modules/shell/tauri.conf.json"
       - ".github/workflows/windows-app.yml"
-  push:
-    branches: [main]
-    paths:
-      - "modules/capture/**"
-      - "modules/summary/**"
-      - "modules/export/**"
-      - "modules/send/**"
-      - "modules/transcription/**"
-      - "modules/shell/**"
-      - "modules/install/**"
-      - ".github/workflows/windows-app.yml"
+  workflow_call:
   release:
     types: [published]
   workflow_dispatch:
@@ -45,8 +33,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-app-${{ github.ref }}
-  cancel-in-progress: true
+  # The caller's name with it (packages.yml): neither run cancels the other.
+  group: windows-app-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   app:
@@ -54,7 +43,7 @@ jobs:
     runs-on: windows-latest
     # The signing worker's secret is the environment's, which main and a tag v* alone may ask for (D259).
     environment: >-
-      ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release')
+      ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'schedule') || github.event_name == 'release')
       && 'signing-worker' || '' }}
     timeout-minutes: 60
     defaults:
@@ -112,13 +101,15 @@ jobs:
       # D259: an environment that lost one would build a Kitokey that asks no worker, and say nothing; so would a
       # release's tag given by hand from another ref than main, whose package the job below attaches to the release.
       - name: The signing worker's address and its secret are given
-        if: github.ref == 'refs/heads/main' || github.event_name == 'release' || inputs.tag != ''
+        if: >-
+          (github.ref == 'refs/heads/main' && github.event_name != 'schedule') || github.event_name == 'release'
+          || inputs.tag != ''
         env:
           KITOKEY_SIGNER_URL: >-
-            ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release')
+            ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'schedule') || github.event_name == 'release')
             && secrets.KITOKEY_SIGNER_URL || '' }}
           KITOKEY_SIGNER_SECRET: >-
-            ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release')
+            ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'schedule') || github.event_name == 'release')
             && secrets.KITOKEY_SIGNER_SECRET || '' }}
         run: |
           : "${KITOKEY_SIGNER_URL:?not in the environment signing-worker, or not started from main}"
@@ -152,14 +143,14 @@ jobs:
         run: nstack release
         env:
           # D192: the decider's signing worker, its address and its secret, built into the shell; only on
-          # main or a published release (its tag on main, checked after the checkout), never on a pull request nor a
-          # run started on another branch: there the build downloads from Hugging Face alone, as a build
+          # main or a published release (its tag on main, checked after the checkout), never at night, on a pull
+          # request nor a run started on another branch: there the build downloads from Hugging Face alone, as a build
           # without them does.
           KITOKEY_SIGNER_URL: >-
-            ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release')
+            ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'schedule') || github.event_name == 'release')
             && secrets.KITOKEY_SIGNER_URL || '' }}
           KITOKEY_SIGNER_SECRET: >-
-            ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release')
+            ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'schedule') || github.event_name == 'release')
             && secrets.KITOKEY_SIGNER_SECRET || '' }}
 
       # D262: read on the programs the zip holds; C:/kt is where transcription builds (its scripts/release.sh).
