@@ -50,8 +50,8 @@ in decimal: write it `0x1f3a2`. *Not verified*: no report of a store was seen fo
 
 ## When a version's Mac symbols are missing
 
-`macos-symbols.yml` fails when no run of `macos-app.yml` on `main` kept them for the version's commit: the next merge cancels
-a run under way. Once no run of it is under way on `main` (one started again cancels it), build that commit again, then attach:
+`macos-symbols.yml` fails when no run of `macos-app.yml` on `main` kept them for the version's commit: the version reaching `main` starts
+one, which failed before it kept them, or the tag names another commit. Build that commit again, then attach:
 
 ```
 gh run list --workflow macos-app.yml --branch main --commit "$(git rev-list -n 1 v<version>)"
@@ -65,7 +65,7 @@ other: a build Apple already holds has its own, kept on its own run.
 ## What was tried
 
 `scripts/fault-named.py` stops the packaged `kitokey-transcription` on purpose, reads the line it leaves, and asks the
-command for its name with the symbols kept beside that package. `windows-app.yml`, `macos-app.yml` and, on a pull request,
+command for its name with the symbols kept beside that package. `windows-app.yml`, `macos-app.yml` and, before a tag,
 `ppa.yml` play it at each run.
 
 [1] [Health report](https://learn.microsoft.com/en-us/windows/apps/publish/health-report) ·

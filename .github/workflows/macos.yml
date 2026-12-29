@@ -12,9 +12,7 @@ name: macOS
 # `check` is one job that checks, one after the other, the modules the change touches: GitHub's
 # hosted macOS arm64 runners are short, and a job never given one fails the run (#1165: 26 of the
 # 200 runs on main, 2026-11-19 to 2026-12-08). One runner where the matrix asked for six.
-# The app a Mac opens is macos-app.yml's: built on main, and on a pull request that changes
-# install, which makes it — the macOS minutes spent where they say something (the decider,
-# 2026-10-26: "il faut le faire avec parcimonie lorsque c'est utile uniquement").
+# The app a Mac opens is macos-app.yml's, which says when it is built (#2064).
 
 on:
   pull_request:
@@ -218,8 +216,8 @@ jobs:
   # sentence `say` speaks. A runner that offers no SpeechTranscriber or no French voice says it was
   # not run — as a warning, never as a pass of the criterion (ADR-0012). It runs where `check`
   # checked transcription — a change to it, or on demand — even when another module failed to check,
-  # and never asks for a runner otherwise. No weekly run: macos-app.yml builds kitokey-speech on the
-  # current image at every merge that changes a program, and no runner hears fr-FR (#1569).
+  # and never asks for a runner otherwise. No weekly run: the night (packages.yml) builds
+  # kitokey-speech on the current image when main changed, and no runner hears fr-FR (#1569).
   speech:
     name: macOS — SpeechAnalyzer
     needs: check
