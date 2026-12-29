@@ -4,6 +4,8 @@
 
 - **Status**: Accepted — by the decider's approval of #1669, 2026-12-14
 - **Date**: 2026-12-14
+- **Amended, 2026-12-29**: where the measure is read, since the packages are built by one rule (#2064, #2066): see
+  *Success criterion*. The decision, the gate and the criterion do not change.
 - **Decision makers**: the decider, `@napkinstack-admin`; proposed by an agent (sam, session 50f30de1-1f40-4d22-8349-d2b80d176f6c), at the coordinator's request
 - **Scope**: project — `.github/workflows/macos.yml` and `macos-app.yml`; no module's code
 - **Reversibility**: easy — one `runs-on` and one routing job; the Mac is removed from its runner group in one gesture
@@ -244,6 +246,15 @@ None: pull requests and branches stay on hosted runners [R4][R5], and a gate on 
 > run made while the Mac is off lands on `macos-latest` and passes, and no job ran a step on the Mac from a ref
 > other than `refs/heads/main` (the jobs API's `runner_name` and `head_branch`, and the gate's line in each job's
 > *Set up runner* log).
+
+**Where it is read (2026-12-29).** Since #2066, a merge no longer starts `macos-app.yml`: on main it runs when the version
+changes or when a person starts it, so its runs are few. The nights build the Mac's app too, but as runs of
+`packages.yml`, event `schedule`, which neither the routing job nor the gate accepts (*Decision*): they stay on
+`macos-latest`. So:
+
+- the Mac's side of the median is read in the runs of `macos-app.yml` on main, `push` and `workflow_dispatch`; a run
+  started by hand on main adds one;
+- the nights are not counted there; their job of the Mac's app says what the same step takes on `macos-latest`.
 
 What we do if it is not: roll back to `runs-on: macos-latest` and remove the Mac from `kitokey-public`.
 
