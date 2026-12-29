@@ -122,10 +122,10 @@ The number is in `shell`, the rest in `install`: two pull requests, as for 1.2.0
 ## What needs a person
 
 In this order, once the version is made. The trader status, the Paid Apps agreement and Microsoft's verification are done.
+The site was published on 2026-12-29 at 00:53, on the decider's word: the privacy policy of D301 is on kitokey.com.
 
 | Deliverable | Who | The literal gesture |
 |---|---|---|
-| D301 | the decider | say « publie »: the policy must be on kitokey.com before a version that sends reports is submitted |
 | D306 | the decider | in App Store Connect: enrol in the Small Business Program (<https://developer.apple.com/app-store/small-business-program/>) and create the two *In-App Purchases*, with the names and prices #1980 gives, unless it is done |
 | D306 | the decider | name one tester with a Windows 11 computer and one with a Mac; for the Mac's, *Users and Access*: add them, role *Marketing*, then *TestFlight*, *Internal Testing*: create a group with them |
 | D306 | the decider | fill what `docs/store/listing.md` and `docs/store/mac-listing.md` name as yours: the countries, the declarations on personal data, the age rating, the contact |
