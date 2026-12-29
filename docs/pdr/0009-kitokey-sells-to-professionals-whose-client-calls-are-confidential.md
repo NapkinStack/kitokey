@@ -64,14 +64,16 @@ with its URL).
    Amended by the decider on 2026-11-27: **69 $ once** where the price is said in English, the site's English
    pages and the Store's dollar markets; 69 € stays the euro markets' price. The Store sets each market's price
    from Partner Center (D102).
-   Amended by the decider on 2026-12-29: **at launch, 49,99 € and $49.99 once for four months**, on both stores, with
-   an end date announced from the first day; then 69,99 € and $69.99. Four months because Windows' trial lasts 14 days
-   *and* 10 meetings: at one meeting a week it ends after ten weeks, and a shorter offer would close before it. The
-   launch price is never shown as a discount: no struck-through 69,99, which nobody has paid yet. The cents are the
-   Microsoft Store's: for France it offers 49,49 and 49,99, then 69,49 and 69,99, neither 49,00 nor 69,00 (seen in
-   Partner Center, 2026-12-29). 69,99 € is 0,99 € above PDR-0001's range. *Not decided*: the end date, which follows
-   the first day of sale. *Not verified*: the French rules on launch prices, to be confirmed before the offer is shown;
-   the Microsoft Store's dollar tiers; Apple's price points.
+   Amended by the decider on 2026-12-29: **at launch, 49,99 € in France and $49.99 in the United States, once, for
+   four months**, on both stores, with an end date announced from the first day; then 69,99 € and $69.99. From these
+   two bases the Microsoft Store sets each market's own price, so another euro country may show another amount: its
+   groups of markets are in the [listing](../store/listing.md). Four months because Windows' trial lasts 14 days *and*
+   10 meetings: at one meeting a week it ends after ten weeks, and a shorter offer would close before it. The launch
+   price is never shown as a discount: no struck-through 69,99, which nobody has paid yet. The cents are the Microsoft
+   Store's: for France it offers 49,49 and 49,99, then 69,49 and 69,99, neither 49,00 nor 69,00 (seen in Partner
+   Center, 2026-12-29). 69,99 € is 0,99 € above PDR-0001's range. *Not decided*: the end date, which follows the first
+   day of sale. *Not verified*: the French rules on launch prices, to be confirmed before the offer is shown; Apple's
+   price points.
 4. **The call to action before the macOS and Windows release**: the Microsoft Store's page as soon as it exists;
    no mailing list of ours (PDR-0001).
 5. **On macOS, the meetings stay readable after the trial**, as on Windows (PDR-0005): recording stops, nothing
