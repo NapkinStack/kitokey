@@ -53,6 +53,6 @@ test("no euro amount can break before its sign or inside its number: a no-break 
 });
 
 test("the amounts' sweep tells a breakable space from a no-break one", () => {
-  for (const wrong of ["69 €", "18 400 €", "18 400 €", "18 400 €"]) assert.equal(breakable(`<p>${wrong}</p>`).length, 1, wrong);
-  for (const right of ["69 €", "18 400 €", "69 €", "$69", "le 7 décembre"]) assert.deepEqual(breakable(`<p>${right}</p>`), [], right);
+  for (const wrong of ["25 €", "18 400 €", "18 400 €", "18 400 €"]) assert.equal(breakable(`<p>${wrong}</p>`).length, 1, wrong);
+  for (const right of ["25 €", "18 400 €", "25 €", "$25", "le 7 décembre"]) assert.deepEqual(breakable(`<p>${right}</p>`), [], right);
 });

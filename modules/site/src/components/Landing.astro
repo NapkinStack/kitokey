@@ -70,10 +70,11 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
               <div class="trap" aria-hidden="true"><input name="hp_field" type="text" tabindex="-1" autocomplete="off" /></div>
               <p class="notify-said" id="hero-said">{mailSaid} <a href={`/${lang}/privacy/`}>{mailWhat}</a></p>
             </form>}
+            {!waits && <Stores lang={lang} />}
             <a class="quiet" href={`#${installId}`}><img class="tux" src="/img/brands/tux.svg" alt="" width="22" height="26" />{linuxFree}</a>
           </div>
         </div>
-        <Stores lang={lang} field="hero-email" />
+        {waits && <Stores lang={lang} field="hero-email" />}
         <p class="assure">{t("assure").map((said) => <span><Fragment set:html={ico("check")} />{said}</span>)}</p>
       </div>
       <div class="scene" role="img" aria-label={sceneAlt}>
@@ -252,7 +253,7 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
         <article class="pcard main">
           <h3 class="sr-only">{pr.main[0]}</h3>
           {/* B6: the systems' marks on the price's line, one row less (the decider: the price in one screen). */}
-          <div class="pblock"><div class="amount"><b class="num">{pr.main[1]}</b><span>{pr.main[2]}</span><span class="oslogos"><span class="lg win"><img src="/img/brands/windows-logo-2021.svg" alt="Windows" width="30" height="30" /></span><span class="lg apl"><img class="on-light" src="/img/brands/apple-logo-black.svg" alt="macOS" width="26" height="32" /><img class="on-dark" src="/img/brands/apple-logo-white.svg" alt="macOS" width="26" height="32" /></span></span></div><p class="pnote">{pr.main[3]}</p></div>
+          <div class="pblock"><div class="amount"><b class="num">{pr.main[1]}</b><span>{pr.main[2]}</span><span class="oslogos"><span class="lg win"><img src="/img/brands/windows-logo-2021.svg" alt="Windows" width="30" height="30" /></span><span class="lg apl"><img class="on-light" src="/img/brands/apple-logo-black.svg" alt="macOS" width="26" height="32" /><img class="on-dark" src="/img/brands/apple-logo-white.svg" alt="macOS" width="26" height="32" /></span></span></div><p class="pnote">{pr.country} {pr.main[3]}</p></div>
           <div class="strip" role="group" aria-label={pr.main[4]}>{pr.main[5].map(([big, small]) => <span><b class="num">{big}</b>{small}</span>)}</div>
           <p class="mac">{pr.main[6]}</p>
           <Stores lang={lang} field="notify-email" />

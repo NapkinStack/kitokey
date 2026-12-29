@@ -1,7 +1,7 @@
 // B4 (ADR-0021): « Me prévenir de la sortie ». The function at /notify, run here against a stand-in for Brevo (a
 // fetch double): it calls Brevo's double opt-in only for a well-formed request, with its key, list, template and a
 // timeout; it answers with the site's pages; its log and its answer never hold the address nor the key. Then the
-// built page: the form posts to the site itself, the browser's CSP lets it, and the pages it lands on exist.
+// built pages it lands on exist. No form is shown since both stores are open (D292, tests/stores.test.mjs).
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -213,33 +213,6 @@ for (const [why, brevo] of [
 const page = (lang, path = "") => readFile(join(dist, lang, path, "index.html"), "utf8").then(unwrapped);
 
 for (const lang of ["fr", "en"]) {
-  // B7 (the audit, bonus 1): two forms, the hero's and the price card's (#notify), each the same fields.
-  test(`/${lang}/: the hero's and the price's forms post to /notify on the site itself: the address, the language, the honeypot hidden from everyone`, async () => {
-    const html = await page(lang);
-    const forms = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g) ?? [];
-    assert.equal(forms.length, 2);
-    assert.match(forms[1], /^<form[^>]* id="notify"/);
-    for (const f of forms) {
-    assert.match(f, /^<form[^>]* method="post"/);
-    assert.match(f, /^<form[^>]* action="\/notify"/);
-    assert.match(f, /<input[^>]* type="email"[^>]* name="email"|<input[^>]* name="email"[^>]* type="email"/);
-    assert.match(f, /<input[^>]* name="email"[^>]* required/);
-    assert.match(f, /<input[^>]* name="email"[^>]* maxlength="254"/);
-    assert.match(f, new RegExp(`<input type="hidden" name="lang" value="${lang}"`));
-    const trap = f.match(/<div class="trap" aria-hidden="true">[\s\S]*?<\/div>/)?.[0] ?? "";
-    assert.match(trap, /<input[^>]* name="hp_field"[^>]* tabindex="-1"[^>]* autocomplete="off"/);
-    assert.doesNotMatch(trap.match(/name="([^"]*)"/)?.[1] ?? "", /web|url|site|home|mail|name|phone|tel|addr/i, "a trap autofill would fill");
-    assert.match(f, new RegExp(`<a href="/${lang}/privacy/">`), "the form does not say where its words are kept");
-    }
-  });
-
-  test(`/${lang}/: every « Me prévenir de la sortie » leads to the form`, async () => {
-    const html = await page(lang);
-    const links = [...html.matchAll(/<a class="store-soon" href="([^"]+)"/g)].map((m) => m[1]);
-    assert.ok(links.length >= 1, `${links.length} offers`);
-    assert.deepEqual([...new Set(links)], ["#notify"]);
-  });
-
   for (const state of ["sent", "failed", "confirmed"]) {
     test(`/${lang}/notify/${state}/ is a page of the site, not indexed`, async () => {
       assert.ok(existsSync(join(dist, lang, "notify", state, "index.html")), "not built");

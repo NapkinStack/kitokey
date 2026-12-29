@@ -30,13 +30,13 @@ async function look(fn) {
 
 for (const lang of ["fr", "en"]) {
   // B7.3 (#1362, the audit, points 6 and 7): the list of what both include gone, the requirements' line under the cards instead.
-  test(`/${lang}/: under both cards the requirements' line, no list of what is included; each card its price, its three facts, the Windows one the form`, async () => {
+  test(`/${lang}/: under both cards the requirements' line, no list of what is included; each card its price, its three facts, the Windows one the stores`, async () => {
     const section = between(await html(lang), `id="${price[lang]}"`, "</section>");
     assert.doesNotMatch(section, /class="incl/, "a list inside a card");
     const cards = [...section.matchAll(/<article class="pcard[^"]*">([\s\S]*?)<\/article>/g)].map(([, card]) => card);
     assert.equal(cards.length, 2);
     for (const card of cards) assert.match(card, /class="amount"[\s\S]*class="strip"/);
-    assert.match(cards[0], /<form class="notify" id="notify"/);
+    assert.match(cards[0], /<div class="stores">/);
     const after = section.slice(section.lastIndexOf("</article>"));
     assert.doesNotMatch(after, /class="common"/, "the common list after the cards");
     assert.match(after, /<details class="need req"/, "the requirements' line after the cards");

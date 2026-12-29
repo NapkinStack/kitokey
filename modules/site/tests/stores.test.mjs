@@ -6,21 +6,22 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { chromium as executablePath, dist, root, serve } from "./helpers.mjs";
+import { stores as shipped } from "../site.config.mjs";
 import { chromium } from "playwright-core";
 
 const EXAMPLE = { windows: "https://apps.microsoft.com/detail/EXAMPLE", mac: "https://apps.apple.com/app/id0000000000" };
 const NAME = { windows: "Microsoft Store", mac: "Mac App Store" };
 const SOON = { fr: "bientôt", en: "soon" };
 const OPEN = { none: [], windows: ["windows"], mac: ["mac"], both: ["windows", "mac"] };
-// The site built with each set of stores: none (dist/, the suite's own build), then each alone, then both.
-const built = { none: dist };
+// The site built with each set of stores; dist/, the suite's own build, is the site as it ships.
+const built = {};
 let folder;
 const env = (more) => ({ PATH: process.env.PATH, HOME: process.env.HOME, ASTRO_TELEMETRY_DISABLED: "1", PRIVACY_SOURCE: process.env.PRIVACY_SOURCE ?? "", LEGAL_TEST: "1", ...more });
 const clean = (e) => Object.fromEntries(Object.entries(e).filter(([, v]) => v));
 before(async () => {
   // Inside the module, in Astro's ignored folder: its build renames files, which another disk refuses.
   folder = await mkdtemp(join(root, ".astro", "stores-"));
-  for (const [name, stores] of [["windows", "windows"], ["mac", "mac"], ["both", "windows,mac"]]) {
+  for (const [name, stores] of [["none", "none"], ["windows", "windows"], ["mac", "mac"], ["both", "windows,mac"]]) {
     built[name] = join(folder, name);
     const run = spawnSync(process.execPath, ["node_modules/astro/bin/astro.mjs", "build", "--outDir", built[name]], { cwd: root, env: clean(env({ STORES_TEST: stores })), encoding: "utf8" });
     assert.equal(run.status, 0, `${name}: ${run.stderr}${run.stdout}`.slice(-2000));
@@ -50,6 +51,16 @@ for (const lang of ["fr", "en"]) for (const [name, open] of Object.entries(OPEN)
   });
 }
 
+test("the site as it ships: both stores' own pages, everywhere, and nothing that says Kitokey is still to come", async () => {
+  assert.deepEqual(shipped, { windows: "https://apps.microsoft.com/detail/9NBCJ8LPFZK8", mac: "https://apps.apple.com/app/id6848149285" });
+  for (const lang of ["fr", "en"]) {
+    const html = await readFile(join(dist, lang, "index.html"), "utf8");
+    assert.deepEqual(buttons(html), Array(3).fill(Object.keys(NAME).map((os) => [shipped[os], NAME[os]])).flat());
+    assert.doesNotMatch(html, /\/notify|#notify|notify-|store-soon/);
+    assert.doesNotMatch(plain(html), /bientôt|me prévenir|à la sortie|\bsoon\b(?! as)|tell me|when it’s out|when Kitokey is out/i);
+  }
+});
+
 const loads = (more) => spawnSync(process.execPath, ["--input-type=module", "-e", "await import('./site.config.mjs')"], { cwd: root, env: { PATH: process.env.PATH, ...more }, encoding: "utf8" });
 test("the tests' stores are refused on Cloudflare Pages, and an address that is not a store's page is refused", async () => {
   const slipped = loads({ STORES_TEST: "windows", CF_PAGES: "1" });
@@ -65,7 +76,7 @@ test("the tests' stores are refused on Cloudflare Pages, and an address that is 
 });
 
 test("in a browser: a store to come takes the focus to the form's field, by the mouse and by the keyboard, without JavaScript too", async () => {
-  const { server, origin } = await serve();
+  const { server, origin } = await serve(built.none);
   let browser;
   try {
     browser = await chromium.launch({ executablePath, args: ["--no-sandbox"] });
