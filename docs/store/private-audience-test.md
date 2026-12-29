@@ -64,7 +64,7 @@ qui vous a surpris.
    sécurité**, **Microphone**, et permettez-le aux applications de bureau.
 4. **Les réglages.** Ouvrez « Réglages ». Attendu : sous « Essai gratuit », il reste 14 jours et 10 réunions. Dans l'onglet
    « Général », activez « Lancer Kitokey à l'ouverture de session » ; puis ouvrez « Avancé » et activez « Mode
-   développeur » : l'étape 8 en a besoin.
+   développeur » : l'étape 10 en a besoin.
 5. **Le vrai appel.** Prévenez les autres, puis cliquez sur « Enregistrer ». Parlez, laissez parler les autres, et cliquez
    sur « Arrêter l'enregistrement » à la fin.
 6. **Les deux côtés, l'étape qui décide.** Ouvrez la réunion, onglet « Transcription ». Écoutez une ligne « Vous » au
@@ -73,10 +73,16 @@ qui vous a surpris.
 7. **La transcription et le compte rendu.** La page dit-elle que la transcription a été faite « sur la carte graphique » ?
    Attendu : le compte rendu s'écrit ensuite, sans rien installer d'autre. Notez les deux durées. Est-il juste ? Répondez
    sans citer la réunion.
-8. **Le diagnostic.** Sur la page de la réunion, ouvrez « Plus d'actions », puis « Copier un diagnostic ». Il ne contient
-   aucun mot de la réunion.
-9. **L'ouverture de session.** Fermez votre session Windows, puis rouvrez-la. Attendu : l'icône de Kitokey est près de
-   l'horloge, et aucune fenêtre ne s'ouvre.
+8. **Une date dans l'agenda.** Si la réunion a dit une date : sur sa page, cliquez sur « Agenda », cochez une date, puis
+   cliquez sur « Ouvrir 1 date dans Google Agenda » ou sur « Fichier d'agenda (.ics) ». Attendu : la date est au bon jour dans votre agenda.
+9. **Un envoi, si vous avez un Slack ou un Discord à vous.** Dans « Réglages », onglet « Partage », cliquez sur « Ajouter une
+   destination ». Choisissez le type « Slack » ou « Discord », donnez un nom, collez l'adresse du webhook d'un canal, puis
+   cliquez sur « Ajouter ». Sur la page de la réunion, ouvrez « Partager » et choisissez
+   l'envoi vers ce canal. Attendu : Kitokey dit ce qui part avant d'envoyer, et le compte rendu arrive dans le canal.
+10. **Le diagnostic.** Sur la page de la réunion, ouvrez « Plus d'actions », puis « Copier un diagnostic ». Il ne contient
+    aucun mot de la réunion.
+11. **L'ouverture de session.** Fermez votre session Windows, puis rouvrez-la. Attendu : l'icône de Kitokey est près de
+    l'horloge, et aucune fenêtre ne s'ouvre.
 
 **Répondez en commentaire de [#482](https://github.com/NapkinStack/kitokey/issues/482)**, qui est public : le modèle du PC,
 sa carte graphique et la version de Windows (touche Windows, tapez **winver**), la version de Kitokey, l'application de
@@ -92,7 +98,8 @@ l'appel, vos réponses étape par étape, et le diagnostic.
 |---|---|
 | Step 6: both voices heard at the start, middle and end, on at least one PC | The listing's first promise is held on Windows. Visibility goes **public**, and « What holds each promise » cites this test, the PC and the date |
 | Step 6: one track silent, or missing | **Stop**: Kitokey stays private. An issue in `capture` carries the PC, Windows' version, the call's application and the diagnostic. The listing's first line changes, or waits for the fix |
-| Step 1, 3, 4 or 9 not as expected | An issue: the install (`install`) or the licence (`shell`). The public release waits for it if a buyer would hit it |
+| Step 1, 3, 4 or 11 not as expected | An issue: the install (`install`) or the licence (`shell`). The public release waits for it if a buyer would hit it |
+| Step 8 or 9 not as expected | An issue in `shell`. Nobody could try one of them: it stays unproven on Windows, and « What holds each promise » still says so |
 | Step 7: minutes waiting for the summary engine's model | Expected if the download was skipped: the listing says the model is downloaded on a click |
 
 Nothing a tester sends is committed to this repository; the issue is public, so neither page asks for a name, a title or a

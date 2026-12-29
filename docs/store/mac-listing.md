@@ -20,6 +20,10 @@ no TLS library of its own there. Its other uses of cryptography are authenticati
 and minisign's signature on the list of models it offers. Under the EAR these are decontrolled (Category 5, Part 2). So the answer
 stays « no » for every build, and App Store Connect asks no question at upload.
 
+The features' four lines on dates, sends and PDF, voices and languages are the Microsoft Store's, whose
+[table](listing.md#what-holds-each-promise) says what holds each. The Mac's app has the same code and programs for them, but
+no run on a Mac tries a send, a PDF or a calendar file: of the four, macOS' runs try the dates' own tests and French spoken by synthetic voices.
+
 ## Screenshots
 
 D137's four views, the same scenes and captions as the Microsoft Store's ([listing.md](listing.md#screenshots)),
@@ -62,11 +66,15 @@ Features:
 - No bot in the call, no account
 - Transcript and minutes on your Mac by default
 - Actions listed by who, what and by when
+- Dates said in the meeting go to your calendar: Google Calendar or a calendar file (.ics)
+- Send the minutes to your team on Slack or Discord, or export them to PDF, only when you decide
+- Tells the other participants' voices apart, so you know who said what
+- Transcribes English, French, German, Spanish, Italian, Portuguese, Dutch and Arabic
 - Listen again from any line; correct a line of the transcript
 - Minutes copied in one click, to paste where you write
 - A confidential meeting is transcribed and written up on this Mac alone
 
-**Keywords.** meeting minutes,meeting notes,transcription,call recorder,offline,summary,action items
+**Keywords.** AI meeting notes,AI note taker,transcription,meeting recorder,speech to text,offline,minutes
 
 ## Français
 
@@ -105,11 +113,15 @@ Fonctionnalités :
 - Pas de robot dans l'appel, pas de compte
 - Transcription et compte rendu sur votre Mac par défaut
 - Actions rangées par qui, quoi et pour quand
+- Les dates dites en réunion vont dans votre agenda : Google Agenda ou un fichier d'agenda (.ics)
+- Envoyez le compte rendu à votre équipe sur Slack ou Discord, ou exportez-le en PDF, seulement quand vous le décidez
+- Distingue les voix des autres participants, pour savoir qui a dit quoi
+- Transcrit le français, l'anglais, l'allemand, l'espagnol, l'italien, le portugais, le néerlandais et l'arabe
 - Réécoutez depuis une ligne ; corrigez une ligne de la transcription
 - Compte rendu copié en un clic, à coller là où vous écrivez
 - Une réunion confidentielle est transcrite et rédigée sur ce Mac seulement
 
-**Keywords.** compte rendu,notes de réunion,transcription,enregistreur,hors ligne,résumé,actions
+**Keywords.** prise de notes IA,transcription réunion,enregistreur,compte rendu,hors ligne,notes de réunion
 
 ## App Store Connect — the submission's other fields
 
