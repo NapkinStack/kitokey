@@ -64,6 +64,12 @@ with its URL).
    Amended by the decider on 2026-11-27: **69 $ once** where the price is said in English, the site's English
    pages and the Store's dollar markets; 69 € stays the euro markets' price. The Store sets each market's price
    from Partner Center (D102).
+   Amended by the decider on 2026-12-29: **49,99 € in France and $49.99 in the United States, once**, on both
+   stores. No rise is planned and nothing is said of how long the price holds: one price is simpler to announce.
+   This withdraws the rise to 69,99 after four months, decided earlier the same day. From these two bases the
+   Microsoft Store sets each market's own price, so another euro country may show another amount: its groups of
+   markets are in the [listing](../store/listing.md). The cents are the Microsoft Store's: for France it offers 49,49
+   and 49,99, not 49,00 (seen in Partner Center, 2026-12-29).
 4. **The call to action before the macOS and Windows release**: the Microsoft Store's page as soon as it exists;
    no mailing list of ours (PDR-0001).
 5. **On macOS, the meetings stay readable after the trial**, as on Windows (PDR-0005): recording stops, nothing
@@ -74,7 +80,7 @@ with its URL).
 | Situation | What the person sees or gets |
 |---|---|
 | A lawyer lands on the site | The promise, one button for their system, « Sans compte. Sans abonnement. Rien ne quitte votre ordinateur. » |
-| They look for the price | 69 €, once, and what the trial holds |
+| They look for the price | Decision 3's price, once, and what the trial holds |
 | Their trial ends on macOS | Their meetings, transcripts and minutes stay readable and exportable; recording asks for the purchase |
 
 ## Success criterion

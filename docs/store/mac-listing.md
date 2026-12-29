@@ -20,6 +20,10 @@ no TLS library of its own there. Its other uses of cryptography are authenticati
 and minisign's signature on the list of models it offers. Under the EAR these are decontrolled (Category 5, Part 2). So the answer
 stays « no » for every build, and App Store Connect asks no question at upload.
 
+The features' four lines on dates, sends and PDF, voices and languages are the Microsoft Store's, whose
+[table](listing.md#what-holds-each-promise) says what holds each. The Mac's app has the same code and programs for them, but
+no run on a Mac tries a send, a PDF or a calendar file: of the four, macOS' runs try the dates' own tests and French spoken by synthetic voices.
+
 ## Screenshots
 
 D137's four views, the same scenes and captions as the Microsoft Store's ([listing.md](listing.md#screenshots)),
@@ -62,11 +66,15 @@ Features:
 - No bot in the call, no account
 - Transcript and minutes on your Mac by default
 - Actions listed by who, what and by when
+- Dates said in the meeting go to your calendar: Google Calendar or a calendar file (.ics)
+- Send the minutes to your team on Slack or Discord, or export them to PDF, only when you decide
+- Tells the other participants' voices apart, so you know who said what
+- Transcribes English, French, German, Spanish, Italian, Portuguese, Dutch and Arabic
 - Listen again from any line; correct a line of the transcript
 - Minutes copied in one click, to paste where you write
 - A confidential meeting is transcribed and written up on this Mac alone
 
-**Keywords.** meeting minutes,meeting notes,transcription,call recorder,offline,summary,action items
+**Keywords.** AI meeting notes,AI note taker,transcription,meeting recorder,speech to text,offline,minutes
 
 ## Français
 
@@ -105,11 +113,15 @@ Fonctionnalités :
 - Pas de robot dans l'appel, pas de compte
 - Transcription et compte rendu sur votre Mac par défaut
 - Actions rangées par qui, quoi et pour quand
+- Les dates dites en réunion vont dans votre agenda : Google Agenda ou un fichier d'agenda (.ics)
+- Envoyez le compte rendu à votre équipe sur Slack ou Discord, ou exportez-le en PDF, seulement quand vous le décidez
+- Distingue les voix des autres participants, pour savoir qui a dit quoi
+- Transcrit le français, l'anglais, l'allemand, l'espagnol, l'italien, le portugais, le néerlandais et l'arabe
 - Réécoutez depuis une ligne ; corrigez une ligne de la transcription
 - Compte rendu copié en un clic, à coller là où vous écrivez
 - Une réunion confidentielle est transcrite et rédigée sur ce Mac seulement
 
-**Keywords.** compte rendu,notes de réunion,transcription,enregistreur,hors ligne,résumé,actions
+**Keywords.** prise de notes IA,transcription réunion,enregistreur,compte rendu,hors ligne,notes de réunion
 
 ## App Store Connect — the submission's other fields
 
@@ -119,26 +131,27 @@ Typed in App Store Connect, not in the package. Apple's pages were read on 2026-
 
 | Field | Value | Why, and its source |
 |---|---|---|
+| State of the submission | Version 1.3.0, build 884, typed on 2026-12-29 with the texts and the four screenshots in both languages, and « no sign-in required ». Nothing is sent to App Review | Typed by the coordinator with the decider's agreement, 2026-12-29, as every row below that says « typed ». Owed by the decider: the App Review contact, the Small Business Program, the sending |
 | Listing languages | English, French | The app's two languages |
-| Category | Productivity | The app's own `LSApplicationCategoryType` (`modules/install/mac/info.py`) |
+| Category | Productivity | The app's own `LSApplicationCategoryType` (`modules/install/mac/info.py`). Typed 2026-12-29 |
 | Privacy policy | <https://kitokey.com/en/privacy/> (English), <https://kitokey.com/fr/privacy/> (French) | Required for a Mac app; the site's copy of `docs/privacy.md` (D114) |
-| Privacy answers | From 1.3.0, Kitokey sends a short technical report by default when something goes wrong. « Yes, we collect data from this app », then *Diagnostics*: Crash Data and Other Diagnostic Data. For both: App Functionality; Not linked to the user; Not used for tracking. Nothing else is ticked. A problem the person signals (« Report a problem ») leaves by the same way, even with the sending turned off, once they were shown what leaves: Other Diagnostic Data covers it | [Privacy details](https://developer.apple.com/app-store/app-privacy-details/), read 2026-12-28. Data kept after the request is « collected »; a report sent by default is not one the person « affirmatively chooses to provide […] each time », so it is declared. « Minimize app crashes » is App Functionality. Not linked: no account, no identifier of the person or the computer, no IP address kept ([PDR-0014](../pdr/0014-technical-error-reports-are-sent-by-default-until-the-person-turns-them-off.md)). A service the person chooses, with their own key, is no partner of ours: Apple's page does not name that case, this is our reading |
+| Privacy answers | From 1.3.0, Kitokey sends a short technical report by default when something goes wrong. « Yes, we collect data from this app », then *Diagnostics*: Crash Data and Other Diagnostic Data. For both: App Functionality; Not linked to the user; Not used for tracking. Nothing else is ticked. A problem the person signals (« Report a problem ») leaves by the same way, even with the sending turned off, once they were shown what leaves: Other Diagnostic Data covers it | Published 2026-12-29. [Privacy details](https://developer.apple.com/app-store/app-privacy-details/), read 2026-12-28. Data kept after the request is « collected »; a report sent by default is not one the person « affirmatively chooses to provide […] each time », so it is declared. « Minimize app crashes » is App Functionality. Not linked: no account, no identifier of the person or the computer, no IP address kept ([PDR-0014](../pdr/0014-technical-error-reports-are-sent-by-default-until-the-person-turns-them-off.md)). A service the person chooses, with their own key, is no partner of ours: Apple's page does not name that case, this is our reading |
 | Support address | <https://github.com/NapkinStack/kitokey/blob/main/docs/support.md> | Required. The page gives `support@kitokey.com` |
 | Marketing address | <https://kitokey.com/en/> (English), <https://kitokey.com/fr/> (French) | Optional |
-| Age rating | « No » or « None » to every question | Required ([its topics](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions)): no web browsing, nothing published to other users, no messaging between them, no advertising, no gambling, no medical advice, no violent or sexual content. Apple works out the age |
+| Age rating | « No » or « None » to every question; the age worked out is 4+, 2026-12-29 | Required ([its topics](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions)): no web browsing, nothing published to other users, no messaging between them, no advertising, no gambling, no medical advice, no violent or sexual content. Apple works out the age |
 | Copyright | 2026 c12c | Required: the year and the owner; the same owner as in the [Microsoft Store](listing.md) |
 | Licence terms | Apple's standard licence agreement | As the Microsoft Store's standard terms, the decider's choice there |
-| Content rights | Owed by the decider, typed in App Store Connect › App Information | Proposed: yes, third-party content, with the rights to it; [each model and its licence](#the-models-and-their-licences). The answer is the seller's to give |
+| Content rights | Yes, third-party content, with the rights to it | Typed 2026-12-29. [Each model and its licence](#the-models-and-their-licences) |
 | Purchase: the trial | `com.napkinstack.kitokey.trial14`, non-consumable, free | [PDR-0010](../pdr/0010-on-macos-a-14-day-trial-through-the-mac-app-store.md); the identifier is the app's (`modules/shell/mac/Store.swift`) and can never be changed |
 | Purchase: the unlock | `com.napkinstack.kitokey.unlock`, non-consumable, at the price below | The same. The first purchase goes in the same submission as a version ([Apple](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase)) |
 | Purchases' review picture | [`purchase-review-en.png`](purchase-review-en.png), 1440 × 900, uploaded for each of the two in App Store Connect › In-App Purchases | One picture of the page that offers the trial and the unlock, for both: « used for review only », at any size of the app's own screenshots ([a purchase's fields](https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/in-app-purchase-information), read 2026-12-28). Made on 2026-12-28 by the shell's e2e, scenario `store_sold`, its window put at this size for the run; its price is the test store's |
-| Price | 69 € once in the euro markets, 69 $ once in the dollar markets; the app itself is free | [PDR-0009](../pdr/0009-kitokey-sells-to-professionals-whose-client-calls-are-confidential.md); the unlock carries it |
-| Countries | Owed by the decider, typed in App Store Connect › Pricing and Availability | For the app and for each purchase |
-| Release date | Owed by the decider, typed in App Store Connect › the version's page | By hand, as soon as approved, or on a date |
+| Price | The app is free. The unlock, paid once: base country France at 49,99 €, the United States set to $49.99, the other countries converted by Apple. No price change is scheduled. The trial is free | [PDR-0009](../pdr/0009-kitokey-sells-to-professionals-whose-client-calls-are-confidential.md), decision 3, amended on 2026-12-29; the unlock carries it. Typed 2026-12-29. **The base country matters**: with the United States as the base at $49.99, Apple puts 59,99 € in the euro area. |
+| Countries | 92, the same for the app and for both purchases; future countries: no | Typed 2026-12-29. The 96 of [Exhibit B](https://developer.apple.com/support/downloads/terms/exhibits/Exhibits-to-Schedule-2-and-3-English-UK.pdf) (18 November 2026), where Apple collects and remits the tax, less Russia, Belarus, mainland China and Uruguay |
+| Release date | By hand, once approved; the day is owed by the decider, typed in App Store Connect › the version's page | Typed 2026-12-29: manual release |
 | Release notes | Not asked for a first version; from the second on, the version's own, in both languages | « Required for updates, not for the first version » |
 | App Review contact | Owed by the decider, typed in App Store Connect › the version's page | A name, an e-mail address and a telephone number: never written here |
 | Seller details | The trader status: done, said by the decider, 2026-12-28 | The trader's address, telephone and e-mail the Digital Services Act has Apple show in the EU |
-| Agreement, tax and bank | The Paid Apps Agreement: done, said by the decider, 2026-12-28 | Its status in App Store Connect was not read, nor the tax forms and the bank said apart. Without the Paid Apps Agreement the app can only be free, and no purchase loads, in TestFlight either |
+| Agreement, tax and bank | The Paid Apps Agreement: done, said by the decider, 2026-12-28. The Small Business Program: owed by the decider | Its status in App Store Connect was not read, nor the tax forms and the bank said apart. Without the Paid Apps Agreement the app can only be free, and no purchase loads, in TestFlight either |
 
 The purchases' words (a name of 2 to 30 characters, a description of 45 at most):
 

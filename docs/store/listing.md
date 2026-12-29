@@ -67,11 +67,11 @@ show what is left. Once the trial is over, you buy Kitokey to record new meeting
 you made stays yours: you can still read it, play it, correct it and copy its minutes.
 
 **What it downloads, before you buy.** To transcribe on your computer, Kitokey downloads its speech model,
-Whisper large-v3-turbo (874 MB), from Kitokey's own storage or huggingface.co, when you click to get it. To write minutes on your
-computer, it downloads its summary engine's model on your click too, and checks it before use. To tell the voices
-apart, it downloads two small files (34 MB). Kitokey
-recommends one for your computer's memory: Qwen3 4B (2.5 GB) with 8 GB, Gemma 4 12B (7.0 GB) with 12, 16 or 24 GB,
+Whisper large-v3-turbo (874 MB), from Kitokey's own storage or Hugging Face, when you click to get it. To write minutes on your
+computer, it downloads its summary engine's model on your click too, and checks it before use. Kitokey
+recommends a summary model for your computer's memory: Qwen3 4B (2.5 GB) with 8 GB, Gemma 4 12B (7.0 GB) with 12, 16 or 24 GB,
 Gemma 4 26B-A4B (14.4 GB) with 32 GB or more. You may choose another, Qwen3 14B (9.0 GB) too.
+To tell the voices apart, it downloads two small files (34 MB).
 Choose a service instead, and neither the speech nor the summary model is needed.
 
 **Features.**
@@ -79,6 +79,10 @@ Choose a service instead, and neither the speech nor the summary model is needed
 - No bot in the call, no account
 - Transcript and minutes on your computer by default
 - Actions listed by who, what and by when
+- Dates said in the meeting go to your calendar: Google Calendar or a calendar file (.ics)
+- Send the minutes to your team on Slack or Discord, or export them to PDF, only when you decide
+- Tells the other participants' voices apart, so you know who said what
+- Transcribes English, French, German, Spanish, Italian, Portuguese, Dutch and Arabic
 - Listen again from any line; correct a line of the transcript
 - Minutes copied in one click, to paste where you write
 - A confidential meeting is transcribed and written up on this computer alone
@@ -110,10 +114,11 @@ achetez Kitokey pour enregistrer de nouvelles réunions. Toutes vos réunions re
 pouvez toujours les lire, les écouter, les corriger et copier leur compte rendu.
 
 **Ce qu'il télécharge, avant l'achat.** Pour transcrire sur votre ordinateur, Kitokey télécharge son modèle de
-parole, Whisper large-v3-turbo (874 Mo), depuis le stockage de Kitokey ou huggingface.co, quand vous cliquez pour l'obtenir. Pour écrire le
+parole, Whisper large-v3-turbo (874 Mo), depuis le stockage de Kitokey ou Hugging Face, quand vous cliquez pour l'obtenir. Pour écrire le
 compte rendu sur votre ordinateur, il télécharge le modèle de son moteur de rédaction, sur votre clic aussi, et le
-vérifie avant utilisation. Pour distinguer les voix, il télécharge deux petits fichiers (34 Mo). Kitokey en recommande un selon la mémoire de votre ordinateur : Qwen3 4B (2,5 Go) avec
-8 Go, Gemma 4 12B (7,0 Go) avec 12, 16 ou 24 Go, Gemma 4 26B-A4B (14,4 Go) avec 32 Go ou plus. Vous pouvez en choisir un autre, Qwen3 14B (9,0 Go) aussi. Choisissez plutôt un service, et ni le modèle
+vérifie avant utilisation. Kitokey recommande un modèle de rédaction selon la mémoire de votre ordinateur : Qwen3 4B (2,5 Go) avec
+8 Go, Gemma 4 12B (7,0 Go) avec 12, 16 ou 24 Go, Gemma 4 26B-A4B (14,4 Go) avec 32 Go ou plus. Vous pouvez en choisir un autre, Qwen3 14B (9,0 Go) aussi.
+Pour distinguer les voix, il télécharge deux petits fichiers (34 Mo). Choisissez plutôt un service, et ni le modèle
 de parole ni celui de rédaction n'est nécessaire.
 
 **Fonctionnalités.**
@@ -121,6 +126,10 @@ de parole ni celui de rédaction n'est nécessaire.
 - Pas de robot dans l'appel, pas de compte
 - Transcription et compte rendu sur votre ordinateur par défaut
 - Actions rangées par qui, quoi et pour quand
+- Les dates dites en réunion vont dans votre agenda : Google Agenda ou un fichier d'agenda (.ics)
+- Envoyez le compte rendu à votre équipe sur Slack ou Discord, ou exportez-le en PDF, seulement quand vous le décidez
+- Distingue les voix des autres participants, pour savoir qui a dit quoi
+- Transcrit le français, l'anglais, l'allemand, l'espagnol, l'italien, le portugais, le néerlandais et l'arabe
 - Réécoutez depuis une ligne ; corrigez une ligne de la transcription
 - Compte rendu copié en un clic, à coller là où vous écrivez
 - Une réunion confidentielle est transcrite et rédigée sur cet ordinateur seulement
@@ -132,7 +141,9 @@ pages read the same day (ines, D103). Each field is entered in Partner Center, n
 
 | Field | Value | Why, and its source |
 |---|---|---|
+| State of the submission | Sent to certification on 2026-12-29, for the private audience, to be published by hand; nothing is published | Sent by the coordinator with the decider's agreement, 2026-12-29 |
 | Listing languages | English (`en-us`), French (`fr-fr`) | The package's languages (`modules/install/windows/AppxManifest.xml.in`): one listing each |
+| Store icon | [`store-icon-300.png`](store-icon-300.png), 300 × 300, uploaded in both languages at the next submission: the one sent on 2026-12-29 has none, and is not cancelled for it | « We strongly recommend that you provide this image »; without it « the Store will use the image from your app package », 150 px at most here ([logos](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images), page of 2026-08-24, read 2026-12-29). Drawn from `modules/shell/icons/kitokey.svg` with the command of `modules/shell/scripts/icons.sh`, at 300 px |
 | Category | Productivity, no subcategory | [Categories](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/categories-and-subcategories): Productivity has none; « Specifying a category is required » |
 | Privacy policy | <https://kitokey.com/en/privacy/> (English), <https://kitokey.com/fr/privacy/> (French): the site's copy of docs/privacy.md (D114). To the question on personal information, the answer is **Yes** | Required: a desktop app « inherently ha[s] access to Personal Information », and Kitokey records the microphone ([Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) 10.5.1). « If you answer **Yes**, a privacy policy is required » ([support info](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/support-info), read 2026-12-28) |
 | Technical error reports | From 1.3.0, Kitokey sends a short technical report by default when something goes wrong. Said in the privacy policy and in the notes for certification below: Partner Center has no field for it | No diagnostics form in [support info](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/support-info) nor in the [product declarations](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/product-declarations), read 2026-12-28. What the report holds: [PDR-0014](../pdr/0014-technical-error-reports-are-sent-by-default-until-the-person-turns-them-off.md) |
@@ -143,24 +154,25 @@ pages read the same day (ines, D103). Each field is entered in Partner Center, n
 | « This product incorporates generative AI features » | Checked | The coordinator, 2026-11-21: an LLM writes the minutes. [Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) 11.16, *Live Generative AI Content*: the use is disclosed in the description (above), and users can report a minutes' content to `support@kitokey.com` ([support](../support.md)) ([product declarations](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/product-declarations)) |
 | « … make purchases, but does not use the Microsoft Store commerce system » | Not checked | The Store sells the licence (`licence.rs`, `StoreContext`) |
 | Alternate drives; OneDrive backups | Left as Partner Center checks them | Nothing in the product depends on either |
-| Age rating (IARC) | An app, not a game. Users interact with each other: no. Location shared: no. Personal information shared with third parties: **yes** — only with a service the user chooses, with their own key. Unrestricted web access: no. Purchases in the app: none | Honesty first (the coordinator). The questionnaire's questions follow the category answered first ([age ratings](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/age-ratings)); Microsoft shares « your publisher display name and email address with IARC » |
+| Age rating (IARC) | The questionnaire's version 10.4, category « All other app types ». Ratings-relevant content in the package: no. Users interact or exchange content: no. Online content: **yes**, the minutes an AI writes; its violence, sexuality, language, controlled substances: no. Age-restricted products: no. Location shared: no. Digital goods: **yes**, the licence bought from within Kitokey; random items: no. Cash rewards: no. Web browser or search engine: no. News or educational: no. Rating board or physical media: no. Result: PEGI 3+, ESRB Everyone, USK 0, Brazil 14 | Honesty first (the coordinator). As entered and saved in Partner Center by the coordinator, 2026-12-29. « Online content » is yes because its question names AI-generated content; « digital goods », because its help box names an app that adds features when upgraded to a premium edition. The public page lists none of these questions ([age ratings](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/age-ratings), page of 2026-08-23, read 2026-12-29); Microsoft shares « your publisher display name and email address with IARC » |
 | Copyright | © 2026 c12c | The decider (company c12c, trade name NapkinStack); 200 characters at most |
 | Licence terms | Microsoft's standard application licence terms | The decider. The Store's binary is distributed by its copyright holder under them while the source stays GPL with a CLA ([PDR-0001](../pdr/0001-wholeheard-open-on-linux-paid-on-macos-and-windows.md)); marc checks no third-party dependency forbids it |
 | Version | 1.3.0 | The version that goes to both stores; 1.2.0 goes to neither (the decider, 2026-12-28) |
-| Free trial | Unlimited, in the Store | Kitokey's own trial counts days and meetings, which the Store's cannot (the decider, 2026-11-20, cycle 11) |
-| Price | 69 € once in the euro markets, 69 $ once in the dollar markets | [PDR-0009](../pdr/0009-kitokey-sells-to-professionals-whose-client-calls-are-confidential.md). « You are required to select a base price for your app »; a market's own price replaces it there ([price and availability](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability), page of 2026-12-16, read 2026-12-27) |
-| Countries | Owed by the decider, typed in Partner Center › Pricing and availability › Markets | The same page: required, every market by default |
-| Release date | Owed by the decider, typed in Partner Center › Pricing and availability › Schedule | The same page: required, as soon as the certification passes by default |
+| Free trial | Unlimited, in the Store | Kitokey's own trial counts days and meetings, which the Store's cannot (the decider, 2026-11-20, cycle 11). Saved in the submission's draft, 2026-12-29 |
+| Price | Paid once, in two groups of markets. « Default », 45 markets: base 49.99 USD. « Euro », 22 markets, base 49,99 EUR, France's: Austria, Belgium, Bulgaria, Croatia, Cyprus, Estonia, Finland, France, Germany, Greece, Ireland, Italy, Latvia, Lithuania, Luxembourg, Malta, Monaco, Netherlands, Portugal, Slovakia, Slovenia, Spain. No scheduled price change and no sale | [PDR-0009](../pdr/0009-kitokey-sells-to-professionals-whose-client-calls-are-confidential.md), decision 3, amended on 2026-12-29. A sale would show « strikethrough pricing » ([sales](https://learn.microsoft.com/en-us/windows/apps/publish/put-apps-and-add-ons-on-sale), page of 2025-08-21, read 2026-12-29). The base price is chosen among price tiers; a free amount is for a single market's own price ([scheduled changes](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/schedule-pricing-changes), page of 2026-08-17, read 2026-12-29). Seen in Partner Center by the coordinator, 2026-12-29: 49.99 is a dollar tier; for France the tiers around it are 49,49 and 49,99. One dollar base for every market would have given 52,99 € in France, hence two groups. From the base, Microsoft sets each market's price: in the euro group it goes from 41,99 € (Monaco) to 51,99 €, 49,49 € in Germany, 51,49 € in Ireland, and is 49,99 € in France, Austria, Estonia and Slovakia alone. So no text says « 49,99 € » for the whole euro area. « You are required to select a base price for your app »; a market's own price replaces it there ([price and availability](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability), page of 2026-12-16, read 2026-12-27). Saved in the submission's draft with no sale, 2026-12-29 |
+| Countries | 67 markets, decided by the decider on 2026-12-29: the 68 of Microsoft's « Microsoft-managed countries and regions », less Russia and Belarus, plus India. Future markets: no | Where Microsoft collects and remits the tax; elsewhere it is the developer's « sole responsibility » ([tax details](https://learn.microsoft.com/en-us/partner-center/tax-details-marketplace), page of 2026-11-03, read 2026-12-29). Russia and Belarus: left out by caution, for the sanctions. India: « Microsoft-Managed » for consumer sales. Assumption: that page speaks of the Marketplace and does not name the Microsoft Store; we take its list as the Store's |
+| Release date | By hand, once the certification has passed; the day is owed by the decider, typed in Partner Center | The submission sent on 2026-12-29 is published by hand. The same page: as soon as the certification passes by default |
 | Release notes | Left blank on the first submission; from the second on, the version's own, in both languages, 1500 characters at most | « leave this field blank » ([listing's fields](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/add-and-edit-store-listing-info), page of 2026-12-18, read 2026-12-27) |
-| Visibility | First a **private audience**: the decider and the three users; public only once [its test](private-audience-test.md) has heard both tracks of a real call on Windows (the coordinator, 2026-11-21). *Discoverability* stays at its default, « Make this product available and discoverable in the Store » | A smoke test of install, licence and trial from the real Store. Each person given by the email of a *personal* Microsoft account ([visibility](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options)) — entered in Partner Center, never here. With a private audience, *Discoverability* « only appl[ies] to people in your private audience »: they alone find Kitokey in the Store's search |
+| Visibility | First a **private audience**: the decider and the three users; public only once [its test](private-audience-test.md) has heard both tracks of a real call on Windows (the coordinator, 2026-11-21). *Discoverability* stays at its default, « Make this product available and discoverable in the Store » | A smoke test of install, licence and trial from the real Store. Each person given by the email of a *personal* Microsoft account ([visibility](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options)) — entered in Partner Center, never here. With a private audience, *Discoverability* « only appl[ies] to people in your private audience »: they alone find Kitokey in the Store's search. The submission sent on 2026-12-29 has the private audience |
 | Seller details | The company's verification: done, said by the decider, 2026-12-28 | A trader under the Digital Services Act verifies the company (a DUNS number or a business document) and gives customer contact details ([company verification](https://learn.microsoft.com/en-us/windows/apps/publish/store-business-verification-reqs)) |
-| Payout and tax profiles | Both: done, said by the decider, 2026-12-28 | Needed before a paid product is submitted |
+| Payout and tax profiles | Seen in Partner Center by the coordinator, 2026-12-29: tax profile « Complete » (treaty: « True »), bank profile « Complete », their assignment sent; « Verification status » still « Not started ». The rate withheld on royalties is shown nowhere | The submission was sent on 2026-12-29, the verification « Not started » that day. Owed: the verification's end, read again there before the first sale |
 
-**Search terms** — seven at most, no pricing term (Store Policies 10.1.3):
+**Search terms** — no pricing term (Store Policies 10.1.3); at most seven, of 40 characters each, 21 words in all
+(read on Partner Center's page by the coordinator, 2026-12-29):
 
 | English | Français |
 |---|---|
-| meeting minutes · meeting notes · transcription · call recorder · offline transcription · meeting summary · action items | compte rendu · notes de réunion · transcription · enregistreur d'appel · transcription hors ligne · résumé de réunion · actions de réunion |
+| AI meeting notes · AI note taker · meeting transcription · meeting recorder · meeting minutes · speech to text · offline transcription | compte rendu de réunion · prise de notes IA · transcription réunion · enregistreur de réunion · transcription audio · transcription hors ligne · notes de réunion |
 
 **Restricted capability** — Partner Center asks how each one is used ([capability
 declarations](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations)):
@@ -173,9 +185,9 @@ declarations](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/
 
 > Kitokey records a meeting from its window or its bar: « Record », then « Stop recording ». No account is needed.
 > The transcript needs a speech model, offered at first start and downloaded only on a click (874 MB,
-> Kitokey's own storage or huggingface.co). The minutes need a summary model, downloaded only on a click too (2.5 GB, 7.0 GB or
+> Kitokey's own storage or Hugging Face). The minutes need a summary model, downloaded only on a click too (2.5 GB, 7.0 GB or
 > 14.4 GB, the one recommended for the computer's memory; 9.0 GB for one more the user may choose) and run on the computer by Kitokey's own engine. Telling the voices apart needs two
-> small files (34 MB), downloaded the same way. Until one of them is here, the transcript is made and the window says the
+> small files (34 MB), downloaded the same way. Until a summary model is here, the transcript is made and the window says the
 > minutes wait. The trial is Kitokey's own — 14 days and 10
 > meetings, whichever comes last —, shown in Settings; the Store's trial is set to « Unlimited » and the Store
 > sells the licence. Kitokey starts with Windows only when the user turns it on in Settings.
@@ -198,6 +210,10 @@ by its letter and function), a module's tests, or a decision. A promise nothing 
 | A confidential meeting never given to an online service; what is sent from it confirmed once more | AA `confidential_kept`, AI `confidential_every_way` (D60), `confidential_sent` (PDR-0007, amended) |
 | Kitokey reminds you to tell the others you record | AM `announced` (D50, D90) |
 | Actions listed by who, what and by when | AK `actions_rows` (D46) |
+| Dates said in the meeting go to your calendar: Google Calendar or a calendar file (.ics) | EQ `calendar_and_details` (D264): the dates ticked, then the browser or the file asked for; both are stand-ins there. The file itself: `export`'s `tests/ics.rs`, read back by a parser. Google's link: `shell`'s `tests/dates.rs`, its address alone. **Not automated**: Google's page taking the link — the [private audience's test](private-audience-test.md), step 8 |
+| Send the minutes to your team on Slack or Discord, or export them to PDF, only when you decide | CL `summary_sent` (D110: on the user's gesture, what leaves said before a first send), its sender played; `send`'s `tests/bodies.rs`, what each service is given. ME `meeting_exported` (D121), its file played; `export`'s `tests/pdf.rs`, the real PDF. « Exporter chaque compte rendu » is off until a folder is chosen, writes Markdown on this computer and sends nothing (CF `summaries_to_a_folder`). **Not automated**: a message received by Slack or Discord — the same test, step 9 |
+| Tells the other participants' voices apart, so you know who said what | DX `voices_on_the_lines` (D202: each line its voice, a name given once), its voices written by the test. The engine: `voices-bench.yml`, on a call of synthetic voices, on Linux, run when the step changes. **Not automated**: real voices of a real call |
+| Transcribes English, French, German, Spanish, Italian, Portuguese, Dutch and Arabic | `spoken::OFFERED`, the eight languages Settings offer; AC `meeting_language` (D65: the language chosen is told to the engine, English and German tried, the engine played). A run transcribes French alone, spoken by synthetic voices (`macos-app.yml`). **Not automated**: a real person's speech, in any of the eight, and the seven others at all; they rest on Whisper's own list of languages |
 | Listen again from any line; correct a line of the transcript | R, in `main()`'s sections (D26); AB `transcript_corrected` (D62) |
 | Minutes copied in one click, to paste where you write | AJ `minutes_copied` (D45, D109) |
 | A free trial of 14 days and 10 meetings, what is left shown in Settings | AW `trial_left` (D83, [PDR-0005](../pdr/0005-on-windows-the-trial-ends-without-locking-the-meetings.md)); `tests/trial.rs`; the real Store's licence by `modules/install/windows/trial.ps1` alone, on a person's Windows, and the private audience's first install |
