@@ -23,9 +23,9 @@ export const privacyHistory = process.env.PRIVACY_HISTORY ?? "https://github.com
 export const installSource = resolve(process.env.INSTALL_SOURCE ?? "../../README.md");
 
 // Each store's page for Kitokey (D292), set the day a store sells it: empty, the site offers to be told of the release;
-// set, the store's button takes that place for that system alone. The tests build with STORES_TEST=windows,mac, made-up
-// addresses which Cloudflare Pages (CF_PAGES=1) refuses, as LEGAL_TEST (src/lib/legal.mjs).
-const pages = { windows: "", mac: "" };
+// set, the store's button takes that place for that system alone. The tests build other sets, STORES_TEST=windows (that
+// store alone, at a made-up address) or none, which Cloudflare Pages (CF_PAGES=1) refuses, as LEGAL_TEST (src/lib/legal.mjs).
+const pages = { windows: "https://apps.microsoft.com/detail/9NBCJ8LPFZK8", mac: "https://apps.apple.com/app/id6848149285" };
 
 const hosts = { windows: "apps.microsoft.com", mac: "apps.apple.com" };
 const examples = { windows: "https://apps.microsoft.com/detail/EXAMPLE", mac: "https://apps.apple.com/app/id0000000000" };
@@ -35,4 +35,4 @@ export function storePage(os, address) {
 }
 const tried = (process.env.STORES_TEST ?? "").split(",").filter(Boolean);
 if (tried.length && process.env.CF_PAGES === "1") throw new Error("stores: STORES_TEST is the tests' and is refused on Cloudflare Pages");
-export const stores = Object.fromEntries(Object.entries(pages).map(([os, address]) => [os, storePage(os, tried.includes(os) ? examples[os] : address)]));
+export const stores = Object.fromEntries(Object.entries(pages).map(([os, address]) => [os, storePage(os, tried.length ? (tried.includes(os) ? examples[os] : "") : address)]));

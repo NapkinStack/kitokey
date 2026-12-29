@@ -61,7 +61,7 @@ html[data-site="dark"] .halo::after { mix-blend-mode: screen; opacity: .04; }
 .tux { width: 22px; height: auto; flex: none; margin-right: 2px; }
 /* D292: the two stores, quiet beside the form's button. */
 .stores { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.hero .stores { margin-top: var(--sp-3); }
+.hero .buy + .stores { margin-top: var(--sp-3); }
 .store { white-space: nowrap; line-height: 42px; padding: 0 var(--sp-4); border: 1px solid var(--border-control); border-radius: var(--r-md); background: var(--bg-surface); color: var(--text-primary); font-size: 15px; font-weight: 600; text-decoration: none; }
 .store:hover { background: var(--bg-hover); }
 .store small { font-size: 13px; font-weight: 400; color: var(--text-secondary); }
@@ -76,7 +76,8 @@ html[data-site="dark"] .halo::after { mix-blend-mode: screen; opacity: .04; }
 }
 
 /* ---- The scene: a call app (another app, so its own fixed dark colours), Kitokey's compact bar, the minutes ---- */
-.scene { position: relative; padding: 60px 0 0; min-height: 540px; }
+/* As tall as its card, which hangs from it (210 px, then the minutes): the proofs under the hero stay clear of it. */
+.scene { position: relative; padding: 60px 0 0; min-height: 640px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--fs-small); background: var(--bg-sunken); color: var(--text-secondary); white-space: nowrap; }
 .chip-private { background: var(--private-bg); color: var(--private); font-weight: 600; }
 .num { font-variant-numeric: tabular-nums; }
@@ -158,7 +159,8 @@ html.js-reveal .rise.in > * { opacity: 1; transform: none; }
   .hero { padding: 24px 0 64px; }
   .hero h1 { font-size: 34px; line-height: 1.08; }
   .hero .lead { font-size: 17px; }
-  .store { width: 100%; text-align: center; }
+  .stores, .store { width: 100%; }
+  .store { text-align: center; }
   .store-soon { width: 100%; justify-content: center; text-align: center; height: auto; padding: 12px 16px; }
   .cta .quiet { margin: 0 auto; }
   /* The scene, re-composed: the bar on top, the call, the minutes overlapping below. */

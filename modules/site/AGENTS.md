@@ -41,8 +41,10 @@ Astro's telemetry is off in every script.
   (`kitokey-team/promote-site.sh`). A site pull request merges after the decider's local look at it
   (`kitokey-team/site-preview.sh`). The root is a 301 to `/en/` (`public/_redirects`), no page.
 - **A store opens in one line** (D292): its page's address in `site.config.mjs`, `pages`. Empty, that store's button says
-  « soon » and leads to the release's form; set, it leads to the store. `STORES_TEST=windows,mac` shows made-up ones,
-  never on Cloudflare Pages.
+  « soon » and leads to the release's form; set, it leads to the store. Both are set (the decider, 2026-12-29).
+  `STORES_TEST=none`, or `windows`, shows that set of stores instead, never on Cloudflare Pages.
+- **The price is written in `src/lib/price.mjs` alone** (#2071), both languages read it. It is one price: no page speaks
+  of a limited offer, a launch price or a later one (PDR-0009, decision 3).
 - **Open since 2026-11-28** (the decider): `open` in `site.config.mjs`, never a build's variable; `robots.txt`
   lets every robot in and names the sitemap; no page but the 404 is `noindex` (`indexed={false}`); `tests/open.test.mjs`.
 

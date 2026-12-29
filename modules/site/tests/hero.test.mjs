@@ -1,5 +1,5 @@
 // Site v7, the hero (validated by the decider on 2026-11-26): PDR-0009's promise as the h1, its price and trial, the
-// Store's words until its listing exists, Linux free, the reassurance the app keeps, a drawn scene described to a
+// two stores (tests/stores.test.mjs), Linux free, the reassurance the app keeps, a drawn scene described to a
 // screen reader, and the two voices' spectrogram, decorative, still under reduced motion.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,6 +8,7 @@ import { join } from "node:path";
 import vm from "node:vm";
 import { dist, unwrapped } from "./helpers.mjs";
 import { landing } from "../src/lib/landing.mjs";
+import { price } from "../src/lib/price.mjs";
 
 const page = (lang) => readFile(join(dist, lang, "index.html"), "utf8").then(unwrapped);
 const hero = async (lang) => (await page(lang)).match(/<section class="hero"[\s\S]*?<\/section>/)?.[0] ?? "";
@@ -22,17 +23,15 @@ for (const lang of ["fr", "en"]) {
     assert.deepEqual([...h1.matchAll(/<span class="l[^"]*">([^<]+)<\/span>/g)].map((m) => m[1]), PROMISE[lang]);
   });
 
-  test(`/${lang}/: the price is PDR-0009's, 69 € once after a free trial, 69 $ in English (#1311); no Store badge before its listing; Linux free`, async () => {
+  test(`/${lang}/: the price is price.mjs's, once after a free trial; no official badge; Linux free`, async () => {
     const html = await hero(lang);
-    const [line, tell, linux] = landing.buy[lang];
-    assert.equal(line, lang === "fr" ? "Essai gratuit, puis 69\u202f€ une fois." : "Free trial, then $69 once.");
+    const [line, , linux] = landing.buy[lang];
+    assert.equal(line, lang === "fr" ? `Essai gratuit, puis ${price.fr} une fois.` : `Free trial, then ${price.en} once.`);
     assert.ok(html.includes(`<p class="buy-line">${line}</p>`));
-    // B7 (the audit, bonus 1): the release's form in the hero, its button's words the last call's too.
-    assert.match(html, new RegExp(`<form class="notify hero-notify" method="post" action="/notify">[\\s\\S]*<button type="submit">${tell}</button>`));
-    assert.doesNotMatch(html, /ms-store|get\.microsoft\.com/, "a Store badge before the listing exists");
+    assert.doesNotMatch(html, /ms-store|get\.microsoft\.com/, "an official badge");
     assert.match(html, new RegExp(`<a class="quiet" href="#[a-z]+"><img class="tux" src="/img/brands/tux\\.svg"[^>]*>${linux}</a>`));
-    for (const [, target] of html.matchAll(/<a class="(?:store-soon|quiet)" href="#([a-z]+)"/g)) {
-      assert.match(await page(lang), new RegExp(`<(?:section|form)[^>]* id="${target}"`), `#${target} is no section, nor the release's form`);
+    for (const [, target] of html.matchAll(/<a class="quiet" href="#([a-z]+)"/g)) {
+      assert.match(await page(lang), new RegExp(`<section[^>]* id="${target}"`), `#${target} is no section`);
     }
   });
 
