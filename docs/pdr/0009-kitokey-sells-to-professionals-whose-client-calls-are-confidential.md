@@ -67,9 +67,9 @@ with its URL).
    Amended by the decider on 2026-12-29: **at launch, 49,99 € in France and $49.99 in the United States, once, for
    four months**, on both stores, with an end date announced from the first day; then 69,99 € and $69.99. From these
    two bases the Microsoft Store sets each market's own price, so another euro country may show another amount: its
-   groups of markets are in the [listing](../store/listing.md). Four months because Windows' trial lasts 14 days *and*
-   10 meetings: at one meeting a week it ends after ten weeks, and a shorter offer would close before it. The launch
-   price is never shown as a discount: no struck-through 69,99, which nobody has paid yet. The cents are the Microsoft
+   groups of markets are in the [listing](../store/listing.md). Windows' trial lasts 14 days *and* 10
+   meetings: at one meeting a week it ends after ten weeks. The offer lasts longer, and four months leave the client
+   some weeks to decide once their trial has ended. The launch price is never shown as a discount: no struck-through 69,99, which nobody has paid yet. The cents are the Microsoft
    Store's: for France it offers 49,49 and 49,99, then 69,49 and 69,99, neither 49,00 nor 69,00 (seen in Partner
    Center, 2026-12-29). 69,99 € is 0,99 € above PDR-0001's range. *Not decided*: the end date, which follows the first
    day of sale. *Not verified*: the French rules on launch prices, to be confirmed before the offer is shown; Apple's
