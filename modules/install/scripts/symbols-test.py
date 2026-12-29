@@ -182,6 +182,9 @@ for where, said in (("kitokey.spec", text(INSTALL, "kitokey.spec")), ("ppa/debia
 spec, rules = text(INSTALL, "kitokey.spec"), text(INSTALL, "ppa", "debian", "rules")
 check("Copr makes the package of symbols: the spec neither turns it off nor strips first when built from source",
       "debug_package" not in spec and re.search(r"^%if !0%\{\?from_source\}\n(?:#.*\n)*for program in .*strip", spec, re.M) is not None)
+# rustc takes the last word, and the RUSTFLAGS Fedora exports come after cargo's (#2067).
+check("Fedora's own flags ask for the lines alone too, by its macro, when built from source",
+      re.search(r"^%global from_source 1\n(?:(?!%endif).*\n)*%global rustflags_debuginfo line-tables-only$", spec, re.M) is not None)
 check("Launchpad makes it too", "--no-automatic-dbgsym" not in rules)
 # Each workflow: the job that attaches, the files it gives, and what comes before the system in the name it makes.
 for flow, job, given, before, system in (

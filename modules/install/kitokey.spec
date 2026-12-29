@@ -20,6 +20,9 @@
 %undefine _debugsource_packages
 %undefine _include_minidebuginfo
 %undefine _include_gdb_index
+# The lines of the code alone (D262), not all rustc can say of it: rustc takes the last word, and the flags Fedora exports
+# come after cargo's (#2067).
+%global rustflags_debuginfo line-tables-only
 %endif
 Name:           kitokey
 Version:        %{kitokey_version}
@@ -64,7 +67,8 @@ Whisper, and writes its minutes with the model you choose. Your meetings stay in
 %build
 # Each program as its module releases it (`commands.release`, as `nstack release` runs it), into
 # dist/<module>: assemble.sh, written by copr/srpm.sh. Each says the package's version (`--version`).
-# With the lines of their code, for the symbols kept (D262): the programs are the same without them.
+# With the lines of their code, for the symbols kept (D262): the programs are the same without them. Rust's are asked for
+# above; cargo's word is for the C a crate builds.
 export CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=none
 # whisper.cpp's too: cmake-rs drops cargo's word and a plain -g, and keeps this one.
 export HOST_CFLAGS=-g1 HOST_CXXFLAGS=-g1
