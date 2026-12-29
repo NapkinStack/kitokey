@@ -22,7 +22,7 @@ stays « no » for every build, and App Store Connect asks no question at upload
 
 The features' four lines on dates, sends and PDF, voices and languages are the Microsoft Store's, whose
 [table](listing.md#what-holds-each-promise) says what holds each. The Mac's app has the same code and programs for them, but
-no run on a Mac tries a send, a PDF or a calendar file: of the four, macOS' runs try the dates' own tests and real speech in French.
+no run on a Mac tries a send, a PDF or a calendar file: of the four, macOS' runs try the dates' own tests and French spoken by synthetic voices.
 
 ## Screenshots
 

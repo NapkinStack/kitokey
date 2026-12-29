@@ -73,10 +73,11 @@ qui vous a surpris.
 7. **La transcription et le compte rendu.** La page dit-elle que la transcription a été faite « sur la carte graphique » ?
    Attendu : le compte rendu s'écrit ensuite, sans rien installer d'autre. Notez les deux durées. Est-il juste ? Répondez
    sans citer la réunion.
-8. **Une date dans l'agenda.** Si la réunion a dit une date : ouvrez « Dates mentionnées », cochez-en une, puis cliquez sur
-   « Ouvrir 1 date dans Google Agenda » ou sur « Fichier d'agenda (.ics) ». Attendu : la date est au bon jour dans votre agenda.
+8. **Une date dans l'agenda.** Si la réunion a dit une date : sur sa page, cliquez sur « Agenda », cochez une date, puis
+   cliquez sur « Ouvrir 1 date dans Google Agenda » ou sur « Fichier d'agenda (.ics) ». Attendu : la date est au bon jour dans votre agenda.
 9. **Un envoi, si vous avez un Slack ou un Discord à vous.** Dans « Réglages », onglet « Partage », cliquez sur « Ajouter une
-   destination » et collez l'adresse du webhook d'un canal. Sur la page de la réunion, ouvrez « Partager » et choisissez
+   destination ». Choisissez le type « Slack » ou « Discord », donnez un nom, collez l'adresse du webhook d'un canal, puis
+   cliquez sur « Ajouter ». Sur la page de la réunion, ouvrez « Partager » et choisissez
    l'envoi vers ce canal. Attendu : Kitokey dit ce qui part avant d'envoyer, et le compte rendu arrive dans le canal.
 10. **Le diagnostic.** Sur la page de la réunion, ouvrez « Plus d'actions », puis « Copier un diagnostic ». Il ne contient
     aucun mot de la réunion.
