@@ -167,6 +167,26 @@ name that is no program, or the program of another system alone, is listed there
 `windows/notices.py` names them for Windows; `mac/build.sh`, `deb/build.sh` and `kitokey.spec` lay
 the same names, and `scripts/test.sh` reads all six. A module's page missing, no package is made.
 
+## When a package is built (#2064)
+
+One rule for the four systems, decided by the decider on 2026-12-29:
+
+| When | What is built | Given to |
+|---|---|---|
+| A pull request | No package, unless it changes `modules/install`, the package's own workflow, or the version (`modules/shell/tauri.conf.json`) | Nobody |
+| The version's pull request | Every package, Fedora's as Copr builds it, without network | Nobody |
+| The version reaching `main` | The Mac's app | TestFlight; its symbols, to the release |
+| Every night, `main` changed since the last green night | Every package; a red night opens an issue, or completes the one open | Nobody |
+| A tag `v‹version›`, then the release published | Fedora's and Ubuntu's; then Windows' | Copr, the PPA; the release |
+
+On demand: the label `packages` on a pull request builds them all at its head — to build another head, take it off and put
+it on again —, and *Run workflow* builds one, from `main` or a branch. From `main`, the Mac's goes to TestFlight and
+Ubuntu's and Windows' ask the signing worker, as every build of `main` did. Nothing else reads a secret but the version's
+and the release's builds. `.github/workflows/packages.yml` holds the night and the label, `scripts/packages-started.py` the
+rule.
+
+**The tag names the version's own commit on `main`**: the Mac's app is built on that one, and a later commit has no symbols.
+
 ## On Fedora, from Copr (D78)
 
 ```bash
@@ -198,12 +218,13 @@ for x86-64-v3 (`modules/transcription/.cargo/config.toml`). By hand, from the re
 
 ```bash
 bash modules/install/copr/srpm.sh v0.2.0 0.2.0 dist/copr             # the source package, in a Fedora container
+bash modules/install/copr/offline.sh dist/copr/kitokey-*.src.rpm dist/copr-built   # built as Copr does, no token
 KITOKEY_TARGET=fedora-44 KITOKEY_VERSION=0.2.0 bash modules/install/scripts/e2e.sh copr:@napkinstack/kitokey
 ```
 
 On a Mac, `nstack release` makes `dist/install/Kitokey-<version>-macos-arm64.zip`: the app,
 its seven programs in `Contents/MacOS` and transcription's `kitokey-speech` (D42), signed ad hoc, not by Apple. GitHub's macOS runner makes
-it on every change to a program on `main` (`.github/workflows/macos-app.yml`, the job *the app*; on a pull request only when it changes install) and keeps it 7
+it (`.github/workflows/macos-app.yml`, the job *the app*; [when](#when-a-package-is-built-2064)) and keeps it 7
 days on the run. Opened the first time through System Settings → Privacy & Security → Open
 Anyway (D38).
 
@@ -223,7 +244,7 @@ said by the build, on a pull request too, not by Apple after the merge.
 For the Mac App Store (D134), the same job makes an installer package from that app with `mac/store.sh`: the
 run's number as its build number, the distribution provisioning profile `mac/embedded.provisionprofile` inside
 (it expires on 2027-12-16: a new one from the developer site before then), each program signed again, then the
-bundle. On `main` it signs with the team's Apple Distribution and installer identities (the `MACOS_APP_*` and
+bundle. On `main`, but at night, it signs with the team's Apple Distribution and installer identities (the `MACOS_APP_*` and
 `MACOS_PKG_INSTALLER_*` secrets) and uploads with `xcrun altool`, the App Store Connect key in the
 `APPSTORE_CONNECT_API_*` secrets and the app's Apple ID in `mac/apple-id`; elsewhere, an identity the run makes
 signs it, and the run's summary names the upload as not run, and why. A failure of that step says its cause in an

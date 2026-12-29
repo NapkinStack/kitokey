@@ -12,6 +12,8 @@ bash "$here/scripts/store-says-test.sh"
 python3 "$here/scripts/symbols-test.py"
 # D259: every secret that signs, uploads or publishes is an environment's, read in the workflows.
 uv run --quiet --no-project --with pyyaml==6.0.3 python "$here/scripts/secrets-by-environment.py" "$here/../../.github/workflows"
+# #2064: when each system's package is built, one rule for the four.
+uv run --quiet --no-project --with pyyaml==6.0.3 python "$here/scripts/packages-started.py" "$here/../../.github/workflows"
 python3 - "$here/kitokey.spec" "$here/deb/build.sh" "$here/deb/control.in" "$here/mac" <<'PY'
 import gzip, json, os, plistlib, re, runpy, shlex, struct, subprocess, sys, tempfile, zipfile
 spec = open(sys.argv[1], encoding="utf-8").read()
@@ -493,7 +495,7 @@ held = app.split("        id: store\n", 1)[-1].split("\n      - name: ")[0]
 signed = next((step for step in app.split("\n      - name: ") if "bash modules/install/mac/signs.sh" in step), "")
 check("both identities sign before anything is built, their secrets read on main alone (D140)",
       signed and app.index(signed) < app.index(" nstack release\n")
-      and all(f"{name}: ${{{{ github.ref == 'refs/heads/main' && secrets." in signed for name in
+      and all(re.search(rf"{name}: >-\n +\${{{{ github.ref == 'refs/heads/main' && github.event_name != 'schedule'\n +&& secrets\.", signed) for name in
               ("APP_CERT", "APP_CERT_PASSWORD", "APP_IDENTITY", "PKG_CERT", "PKG_CERT_PASSWORD", "PKG_IDENTITY")), signed)
 check("the Store's step takes its keychain as that check does, through mac/keychain.sh (D140)",
       'bash modules/install/mac/keychain.sh "$keychain" "$profile"' in held and "security " not in held, held)
@@ -1070,6 +1072,8 @@ for recipe in ("ppa/source.sh", "copr/srpm.sh"):
     check(f"{recipe}: what each module fetches is inside, and the crates of every lock file, a module's second program among them (D245)",
           'for fetch in "$top"/modules/*/scripts/fetch.sh' in said and "find modules -name Cargo.lock" in said
           and "modules/install/scripts/programs.py" in said, said[-1500:])
+offline = re.findall(r"^podman run (?:.*\\\n)*.*rpmbuild --rebuild", text(os.path.join(os.path.dirname(sys.argv[1]), "copr", "offline.sh")), re.M)
+check("copr/offline.sh builds without the network, as Copr does (#2064)", len(offline) == 1 and " --network=none " in offline[0], offline)
 # The shell's build compares the address of the error reports with the privacy policy (D265): it is in both source packages.
 for recipe in ("ppa/source.sh", "copr/srpm.sh"):
     said = text(os.path.join(os.path.dirname(sys.argv[1]), recipe))
@@ -1094,20 +1098,6 @@ step = code(workflows, "windows-app.yml").split("- name: The zip's Kitokey, star
 check("windows-app.yml: nor does the zip's", "$env:KITOKEY_REPORTS = 'none'" in step.split("Start-Process ", 1)[0], step[:300])
 opened = re.findall(r"^\s*open .*Kitokey\.app.*$", code(workflows, "macos-app.yml"), re.M)
 check("macos-app.yml: nor does the Mac's, each time it is opened", opened and all("--env KITOKEY_REPORTS=none" in one for one in opened), opened)
-# A pull request changing a file the PPA's recipe uses builds the package on it (#1880): each file of the repository
-# source.sh takes, the modules' sources apart, and the version, are among the paths ppa.yml watches.
-with open(os.path.join(os.path.dirname(workflow_path), "ppa.yml"), encoding="utf-8") as file:
-    ppa_yml = file.read()
-watched = re.findall(r'^      - "(.+)"$', ppa_yml.split("  pull_request:\n", 1)[1].split("\npermissions:", 1)[0], re.M)
-taken = [path for line in re.findall(r'^git .* archive --format=tar "\$ref" (.*?)(?: \$\(| \|)', text(os.path.join(ppa, "source.sh")), re.M) for path in line.split()]
-versions = re.findall(r"jq -r \.version (\S+\.json)", ppa_yml)
-unwatched = [path for path in taken + ["modules/install/MANIFEST.yaml"] + versions
-             if path not in watched and f"{path}/**" not in watched and not any(w.endswith("/**") and path.startswith(w[:-2]) for w in watched)]
-check("a pull request changing a file the PPA's recipe uses, or the version, builds the package (#1880)",
-      len(taken) >= 7 and versions and not unwatched, (taken, versions, unwatched))
-built = ["modules/*/MANIFEST.yaml", "modules/*/scripts/release.sh", "modules/**/scripts/fetch*.sh", "modules/**/Cargo.lock",
-         "modules/**/Cargo.toml", "modules/**/build.rs", ".github/workflows/ppa.yml"]
-check("so does one changing how a module inside is built, or this workflow (#1880)", set(built) <= set(watched), set(built) - set(watched))
 ppa_build = text(os.path.join(ppa, "build.sh"))
 drawn = re.search(r"^drawn=(\S+)$", ppa_build, re.M)
 check("the pull request's build is in a folder named as Launchpad draws it (#1880)",

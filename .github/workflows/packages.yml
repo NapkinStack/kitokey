@@ -1,0 +1,116 @@
+name: Packages
+
+# #2064: every system's package at once, by the workflow each has, called here. Two ways:
+#   - every night on main, if it changed since the last green night: a red night is told in an issue;
+#   - the label « packages » on a pull request, at its head: to build another head, take it off and put it on again.
+# What else builds a package is written in its own workflow: a change of how it is made, the version, a tag, by hand.
+# The rule is held by modules/install/scripts/packages-started.py. No secret is read here: none is handed on, and the
+# environments that hold them are asked for neither at night nor on a pull request.
+
+on:
+  pull_request:
+    types: [labeled]
+  schedule:
+    - cron: "41 1 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  # The label's name with it: another label put on meanwhile leaves the builds under way alone.
+  group: packages-${{ github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  asked:
+    name: Whether the packages are to be built
+    if: github.event_name == 'schedule' || github.event.label.name == 'packages'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      build: ${{ steps.main.outputs.build }}
+    steps:
+      # A night that built nothing is green at the commit of the last green one: it stands for it.
+      - name: Main, changed or not since the last green night
+        id: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          green=""
+          if [ "$EVENT" = schedule ]; then
+            green=$(gh run list --workflow packages.yml --branch main --event schedule --status success --limit 1 \
+              --json headSha --jq '.[0].headSha // empty')
+          fi
+          if [ "$green" = "$GITHUB_SHA" ]; then
+            echo "main is still at $green, the last green night's: nothing to build" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Of the workflows called, those that attach files to a release have a job that writes to it, skipped here: GitHub
+  # refuses to call them without that right. Their builds give themselves the right to read, alone.
+  # zizmor asks for « $/ », which actionlint 1.7.12 refuses; GitHub takes a called workflow at this commit by either.
+  fedora:
+    name: Fedora
+    needs: asked
+    if: needs.asked.outputs.build == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/copr.yml # zizmor: ignore[self-repository]
+
+  ppa:
+    name: Ubuntu, the PPA
+    needs: asked
+    if: needs.asked.outputs.build == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/ppa.yml # zizmor: ignore[self-repository]
+
+  ubuntu:
+    name: Ubuntu, the .deb
+    needs: asked
+    if: needs.asked.outputs.build == 'true'
+    uses: ./.github/workflows/ubuntu-app.yml # zizmor: ignore[self-repository]
+
+  windows:
+    name: Windows
+    needs: asked
+    if: needs.asked.outputs.build == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/windows-app.yml # zizmor: ignore[self-repository]
+
+  macos:
+    name: macOS
+    needs: asked
+    if: needs.asked.outputs.build == 'true'
+    uses: ./.github/workflows/macos-app.yml # zizmor: ignore[self-repository]
+
+  tell:
+    name: The night's red, said in an issue
+    needs: [asked, fedora, ppa, ubuntu, windows, macos]
+    # A job past its time is cancelled, not failed.
+    if: >-
+      !cancelled() && github.event_name == 'schedule'
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The issue, opened or completed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bash modules/install/scripts/red-on-main.sh 'The night builds of the packages are red on main' \
+            'To correct before the next version. A Mac never given (« not acquired by Runner »): start its job again.'
