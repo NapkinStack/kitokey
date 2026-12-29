@@ -253,6 +253,12 @@ Before anything is built, `mac/signs.sh` has each of the two identities sign som
 certificate, a password, a name or a key that would stop the Store's step stops the job in its first minutes. The two
 certificates may share one private key: both are imported with their key opened to the same tools (`mac/identities.sh`).
 
+The images of Windows' package are the same mark, at the sizes Microsoft asks for. The mark changed, draw them again:
+
+```bash
+bash modules/install/windows/assets.sh modules/shell/icons/kitokey.svg
+```
+
 On Windows, `nstack release` also makes `dist/install/Kitokey-<version>-x64.msix`, the package the
 Microsoft Store takes (D54, PDR-0004), unsigned; it needs the Windows SDK, and refuses to make it while
 `windows/identity.json` holds a placeholder (D102): the three values Partner Center's *Product identity*

@@ -837,7 +837,22 @@ check("the shell started with its window, full trust",
 family = written.find("m:Dependencies/m:TargetDeviceFamily", ns).attrib
 check("for desktops from the build that reads uap10", family.get("Name") == "Windows.Desktop" and family.get("MinVersion") == "10.0.19041.0", family)
 visual = written.find("m:Applications/m:Application/uap:VisualElements", ns).attrib
-sizes = {written.findtext("m:Properties/m:Logo", namespaces=ns): 50, visual.get("Square150x150Logo"): 150, visual.get("Square44x44Logo"): 44}
+check("the manifest names the three images Windows looks for by scale and by size",
+      [written.findtext("m:Properties/m:Logo", namespaces=ns), visual.get("Square150x150Logo"), visual.get("Square44x44Logo")]
+      == ["Assets\\StoreLogo.png", "Assets\\Square150x150Logo.png", "Assets\\Square44x44Logo.png"], visual)
+# Each image by its pixels: Microsoft's table of scales, and its list of sizes for the taskbar, Start and the search,
+# each with no plate behind it, on a dark taskbar and on a light one (learn.microsoft.com, app-icon-construction, 2026-08-05).
+sizes = {f"Assets/StoreLogo.scale-{scale}.png": side for scale, side in ((100, 50), (125, 63), (150, 75), (200, 100), (400, 200))}
+sizes |= {f"Assets/Square150x150Logo.scale-{scale}.png": side for scale, side in ((100, 150), (200, 300), (400, 600))}
+sizes |= {"Assets/Square44x44Logo.scale-100.png": 44}
+sizes |= {f"Assets/Square44x44Logo.targetsize-{side}{form}.png": side for side in (16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256)
+          for form in ("", "_altform-unplated", "_altform-lightunplated")}
+# resources.pri is one, in the one package: a config that splits it by scale leaves the other scales out of what Windows reads.
+config = ElementTree.parse(os.path.join(os.path.dirname(msix.__file__), "priconfig.xml")).getroot()
+check("the images' index is not split into packages of their own", config.find("packaging") is None and config.find("index") is not None)
+dumped = "<PriInfo><Candidate><Value>Assets\\a.scale-100.png</Value></Candidate></PriInfo>"
+check("an image the index does not name is said, one it names is not",
+      msix.unindexed(dumped.encode("utf-8-sig"), ["Assets/a.scale-100.png", "Assets/a.scale-200.png"]) == ["Assets/a.scale-200.png"])
 with tempfile.TemporaryDirectory() as work:
     artefacts, stage = os.path.join(work, "artefacts"), os.path.join(work, "stage")
     for name in names:
@@ -847,7 +862,7 @@ with tempfile.TemporaryDirectory() as work:
     msix.stage(artefacts, "1.2.3", stage)
     held = {os.path.relpath(os.path.join(folder, file), stage).replace(os.sep, "/") for folder, _, files in os.walk(stage) for file in files}
     check("the seven programs, the manifest, its logos and what they owe are what it holds, and no more",
-          held == {name.split("/")[1] for name in names} | {"AppxManifest.xml"} | {logo.replace("\\", "/") for logo in sizes} | set(OWED)
+          held == {name.split("/")[1] for name in names} | {"AppxManifest.xml"} | set(sizes) | set(OWED)
           | set(LLM_LAID), held)
     licence = open(os.path.join(stage, "LICENSE.txt"), encoding="utf-8").read()
     check("Kitokey's own licence among them, the GPL-3.0", "GNU GENERAL PUBLIC LICENSE" in licence and "Version 3" in licence)
@@ -871,7 +886,8 @@ with tempfile.TemporaryDirectory() as work:
     except (FileNotFoundError, SystemExit) as refused:
         check("a module's page missing, no package is made", "capture" in str(refused), refused)
     for logo, side in sizes.items():
-        head = open(os.path.join(stage, logo.replace("\\", "/")), "rb").read(24) if logo else b""
+        path = os.path.join(stage, logo)
+        head = open(path, "rb").read(24) if os.path.exists(path) else b""
         check(f"{logo} is a PNG of {side}x{side}", head[:8] == b"\x89PNG\r\n\x1a\n"
               and head[16:24] == side.to_bytes(4, "big") * 2, head)
 # kitokey-llm on Windows (D142): llama.cpp's own build of b12774 for Vulkan, its zip's sum in llm/PIN; the
