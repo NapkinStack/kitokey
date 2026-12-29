@@ -37,7 +37,7 @@ jobs:
           commit=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
           runs=$(gh run list --workflow macos-app.yml --branch main --commit "$commit" \
             --json databaseId --jq '.[].databaseId')
-          # A commit may have several runs, one of them cancelled by the next merge: the first that kept them is taken.
+          # A commit may have several runs, the version's and those started by hand: the first that kept them is taken.
           for run in $runs; do
             # Published while it still builds: its end is waited for. A check that fails after the build leaves them.
             timeout 7200 gh run watch "$run" --interval 60 >/dev/null || true

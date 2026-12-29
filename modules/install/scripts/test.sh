@@ -1072,6 +1072,8 @@ for recipe in ("ppa/source.sh", "copr/srpm.sh"):
     check(f"{recipe}: what each module fetches is inside, and the crates of every lock file, a module's second program among them (D245)",
           'for fetch in "$top"/modules/*/scripts/fetch.sh' in said and "find modules -name Cargo.lock" in said
           and "modules/install/scripts/programs.py" in said, said[-1500:])
+offline = re.findall(r"^podman run (?:.*\\\n)*.*rpmbuild --rebuild", text(os.path.join(os.path.dirname(sys.argv[1]), "copr", "offline.sh")), re.M)
+check("copr/offline.sh builds without the network, as Copr does (#2064)", len(offline) == 1 and " --network=none " in offline[0], offline)
 # The shell's build compares the address of the error reports with the privacy policy (D265): it is in both source packages.
 for recipe in ("ppa/source.sh", "copr/srpm.sh"):
     said = text(os.path.join(os.path.dirname(sys.argv[1]), recipe))

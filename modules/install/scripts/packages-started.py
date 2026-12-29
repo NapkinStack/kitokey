@@ -1,9 +1,13 @@
 """#2064: when each system's package is built, one rule for the four, read in the workflows: for an event and the files it
 changes, the workflows that start, the jobs that run in them and the environments whose secrets they may read."""
+import json
+import os
 import pathlib
 import re
+import shlex
 import subprocess
 import sys
+import tempfile
 
 import yaml
 
@@ -43,7 +47,7 @@ def said(expression, event):
     expression = re.sub(r"^\$\{\{(.*)\}\}$", r"\1", " ".join(str(expression).split()))
     code = expression.replace("&&", " and ").replace("||", " or ")
     code = re.sub(r"!(?!=)", " not ", code)
-    code = re.sub(r"\b(?:github|inputs|needs)(?:\.[\w*-]+)+", lambda name: repr(event.get(name[0], "")), code)
+    code = re.sub(r"\b(?:github|inputs|needs|steps)(?:\.[\w*-]+)+", lambda name: repr(event.get(name[0], "")), code)
     return eval(code.strip(), {"__builtins__": {}, "contains": lambda all, one: one in all, "cancelled": lambda: False})
 
 
@@ -71,12 +75,57 @@ def jobs(workflow, event):
             for name, job in workflow["jobs"].items() if "if" not in job or said(job["if"], event)}
 
 
+# The forge's client, for the one question packages.yml asks it: the runs $RUNS holds, the latest first, filtered as asked.
+FORGE = """import argparse, json, os, subprocess, sys
+if sys.argv[1:3] != ["run", "list"] or "RUNS" not in os.environ:
+    sys.exit("the forge does not answer")
+asked = argparse.ArgumentParser(allow_abbrev=False)
+for name in ("workflow", "branch", "event", "status", "json", "jq"):
+    asked.add_argument("--" + name)
+asked.add_argument("--limit", type=int, default=20)
+asked = asked.parse_args(sys.argv[3:])
+runs = [run for run in json.loads(os.environ["RUNS"])
+        if all(getattr(asked, name) in (None, run[name]) for name in ("workflow", "branch", "event", "status"))]
+runs = [{field: run[field] for field in asked.json.split(",")} for run in runs[:asked.limit]]
+sys.exit(subprocess.run(["jq", "-r", asked.jq], input=json.dumps(runs), text=True).returncode)
+"""
+
+
+def run(sha, **other):
+    return {"workflow": CALLER, "branch": "main", "event": "schedule", "status": "success", "headSha": sha, **other}
+
+
+def decided(event, runs=()):
+    """What the job « asked » gives the others, its steps played at the commit « now » against FORGE; or a failed step's error."""
+    job, outputs = flow(CALLER)["jobs"]["asked"], {}
+    with tempfile.TemporaryDirectory() as work:
+        gh, forge, given = (pathlib.Path(work, name) for name in ("gh", "forge.py", "output"))
+        forge.write_text(FORGE, encoding="utf-8")
+        gh.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(forge))} "$@"\n', encoding="utf-8")
+        gh.chmod(0o755)
+        for step in job["steps"]:
+            given.write_text("", encoding="utf-8")
+            env = {**{name: str(said(value, event)) if "${{" in str(value) else str(value)
+                      for name, value in step.get("env", {}).items()},
+                   "PATH": f"{work}{os.pathsep}{os.environ['PATH']}", "GITHUB_SHA": "now", "GITHUB_OUTPUT": str(given),
+                   "GITHUB_STEP_SUMMARY": os.devnull, **({} if runs is None else {"RUNS": json.dumps(list(runs))})}
+            # GitHub's shell for a step that names none; « --norc »: a ~/.bashrc, read when the input is a socket, remakes PATH.
+            played = subprocess.run(["bash", "--norc", "-e", "-c", step["run"]], env=env, stdin=subprocess.DEVNULL,
+                                    capture_output=True, text=True, timeout=30)
+            if played.returncode:
+                return f"exit {played.returncode}: {played.stderr}"
+            outputs.update((f"steps.{step.get('id')}.outputs.{name}", value) for name, value in
+                           (line.split("=", 1) for line in given.read_text(encoding="utf-8").splitlines()))
+    return {f"needs.asked.outputs.{name}": said(value, outputs) for name, value in job["outputs"].items()}
+
+
 def ran(event, files=()):
     """Each package workflow the event runs, by its own `on` or called by packages.yml: its jobs and environments."""
     found = {name: jobs(flow(name), event) for name in PACKAGES if starts(flow(name), event, files)}
     caller = flow(CALLER)
     if starts(caller, event, files) and "asked" in jobs(caller, event):
-        asked = {**event, "needs.asked.outputs.build": "true"}
+        given = decided(event)
+        asked = {**event, **(given if isinstance(given, dict) else {})}
         for name, job in caller["jobs"].items():
             if name in jobs(caller, asked) and pathlib.Path(job.get("uses", "")).name in PACKAGES:
                 called = pathlib.Path(job["uses"]).name
@@ -114,6 +163,20 @@ for name in PACKAGES:
 for event, what in ((pull("labeled", "packages"), "the label « packages »"), (NIGHT, "the night")):
     got = ran(event)
     check(f"{what} builds each system's", {name for name in got if PACKAGES[name] in got[name]} == every, got)
+# The commit « now » has runs that are no green night: a red one, one by hand, one of a branch, another workflow's.
+OTHERS = [run("now", status="failure"), run("now", event="workflow_dispatch"), run("now", branch="topic"),
+          run("now", workflow="copr.yml")]
+for what, event, runs, wanted in (
+        ("the first night, none green before", NIGHT, OTHERS, True),
+        ("main changed since the last green night", NIGHT, [*OTHERS, run("before")], True),
+        ("main back at an older green night's commit", NIGHT, [run("before"), run("now")], True),
+        ("main unchanged since the last green night", NIGHT, [*OTHERS, run("now"), run("before")], False),
+        ("the label, main's night green or not", pull("labeled", "packages"), [run("now")], True)):
+    got = decided(event, runs)
+    check(f"{what}: {'built' if wanted else 'nothing to build'}",
+          isinstance(got, dict) and ("fedora" in jobs(flow(CALLER), {**event, **got})) == wanted, got)
+got = decided(NIGHT, None)
+check("the forge does not answer: the night is red, not taken for built", got == "exit 1: the forge does not answer\n", got)
 got = ran(pull("labeled", "e2e-github"), [VERSION, "modules/install/kitokey.spec"])
 check("another label builds none", not got, got)
 caller = flow(CALLER)
