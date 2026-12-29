@@ -19,9 +19,9 @@ test("the price is said in dollars in English, in euros in French, wherever it i
   const en = text(await page("en"));
   const fr = text(await page("fr"));
   // How often, tests/price.test.mjs. The made-up meetings quote their own sums (« €18,400 »), never Kitokey's price.
-  const euros = price.amount.fr.replace(/\s/g, " ");
-  assert.ok(en.includes(price.amount.en) && !en.includes(euros));
-  assert.ok(fr.includes(euros) && !fr.includes(price.amount.en));
+  const euros = price.fr.replace(/\s/g, " ");
+  assert.ok(en.includes(price.en) && !en.includes(euros));
+  assert.ok(fr.includes(euros) && !fr.includes(price.en));
 });
 
 test("the privacy section links no policy: the footer does", async () => {

@@ -26,7 +26,7 @@ for (const lang of ["fr", "en"]) {
   test(`/${lang}/: the price is price.mjs's, once after a free trial; no Store badge before its listing; Linux free`, async () => {
     const html = await hero(lang);
     const [line, tell, linux] = landing.buy[lang];
-    assert.equal(line, lang === "fr" ? `Essai gratuit, puis ${price.amount.fr} une fois.` : `Free trial, then ${price.amount.en} once.`);
+    assert.equal(line, lang === "fr" ? `Essai gratuit, puis ${price.fr} une fois.` : `Free trial, then ${price.en} once.`);
     assert.ok(html.includes(`<p class="buy-line">${line}</p>`));
     // B7 (the audit, bonus 1): the release's form in the hero, its button's words the last call's too.
     assert.match(html, new RegExp(`<form class="notify hero-notify" method="post" action="/notify">[\\s\\S]*<button type="submit">${tell}</button>`));

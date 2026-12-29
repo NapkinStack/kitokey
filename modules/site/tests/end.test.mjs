@@ -13,7 +13,7 @@ import { price } from "../src/lib/price.mjs";
 const page = (lang) => readFile(join(dist, lang, "index.html"), "utf8").then(unwrapped);
 const section = async (lang, id) => (await page(lang)).match(new RegExp(`<section class="end[^"]*"[^>]* id="${id}"[\\s\\S]*?</section>`))?.[0] ?? "";
 const text = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-const once = { fr: `${price.amount.fr.replace(/\s/g, " ")} une fois`, en: `${price.amount.en} once` };
+const once = { fr: `${price.fr.replace(/\s/g, " ")} une fois`, en: `${price.en} once` };
 // B7.3 (#1362): the needs a folded line in the price's section, their anchor kept.
 const ids = { fr: ["prix", "besoins", "faq"], en: ["price", "needs", "faq"] };
 
