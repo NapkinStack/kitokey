@@ -37,7 +37,8 @@ keeps; the dark box is the human.*
 With several agents on one project, one of them — the **coordinator** — assigns the work, names
 who verifies each change, orders the merges and is the only one who addresses the decider. It is
 a posture, not a tool: any agent, in any client, on any forge or none, can hold it. A project
-with one agent has no coordinator; the author does all of this for its own work.
+with one agent has no coordinator; the author does all of this for its own work, and groups its
+lots by the same rules (*Group a lot*).
 
 The coordinator adds no rule: every author still holds each deliverable it works on, every change still has a
 verifier who is not its author, every merge still lands up to date (G22). The coordinator makes
@@ -111,8 +112,10 @@ pull request, or, with no forge, the file that carries the test sheet.
 start command**, for any change it coordinates, its own or not. Otherwise it asks the person to open
 it. That command:
 
-- is named in `docs/project/rules/coordination.md` and kept where only a person approves a change,
-  `approval: agent` included: under `docs/`, for one;
+- is named in `docs/project/rules/coordination.md`, on a line that says *start command*, and kept where
+  only a person approves a change, `approval: agent` included: under `docs/`, for one. Where a person
+  opens these sessions, a line says that the project has no start command. `nstack doctor` says when
+  neither is written and several agents' Apps commit here, or agents approve;
 - takes one argument, the peer's name: no prompt, no note of yours, no variable. The peer's model and
   effort are the person's choice, in the command or in the agent's own settings: a lesser one is a
   shortcut in method. The peer finds its work by itself (`verification.md`, *Your posture*);
