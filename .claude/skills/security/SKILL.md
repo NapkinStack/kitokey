@@ -29,8 +29,12 @@ description: 'The project''s security rules: authentication, authorisation, secr
 | SEC4 | **Deny by default** in authorisation: whatever is not explicitly allowed is forbidden. |
 | SEC5 | **Never design your own** cryptographic, password-hashing or authentication mechanism. The established convention, always (Prior Art Gate). |
 
-If one of these rules has to be broken, this is no longer a development task: it is a
-decision, and it goes through an ADR and human approval.
+SEC1 has no exception (kernel §5). If another of these rules has to be broken, this is no longer a
+development task: it is a decision, and it goes through an ADR and human approval.
+
+**Does the change make the module `critical`?** One that holds a key, places an order, moves money or
+touches someone's personal data is (`.nstack/handbook/05-workflow.md` §7). When its manifest says
+less, put the criticality to the decider, with what it costs, before the code (kernel §3).
 
 ---
 
@@ -90,7 +94,7 @@ This is the most frequent source of vulnerabilities, and the easiest to test.
 | Situation | Action | Verification |
 |---|---|---|
 | New dependency | Niche filter (`.nstack/handbook/06-decisions.md` §3) + declared in the manifest | Review: undeclared dependency (to automate) |
-| Reported vulnerability | Handle it by severity and real exposure, not by score alone | Automated analysis in CI |
+| Reported vulnerability | Handle it by severity and real exposure, not by score alone | The analysis the project set up; none is delivered: without one, write under `NOT VERIFIED` that none ran |
 | Unmaintained dependency | Open a *Technical debt* issue with the exit strategy | Dependency review |
 | Agent-side tool (hook, proxy, server, output filter) | A dependency: it sees everything the agent reads and runs. Chosen by the decider, never installed by an agent; a project-shared server that agent sessions load without asking — `.mcp.json` — only by a decision record, each server pinned to an exact version, no secret in the file (`.nstack/handbook/04-ai-context.md` §3) | Review, as code |
 

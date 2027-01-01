@@ -331,8 +331,10 @@ project's records (`docs/project/`, `docs/adr/`, `docs/pdr/`) and the Markdown f
 repository's root — while the
 digest of what they read is unchanged, for 7 days and 20 default-branch commits at most. The record also says,
 under *Module checks*, each module's result and its seconds (`modules`: `name`, `passed`, `seconds`, the last absent
-when the check is kept, and `e2e: "not run"` where the module's end-to-end run said it cannot run here).
-`nstack attest` shows them under the check's line when it passes, so that what a slow module costs is
+when the check is kept, and `e2e: "not run"` where the module's end-to-end run said it cannot run here);
+and under *PR scope and review budget*, in its step, the size the change was judged at (`budget`: `lines`,
+`max_lines`, `files`, `max_files`; absent when no file changed, when the check stopped before measuring, and from a record made before the field).
+`nstack attest` shows the modules under their check's line when it passes, so that what a slow module costs is
 never timed by hand; the notes keep it (`git notes --ref=nstack/checks show <commit>`). A record
 known to be unsound — two runs that shared what a run must not share, a tool found lying — is
 voided: `nstack attest --void <commit> --reason "<why>"` adds a line naming who, why and every
@@ -418,8 +420,8 @@ version pushed keeps its paths: notes are history, and rewriting them rewrites t
 FAIL line, `nstack attest` shows the last lines a module's own command wrote before it exited — a
 test runner's summary names the test that failed — and the path of the check's whole output, in
 the clone's git folder (`.git/nstack/attest/<commit>-<check>.log`, a worktree's own git folder in a
-worktree), never in the tree and never pushed. A test that fails once and passes again is named there: quarantine it by that name
-(`.nstack/playbooks/tests.md`).
+worktree), never in the tree and never pushed. A test that fails once and passes again is named there; what a first and a second flake ask is in
+`.nstack/playbooks/tests.md` §5.
 
 ### Agents and approval
 
@@ -578,6 +580,10 @@ flowchart TD
 
 **Do not apply every step mechanically to every module.** The level of validation is
 proportionate to the risk (§6).
+
+**A job whose token can write restores no cache.** On GitHub, a branch's workflows share their
+caches, and what `Module checks` runs can write there: the pull request's judge and *Plan on the
+forge* set `enable-cache: false`.
 
 **Feedback time is a quality property.** A thirty-minute CI is a CI people work around,
 launch at the end of the day, and whose results they ignore. Feedback time is a tracked

@@ -105,7 +105,8 @@ being taken over first. A delivered deliverable is not held, never goes stale, c
 closes; its recorder or the decider withdraws a record found wrong with `nstack unclaim`, and once a merge it names or every merge is seen reverted it reads as back in work; a revert that names nothing it undoes is not seen.
 The rule sees that a merge exists, never that a criterion is really met: the closure's reading is what
 catches a false record. Below the holds, `nstack plan` names what is merged and not recorded, read from commit
-titles, no approval checked. At the closure, `nstack deliver --write-states` writes each recorded deliverable as `accepted` in the cycle file,
+titles, no approval checked, and each deliverable still open past ten merges: every pull request may be within the
+budget while one deliverable takes the whole cycle. That is said, never refused; the decider splits it, or drops something else. At the closure, `nstack deliver --write-states` writes each recorded deliverable as `accepted` in the cycle file,
 for the closure's one pull request: its approval is the acceptance (`.nstack/playbooks/framing.md` §5).
 
 *Accepted* counts what the decider accepted; a `dropped` deliverable counts in nothing. From its
@@ -156,6 +157,51 @@ public repository the comment and the closing are public, on a stranger's issue 
 names it in a pull request the decider approves.
 A pull request whose description says `Closes #40` is harmless: at its merge the taken issue is
 already closed, as a duplicate of the deliverable.
+
+### The dashboard: on one page
+
+`nstack dashboard` writes one HTML file and opens it, for the person who decides: what waits for
+them, the lots and what each unlocks, the past cycles, who did what. An agent choosing its work reads
+`nstack plan` instead.
+
+```mermaid
+flowchart LR
+    P["nstack plan --json"]:::src --> S["nstack dashboard"]:::eng
+    C["Check records"]:::src --> S
+    F["GitHub"]:::opt -.-> S
+    S --> H["index.html"]:::out
+
+    classDef src fill:#1e3a5f,color:#fff
+    classDef eng fill:#14532d,color:#fff
+    classDef opt fill:#4b5563,color:#fff
+    classDef out fill:#92400e,color:#fff
+```
+
+Legend: blue, what is read; grey, read where the project is on it; green, the command; brown, what opens.
+
+- **It changes nothing** in the project or on the forge, and shows the moment it was written: run it
+  again for a newer one, or keep it open with `--live`. Opening it needs no network.
+- **What was not read is said so**, never shown as zero or free. With no forge the page is written all the
+  same, and says that pull requests were not read: a deliverable in review may then show as in progress.
+- **It holds people's names**, and titles. It goes to a new folder outside the project, whose path is
+  printed; `--out DIR` names another, where it replaces the page already there. Share it as you
+  would those names.
+
+**`nstack dashboard --live`** keeps the page up to date while agents work: it writes no file, serves
+the page to this machine and opens it, until Ctrl-C.
+
+- **It reads only while someone looks**: with every tab hidden or closed, nothing is asked. What is on
+  this machine is read every five seconds at most, the plan about once a minute (as `nstack plan`, it
+  fetches the remote), the forge about every ninety seconds. All are spaced out when reading takes
+  long, as on a large project, and the forge when it refuses.
+- **A source that stops answering is said**: the page keeps what it last knew, with the time it was
+  read. The button beside that time pauses the updates.
+- **Its address holds a random key**, new at each run: another account of this machine cannot find the
+  page without it.
+- **`--host ADDRESS` opens it to other devices**, to read it from a phone for instance: `--host 0.0.0.0`
+  serves it at every address of this machine, and the command prints the one to type. The page then
+  travels unencrypted, with no password: whoever has the whole address, or sees the traffic, reads
+  names and titles. It takes an IPv4 address, or a name. Use it on a network you trust; stop it with Ctrl-C.
 
 ## The project across its cycles
 
@@ -217,7 +263,9 @@ there, the claim says so, and `nstack plan` is where the hold is seen.
 An issue is held as a deliverable is, in a framed project or not: the forge's assignee says who
 works on it and refuses nobody, the hold does. `nstack plan` lists the issues held. Quote `'#14'`
 — `#` starts a shell comment — or write `14`. Its work merged, its holder gives it back
-(`nstack unclaim '#14'`): an issue's hold does not end with a cycle.
+(`nstack unclaim '#14'`): an issue's hold does not end with a cycle. The empty branch its claim started
+goes with it, here and on the remote, unless a push gave it work; an issue closed on the forge and never
+given back keeps its hold and that branch.
 
 Two agents one person runs are two holders: a session renews only a hold it is on, or one its
 own agent put there. Another agent's session of that person, or any session outside `nstack
@@ -248,16 +296,20 @@ without a new number: `schema`; `stage` (`framed`, `unframed`, `unreadable` or n
 they cannot be said, or null); `checks` (`passed`, and `said`, the findings' text); `cycle` (`name`,
 `progress`, or null); `cycles` (every cycle file, in order: `number`, `name`, `title` — its heading
 —, `goal`, `status`, `accepted_on`, `start`, `end`, `ended_on`, `outcome`, `lots`, `lots_problem` and `deliverables`, each
-`{id, title, module, state, acceptance, takes, after}` — the state `nstack plan` counts, `delivered` read
+`{id, title, module, state, acceptance, takes, after, delivered}` — the state `nstack plan` counts, `delivered` read
 from the records; `acceptance` one entry per criterion, in its order; null where the file says
-nothing readable, such as a criterion holding `: ` and written without quotes; `lots`, each `{id, deliverables, after,
+nothing readable, such as a criterion holding `: ` and written without quotes; `delivered`, `{at, person}`: when the delivery
+was recorded and by whom, as they declared it, each null where the record does not say it, read from the hold's branch even once the cycle is closed; null when
+the deliverable is neither `accepted` nor `delivered`, or no such record was read; `lots`, each `{id, deliverables, after,
 alone}`, `after` holding what the deliverables' own order adds and `alone` null on a lot of several; null
 where none is written, and where they do not hold together: `lots_problem` then says why, in one sentence, and is null otherwise); `project` (its
 lines); `holds` (null with no accepted cycle, here or on the default branch, else `cycle`, `remote`,
 `stale_after_days`, `unread` — why the holds were not read, or null —, `differs` — why this
 checkout's cycle is not the default branch's, which the holds follow when it has one, or null —,
 `held`, `stale`, `deliverables`, `merged` and `empty_starts` — each a line as the text says it —,
-`shallow`); `issues`. Each of `holds.deliverables` and `issues` is `{id, state, person, agents,
+`shallow`); `issues`; `empty_starts`, the same lines with or without an accepted cycle, and
+`finished_holds`, how many hold branches belong to closed cycles — both null when the remote cannot be
+read. Each of `holds.deliverables` and `issues` is `{id, state, person, agents,
 sessions, since, last_worked, said}` — `id` a string for a deliverable (`D3`), a number for an issue
 (`40`); `person` null when free —, `state` one of `free`, `held`, `stale`, `ended`, `delivered`,
 times in UTC (`2026-12-14T08:00:00Z`); one of `holds.deliverables` also has `takes`, the issue
@@ -280,7 +332,7 @@ When a deliverable's work went on other branches, the empty branch its claim sta
 commit — is the framework's own: `nstack deliver` removes it with the delivery, here and on the
 remote, unless a push since gave it work. `nstack plan` names those left — the default branch
 records the deliverable's delivery on its main line (its `Deliverable:` line, or a subject opening `D<n> —`, `D<n>:` or `D<n> <scope>:` or
-ending `(D<n>)` or a lot's `(D<n>, D<m>)`, a part letter or a marked part allowed after the id, as `nstack deliver` counts them — `.nstack/playbooks/framing.md` §4), it is no longer `ready` or `in-progress`, or it belongs to another cycle — and
+ending `(D<n>)` or a lot's `(D<n>, D<m>)`, a part letter or a marked part allowed after the id, as `nstack deliver` counts them — `.nstack/playbooks/framing.md` §4), it is no longer `ready` or `in-progress`, or it belongs to another cycle —, and those of issues given back, whether or not a cycle is in progress;
 `nstack plan --prune` removes them all, the decider's one command for what no delivery meets.
 
 The hold is a branch of the shared remote, `nstack/hold/<cycle>/D30`, whose commits are its
@@ -307,7 +359,8 @@ accountable; it proves nobody's identity.
 **A hold lasts its cycle.** Once the cycle is closed or stopped, nothing it guarded can be delivered, and
 a deliverable framed again is held afresh, on a branch of the new cycle. `nstack unclaim` says such a
 hold ended rather than refusing it. Its branch is never deleted (G20, where the forge can refuse it): it is the
-hold's record, and the cycle in its name tells a finished hold from a live one.
+hold's record, and the cycle in its name tells a finished hold from a live one. On a long project they are
+most of the remote's branches: `nstack plan` says how many, and there is nothing to clean.
 
 The charter changes only through a PDR (`.nstack/handbook/06-decisions.md` §4). A cycle is never
 extended: past its end date, delivery work stops until the decider records a decision.

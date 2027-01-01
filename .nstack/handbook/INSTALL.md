@@ -106,6 +106,17 @@ An agent passes its session — `nstack update --session <its identifier>` — a
 carries the trailer every commit of an agent carries (`AGENTS.md`, *Identity*). In an agent's run
 (`nstack agent run`), `update` without it refuses before it writes anything.
 
+**What it changes here is said by the command, and kept in its commit**: for every version crossed,
+the *In your project* and *Migration* of the framework's `CHANGELOG.md`, the oldest first, with the
+address of the whole file, engine included. Do what the *Migration* leaves to this project before
+the merge, or as it says. Later, `git log --grep 'NapkinStack v.* -> '` finds the text again, with no
+network. Where the file could not be read, the address alone is said and the update is laid all the
+same. A commit you finish by hand, after a conflict or a hook's refusal, takes the same text with the
+`--file` its Action gives.
+
+**A session already open keeps the rules it read when it opened.** Once the update is merged, each
+one stops at its next work boundary and a new one takes over (`.nstack/playbooks/pause-and-resume.md`).
+
 **When: at a cycle's boundary** — close the cycle, take the update, then accept the next one.
 Upgrading mid-cycle changes the judge while a cycle is being judged.
 
@@ -461,6 +472,10 @@ nstack doctor
 
 `nstack doctor` exits 0 when everything is read and in place, 1 when a setting is missing,
 and 2 when nothing read is missing but something could not be read.
+
+Where several agents commit here, or `approval` is `agent`, it says when
+`docs/project/rules/coordination.md` names no start command for a verifier's session, as information
+(`.nstack/playbooks/coordination.md`, *Name the verifier of each change*).
 
 `nstack doctor` is also where a project learns that a newer version of NapkinStack is
 published: one line, with its notes and the way to take it — information, never a gap. The
