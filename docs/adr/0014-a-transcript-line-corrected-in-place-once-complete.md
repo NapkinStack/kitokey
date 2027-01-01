@@ -2,9 +2,9 @@
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-- **Status**: Proposed — the framer's, on the decider's words of 2026-10-29 (« pouvoir modifier chaque
-  ligne de transcript, si un humain écoute et relit il peut corriger ce qui a été mal transcrit ») and
-  their choice the same day: « Réécrire la ligne ». Accepting it is the decider's.
+- **Status**: Accepted — by the decider's approval of #PRNUM.
+  Proposed by the framer, on the decider's words of 2026-10-29 (« pouvoir modifier chaque ligne de transcript, si un humain écoute et relit il peut corriger ce qui a été mal transcrit ») and
+  their choice the same day: « Réécrire la ligne ».
 - **Date**: 2026-10-29
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Scope**: contract `transcript/v1`, provided by `transcription`; module `shell` becomes its second writer — a boundary crossed, said here and on the contract's page —; `summary` reads it unchanged
@@ -107,6 +107,16 @@ its type checked by `nstack compat` before it is said so —, no v2.
 > summary** before **2026-12-31**.
 
 What we do if it is not: supersede with option 2.
+
+Read at 23-kitokey-1-3-0's closure, 2027-01-01: met, within the limits the table names. The cycle was closed on 2026-12-29; this was read once the
+date had passed.
+
+| Point | Read | State |
+|---|---|---|
+| Read by the minutes made again | 2026-12-29, an invented meeting with one line marked `edited`: the corrected words are in the request `kitokey-summary` sends, with 1.0.0's program and with a build of 2026-12-26. The server was a stand-in: what a model makes of them is not shown | held |
+| Read in a copy of the folder | the copied transcript is plain text and holds the corrected line; a program read it, no editor was opened by hand | held, by its format |
+| No change to the summary | `modules/summary` never names `edited` | held |
+| Corrected on the meeting's page | the shell's e2e, `transcript_corrected` (#528, #536), its summary a stand-in | held |
 
 ---
 

@@ -165,6 +165,17 @@ quotes the file has; corrected, that check passes on the two files kept. The tri
 llama.cpp's server in the package. Option 2 was read again: Ollama runs the same engine, so it would not lower the memory
 by itself, and it adds more than 1.6 GB to fetch. No new threshold is set.
 
+Read at 23-kitokey-1-3-0's closure, 2027-01-01: missed as written, as on 2026-12-25. Since then the gesture was seen to work in the .deb on both
+systems (above), and the engine's own share of the rpm is known: about 11 MB, calculated from its program packed as Fedora's
+rpm packs it (`modules/install/llm/PIN`), so most of the 25.8 MB were not the engine's. No time and no memory were measured
+with today's models, nor on Windows or macOS.
+
+**Amended, the decider, 2026-12-29**: the decision is kept without the thresholds taken on one laptop, the 9 minutes and the
+11 GB: one computer does not stand for those Kitokey is sold for ([`rules/always.md`](../project/rules/always.md), 4). What
+remains: with no Ollama installed, the default model fetched by Kitokey writes a meeting's minutes on each system, which
+Linux's packages have shown and the testers' answers say for macOS (#426) and Windows (#482); and the engine adds 25 MB or less
+to the rpm. Due: **2027-01-31**.
+
 **Measured, 2026-12-22** (D226's bench, integrated graphics, Qwen3-8B, a 37-minute invented meeting, two runs): 241 s and 214 s;
 the engine's graphics memory at its peak **11.4 GB** and 8.4 GB, so the 11 GB above were passed in one run of two. Its context,
 40,960 tokens unless told otherwise, takes about 6.0 GB of it (calculated). To be read again with a context sized to the meeting.
