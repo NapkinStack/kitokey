@@ -2,7 +2,7 @@
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-- **Status**: Accepted — by the decider's approval of #PRNUM.
+- **Status**: Accepted — by the decider's approval of #2084.
   Proposed by the framer, on the decider's words of 2026-10-26: "gérer les models de transcription de la même manière que pour les minutes", their choice "Le même choix que les
   minutes", and on criticality "Standard comme summary".
 - **Date**: 2026-10-26

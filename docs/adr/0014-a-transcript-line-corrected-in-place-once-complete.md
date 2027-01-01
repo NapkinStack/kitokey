@@ -2,7 +2,7 @@
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-- **Status**: Accepted — by the decider's approval of #PRNUM.
+- **Status**: Accepted — by the decider's approval of #2084.
   Proposed by the framer, on the decider's words of 2026-10-29 (« pouvoir modifier chaque ligne de transcript, si un humain écoute et relit il peut corriger ce qui a été mal transcrit ») and
   their choice the same day: « Réécrire la ligne ».
 - **Date**: 2026-10-29
