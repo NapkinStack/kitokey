@@ -131,7 +131,7 @@ Typed in App Store Connect, not in the package. Apple's pages were read on 2026-
 
 | Field | Value | Why, and its source |
 |---|---|---|
-| State of the submission | Version 1.3.0, build 884, sent to App Review on 2026-12-29 at 07:40 with its two purchases. Refused the same day at 17:33 by an automated message, before any review: « the com.apple.security.network.server entitlement […] does not appear to have matching functionality ». The app needs it (`modules/install/mac/Kitokey.entitlements`); the reason is now in the [notes for App Review](#notes-for-app-review), and the answer to Apple waits for the decider's agreement | Read in App Store Connect, 2027-01-01 |
+| State of the submission | Version 1.3.0, build 884, sent to App Review on 2026-12-29 at 07:40 with its two purchases. Refused the same day at 17:33 by an automated message, before any review: « the com.apple.security.network.server entitlement […] does not appear to have matching functionality ». The app needs it (`modules/install/mac/Kitokey.entitlements`); the reason is in the [notes for App Review](#notes-for-app-review) and was sent to Apple in a reply. The same build was submitted again on 2027-01-01 with its two purchases: « Waiting for Review ». Once accepted, it is released by hand | Read in App Store Connect, 2027-01-01 |
 | Listing languages | English, French | The app's two languages |
 | Category | Productivity | The app's own `LSApplicationCategoryType` (`modules/install/mac/info.py`). Typed 2026-12-29 |
 | Privacy policy | <https://kitokey.com/en/privacy/> (English), <https://kitokey.com/fr/privacy/> (French) | Required for a Mac app; the site's copy of `docs/privacy.md` (D114) |
@@ -206,10 +206,10 @@ The microphone and the Mac's sound are recorded only during a recording the user
 
 The network server entitlement (2.4.5 (i)), `com.apple.security.network.server`. Kitokey writes the minutes on the Mac
 with a helper program inside the app, `kitokey-llm` (llama.cpp's server). The app starts it when a summary is written
-on the Mac; it listens on 127.0.0.1 only, on a port macOS gives, and, apart from a plain health check,
-answers only requests that carry a key drawn at each start. The app is its only client, and nothing outside the Mac can reach it. Without this entitlement, the sandbox
-refuses the listening socket and no summary can be written on the Mac. To see it: download the summary model, record a
-short meeting and let Kitokey write its minutes.
+on the Mac; it listens on 127.0.0.1 only, on a port macOS gives, and, apart from a plain health check, answers only
+requests that carry a key drawn at each start. The app is its only client, and nothing outside the Mac can reach it.
+Without this entitlement, the sandbox refuses the listening socket and no summary can be written on the Mac. To see it:
+download the summary model, record a short meeting and let Kitokey write its minutes.
 
 From 1.3.0, Kitokey sends a short technical report by default when something goes wrong: the version used, the kind of
 computer and the error met, never anything of a meeting. It goes through our server to Bugsink, in Europe, which
