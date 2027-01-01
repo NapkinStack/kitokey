@@ -17,7 +17,9 @@
 	<key>com.apple.security.network.client</key>
 	<true/>
 	<!-- kitokey-llm, llama.cpp's server (ADR-0020), listens on 127.0.0.1 alone, on a port the system gives, for the
-	     summary written on this Mac; nothing outside the Mac reaches it. -->
+	     summary written on this Mac; the shell's player serves the opened meeting's sound to its window the same way
+	     (ADR-0008). Nothing outside the Mac reaches either. Measured on macOS 15.8.3, 2027-01-01: without this key the
+	     sandbox refuses the bind on 127.0.0.1, even with network.client. -->
 	<key>com.apple.security.network.server</key>
 	<true/>
 	<!-- What the person picks in the system's dialog: the folder a summary is exported to or kept in (D121), read

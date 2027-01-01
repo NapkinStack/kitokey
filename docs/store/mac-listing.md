@@ -209,7 +209,12 @@ with a helper program inside the app, `kitokey-llm` (llama.cpp's server). The ap
 on the Mac; it listens on 127.0.0.1 only, on a port macOS gives, and, apart from a plain health check, answers only
 requests that carry a key drawn at each start. The app is its only client, and nothing outside the Mac can reach it.
 Without this entitlement, the sandbox refuses the listening socket and no summary can be written on the Mac. To see it:
-download the summary model, record a short meeting and let Kitokey write its minutes.
+download the summary model, record a short meeting and let Kitokey write its minutes. The same entitlement serves the
+player: when a meeting is opened, its sound is read from a small server inside the app, on 127.0.0.1 only, on a port
+macOS gives, which serves only that meeting, at an address that holds a random token. To see it, with no model: record a
+few seconds, stop, open the meeting and press Play. We measured the sandbox on macOS 15: without
+com.apple.security.network.server, listening on 127.0.0.1 is refused with "Operation not permitted", even with
+com.apple.security.network.client.
 
 From 1.3.0, Kitokey sends a short technical report by default when something goes wrong: the version used, the kind of
 computer and the error met, never anything of a meeting. It goes through our server to Bugsink, in Europe, which
