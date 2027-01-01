@@ -206,8 +206,8 @@ The microphone and the Mac's sound are recorded only during a recording the user
 
 The network server entitlement (2.4.5 (i)), `com.apple.security.network.server`. Kitokey writes the minutes on the Mac
 with a helper program inside the app, `kitokey-llm` (llama.cpp's server). The app starts it when a summary is written
-on the Mac; it listens on 127.0.0.1 only, on a port macOS gives, and answers only requests that carry a key drawn at each
-start. The app is its only client, and nothing outside the Mac can reach it. Without this entitlement, the sandbox
+on the Mac; it listens on 127.0.0.1 only, on a port macOS gives, and, apart from a plain health check,
+answers only requests that carry a key drawn at each start. The app is its only client, and nothing outside the Mac can reach it. Without this entitlement, the sandbox
 refuses the listening socket and no summary can be written on the Mac. To see it: download the summary model, record a
 short meeting and let Kitokey write its minutes.
 
