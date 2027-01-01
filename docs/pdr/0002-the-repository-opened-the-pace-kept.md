@@ -132,6 +132,18 @@ brings.
 If it is not met: the cause is named first, whether the runners, the process or the openness,
 before the opening is reconsidered.
 
+Read at 23-kitokey-1-3-0's closure, 2027-01-01: missed on the pace as written, met on the macOS build. The cycle was closed on 2026-12-29; this was
+read once the date had passed.
+
+| Point | Read | State |
+|---|---|---|
+| A macOS build by the hosted runners | the app built on `macos-latest` from `main`, 2026-12-29 ([run](https://github.com/NapkinStack/kitokey/actions/runs/52418809220)) | met |
+| Today's pace | commits on `main`, one a merge: 111 in the week of the opening (2026-W43), then 150, 84, 70, 149, 172, 48, 84, 62 and 133 (W52): five weeks of nine are below it. One merge may now carry several deliverables, which the count does not show | **missed** |
+| No deliverable held back by the process | D202, D208 and D130 were put off on 2026-12-18, their pull requests waiting only their turn to merge | **missed** |
+
+The cause is the process: merges are taken one at a time. Nothing read here points to the runners or to the openness.
+**The decider, 2026-12-29**: the repository stays open, the pace is said missed, and no new date is set.
+
 ---
 
 ## Removal condition

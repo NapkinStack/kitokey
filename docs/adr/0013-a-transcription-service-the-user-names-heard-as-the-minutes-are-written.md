@@ -2,9 +2,9 @@
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-- **Status**: Proposed — the framer's, on the decider's words of 2026-10-26: "gérer les models de
-  transcription de la même manière que pour les minutes", their choice "Le même choix que les
-  minutes", and on criticality "Standard comme summary". Accepting it is the decider's.
+- **Status**: Accepted — by the decider's approval of #2084.
+  Proposed by the framer, on the decider's words of 2026-10-26: "gérer les models de transcription de la même manière que pour les minutes", their choice "Le même choix que les
+  minutes", and on criticality "Standard comme summary".
 - **Date**: 2026-10-26
 - **Amended, 2026-12-24** (D248): a service whose own pages ask for the times otherwise than `verbose_json` is asked
   as they say. The first is Mistral's: `timestamp_granularities=segment`, `segments` staying empty without it
@@ -136,6 +136,19 @@ their times — spoken by most services and by local servers alike.
 > same for both steps.
 
 What we do if it is not: the engine stays behind its setting, unused, and the cause is named.
+
+Read at 23-kitokey-1-3-0's closure, 2027-01-01: missed, no real service having transcribed a session. The cycle was closed on 2026-12-29; this was
+read once the date had passed.
+
+| Point | Read | State |
+|---|---|---|
+| The segments on their tracks and times | a session of two tracks sent through `--provider`, its segments on `local` and `remote` in order (`modules/transcription/tests/online.rs`); the service is a stand-in that answers a fixed text | held with a stand-in alone |
+| A session transcribed by a service the user named | a test sound through an online service on 2026-10-29 (D63), not a session; the trial on a real meeting, #463, closed on 2026-11-22 with no result written | **not shown** |
+| The same way as the minutes | the agreed host, the key and *Tester* serve both steps (#454, #523) | held |
+
+**The decider, 2026-12-29**: the decision is kept, and an agent makes the missing trial. The criterion is now: a meeting of two
+tracks, made for tests, is transcribed by a local server that speaks OpenAI's protocol and really hears, named with its version,
+its segments on their tracks and times. Due: **2027-01-31**.
 
 ---
 

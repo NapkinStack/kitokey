@@ -2,8 +2,8 @@
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-- **Status**: Proposed — the decider's choices of 2026-11-26, relayed by the coordinator the same day. The
-  decider's approval of the pull request that carries it accepts it, the forge recording its day.
+- **Status**: Accepted — by the decider's approval of #1282, 2026-11-26: their choices of that day, relayed by
+  the coordinator.
 - **Date**: 2026-11-26
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Modules affected**: `site` (its message, sections and call to action); `shell` (the end of the trial on macOS).
@@ -87,7 +87,19 @@ with its URL).
 
 - 2026-12-31: the site's new version is published with this promise, the price and the Store's button, every
   claim on it true of the app on main (checked by an audit like 2026-11-26's).
-- 2027-06-30: the trial's conversion read from the Store's figures, without telemetry (PDR-0003).
+- **2027-06-30**: the trial's conversion read from the Store's figures, without telemetry (PDR-0003).
+
+Read at 23-kitokey-1-3-0's closure, 2027-01-01: missed for its first date. The cycle was closed on 2026-12-29; this was read once the date had passed,
+on kitokey.com as published on 2027-01-01, in both languages.
+
+| Point | Read | State |
+|---|---|---|
+| The promise | decision 2's two sentences, in French and in English | held |
+| The price | 69 € and $69, where decision 3 says 49,99 € and $49.99; corrected on `main` (#2072), not published | **missed** |
+| The Store's button | « bientôt » and « soon » beside both stores: neither sells Kitokey to the public yet | **missed** |
+| Every claim true of the app on `main` | read against the app in #2029 (2026-12-28), before this price | not read again |
+
+The decision is kept. The first line has a new date, the button depending on the stores: **2027-01-31**.
 
 ## Removal condition
 
