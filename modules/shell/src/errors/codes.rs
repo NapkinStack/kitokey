@@ -17,10 +17,16 @@ use Whose::{Kitokey, Person, Service};
 
 /// The shell's own code, where a program named none.
 pub const FAILED: &str = "step.failed";
+/// Kitokey's own engine left before it was ready: free to take the graphics card, then started again without it (D184).
+/// The first alone says the minutes were written on the processor.
+pub const NOT_READY: &str = "engine.not_ready";
+pub const NOT_READY_ON_PROCESSOR: &str = "engine.not_ready_on_processor";
 
 pub const LIST: &[(&str, Whose)] = &[
     // A program that ended without what was asked of it, and said no code of this list.
     (FAILED, Kitokey),
+    (NOT_READY, Kitokey),
+    (NOT_READY_ON_PROCESSOR, Kitokey),
     // The window's page.
     ("page.failed", Kitokey),
     ("page.lost", Kitokey),

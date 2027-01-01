@@ -493,6 +493,24 @@ fn an_engine_that_ends_as_it_starts_is_reported_for_both_its_starts() {
     assert_eq!((report.model.as_deref(), report.place), (Some(llm::model()), None));
 }
 
+/// What the engine says itself is not kept: whether it was ready once off the graphics card is read in the codes.
+#[test]
+fn an_engine_that_leaves_before_it_is_ready_is_reported_by_which_of_its_starts_did() {
+    let serves_on_the_processor = format!("case \"$*\" in *'--device none'*) ;; *) exit 1;; esac\n{SERVES}");
+    for (script, ready, codes) in [
+        (serves_on_the_processor.as_str(), true, &["engine.not_ready"][..]),
+        ("exit 1", false, &["engine.not_ready", "engine.not_ready_on_processor"]),
+    ] {
+        let alone = Alone::new();
+        let engine = engine(&alone, script);
+        assert_eq!(engine.address(llm::model(), 4096, &Cancel::default()).is_ok(), ready);
+        let said: Vec<_> = kept().into_iter().map(|report| (report.code, report.ended, report.count)).collect();
+        let expected: Vec<_> = codes.iter().map(|code| (code.to_string(), "exit 1".to_string(), 1)).collect();
+        assert_eq!(said, expected);
+        engine.stop();
+    }
+}
+
 #[test]
 fn an_engine_killed_once_ready_is_reported_and_one_kitokey_stops_is_not() {
     let alone = Alone::new();

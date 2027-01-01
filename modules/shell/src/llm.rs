@@ -34,7 +34,10 @@ use std::{
 use crate::{
     cancel::Cancel,
     context,
-    errors::Watch,
+    errors::{
+        Watch,
+        codes::{NOT_READY, NOT_READY_ON_PROCESSOR},
+    },
     fit::{self, Fit},
     meeting,
     model::{self, Failed, Published},
@@ -661,7 +664,7 @@ fn start(
             }
             if let Ok(Some(status)) = child.try_wait() {
                 *held = None;
-                watch.ended(status);
+                watch.ended_by(status, if device.is_empty() { NOT_READY } else { NOT_READY_ON_PROCESSOR });
                 break format!("{ENDED} ({status})");
             }
         }
