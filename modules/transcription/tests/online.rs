@@ -119,6 +119,38 @@ fn fields(body: &[u8]) -> Vec<String> {
         .collect()
 }
 
+/// Asked for the segments' times alone, a server on faster-whisper starts each segment where the one before it ended, over
+/// the silence between two turns (speaches 0.8.3, seen on 2027-01-02, ADR-0013): asked for the words' times as well, it
+/// starts each where it is said. Both, as OpenAI's reference and Groq's pages name them, read 2027-01-02.
+#[test]
+fn the_words_times_are_asked_with_the_segments_so_that_a_segment_starts_where_it_is_said() {
+    let (address, asked) = serving(|body| {
+        let asked = |of: &str| body.contains(&format!("name=\"timestamp_granularities[]\"\r\n\r\n{of}\r\n"));
+        (
+            200,
+            if asked("word") && asked("segment") {
+                r#"{"text":"Vendredi.","segments":[{"start":19.96,"end":22.76,"text":" Vendredi."}],"words":[{"start":19.96,"end":22.76,"word":" Vendredi."}]}"#
+            } else {
+                r#"{"text":"Vendredi.","segments":[{"start":16.11,"end":29.49,"text":" Vendredi."}]}"#
+            },
+        )
+    });
+    let mut service = Service::new(&address, "Systran/faster-whisper-small", None).unwrap();
+    let heard = service.hear(&vec![0.25f32; RATE * 4], Some("fr"), None).unwrap();
+    assert_eq!((heard.len(), heard[0].start, heard[0].end), (1, 19.96, 22.76));
+    assert_eq!(
+        fields(&asked.recv().unwrap().1),
+        [
+            "model",
+            "response_format",
+            "timestamp_granularities[]",
+            "timestamp_granularities[]",
+            "language",
+            "file"
+        ]
+    );
+}
+
 /// As Mistral's pages say of its own service, read 2026-12-24: `segments` stays empty unless they are asked for.
 /// https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-files
 #[test]
@@ -238,7 +270,7 @@ fn a_refusal_that_repeats_the_context_or_the_key_is_said_without_its_words() {
 }
 
 #[test]
-fn only_mistral_s_own_host_is_asked_its_way_and_every_other_as_before() {
+fn only_mistral_s_own_host_is_asked_its_way_and_every_other_openai_s() {
     for address in ["https://api.mistral.ai/v1", "https://API.Mistral.ai:443/v1/"] {
         assert_eq!(
             Service::new(address, "a-model", None).unwrap().asks,
@@ -263,7 +295,15 @@ fn only_mistral_s_own_host_is_asked_its_way_and_every_other_as_before() {
     service.hear(&vec![0.25f32; RATE], Some("fr"), Some("Le budget.")).unwrap();
     assert_eq!(
         fields(&asked.recv().unwrap().1),
-        ["model", "response_format", "language", "prompt", "file"]
+        [
+            "model",
+            "response_format",
+            "timestamp_granularities[]",
+            "timestamp_granularities[]",
+            "language",
+            "prompt",
+            "file"
+        ]
     );
 }
 
