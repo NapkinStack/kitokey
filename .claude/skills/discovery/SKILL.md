@@ -29,9 +29,11 @@ playbook replaces the kernel's working loop (§2); its closing summary (§8) sti
 | Keep the document to what could change the decision | Fill a canvas, size a market, invent personas |
 | End each round with a decision | Open a new direction before the round is decided |
 
-The engine's `discover` command created `docs/project/discovery.md`: one section per stage,
-each ending with its open questions. When the decider cannot answer now, write the question
-there — most decision-changing first — and go on; never answer it in their place.
+`nstack discover <idea file>` creates `docs/project/discovery.md` — run it first if the file is not
+there: one section per stage, each ending with its open questions. When the decider cannot answer now, write the question
+there — most decision-changing first — and go on; never answer it in their place. An idea said in
+the conversation has no file yet: write it in a `.md` file, in the person's words, and run the command
+on it.
 
 ---
 
@@ -139,7 +141,7 @@ hypothesis. The decider chooses:
 | **kill** | The document stays, with its reasons — the cheapest outcome of all |
 
 Section 6 records the reasons, and for a go, why each objection does not block it. Record
-`decision` and `decided_on` in the front matter, then run the fitness functions.
+`decision` and `decided_on` in the front matter, then run `nstack fitness`.
 
 ---
 

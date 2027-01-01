@@ -36,6 +36,7 @@ nstack runs, `--help` says the same for the version this project pins.
 | [`nstack unclaim`](#nstack-unclaim) | gives a held deliverable back: its holder, the decider, or anyone once stale |
 | [`nstack deliver`](#nstack-deliver) | records a merged deliverable as delivered, criterion by criterion |
 | [`nstack board`](#nstack-board) | shows the cycles and deliverables on GitHub as milestones and issues |
+| [`nstack dashboard`](#nstack-dashboard) | writes one page a person reads: where the project stands, lots, past cycles, who did what |
 | [`nstack discover`](#nstack-discover) | starts a discovery from an idea file, for the team's agent |
 | [`nstack feedback`](#nstack-feedback) | reports a friction with nstack itself upstream: a draft, sent at once or by a person |
 | [`nstack feedback draft`](#nstack-feedback-draft) | builds a report from your sections: versions, doctor, related issues, leak check |
@@ -63,9 +64,10 @@ nstack runs, `--help` says the same for the version this project pins.
 usage: nstack [-h] [--version] command ...
 
 The NapkinStack engine: it creates or adopts a project, judges it against the
-framework's rules, and carries its plan, its holds and its agents. Use nstack
-<command> --help to learn what a command is for and when; a rule's code is
-explained in .nstack/handbook/RULES.md.
+framework's rules, and carries its plan, its holds and its agents — for a team
+or a person alone, on a forge or none. Use nstack <command> --help to learn
+what a command is for and when; a rule's code is explained in
+.nstack/handbook/RULES.md.
 
 positional arguments:
   command
@@ -99,6 +101,8 @@ positional arguments:
     unclaim       gives a held deliverable back: its holder, the decider, or anyone once stale
     deliver       records a merged deliverable as delivered, criterion by criterion
     board         shows the cycles and deliverables on GitHub as milestones and issues
+    dashboard     writes one page a person reads: where the project stands, lots, past cycles, who
+                  did what
     discover      starts a discovery from an idea file, for the team's agent
     feedback      reports a friction with nstack itself upstream: a draft, sent at once or by a
                   person
@@ -755,9 +759,10 @@ Then, usually: nstack check <module>, nstack test <module>
 ```text
 usage: nstack unclaim [-h] [--root ROOT] [--session SESSION] [--person PERSON] deliverable
 
-Gives a held deliverable back: by its holder, the decider, or anyone once the
-hold is stale; a closed cycle's hold has already ended. Use it when you stop
-working on it without delivering it.
+Gives a held deliverable or issue back: by its holder, the decider, or anyone
+once the hold is stale; a closed cycle's hold has already ended. Use it when
+you stop working on a deliverable without delivering it, and once an issue's
+work is merged: an issue's empty start branch goes with it.
 
 positional arguments:
   deliverable        the deliverable's identifier, D<n>, or '#<n>', an issue
@@ -773,6 +778,8 @@ options:
 Examples:
   # give D12 back
   nstack unclaim D12 --session s-42
+  # issue 14's work is merged
+  nstack unclaim '#14' --session s-42
 ```
 
 ## `nstack deliver`
@@ -836,6 +843,39 @@ options:
 Examples:
   # preview, changing nothing
   nstack board --dry-run
+```
+
+## `nstack dashboard`
+
+```text
+usage: nstack dashboard [-h] [--root ROOT] [--out DIR] [--no-open] [--live] [--host ADDRESS]
+
+Writes one HTML page that says where the project stands — what waits for a
+person, the lots, the past cycles, who did what — and opens it; it changes
+nothing in the project. Use it when the person who decides wants to see the
+project without asking an agent. Not for choosing the next work (use nstack
+plan). The page holds people's names.
+
+options:
+  -h, --help      show this help message and exit
+  --root ROOT     project root (default: the nearest folder holding .copier-answers.yml, this one
+                  or above; else the current folder)
+  --out DIR       the folder index.html is written to, replacing one there (default: a new folder
+                  outside the project, since the page holds people's names)
+  --no-open       print where the page is, without opening a browser
+  --live          write no file: serve the page to this machine, kept up to date while it is
+                  looked at, until Ctrl-C
+  --host ADDRESS  with --live, the IPv4 address of this machine to serve at, to read the page from
+                  another device; 0.0.0.0 for every one (default: 127.0.0.1, this machine alone).
+                  It travels unencrypted, and whoever has the printed address reads it
+
+Examples:
+  # write the page and open it
+  nstack dashboard
+  # write it to a folder, for a script or an agent
+  nstack dashboard --out ../dashboard --no-open
+  # keep it open and up to date while agents work, until Ctrl-C
+  nstack dashboard --live
 ```
 
 ## `nstack discover`
@@ -1173,8 +1213,8 @@ usage: nstack init [-h] [--project-name PROJECT_NAME]
 
 Creates a new project from the skeleton: files, git repository, initial commit,
 and the next steps for its forge; each answer given as an option or asked. Use
-it to start from nothing. Not for a project that already exists (use nstack
-adopt start).
+it to start from nothing, as a team or a person alone, on a forge or none. Not
+for a project that already exists (use nstack adopt start).
 
 positional arguments:
   destination           project folder, missing or empty
@@ -1192,8 +1232,9 @@ options:
                         (asked when absent)
   --owner-team OWNER_TEAM
                         owner of the foundation: organisation/team, or a user when the project has
-                        no organisation — on GitHub, never an organisation's name alone (asked
-                        when absent)
+                        no organisation — on GitHub, never an organisation's name alone; with no
+                        forge, a name for the person, in letters, digits and hyphens (asked when
+                        absent)
   --agents AGENTS       the agent tools the team uses, comma-separated — claude-code, codex,
                         gemini-cli, aider… (asked when absent; empty if not decided yet)
   --source SOURCE       template: URL or path (default: the NapkinStack repository)
@@ -1202,10 +1243,10 @@ options:
 Examples:
   # a GitHub project
   nstack init shop --project-name Shop --github-repo acme/shop --owner-team acme/core
-  # no forge yet
-  nstack init shop --forge none
+  # a person alone, no forge
+  nstack init shop --project-name Shop --forge none --owner-team alice
 
-Then, usually: nstack doctor
+Then, usually: nstack doctor, then nstack discover for an idea not framed yet
 ```
 
 ## `nstack adopt`
@@ -1370,8 +1411,8 @@ usage: nstack update [-h] [--root ROOT] [--ref REF] [--session SESSION]
                      [--github-repo GITHUB_REPO] [--repository REPOSITORY]
 
 Lays a NapkinStack version on a branch to review, or with --forge moves the
-project to another forge at its own version; ends with what this workstation
-installs before the push, and what the others and the forge do once it is
+project to another forge at its own version; says what the versions crossed
+change in the project, and what is left to do before the push and once it is
 merged. Use it when a newer version is published or the forge changes.
 
 options:

@@ -35,9 +35,18 @@ Sign the sheet with your session's identifier —
 change's authors and refuses a match; each person named must have signed the sheet, or reviewed or
 commented on the pull request, under their own account.
 
+**No sheet is owed** — a `prototype`, or a `standard` module no user sees: you are the reviewer.
+Write the scenarios yourself from the need, run them, and only then read the diff, its oracle and its
+checks. Report as step 7 says; there is no sheet to sign. An agent that
+approves names its session and what it is expert in (`.nstack/handbook/07-governance.md`, *Agents and
+approval*, which also says when an approval counts).
+
 ### Where you sign
 
-**In a comment of your own** — or a review's body — never in the description, which the author
+**Off GitHub, in the description** — with no forge, in the file that carries the sheet: that sheet is the one judged there (`05-workflow.md` §7). The rest
+of this section is GitHub's.
+
+**On GitHub, in a comment of your own** — or a review's body — never in the description, which the author
 edits too: nothing serialises the two writes, and an edit made from an older copy erases the
 other's. Copy the author's sheet from the description into a new comment, under a
 `## Test sheet` heading (it may go on: `## Test sheet — D12, at 82571cc`; one table under it, a lot's rows
@@ -77,15 +86,17 @@ You verify on someone's machine, beside work that goes on. Leave it as you found
   never touched.
 - **What you start, you stop, by its process number** — never by a name or a pattern, which
   also matches what is not yours. When you leave, nothing of yours is left running.
-- **The description is yours to read, never to write**: the author edits it; what you sign goes in
-  a comment of your own (above).
+- **On GitHub, the description is yours to read, never to write**: the author edits it; what you
+  sign goes in a comment of your own (above). Elsewhere, write there only what the
+  procedure below has you record: your `Verifier:` line, each row's result, evidence, commit and
+  confirmation, and your remarks.
 
 ---
 
 ## The procedure
 
 1. **Read the need** — the deliverable, its acceptance criteria, the author's test sheet in
-   the pull request's description. Nothing else yet.
+   the pull request's description, or, with no forge, in the file that carries it. Nothing else yet.
 2. **Start the change** — the module's `run` verb, or the environment named in
    `.nstack/tooling-profile.md`. A module with no `run` verb — a library, a contract — has
    nothing to start: its scenarios run through its tests, and you say so in your report.
