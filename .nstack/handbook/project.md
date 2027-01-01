@@ -70,6 +70,7 @@ person*. A row closes when its deliverables are accepted, deferred or dropped. A
 the row names nothing but ids and its gesture cites what the record cites; a row saying more (`D66, trial`) waits for
 the person: a delivery proves a merge, never a person's answer. *Nothing needs you* is said only when certain; a
 cycle with no such section, or checks that fail, gives `Needs you: cannot say`. It reads the repository: a pull request waiting for a human approver is not in it yet.
+When this clone holds a resume note, the next line says so, with its date (`.nstack/playbooks/pause-and-resume.md`).
 A decision whose criterion is due stays a warning below: an agent reads it, and only a missed one comes to a person.
 
 Read, never kept: `nstack plan` computes the progress from the accepted cycle's front matter and says it in
@@ -89,6 +90,9 @@ nstack deliver D30 --held '1=#412' --held '2=#415' --session alice-d30   # crite
 nstack deliver D30 --held '1=#412' --held '1=#413' --held '2=#415' --session alice-d30   # a criterion held by two: each kept
 nstack deliver D30 --merged 9c66ca9e --held '#412' --session alice-d30   # a merge whose message names D30 in no way deliver reads
 ```
+
+Once recorded, its last line says the work boundary and the playbook that says when to restart (`.nstack/playbooks/pause-and-resume.md`), then
+`nstack plan`; while the deliverable's lot is not whole, it names what is left to record or to deliver instead.
 
 A merge counts when its message names the deliverable as `deliver` reads it: its subject opening `D<n> —`, `D<n>:`, `D<n> (1/2) —`
 or `D<n> export:`, ending `(D<n>)`, or a `Deliverable: D<n>` line in its body. A squash keeps the pull request's title, not always
@@ -161,14 +165,16 @@ already closed, as a duplicate of the deliverable.
 ### The dashboard: on one page
 
 `nstack dashboard` writes one HTML file and opens it, for the person who decides: what waits for
-them, the lots and what each unlocks, the past cycles, who did what. An agent choosing its work reads
+them, the lots and what each unlocks, the past cycles, who did what, the decisions. An agent choosing its work reads
 `nstack plan` instead.
 
 ```mermaid
 flowchart LR
     P["nstack plan --json"]:::src --> S["nstack dashboard"]:::eng
     C["Check records"]:::src --> S
+    D["docs/adr, docs/pdr"]:::src --> S
     F["GitHub"]:::opt -.-> S
+    T["Claude Code's files"]:::opt -.-> S
     S --> H["index.html"]:::out
 
     classDef src fill:#1e3a5f,color:#fff
@@ -177,15 +183,40 @@ flowchart LR
     classDef out fill:#92400e,color:#fff
 ```
 
-Legend: blue, what is read; grey, read where the project is on it; green, the command; brown, what opens.
+Legend: blue, what is read; grey, read when it is there; green, the command; brown, what opens.
 
 - **It changes nothing** in the project or on the forge, and shows the moment it was written: run it
   again for a newer one, or keep it open with `--live`. Opening it needs no network.
 - **What was not read is said so**, never shown as zero or free. With no forge the page is written all the
   same, and says that pull requests were not read: a deliverable in review may then show as in progress.
+- **Work that may have been done twice has a text for your agent.** Under *History*, three rules look
+  for it: checks run again and a deliverable in many pull requests, in the open cycle or else the last
+  one that ended; changes over the review budget, in the twenty pull requests checked last by then. Each
+  one that found something has a *Copy for my agent* button: the text holds what was found, the links,
+  the rule and one question, was it waste or justified. A rule can be wrong, so the text asks the agent
+  to check and answer, and to change nothing before you do. The button says *Copied* for two seconds;
+  where the browser gives no clipboard, the text is selected for you to copy.
+- **It moves a little, and never to be waited for**: a lot's letter goes from its card to the panel it
+  opens, a tab builds its drawing the first time it is seen. The page is already whole and takes every
+  click meanwhile. When you use the keyboard, only the side panel slides; nothing moves when your system
+  asks for less motion.
+- **The project's decisions have a tab**, read from `docs/adr` and `docs/pdr` at its root: which are in
+  force, replaced, abandoned or still proposed, and which check date has passed. A check date is the one
+  rule C10 reads, written in bold in the success criterion; it counts as read once a line *Read at …'s
+  closure, <date>: met* answers it, as at a closure. The page calls a date passed from the next day on,
+  where C10 waits for a closure. A criterion that names a cycle instead says which one, not whether that
+  closure has passed: `nstack plan` does. A record with neither says *No check date read*. *Worth a look*
+  lists the dates passed with no reading found, the criteria read as missed or superseded, and the
+  decisions still marked as proposed: it is what the files say, and a file may be behind. To change what the page says, change the record.
 - **It holds people's names**, and titles. It goes to a new folder outside the project, whose path is
   printed; `--out DIR` names another, where it replaces the page already there. Share it as you
   would those names.
+- **It shows the tokens used, model by model, when Claude Code's files are on this machine**, at the end of
+  *Who did what*; when none is found, it says nothing of them. They are those of the sessions named by the
+  commits (`Agent-Session`) of the open cycle and by its holds in progress, or by the commits of the last
+  cycle that ended. Only a session named by its Claude Code identifier can be found, and the page says how
+  many were. Each is counted whole, whatever else it did. They are looked for in `~/.claude`, or in the
+  folder `CLAUDE_CONFIG_DIR` names; of a session, the page takes the models and the counts, never its words.
 
 **`nstack dashboard --live`** keeps the page up to date while agents work: it writes no file, serves
 the page to this machine and opens it, until Ctrl-C.
@@ -201,7 +232,7 @@ the page to this machine and opens it, until Ctrl-C.
 - **`--host ADDRESS` opens it to other devices**, to read it from a phone for instance: `--host 0.0.0.0`
   serves it at every address of this machine, and the command prints the one to type. The page then
   travels unencrypted, with no password: whoever has the whole address, or sees the traffic, reads
-  names and titles. It takes an IPv4 address, or a name. Use it on a network you trust; stop it with Ctrl-C.
+  names, titles and the tokens shown. It takes an IPv4 address, or a name. Use it on a network you trust; stop it with Ctrl-C.
 
 ## The project across its cycles
 
