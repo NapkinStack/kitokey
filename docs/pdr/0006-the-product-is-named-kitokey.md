@@ -141,6 +141,16 @@ the same way, before anything is published under Kitokey.
 
 <!-- Read at each cycle's closure that names it, or that reaches a date of this criterion. -->
 
+Read at 23-kitokey-1-3-0's closure, 2027-01-01: met for its first date. The cycle was closed on 2026-12-29; this was read once the date had passed.
+
+| Point | Read | State |
+|---|---|---|
+| The trademark search | done, on the decider's word of 2026-11-04; what it found is not kept in this repository | held on that word alone |
+| kitokey.com held | registered on 2026-11-07, until 2027-11-07 ([RDAP](https://rdap.verisign.com/com/v1/domain/kitokey.com), read 2027-01-01) | held |
+| The Store's name | Kitokey is certified under its name in the Microsoft Store, for a private audience ([listing](../store/listing.md)) | held |
+
+Due next, unchanged: **2027-06-30**, for an opposition and for the way the name is said.
+
 ---
 
 ## Removal condition
