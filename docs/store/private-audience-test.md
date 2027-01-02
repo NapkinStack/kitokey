@@ -44,6 +44,8 @@ trial is theirs too. Step 1 asks them to take the trial, and to stop if the Stor
 
 **Il vous faut** :
 - un PC sous Windows 11 ou Windows 10 (version 2004 ou plus récente), en x64 ;
+- Windows réglé sur un pays où Kitokey est proposé, la France par exemple : **Paramètres**, **Heure et langue**,
+  **Langue et région**, **Pays ou région** ;
 - le compte Microsoft *personnel* dont vous avez donné l'adresse : un compte professionnel ou scolaire ne peut pas
   installer Kitokey ainsi ; et un compte GitHub pour répondre ;
 - un vrai appel d'au moins cinq minutes avec au moins une autre personne (Teams, Meet, Zoom…, dans son
@@ -55,7 +57,8 @@ qui vous a surpris.
 1. **Installer depuis le Store.** Ouvrez le lien qu'on vous a envoyé, connecté avec ce compte personnel. Avec ce
    compte, une recherche dans l'application Microsoft Store trouve aussi Kitokey ; une recherche sur le web, non. Prenez
    l'essai gratuit. Si le Store ne propose que l'achat, n'achetez pas et
-   écrivez-le. Attendu : aucun avertissement de Windows.
+   écrivez-le. Si le bouton **Obtenir** est grisé, le pays réglé dans Windows n'est pas de ceux où Kitokey est proposé :
+   changez-le comme dit plus haut, fermez le Store et rouvrez le lien. Attendu : aucun avertissement de Windows.
 2. **Le premier démarrage.** Lancez Kitokey depuis le menu Démarrer. Attendu : « Vos réunions restent sur cet
    ordinateur. », et rien n'est téléchargé avant votre clic sur le bouton qui commence par **Télécharger** et dit une
    taille. Cliquez dessus, puis continuez.

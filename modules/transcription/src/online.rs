@@ -173,8 +173,8 @@ pub fn unreadable(host: &str) -> Refused {
 /// What a service's own pages say of asking it for a span.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Asks {
-    /// The form's field that has the segments come with their times.
-    pub times: (&'static str, &'static str),
+    /// The form's fields that have the segments come with their times.
+    pub times: &'static [(&'static str, &'static str)],
     /// The field that takes the meeting's context.
     pub context: &'static str,
 }
@@ -186,11 +186,17 @@ pub fn asks(host: &str) -> Asks {
         // https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-files, read 2026-12-24: `segments` stays empty
         // without this field. The context, one entry of free text: …/speech-to-text/bias-context-and-vocabulary.
         "api.mistral.ai" => Asks {
-            times: ("timestamp_granularities", "segment"),
+            times: &[("timestamp_granularities", "segment")],
             context: "context_bias",
         },
         _ => Asks {
-            times: ("response_format", "verbose_json"),
+            // The words' times too: without them, servers on faster-whisper start a segment where the one before it ended,
+            // over the silence between two turns (ADR-0013, read on 2027-01-02).
+            times: &[
+                ("response_format", "verbose_json"),
+                ("timestamp_granularities[]", "segment"),
+                ("timestamp_granularities[]", "word"),
+            ],
             context: "prompt",
         },
     }
@@ -235,7 +241,8 @@ impl Service {
             code: None,
             why: format!("the span could not be made ({error})"),
         })?;
-        let mut fields = vec![("model", self.model.as_str()), self.asks.times];
+        let mut fields = vec![("model", self.model.as_str())];
+        fields.extend(self.asks.times);
         fields.extend(language.map(|language| ("language", language)));
         fields.extend(context.map(|context| (self.asks.context, context)));
         let (form, body) = form(&fields, "span.wav", "audio/wav", &audio);

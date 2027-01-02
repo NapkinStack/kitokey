@@ -150,6 +150,21 @@ read once the date had passed.
 tracks, made for tests, is transcribed by a local server that speaks OpenAI's protocol and really hears, named with its version,
 its segments on their tracks and times. Due: **2027-01-31**.
 
+**Read again on 2027-01-02, by an agent: held, once a defect of ours the trial found was corrected.** The meeting is the
+bundled example, made for tests (`modules/shell/ui/example/`, French and English, two tracks each); the server is speaches
+0.8.3 on the processor, its model `Systran/faster-whisper-small`. A segment is on its time when at least half of it covers
+the voice of its own track.
+
+| The program | On their tracks | Segments off their time | Turns in the order of the meeting |
+|---|---|---|---|
+| Kitokey 1.3.1, as published for Fedora | all | **10 of 21** | English yes, French no |
+| The same step with the correction | all | 0 of 21 | both |
+
+The cause: asked for the segments' times alone, this server starts a segment where the one before it ended, over the silence
+between two turns. Kitokey now asks for the words' times as well (`timestamp_granularities[]`, `segment` and `word`), which
+OpenAI's reference and Groq's page both name (read 2027-01-02). OpenAI's says that the words' times take longer to answer.
+Not tried: OpenAI's, Groq's and OpenRouter's own services, and a server that would refuse the field.
+
 ---
 
 ## Consequences
