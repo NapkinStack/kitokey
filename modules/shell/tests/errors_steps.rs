@@ -108,6 +108,29 @@ fn what_the_person_ends_or_a_program_reports_makes_none() {
     assert_eq!(said(), []);
 }
 
+/// One code is told from many places: the report says which, a file of the code and its line, as the relay takes it.
+#[test]
+fn a_command_that_fails_is_reported_with_where_it_was_told() {
+    let _alone = alone();
+    steps::command(Failure::Unexpected, MARK);
+    let here = line!() - 1;
+    steps::command(Failure::Unexpected, MARK);
+    let places: Vec<_> = kept().into_iter().filter_map(|report| report.place).collect();
+    assert_eq!(places, [here, here + 2].map(|line| format!("tests/errors_steps.rs:{line}")));
+    said();
+}
+
+/// The computer in one line, for the log: what a report says of it, and nothing that says whose it is.
+#[test]
+fn the_computer_is_said_as_a_report_says_it() {
+    let said = reports::computer();
+    assert!(
+        said.starts_with(&format!("Kitokey {}, {} ", kitokey_shell::VERSION, std::env::consts::OS)),
+        "{said}"
+    );
+    assert!(said.ends_with(" GB") && !said.contains(['/', '\\', '\n']), "{said}");
+}
+
 #[test]
 fn a_fetch_that_fails_is_reported_with_the_model_of_the_list() {
     let _alone = alone();

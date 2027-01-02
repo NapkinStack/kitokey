@@ -16,12 +16,13 @@
 //! an engine an earlier Kitokey left — the same pid running the same program — is stopped before
 //! another is started (macOS has no equivalent of the first two).
 
+mod said;
+
 use std::{
     ffi::OsString,
     fs,
-    io::{BufRead, BufReader},
     path::{Path, PathBuf},
-    process::{Child, ChildStderr, Stdio},
+    process::{Child, Stdio},
     sync::{
         Arc, Mutex, MutexGuard,
         atomic::{AtomicU32, Ordering},
@@ -44,6 +45,9 @@ use crate::{
     registry, speakers,
     store::{self, Store},
 };
+
+pub use said::{PROCESSOR, Why, place_said, why_said};
+use said::{SAYS_WHERE, listening};
 
 /// Who writes, until the engine is asked its address: this computer's, so that no agreement is
 /// asked (`providers::local`), and resolved by `Engine::address` just before the making starts.
@@ -500,8 +504,13 @@ fn give(running: &mut Option<Running>, waiting: &mut Waiting, launch: &Launch, l
     while let Some(model) = waiting.first().map(|(needs, _)| needs.model.clone()) {
         let alike = waiting.iter().filter(|(needs, _)| needs.model == model);
         let context = alike.map(|(needs, _)| needs.context).max().unwrap_or_default();
-        if running.as_mut().is_some_and(|engine| !matches!(engine.child.try_wait(), Ok(None))) {
-            tracing::warn!("shell.llm_ended");
+        if let Some(ended) = running
+            .as_mut()
+            .map(|engine| engine.child.try_wait())
+            .filter(|end| !matches!(end, Ok(None)))
+        {
+            let status = ended.ok().flatten().map(|status| status.to_string());
+            tracing::warn!(status, "shell.llm_ended");
             stop(running, launch);
         }
         if let Some(engine) = running.as_ref().filter(|engine| engine.model != model || engine.context < context) {
@@ -644,12 +653,18 @@ fn start(
     *last_pid = Some(child.id());
     LAST.store(child.id(), Ordering::Relaxed);
     *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((child.id(), since));
-    let (said, place) = listening(child.stderr.take());
+    let (said, place, why) = listening(child.stderr.take());
     #[cfg(windows)]
     let job = job::bind(&child);
     let program = running_program(child.id()).unwrap_or_else(|| fs::canonicalize(&launch.program).unwrap_or(launch.program.clone()));
     let _ = fs::write(&launch.pid_file, format!("{}\n{}\n", child.id(), program.display()));
-    tracing::info!(pid = child.id(), "shell.llm_started");
+    tracing::info!(
+        pid = child.id(),
+        model,
+        context,
+        processor = !device.is_empty(),
+        "shell.llm_started"
+    );
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(1)))
         .tls_config(crate::tls::config())
@@ -684,6 +699,7 @@ fn start(
                 pid = child.id(),
                 port,
                 ran_on = ran_on.as_deref().unwrap_or_default(),
+                seconds = since.elapsed().as_secs(),
                 "shell.llm_ready"
             );
             return Ok(Running {
@@ -706,63 +722,16 @@ fn start(
     let _ = child.kill();
     let _ = child.wait();
     let _ = fs::remove_file(&launch.pid_file);
+    if refused != STOPPED {
+        // What it wrote last is read first: the reader ends with the pipe, a second at most.
+        let read = Instant::now();
+        while read.elapsed() < Duration::from_secs(1)
+            && !matches!(said.recv_timeout(Duration::from_secs(1)), Err(RecvTimeoutError::Disconnected))
+        {}
+        let why = *why.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        tracing::warn!(pid = child.id(), why = why.map(Why::word), detail = %refused, seconds = since.elapsed().as_secs(), "shell.llm_not_ready");
+    }
     Err(refused)
-}
-
-/// What llama.cpp's server writes once it listens (b12774, `server.cpp`, `server_on_listening`).
-const LISTENING: &str = "listening on http://127.0.0.1:";
-
-/// What makes llama.cpp say where it runs: its library's « info » lines, `KV_BUFFER`'s among them, are written from level
-/// 4 on, and its default is 3 (b12774, `common/log.cpp`, `common_log_get_verbosity`; #1797). What it writes is read here,
-/// never kept.
-const SAYS_WHERE: [&str; 2] = ["-lv", "4"];
-
-/// What llama.cpp writes for each memory its layers work in, once its model is loaded (b12774, `llama_kv_cache`):
-/// « Vulkan0 KV buffer size = … MiB », « CPU KV buffer size = … MiB ». Its « using device … » is no witness: it is
-/// written for a graphics device given no layer too, as its count of layers « offloaded » is with no device taken.
-const KV_BUFFER: &str = " KV buffer size =";
-
-/// Where an engine ran whose layers were on no graphics device: the transcript's own word (`transcript/v1`, D185),
-/// as `kitokey-transcription` says it too (D203).
-pub const PROCESSOR: &str = "processor";
-
-/// Where the engine runs once it has said `line`, `place` being what it said before: the first graphics device a layer
-/// works on; the processor when they all work there; else as before — silence says no place (#1797).
-pub fn place_said(place: Option<String>, line: &str) -> Option<String> {
-    let named = line.find(KV_BUFFER).and_then(|at| line[..at].split_whitespace().last());
-    match (named, place.as_deref()) {
-        (Some("CPU"), None) => Some(PROCESSOR.into()),
-        (Some(device), None | Some(PROCESSOR)) if device != "CPU" => Some(device.into()),
-        _ => place,
-    }
-}
-
-/// The port the engine says it listens on, and where it says it runs, read from what
-/// it writes; the rest is read to its end all the same, so that the engine never waits on a full pipe.
-fn listening(said: Option<ChildStderr>) -> (Receiver<u16>, Arc<Mutex<Option<String>>>) {
-    let (port, read) = mpsc::channel();
-    let place: Arc<Mutex<Option<String>>> = Arc::default();
-    let told = place.clone();
-    if let Some(said) = said {
-        let _ = thread::Builder::new().name("kitokey-llm-said".into()).spawn(move || {
-            let (mut said, mut line) = (BufReader::new(said), Vec::new());
-            while said.read_until(b'\n', &mut line).is_ok_and(|read| read > 0) {
-                let text = String::from_utf8_lossy(&line);
-                {
-                    let mut place = told.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-                    *place = place_said(place.take(), &text);
-                }
-                if let Some(at) = text.find(LISTENING) {
-                    let digits: String = text[at + LISTENING.len()..].chars().take_while(char::is_ascii_digit).collect();
-                    if let Ok(number) = digits.parse() {
-                        let _ = port.send(number);
-                    }
-                }
-                line.clear();
-            }
-        });
-    }
-    (read, place)
 }
 
 /// An engine an earlier Kitokey left, named by its pid file, stopped — only when that pid still

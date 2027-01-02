@@ -427,6 +427,10 @@ evidence:
     - pattern: '"message":"shell\.transcript_failed"'
       level: error
       scenario: F
+    # The settings name a model that is not there: no transcript is begun (F, and the window's meetings told once).
+    - pattern: '"message":"shell\.transcript_without_model"'
+      level: warning
+      scenario: F
     # The window's Z tests a model that gives no segment times: refused, as the step says it (D43, D63).
     - pattern: '^(?=.*"message":"shell\.service_test_failed")(?=.*"program":"kitokey-transcription")'
       level: warning
@@ -463,6 +467,10 @@ evidence:
     # other refusal of the engine is not provoked.
     - pattern: '^(?=.*"message":"shell\.llm_refused")(?=.*"detail":"kitokey-llm could not be started )'
       level: warning
+      scenario: DQ
+    # The same scenario: the minutes it was to write are not begun, for that reason alone.
+    - pattern: '^(?=.*"message":"shell\.minutes_not_started")(?=.*"detail":"kitokey-llm could not be started )'
+      level: error
       scenario: DQ
     # The same scenario: the program missing is an error of Kitokey's, reported (D261); no other is provoked.
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"kitokey-llm")(?=.*"code":"not_started\.missing")'
@@ -519,16 +527,17 @@ evidence:
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"kitokey-transcription")(?=.*"code":"not_started\.refused")'
       level: warning
       scenario: BN
+    # Each with the place in `src/app` the command told it from, never the function every command goes through.
     # Asked past the page, refused and reported: a confidential meeting's date not confirmed again (CM), an address of
     # the page's own (DA); a context over its 400 characters (BB).
-    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"opening\.refused")'
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"opening\.refused".*"place":"src/app/)'
       level: warning
       scenario: CM
-    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"meeting\.unwritable")'
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"meeting\.unwritable".*"place":"src/app/)'
       level: warning
       scenario: BB
     # The window's EK: a confidential meeting, a service not agreed to, sent past the page: refused, reported (D268).
-    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"command\.unexpected")'
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"command\.unexpected".*"place":"src/app/)'
       level: warning
       scenario: EK
     # The window's ER: an error of the page's thrown, promises refused, its process held, then lost (D268).

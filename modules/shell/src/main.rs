@@ -327,6 +327,7 @@ impl Shell {
 
     /// What a command that failed tells the page, the raw text going to the log too: a detail holds
     /// nothing of a meeting, no key and no path (`tests/log.rs`).
+    #[track_caller]
     fn told(&self, failure: Failure, detail: impl std::fmt::Display) -> Told {
         let detail = log::command_failed(&failure, &detail.to_string(), settings::file().as_deref());
         errors::steps::command(failure, &detail);
@@ -391,6 +392,7 @@ fn main() {
     // What the shell does is logged — never what was said — in the user's state folder (ADR-0007).
     let _run = log::start("shell");
     tracing::info!("shell.started");
+    tracing::info!(computer = errors::reports::computer(), "shell.setup");
     #[cfg(target_os = "linux")]
     errors::fault::nothing_kept();
     // From here on, an error of Kitokey's own is seen, before its window too (D261).
@@ -755,11 +757,16 @@ fn main() {
                 tracing::warn!(%detail, "shell.settings_unread");
                 tell(app.handle(), &words::trouble(&Trouble::Settings(why.refused), language));
             }
+            ends_on_sigterm(app.handle());
+            // The keyring a provider's key is kept in: refused, a key cannot be kept, and the
+            // settings page says so when one is given. Opened before the threads below, which read a key:
+            // read first, it would be logged as refused.
+            let keyring = keys::open_system_keyring().err();
+            *app.state::<Shell>().keyring.lock().unwrap() = keyring;
             // A recording a Kitokey ended before this one left running: shown, and stopped from here (#773).
             found(app.handle());
             shortcut(app.handle());
             offers(app.handle());
-            ends_on_sigterm(app.handle());
             first_resumed(app.handle());
             voices_caught_up(app.handle());
             names_taken_up(app.handle());
@@ -773,10 +780,6 @@ fn main() {
                     std::thread::sleep(Duration::from_secs(3600));
                 }
             });
-            // The keyring a provider's key is kept in: refused, a key cannot be kept, and the
-            // settings page says so when one is given.
-            let keyring = keys::open_system_keyring().err();
-            *app.state::<Shell>().keyring.lock().unwrap() = keyring;
             if welcome {
                 show_welcome(app.handle());
             } else if std::env::args().skip(1).any(|arg| arg == "--window") {
