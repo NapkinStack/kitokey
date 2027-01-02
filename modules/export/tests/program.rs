@@ -758,6 +758,31 @@ fn logged(logs: &Path) -> (Vec<Value>, String) {
     (lines, text)
 }
 
+/// A meeting that cannot be read is logged with the file and the reason, and none of its text.
+#[test]
+fn a_meeting_that_cannot_be_read_is_logged_with_its_file_and_why() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = meeting(dir.path());
+    fs::write(folder.join("session.json"), "Hirondelle").unwrap();
+    let logs = tempfile::tempdir().unwrap();
+    let ran = run_logged(
+        &[folder.to_str().unwrap(), "--format", "md", "--lang", "fr"],
+        &words(&dir.path().join("m.md")).to_string(),
+        Some("making-42"),
+        logs.path(),
+    );
+    assert!(!ran.success);
+    let (lines, text) = logged(logs.path());
+    let last = lines.last().expect("the failure is logged");
+    assert_eq!(last["code"], "meeting.unreadable", "{text}");
+    let why = last["detail"].as_str().unwrap_or_default();
+    assert!(why.contains("session.json") && why.contains("line 1"), "{text}");
+    assert!(
+        !text.contains("Hirondelle") && !text.contains(&*dir.path().to_string_lossy()),
+        "{text}"
+    );
+}
+
 /// D213 (#1176): `exporting/v1`'s promise — its logs follow ADR-0007 under `KITOKEY_TRACE` when it is
 /// given —: a line under the making's id says the format and the outcome, a failure its code; no word of
 /// the meeting, no path beyond its folder's name; without `KITOKEY_TRACE`, nothing is logged.
@@ -789,6 +814,8 @@ fn an_export_logs_its_format_and_outcome_under_the_makings_id_and_nothing_of_the
             Some(code) => {
                 assert_eq!(last["message"], "export.failed", "{format}: {text}");
                 assert_eq!(last["code"], code, "{format}: {text}");
+                let why = last["detail"].as_str().unwrap_or_default();
+                assert!(why.contains("(os error "), "{format}: the system's own reason: {text}");
             }
         }
         assert!(
