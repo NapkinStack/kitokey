@@ -36,6 +36,9 @@ pub struct Track {
     loudest: f32,
     /// A sample other than an exact zero came since the last call (#361).
     stirred: bool,
+    /// Whether anything but an exact zero ever came, and the frames of zeros that are ours: said at the end.
+    sounded: bool,
+    filled: u64,
 }
 
 /// How loud a source is, measured from where each of its channels rests — what a [`Track`]
@@ -107,6 +110,8 @@ impl Track {
             meter: Meter::new(rate, channels),
             loudest: 0.0,
             stirred: false,
+            sounded: false,
+            filled: 0,
         })
     }
 
@@ -127,6 +132,7 @@ impl Track {
                 continue;
             }
             self.stirred |= sample != 0.0;
+            self.sounded |= sample != 0.0;
             if let Some(out) = self.meter.measure(at % channels, sample.clamp(-1.0, 1.0)) {
                 self.loudest = self.loudest.max(out);
             }
@@ -169,6 +175,7 @@ impl Track {
             }
             self.frames += more;
         }
+        self.filled += frames - from;
         Ok(Some((from, frames)))
     }
 
@@ -197,6 +204,16 @@ impl Track {
     /// exact zeros, a device that delivers nothing does (#361).
     pub fn stirred(&mut self) -> bool {
         std::mem::take(&mut self.stirred)
+    }
+
+    /// Whether anything but an exact zero ever came.
+    pub fn sounded(&self) -> bool {
+        self.sounded
+    }
+
+    /// Frames written as zeros for a source that delivered nothing, since the start.
+    pub fn filled(&self) -> u64 {
+        self.filled
     }
 
     /// How loud it was since the last call, for a meter: the loudest sound on a scale of

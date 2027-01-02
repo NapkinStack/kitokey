@@ -165,6 +165,16 @@ fn host() -> Host {
         .unwrap_or_else(cpal::default_host)
 }
 
+/// The session's files beside its tracks, as a failure names them.
+const CLOCK: &str = "clock.jsonl";
+const SESSION: &str = "session.json";
+
+/// A failure to write, under what was being written — a track's name or a file's, never the session's path: the
+/// sentence is logged (ADR-0007).
+fn of(what: &str) -> impl Fn(std::io::Error) -> String {
+    move |error| format!("{what}: {error}")
+}
+
 fn devices() -> Result<(), String> {
     let host = host();
     println!("{}", json!({ "host": host.id().name() }));
@@ -1002,7 +1012,7 @@ impl Delivered {
     /// the first piece, the first after zeros of ours, every few seconds — and whenever a
     /// piece is not where the last point puts it, so that a source that stopped for a moment
     /// is never placed by a point from before it stopped.
-    fn take(&mut self, name: &str, at: f64, samples: &[f32], clock: &mut v2::Clock) -> std::io::Result<()> {
+    fn take(&mut self, name: &str, at: f64, samples: &[f32], clock: &mut v2::Clock) -> Result<(), String> {
         let frame = self.track.frames();
         let due = match self.point {
             Some((from, then)) => {
@@ -1012,12 +1022,12 @@ impl Delivered {
             None => true,
         };
         if self.owed || due {
-            clock.point(name, frame, at)?;
+            clock.point(name, frame, at).map_err(of(CLOCK))?;
             self.point = Some((frame, at));
             self.owed = false;
         }
         self.mute = false;
-        self.track.push(samples)
+        self.track.push(samples).map_err(of(name))
     }
 }
 
@@ -1025,12 +1035,13 @@ impl Delivered {
 /// Written as `contract` says: under `session-audio/v3`, each track is kept as FLAC once stopped.
 fn record_v2(sessions: &Path, microphone: Option<&str>, contract: &str) -> Result<(), String> {
     let host = host();
+    info!(host = host.id().name(), "capture.host");
     let (sound, heard) = mpsc::channel::<Sound>();
     let (moved, moves) = mpsc::channel::<Move>();
     let (moves, follower) = naming(moves);
     let started = jiff::ZonedDateTime::now();
     let zero = Instant::now();
-    let folder = new_folder(sessions, &day_and_hour(&started)).map_err(|e| e.to_string())?;
+    let folder = new_folder(sessions, &day_and_hour(&started)).map_err(of("the session's folder"))?;
 
     // A source that cannot be opened is said and has no track; the other is still recorded. The
     // local side is what the graph says (ADR-0015): it may wait, and gets its track when it is taken.
@@ -1086,12 +1097,12 @@ fn record_v2(sessions: &Path, microphone: Option<&str>, contract: &str) -> Resul
     if sources.iter().all(Option::is_none) {
         return Err("no source could be opened: nothing to record".into());
     }
-    let mut clock = v2::Clock::create(&folder.join("clock.jsonl")).map_err(|e| e.to_string())?;
+    let mut clock = v2::Clock::create(&folder.join(CLOCK)).map_err(of(CLOCK))?;
     let mut held: Vec<v2::Held> = (0..2)
         .filter(|&index| sources[index].is_some())
         .map(|index| v2::Held::new(TRACKS[index], &names[index]))
         .collect();
-    let session = |held: &[v2::Held]| v2::write_session(&folder, contract, &stamp(&started), None, held).map_err(|e| e.to_string());
+    let session = |held: &[v2::Held]| v2::write_session(&folder, contract, &stamp(&started), None, held).map_err(of(SESSION));
     session(&held)?;
     say(Event::Started {
         folder: &folder,
@@ -1143,7 +1154,7 @@ fn record_v2(sessions: &Path, microphone: Option<&str>, contract: &str) -> Resul
         match heard.recv_timeout(Duration::from_millis(50)) {
             Ok((index, at, samples)) => {
                 if let Some(source) = &mut sources[index] {
-                    source.take(TRACKS[index], at, &samples, &mut clock).map_err(|e| e.to_string())?;
+                    source.take(TRACKS[index], at, &samples, &mut clock)?;
                 }
             }
             Err(RecvTimeoutError::Timeout) => {}
@@ -1180,8 +1191,8 @@ fn record_v2(sessions: &Path, microphone: Option<&str>, contract: &str) -> Resul
                         warn!(track = TRACKS[index], at = zeros.0 as f64 / rate, "capture.zeros");
                         source.mute = true;
                     }
-                    clock.silence(TRACKS[index], zeros).map_err(|e| e.to_string())?;
-                    source.track.silence_to(zeros.1).map_err(|e| e.to_string())?;
+                    clock.silence(TRACKS[index], zeros).map_err(of(CLOCK))?;
+                    source.track.silence_to(zeros.1).map_err(of(TRACKS[index]))?;
                     source.owed = true;
                 }
                 match source.watch.after_stirred(since, source.track.loudest(), source.track.stirred()) {
@@ -1213,13 +1224,22 @@ fn record_v2(sessions: &Path, microphone: Option<&str>, contract: &str) -> Resul
     })?;
     while let Ok((index, at, samples)) = heard.try_recv() {
         if let Some(source) = &mut sources[index] {
-            source.take(TRACKS[index], at, &samples, &mut clock).map_err(|e| e.to_string())?;
+            source.take(TRACKS[index], at, &samples, &mut clock)?;
         }
     }
     let mut seconds = 0.0f64;
-    for source in sources.into_iter().flatten() {
-        let rate = f64::from(source.track.rate());
-        seconds = seconds.max(source.track.finish().map_err(|e| e.to_string())? as f64 / rate);
+    for (index, source) in sources.into_iter().enumerate() {
+        let Some(Delivered { track, .. }) = source else { continue };
+        let (rate, filled, sounded) = (f64::from(track.rate()), track.filled(), track.sounded());
+        let lasted = track.finish().map_err(of(TRACKS[index]))? as f64 / rate;
+        seconds = seconds.max(lasted);
+        // A recording made, and a side that holds nobody: told here, where the whole track is known.
+        let (track, filled) = (TRACKS[index], filled as f64 / rate);
+        if sounded {
+            info!(track, seconds = lasted, filled, "capture.track_ended");
+        } else {
+            warn!(track, seconds = lasted, filled, "capture.track_empty");
+        }
     }
     v2::write_session(
         &folder,
@@ -1228,7 +1248,7 @@ fn record_v2(sessions: &Path, microphone: Option<&str>, contract: &str) -> Resul
         Some(&stamp(&jiff::ZonedDateTime::now())),
         &held,
     )
-    .map_err(|e| e.to_string())?;
+    .map_err(of(SESSION))?;
     say(Event::Stopped { folder: &folder, seconds });
     // Between `stopped` and its end, the tracks made final: a track not compressed is no failure.
     if contract == v2::V3 {
@@ -1293,6 +1313,7 @@ fn open_others(host: &Host, opening: &Opening) -> Result<(String, Feed, u32, u16
 /// side is opened actively, a headset's too: the user asked to hear it (ADR-0015's amendment).
 fn listen_only(microphone: Option<&str>) -> Result<(), String> {
     let host = host();
+    info!(host = host.id().name(), "capture.host");
     let (sound, heard) = mpsc::channel::<Sound>();
     let (moved, moves) = mpsc::channel::<Move>();
     // Nothing follows a call here: only the moves the system makes are named.
@@ -1408,6 +1429,7 @@ fn open(
         channels,
         ..config.into()
     };
+    info!(source = SOURCES[index], %format, rate, channels, "capture.opening");
     let stream = match format {
         SampleFormat::I8 => listen::<i8>(device, config, index, zero, sound, moved),
         SampleFormat::I16 => listen::<i16>(device, config, index, zero, sound, moved),
@@ -1442,6 +1464,7 @@ where
     let mut tied: Option<(cpal::StreamInstant, f64)> = None;
     // The system's thread logs under this run.
     let run = tracing::Span::current();
+    let mut errors = kitokey_capture::Errors::default();
     device
         .build_input_stream(
             config,
@@ -1459,8 +1482,9 @@ where
                     return;
                 }
                 let Some(left) = kitokey_capture::moved(error.kind()) else {
+                    let Some(count) = errors.worth_saying(error.kind()) else { return };
                     let error = call::without_address(&error.to_string());
-                    run.in_scope(|| warn!(source = name, detail = %error, "capture.stream_error"));
+                    run.in_scope(|| warn!(source = name, count, detail = %error, "capture.stream_error"));
                     drop(writeln!(std::io::stderr(), "kitokey-capture: [{name}] {error}"));
                     return;
                 };

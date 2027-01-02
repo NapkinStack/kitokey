@@ -361,3 +361,19 @@ fn a_session_recorded_to_be_kept_as_flac_says_the_third_version_its_schema_allow
     let schema: serde_json::Value = serde_json::from_str(&fs::read_to_string(schema).unwrap()).unwrap();
     assert!(jsonschema::validator_for(&schema).unwrap().is_valid(&session), "{session}");
 }
+
+/// At its end a track says how much of it is zeros of ours, and whether its source ever gave anything but zeros: a
+/// recording made, and a side that holds nobody (#361).
+#[test]
+fn a_track_says_what_it_was_completed_by_and_whether_its_source_ever_sounded() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut track = Track::create(&folder.path().join("local.wav"), 1_000, 1).unwrap();
+    track.push(&[0.0; 500]).unwrap();
+    track.silence_to(2_500).unwrap();
+    track.silence_to(2_000).unwrap();
+    assert_eq!((track.filled(), track.sounded()), (2_000, false));
+    track.push(&[0.01, 0.0]).unwrap();
+    assert!(track.stirred() && !track.stirred(), "taken at each look");
+    track.silence_to(3_502).unwrap();
+    assert_eq!((track.filled(), track.sounded()), (3_000, true), "kept to the end");
+}

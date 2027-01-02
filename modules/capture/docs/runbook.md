@@ -26,13 +26,15 @@ Logs are one JSON line per event, never a word of a meeting:
 | macOS | the App Store's app: `~/Library/Containers/com.napkinstack.Kitokey/Data/Library/Logs/Kitokey/`, macOS giving a sandboxed app that home; built from the sources, with no sandbox: `~/Library/Logs/Kitokey/` |
 
 ```bash
-grep -E '"capture\.(failed|stream_error|unavailable|zeros|not_followed|silent|me_lost|me_not_attached|me_not_closed|me_form_changed|microphone_gone)"' "${XDG_STATE_HOME:-$HOME/.local/state}"/kitokey/logs/capture.*.jsonl
+grep -E '"capture\.(failed|stream_error|unavailable|zeros|not_followed|silent|me_lost|me_not_attached|me_not_closed|me_form_changed|microphone_gone|track_empty)"' "${XDG_STATE_HOME:-$HOME/.local/state}"/kitokey/logs/capture.*.jsonl
 ```
 
 | Message | Means | Level |
 |---|---|---|
-| `capture.failed` | The recording ended on an error; `detail` says which | error |
-| `capture.stream_error` | A source's stream reported an error; `source` names it | warning |
+| `capture.failed` | The recording ended on an error; `detail` says which, under the file that could not be written | error |
+| `capture.host` | The sound system recorded through: on Linux, anything but `PipeWire` means it could not be reached | info |
+| `capture.opening` | The format, rate and channels asked of a source, before it opens: what was asked when it then does not | info |
+| `capture.stream_error` | A source's stream reported an error; `source` names it. Said the first time, then each time `count` doubles | warning |
 | `capture.unavailable` | A source could not be opened, or the microphone waits for a call on a headset (`reason` says which): the other is still recorded; if neither opens, `capture.failed` follows | warning |
 | `capture.not_followed` | The stream of the meeting's sound could not be kept on the output the call plays to; `detail` says why: it goes on from where it is | warning |
 | `capture.me_waits` | The microphone waits for a call to take it: normal on a headset, no stream open | info |
@@ -43,6 +45,8 @@ grep -E '"capture\.(failed|stream_error|unavailable|zeros|not_followed|silent|me
 | `capture.microphone_gone` | The microphone chosen is not there: the recording goes on as on *Auto*, and takes it again if it comes back | warning |
 | `capture.microphone_back` | It is there again, a stream following or not | info |
 | `capture.zeros` | A track holds exact zeros at `at` seconds: a device sent nothing | warning |
+| `capture.track_ended` | A track is whole: its `seconds`, and those `filled` with zeros of ours | info |
+| `capture.track_empty` | The same, of a source that gave nothing but zeros from start to end: the recording was made, that side holds nobody | warning |
 | `capture.silent` | A source stayed silent; `nothing` true: it sends nothing at all | info |
 
 Logs are kept fourteen days and under 50 MB; `KITOKEY_LOG=off` turns them off.
