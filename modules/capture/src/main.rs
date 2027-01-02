@@ -1464,7 +1464,7 @@ where
     let mut tied: Option<(cpal::StreamInstant, f64)> = None;
     // The system's thread logs under this run.
     let run = tracing::Span::current();
-    let mut errors = 0u32;
+    let mut errors = kitokey_capture::Errors::default();
     device
         .build_input_stream(
             config,
@@ -1482,12 +1482,9 @@ where
                     return;
                 }
                 let Some(left) = kitokey_capture::moved(error.kind()) else {
-                    errors = errors.saturating_add(1);
-                    if !kitokey_capture::worth_saying(errors) {
-                        return;
-                    }
+                    let Some(count) = errors.worth_saying(error.kind()) else { return };
                     let error = call::without_address(&error.to_string());
-                    run.in_scope(|| warn!(source = name, count = errors, detail = %error, "capture.stream_error"));
+                    run.in_scope(|| warn!(source = name, count, detail = %error, "capture.stream_error"));
                     drop(writeln!(std::io::stderr(), "kitokey-capture: [{name}] {error}"));
                     return;
                 };

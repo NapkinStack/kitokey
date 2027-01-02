@@ -426,10 +426,21 @@ pub fn standing_for(metadata: &str, key: &str) -> Option<String> {
     Some(value["name"].as_str()?.to_string())
 }
 
-/// Whether the `count`th error of one stream is worth a line: the first, then each time the count doubles. A stream may
-/// report the same one at each piece of sound.
-pub fn worth_saying(count: u32) -> bool {
-    count.is_power_of_two()
+/// The errors one stream reported, counted by kind: it may report the same one at each piece of sound.
+#[derive(Debug, Default)]
+pub struct Errors(Vec<(cpal::ErrorKind, u32)>);
+
+impl Errors {
+    /// One more of `kind`: its count when worth a line, the first then each time the count doubles.
+    pub fn worth_saying(&mut self, kind: cpal::ErrorKind) -> Option<u32> {
+        let at = self.0.iter().position(|(known, _)| *known == kind).unwrap_or_else(|| {
+            self.0.push((kind, 0));
+            self.0.len() - 1
+        });
+        let count = &mut self.0[at].1;
+        *count = count.saturating_add(1);
+        count.is_power_of_two().then_some(*count)
+    }
 }
 
 /// What the system said of a recorded source's device: `Some(true)` another device is recorded
