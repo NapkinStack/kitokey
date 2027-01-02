@@ -180,6 +180,8 @@ check grep -qx 'autostart = true' "$work/config/kitokey/settings.toml"
 again
 sleep 2                                           # as long as a window takes to open, below
 check is "$(windows)" 0
+# The log says the computer, once for each start.
+check is "$(cat "$work"/state/kitokey/logs/shell.*.jsonl | grep -c '"message":"shell.setup","computer":"Kitokey [0-9.]*, linux ')" 2
 # From the applications' menu, while it runs: the running one shows its window, the second leaves.
 check grep -qx 'Exec=kitokey --window' linux/com.napkinstack.Kitokey.desktop
 again --window

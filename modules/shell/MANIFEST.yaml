@@ -527,16 +527,17 @@ evidence:
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"kitokey-transcription")(?=.*"code":"not_started\.refused")'
       level: warning
       scenario: BN
+    # Each with the place in `src/app` the command told it from, never the function every command goes through.
     # Asked past the page, refused and reported: a confidential meeting's date not confirmed again (CM), an address of
     # the page's own (DA); a context over its 400 characters (BB).
-    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"opening\.refused")'
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"opening\.refused".*"place":"src/app/)'
       level: warning
       scenario: CM
-    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"meeting\.unwritable")'
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"meeting\.unwritable".*"place":"src/app/)'
       level: warning
       scenario: BB
     # The window's EK: a confidential meeting, a service not agreed to, sent past the page: refused, reported (D268).
-    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"code":"command\.unexpected")'
+    - pattern: '^(?=.*"shell\.error_reported")(?=.*"program":"kitokey")(?=.*"command\.unexpected".*"place":"src/app/)'
       level: warning
       scenario: EK
     # The window's ER: an error of the page's thrown, promises refused, its process held, then lost (D268).

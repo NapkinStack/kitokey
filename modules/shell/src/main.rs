@@ -757,11 +757,16 @@ fn main() {
                 tracing::warn!(%detail, "shell.settings_unread");
                 tell(app.handle(), &words::trouble(&Trouble::Settings(why.refused), language));
             }
+            ends_on_sigterm(app.handle());
+            // The keyring a provider's key is kept in: refused, a key cannot be kept, and the
+            // settings page says so when one is given. Opened before the threads below, which read a key:
+            // read first, it would be logged as refused.
+            let keyring = keys::open_system_keyring().err();
+            *app.state::<Shell>().keyring.lock().unwrap() = keyring;
             // A recording a Kitokey ended before this one left running: shown, and stopped from here (#773).
             found(app.handle());
             shortcut(app.handle());
             offers(app.handle());
-            ends_on_sigterm(app.handle());
             first_resumed(app.handle());
             voices_caught_up(app.handle());
             names_taken_up(app.handle());
@@ -775,10 +780,6 @@ fn main() {
                     std::thread::sleep(Duration::from_secs(3600));
                 }
             });
-            // The keyring a provider's key is kept in: refused, a key cannot be kept, and the
-            // settings page says so when one is given.
-            let keyring = keys::open_system_keyring().err();
-            *app.state::<Shell>().keyring.lock().unwrap() = keyring;
             if welcome {
                 show_welcome(app.handle());
             } else if std::env::args().skip(1).any(|arg| arg == "--window") {

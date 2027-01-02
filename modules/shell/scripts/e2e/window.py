@@ -176,7 +176,7 @@ def instances() -> list[int]:
 def single_instance_held() -> bool:
     """Whether a Kitokey still holds its single-instance name on this session's bus
     (`com.napkinstack.Kitokey.SingleInstance…`, tauri-plugin-single-instance): a start made meanwhile
-    hands its arguments over to it and leaves, logging « shell.started » and nothing else (#853). The
+    hands its arguments over to it and leaves, logging « shell.started », « shell.setup » and nothing else (#853). The
     name is held to the last instant of a Kitokey that is leaving, when /proc can no longer say it is
     one; and each session has its bus, so another shard's never counts."""
     listed = subprocess.run(["busctl", "--user", "--timeout=1", "list", "--no-legend"], capture_output=True, text=True).stdout
