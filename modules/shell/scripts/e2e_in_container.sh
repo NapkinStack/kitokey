@@ -14,7 +14,8 @@ repository=$(cd "$here/../.." && pwd)
 engine=${KITOKEY_E2E_ENGINE:-$(command -v podman || command -v docker)} || { echo "e2e: NOT RUN — neither podman nor docker here" >&2; exit 77; }
 cache=${KITOKEY_E2E_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/kitokey-e2e-container}
 mkdir -p "$cache" "$here/.evidence"
-"$engine" build -q --build-arg WHO="$(id -u)" -t kitokey-e2e -f "$here/containers/e2e.Containerfile" "$here/containers" >&2
+# Not -q: the log says how long each step of the image took.
+"$engine" build --build-arg WHO="$(id -u)" -t kitokey-e2e -f "$here/containers/e2e.Containerfile" "$here/containers" >&2
 [ $# -gt 0 ] || set -- bash scripts/headless.sh
 # --init: a process 1 that buries the orphans, as a system's does: the scenarios ask whether a program
 # ended. --privileged: WebKitGTK's own sandbox and the portal's FUSE, as on a system. Podman gives the

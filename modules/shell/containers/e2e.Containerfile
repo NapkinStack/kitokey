@@ -7,7 +7,8 @@ FROM registry.fedoraproject.org/fedora:45
 # clipboard, cmp. The words drawn: the workstation's fonts and every language of the C library.
 # The tray's library is libappindicator, scripts/bootstrap.sh's for Fedora: Ayatana's, opened first where both
 # are, says on stderr at each start that it is deprecated, and the run wants nothing there.
-RUN dnf install -y -q --setopt=install_weak_deps=False \
+# A mirror under 200 kB/s for 15 s is left for the next one: dnf keeps one at 1 kB/s by default.
+RUN dnf install -y -q --setopt=install_weak_deps=False --setopt=minrate=200k --setopt=timeout=15 \
       gnome-shell gnome-shell-extension-appindicator gnome-control-center \
       xdg-desktop-portal xdg-desktop-portal-gnome xdg-desktop-portal-gtk gsettings-desktop-schemas \
       pipewire pipewire-utils pipewire-pulseaudio pipewire-gstreamer wireplumber pulseaudio-utils \
