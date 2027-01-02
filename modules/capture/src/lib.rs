@@ -426,6 +426,12 @@ pub fn standing_for(metadata: &str, key: &str) -> Option<String> {
     Some(value["name"].as_str()?.to_string())
 }
 
+/// Whether the `count`th error of one stream is worth a line: the first, then each time the count doubles. A stream may
+/// report the same one at each piece of sound.
+pub fn worth_saying(count: u32) -> bool {
+    count.is_power_of_two()
+}
+
 /// What the system said of a recorded source's device: `Some(true)` another device is recorded
 /// now, `Some(false)` none is left, `None` neither — another trouble of the stream (D31).
 pub fn moved(kind: cpal::ErrorKind) -> Option<bool> {

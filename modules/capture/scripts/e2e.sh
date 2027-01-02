@@ -461,7 +461,7 @@ kill -INT "$recorder"; wait "$recorder" || true
 sleep 0.5; kill -INT "${witnesses[@]}" 2>/dev/null || true; wait "${witnesses[@]}" 2>/dev/null || true
 kill "$mic_player" "$others_player" 2>/dev/null || true
 check stopped_source "$(ls -d "$work"/v2-stops/*/ | head -1)" "$work/witness"
-check logged e2e-h capture.started capture.zeros capture.stopped
+check logged e2e-h capture.host capture.started capture.zeros capture.track_ended capture.track_ended capture.stopped
 check zeros e2e-h 2
 
 say "I. each source as delivered: a source mute from its start"

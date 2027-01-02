@@ -69,3 +69,11 @@ fn the_oldest_go_until_the_folder_weighs_under_fifty_megabytes() {
     left.sort();
     assert_eq!(left, ["shell.2026-10-19.jsonl", "summary.2026-10-18.jsonl"]);
 }
+
+/// A stream that reports its error at each piece of sound would fill the log: told the first time, then each time
+/// the count doubles, with the count.
+#[test]
+fn a_stream_error_said_again_and_again_is_logged_by_its_count() {
+    let told: Vec<u32> = (1..=100).filter(|&count| kitokey_capture::worth_saying(count)).collect();
+    assert_eq!(told, [1, 2, 4, 8, 16, 32, 64]);
+}
