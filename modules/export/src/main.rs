@@ -187,7 +187,8 @@ fn dates(dates: Option<&Value>) -> Result<Vec<Dated>, &'static str> {
         .collect()
 }
 
-/// What the arguments ask, written; its outcome logged under the format and the folder's name alone.
+/// What the arguments ask, written; its outcome logged under the format and the folder's name, a failure with its
+/// sentence too, which holds no word of the meeting and no path.
 fn export() -> Result<Value, Refused> {
     let asked = asked()?;
     let ended = write(&asked);
@@ -195,19 +196,24 @@ fn export() -> Result<Value, Refused> {
     let format = asked.format.as_str();
     match &ended {
         Ok(_) => tracing::info!(format, %folder, "export.written"),
-        Err(Refused(_, Some(code))) => tracing::error!(format, %folder, code, "export.failed"),
-        Err(Refused(_, None)) => tracing::error!(format, %folder, "export.failed"),
+        Err(Refused(why, Some(code))) => tracing::error!(format, %folder, code, detail = why, "export.failed"),
+        Err(Refused(why, None)) => tracing::error!(format, %folder, detail = why, "export.failed"),
     }
     ended
 }
 
 fn write(asked: &Asked) -> Result<Value, Refused> {
     let (to, name, labels, dates) = input(&asked.format)?;
-    let unreadable = || Refused("the session's folder could not be read".into(), Some("meeting.unreadable"));
+    let unreadable = |why: &str| {
+        Refused(
+            format!("the session's folder could not be read ({why})"),
+            Some("meeting.unreadable"),
+        )
+    };
     if !asked.folder.is_dir() {
-        return Err(unreadable());
+        return Err(unreadable("no such folder"));
     }
-    let meeting = Meeting::read(&asked.folder).map_err(|_| unreadable())?;
+    let meeting = Meeting::read(&asked.folder).map_err(|error| unreadable(&error.to_string()))?;
     let include = asked.include;
     let unwritable = |error: io::Error| Refused(format!("the file could not be written: {error}"), Some("file.unwritable"));
     // The `.ics` is the dates alone: named by the minutes' title, or the input's name; no summary nor
