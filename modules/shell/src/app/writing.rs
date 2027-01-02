@@ -217,7 +217,7 @@ pub(crate) fn write_minutes_from(
     // The keyring may ask the user first: never on the window's and the tray's thread.
     std::thread::spawn(move || {
         let shell = app.state::<Shell>();
-        let key = keys::key(&host).ok().flatten();
+        let key = keys::key_or_logged(&host);
         // The minutes there stay until the new ones are whole: copied aside under a name of their
         // own, they go to the trash once replaced, and the copy is dropped — the minutes still in
         // place — when the making fails.
@@ -294,6 +294,7 @@ pub(crate) fn write_minutes_from(
                 if let Some(previous) = &previous {
                     let _ = std::fs::remove_file(previous);
                 }
+                tracing::error!(detail = %error, "shell.minutes_not_started");
                 minutes_ended(&app, &folder, Some((error.to_string(), None)), None);
                 return tell(&app, &words::minutes(&words::Minutes::failed(None, again), shell.language()));
             }

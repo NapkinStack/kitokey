@@ -198,8 +198,8 @@ pub(crate) async fn summary_sent(
         tracing::warn!(error = %error, "shell.send_unrecorded");
     }
     match &outcome {
-        sending::Outcome::Sent => tracing::info!("shell.summary_sent"),
-        sending::Outcome::Failed { code, .. } => tracing::warn!(code = code.as_deref().unwrap_or("none"), "shell.summary_not_sent"),
+        sending::Outcome::Sent => tracing::info!(kind, "shell.summary_sent"),
+        sending::Outcome::Failed { code, .. } => tracing::warn!(kind, code = code.as_deref().unwrap_or("none"), "shell.summary_not_sent"),
     }
     look_again(&app);
     Ok(SentShown {

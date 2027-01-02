@@ -327,6 +327,7 @@ impl Shell {
 
     /// What a command that failed tells the page, the raw text going to the log too: a detail holds
     /// nothing of a meeting, no key and no path (`tests/log.rs`).
+    #[track_caller]
     fn told(&self, failure: Failure, detail: impl std::fmt::Display) -> Told {
         let detail = log::command_failed(&failure, &detail.to_string(), settings::file().as_deref());
         errors::steps::command(failure, &detail);
@@ -391,6 +392,7 @@ fn main() {
     // What the shell does is logged — never what was said — in the user's state folder (ADR-0007).
     let _run = log::start("shell");
     tracing::info!("shell.started");
+    tracing::info!(computer = errors::reports::computer(), "shell.setup");
     #[cfg(target_os = "linux")]
     errors::fault::nothing_kept();
     // From here on, an error of Kitokey's own is seen, before its window too (D261).

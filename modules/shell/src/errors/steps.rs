@@ -12,7 +12,9 @@ use crate::{
     words::{Failure, Refusal},
 };
 
-/// Reports a command's failure, with what the system answered when `detail` says it — never the detail itself.
+/// Reports a command's failure, with what the system answered when `detail` says it — never the detail itself — and
+/// where it was told: one code is told from many places.
+#[track_caller]
 pub fn command(failure: Failure, detail: &str) {
     if let Some(code) = code_of(failure) {
         failed(code, detail, None);
@@ -20,6 +22,7 @@ pub fn command(failure: Failure, detail: &str) {
 }
 
 /// Reports the fetch of `file` that failed.
+#[track_caller]
 pub fn fetch(file: &str, why: &Failed) {
     let code = match why {
         Failed::NoRoom { .. } => "download.no_room",
@@ -31,14 +34,16 @@ pub fn fetch(file: &str, why: &Failed) {
 }
 
 /// Reports `code`, or what the system refused by it — a full disk, a missing right —, unless the person alone ends it.
+#[track_caller]
 pub fn failed(code: &'static str, detail: &str, model: Option<&str>) {
+    let at = std::panic::Location::caller();
     let number = system_error(detail);
     let code = number.and_then(refusal).unwrap_or(code);
     if whose(code) == Some(Whose::Kitokey) {
         let seen = Seen {
             code: code.into(),
             ended: number.map(|number| format!("error {number}")).unwrap_or_default(),
-            place: None,
+            place: Some(format!("{}:{}", at.file().replace('\\', "/"), at.line())),
             graphics: None,
         };
         reports::report("kitokey", seen, model);

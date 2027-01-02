@@ -143,6 +143,7 @@ pub(crate) fn may_begin(settings: &Settings, folder: &Path, again: Option<&Again
 /// Made again as a Refaire… asked; one that cannot begin says why on its page.
 pub(crate) fn retranscribe_or_say(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) {
     if let Err((_, why)) = retranscribe(app, folder.clone(), again, cancel) {
+        tracing::warn!(detail = %why, "shell.transcript_not_begun");
         app.state::<Shell>().transcripts_failed.lock().unwrap().insert(folder, (why, None));
     }
 }
@@ -377,7 +378,7 @@ pub(crate) fn hearer_now(shell: &Shell, settings: &Settings, folder: &Path) -> (
     // Its key from the keyring, under the transcription's own account: never the minutes'.
     let key = match &hearer {
         Hearer::Service { provider, .. } => {
-            providers::host(provider).and_then(|host| keys::key(&transcription::key_account(&host)).ok().flatten())
+            providers::host(provider).and_then(|host| keys::key_or_logged(&transcription::key_account(&host)))
         }
         _ => None,
     };
@@ -416,6 +417,8 @@ pub(crate) fn transcribe(app: &AppHandle, folder: PathBuf, cancel: Cancel) {
             return;
         } else {
             let trouble = Trouble::NoModel(model.display().to_string());
+            let file = model.file_name().map(|name| name.to_string_lossy().into_owned());
+            tracing::warn!(model = file, "shell.transcript_without_model");
             shell
                 .transcripts_failed
                 .lock()

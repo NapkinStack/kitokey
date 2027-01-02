@@ -188,7 +188,7 @@ pub(crate) fn voices_left(shell: &Shell, folder: &Path) -> Vec<confidential::Lef
 /// said to be told here; else the model on this computer, none while its files are not here.
 pub(crate) fn voices_teller(shell: &Shell, folder: &Path) -> Option<telling::Teller> {
     if let Some(service) = voices_online(shell, folder) {
-        let key = providers::host(&service.provider).and_then(|host| keys::key(&telling::key_account(&host)).ok().flatten());
+        let key = providers::host(&service.provider).and_then(|host| keys::key_or_logged(&telling::key_account(&host)));
         return Some(telling::Teller::Service(telling::Service { key, ..service }));
     }
     voices_here().map(telling::Teller::Here)
