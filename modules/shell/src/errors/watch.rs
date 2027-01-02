@@ -136,6 +136,12 @@ impl Watch {
         }
     }
 
+    /// It left by itself before it was ready, its failure being `code`.
+    pub fn ended_by(&self, status: ExitStatus, code: &'static str) {
+        *self.0.said.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(code);
+        self.ended(status);
+    }
+
     /// It could not be started.
     pub fn not_started(&self, error: &io::Error) {
         if self.witness().take().is_some() {

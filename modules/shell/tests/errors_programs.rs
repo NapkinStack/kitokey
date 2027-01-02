@@ -493,6 +493,51 @@ fn an_engine_that_ends_as_it_starts_is_reported_for_both_its_starts() {
     assert_eq!((report.model.as_deref(), report.place), (Some(llm::model()), None));
 }
 
+/// What the engine says itself is not kept: whether it was ready once off the graphics card is read in the codes.
+#[test]
+fn an_engine_that_leaves_before_it_is_ready_is_reported_by_which_of_its_starts_did() {
+    let serves_on_the_processor = format!("case \"$*\" in *'--device none'*) ;; *) exit 1;; esac\n{SERVES}");
+    for (script, ready, codes) in [
+        (serves_on_the_processor.as_str(), true, &["engine.not_ready"][..]),
+        ("exit 1", false, &["engine.not_ready", "engine.not_ready_on_processor"]),
+    ] {
+        let alone = Alone::new();
+        let engine = engine(&alone, script);
+        assert_eq!(engine.address(llm::model(), 4096, &Cancel::default()).is_ok(), ready);
+        let said: Vec<_> = kept().into_iter().map(|report| (report.code, report.ended, report.count)).collect();
+        let expected: Vec<_> = codes.iter().map(|code| (code.to_string(), "exit 1".to_string(), 1)).collect();
+        assert_eq!(said, expected);
+        engine.stop();
+    }
+}
+
+/// Until it ended, not yet waited for: a system that writes a dump first may take its time.
+fn until_ended(pid: &str) {
+    let state = || Command::new("ps").args(["-o", "stat=", "-p", pid]).output().unwrap().stdout;
+    let until = Instant::now() + Duration::from_secs(20);
+    while !state().starts_with(b"Z") && Instant::now() < until {
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// The codes of an engine not ready are of its starts alone.
+#[test]
+fn an_engine_that_leaves_by_itself_once_ready_is_a_step_that_failed() {
+    let alone = Alone::new();
+    let leaves = SERVES.replace(
+        "s.serve_forever()",
+        "s.handle_request()\nimport os, time\nwhile not os.path.exists(sys.argv[1]): time.sleep(0.02)\nsys.exit(3)",
+    );
+    let leave = alone.path().join("leave");
+    let engine = engine(&alone, &format!("{leaves} '{}'", leave.display()));
+    drop(engine.address(llm::model(), 4096, &Cancel::default()).unwrap());
+    fs::write(&leave, b"").unwrap();
+    until_ended(&engine.last_pid().unwrap().to_string());
+    engine.stop();
+    let report = reported();
+    assert_eq!((report.code.as_str(), report.ended.as_str()), ("step.failed", "exit 3"));
+}
+
 #[test]
 fn an_engine_killed_once_ready_is_reported_and_one_kitokey_stops_is_not() {
     let alone = Alone::new();
@@ -503,12 +548,7 @@ fn an_engine_killed_once_ready_is_reported_and_one_kitokey_stops_is_not() {
     drop(engine.address(llm::model(), 4096, &Cancel::default()).unwrap());
     let pid = engine.last_pid().unwrap().to_string();
     assert!(Command::new("kill").args(["-SEGV", &pid]).status().unwrap().success());
-    // Ended, not yet waited for: a system that writes a dump first may take its time.
-    let state = || Command::new("ps").args(["-o", "stat=", "-p", &pid]).output().unwrap().stdout;
-    let until = Instant::now() + Duration::from_secs(20);
-    while !state().starts_with(b"Z") && Instant::now() < until {
-        thread::sleep(Duration::from_millis(20));
-    }
+    until_ended(&pid);
     engine.stop();
     let report = reported();
     assert_eq!(
