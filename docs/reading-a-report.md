@@ -5,7 +5,7 @@ flowchart TB
     R["A report on the server"]:::in --> C{"Its code"}:::ask
     C -->|"told · sound.shorter"| W["A result that is wrong:<br/>read the step, the reasons<br/>and the models"]:::read
     C -->|"fault.* · panic · killed.* · gone<br/>page.lost · *.frozen"| F["A program, or the page,<br/>fell or froze: read the end,<br/>the place and the card"]:::read
-    C -->|"not_started.*"| N["A program never started:<br/>read the system's<br/>error number"]:::read
+    C -->|"not_started.*"| N["A program never started:<br/>read what the<br/>system said, its end"]:::read
     C -->|"any other"| S["A step, or the page's script, said<br/>its failure: read the program,<br/>the place and the model"]:::read
     W --> Q{"Is the cause<br/>in the code?"}:::ask
     F --> Q
@@ -58,9 +58,10 @@ fourteen days kept ([ADR-0007](adr/0007-each-program-logs-what-it-does-never-wha
    that minute is the next start: what matters is the end of the run before it, perhaps in an earlier day's file.
 2. In the shell's file, find `shell.error_reported` with the report's code. A `told` report writes none: look for the making
    of the meeting the person speaks of.
-3. Read that line's `span.name`. When it is `making`, search for its `span.trace` in every file of that day: a recording, a
-   transcript or minutes has one id through all its programs. When it is `run`, the id is that start of the application's
-   alone: read the lines just before, and the program's own file at that minute.
+3. Read that line's `span.name`. When it is `making`, search for its `span.trace` in every file of that day: the shell gives
+   that id to the programs of a recording, a transcript or minutes. When it is `run`, the id is that start of the
+   application's alone; many lines have no `span` at all. Then, or when the search finds the shell's file alone, read the lines
+   just before, and the program's own file, if it has one, at that minute.
 4. Read upwards from the failure: the first `WARN` or `ERROR` is nearer the cause than the last.
 
 ## Before correcting
