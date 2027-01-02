@@ -47,7 +47,8 @@ Turns the audio of a session into a timestamped transcript, and tells the voices
 - A transcript another engine, model, language or context made is never continued.
 - Whatever is refused, the engine is asked nothing and no transcript is created or changed.
 - `complete` is written only when the session's record says `stopped`.
-- A log line holds lengths, counts, durations, the echo and failures — never a word heard, the
+- A log line holds lengths, counts, durations, the echo and failures — whisper.cpp's own error lines with them
+  (`because` in `src/whisper.rs`), read again at each whisper-rs update — never a word heard, the
   context, nor a session's path beyond its folder's name (`tests/log.rs`, `tests/program.rs`).
 - **On the Mac, the system's TLS**: ureq's native-tls with the system's roots, `tls()` in `src/online.rs`;
   neither rustls nor its cryptography is linked there (`tests/tls.rs`, D140: the Mac App Store's export compliance).
@@ -82,4 +83,4 @@ Turns the audio of a session into a timestamped transcript, and tells the voices
 - The graphics card: `cargo build --locked --release --features vulkan`, where the system has Vulkan and its headers. The standard verbs build for the processor.
 - On a Mac, `--features metal`; on Windows, `--features vulkan` with `VULKAN_SDK` set, and `build.rs` delays `vulkan-1.dll` (`/DELAYLOAD`) while `src/loader.rs`'s delay-load hooks stand in for its `vkGetInstanceProcAddr` where it is absent (ADR-0003's amendment, D183): a Windows without a graphics driver still starts the program, which hears on the processor.
 - The voices step's measure (D199's criteria 1 and 5): `voices/scripts/bench.py`, run by `.github/workflows/voices-bench.yml` on one draw of the bench's call — the transcript is the truth's turns, the Piper voices pinned in `voices/scripts/piper-voices.sha256`, the models the registry's first `voices` entry.
-- Where Whisper ran is read from whisper.cpp's own log as it starts a state (`ran_on` in `src/whisper.rs`), heard through whisper-rs's tracing for that call alone: never from the features the program was built with (D185). `scripts/where_it_ran.py` is what the Mac's and Windows's app jobs run.
+- Where Whisper ran is read from whisper.cpp's own log as it starts a state (`ran_on` in `src/whisper.rs`), heard through whisper-rs's tracing: never from the features the program was built with (D185). `scripts/where_it_ran.py` is what the Mac's and Windows's app jobs run.

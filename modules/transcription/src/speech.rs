@@ -6,7 +6,7 @@ use std::{
     fs,
     io::{self, Read, Write},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Command, ExitStatus, Stdio},
     sync::atomic::{AtomicUsize, Ordering},
     time::{Duration, Instant},
 };
@@ -76,7 +76,7 @@ impl SpeechAnalyzer {
 
     /// The program run on one span's file, ended once `within` has passed; what it said, read
     /// as it says it and no more than `SAID`.
-    fn run(&self, file: &Path, within: Duration) -> io::Result<(bool, String, String)> {
+    fn run(&self, file: &Path, within: Duration) -> io::Result<(ExitStatus, String, String)> {
         let mut child = Command::new(&self.program)
             .arg("transcribe")
             .arg(file)
@@ -111,7 +111,7 @@ impl SpeechAnalyzer {
             }
             std::thread::sleep(Duration::from_millis(20));
         };
-        Ok((status.success(), out.join().unwrap_or_default(), err.join().unwrap_or_default()))
+        Ok((status, out.join().unwrap_or_default(), err.join().unwrap_or_default()))
     }
 }
 
@@ -142,10 +142,10 @@ impl Engine for SpeechAnalyzer {
         });
         let output = written.and_then(|()| self.run(&file, within));
         let _ = fs::remove_file(&file);
-        let (succeeded, out, err) = output?;
-        if !succeeded {
-            let why = err.lines().next().unwrap_or("it ended without saying why").trim().to_string();
-            return Err(io::Error::other(format!("SpeechAnalyzer did not hear the span: {why}")));
+        let (status, out, err) = output?;
+        if !status.success() {
+            let why = err.lines().next().unwrap_or("it ended without saying why").trim();
+            return Err(io::Error::other(format!("SpeechAnalyzer did not hear the span: {why} ({status})")));
         }
         out.lines().filter(|line| !line.trim().is_empty()).map(segment).collect()
     }
