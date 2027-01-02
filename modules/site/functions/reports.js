@@ -33,7 +33,9 @@ const VERSION = /^\d{1,5}\.\d{1,5}\.\d{1,5}(-[\w.]{1,32})?$/;
 const SYSTEM = /^(linux|windows|macos)$/;
 const SYSTEM_VERSION = /^[\w.-]{1,64}( [\w.-]{1,64})?$/;
 // How a program ended, or what a page's error is: what the system said, never a sentence.
-const ENDED = /^((exit|error) -?\d{1,10}|signal \d{1,3}|exception 0x[0-9a-f]{1,8}|[A-Za-z]{0,59}Error|(webkitgtk|webview2|wkwebview)( [a-z]{1,32})?)$/;
+const ENDED = /^((exit|error) -?\d{1,10}|signal \d{1,3}|exception 0x[0-9a-f]{1,8}|[A-Za-z]{0,59}Error|(webkitgtk|webview2|wkwebview)( [a-z]{1,32}| not started)?)$/;
+// A result that is wrong, with no failure: told by a person, or a transcript made from less sound than was recorded.
+const WRONG = ["told", "sound.shorter"];
 // A file of the code and its line: Kitokey's, a crate's or Rust's own library's from its `src`, or the page's script by its name
 // alone. Or a module, by its name alone, and its offset. No other folder passes: it would be one of the person's disk.
 const CRATE = "[\\w-]{1,64}-\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}([+-][\\w.+-]{1,32})?/";
@@ -149,7 +151,9 @@ async function report(event) {
     event_id,
     timestamp: kept(event.timestamp, TIME),
     platform: "other",
-    level: "error",
+    level: WRONG.includes(type) ? "warning" : "error",
+    // What the server groups by. Its own way folds « exit 1 » and « exit 3 » together, and every program.
+    fingerprint: [type, value, tags.program, filename].filter(Boolean),
     release: kept(event.release, VERSION),
     contexts: { os: { name: kept(event.contexts?.os?.name, SYSTEM), version: kept(event.contexts?.os?.version, SYSTEM_VERSION) } },
     exception: { values: [{ type, value, stacktrace: filename && { frames: [{ filename }] } }] },
