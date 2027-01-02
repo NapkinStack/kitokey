@@ -52,8 +52,9 @@ impl Diarizer for Sherpa {
         config.segmentation.pyannote.model = Some(self.segmentation.clone());
         config.embedding.model = Some(self.embedding.clone());
         config.clustering.threshold = self.threshold;
+        let (_, models) = self.name();
         let engine = OfflineSpeakerDiarization::create(&config)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the models were refused"))?;
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, format!("the models were refused: {models}")))?;
         if engine.sample_rate() != kitokey_transcription::step::RATE as i32 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -64,7 +65,11 @@ impl Diarizer for Sherpa {
             // The number given is the clusters' number; none, the threshold decides.
             config.clustering.num_clusters = number.map_or(-1, |n| n as i32);
             engine.set_config(&config);
-            let result = engine.process(track).ok_or_else(|| io::Error::other("the engine told no turns"))?;
+            let result = engine.process(track).ok_or_else(|| {
+                let seconds = track.len() / kitokey_transcription::step::RATE;
+                let asked = number.map_or("no number of voices".into(), |n| format!("{n} voices"));
+                io::Error::other(format!("the engine told no turns: {models}, {seconds} s, {asked} asked"))
+            })?;
             let turns = result.sort_by_start_time().into_iter().map(|turn| Turn {
                 start: f64::from(turn.start),
                 end: f64::from(turn.end),
