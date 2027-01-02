@@ -92,7 +92,7 @@ impl Meeting {
     pub fn read(folder: &Path) -> io::Result<Self> {
         let mut meeting = Meeting::default();
         if let Some(session) = optional(&folder.join("session.json"))? {
-            let session: Value = serde_json::from_str(&session).map_err(io::Error::other)?;
+            let session: Value = serde_json::from_str(&session).map_err(|error| named(&folder.join("session.json"), error))?;
             meeting.started = session["started"].as_str().map(str::to_string);
         }
         if let Some(minutes) = optional(&folder.join("minutes.md"))? {
@@ -109,8 +109,14 @@ fn optional(path: &Path) -> io::Result<Option<String>> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
+        Err(error) => Err(named(path, error)),
     }
+}
+
+/// Why a file of the meeting was not read, under the file's name alone: its path says whose computer it is.
+fn named(path: &Path, error: impl std::fmt::Display) -> io::Error {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    io::Error::other(format!("{name}: {error}"))
 }
 
 /// `minutes`: a front matter of `key: value` lines, a value in double quotes read as JSON;
