@@ -723,8 +723,10 @@ impl Steps {
         if let Some(run) = running.remove(folder) {
             run.stop();
         }
+        let (trace, making) = crate::log::making();
+        let _making = making.enter();
         let mut command = crate::background::command(&self.program);
-        command.arg(folder).env_remove("KITOKEY_PROVIDER_KEY");
+        command.arg(folder).env("KITOKEY_TRACE", &trace).env_remove("KITOKEY_PROVIDER_KEY");
         let (host, service, model) = match teller {
             Teller::Here(model) => {
                 command.arg("--segmentation").arg(&model.segmentation);
@@ -764,7 +766,9 @@ impl Steps {
         let (said, (done, all_read)) = (Arc::clone(&last), kept);
         let cause = Arc::new(Mutex::new(None));
         let (heard_cause, sent, of, read) = (Arc::clone(&cause), Arc::clone(&self.sent), folder.to_path_buf(), done.clone());
+        let hearing = making.clone();
         thread::spawn(move || {
+            let _making = hearing.enter();
             for line in BufReader::new(output).lines().map_while(Result::ok) {
                 says.spoke();
                 if let Some(host) = sending(&line) {
@@ -794,7 +798,9 @@ impl Steps {
         running.insert(folder.clone(), run);
         let (tell, told) = mpsc::channel();
         let (times, failures) = (Arc::clone(&self.made), Arc::clone(&self.failed));
+        let making = making.clone();
         thread::spawn(move || {
+            let _making = making.enter();
             let status = loop {
                 match waited.lock().map(|mut child| child.try_wait()) {
                     Ok(Ok(None)) => thread::sleep(Duration::from_millis(100)),

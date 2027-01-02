@@ -158,10 +158,15 @@ pub fn ics(program: &Path, folder: &Path, language: &str, input: &Input) -> Resu
 }
 
 fn exported(program: &Path, folder: &Path, args: &[&str], input: &Input) -> Result<(), Why> {
+    // Without an id, the program writes no log (`exporting/v1`).
+    let (trace, making) = crate::log::making();
+    let _making = making.enter();
+    tracing::info!(session = %crate::transcription::named(folder), "shell.exporting");
     let watch = crate::errors::Watch::of("kitokey-export", None);
     let mut child = crate::background::command(program)
         .arg(folder)
         .args(args)
+        .env("KITOKEY_TRACE", &trace)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

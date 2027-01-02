@@ -12,10 +12,11 @@ use std::{
 };
 
 use kitokey_shell::{
-    log,
+    exporting, log,
     recording::{Recording, Said},
     settings,
     summarising::{Event, Summarising},
+    telling::{Model, Steps, Teller, Told},
     transcription::{Hearer, Transcription},
     words::Failure,
 };
@@ -107,6 +108,45 @@ exit 1"#,
     let (_recording, said) = Recording::start(&records, &sessions, None).unwrap();
     while !matches!(said.recv_timeout(Duration::from_secs(10)).unwrap(), Said::Failed(_)) {}
 
+    // An export that fails, and voices that cannot be told: each program writes its own log under the id, or none.
+    let exports = folder.path().join("kitokey-export");
+    script(
+        &exports,
+        r#"printf %s "$KITOKEY_TRACE" > "$1/../export.trace"
+cat > /dev/null
+exit 1"#,
+    );
+    let to = folder.path().join("meeting.md");
+    let input = exporting::Input {
+        to: &to,
+        name: "A",
+        transcript: "Transcript",
+        me: "Me",
+        others: "The others",
+        time: "Time",
+        speaker: "Who",
+        text: "Text",
+        dates: None,
+    };
+    assert!(exporting::markdown(&exports, &session, "en", &input).is_err());
+    fs::write(
+        session.join("transcript.jsonl"),
+        r#"{"type":"header","contract":"transcript/v1"}
+{"type":"segment","speaker":"others","track":"remote","voice":null,"start":0.0,"end":3.2,"text":"a"}
+{"type":"complete","duration":9.0,"made":"2026-10-20T10:42:07+01:00"}
+"#,
+    )
+    .unwrap();
+    let tells = folder.path().join("kitokey-voices");
+    script(&tells, r#"printf %s "$KITOKEY_TRACE" > "$1/../voices.trace"; exit 1"#);
+    let teller = Teller::Here(Model {
+        segmentation: "/models/model.onnx".into(),
+        embedding: "/models/campplus.onnx".into(),
+        threshold: 0.5,
+    });
+    let told = Steps::new(tells).given(&session, 2, Some(&teller), true).unwrap().unwrap();
+    assert!(matches!(told.recv_timeout(Duration::from_secs(10)).unwrap(), Told::Failed(_)));
+
     // A program that is not there: the making is said to have failed, not left begun.
     assert!(
         Transcription::start(
@@ -138,6 +178,12 @@ exit 1"#,
     assert!(!heard.is_empty() && heard != wrote, "{heard} {wrote}");
     assert_eq!(of(&lines, &heard), ["shell.transcript", "shell.transcript_failed"], "{text}");
     assert_eq!(of(&lines, &wrote), ["shell.minutes", "shell.minutes_written"], "{text}");
+    let exported = fs::read_to_string(folder.path().join("export.trace")).unwrap();
+    assert!(!exported.is_empty(), "kitokey-export was given no id: it writes no log");
+    assert_eq!(of(&lines, &exported), ["shell.exporting"], "{text}");
+    let told = fs::read_to_string(folder.path().join("voices.trace")).unwrap();
+    assert!(!told.is_empty() && told != exported, "{told} {exported}");
+    assert_eq!(of(&lines, &told), ["shell.voices", "shell.voices_failed"], "{text}");
     let failed = lines.iter().find(|line| line["message"] == "shell.transcript_failed").unwrap();
     // An older program named the session's path: the log holds the folder of sessions as a word.
     assert_eq!(
