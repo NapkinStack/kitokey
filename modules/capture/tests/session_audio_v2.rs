@@ -372,7 +372,7 @@ fn a_track_says_what_it_was_completed_by_and_whether_its_source_ever_sounded() {
     track.silence_to(2_500).unwrap();
     track.silence_to(2_000).unwrap();
     assert_eq!((track.filled(), track.sounded()), (2_000, false));
-    track.push(&[0.0, 0.01]).unwrap();
+    track.push(&[0.01, 0.0]).unwrap();
     assert!(track.stirred() && !track.stirred(), "taken at each look");
     track.silence_to(3_502).unwrap();
     assert_eq!((track.filled(), track.sounded()), (3_000, true), "kept to the end");

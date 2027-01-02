@@ -216,6 +216,7 @@ fn a_sessions_folder_that_cannot_hold_one_is_logged_without_its_path() {
         why.starts_with("the session's folder: "),
         "what could not be written is named: {why}"
     );
+    assert!(why.contains("(os error "), "the system's own reason is kept: {why}");
     assert!(!text.contains(&*not_a_folder.path().to_string_lossy()), "{text}");
 }
 
