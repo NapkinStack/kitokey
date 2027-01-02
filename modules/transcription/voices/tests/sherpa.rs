@@ -67,7 +67,7 @@ fn told_again(labels: [u32; 2]) -> (std::io::Result<kitokey_voices::Outcome>, se
 fn one_voice_for_everyone_kept_from_a_run_before_is_not_read_back() {
     let (outcome, file) = told_again([0, 0]);
     let error = outcome.expect_err("the engine is asked again");
-    assert_eq!(error.to_string(), "the models were refused");
+    assert_eq!(error.to_string(), "the models were refused: segmentation + embedding");
     assert!(file.get("told").is_none(), "{file}");
 }
 

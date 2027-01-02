@@ -82,7 +82,9 @@ const received = (server) => {
   assert.equal(server.got.length, 1, "not received once");
   const lines = server.got[0].body.split("\n");
   assert.deepEqual([lines.length, lines[3]], [4, ""], "not an envelope of one item");
-  const [head, item, said] = lines.slice(0, 3).map((line) => JSON.parse(line));
+  const [head, item, { fingerprint, ...said }] = lines.slice(0, 3).map((line) => JSON.parse(line));
+  // What the server groups by is the relay's own, and says nothing the report does not.
+  for (const part of fingerprint) assert.ok(JSON.stringify(said).includes(JSON.stringify(part)), `${part} in the fingerprint alone`);
   assert.deepEqual(head, { event_id: said.event_id });
   assert.deepEqual(item, { type: "event", length: Buffer.byteLength(lines[2]) });
   return said;
@@ -155,8 +157,8 @@ const FIELDS = {
   "os.name": [(said, value) => { said.contexts.os.name = value; }, ["linux", "windows", "macos"], ["Linux", MARK, "linuxx"]],
   "os.version": [(said, value) => { said.contexts.os.version = value; }, ["10.0.26100", "15.2", "arch", "opensuse-tumbleweed 20261201", "a".repeat(64)], ["a b c", "a".repeat(65), "é", ""]],
   value: [(said, value) => { error(said).value = value; },
-    ["exit 101", "exit -1", "signal 11", "exception 0xc0000005", "error 28", "TypeError", "Error", "wkwebview", "webkitgtk crashed", "webview2 memory"],
-    [MARK, "exit 1 x", "the file is missing", "signal", "exception 0xc00000050", "Type Error", "webkitgtk crashed there", `${"a".repeat(60)}Error`, ""]],
+    ["exit 101", "exit -1", "signal 11", "exception 0xc0000005", "error 28", "TypeError", "Error", "wkwebview", "webkitgtk crashed", "webview2 memory", "webview2 not started"],
+    [MARK, "exit 1 x", "the file is missing", "signal", "exception 0xc00000050", "Type Error", "webkitgtk crashed there", "webview2 not here", "webview2 not started x", `${"a".repeat(60)}Error`, ""]],
   // A place dropped takes its empty stack with it.
   filename: [(said, value) => { if (value === undefined) delete error(said).stacktrace; else error(said).stacktrace.frames[0].filename = value; },
     ["src/main.rs:1", "src/app/meetings.rs:41", `src${`/${"a".repeat(64)}`.repeat(8)}.rs:123456789`, "whisper-rs-0.13.0/src/lib.rs:1", "ash-0.38.0+1.3.281/src/a-b.rs:1",
@@ -217,6 +219,39 @@ test("the graphics card and its driver pass only beside a program that computes 
   nothingSaid();
 });
 
+test("reports are grouped by what failed, how, in which program and where, and by nothing of whose computer it was", async () => {
+  const group = async (change) => {
+    one.got = [];
+    const said = event();
+    change(said);
+    await post(envelope(said));
+    return JSON.parse(one.got[0].body.split("\n")[2]).fingerprint;
+  };
+  const first = ["fault.memory", "signal 11", "kitokey-transcription", "libggml-vulkan.so+0x1a2f40"];
+  assert.deepEqual(await group(() => {}), first);
+  // Another computer, another version, another count: the same group.
+  assert.deepEqual(await group((said) => {
+    [said.release, said.contexts.os.name, said.tags.count, said.tags.card, said.tags.memory_gb] = ["1.3.1", "windows", "9", "?", "8"];
+  }), first);
+  // The server folds numbers together and ignores the program: here each is a group of its own.
+  for (const change of [(said) => { error(said).type = "step.failed"; }, (said) => { error(said).value = "signal 6"; },
+    (said) => { said.tags.program = "kitokey-llm"; }, (said) => { error(said).stacktrace.frames[0].filename = "src/main.rs:1"; }]) {
+    assert.notDeepEqual(await group(change), first);
+  }
+  // What the relay drops of a report is in no group.
+  assert.deepEqual(await group((said) => { [error(said).value, said.tags.program, error(said).stacktrace] = [MARK, MARK, undefined]; }), ["fault.memory"]);
+});
+
+test("a result a person or Kitokey finds wrong is a warning, a failure an error", async () => {
+  for (const [type, level] of [["told", "warning"], ["sound.shorter", "warning"], ["step.failed", "error"]]) {
+    one.got = [];
+    const said = event();
+    error(said).type = type;
+    await post(envelope(said));
+    assert.equal(received(one).level, level, type);
+  }
+});
+
 test("a report with only what must be there passes, with nothing added", async () => {
   await post(envelope({ event_id: ID, exception: { values: [{ type: "window.frozen" }] } }));
   assert.deepEqual(received(one), { event_id: ID, platform: "other", level: "error", contexts: { os: {} }, exception: { values: [{ type: "window.frozen" }] }, tags: {} });
@@ -236,7 +271,7 @@ test("a model of the signed list passes, a file's or a service's; any other is d
 });
 
 test("a problem the person signals passes whole: its reasons and each step's model, under the same rule", async () => {
-  const told = (tags) => ({ event_id: ID, timestamp: "2026-12-24T09:12:41Z", platform: "other", level: "error", release: "1.2.0",
+  const told = (tags) => ({ event_id: ID, timestamp: "2026-12-24T09:12:41Z", platform: "other", level: "warning", release: "1.2.0",
     contexts: { os: { name: "macos", version: "15.2" } }, exception: { values: [{ type: "told" }] }, tags });
   const tags = { memory_gb: "16", reasons: "told.voices_mixed,told.summary_wrong", model_transcript: MODEL, model_voices: MODEL, model_summary: "openai/gpt-6-luna" };
   await post(envelope(told(tags)));

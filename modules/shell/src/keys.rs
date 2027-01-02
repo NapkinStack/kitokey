@@ -38,6 +38,15 @@ pub fn keep(host: &str, key: &str) -> Result<(), String> {
     entry(host)?.set_password(key).map_err(|error| error.to_string())
 }
 
+/// The same for a request about to leave: a keyring that refuses is logged, and the request goes without a key — its
+/// service then says so, which alone does not tell a refusal from no key.
+pub fn key_or_logged(host: &str) -> Option<String> {
+    key(host)
+        .inspect_err(|why| tracing::warn!(host, detail = %why, "shell.key_unread"))
+        .ok()
+        .flatten()
+}
+
 /// The key kept for a provider's host; none when none is. One kept under an earlier name is moved
 /// under Kitokey's as it is read: kept anew, then forgotten there.
 pub fn key(host: &str) -> Result<Option<String>, String> {

@@ -310,7 +310,7 @@ fn llm_fetch_taken(app: &AppHandle, file: &str, wanted: &Published, resumed: boo
         let shell = app.state::<Shell>();
         freed(&shell, file, &outcome);
         if let Err(why) = &outcome {
-            tracing::error!(detail = %why, "shell.llm_fetch_failed");
+            tracing::error!(file, detail = %why, "shell.llm_fetch_failed");
         }
         let notice = words::llm_fetched(&outcome, shell.language());
         // Cancelled, no failure is drawn: the same button is back (D222).
@@ -457,7 +457,7 @@ fn model_fetch_taken(app: &AppHandle, index: usize, (file, wanted, shop): (&str,
         let told = model::told(&outcome, resumed);
         let outcome = outcome.map_err(|failed| failed.to_string());
         if let Err(why) = &outcome {
-            tracing::error!(detail = %why, "shell.model_fetch_failed");
+            tracing::error!(file, detail = %why, "shell.model_fetch_failed");
         }
         // The one the transcripts are made with: those in line follow it. Another is chosen
         // in Settings, the choice the user's (D37).
@@ -534,7 +534,7 @@ fn voices_fetch_now(app: &AppHandle, wanted: &Published, resumed: bool) -> bool 
     if let Err(failed) = &outcome {
         // Cancelled is no failure (D222).
         if *failed != model::Failed::Cancelled {
-            tracing::error!(?failed, "shell.voices_model_failed");
+            tracing::error!(file, ?failed, "shell.voices_model_failed");
         }
         // The cause and what to do, as the summary engine's: its sentence names neither engine.
         if model::told(&outcome, resumed) {

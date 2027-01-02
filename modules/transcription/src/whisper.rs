@@ -8,7 +8,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use tracing::{Dispatch, info};
+use tracing::{Dispatch, Level, info, warn};
 use tracing_subscriber::{Layer, layer::SubscriberExt};
 
 use whisper_rs::{DtwMode, DtwModelPreset, DtwParameters, FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
@@ -56,7 +56,7 @@ pub struct Whisper {
     threads: i32,
     /// Whether each word has its time, from the model's alignment heads.
     words: bool,
-    /// What whisper.cpp says, heard while it starts a state, and where it said it ran (D185).
+    /// What whisper.cpp says while it starts a state and while it hears, and where it said it ran (D185).
     said: Said,
     listening: Dispatch,
     ran_on: Option<String>,
@@ -64,11 +64,31 @@ pub struct Whisper {
     tell: Box<dyn FnMut(&str)>,
 }
 
-/// whisper.cpp's lines, kept as it says them through whisper-rs's tracing: only while it starts
-/// a state, never while it hears — nothing it says then reaches the log (`log.rs` keeps this
-/// program's own lines alone).
+/// whisper.cpp's lines, each with whether it is an error, kept as it says them through whisper-rs's
+/// tracing. They reach the log through `noted` and `because` alone (`log.rs` keeps this program's
+/// own lines): where it runs, and why it failed.
 #[derive(Clone, Default)]
-struct Said(Arc<Mutex<Vec<String>>>);
+struct Said(Arc<Mutex<Vec<(bool, String)>>>);
+
+impl Said {
+    /// What was said since the last time: every line, and the errors alone. An error that names a
+    /// file is left out: a path says whose computer it is.
+    fn taken(&self) -> (Vec<String>, Vec<String>) {
+        let said = self.0.lock().map(|mut lines| std::mem::take(&mut *lines)).unwrap_or_default();
+        let reasons = said.iter().filter(|(error, line)| *error && !line.contains(['/', '\\']));
+        let reasons = reasons.map(|(_, line)| line.clone()).collect();
+        (said.into_iter().map(|(_, line)| line).collect(), reasons)
+    }
+}
+
+/// Why whisper.cpp failed, in its own words: a model it refuses, a memory it did not get. Its
+/// errors hold sizes, counts and its tensors' names, never a word heard nor the context (read at
+/// whisper-rs-sys 0.15.0).
+fn because(reasons: &[String]) {
+    if !reasons.is_empty() {
+        warn!(whisper_cpp = %reasons.join("; "), "transcription.engine_said");
+    }
+}
 
 impl<S: tracing::Subscriber> Layer<S> for Said {
     fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
@@ -83,7 +103,7 @@ impl<S: tracing::Subscriber> Layer<S> for Said {
         let mut message = Message(None);
         event.record(&mut message);
         if let (Some(line), Ok(mut lines)) = (message.0, self.0.lock()) {
-            lines.push(line);
+            lines.push((*event.metadata().level() == Level::ERROR, line));
         }
     }
 }
@@ -113,7 +133,12 @@ fn ran_on(lines: impl IntoIterator<Item = String>) -> Option<(String, String)> {
 fn noted(ran_on: &mut Option<String>, lines: Vec<String>, tell: &mut dyn FnMut(&str)) {
     if let Some((place, said)) = self::ran_on(lines).filter(|(place, _)| ran_on.as_ref() != Some(place)) {
         // whisper.cpp's own line, kept: what a verifier reads where the device was taken (D182).
-        info!(ran_on = %place, whisper_cpp = %said, "transcription.ran_on");
+        // A device that did not start is no choice: the same line, as a warning.
+        if said.contains("failed to initialize ") {
+            warn!(ran_on = %place, whisper_cpp = %said, "transcription.ran_on");
+        } else {
+            info!(ran_on = %place, whisper_cpp = %said, "transcription.ran_on");
+        }
         tell(&place);
         *ran_on = Some(place);
     }
@@ -294,9 +319,14 @@ impl Whisper {
         let settings = settings(WhisperContextParameters::default(), model, processor);
         // Logged before the load, which a model whisper.cpp refuses ends: the flag reached it (D203).
         info!(processor, "transcription.loading");
-        let engine = match WhisperContext::new_with_params(path, settings) {
+        let said = Said::default();
+        let listening = Dispatch::new(tracing_subscriber::registry().with(said.clone()));
+        let loaded = tracing::dispatcher::with_default(&listening, || WhisperContext::new_with_params(path, settings));
+        let (_, reasons) = said.taken();
+        let engine = match loaded {
             Ok(engine) => engine,
             Err(error) => {
+                because(&reasons);
                 return failed(
                     "the model could not be loaded: it is not a Whisper model in whisper.cpp's format",
                     error,
@@ -307,8 +337,6 @@ impl Whisper {
         // longer on the laptop this was measured on (cycle 01, D4).
         let logical = std::thread::available_parallelism().map_or(2, |n| n.get());
         let model = model.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        let said = Said::default();
-        let listening = Dispatch::new(tracing_subscriber::registry().with(said.clone()));
         Ok(Self {
             engine,
             model,
@@ -519,9 +547,12 @@ impl Whisper {
     fn heard(&mut self, sound: &[f32], language: Option<&str>, context: Option<&str>) -> io::Result<Vec<Segment>> {
         // whisper.cpp says where it runs as it starts a state: heard then, and said once (D185).
         let started = tracing::dispatcher::with_default(&self.listening, || self.engine.create_state());
-        let lines = self.said.0.lock().map(|mut lines| std::mem::take(&mut *lines)).unwrap_or_default();
+        let (lines, reasons) = self.said.taken();
         noted(&mut self.ran_on, lines, &mut self.tell);
-        let mut state = started.or_else(|error| failed("the engine could not start", error))?;
+        let mut state = started.or_else(|error| {
+            because(&reasons);
+            failed("the engine could not start", error)
+        })?;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
         params.set_language(language);
         params.set_n_threads(self.threads);
@@ -535,9 +566,12 @@ impl Whisper {
         if let Some(context) = context {
             params.set_initial_prompt(context);
         }
-        state
-            .full(params, sound)
-            .or_else(|error| failed("the engine could not hear this span", error))?;
+        let heard = tracing::dispatcher::with_default(&self.listening, || state.full(params, sound));
+        let (_, reasons) = self.said.taken();
+        heard.or_else(|error| {
+            because(&reasons);
+            failed("the engine could not hear this span", error)
+        })?;
         let mut segments: Vec<Segment> = Vec::new();
         if self.words {
             let ends = self.engine.token_eot();
@@ -640,6 +674,24 @@ mod tests {
             Some("processor")
         );
         assert_eq!(said(&["whisper_backend_init: failed to initialize BLAS backend"]), None);
+    }
+
+    /// The errors whisper.cpp says are kept apart from where it runs, and one that names a file is left: its path
+    /// says whose computer it is. Its other lines are no reason.
+    #[test]
+    fn only_the_errors_whisper_cpp_says_are_reasons_and_never_one_with_a_path() {
+        let said = super::Said::default();
+        let heard = tracing_subscriber::layer::SubscriberExt::with(tracing_subscriber::registry(), said.clone());
+        tracing::subscriber::with_default(heard, || {
+            tracing::info!("whisper_model_load: loading model");
+            tracing::error!("whisper_init: failed to open '/nowhere/a-model.bin'");
+            tracing::error!("whisper_init: failed to open 'C:\\Users\\someone\\a-model.bin'");
+            tracing::error!("ggml_gallocr_reserve: failed to allocate Vulkan0 buffer of size 7");
+        });
+        let (lines, reasons) = said.taken();
+        assert_eq!(lines.len(), 4);
+        assert_eq!(reasons, ["ggml_gallocr_reserve: failed to allocate Vulkan0 buffer of size 7"]);
+        assert_eq!(said.taken(), (vec![], vec![]), "what was said is taken once");
     }
 
     use super::*;

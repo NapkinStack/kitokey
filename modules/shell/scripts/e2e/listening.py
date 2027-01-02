@@ -229,7 +229,10 @@ def meeting_listened_to(now) -> None:
         except TimeoutException:
             check("the page is drawn again", False)
         count = browser.execute_script("return document.querySelectorAll('audio.track').length")
-        check("drawn again, it plays on", count == 1 and playing(browser) and at(browser) > 2.5, (count, at(browser)))
+        # Its place kept, then the sound heard to advance: on a busy machine it starts after the press.
+        kept_at = at(browser)
+        plays_on = kept_at > 2 and wait_for(browser, lambda b: at(b) > kept_at, 5)
+        check("drawn again, it plays on", count == 1 and plays_on and playing(browser), (count, kept_at, at(browser)))
         # From the start, through the end of the shorter track, to the end of the last.
         press(browser, "play")
         wait_for(browser, lambda b: browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter", 5)

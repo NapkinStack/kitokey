@@ -466,10 +466,10 @@ pub fn report_of(version: &str, program: &str, seen: Seen, model: Option<&str>) 
     if MAKING.replace(true) {
         return;
     }
-    let code = seen.code.clone();
+    let (code, ended, place) = (seen.code.clone(), seen.ended.clone(), seen.place.clone());
     match reports.add_of(version, program, seen, model) {
         Ok(()) => {
-            tracing::warn!(program, code, "shell.error_reported");
+            tracing::warn!(program, code, ended, place, model, "shell.error_reported");
             super::sending::seen();
         }
         Err(error) => tracing::error!(program, code, why = ?error.kind(), "shell.error_not_reported"),
@@ -484,6 +484,18 @@ fn system_version() -> Option<String> {
         .iter()
         .find_map(|file| fs::read_to_string(file).ok())?;
     released(&text)
+}
+
+/// This computer in one line of the log, as a report says it: what a log sent by a person is read against.
+pub fn computer() -> String {
+    let now = Report::now(crate::VERSION);
+    let memory = now.memory_gb.map_or("unknown".into(), |memory| format!("{memory} GB"));
+    format!(
+        "Kitokey {}, {} {}, {memory}",
+        now.version,
+        now.system,
+        now.system_version.unwrap_or_default()
+    )
 }
 
 /// `ID` and `VERSION_ID` of an `os-release`, each only in its form; a system that rolls has no version.

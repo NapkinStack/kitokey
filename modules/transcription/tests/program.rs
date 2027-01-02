@@ -310,3 +310,35 @@ fn unasked_the_log_is_in_kitokeys_folder_of_the_systems_state() {
     assert_eq!(files.len(), 1, "{files:?}");
     assert_eq!(files[0].parent().unwrap(), state.path().join("kitokey/logs"), "{files:?}");
 }
+
+/// Why whisper.cpp refused a model is in the log, in its own words: a file that is no model is told from a model this
+/// computer had no memory for. Never where the file is.
+#[test]
+fn why_a_model_is_refused_is_logged_in_the_engines_words_without_its_path() {
+    let session = tempfile::tempdir().unwrap();
+    let logs = tempfile::tempdir().unwrap();
+    let empty = b"RIFF\xff\xff\xff\xffWAVEfmt \x10\0\0\0\x01\0\x01\0\x80\x3e\0\0\0\x7d\0\0\x02\0\x10\0data\xff\xff\xff\xff";
+    fs::write(session.path().join("session.json"), r#"{"contract":"session-audio/v1"}"#).unwrap();
+    fs::write(session.path().join("me.wav"), empty).unwrap();
+    fs::write(session.path().join("others.wav"), empty).unwrap();
+    let model = session.path().join("a-model.bin");
+    fs::write(&model, "not a model").unwrap();
+    let ended = Command::new(env!("CARGO_BIN_EXE_kitokey-transcription"))
+        .arg(session.path())
+        .arg("--model")
+        .arg(&model)
+        .env("KITOKEY_LOG_DIR", logs.path())
+        .output()
+        .unwrap();
+    assert!(!ended.status.success());
+    let logged: String = fs::read_dir(logs.path())
+        .unwrap()
+        .map(|file| fs::read_to_string(file.unwrap().path()).unwrap())
+        .collect();
+    let said = logged
+        .lines()
+        .find(|line| line.contains("transcription.engine_said"))
+        .expect(&logged);
+    assert!(said.contains("invalid model data (bad magic)") && said.contains("WARN"), "{said}");
+    assert!(!logged.contains(model.to_str().unwrap()), "{logged}");
+}

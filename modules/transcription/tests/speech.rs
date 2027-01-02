@@ -71,6 +71,18 @@ fn what_the_program_refuses_is_said_in_its_own_sentence() {
     );
 }
 
+/// One that ends without a word is told by how it ended: its status, or the signal that stopped it.
+#[test]
+fn a_program_that_ends_without_a_word_is_told_by_its_status() {
+    let folder = tempfile::tempdir().unwrap();
+    for (ends, expected) in [("exit 3", "exit status: 3"), ("kill -9 $$", "signal: 9")] {
+        let program = played(folder.path(), ends);
+        let mut engine = SpeechAnalyzer::at(&program, "fr").unwrap();
+        let error = engine.hear(&vec![0.25f32; RATE], Some("fr"), None).unwrap_err();
+        assert!(error.to_string().contains(expected), "{error}");
+    }
+}
+
 #[test]
 fn a_line_that_is_not_a_segment_refuses_the_span() {
     let folder = tempfile::tempdir().unwrap();

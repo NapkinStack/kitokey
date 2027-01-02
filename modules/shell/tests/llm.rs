@@ -79,6 +79,9 @@ fn stand_in() {
         std::process::exit(1);
     }
     if ends == "always" || (ends == "unless-processor" && device != "none") {
+        // As b12774 says a memory refused, then the model it could not load for it, by its path.
+        eprintln!("0.00.000.001 E alloc_tensor_range: failed to allocate Vulkan0 buffer of size 7");
+        eprintln!("0.00.000.002 E llama_model_load: error loading model: failed to load model from /nowhere/a.gguf");
         std::process::exit(1);
     }
     // How long it answers 503 before 200, an argument of its own: « never » never answers 200.
@@ -668,6 +671,13 @@ fn an_engine_that_ends_before_it_is_ready_is_started_once_more_on_the_processor(
         logged("shell.llm_on_processor").iter().any(|line| line["pid"] == first),
         "its fallback to the processor logged, under the pid that ended"
     );
+    let ended: Vec<_> = logged("shell.llm_not_ready")
+        .into_iter()
+        .filter(|line| line["pid"] == first)
+        .collect();
+    assert_eq!(ended.len(), 1, "{ended:?}");
+    assert_eq!(ended[0]["why"], "memory", "what it wrote before it ended is read: {ended:?}");
+    assert!(!ended[0].to_string().contains("nowhere"), "{ended:?}");
     engine.stop();
 }
 
