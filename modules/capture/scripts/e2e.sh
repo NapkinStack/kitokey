@@ -561,6 +561,7 @@ kill "$other" 2>/dev/null || true; wait "$other" 2>/dev/null || true
 grep -v '"level"' "$work/l.events" | sed 's/^/    /' >> .evidence/e2e.txt
 sed 's/^/    /' "$work/l.errors" >> .evidence/e2e.txt
 check test "$stopped_as" = 0 -a ! -s "$work/l.errors"
+check logged e2e-l capture.started capture.track_ended capture.track_empty
 check grep -q '"device":"kitokey_e2e_other"' "$work/l.events"
 check grep -q 'kitokey_e2e_other' "$work/l-during.json"
 check grep -q '"device":"kitokey_e2e_mic' "$work/l.events"    # back on the default when it left
