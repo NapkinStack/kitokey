@@ -69,3 +69,24 @@ fn the_oldest_go_until_the_folder_weighs_under_fifty_megabytes() {
     left.sort();
     assert_eq!(left, ["shell.2026-10-19.jsonl", "summary.2026-10-18.jsonl"]);
 }
+
+/// A stream that reports its error at each piece of sound would fill the log: told the first time, then each time
+/// the count doubles, with the count.
+#[test]
+fn a_stream_error_said_again_and_again_is_logged_by_its_count() {
+    let mut errors = kitokey_capture::Errors::default();
+    let told: Vec<u32> = (1..=100).filter_map(|_| errors.worth_saying(cpal::ErrorKind::Xrun)).collect();
+    assert_eq!(told, [1, 2, 4, 8, 16, 32, 64]);
+}
+
+/// Each kind has its own count: an error that comes among many of another kind is told the first time.
+#[test]
+fn a_stream_error_of_another_kind_is_logged_among_the_repeated_ones() {
+    let mut errors = kitokey_capture::Errors::default();
+    for _ in 0..2 {
+        errors.worth_saying(cpal::ErrorKind::Xrun);
+    }
+    assert_eq!(errors.worth_saying(cpal::ErrorKind::PermissionDenied), Some(1));
+    assert_eq!(errors.worth_saying(cpal::ErrorKind::Xrun), None, "the third of its kind");
+    assert_eq!(errors.worth_saying(cpal::ErrorKind::Xrun), Some(4));
+}

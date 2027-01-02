@@ -161,6 +161,10 @@ evidence:
     - pattern: '"message":"capture\.zeros"'
       level: warning
       scenario: H
+    # A microphone recorded while nothing plays (L, then O's): the remote side is exact zeros to its end.
+    - pattern: '"message":"capture\.track_empty"'
+      level: warning
+      scenario: L
     # The default input is a stand-in headset's, and no call has it: the microphone waits (M).
     - pattern: '"message":"capture\.unavailable"'
       level: warning
