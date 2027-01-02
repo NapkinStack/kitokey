@@ -427,6 +427,10 @@ evidence:
     - pattern: '"message":"shell\.transcript_failed"'
       level: error
       scenario: F
+    # The settings name a model that is not there: no transcript is begun (F, and the window's meetings told once).
+    - pattern: '"message":"shell\.transcript_without_model"'
+      level: warning
+      scenario: F
     # The window's Z tests a model that gives no segment times: refused, as the step says it (D43, D63).
     - pattern: '^(?=.*"message":"shell\.service_test_failed")(?=.*"program":"kitokey-transcription")'
       level: warning
@@ -463,6 +467,10 @@ evidence:
     # other refusal of the engine is not provoked.
     - pattern: '^(?=.*"message":"shell\.llm_refused")(?=.*"detail":"kitokey-llm could not be started )'
       level: warning
+      scenario: DQ
+    # The same scenario: the minutes it was to write are not begun, for that reason alone.
+    - pattern: '^(?=.*"message":"shell\.minutes_not_started")(?=.*"detail":"kitokey-llm could not be started )'
+      level: error
       scenario: DQ
     # The same scenario: the program missing is an error of Kitokey's, reported (D261); no other is provoked.
     - pattern: '^(?=.*"shell\.error_reported")(?=.*"kitokey-llm")(?=.*"code":"not_started\.missing")'
